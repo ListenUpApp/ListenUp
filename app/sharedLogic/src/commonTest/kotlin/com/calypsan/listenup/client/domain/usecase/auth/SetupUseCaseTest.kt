@@ -315,7 +315,7 @@ class SetupUseCaseTest :
             }
         }
 
-        test("a first setup whose tokens can't be stored is a failure to show, not a crash") {
+        test("a first setup whose tokens can't be stored points to signing in, since the account now exists") {
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.authRepository.setup(any()) } returns AppResult.Success(createAuthSession())
@@ -326,7 +326,7 @@ class SetupUseCaseTest :
                     .build()(email = "root@example.com", password = "password123", firstName = "Root", lastName = "Admin")
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
-                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    .shouldBeInstanceOf<AuthError.SetupAlreadyComplete>()
             }
         }
     })

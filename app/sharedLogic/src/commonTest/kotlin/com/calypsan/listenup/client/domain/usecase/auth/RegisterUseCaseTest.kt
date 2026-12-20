@@ -283,7 +283,7 @@ class RegisterUseCaseTest :
             }
         }
 
-        test("a registration whose tokens can't be stored is a failure to show, not a crash") {
+        test("a registration whose tokens can't be stored points to signing in, since the account now exists") {
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.authRepository.register(any()) } returns authenticatedResult()
@@ -294,11 +294,11 @@ class RegisterUseCaseTest :
                     .build()(email = "user@example.com", password = "password123", firstName = "John", lastName = "Doe")
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
-                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    .shouldBeInstanceOf<AuthError.EmailAlreadyExists>()
             }
         }
 
-        test("a pending registration that can't be stored is a failure to show, not a crash") {
+        test("a pending registration that can't be stored points to signing in, since the account now exists") {
             runTest {
                 val fixture = createFixture()
                 everySuspend { fixture.authRepository.register(any()) } returns pendingResult()
@@ -309,7 +309,7 @@ class RegisterUseCaseTest :
                     .build()(email = "user@example.com", password = "password123", firstName = "John", lastName = "Doe")
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
-                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    .shouldBeInstanceOf<AuthError.EmailAlreadyExists>()
             }
         }
     })

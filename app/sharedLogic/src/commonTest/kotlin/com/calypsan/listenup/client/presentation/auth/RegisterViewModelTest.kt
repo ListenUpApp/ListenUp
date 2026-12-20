@@ -71,7 +71,7 @@ class RegisterViewModelTest :
                 testDispatcher.scheduler.advanceUntilIdle()
 
                 val error = vm.state.value.shouldBeInstanceOf<RegisterUiState.Error>()
-                error.message shouldBe "That email is already registered."
+                error.message shouldBe "That email is already registered. Sign in instead."
             }
         }
 

@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.auth.PASSWORD_MIN
 import com.calypsan.listenup.api.dto.auth.RegisterRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.error.ValidationError
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.core.ValidationField
@@ -57,7 +58,7 @@ open class SetupUseCase(
 
         return authRepository
             .setup(request)
-            .flatMap { session -> storingSignIn { persistSession(session) } }
+            .flatMap { session -> storingSignIn(AuthError.SetupAlreadyComplete()) { persistSession(session) } }
     }
 
     private suspend fun persistSession(session: AuthSession): AppResult<User> {

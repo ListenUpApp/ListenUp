@@ -12,6 +12,7 @@ import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.auth.UserStatus
 import com.calypsan.listenup.api.dto.invite.InvitePreview
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.InviteError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.RpcPolicy
@@ -182,7 +183,7 @@ class InviteRepositoryImplTest :
             }
         }
 
-        test("a claim whose tokens can't be stored is a failure to show, not a crash") {
+        test("a claim whose tokens can't be stored points to signing in, since the account now exists") {
             runTest {
                 val service = mock<InviteServicePublic>()
                 everySuspend { service.claimInvite(any(), any(), any(), any()) } returns AppResult.Success(fakeSession())
@@ -194,7 +195,7 @@ class InviteRepositoryImplTest :
                     .claimInvite(INVITE_CODE, "password123", null)
                     .shouldBeInstanceOf<AppResult.Failure>()
                     .error
-                    .shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    .shouldBeInstanceOf<InviteError.EmailInUse>()
             }
         }
     })

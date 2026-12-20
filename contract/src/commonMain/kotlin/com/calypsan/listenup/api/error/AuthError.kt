@@ -34,7 +34,7 @@ sealed interface AuthError : AppError {
         override val correlationId: String? = null,
         override val debugInfo: String? = null,
     ) : AuthError {
-        override val message: String = "That email is already registered."
+        override val message: String = "That email is already registered. Sign in instead."
         override val code: String = "AUTH_EMAIL_ALREADY_EXISTS"
         override val isRetryable: Boolean = false
 

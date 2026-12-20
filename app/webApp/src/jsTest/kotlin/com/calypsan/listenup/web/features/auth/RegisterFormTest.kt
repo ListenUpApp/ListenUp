@@ -122,7 +122,7 @@ class RegisterFormTest :
             val host =
                 mount {
                     RegisterForm(
-                        state = RegisterUiState.Error("That email is already registered."),
+                        state = RegisterUiState.Error("That email is already registered. Sign in instead."),
                         onSubmit = { _, _, _, _ -> },
                         onBack = {},
                     )

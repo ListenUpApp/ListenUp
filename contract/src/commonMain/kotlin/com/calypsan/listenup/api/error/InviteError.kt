@@ -87,7 +87,7 @@ sealed interface InviteError : AppError {
         override val correlationId: String? = null,
         override val debugInfo: String? = null,
     ) : InviteError {
-        override val message: String = "An account already exists for this email."
+        override val message: String = "An account already exists for this email. Sign in instead."
         override val code: String = "INVITE_EMAIL_IN_USE"
         override val isRetryable: Boolean = false
 

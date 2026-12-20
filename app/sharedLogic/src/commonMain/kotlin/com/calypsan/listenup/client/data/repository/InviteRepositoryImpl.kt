@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.InviteServicePublic
+import com.calypsan.listenup.api.error.InviteError
 import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.dto.invite.InvitePreview
 import com.calypsan.listenup.api.result.AppResult
@@ -45,7 +46,7 @@ internal class InviteRepositoryImpl(
                     displayName = displayName,
                     deviceInfo = deviceInfoProvider.current(),
                 )
-            }.flatMap { session -> storingSignIn { persistSession(session) } }
+            }.flatMap { session -> storingSignIn(InviteError.EmailInUse()) { persistSession(session) } }
 
     private suspend fun persistSession(session: AuthSession): AppResult<AuthSession> {
         // Whoever owned the local copy must be gone before this user is written into it.
