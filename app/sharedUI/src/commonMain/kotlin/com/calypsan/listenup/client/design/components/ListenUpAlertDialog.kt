@@ -105,6 +105,7 @@ fun ListenUpAlertDialog(
     focusDismissFirst: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    CountAsOpenOverlay()
     val haptics = LocalHaptics.current
     val dismissFocus = remember { FocusRequester() }
     if (focusDismissFirst) LaunchedEffect(Unit) { dismissFocus.requestFocus() }

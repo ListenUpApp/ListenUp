@@ -5,12 +5,16 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.surfacedLogLine
+import com.calypsan.listenup.client.design.components.ErrorSnackbarVisuals
+import com.calypsan.listenup.client.design.components.LocalOpenOverlays
 import com.calypsan.listenup.client.presentation.error.localizedString
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.flow.first
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_retry
 import org.jetbrains.compose.resources.getString
@@ -41,8 +45,11 @@ fun GlobalErrorSnackbar(
     canRetry: (AppError) -> Boolean = { false },
     errorBus: ErrorBus = koinInject(),
 ) {
+    val overlays = LocalOpenOverlays.current
     LaunchedEffect(errorBus, onRetry, canRetry) {
         errorBus.errors.collect { error ->
+            // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
+            snapshotFlow { overlays.isAnyOpen }.first { !it }
             // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
             // per-instance detail is the only part of the line that says why.
             logger.warn { error.surfacedLogLine() }
@@ -50,9 +57,11 @@ fun GlobalErrorSnackbar(
             val offerRetry = onRetry != null && canRetry(error)
             val result =
                 snackbarHostState.showSnackbar(
-                    message = error.snackbarMessage(),
-                    actionLabel = if (offerRetry) getString(Res.string.common_retry) else null,
-                    duration = if (offerRetry) SnackbarDuration.Long else SnackbarDuration.Short,
+                    ErrorSnackbarVisuals(
+                        message = error.snackbarMessage(),
+                        actionLabel = if (offerRetry) getString(Res.string.common_retry) else null,
+                        duration = if (offerRetry) SnackbarDuration.Long else SnackbarDuration.Short,
+                    ),
                 )
 
             if (result == SnackbarResult.ActionPerformed && offerRetry) {

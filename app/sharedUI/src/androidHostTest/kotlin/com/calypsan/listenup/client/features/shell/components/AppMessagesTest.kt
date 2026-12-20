@@ -117,7 +117,9 @@ class AppMessagesTest {
 
         val _ = events.trySend(ReadingOrderEditorEvent.Removed("Elantris", RemovedBookToken()))
         composeRule.waitForIdle()
-        snackbars.currentSnackbarData.shouldNotBeNull().visuals.message shouldBe offlineMessage
+        snackbars.currentSnackbarData
+            .shouldNotBeNull()
+            .visuals.message shouldBe offlineMessage
 
         composeRule.runOnIdle { snackbars.currentSnackbarData?.dismiss() }
         awaitText("Removed Elantris")

@@ -40,7 +40,6 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.shell.components.AppHeader
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
 import com.calypsan.listenup.client.features.shell.components.AppNavigationSuite
-
 import com.calypsan.listenup.client.presentation.admin.InboxBadgeViewModel
 import com.calypsan.listenup.client.presentation.search.SearchNavAction
 import com.calypsan.listenup.client.features.search.SearchResultsOverlay
@@ -54,9 +53,7 @@ import com.calypsan.listenup.client.presentation.sync.SyncIndicatorUiEvent
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorViewModel
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.client.features.permission.rememberPostNotificationsPermission
-import com.calypsan.listenup.client.features.shell.components.GlobalErrorSnackbar
 import com.calypsan.listenup.client.features.shell.components.SignOutConfirmationHost
 import com.calypsan.listenup.client.features.shell.components.rememberSignOutConfirmation
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -263,19 +260,6 @@ fun AppShell(
             onDismiss = { libraryMismatchToShow = null },
         )
     }
-
-    // Global error snackbar — collects from ErrorBus and displays
-    GlobalErrorSnackbar(
-        snackbarHostState = snackbarHostState,
-        // The shell can only genuinely retry a dropped realtime connection today; gate the Retry
-        // affordance to exactly that so no other error shows a button that does nothing.
-        canRetry = { it is SyncError.RealtimeDisconnected },
-        onRetry = { error ->
-            if (error is SyncError.RealtimeDisconnected) {
-                scope.launch { syncRepository.connectRealtime() }
-            }
-        },
-    )
 
     // Adaptive navigation surface for the current window size.
     val navType = shellNavType(currentWindowAdaptiveInfoV2().windowSizeClass)

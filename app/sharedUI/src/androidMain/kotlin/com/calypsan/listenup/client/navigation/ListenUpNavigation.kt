@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,6 +94,7 @@ import com.calypsan.listenup.client.navigation.entries.shelfEntries
 import com.calypsan.listenup.client.navigation.entries.discoverEntries
 import com.calypsan.listenup.client.navigation.entries.shellEntry
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.client.features.shell.components.AppMessages
 
 private val logger = KotlinLogging.logger {}
 
@@ -576,7 +576,9 @@ private fun BoxScope.AuthenticatedNavOverlays(
     readiness: LibraryReadiness,
     onRetryLibrarySetupCheck: () -> Unit,
     onBarFootprintChanged: (Dp) -> Unit,
+    syncRepository: SyncRepository = koinInject(),
 ) {
+    val scope = rememberCoroutineScope()
     // A reader opened from Now Playing returns to it when it is left, as iOS's reader over Now Playing does.
     val top = backStack.lastOrNull()
     var previousStack by remember { mutableStateOf(backStack.toList()) }
@@ -606,9 +608,11 @@ private fun BoxScope.AuthenticatedNavOverlays(
         onBarFootprintChanged = onBarFootprintChanged,
     )
 
-    // App-wide snackbar - positioned at bottom, mini player animates up when visible
-    SnackbarHost(
-        hostState = snackbarHostState,
+    // App-wide snackbar, and every error reported anywhere: above whichever entry is up, so none is lost with the
+    // shell when a screen is pushed over it. The mini player moves up while it shows.
+    AppMessages(
+        snackbarHostState = snackbarHostState,
+        onReconnect = { scope.launch { syncRepository.connectRealtime() } },
         modifier =
             Modifier
                 .align(Alignment.BottomCenter)
