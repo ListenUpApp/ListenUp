@@ -74,9 +74,14 @@ internal interface ReadingOrderRepository {
     /**
      * Puts a removed book back right after the entry [after], or first when that is null, as the reader sees the
      * order: entries they can't see keep their places. If [after] is no longer in the order, the book goes at the end.
-     * It returns as a new entry, because the server keeps a removed entry removed. A book that is already in the order
-     * stays where it is. Fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] if the book is held for
-     * review.
+     *
+     * To undo a removal, pass the entry directly before the removed one in
+     * [com.calypsan.listenup.client.domain.model.ReadingOrder.entries], whether its book is hidden, held for review or
+     * neither, and not the row shown above it. Only then does an unseen book between the two stay where it was.
+     *
+     * The book returns as a new entry, because the server keeps a removed entry removed. A book that is already in the
+     * order stays where it is. Fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] if the book is held
+     * for review.
      */
     suspend fun restoreBook(
         id: ReadingOrderId,

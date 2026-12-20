@@ -33,6 +33,7 @@ import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import dev.mokkery.mock
@@ -352,6 +353,26 @@ class ReadingOrderWritesTest :
                 repository.restoreBook(RO, BookId("c"), after = ReadingOrderEntryId("e-b")).value()
 
                 orders().single().entries.map { it.bookId.value } shouldContainExactly ["a", "h1", "b", "h2", "c", "d"]
+            }
+        }
+
+        for (unseen in ["held", "hidden"]) {
+            test("undoing a removal leaves a $unseen book where it was") {
+                withOrders {
+                    db.readingOrderDao().upsert(order("ro"))
+                    val books = ["a", "h", "x", "b"]
+                    books.forEachIndexed { i, book ->
+                        if (book != "h" || unseen == "held") db.bookDao().upsert(unsyncedBook(book))
+                        db.readingOrderBookDao().upsert(entry("e-$book", book, position = i))
+                    }
+                    if (unseen == "held") holdForReview("h")
+
+                    repository.removeEntry(RO, ReadingOrderEntryId("e-x")).value()
+                    repository.restoreBook(RO, BookId("x"), after = ReadingOrderEntryId("e-h")).value()
+
+                    orders().single().entries.map { it.bookId.value } shouldContainExactly books
+                    serverEntriesAfter(books.map { "e-$it" }) shouldContainExactly entriesOf(RO).map { it.value }
+                }
             }
         }
 
@@ -722,6 +743,17 @@ private class OrdersRig(
         drain.join()
         return delete.await()
     }
+
+    /** What a server whose order holds the entries [start] makes of everything queued, by the rules it applies. */
+    suspend fun serverEntriesAfter(start: List<String>): List<String> =
+        queued().map { it.decoded() }.fold(start) { entries, op ->
+            when (op) {
+                is ReadingOrderBookMutation.Add -> entries + op.entryId
+                is ReadingOrderBookMutation.Remove -> entries - op.entryId
+                is ReadingOrderBookMutation.Reorder -> ReadingOrderArrangement.arrange(entries, op.orderedEntryIds)
+                else -> entries
+            }
+        }
 
     suspend fun deadLetters() = queue.observeFailedOperations().first()
 
