@@ -7,9 +7,11 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.streaming.RpcEvent
+import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.firstOrNull
@@ -50,24 +52,30 @@ internal class PasswordResetRepositoryImpl(
     private val requestMutex = Mutex()
 
     override suspend fun requestReset(email: String): AppResult<PasswordResetTicket> =
-        requestMutex.withLock {
-            val claim = "${Uuid.random()}${Uuid.random()}"
-            secureStorage.save(CLAIM_KEY, claim)
-            // A new claim invalidates any ticket retained from a prior attempt: that ticket's
-            // server record is paired with the OLD claim, which is now gone, so resuming it would
-            // send a claim the server never saw and could never succeed. Dropping it here — before
-            // we know whether this attempt even succeeds — leaves resumableTicketId() honestly
-            // null ("start again") rather than stranding a ticket that can never complete. A
-            // success below immediately re-establishes it against the fresh claim.
-            secureStorage.delete(TICKET_KEY)
-            channel.call { it.requestPasswordReset(email, claim) }.also { result ->
-                // The ticket id is persisted alongside the claim, not just held in memory: the
-                // never-stranded path is a user who closes the app while waiting, gets the code by
-                // phone an hour later, and comes back. Without the id there is nothing to come
-                // back to.
-                if (result is AppResult.Success) secureStorage.save(TICKET_KEY, result.data.ticketId)
-            }
+        try {
+            requestMutex.withLock { requestAndRetain(email) }
+        } catch (e: SecureStorageUnavailableException) {
+            Failure(e)
         }
+
+    private suspend fun requestAndRetain(email: String): AppResult<PasswordResetTicket> {
+        val claim = "${Uuid.random()}${Uuid.random()}"
+        secureStorage.save(CLAIM_KEY, claim)
+        // A new claim invalidates any ticket retained from a prior attempt: that ticket's
+        // server record is paired with the OLD claim, which is now gone, so resuming it would
+        // send a claim the server never saw and could never succeed. Dropping it here — before
+        // we know whether this attempt even succeeds — leaves resumableTicketId() honestly
+        // null ("start again") rather than stranding a ticket that can never complete. A
+        // success below immediately re-establishes it against the fresh claim.
+        secureStorage.delete(TICKET_KEY)
+        return channel.call { it.requestPasswordReset(email, claim) }.also { result ->
+            // The ticket id is persisted alongside the claim, not just held in memory: the
+            // never-stranded path is a user who closes the app while waiting, gets the code by
+            // phone an hour later, and comes back. Without the id there is nothing to come
+            // back to.
+            if (result is AppResult.Success) secureStorage.save(TICKET_KEY, result.data.ticketId)
+        }
+    }
 
     /**
      * Mirrors [RegistrationStatusStreamImpl.streamStatus] exactly: [RpcEvent.Error] is thrown

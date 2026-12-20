@@ -1,10 +1,14 @@
 package com.calypsan.listenup.client.data.remote
 
 import com.calypsan.listenup.api.error.AuthError
+import io.github.oshai.kotlinlogging.KotlinLogging
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * The outcome of a handshake-401 recovery attempt (C5). The three cases drive whether the session
@@ -78,8 +82,7 @@ internal class RpcAuthRecoveryImpl(
                         // Server-confirmed dead refresh token → soft-clear so state lands in
                         // SessionLapsed and the boundary surfaces SessionExpired.
                         is AuthError.SessionExpired, is AuthError.InvalidRefreshToken -> {
-                            authSession.clearSessionCredentials()
-                            AuthRecoveryOutcome.SessionInvalid
+                            lapse()
                         }
 
                         // Network / timeout / 5xx / internal — NOT session death. Keep the session.
@@ -89,5 +92,14 @@ internal class RpcAuthRecoveryImpl(
                     }
                 }
             }
+        }
+
+    private suspend fun lapse(): AuthRecoveryOutcome =
+        try {
+            authSession.clearSessionCredentials()
+            AuthRecoveryOutcome.SessionInvalid
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn(e) { "Couldn't lapse the dead session; the next 401 tries again" }
+            AuthRecoveryOutcome.Transient
         }
 }

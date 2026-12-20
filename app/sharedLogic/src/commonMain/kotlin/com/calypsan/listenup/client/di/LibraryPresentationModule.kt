@@ -36,6 +36,7 @@ internal val libraryPresentationModule =
                 syncStatusRepository = get(),
                 bookRatingRepository = get(),
                 manualSyncRefresh = get(),
+                errorBus = get(),
             )
         }
 

@@ -46,9 +46,8 @@ class AuthFailureObserverTest :
             everySuspend { storage.delete(any()) } returns Unit
             // clearAuthTokens reads KEY_OPEN_REGISTRATION when routing to NeedsLogin;
             // clearSessionCredentials reads user_id to lapse into SessionLapsed.
-            // Mokkery's last matching stub wins, so the specific stub goes second.
             everySuspend { storage.read(any()) } returns null
-            everySuspend { storage.read("user_id") } returns "user"
+            everySuspend { storage.readCredential("user_id") } returns "user"
             val silentPolicyStream =
                 object : RegistrationPolicyStream {
                     override fun streamPolicy() = emptyFlow<com.calypsan.listenup.api.dto.auth.RegistrationPolicy>()

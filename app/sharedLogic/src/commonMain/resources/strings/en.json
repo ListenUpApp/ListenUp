@@ -155,6 +155,7 @@
     "approved": "Approved!",
     "cancel_registration": "Cancel registration",
     "change_server": "Change server",
+    "change_server_failed": "This device's secure storage isn't available right now. Try again in a moment.",
     "check_status": "Check status",
     "checking_automatically": "Checking automatically",
     "forgot_password": "Forgot password?",

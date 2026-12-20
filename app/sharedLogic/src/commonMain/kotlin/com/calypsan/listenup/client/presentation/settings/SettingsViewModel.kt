@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.presentation.savePreference
 import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
 import com.calypsan.listenup.client.domain.stats.TimeZoneEntry
 import com.calypsan.listenup.domain.stats.StatsTimeZone
@@ -217,7 +218,7 @@ class SettingsViewModel(
 
     /** Turn "Let assistants use ListenUp" on or off on this device. */
     fun setAssistantAccessEnabled(enabled: Boolean) {
-        viewModelScope.launch { assistantAccess.setAssistantAccessEnabled(enabled) }
+        savePreference(errorBus) { assistantAccess.setAssistantAccessEnabled(enabled) }
     }
 
     init {
@@ -435,7 +436,7 @@ class SettingsViewModel(
      * Device-local setting, does not sync to server.
      */
     fun setThemeMode(mode: ThemeMode) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             localPreferences.setThemeMode(mode)
             // StateFlow update handled by combine
         }
@@ -446,7 +447,7 @@ class SettingsViewModel(
      * Device-local setting, does not sync to server.
      */
     fun setDynamicColorsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             localPreferences.setDynamicColorsEnabled(enabled)
         }
     }
@@ -456,7 +457,7 @@ class SettingsViewModel(
      * Device-local setting, does not sync to server.
      */
     fun setAutoRewindEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             localPreferences.setAutoRewindEnabled(enabled)
         }
     }
@@ -466,7 +467,7 @@ class SettingsViewModel(
      * Device-local setting, does not sync to server.
      */
     fun setWifiOnlyDownloads(enabled: Boolean) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             localPreferences.setWifiOnlyDownloads(enabled)
         }
     }
@@ -476,7 +477,7 @@ class SettingsViewModel(
      * Device-local setting, does not sync to server.
      */
     fun setHapticFeedbackEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             localPreferences.setHapticFeedbackEnabled(enabled)
         }
     }
@@ -486,7 +487,7 @@ class SettingsViewModel(
      * Device-local setting for display preference.
      */
     fun setIgnoreTitleArticles(ignore: Boolean) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             libraryPreferences.setIgnoreTitleArticles(ignore)
             internalState.update { it.copy(ignoreTitleArticles = ignore) }
         }
@@ -497,7 +498,7 @@ class SettingsViewModel(
      * Device-local setting for display preference.
      */
     fun setHideSingleBookSeries(hide: Boolean) {
-        viewModelScope.launch {
+        savePreference(errorBus) {
             libraryPreferences.setHideSingleBookSeries(hide)
             internalState.update { it.copy(hideSingleBookSeries = hide) }
         }

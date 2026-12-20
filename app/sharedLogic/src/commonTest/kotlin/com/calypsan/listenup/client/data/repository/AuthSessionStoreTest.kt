@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import app.cash.turbine.test
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -27,11 +28,14 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 
 private fun createTestServerInfo(
     setupRequired: Boolean,
@@ -70,6 +74,14 @@ private class RecordingStorage : SecureStorage {
     override suspend fun clear() {
         data.clear()
     }
+}
+
+/** An empty store that refuses every write, as on a full disk. */
+private class RefusingStorage : SecureStorage by RecordingStorage() {
+    override suspend fun save(
+        key: String,
+        value: String,
+    ): Unit = throw SecureStorageUnavailableException(key)
 }
 
 /**
@@ -186,6 +198,7 @@ private fun createStore(
  * `SettingsRepositoryImpl`. Mocks `SecureStorage`, `ServerConfig`, and
  * `InstanceRepository`; everything auth-shaped is in scope here.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AuthSessionStoreTest :
     FunSpec({
 
@@ -686,6 +699,28 @@ class AuthSessionStoreTest :
 
         // ========== Regression tests ==========
 
+        test("live policy changes keep arriving after storage refuses to keep one") {
+            runTest {
+                val policies = MutableSharedFlow<RegistrationPolicy>()
+                val store =
+                    createStore(
+                        storage = RefusingStorage(),
+                        instanceRepository = serverSaying(setupRequired = false),
+                        policyStream = FakePolicyStream(policies),
+                        scope = backgroundScope,
+                    )
+                store.checkServerStatus()
+                runCurrent()
+
+                for (policy in [RegistrationPolicy.CLOSED, RegistrationPolicy.OPEN]) {
+                    policies.emit(policy)
+                    runCurrent()
+                    store.authState.value shouldBe
+                        AuthState.NeedsLogin(openRegistration = policy == RegistrationPolicy.OPEN)
+                }
+            }
+        }
+
         test("initializeAuthState requires login when token exists but userId missing") {
             runTest {
                 // Token exists but userId is missing (inconsistent state — partial save or
@@ -754,7 +789,9 @@ class AuthSessionStoreTest :
                 everySuspend { storage.save(any(), any()) } returns Unit
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { storage.read(any()) } returns null
+                everySuspend { storage.readCredential(any()) } returns null
                 everySuspend { storage.read("user_id") } returns "user-1"
+                everySuspend { storage.readCredential("user_id") } returns "user-1"
                 val store = createStore(storage = storage)
                 store.saveAuthTokens(AccessToken("a"), RefreshToken("r"), "s1", "user-1")
 
@@ -774,12 +811,59 @@ class AuthSessionStoreTest :
                 everySuspend { storage.save(any(), any()) } returns Unit
                 everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { storage.read(any()) } returns null
+                everySuspend { storage.readCredential(any()) } returns null
 
                 val store = createStore(storage = storage)
                 store.clearSessionCredentials()
 
                 store.authState.value.shouldBeInstanceOf<AuthState.NeedsLogin>()
                 verifySuspend { storage.delete("user_id") }
+            }
+        }
+
+        test("clearSessionCredentials that can't read the user id reports it instead of signing the listener out") {
+            runTest {
+                val storage = BlippingStorage(mutableMapOf("user_id" to Int.MAX_VALUE))
+                val store = createStore(storage = storage)
+
+                shouldThrow<SecureStorageUnavailableException> { store.clearSessionCredentials() }
+
+                storage.deleted shouldBe []
+            }
+        }
+
+        // The registration flag is a hint for an offline launch; the server's own answer is what counts.
+        for (setupRequired in [true, false]) {
+            test("checkServerStatus, setupRequired=$setupRequired: storage that refuses the registration flag doesn't hold it up") {
+                runTest {
+                    val store =
+                        createStore(
+                            storage = RefusingStorage(),
+                            instanceRepository = serverSaying(setupRequired),
+                        )
+
+                    val state = store.checkServerStatus()
+
+                    state shouldBe if (setupRequired) AuthState.NeedsSetup else AuthState.NeedsLogin(openRegistration = true)
+                    store.authState.value shouldBe state
+                }
+            }
+        }
+
+        test("refreshOpenRegistration shows the server's answer even when storage refuses to keep it") {
+            runTest {
+                val instanceRepository = createMockInstanceRepository()
+                everySuspend { instanceRepository.getServerInfo(forceRefresh = true) } sequentiallyReturns
+                    [
+                        AppResult.Success(createTestServerInfo(setupRequired = false, registrationPolicy = RegistrationPolicy.CLOSED)),
+                        AppResult.Success(createTestServerInfo(setupRequired = false, registrationPolicy = RegistrationPolicy.OPEN)),
+                    ]
+                val store = createStore(storage = RefusingStorage(), instanceRepository = instanceRepository)
+                store.checkServerStatus() shouldBe AuthState.NeedsLogin(openRegistration = false)
+
+                store.refreshOpenRegistration()
+
+                store.authState.value shouldBe AuthState.NeedsLogin(openRegistration = true)
             }
         }
 

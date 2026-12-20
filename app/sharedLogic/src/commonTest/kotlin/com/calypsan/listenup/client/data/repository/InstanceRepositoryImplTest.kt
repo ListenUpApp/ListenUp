@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
 import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.core.ServerUrl
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.AppResult as RpcResult
 import io.kotest.core.spec.style.FunSpec
@@ -176,6 +177,33 @@ class InstanceRepositoryImplTest :
             repository.getServerInfo(forceRefresh = true)
 
             persisted shouldBe "https://library.example.com"
+        }
+
+        test("getServerInfo answers, and still stores the rest, when storage refuses the remote URL") {
+            var peerVersion = ""
+            val repository =
+                InstanceRepositoryImpl(
+                    getServerUrl = { ServerUrl("http://192.168.1.10:8080") },
+                    instanceRpcFactory = FakeInstanceRpcFactory(RpcResult.Success(serverInfo)),
+                    persistRemoteUrl = { throw SecureStorageUnavailableException("server_remote_url") },
+                    persistPeerVersion = { version, _ -> peerVersion = version },
+                )
+
+            repository.getServerInfo(forceRefresh = true) shouldBe AppResult.Success(serverInfo)
+
+            peerVersion shouldBe serverInfo.version
+        }
+
+        test("getServerInfo answers when storage refuses the peer version") {
+            val repository =
+                InstanceRepositoryImpl(
+                    getServerUrl = { ServerUrl("http://192.168.1.10:8080") },
+                    instanceRpcFactory = FakeInstanceRpcFactory(RpcResult.Success(serverInfo)),
+                    persistRemoteUrl = { },
+                    persistPeerVersion = { _, _ -> throw SecureStorageUnavailableException("peer_server_version") },
+                )
+
+            repository.getServerInfo(forceRefresh = true) shouldBe AppResult.Success(serverInfo)
         }
 
         test("getServerInfo persists a null remote URL when the server has none") {

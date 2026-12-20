@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.PendingRegistration
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -97,7 +98,7 @@ internal class AuthSessionStore(
 
     /** Persists the cached flag and, when still on the login screen, flips the live auth state. */
     private suspend fun applyOpenRegistration(open: Boolean) {
-        secureStorage.save(KEY_OPEN_REGISTRATION, open.toString())
+        cacheOpenRegistration(open)
         val current = authState.value
         if (current is DomainAuthState.NeedsLogin && current.openRegistration != open) {
             authState.value = DomainAuthState.NeedsLogin(openRegistration = open)
@@ -176,7 +177,7 @@ internal class AuthSessionStore(
         for (key in [KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_SESSION_ID, KEY_USER_ID]) {
             try {
                 secureStorage.delete(key)
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 refusal = refusal ?: e
@@ -192,7 +193,8 @@ internal class AuthSessionStore(
             // Bump the epoch first: a concurrent late refresh that already captured the old epoch must
             // not re-persist over this lapse (C8). [clearAuthTokensLocked] bumps it too; guard against
             // double-invalidation by reading userId under the same lock.
-            val userId = getUserId()
+            // An id that can't be read is not "none": taken for that, a lapse would become a full sign-out.
+            val userId = secureStorage.readCredential(KEY_USER_ID)
             if (userId == null) {
                 // No persisted identity to lapse into (fresh install / already signed out) —
                 // fall back to the full clear rather than invent a SessionLapsed without a user.
@@ -367,7 +369,7 @@ internal class AuthSessionStore(
             is AppResult.Success -> {
                 logger.info { "checkServerStatus: getServerInfo succeeded (${startMark.elapsedNow()})" }
                 val openRegistration = result.data.registrationPolicy != RegistrationPolicy.CLOSED
-                secureStorage.save(KEY_OPEN_REGISTRATION, openRegistration.toString())
+                cacheOpenRegistration(openRegistration)
 
                 val newState =
                     if (result.data.setupRequired) {
@@ -388,6 +390,17 @@ internal class AuthSessionStore(
         }
     }
 
+    /** Remembers the flag for an offline launch. Only a hint, so storage that refuses the write loses nothing else. */
+    private suspend fun cacheOpenRegistration(open: Boolean) {
+        try {
+            secureStorage.save(KEY_OPEN_REGISTRATION, open.toString())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Couldn't remember whether the server takes registrations" }
+        }
+    }
+
     private suspend fun getCachedOpenRegistration(): Boolean =
         try {
             secureStorage.read(KEY_OPEN_REGISTRATION)?.toBooleanStrictOrNull() == true
@@ -402,10 +415,7 @@ internal class AuthSessionStore(
         when (val result = instanceRepository.getServerInfo(forceRefresh = true)) {
             is AppResult.Success -> {
                 val openRegistration = result.data.registrationPolicy != RegistrationPolicy.CLOSED
-                secureStorage.save(KEY_OPEN_REGISTRATION, openRegistration.toString())
-                if (authState.value is DomainAuthState.NeedsLogin) {
-                    authState.value = DomainAuthState.NeedsLogin(openRegistration = openRegistration)
-                }
+                applyOpenRegistration(openRegistration)
             }
 
             is AppResult.Failure -> {

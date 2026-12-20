@@ -362,6 +362,7 @@
     <string name="auth_approved">Approved!</string>
     <string name="auth_cancel_registration">Cancel registration</string>
     <string name="auth_change_server">Change server</string>
+    <string name="auth_change_server_failed">This device's secure storage isn't available right now. Try again in a moment.</string>
     <string name="auth_check_status">Check status</string>
     <string name="auth_checking_automatically">Checking automatically</string>
     <string name="auth_confirm_password">Confirm password</string>

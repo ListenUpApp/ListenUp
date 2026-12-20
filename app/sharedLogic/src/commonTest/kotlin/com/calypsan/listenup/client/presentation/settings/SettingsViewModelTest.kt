@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.presentation.settings
 
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 import io.kotest.matchers.types.shouldBeInstanceOf
 import dev.mokkery.MockMode
 import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.client.domain.repository.PushRepository
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ThemeMode
@@ -34,6 +36,7 @@ import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
+import dev.mokkery.matcher.any
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -559,6 +562,43 @@ class SettingsViewModelTest :
                 // Then
                 verifySuspend { fixture.libraryPreferences.setIgnoreTitleArticles(false) }
                 viewModel.state.value.ignoreTitleArticles shouldBe false
+            }
+        }
+
+        test("a setting this device can't store is reported, and the old value stays on screen") {
+            runTest {
+                val refused = SecureStorageUnavailableException("setting")
+                val fixture = createFixture()
+                everySuspend { fixture.localPreferences.setThemeMode(any()) } throws refused
+                everySuspend { fixture.localPreferences.setDynamicColorsEnabled(any()) } throws refused
+                everySuspend { fixture.localPreferences.setAutoRewindEnabled(any()) } throws refused
+                everySuspend { fixture.localPreferences.setWifiOnlyDownloads(any()) } throws refused
+                everySuspend { fixture.localPreferences.setHapticFeedbackEnabled(any()) } throws refused
+                everySuspend { fixture.libraryPreferences.setIgnoreTitleArticles(any()) } throws refused
+                everySuspend { fixture.libraryPreferences.setHideSingleBookSeries(any()) } throws refused
+                val viewModel = fixture.build()
+                backgroundScope.launch { viewModel.state.collect { } }
+                advanceUntilIdle()
+                val before = viewModel.state.value
+
+                fixture.errorBus.errors.test {
+                    for (
+                    change in
+                    listOf<SettingsViewModel.() -> Unit>(
+                        { setThemeMode(ThemeMode.DARK) },
+                        { setDynamicColorsEnabled(false) },
+                        { setAutoRewindEnabled(false) },
+                        { setWifiOnlyDownloads(false) },
+                        { setHapticFeedbackEnabled(false) },
+                        { setIgnoreTitleArticles(false) },
+                        { setHideSingleBookSeries(false) },
+                    )
+                    ) {
+                        viewModel.change()
+                        awaitItem().shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    }
+                }
+                viewModel.state.value shouldBe before
             }
         }
 

@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.client.test.SimulatedFailure
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
@@ -34,9 +35,12 @@ import com.calypsan.listenup.client.domain.repository.SyncStatusRepository
 import app.cash.turbine.test
 import app.cash.turbine.turbineScope
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.client.presentation.sync.ManualSyncRefresh
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -48,6 +52,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.FlowCollector
@@ -199,6 +204,7 @@ class LibraryViewModelTest :
                     syncStatusRepository = syncStatusRepository,
                     bookRatingRepository = bookRatingRepository,
                     manualSyncRefresh = manualSyncRefresh,
+                    errorBus = errorBus,
                     backgroundDispatcher = testDispatcher,
                 )
         }
@@ -537,6 +543,90 @@ class LibraryViewModelTest :
                 val loaded = viewModel.uiState.value as LibraryUiState.Loaded
                 loaded.ignoreTitleArticles shouldBe false
                 verifySuspend { fixture.libraryPreferences.setIgnoreTitleArticles(false) }
+            }
+        }
+
+        test("a choice this device can't store is reported, and the stored one shows again") {
+            runTest {
+                val refused = SecureStorageUnavailableException("sort")
+                val fixture = createFixture()
+                everySuspend { fixture.libraryPreferences.getBooksSortState() } returns "year:descending"
+                everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } throws refused
+                everySuspend { fixture.libraryPreferences.setSeriesSortState(any()) } throws refused
+                everySuspend { fixture.libraryPreferences.setAuthorsSortState(any()) } throws refused
+                everySuspend { fixture.libraryPreferences.setNarratorsSortState(any()) } throws refused
+                everySuspend { fixture.libraryPreferences.setIgnoreTitleArticles(any()) } throws refused
+                val viewModel = fixture.build()
+                backgroundScope.launch { viewModel.uiState.collect { } }
+                advanceUntilIdle()
+                val before = viewModel.uiState.value as LibraryUiState.Loaded
+
+                fixture.errorBus.errors.test {
+                    for (
+                    event in
+                    listOf(
+                        LibraryUiEvent.BooksCategoryChanged(SortCategory.AUTHOR),
+                        LibraryUiEvent.SeriesDirectionToggled,
+                        LibraryUiEvent.AuthorsDirectionToggled,
+                        LibraryUiEvent.NarratorsDirectionToggled,
+                        LibraryUiEvent.ToggleIgnoreTitleArticles,
+                    )
+                    ) {
+                        viewModel.onEvent(event)
+                        awaitItem().shouldBeInstanceOf<AuthError.CredentialsUnavailable>()
+                    }
+                }
+                advanceUntilIdle()
+
+                val after = viewModel.uiState.value as LibraryUiState.Loaded
+                before.booksSortState shouldBe SortState(SortCategory.YEAR, SortDirection.DESCENDING)
+                after.booksSortState shouldBe before.booksSortState
+                after.seriesSortState shouldBe before.seriesSortState
+                after.authorsSortState shouldBe before.authorsSortState
+                after.narratorsSortState shouldBe before.narratorsSortState
+                after.ignoreTitleArticles shouldBe before.ignoreTitleArticles
+            }
+        }
+
+        test("after a refused save, the last choice that was stored shows, not the one the screen opened with") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } returns Unit
+                val viewModel = fixture.build()
+                backgroundScope.launch { viewModel.uiState.collect { } }
+                advanceUntilIdle()
+                viewModel.onEvent(LibraryUiEvent.BooksCategoryChanged(SortCategory.AUTHOR))
+                advanceUntilIdle()
+
+                everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } throws
+                    SecureStorageUnavailableException("sort_books")
+                viewModel.onEvent(LibraryUiEvent.BooksCategoryChanged(SortCategory.YEAR))
+                advanceUntilIdle()
+
+                (viewModel.uiState.value as LibraryUiState.Loaded).booksSortState.category shouldBe SortCategory.AUTHOR
+            }
+        }
+
+        test("a refused save doesn't undo a newer choice") {
+            runTest {
+                val fixture = createFixture()
+                val gate = CompletableDeferred<Unit>()
+                everySuspend { fixture.libraryPreferences.setBooksSortState(any()) } calls { [key: String] ->
+                    if (key.startsWith("author")) {
+                        gate.await()
+                        throw SecureStorageUnavailableException("sort_books")
+                    }
+                }
+                val viewModel = fixture.build()
+                backgroundScope.launch { viewModel.uiState.collect { } }
+                advanceUntilIdle()
+
+                viewModel.onEvent(LibraryUiEvent.BooksCategoryChanged(SortCategory.AUTHOR))
+                viewModel.onEvent(LibraryUiEvent.BooksCategoryChanged(SortCategory.YEAR))
+                gate.complete(Unit)
+                advanceUntilIdle()
+
+                (viewModel.uiState.value as LibraryUiState.Loaded).booksSortState.category shouldBe SortCategory.YEAR
             }
         }
 
