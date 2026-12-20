@@ -1,0 +1,639 @@
+package com.calypsan.listenup.client.presentation.readingorder
+
+import app.cash.turbine.ReceiveTurbine
+import app.cash.turbine.test
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.error.BookError
+import com.calypsan.listenup.api.error.ReadingOrderError
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.choice
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.core.SeriesId
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+
+/** Editing one reading order of the small Cosmere library: its name, its books and their sequence, and its end. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReadingOrderEditorViewModelTest :
+    FunSpec({
+        beforeTest { Dispatchers.setMain(StandardTestDispatcher()) }
+        afterTest { Dispatchers.resetMain() }
+
+        // ── What it shows ───────────────────────────────────────────────────────
+
+        test("the order opens with its name, its series, and its books numbered and placed") {
+            runTest {
+                val editor = openEditor()
+
+                editor.ready.name shouldBe "Ultimate Read Order"
+                editor.ready.seriesName shouldBe "Cosmere"
+                editor.ready.rows.map { Triple(it.entryId, it.number, it.book.id.value) } shouldContainExactly
+                    [
+                        Triple("ultimate-0", 1, "elantris"),
+                        Triple("ultimate-1", 2, "final-empire"),
+                        Triple("ultimate-2", 3, "secret-history"),
+                        Triple("ultimate-3", 4, "alloy"),
+                    ]
+                editor.ready.rows.map { it.place } shouldContainExactly
+                    [
+                        BookPlaceUi("Cosmere", isAlsoIn = true, sequence = null),
+                        BookPlaceUi("Mistborn Era 1", isAlsoIn = false, sequence = "1"),
+                        BookPlaceUi("Mistborn", isAlsoIn = true, sequence = null),
+                        BookPlaceUi("Mistborn Era 2", isAlsoIn = false, sequence = "1"),
+                    ]
+            }
+        }
+
+        test("books the reader can't see leave no gap in the numbers") {
+            runTest {
+                val editor = openEditor(held = setOf("final-empire"))
+
+                editor.ready.rows.map { it.number to it.book.id.value } shouldContainExactly
+                    [1 to "elantris", 2 to "secret-history", 3 to "alloy"]
+            }
+        }
+
+        test("going offline shows, and changes still save") {
+            runTest {
+                val editor = openEditor()
+                editor.ready.isOnline shouldBe true
+
+                editor.network.onlineFlow.value = false
+                editor.viewModel.moveToTop("ultimate-3")
+                advanceUntilIdle()
+
+                editor.ready.isOnline shouldBe false
+                editor.stored.first() shouldBe "alloy"
+            }
+        }
+
+        // ── Gone ────────────────────────────────────────────────────────────────
+
+        test("an order deleted on another device is gone") {
+            runTest {
+                val editor = openEditor()
+                editor.ready
+
+                editor.orders.readingOrders.value = ReadingOrders()
+                advanceUntilIdle()
+
+                editor.viewModel.state.value shouldBe ReadingOrderEditorUiState.Gone
+            }
+        }
+
+        test("a maker who loses the permission can no longer edit") {
+            runTest {
+                val editor = openEditor()
+                editor.ready
+
+                editor.access.granted.value = emptySet()
+                advanceUntilIdle()
+                editor.viewModel.state.value shouldBe ReadingOrderEditorUiState.Gone
+
+                editor.viewModel.moveToTop("ultimate-3")
+                editor.viewModel.commitName("Mine now")
+                advanceUntilIdle()
+                editor.writes.reorders.shouldBeEmpty()
+                editor.orders.readingOrders.value.orders
+                    .single()
+                    .name shouldBe "Ultimate Read Order"
+            }
+        }
+
+        test("someone else's order can't be edited, unless the reader is an admin") {
+            runTest {
+                openEditor(readerId = "other").viewModel.state.value shouldBe ReadingOrderEditorUiState.Gone
+                openEditor(readerId = "other", isAdmin = true).ready.name shouldBe "Ultimate Read Order"
+            }
+        }
+
+        // ── Name ────────────────────────────────────────────────────────────────
+
+        test("a name saves when it is committed") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.commitName("  Reading with Vin ")
+                advanceUntilIdle()
+
+                editor.ready.name shouldBe "Reading with Vin"
+                editor.ready.nameError.shouldBeNull()
+            }
+        }
+
+        test("a refused name shows why, keeps the saved one, and clears once it is typed in again") {
+            runTest {
+                val editor = openEditor()
+                val invalid = ReadingOrderError.InvalidName()
+                editor.failWith(invalid)
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.commitName("")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+                editor.ready.nameError shouldBe invalid
+                editor.ready.name shouldBe "Ultimate Read Order"
+
+                editor.viewModel.clearNameError()
+                advanceUntilIdle()
+                editor.ready.nameError.shouldBeNull()
+            }
+        }
+
+        test("going back to the saved name clears the error") {
+            runTest {
+                val editor = openEditor()
+                editor.failWith(ReadingOrderError.NameAlreadyExists())
+                editor.viewModel.commitName("Taken")
+                advanceUntilIdle()
+                editor.ready.nameError shouldBe ReadingOrderError.NameAlreadyExists()
+
+                editor.failWith(null)
+                editor.viewModel.commitName("Ultimate Read Order")
+                advanceUntilIdle()
+
+                editor.ready.nameError.shouldBeNull()
+            }
+        }
+
+        test("a name that can't be saved for another reason is reported, not shown as a bad name") {
+            runTest {
+                val editor = openEditor()
+                val error = TransportError.NetworkUnavailable()
+                editor.failWith(error)
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.commitName("Reading with Vin")
+                    awaitItem() shouldBe error
+                }
+                editor.ready.nameError.shouldBeNull()
+            }
+        }
+
+        // ── Moving ──────────────────────────────────────────────────────────────
+
+        test("a book moves one place, to either end, or to any place, and says where it landed") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.moveDown("ultimate-0")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("elantris", position = 2, total = 4)
+                    editor.viewModel.moveUp("ultimate-2")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("secret-history", position = 2, total = 4)
+                    editor.viewModel.moveToTop("ultimate-3")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("alloy", position = 1, total = 4)
+                    editor.viewModel.moveToBottom("ultimate-1")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("final-empire", position = 4, total = 4)
+                    editor.viewModel.moveEntry("ultimate-0", toIndex = 1)
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("elantris", position = 2, total = 4)
+                }
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["alloy", "elantris", "secret-history", "final-empire"]
+                editor.listed shouldContainExactly editor.stored
+            }
+        }
+
+        test("two quick moves both count, without waiting for the first to show") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.moveDown("ultimate-0")
+                editor.viewModel.moveDown("ultimate-0")
+                advanceUntilIdle()
+
+                editor.stored shouldContainExactly ["final-empire", "secret-history", "elantris", "alloy"]
+            }
+        }
+
+        test("a move past either end, or of a book that has gone, does nothing") {
+            runTest {
+                val editor = openEditor()
+                editor.ready
+
+                editor.viewModel.events.test {
+                    editor.viewModel.moveUp("ultimate-0")
+                    editor.viewModel.moveDown("ultimate-3")
+                    editor.viewModel.moveToTop("no-such-entry")
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+                editor.writes.reorders.shouldBeEmpty()
+            }
+        }
+
+        test("a move shows before it is saved, and an echo of the old order meanwhile changes nothing") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+
+                editor.viewModel.moveToTop("ultimate-3")
+                advanceUntilIdle()
+                editor.listed shouldContainExactly ["alloy", "elantris", "final-empire", "secret-history"]
+
+                editor.echo { it.copy(lastChangedAt = 5) }
+                advanceUntilIdle()
+                editor.listed shouldContainExactly ["alloy", "elantris", "final-empire", "secret-history"]
+
+                saving.complete(Unit)
+                advanceUntilIdle()
+                editor.listed shouldContainExactly ["alloy", "elantris", "final-empire", "secret-history"]
+            }
+        }
+
+        test("once a move is saved, another device's later order shows") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.moveToTop("ultimate-3")
+                advanceUntilIdle()
+
+                editor.echo { it.copy(entries = it.entries.reversed()) }
+                advanceUntilIdle()
+
+                editor.listed shouldContainExactly ["secret-history", "final-empire", "elantris", "alloy"]
+            }
+        }
+
+        test("a move that can't be saved goes back, and reports why") {
+            runTest {
+                val editor = openEditor()
+                val error = TransportError.NetworkUnavailable()
+                editor.failWith(error)
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.moveToTop("ultimate-3")
+                    awaitItem() shouldBe error
+                }
+                advanceUntilIdle()
+
+                editor.listed shouldContainExactly editor.stored
+                editor.listed.first() shouldBe "elantris"
+            }
+        }
+
+        // ── Dragging ────────────────────────────────────────────────────────────
+
+        test("a lifted book moves at once and is saved only when it is dropped") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.liftEntry("ultimate-0")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Lifted("elantris", position = 1, total = 4)
+                    editor.viewModel.moveLifted(toIndex = 1)
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("elantris", position = 2, total = 4)
+                    editor.viewModel.moveLifted(toIndex = 2)
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("elantris", position = 3, total = 4)
+                    advanceUntilIdle()
+                    editor.ready.liftedEntryId shouldBe "ultimate-0"
+                    editor.ready.rows.map { it.number to it.book.id.value } shouldContainExactly
+                        [1 to "final-empire", 2 to "secret-history", 3 to "elantris", 4 to "alloy"]
+                    editor.writes.reorders.shouldBeEmpty()
+
+                    editor.viewModel.dropLifted()
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Dropped("elantris", position = 3, total = 4)
+                }
+                advanceUntilIdle()
+
+                editor.ready.liftedEntryId.shouldBeNull()
+                editor.writes.reorders shouldContainExactly [["ultimate-1", "ultimate-2", "ultimate-0", "ultimate-3"]]
+                editor.stored shouldContainExactly ["final-empire", "secret-history", "elantris", "alloy"]
+            }
+        }
+
+        test("another device's change doesn't move the rows under a drag, but its books come and go") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                editor.viewModel.moveLifted(toIndex = 1)
+                advanceUntilIdle()
+
+                editor.echo { order ->
+                    val others = order.entries.filterNot { it.id.value == "ultimate-2" }.reversed()
+                    order.copy(entries = others + ReadingOrderEntry(ReadingOrderEntryId("added"), BookId("well")))
+                }
+                advanceUntilIdle()
+                editor.listed shouldContainExactly ["final-empire", "elantris", "alloy", "well"]
+
+                editor.viewModel.dropLifted()
+                advanceUntilIdle()
+                editor.stored shouldContainExactly ["final-empire", "elantris", "alloy", "well"]
+            }
+        }
+
+        test("a cancelled lift puts the book back and saves nothing") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                editor.viewModel.moveLifted(toIndex = 3)
+                advanceUntilIdle()
+
+                editor.viewModel.events.test {
+                    repeat(2) { awaitItem() }
+                    editor.viewModel.cancelLift()
+                    awaitItem() shouldBe ReadingOrderEditorEvent.LiftCancelled("elantris", position = 1, total = 4)
+                }
+                advanceUntilIdle()
+
+                editor.ready.liftedEntryId.shouldBeNull()
+                editor.listed shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+                editor.writes.reorders.shouldBeEmpty()
+            }
+        }
+
+        test("a book dropped where it was lifted saves nothing") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.liftEntry("ultimate-0")
+                    editor.viewModel.dropLifted()
+                    awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Lifted>()
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Dropped("elantris", position = 1, total = 4)
+                }
+                advanceUntilIdle()
+
+                editor.writes.reorders.shouldBeEmpty()
+            }
+        }
+
+        test("a lifted book that another device takes out is no longer lifted") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.liftEntry("ultimate-0")
+                advanceUntilIdle()
+                editor.ready.liftedEntryId shouldBe "ultimate-0"
+
+                editor.echo { it.copy(entries = it.entries.drop(1)) }
+                advanceUntilIdle()
+                editor.ready.liftedEntryId.shouldBeNull()
+
+                editor.viewModel.dropLifted()
+                advanceUntilIdle()
+                editor.writes.reorders.shouldBeEmpty()
+                editor.listed shouldContainExactly ["final-empire", "secret-history", "alloy"]
+            }
+        }
+
+        // ── Removing ────────────────────────────────────────────────────────────
+
+        test("a removed book comes back where it was, once") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-1")
+                    val undo = awaitRemoved("final-empire")
+                    advanceUntilIdle()
+                    editor.listed shouldContainExactly ["elantris", "secret-history", "alloy"]
+
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                    editor.listed shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+
+                    // Taken out again, the first Undo is spent.
+                    editor.viewModel.removeEntry(editor.ready.rows[1].entryId)
+                    val _ = awaitRemoved("final-empire")
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                    editor.listed shouldContainExactly ["elantris", "secret-history", "alloy"]
+                }
+            }
+        }
+
+        test("a book put back follows the row that was above it, wherever that row is now") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-1")
+                    val undo = awaitRemoved("final-empire")
+                    editor.viewModel.moveToBottom("ultimate-0")
+                    advanceUntilIdle()
+                    editor.listed shouldContainExactly ["secret-history", "alloy", "elantris"]
+                    cancelAndIgnoreRemainingEvents()
+
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                }
+
+                editor.listed shouldContainExactly ["secret-history", "alloy", "elantris", "final-empire"]
+            }
+        }
+
+        test("a book that was first comes back first") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-0")
+                    editor.viewModel.undoRemove(awaitRemoved("elantris"))
+                    advanceUntilIdle()
+                }
+
+                editor.listed shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+            }
+        }
+
+        test("a book whose row above has gone comes back at the end") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-1")
+                    val undo = awaitRemoved("final-empire")
+                    editor.viewModel.removeEntry("ultimate-0")
+                    val _ = awaitRemoved("elantris")
+                    advanceUntilIdle()
+
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                }
+
+                editor.listed shouldContainExactly ["secret-history", "alloy", "final-empire"]
+            }
+        }
+
+        test("a book put back keeps its place when a move was still showing") {
+            runTest {
+                val editor = openEditor()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.moveToTop("ultimate-3")
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Moved("alloy", position = 1, total = 4)
+                    editor.viewModel.removeEntry("ultimate-0")
+                    val undo = awaitRemoved("elantris")
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                }
+
+                editor.listed shouldContainExactly ["alloy", "elantris", "final-empire", "secret-history"]
+                editor.stored shouldContainExactly editor.listed
+            }
+        }
+
+        test("an undo that fails reports why, and works again") {
+            runTest {
+                val editor = openEditor()
+                val held = BookError.HeldForReview()
+
+                editor.viewModel.events.test {
+                    editor.viewModel.removeEntry("ultimate-1")
+                    val undo = awaitRemoved("final-empire")
+
+                    editor.failWith(held)
+                    editor.errorBus.errors.test {
+                        editor.viewModel.undoRemove(undo)
+                        awaitItem() shouldBe held
+                    }
+
+                    editor.failWith(null)
+                    editor.viewModel.undoRemove(undo)
+                    advanceUntilIdle()
+                }
+                editor.listed shouldContainExactly ["elantris", "final-empire", "secret-history", "alloy"]
+            }
+        }
+
+        // ── Deleting ────────────────────────────────────────────────────────────
+
+        [
+            Triple(null, true, OrderFollowersUi.Unknown),
+            Triple(0, false, OrderFollowersUi.Nobody),
+            Triple(1, true, OrderFollowersUi.OnlyYou),
+            Triple(0, true, OrderFollowersUi.OnlyYou),
+            Triple(1, false, OrderFollowersUi.OnePerson),
+            Triple(3, true, OrderFollowersUi.People(3, includesYou = true)),
+            Triple(3, false, OrderFollowersUi.People(3, includesYou = false)),
+        ].forEach { [count, follows, followers] ->
+            test("the delete dialog with ${count ?: "unknown"} followers, the reader ${if (follows) "one" else "not one"} of them") {
+                runTest {
+                    val choices = if (follows) mapOf(SeriesId("mistborn") to ultimate.choice) else emptyMap()
+                    val editor = openEditor(ReadingOrders([ultimate], choices))
+                    editor.orders.followers = count
+
+                    editor.viewModel.openDelete()
+                    advanceUntilIdle()
+
+                    editor.ready.deletion shouldBe OrderDeletionUi(followers, isDeleting = false)
+                }
+            }
+        }
+
+        test("following another order isn't following this one") {
+            runTest {
+                val choices = mapOf(SeriesId("cosmere") to ReadingOrderChoice.PublicationOrder)
+                val editor = openEditor(ReadingOrders([ultimate], choices))
+                editor.orders.followers = 2
+
+                editor.viewModel.openDelete()
+                advanceUntilIdle()
+
+                editor.ready.deletion?.followers shouldBe OrderFollowersUi.People(2, includesYou = false)
+            }
+        }
+
+        test("deleting shows that it is under way until the order is gone, and can't be called off") {
+            runTest {
+                val editor = openEditor()
+                val syncing = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { syncing.await() }
+
+                editor.viewModel.events.test {
+                    editor.viewModel.openDelete()
+                    editor.viewModel.confirmDelete()
+                    advanceUntilIdle()
+                    editor.viewModel.dismissDelete()
+                    editor.viewModel.moveToTop("ultimate-3")
+                    advanceUntilIdle()
+                    editor.ready.deletion shouldBe OrderDeletionUi(OrderFollowersUi.Unknown, isDeleting = true)
+                    expectNoEvents()
+
+                    syncing.complete(Unit)
+                    awaitItem() shouldBe ReadingOrderEditorEvent.Deleted("Ultimate Read Order")
+                }
+                advanceUntilIdle()
+
+                editor.viewModel.state.value shouldBe ReadingOrderEditorUiState.Gone
+                editor.writes.reorders.shouldBeEmpty()
+            }
+        }
+
+        test("a delete that fails reports why and can be tried again") {
+            runTest {
+                val editor = openEditor()
+                val error = TransportError.NetworkUnavailable()
+                editor.failWith(error)
+                editor.viewModel.openDelete()
+
+                editor.errorBus.errors.test {
+                    editor.viewModel.confirmDelete()
+                    awaitItem() shouldBe error
+                }
+                advanceUntilIdle()
+
+                editor.ready.deletion shouldBe OrderDeletionUi(OrderFollowersUi.Unknown, isDeleting = false)
+            }
+        }
+
+        test("a dismissed dialog deletes nothing") {
+            runTest {
+                val editor = openEditor()
+                editor.viewModel.openDelete()
+                advanceUntilIdle()
+                editor.ready.deletion shouldBe OrderDeletionUi(OrderFollowersUi.Unknown, isDeleting = false)
+
+                editor.viewModel.dismissDelete()
+                editor.viewModel.confirmDelete()
+                advanceUntilIdle()
+
+                editor.ready.deletion.shouldBeNull()
+            }
+        }
+
+        // ── Leaving ─────────────────────────────────────────────────────────────
+
+        test("a change made just before leaving is still saved") {
+            runTest {
+                val editor = openEditor()
+                val saving = CompletableDeferred<Unit>()
+                editor.writes.beforeWriting = { saving.await() }
+                editor.viewModel.moveToTop("ultimate-3")
+                editor.viewModel.commitName("Reading with Vin")
+
+                editor.leave()
+                saving.complete(Unit)
+                advanceUntilIdle()
+
+                editor.stored.first() shouldBe "alloy"
+                editor.orders.readingOrders.value.orders
+                    .single()
+                    .name shouldBe "Reading with Vin"
+            }
+        }
+    })
+
+private suspend fun ReceiveTurbine<ReadingOrderEditorEvent>.awaitRemoved(title: String): RemovedBookToken {
+    val removed = awaitItem().shouldBeInstanceOf<ReadingOrderEditorEvent.Removed>()
+    removed.title shouldBe title
+    return removed.undo
+}

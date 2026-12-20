@@ -105,6 +105,7 @@ import com.calypsan.listenup.client.presentation.profile.EditProfileViewModel
 import com.calypsan.listenup.client.presentation.profile.UserProfileViewModel
 import com.calypsan.listenup.client.presentation.search.SearchViewModel
 import com.calypsan.listenup.client.presentation.search.SeeAllSearchViewModel
+import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailViewModel
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditViewModel
 import com.calypsan.listenup.client.presentation.settings.DevicesViewModel
@@ -466,6 +467,9 @@ object KoinHelper {
     fun getCreateEditShelfViewModel(): CreateEditShelfViewModel = resolve(CreateEditShelfViewModel::class)
 
     fun getSeriesEditViewModel(): SeriesEditViewModel = resolve(SeriesEditViewModel::class)
+
+    fun getReadingOrderEditorViewModel(orderId: String): ReadingOrderEditorViewModel =
+        resolveWithParams(ReadingOrderEditorViewModel::class, [orderId])
 
     fun getChapterEditorViewModel(bookId: String): ChapterEditorViewModel =
         resolveWithParams(ChapterEditorViewModel::class, [bookId])
