@@ -71,15 +71,27 @@ fun ProvideNowPlayingInsets(
     content: @Composable () -> Unit,
 ) {
     val target = nowPlayingClearance(barVisible, latchedFootprint)
-    val animated by animateDpAsState(
-        targetValue = target,
-        // Matches the mini-player's own move (NowPlayingHost), so content clears it in step.
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "nowPlayingInset",
-    )
+    val animated = animatedClearance(target, label = "nowPlayingInset")
     CompositionLocalProvider(
         LocalNowPlayingInsets provides WindowInsets(bottom = animated),
     ) {
         content()
     }
+}
+
+/**
+ * [target] on the mini player's spring, for the space under it: the bar and the content that clears it move in step.
+ * The expressive spring swings past its target, and space below zero crashes `Modifier.padding`, so it stops at zero.
+ */
+@Composable
+internal fun animatedClearance(
+    target: Dp,
+    label: String,
+): Dp {
+    val animated by animateDpAsState(
+        targetValue = target,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = label,
+    )
+    return animated.coerceAtLeast(0.dp)
 }

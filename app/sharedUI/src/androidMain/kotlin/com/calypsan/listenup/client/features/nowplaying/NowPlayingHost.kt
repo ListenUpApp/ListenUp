@@ -7,8 +7,6 @@ import com.calypsan.listenup.client.features.nowplaying.morph.rememberEntryMotio
 import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
 import com.calypsan.listenup.client.features.nowplaying.morph.morphHost
 import com.calypsan.listenup.client.foldable.LocalFold
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.design.components.animatedClearance
 import com.calypsan.listenup.client.playback.SpeedStep
 import com.calypsan.listenup.client.presentation.player.ContributorPickerType
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
@@ -99,7 +98,6 @@ internal fun NowPlayingHost(
     // well as the seek, so the button can never claim a number the press does not honour.
     val skipBackwardSec = loaded?.run { settings.skipBackSec } ?: 0
     val skipForwardSec = loaded?.run { settings.skipForwardSec } ?: 0
-    val motion = MaterialTheme.motionScheme
 
     // A revoked book closes Now Playing; the mini player then says "No longer in your library" with ✕.
     val closesNowPlaying = PlayerCards.closesNowPlaying(state)
@@ -169,12 +167,7 @@ internal fun NowPlayingHost(
             // inset, which is what LocalNowPlayingInsets must span for ListenUpScaffold to clear it. (On the shell the
             // bar lives in AppShell's bottomBar, above the navigation bar, which pads the tab content itself.)
             val snackbarPadding = if (isSnackbarVisible) SnackbarHeight + 8.dp else 0.dp
-            val bottomPadding by animateDpAsState(
-                targetValue = snackbarPadding,
-                // Matches ProvideNowPlayingInsets, so content clears the bar in step with it.
-                animationSpec = motion.defaultSpatialSpec(),
-                label = "miniPlayerPosition",
-            )
+            val bottomPadding = animatedClearance(snackbarPadding, label = "miniPlayerPosition")
             val density = LocalDensity.current
             NowPlayingBar(
                 state = state,
