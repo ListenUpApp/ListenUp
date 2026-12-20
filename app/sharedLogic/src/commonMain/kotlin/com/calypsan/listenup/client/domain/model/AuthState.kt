@@ -4,7 +4,7 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNot
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
 /**
@@ -126,27 +126,28 @@ val AuthState.isInShell: Boolean
             -> false
         }
 
+/** Whose shell is up: the id while [isInShell] ([AuthState.Authenticated] or [AuthState.SessionLapsed]), else null. */
+internal val AuthState.listenerId: String?
+    get() =
+        when (this) {
+            is AuthState.Authenticated -> userId.value
+
+            is AuthState.SessionLapsed -> userId.value
+
+            is AuthState.Initializing,
+            is AuthState.NeedsServerUrl,
+            is AuthState.CheckingServer,
+            is AuthState.NeedsSetup,
+            is AuthState.NeedsLogin,
+            is AuthState.PendingApproval,
+            -> null
+        }
+
 /**
- * The signed-in listener's id, from the same [AuthState] the repositories and the outbox key their
- * writes by: the id while the shell is up ([AuthState.Authenticated] or [AuthState.SessionLapsed]),
- * null once signed out — and nothing at all while [AuthState.Initializing], so a consumer waits for
- * the answer rather than treating the listener as nobody for a frame (and, say, offering "Rate" to
- * someone who has rated).
+ * The signed-in listener's id, from the same [AuthState] the repositories and the outbox key their writes by: their
+ * [listenerId], null once signed out, and nothing at all while that is undecided ([isDecided]). "Nobody" is an answer
+ * consumers act on (offering "Rate" to someone who has rated, turning the assistant functions off), so one who can't
+ * be named yet, at launch or while storage can't be read, is waited for instead.
  */
 internal fun Flow<AuthState>.signedInUserId(): Flow<String?> =
-    filterNot { it is AuthState.Initializing }
-        .map { state ->
-            when (state) {
-                is AuthState.Authenticated -> state.userId.value
-
-                is AuthState.SessionLapsed -> state.userId.value
-
-                is AuthState.Initializing,
-                is AuthState.NeedsServerUrl,
-                is AuthState.CheckingServer,
-                is AuthState.NeedsSetup,
-                is AuthState.NeedsLogin,
-                is AuthState.PendingApproval,
-                -> null
-            }
-        }.distinctUntilChanged()
+    filter { it.isDecided }.map { it.listenerId }.distinctUntilChanged()

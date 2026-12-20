@@ -27,6 +27,22 @@ class SignedInUserIdTest :
             }
         }
 
+        // "Nobody" is an answer: it turns the assistant functions off, which the system remembers across restarts.
+        test("says nothing on the sign-in screen an unreadable store fell back to, nor while the server is asked") {
+            runTest {
+                val auth = MutableStateFlow<AuthState>(AuthState.CheckingServer)
+
+                auth.signedInUserId().test {
+                    expectNoEvents()
+                    auth.value = AuthState.NeedsLogin(storedSignInUnreadable = true)
+                    expectNoEvents()
+                    auth.value = AuthState.Authenticated(UserId("me"), SessionId("s"))
+                    awaitItem() shouldBe "me"
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
         test("a lapsed session is still you; signing out is nobody") {
             runTest {
                 val auth = MutableStateFlow<AuthState>(AuthState.SessionLapsed(UserId("me")))
