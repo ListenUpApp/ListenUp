@@ -85,17 +85,20 @@ private fun UserEntity.toDomain(): User =
         firstName = firstName,
         lastName = lastName,
         isAdmin = isRoot,
-        permissions =
-            UserPermissions(
-                canEditMetadata = canEdit,
-                canCurateLibrary = canCurateLibrary,
-                canContributeStoryWorld = canContributeStoryWorld,
-                canCurateStoryWorld = canCurateStoryWorld,
-                canMakeReadingOrders = canMakeReadingOrders,
-            ),
+        permissions = permissions(),
         tagline = tagline,
         createdAtMs = createdAt.epochMillis,
         updatedAtMs = updatedAt.epochMillis,
+    )
+
+/** The permission flags stored on this row: the one place they are read off it. */
+internal fun UserEntity.permissions(): UserPermissions =
+    UserPermissions(
+        canEditMetadata = canEdit,
+        canCurateLibrary = canCurateLibrary,
+        canContributeStoryWorld = canContributeStoryWorld,
+        canCurateStoryWorld = canCurateStoryWorld,
+        canMakeReadingOrders = canMakeReadingOrders,
     )
 
 /**
