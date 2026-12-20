@@ -476,7 +476,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("what came before is read twice in a wave, however many removals fail and books wait") {
-            var lookups = 0
+            var payloadsRead = 0
             withOrderRig(
                 wrapDao = { dao ->
                     object : PendingOperationV2Dao by dao {
@@ -486,10 +486,10 @@ class ReadingOrderOutboxWaitTest :
                             before: Long,
                             ownerUserId: String?,
                             maxAttempts: Int,
-                        ): List<String> {
-                            lookups++
-                            return dao.queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
-                        }
+                        ): List<String> =
+                            dao
+                                .queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
+                                .also { payloadsRead += it.size }
                     }
                 },
             ) { rig ->
@@ -502,8 +502,8 @@ class ReadingOrderOutboxWaitTest :
 
                 rig.queue.drain().heldBack shouldBe 10
 
-                // Once as the first book's turn comes, and once when the wave is over.
-                lookups shouldBe 2
+                // All ten removals as the first book's turn comes, and again when the wave is over.
+                payloadsRead shouldBe 20
             }
         }
 
@@ -549,6 +549,57 @@ class ReadingOrderOutboxWaitTest :
                 rig.queue.drain()
                 rig.server.calls shouldContainExactly ["add e1", "add e1", "reorder ro"]
                 rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("a removal waits for an earlier rearrangement, so what travels with the removed entry has moved first") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["reorder ro"] = TransportError.Server5xx(statusCode = 503)
+                rig.reorder("ro", ["b", "a"])
+                rig.removeBook("a", "ro")
+
+                rig.queue.drain().heldBack shouldBe 1
+                rig.server.calls shouldContainExactly ["reorder ro"]
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["reorder ro", "reorder ro", "remove a"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("a removal doesn't wait for a later rearrangement") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["remove a"] = TransportError.Server5xx(statusCode = 503)
+                rig.removeBook("a", "ro")
+                rig.reorder("ro", ["c", "b"])
+
+                rig.queue.drain().heldBack shouldBe 0
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["remove a", "reorder ro", "remove a"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("adds, rearrangements and removals that each fail once all go, each in its turn") {
+            withOrderRig { rig ->
+                val calls = ["add a", "reorder ro", "remove b", "add c", "remove a"]
+                rig.server.orders += "ro"
+                for (call in calls) rig.server.entryFailures[call] = TransportError.Server5xx(statusCode = 503)
+                rig.addBook("a", "ro")
+                rig.reorder("ro", ["b", "a"])
+                rig.removeBook("b", "ro")
+                rig.addBook("c", "ro")
+                rig.removeBook("a", "ro")
+
+                repeat(calls.size + 1) { rig.queue.drain() }
+
+                rig.queued().shouldBeEmpty()
+                rig.deadLetters().shouldBeEmpty()
+                rig.server.calls.filterNot { it == "remove a" } shouldContainExactly
+                    calls.dropLast(1).flatMap { call -> [call, call] }
             }
         }
 

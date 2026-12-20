@@ -193,7 +193,9 @@ internal object OutboxChannels {
     // have. An add also waits for everything queued before it: for removes, because a book taken out and put back
     // is refused while its old entry is still there; for adds, because the server puts each one last; and for
     // reorders, because one that doesn't name the new entry would carry it along behind whatever it follows. A
-    // reorder waits for earlier adds, because it can't place a book that isn't there yet.
+    // reorder waits for earlier adds, because it can't place a book that isn't there yet. A remove waits for earlier
+    // reorders, because an entry this device doesn't know travels with the one it follows, and has to have moved
+    // before that one goes.
     val ReadingOrderBooks =
         OutboxChannel(
             name = SyncDomains.READING_ORDER_BOOKS.name,
@@ -212,6 +214,7 @@ internal object OutboxChannels {
                 mapOf(
                     OpKind.Create to setOf(OpKind.Delete, OpKind.Create, OpKind.Update),
                     OpKind.Update to setOf(OpKind.Create),
+                    OpKind.Delete to setOf(OpKind.Update),
                 ),
         )
 
