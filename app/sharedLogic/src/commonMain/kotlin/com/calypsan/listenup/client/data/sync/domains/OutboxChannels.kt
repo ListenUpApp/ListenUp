@@ -20,6 +20,7 @@ import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.dto.SeriesMutation
 import com.calypsan.listenup.api.dto.entity.EntityMutation
 import com.calypsan.listenup.api.dto.worldevent.EventsBatch
+import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.sync.SyncDomains
@@ -175,13 +176,15 @@ internal object OutboxChannels {
 
     // Reading orders (#962) are offline-first from the start, create included: the client mints the id, so
     // a create replays idempotently (same id, same maker → Success). Rename is last-write-wins; delete is
-    // idempotent (NotFound drains as success).
+    // idempotent (NotFound drains as success). The server looks for the id before it judges the name, so a create
+    // refused for its name was never stored, whatever became of the attempts before it.
     val ReadingOrders =
         OutboxChannel(
             name = SyncDomains.READING_ORDERS.name,
             serializer = ReadingOrderMutation.serializer(),
             ops = setOf(OpKind.Create, OpKind.Update, OpKind.Delete),
             idempotent = true,
+            createNeverLanded = { it is ReadingOrderError.NameAlreadyExists || it is ReadingOrderError.InvalidName },
         )
 
     // Reading-order entries: add (Create) and remove (Delete) are idempotent server-side and keyed by the

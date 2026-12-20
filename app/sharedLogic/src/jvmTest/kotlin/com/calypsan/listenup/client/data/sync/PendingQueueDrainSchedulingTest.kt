@@ -309,28 +309,11 @@ class PendingQueueDrainSchedulingTest :
                         buildEngine(db, queue, state, FakeSyncStreamClient(state), scope, retryBackoffMillis = 60_000L)
                     // The tag op succeeds, so the wave makes progress; the books are all that is left beside the create.
                     queue.enqueue(tagsChannel, "t1", OpKind.Upsert, "{}", "u1")
-                    queue.enqueue(
-                        OutboxChannels.ReadingOrders,
-                        "ro",
-                        OpKind.Create,
-                        contractJson.encodeToString(
-                            ReadingOrderMutation.serializer(),
-                            ReadingOrderMutation.Create("cosmere", "Mine"),
-                        ),
-                        "u1",
-                    )
-                    for (entryId in ["e1", "e2"]) {
-                        queue.enqueue(
-                            OutboxChannels.ReadingOrderBooks,
-                            entryId,
-                            OpKind.Create,
-                            contractJson.encodeToString(
-                                ReadingOrderBookMutation.serializer(),
-                                ReadingOrderBookMutation.Add(entryId, "ro", "b1"),
-                            ),
-                            "u1",
-                        )
-                    }
+                    queue.enqueueReadingOrder("ro")
+                    queue.enqueueEntry("e1", OpKind.Create, ReadingOrderBookMutation.Add("e1", "ro", "b1"))
+                    // A second op behind a held one is waiting just the same.
+                    queue.enqueueEntry("e1", OpKind.Delete, ReadingOrderBookMutation.Remove("e1", "ro"))
+                    queue.enqueueEntry("e2", OpKind.Create, ReadingOrderBookMutation.Add("e2", "ro", "b1"))
 
                     engine.start(currentUserId = "u1")
                     withTimeout(TIMEOUT_SECONDS.seconds) {
@@ -338,6 +321,38 @@ class PendingQueueDrainSchedulingTest :
                     }
 
                     assertStaysAt(expected = 1) { creates.get() }
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
+        test("a book queued under an earlier clock than its order still goes out without another trigger") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val sent = MutableSharedFlow<String>(replay = 64)
+                    val clock = AtomicLong(2_000)
+                    val queue =
+                        PendingOperationQueue(
+                            dao = db.pendingOperationV2Dao(),
+                            sender = { op ->
+                                sent.tryEmit(op.entityId)
+                                AppResult.Success(Unit)
+                            },
+                            nowMillis = clock::get,
+                        )
+                    val state = SyncEngineState()
+                    val engine = buildEngine(db, queue, state, FakeSyncStreamClient(state), scope)
+                    queue.enqueueReadingOrder("ro")
+                    clock.set(1_000)
+                    queue.enqueueEntry("e1", OpKind.Create, ReadingOrderBookMutation.Add("e1", "ro", "b1"))
+
+                    engine.start(currentUserId = "u1")
+
+                    withTimeout(TIMEOUT_SECONDS.seconds) { sent.first { it == "e1" } }
+                    sent.replayCache shouldBe ["ro", "e1"]
                 } finally {
                     db.closeAfterCancelling(scope)
                 }
@@ -528,6 +543,21 @@ class PendingQueueDrainSchedulingTest :
             }
         }
     })
+
+private suspend fun PendingOperationQueue.enqueueReadingOrder(id: String) {
+    val create = ReadingOrderMutation.Create("cosmere", "Mine")
+    val payload = contractJson.encodeToString(ReadingOrderMutation.serializer(), create)
+    val _ = enqueue(OutboxChannels.ReadingOrders, id, OpKind.Create, payload, "u1")
+}
+
+private suspend fun PendingOperationQueue.enqueueEntry(
+    key: String,
+    op: OpKind,
+    mutation: ReadingOrderBookMutation,
+) {
+    val payload = contractJson.encodeToString(ReadingOrderBookMutation.serializer(), mutation)
+    val _ = enqueue(OutboxChannels.ReadingOrderBooks, key, op, payload, "u1")
+}
 
 private fun buildEngine(
     db: com.calypsan.listenup.client.data.local.db.ListenUpDatabase,
@@ -723,6 +753,10 @@ private class CountingDao(
     ) = delegate.observeFailed(ownerUserId, maxAttempts)
 
     override suspend fun resetFailureCount(clientOpId: String) = delegate.resetFailureCount(clientOpId)
+
+    override suspend fun rearmSetAsideWith(createOpId: String) = delegate.rearmSetAsideWith(createOpId)
+
+    override suspend fun deleteSetAsideWith(createOpId: String) = delegate.deleteSetAsideWith(createOpId)
 
     override fun observeQueueDepth(
         ownerUserId: String?,

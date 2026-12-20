@@ -163,6 +163,11 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
         }
     }
 
+    // Nothing here is ever set aside: no preference op waits for another entity's create.
+    override suspend fun rearmSetAsideWith(createOpId: String) = Unit
+
+    override suspend fun deleteSetAsideWith(createOpId: String) = Unit
+
     override fun observeQueueDepth(
         ownerUserId: String?,
         maxAttempts: Int,

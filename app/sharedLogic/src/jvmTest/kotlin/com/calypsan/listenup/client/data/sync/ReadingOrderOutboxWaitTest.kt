@@ -5,25 +5,15 @@ import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
-import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
-import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.sync.ReadingOrderFollowSyncPayload
-import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
-import com.calypsan.listenup.api.sync.SyncPayload
-import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PendingHealEntity
 import com.calypsan.listenup.client.data.local.db.PendingOperationV2Dao
-import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
-import com.calypsan.listenup.client.data.local.db.ReadingOrderEntity
-import com.calypsan.listenup.client.data.local.db.ReadingOrderFollowEntity
-import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.local.db.PendingOperationV2Entity
+import com.calypsan.listenup.client.data.sync.domains.CreateDependency
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
-import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
-import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -32,11 +22,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.test.runTest
-
-private const val OWNER = "u1"
-private const val FOLLOW_ID = "u1:cosmere"
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
 
 /**
  * An order made offline and the books and follow queued behind it (#962). The server refuses a book for an
@@ -46,7 +34,7 @@ private const val FOLLOW_ID = "u1:cosmere"
 class ReadingOrderOutboxWaitTest :
     FunSpec({
         test("a book isn't sent while its order's create is failing with a server error") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
@@ -68,7 +56,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a book isn't sent when the connection returns just after its order's create was parked") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.NetworkUnavailable())
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
@@ -84,7 +72,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("once the create succeeds, the order's books and follow go in the same wave") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
                 rig.addBook("e2", "ro")
@@ -98,7 +86,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("removing, reordering and following all wait for the create") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
                 rig.makeOrder("ro")
                 rig.enqueue(OutboxChannels.ReadingOrderBooks, "e1", OpKind.Delete, ReadingOrderBookMutation.Remove("e1", "ro"))
@@ -113,7 +101,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a book queued under an earlier clock than its order waits, then goes in the next wave") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.now = 2_000
                 rig.makeOrder("ro")
                 rig.now = 1_000
@@ -129,7 +117,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a failing create holds back only its own order's ops") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.orders += "other"
                 rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
                 rig.makeOrder("ro")
@@ -137,7 +125,7 @@ class ReadingOrderOutboxWaitTest :
                 rig.addBook("x1", "other")
                 rig.enqueue(
                     OutboxChannels.ReadingOrderFollows,
-                    FOLLOW_ID,
+                    COSMERE_FOLLOW_ID,
                     OpKind.Upsert,
                     ReadingOrderFollowMutation.Choose("cosmere", ReadingOrderChoiceKind.PUBLICATION),
                 )
@@ -149,7 +137,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a queued rename or delete of an order holds nothing back") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.orders += "ro"
                 rig.enqueue(OutboxChannels.ReadingOrders, "ro", OpKind.Update, ReadingOrderMutation.Rename("New name"))
                 rig.server.renameFailure = TransportError.Server5xx(statusCode = 503)
@@ -162,21 +150,21 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("an op whose payload can't be read is sent rather than held, so the sender can judge it") {
-            withRig { rig ->
-                rig.queue.enqueue(OutboxChannels.ReadingOrderBooks, "e1", OpKind.Create, "not json", OWNER)
+            withOrderRig { rig ->
+                rig.queue.enqueue(OutboxChannels.ReadingOrderBooks, "e1", OpKind.Create, "not json", RIG_USER)
 
                 rig.queue.drain().retryableFailures shouldBe 1
             }
         }
 
         test("a refused create takes the order, its books and its follow with it, leaving one dead letter") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(ReadingOrderError.NameAlreadyExists())
                 rig.server.follow = publicationFollow(revision = 3)
-                rig.db.readingOrderDao().upsert(localOrder("ro"))
-                rig.db.readingOrderBookDao().upsert(localEntry("e1", "ro"))
-                rig.db.readingOrderBookDao().upsert(localEntry("e2", "ro"))
-                rig.db.readingOrderFollowDao().upsert(localFollow("ro", revision = 3))
+                rig.db.readingOrderDao().upsert(unsentOrder("ro"))
+                rig.db.readingOrderBookDao().upsert(unsentEntry("e1", "ro"))
+                rig.db.readingOrderBookDao().upsert(unsentEntry("e2", "ro"))
+                rig.db.readingOrderFollowDao().upsert(followOfOrder("ro", revision = 3))
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
                 rig.addBook("e2", "ro")
@@ -197,7 +185,7 @@ class ReadingOrderOutboxWaitTest :
                         SentEntityRef("reading_order_books", "e1"),
                         SentEntityRef("reading_order_books", "e2"),
                         SentEntityRef("reading_order_books", "ro"),
-                        SentEntityRef("reading_order_follows", FOLLOW_ID),
+                        SentEntityRef("reading_order_follows", COSMERE_FOLLOW_ID),
                     )
 
                 rig.reconciler.healOwed()
@@ -213,7 +201,7 @@ class ReadingOrderOutboxWaitTest :
                     .shouldBeEmpty()
                 rig.db
                     .readingOrderFollowDao()
-                    .findById(FOLLOW_ID)
+                    .findById(COSMERE_FOLLOW_ID)
                     .shouldNotBeNull()
                     .choice shouldBe "PUBLICATION"
                 rig.queue.pendingHeals().shouldBeEmpty()
@@ -221,7 +209,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a refused create withdraws nothing of another order") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.orders += "other"
                 rig.server.createFailures += CreateFailure(ReadingOrderError.NameAlreadyExists())
                 rig.makeOrder("ro")
@@ -234,8 +222,93 @@ class ReadingOrderOutboxWaitTest :
             }
         }
 
+        test("another user's create for the same order holds nothing back") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.db.pendingOperationV2Dao().insert(strandedOp("stranded", OutboxChannels.ReadingOrders.name, "ro", "{}"))
+                rig.addBook("e1", "ro")
+
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["add e1"]
+            }
+        }
+
+        test("a refused create leaves another user's ops exactly as they were") {
+            withOrderRig { rig ->
+                val payload =
+                    contractJson.encodeToString(
+                        ReadingOrderBookMutation.serializer(),
+                        ReadingOrderBookMutation.Add("e9", "ro", "b9"),
+                    )
+                val stranded = strandedOp("stranded", OutboxChannels.ReadingOrderBooks.name, "e9", payload)
+                rig.db.pendingOperationV2Dao().insert(stranded)
+                rig.server.createFailures += CreateFailure(ReadingOrderError.NameAlreadyExists())
+                rig.makeOrder("ro")
+
+                rig.queue.drain()
+
+                rig.row("stranded") shouldBe stranded
+            }
+        }
+
+        test("the end of a wave looks a create up once, however many books wait for it") {
+            var lookups = 0
+            withOrderRig(
+                wrapDao = { dao ->
+                    object : PendingOperationV2Dao by dao {
+                        override suspend fun opsInSlot(
+                            domainName: String,
+                            entityId: String,
+                            opType: String,
+                        ): List<PendingOperationV2Entity> {
+                            lookups++
+                            return dao.opsInSlot(domainName, entityId, opType)
+                        }
+                    }
+                },
+            ) { rig ->
+                rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
+                rig.makeOrder("ro")
+                for (id in ["e1", "e2", "e3"]) rig.addBook(id, "ro")
+
+                rig.queue.drain().waitingOnCreate shouldBe 3
+
+                // One as each book's turn comes, and one for the create they share.
+                lookups shouldBe 4
+            }
+        }
+
+        test("every op behind a held one is counted as waiting") {
+            withOrderRig { rig ->
+                rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
+                rig.makeOrder("ro")
+                rig.addBook("e1", "ro")
+                rig.enqueue(OutboxChannels.ReadingOrderBooks, "e1", OpKind.Delete, ReadingOrderBookMutation.Remove("e1", "ro"))
+
+                rig.queue.drain().waitingOnCreate shouldBe 2
+            }
+        }
+
+        test("a payload its serializer rejects with a plain IllegalArgumentException waits for nothing") {
+            val rejecting =
+                object : KSerializer<String> by String.serializer() {
+                    override fun deserialize(decoder: Decoder): String = throw IllegalArgumentException("blank id")
+                }
+            val channel =
+                OutboxChannel(
+                    name = "rejecting",
+                    serializer = rejecting,
+                    ops = setOf(OpKind.Create),
+                    idempotent = true,
+                    waitsForCreate = CreateDependency(OutboxChannels.ReadingOrders) { it },
+                )
+
+            channel.awaitedCreateId("\"ro\"").shouldBeNull()
+        }
+
         test("the refusal and the withdrawal commit together or not at all") {
-            withRig(wrapDao = ::RefusingEntryHeals) { rig ->
+            withOrderRig(wrapDao = ::RefusingEntryHeals) { rig ->
                 rig.server.createFailures += CreateFailure(ReadingOrderError.NameAlreadyExists())
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
@@ -249,7 +322,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a create whose reply was lost keeps its books waiting, then sends them") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.OutcomeUnknown(), landed = true)
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
@@ -265,7 +338,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("a dead-lettered create that landed anyway still gets its books") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.ContractMismatch(detail = "unreadable reply"), landed = true)
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
@@ -278,7 +351,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("retrying a create that ran out of attempts holds its remaining books again") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 repeat(MAX_RETRYABLE_ATTEMPTS + 2) {
                     rig.server.createFailures += CreateFailure(TransportError.Server5xx(statusCode = 503))
                 }
@@ -296,7 +369,7 @@ class ReadingOrderOutboxWaitTest :
         }
 
         test("an order made, filled and deleted offline drains clean") {
-            withRig { rig ->
+            withOrderRig { rig ->
                 rig.server.createFailures += CreateFailure(TransportError.NetworkUnavailable())
                 rig.makeOrder("ro")
                 rig.addBook("e1", "ro")
@@ -311,165 +384,24 @@ class ReadingOrderOutboxWaitTest :
         }
     })
 
-private fun localOrder(id: String) =
-    ReadingOrderEntity(id = id, seriesId = "cosmere", name = "Mine", createdBy = OWNER, createdAt = 1, updatedAt = 1)
-
-private fun localEntry(
+/** An op of a user who has signed out, committed after the sweep that should have removed it. */
+private fun strandedOp(
     id: String,
-    orderId: String,
-) = ReadingOrderBookEntity(readingOrderId = orderId, bookId = "book-$id", syncId = id, position = 0, createdAt = 1)
-
-private fun localFollow(
-    orderId: String,
-    revision: Long,
-) = ReadingOrderFollowEntity(
-    id = FOLLOW_ID,
-    seriesId = "cosmere",
-    choice = "ORDER",
-    readingOrderId = orderId,
-    revision = revision,
-    createdAt = 1,
-    updatedAt = 1,
+    domainName: String,
+    entityId: String,
+    payload: String,
+) = PendingOperationV2Entity(
+    clientOpId = id,
+    domainName = domainName,
+    entityId = entityId,
+    opType = OpKind.Create.wire,
+    payload = payload,
+    enqueuedAt = 1,
+    lastAttemptAt = null,
+    failureCount = 0,
+    lastError = null,
+    ownerUserId = "someone-else",
 )
-
-private fun publicationFollow(revision: Long) =
-    ReadingOrderFollowSyncPayload(
-        id = FOLLOW_ID,
-        seriesId = "cosmere",
-        choice = ReadingOrderChoiceKind.PUBLICATION,
-        readingOrderId = null,
-        revision = revision,
-        updatedAt = 1,
-        createdAt = 1,
-    )
-
-/** One failed answer to a create; [landed] when the server stored the order all the same. */
-private data class CreateFailure(
-    val error: AppError,
-    val landed: Boolean = false,
-)
-
-/** The server's reading-order rules that matter here: nothing can be put in, or follow, an order it doesn't have. */
-private class OrderServer : CatchUp {
-    val orders = mutableSetOf<String>()
-    val createFailures = ArrayDeque<CreateFailure>()
-    val calls = mutableListOf<String>()
-    var renameFailure: AppError? = null
-    var follow: ReadingOrderFollowSyncPayload? = null
-
-    fun answer(op: PendingOperation): AppResult<Unit> =
-        when (op.domainName) {
-            OutboxChannels.ReadingOrders.name -> {
-                answerOrder(op.entityId, contractJson.decodeFromString(ReadingOrderMutation.serializer(), op.payload))
-            }
-
-            OutboxChannels.ReadingOrderBooks.name -> {
-                answerEntry(contractJson.decodeFromString(ReadingOrderBookMutation.serializer(), op.payload))
-            }
-
-            else -> {
-                answerFollow(contractJson.decodeFromString(ReadingOrderFollowMutation.serializer(), op.payload))
-            }
-        }
-
-    private fun answerOrder(
-        id: String,
-        mutation: ReadingOrderMutation,
-    ): AppResult<Unit> =
-        when (mutation) {
-            is ReadingOrderMutation.Create -> {
-                calls += "create $id"
-                val failure = createFailures.removeFirstOrNull()
-                if (failure == null || failure.landed) orders += id
-                failure?.let { AppResult.Failure(it.error) } ?: AppResult.Success(Unit)
-            }
-
-            is ReadingOrderMutation.Rename -> {
-                calls += "rename $id"
-                renameFailure?.let { AppResult.Failure(it) } ?: ifKnown(id)
-            }
-
-            is ReadingOrderMutation.Delete -> {
-                calls += "delete $id"
-                orders -= id
-                AppResult.Success(Unit)
-            }
-        }
-
-    private fun answerEntry(mutation: ReadingOrderBookMutation): AppResult<Unit> =
-        when (mutation) {
-            is ReadingOrderBookMutation.Add -> {
-                calls += "add ${mutation.entryId}"
-                ifKnown(mutation.readingOrderId)
-            }
-
-            is ReadingOrderBookMutation.Remove -> {
-                calls += "remove ${mutation.entryId}"
-                ifKnown(mutation.readingOrderId)
-            }
-
-            is ReadingOrderBookMutation.Reorder -> {
-                calls += "reorder ${mutation.readingOrderId}"
-                ifKnown(mutation.readingOrderId)
-            }
-        }
-
-    private fun answerFollow(mutation: ReadingOrderFollowMutation): AppResult<Unit> =
-        when (mutation) {
-            is ReadingOrderFollowMutation.Choose -> {
-                val orderId = mutation.readingOrderId
-                calls += "choose ${orderId ?: mutation.kind}"
-                if (orderId == null || orderId in orders) {
-                    AppResult.Success(Unit)
-                } else {
-                    AppResult.Failure(ReadingOrderError.ChoiceUnavailable())
-                }
-            }
-
-            is ReadingOrderFollowMutation.Clear -> {
-                calls += "clear"
-                AppResult.Success(Unit)
-            }
-        }
-
-    private fun ifKnown(orderId: String): AppResult<Unit> =
-        if (orderId in orders) AppResult.Success(Unit) else AppResult.Failure(ReadingOrderError.NotFound())
-
-    override suspend fun <T : Any> fetchTransient(
-        handler: SyncDomainHandler<T>,
-        fetch: TargetedFetch,
-    ): AppResult<Set<String>> {
-        val rows: List<SyncPayload> =
-            when (handler.domainName) {
-                OutboxChannels.ReadingOrders.name -> {
-                    orders.map { ReadingOrderSyncPayload(it, "cosmere", "Mine", OWNER, revision = 5, updatedAt = 1, createdAt = 1) }
-                }
-
-                OutboxChannels.ReadingOrderFollows.name -> {
-                    listOfNotNull(follow)
-                }
-
-                else -> {
-                    []
-                }
-            }
-
-        @Suppress("UNCHECKED_CAST")
-        val typed = rows as List<T>
-        typed.forEach { val _ = handler.onCatchUpItem(it, isTombstone = false) }
-        return AppResult.Success(typed.mapTo(mutableSetOf(), handler::syncId))
-    }
-
-    override suspend fun <T : Any> catchUp(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
-
-    override suspend fun <T : Any> catchUpFromZero(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
-
-    override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> = AppResult.Success(Unit)
-
-    override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
-
-    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
-}
 
 /** A disk that fails while the withdrawn book's heal is being stored. */
 private class RefusingEntryHeals(
@@ -478,79 +410,5 @@ private class RefusingEntryHeals(
     override suspend fun requestHeal(heal: PendingHealEntity) {
         check(heal.domainName != OutboxChannels.ReadingOrderBooks.name) { "disk full" }
         delegate.requestHeal(heal)
-    }
-}
-
-private class OrderRig(
-    val db: ListenUpDatabase,
-    wrapDao: (PendingOperationV2Dao) -> PendingOperationV2Dao,
-) {
-    var now = 1_000L
-    val server = OrderServer()
-    val queue =
-        PendingOperationQueue(
-            dao = wrapDao(db.pendingOperationV2Dao()),
-            sender = { server.answer(it) },
-            nowMillis = { now++ },
-            transactionRunner = RoomTransactionRunner(db),
-        )
-    private val registry = ClientSyncDomainRegistry()
-    val reconciler = DrainReconciler(queue, registry, server, Mutex())
-
-    init {
-        val _ = registerTestSyncDomains(db = db, registry = registry, inFlightOutbox = queue::hasQueuedOpFor)
-    }
-
-    suspend fun queued() = queue.observePendingOperations().first()
-
-    suspend fun deadLetters() = queue.observeFailedOperations().first()
-
-    suspend fun <T : Any> enqueue(
-        channel: OutboxChannel<T>,
-        key: String,
-        op: OpKind,
-        mutation: T,
-    ) {
-        val _ = queue.enqueue(channel, key, op, contractJson.encodeToString(channel.serializer, mutation), OWNER)
-    }
-
-    suspend fun makeOrder(id: String) =
-        enqueue(OutboxChannels.ReadingOrders, id, OpKind.Create, ReadingOrderMutation.Create("cosmere", "Mine"))
-
-    suspend fun addBook(
-        entryId: String,
-        orderId: String,
-    ) = enqueue(
-        OutboxChannels.ReadingOrderBooks,
-        entryId,
-        OpKind.Create,
-        ReadingOrderBookMutation.Add(entryId, orderId, "book-$entryId"),
-    )
-
-    suspend fun reorder(
-        orderId: String,
-        entryIds: List<String>,
-    ) = enqueue(OutboxChannels.ReadingOrderBooks, orderId, OpKind.Update, ReadingOrderBookMutation.Reorder(orderId, entryIds))
-
-    suspend fun follow(orderId: String) =
-        enqueue(
-            OutboxChannels.ReadingOrderFollows,
-            FOLLOW_ID,
-            OpKind.Upsert,
-            ReadingOrderFollowMutation.Choose("cosmere", ReadingOrderChoiceKind.ORDER, orderId),
-        )
-}
-
-private fun withRig(
-    wrapDao: (PendingOperationV2Dao) -> PendingOperationV2Dao = { it },
-    block: suspend (OrderRig) -> Unit,
-) = runTest {
-    val db = createInMemoryTestDatabase()
-    try {
-        val rig = OrderRig(db, wrapDao)
-        rig.queue.clearForUserChange(OWNER)
-        block(rig)
-    } finally {
-        db.close()
     }
 }

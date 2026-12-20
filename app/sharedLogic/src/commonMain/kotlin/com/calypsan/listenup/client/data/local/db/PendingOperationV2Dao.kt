@@ -6,6 +6,7 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Update
 import com.calypsan.listenup.client.data.sync.MAX_RETRYABLE_ATTEMPTS
+import com.calypsan.listenup.client.data.sync.SET_ASIDE
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -164,13 +165,14 @@ internal interface PendingOperationV2Dao {
     ): Flow<Int>
 
     /**
-     * Terminal ops that exhausted their retry budget — the dead-letter count.
-     * See [nextDispatchable] for the [ownerUserId] scoping contract.
+     * Terminal ops that exhausted their retry budget — the dead-letter count. Ops [SET_ASIDE] with a refused
+     * create are not failures of their own. See [nextDispatchable] for the [ownerUserId] scoping contract.
      */
     @Query(
         """
         SELECT COUNT(*) FROM pending_operation
          WHERE failureCount > :maxAttempts
+           AND failureCount != $SET_ASIDE
            AND (:ownerUserId IS NULL OR ownerUserId = :ownerUserId)
         """,
     )
@@ -185,7 +187,9 @@ internal interface PendingOperationV2Dao {
      * [androidx.room3.InvalidationTracker] to notify the reactive Flow; tests use it to confirm a
      * write landed deterministically, decoupled from invalidation-propagation latency.
      */
-    @Query("SELECT COUNT(*) FROM pending_operation WHERE failureCount > :maxAttempts")
+    @Query(
+        "SELECT COUNT(*) FROM pending_operation WHERE failureCount > :maxAttempts AND failureCount != $SET_ASIDE",
+    )
     suspend fun countDeadLetters(maxAttempts: Int = MAX_RETRYABLE_ATTEMPTS): Int
 
     /**
@@ -207,7 +211,7 @@ internal interface PendingOperationV2Dao {
     ): Flow<List<PendingOperationV2Entity>>
 
     /**
-     * Live snapshots of terminally failed ops (past [maxAttempts]), oldest first.
+     * Live snapshots of terminally failed ops (past [maxAttempts]), oldest first, without those [SET_ASIDE].
      * Backs the sync indicator's failed-operations list. See [nextDispatchable] for
      * the [ownerUserId] scoping contract.
      */
@@ -215,6 +219,7 @@ internal interface PendingOperationV2Dao {
         """
         SELECT * FROM pending_operation
          WHERE failureCount > :maxAttempts
+           AND failureCount != $SET_ASIDE
            AND (:ownerUserId IS NULL OR ownerUserId = :ownerUserId)
          ORDER BY enqueuedAt ASC
         """,
@@ -227,6 +232,17 @@ internal interface PendingOperationV2Dao {
     /** Re-arm an op for dispatch: zero its retry budget and clear the stored error. */
     @Query("UPDATE pending_operation SET failureCount = 0, lastError = NULL WHERE clientOpId = :clientOpId")
     suspend fun resetFailureCount(clientOpId: String)
+
+    /** Re-arm every op [SET_ASIDE] with the refused create [createOpId]. Each keeps its place in the queue. */
+    @Query(
+        "UPDATE pending_operation SET failureCount = 0, lastError = NULL " +
+            "WHERE failureCount = $SET_ASIDE AND lastError = :createOpId",
+    )
+    suspend fun rearmSetAsideWith(createOpId: String)
+
+    /** Delete every op [SET_ASIDE] with the refused create [createOpId]. */
+    @Query("DELETE FROM pending_operation WHERE failureCount = $SET_ASIDE AND lastError = :createOpId")
+    suspend fun deleteSetAsideWith(createOpId: String)
 
     /**
      * Every op for one (domain, entity, opType) slot — dispatchable or dead-lettered, attempted or not.
@@ -268,7 +284,8 @@ internal interface PendingOperationV2Dao {
     /**
      * Delete still-queued (within retry budget) ops for one (domain, entity, opType) slot.
      * Backs replace-on-enqueue coalescing; terminally-failed rows (failureCount > [maxAttempts])
-     * are preserved — diagnostic state for the failed-operation surface, not superseded work.
+     * are preserved — diagnostic state for the failed-operation surface, not superseded work. Ops [SET_ASIDE] do
+     * go: a retry would send them, and bring back what the replacing op replaced.
      */
     @Query(
         """
@@ -276,7 +293,7 @@ internal interface PendingOperationV2Dao {
          WHERE domainName = :domainName
            AND entityId = :entityId
            AND opType = :opType
-           AND failureCount <= :maxAttempts
+           AND (failureCount <= :maxAttempts OR failureCount = $SET_ASIDE)
         """,
     )
     suspend fun deleteQueuedOps(
@@ -342,10 +359,20 @@ internal interface PendingOperationV2Dao {
      * Deletes dead letters whose last activity predates [cutoffMillis]. `lastAttemptAt`
      * is the terminal op's final attempt; ops that never dispatched fall back to
      * [PendingOperationV2Entity.enqueuedAt].
+     *
+     * An op [SET_ASIDE] goes with the create it was set aside with, and never by its own age: it was never sent, so
+     * that age is how long ago it was queued, which can be longer than the create has been a dead letter.
      */
     @Query(
-        "DELETE FROM pending_operation " +
-            "WHERE failureCount > :maxAttempts AND COALESCE(lastAttemptAt, enqueuedAt) < :cutoffMillis",
+        """
+        DELETE FROM pending_operation
+         WHERE CASE WHEN failureCount = $SET_ASIDE THEN lastError ELSE clientOpId END IN (
+               SELECT clientOpId FROM pending_operation
+                WHERE failureCount > :maxAttempts
+                  AND failureCount != $SET_ASIDE
+                  AND COALESCE(lastAttemptAt, enqueuedAt) < :cutoffMillis
+         )
+        """,
     )
     suspend fun gcDeadLetters(
         cutoffMillis: Long,
