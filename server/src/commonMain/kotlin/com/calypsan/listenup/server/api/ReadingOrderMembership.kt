@@ -6,10 +6,12 @@ import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
+import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.SeriesRepository
+import com.calypsan.listenup.server.sync.AlongsideEntries
 import com.calypsan.listenup.server.sync.EntryAppend
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
@@ -21,6 +23,9 @@ internal const val MAX_ENTRIES_PER_READING_ORDER_REORDER = 5_000
  * The entries half of [ReadingOrderServiceImpl] (#962): subtree-only adds, idempotent removes and the
  * tolerant reorder, each addressing an entry by its own [ReadingOrderEntryId]. Callers have already passed
  * the edit gate, so nothing here checks who may edit.
+ *
+ * Whatever changes the entries moves the order's own row with them, in the same transaction: its `updatedAt` is
+ * what tells every device when the order was last changed. A call that changes nothing leaves it alone.
  */
 internal class ReadingOrderMembership(
     private val orders: ReadingOrderRepository,
@@ -35,7 +40,7 @@ internal class ReadingOrderMembership(
      * same entry, live or removed, changes nothing; an [entryId] taken by another order's or book's entry is
      * `InvalidInput`; a book already live in the order under another entry is `AlreadyInOrder` — a Success
      * there would leave the caller's optimistic entry under an id the server never stores. A removed book
-     * comes back as a new entry, at the end.
+     * comes back as a new entry, at the end. An order deleted since [order] was read is NotFound.
      */
     suspend fun add(
         order: ReadingOrderSyncPayload,
@@ -54,13 +59,24 @@ internal class ReadingOrderMembership(
         if (bookSeries.none { it in subtree }) {
             return AppResult.Failure(ReadingOrderError.BookOutsideSeries(debugInfo = "book=${bookId.value}"))
         }
-        return when (members.appendEntry(order.id, bookId.value, entryId)) {
+        val appended =
+            members.appendEntry(
+                orderId = order.id,
+                bookId = bookId.value,
+                entryId = entryId,
+                alongside = touching(order),
+            )
+        return when (appended) {
             EntryAppend.APPENDED, EntryAppend.REPLAYED -> {
                 AppResult.Success(Unit)
             }
 
             EntryAppend.ALREADY_IN_ORDER -> {
                 AppResult.Failure(ReadingOrderError.AlreadyInOrder(debugInfo = "book=${bookId.value}"))
+            }
+
+            EntryAppend.ORDER_GONE -> {
+                AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "order=${order.id}"))
             }
 
             EntryAppend.ID_TAKEN -> {
@@ -79,14 +95,12 @@ internal class ReadingOrderMembership(
         order: ReadingOrderSyncPayload,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> {
-        val _ = members.removeEntry(order.id, entryId)
+        val _ = members.removeEntry(order.id, entryId, touching(order))
         return AppResult.Success(Unit)
     }
 
     /**
-     * Rearranges [order]'s entries by [tolerantOrder]; only rows whose position changes are rewritten. When the
-     * sequence changes the order's own row moves with them: a client keeps no time of change for an entry, so that
-     * is how the maker's other devices learn when the order was last changed.
+     * Rearranges [order]'s entries by [ReadingOrderArrangement]; only rows whose position changes are rewritten.
      */
     suspend fun reorder(
         order: ReadingOrderSyncPayload,
@@ -98,27 +112,14 @@ internal class ReadingOrderMembership(
             )
         }
         val requested = orderedEntryIds.map { it.value }
-        members.rewritePositions(
-            orderId = order.id,
-            alongside = { suppressed, capture ->
-                with(orders) { touchOrder(ReadingOrderId(order.id), suppressed, capture) }
-            },
-        ) { current -> tolerantOrder(current, requested) }
+        members.rewritePositions(order.id, touching(order)) { current ->
+            ReadingOrderArrangement.arrange(current, requested)
+        }
         return AppResult.Success(Unit)
     }
-}
 
-/**
- * The [requested] ids that are [current] entries, in the requested order, then every unlisted entry in
- * its current order. Unknown ids and repeats are ignored, so a reorder queued offline still applies after
- * another device added or removed a book — a strict permutation would dead-letter it.
- */
-internal fun tolerantOrder(
-    current: List<String>,
-    requested: List<String>,
-): List<String> {
-    val currentSet = current.toSet()
-    val listed = requested.filter { it in currentSet }.distinct()
-    val listedSet = listed.toSet()
-    return listed + current.filterNot { it in listedSet }
+    private fun touching(order: ReadingOrderSyncPayload): AlongsideEntries =
+        { suppressed, capture ->
+            with(orders) { touchOrder(ReadingOrderId(order.id), suppressed, capture) }
+        }
 }
