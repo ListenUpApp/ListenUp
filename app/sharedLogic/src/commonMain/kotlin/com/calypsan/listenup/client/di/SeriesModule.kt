@@ -29,6 +29,8 @@ import org.koin.dsl.module
  *  - the three reading-order DAOs and [com.calypsan.listenup.client.data.local.db.PublicProfileDao] —
  *    `persistenceModule`
  *  - [com.calypsan.listenup.client.domain.repository.AuthSession] — `authModule`
+ *  - [com.calypsan.listenup.client.data.local.db.CollectionBookDao] — `persistenceModule`
+ *  - the [com.calypsan.listenup.api.ReadingOrderService] `RpcChannel` — `clientSyncModule`
  *  - the [com.calypsan.listenup.api.SearchService] `RpcChannel` — `searchModule`
  *  - [com.calypsan.listenup.client.domain.repository.NetworkMonitor] — platform device module
  *  - [com.calypsan.listenup.client.domain.repository.ImageStorage] — platform storage module
@@ -74,6 +76,8 @@ internal val seriesModule: Module =
                 publicProfileDao = get(),
                 offlineEditor = get(),
                 authSession = get(),
+                collectionBookDao = get(),
+                channel = rpcChannel(),
             )
         }
 

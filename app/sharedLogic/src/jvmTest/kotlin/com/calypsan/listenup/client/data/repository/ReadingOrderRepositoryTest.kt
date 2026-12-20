@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import app.cash.turbine.test
+import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
@@ -12,6 +13,8 @@ import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderFollowEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.remote.RpcChannel
+import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
@@ -25,6 +28,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
+import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
@@ -56,7 +60,9 @@ class ReadingOrderRepositoryTest :
                                     id = ReadingOrderId("ultimate"),
                                     seriesId = COSMERE,
                                     name = "Ultimate Read Order",
+                                    createdBy = "simon",
                                     makerName = null,
+                                    lastChangedAt = 5,
                                     entries =
                                         [
                                             ReadingOrderEntry(ReadingOrderEntryId("e-d"), BookId("elantris")),
@@ -87,6 +93,29 @@ class ReadingOrderRepositoryTest :
                     db.publicProfileDao().upsert(profile("Simon H", totalSeconds = 120))
                     awaitItem().orders.single().makerName shouldBe "Simon H"
                 }
+            }
+        }
+
+        test("an order last changed when it was made or renamed, gained a book or lost one, whichever is latest") {
+            withRepository { db, repository ->
+                suspend fun lastChangedAt() =
+                    repository
+                        .observeReadingOrders()
+                        .first()
+                        .orders
+                        .single()
+                        .lastChangedAt
+
+                db.readingOrderDao().upsert(order("ultimate").copy(updatedAt = 10))
+                lastChangedAt() shouldBe 10
+                db.readingOrderBookDao().upsert(entry("e-a", book = "well", position = 0).copy(createdAt = 20))
+                lastChangedAt() shouldBe 20
+                db.readingOrderBookDao().upsert(entry("e-b", book = "hero", position = 1, deletedAt = 30).copy(createdAt = 15))
+                lastChangedAt() shouldBe 30
+                db.readingOrderBookDao().upsert(entry("x", book = "cog", position = 0).copy(readingOrderId = "other", createdAt = 99))
+                lastChangedAt() shouldBe 30
+                db.readingOrderDao().upsert(order("ultimate").copy(updatedAt = 40))
+                lastChangedAt() shouldBe 40
             }
         }
 
@@ -188,6 +217,8 @@ private fun withRepository(
                 publicProfileDao = db.publicProfileDao(),
                 offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
                 authSession = authSession,
+                collectionBookDao = db.collectionBookDao(),
+                channel = RpcChannel.forTest(mock<ReadingOrderService>()),
             ),
         )
     } finally {

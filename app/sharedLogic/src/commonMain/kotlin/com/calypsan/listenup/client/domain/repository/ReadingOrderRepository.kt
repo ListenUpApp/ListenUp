@@ -5,10 +5,19 @@ package com.calypsan.listenup.client.domain.repository
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import kotlinx.coroutines.flow.Flow
 
-/** Reading orders (#962): the user-made orders in the library, and which order the reader follows on each series. */
+/**
+ * Reading orders (#962): the user-made orders in the library, and which order the reader follows on each series.
+ *
+ * Every write is offline-first: it takes effect at once and syncs when there is a connection. Writing to an order
+ * that is gone fails with [com.calypsan.listenup.api.error.ReadingOrderError.NotFound]. Who may edit an order is
+ * for the caller to ask first; a write the server refuses is undone when it syncs, and reported.
+ */
 internal interface ReadingOrderRepository {
     /** Every live order and the reader's choices. Emits again only when one of them changes. */
     fun observeReadingOrders(): Flow<ReadingOrders>
@@ -21,4 +30,52 @@ internal interface ReadingOrderRepository {
         seriesId: SeriesId,
         choice: ReadingOrderChoice?,
     ): AppResult<Unit>
+
+    /**
+     * Makes an empty order on [seriesId] and returns its id. Fails with `InvalidName`, or `NameAlreadyExists` when
+     * the series has another order by that name, before writing anything. Following it is a separate [choose].
+     */
+    suspend fun create(
+        seriesId: SeriesId,
+        name: String,
+    ): AppResult<ReadingOrderId>
+
+    /** Renames the order, with the name checks of [create]. Giving it the name it has changes nothing. */
+    suspend fun rename(
+        id: ReadingOrderId,
+        name: String,
+    ): AppResult<Unit>
+
+    /**
+     * Deletes the order, its entries and the reader's follows of it; what was still waiting to sync about it is
+     * dropped. Deleting an order that is already gone succeeds. Waits for a sync in progress to finish.
+     */
+    suspend fun delete(id: ReadingOrderId): AppResult<Unit>
+
+    /**
+     * Adds [bookIds] at the end, in this order, skipping books already in it. Returns how many were added. If any
+     * is held for review, fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] and adds none.
+     */
+    suspend fun addBooks(
+        id: ReadingOrderId,
+        bookIds: List<BookId>,
+    ): AppResult<Int>
+
+    /** Takes one entry out. An entry that is no longer in the order is already where the caller wants it. */
+    suspend fun removeEntry(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit>
+
+    /**
+     * Puts the entries in the order given. Any entry not listed follows them, in its old place among the rest, so
+     * books the reader can't see are never lost. Ids that are not in the order are ignored.
+     */
+    suspend fun reorder(
+        id: ReadingOrderId,
+        orderedEntryIds: List<ReadingOrderEntryId>,
+    ): AppResult<Unit>
+
+    /** How many people follow it, the caller included; null when the server can't say (offline, older server). */
+    suspend fun followerCount(id: ReadingOrderId): Int?
 }

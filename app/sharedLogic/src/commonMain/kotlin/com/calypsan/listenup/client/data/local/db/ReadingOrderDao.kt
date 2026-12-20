@@ -16,6 +16,10 @@ internal interface ReadingOrderDao {
     @Query("SELECT * FROM reading_orders WHERE deletedAt IS NULL ORDER BY id")
     fun observeLive(): Flow<List<ReadingOrderEntity>>
 
+    /** The live orders made for [seriesId] — what a new name is checked against. */
+    @Query("SELECT * FROM reading_orders WHERE seriesId = :seriesId AND deletedAt IS NULL")
+    suspend fun liveForSeries(seriesId: String): List<ReadingOrderEntity>
+
     /** Apply a tombstone: set [ReadingOrderEntity.deletedAt] and advance its revision. */
     @Query(
         "UPDATE reading_orders SET deletedAt = :deletedAt, revision = :revision, updatedAt = :deletedAt WHERE id = :id",
@@ -81,6 +85,18 @@ internal interface ReadingOrderBookDao {
     )
     suspend fun liveForOrder(readingOrderId: String): List<ReadingOrderBookEntity>
 
+    /**
+     * The reader deletes [readingOrderId] on this device: its live entries go with it. They keep their revisions,
+     * which only the server moves.
+     */
+    @Query(
+        "UPDATE reading_order_books SET deletedAt = :now WHERE readingOrderId = :readingOrderId AND deletedAt IS NULL",
+    )
+    suspend fun tombstoneAllOfOrder(
+        readingOrderId: String,
+        now: Long,
+    )
+
     /** The entry with wire id [syncId] in any state, or null. */
     @Query("SELECT * FROM reading_order_books WHERE syncId = :syncId")
     suspend fun findById(syncId: String): ReadingOrderBookEntity?
@@ -99,6 +115,17 @@ internal interface ReadingOrderBookDao {
     /** Wire ids of live entries the server has not acknowledged yet (revision 0): optimistic adds. */
     @Query("SELECT syncId FROM reading_order_books WHERE deletedAt IS NULL AND revision = 0")
     suspend fun unacknowledgedIds(): List<String>
+
+    /** The highest position [readingOrderId] has used, removed entries included; null when it never had one. */
+    @Query("SELECT MAX(position) FROM reading_order_books WHERE readingOrderId = :readingOrderId")
+    suspend fun maxPosition(readingOrderId: String): Int?
+
+    /** When each order last gained or lost an entry. */
+    @Query(
+        "SELECT readingOrderId, MAX(COALESCE(deletedAt, createdAt)) AS changedAt FROM reading_order_books " +
+            "GROUP BY readingOrderId",
+    )
+    fun observeLastChanges(): Flow<List<ReadingOrderLastChange>>
 
     /** Wire ids of live memberships of [bookIds] — the access gate's targeted candidates. */
     @Query("SELECT syncId FROM reading_order_books WHERE bookId IN (:bookIds) AND deletedAt IS NULL")
@@ -140,6 +167,12 @@ internal interface ReadingOrderBookDao {
     suspend fun deleteAll()
 }
 
+/** When the order [readingOrderId] last gained or lost an entry, in epoch ms. */
+internal data class ReadingOrderLastChange(
+    val readingOrderId: String,
+    val changedAt: Long,
+)
+
 /** Room DAO for the [ReadingOrderFollowEntity] mirror (#962). */
 @Dao
 internal interface ReadingOrderFollowDao {
@@ -160,6 +193,10 @@ internal interface ReadingOrderFollowDao {
         id: String,
         now: Long,
     )
+
+    /** The live choices of [readingOrderId], one per series it was chosen on. */
+    @Query("SELECT * FROM reading_order_follows WHERE readingOrderId = :readingOrderId AND deletedAt IS NULL")
+    suspend fun liveForOrder(readingOrderId: String): List<ReadingOrderFollowEntity>
 
     /** Apply a tombstone — the series inherits again. */
     @Query(

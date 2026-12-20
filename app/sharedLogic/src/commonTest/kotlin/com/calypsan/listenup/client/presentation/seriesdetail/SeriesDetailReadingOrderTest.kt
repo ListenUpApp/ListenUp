@@ -727,7 +727,9 @@ private fun order(
     id = ReadingOrderId(id),
     seriesId = SeriesId(seriesId),
     name = name,
+    createdBy = "maker",
     makerName = makerName,
+    lastChangedAt = 0,
     entries = books.mapIndexed { index, book -> ReadingOrderEntry(ReadingOrderEntryId("$id-$index"), BookId(book)) },
 )
 

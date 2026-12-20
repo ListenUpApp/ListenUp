@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.CollectionBookDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderDao
@@ -38,7 +39,9 @@ import org.koin.test.verify.verify
  *    `persistenceModule`.
  *  - [OfflineEditor] — owned by `clientSyncModule`.
  *  - [AuthSession] — owned by `authModule`.
- *  - the [RpcChannel] for `SearchService` — owned by `searchModule`.
+ *  - [CollectionBookDao] — owned by `persistenceModule`.
+ *  - the [RpcChannel] for `SearchService` — owned by `searchModule`; for `ReadingOrderService`, by
+ *    `clientSyncModule`.
  *  - [NetworkMonitor] — owned by the platform device module.
  *  - [ImageStorage] — owned by the platform storage module.
  *  - [SyncDomainHandler] (series) — owned by `clientSyncModule`.
@@ -63,6 +66,7 @@ class SeriesModuleVerifyTest :
                         ReadingOrderBookDao::class,
                         ReadingOrderFollowDao::class,
                         PublicProfileDao::class,
+                        CollectionBookDao::class,
                         OfflineEditor::class,
                         AuthSession::class,
                         RpcChannel::class,
