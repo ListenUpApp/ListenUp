@@ -15137,6 +15137,28 @@
         }
       }
     },
+    "error.reading_order_invalid_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading order names need 1 to 80 characters."
+          }
+        }
+      }
+    },
+    "error.reading_order_name_exists": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This series already has a reading order with that name."
+          }
+        }
+      }
+    },
     "error.server_connect_local_network_permission_denied": {
       "extractionState": "manual",
       "localizations": {
@@ -29118,6 +29140,149 @@
         }
       }
     },
+    "series.order_add_books": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add books"
+          }
+        }
+      }
+    },
+    "series.order_add_books_button_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Books…"
+          }
+        }
+      }
+    },
+    "series.order_add_books_from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add books from %1$@"
+          }
+        }
+      }
+    },
+    "series.order_add_books_from_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add from %1$@"
+          }
+        }
+      }
+    },
+    "series.order_add_books_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Books"
+          }
+        }
+      }
+    },
+    "series.order_add_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %1$d books"
+          }
+        }
+      }
+    },
+    "series.order_add_count_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add (%1$d)"
+          }
+        }
+      }
+    },
+    "series.order_add_count_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add 1 book"
+          }
+        }
+      }
+    },
+    "series.order_add_no_matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No books match that search."
+          }
+        }
+      }
+    },
+    "series.order_add_search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search books in %1$@"
+          }
+        }
+      }
+    },
+    "series.order_add_search_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search %1$@"
+          }
+        }
+      }
+    },
+    "series.order_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %1$d books"
+          }
+        }
+      }
+    },
+    "series.order_added_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added 1 book"
+          }
+        }
+      }
+    },
     "series.order_all": {
       "extractionState": "manual",
       "localizations": {
@@ -29147,6 +29312,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "All Reading Orders…"
+          }
+        }
+      }
+    },
+    "series.order_already_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in the order · %1$d"
+          }
+        }
+      }
+    },
+    "series.order_already_in_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the order · %1$d"
+          }
+        }
+      }
+    },
+    "series.order_book_removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed %1$@"
+          }
+        }
+      }
+    },
+    "series.order_books_heading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books · %1$d"
           }
         }
       }
@@ -29250,6 +29459,281 @@
         }
       }
     },
+    "series.order_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete reading order"
+          }
+        }
+      }
+    },
+    "series.order_delete_body_nobody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one follows it. Books and listening progress stay as they are."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_nobody_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one follows “%1$@”. Books and progress aren't affected."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_one_person": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person follows it. They'll go back to Series order for %1$@. Their books and listening progress stay as they are."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_one_person_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person follows “%1$@”. They'll go back to Series Order for %2$@. Books and progress aren't affected."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_only_you": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you follow it. You'll go back to Series order for %1$@. Your books and listening progress stay as they are."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_only_you_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you follow “%1$@”. You'll go back to Series Order for %2$@. Books and progress aren't affected."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_people": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d people follow it. They'll go back to Series order for %2$@. Their books and listening progress stay as they are."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_people_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d people follow “%2$@”. They'll go back to Series Order for %3$@. Books and progress aren't affected."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_people_with_you": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d people follow it, you included. They'll go back to Series order for %2$@. Their books and listening progress stay as they are."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_people_with_you_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d people follow “%2$@”, you included. They'll go back to Series Order for %3$@. Books and progress aren't affected."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who follows it will go back to Series order for %1$@. Their books and listening progress stay as they are."
+          }
+        }
+      }
+    },
+    "series.order_delete_body_unknown_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone who follows “%1$@” will go back to Series Order for %2$@. Books and progress aren't affected."
+          }
+        }
+      }
+    },
+    "series.order_delete_confirm_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete order"
+          }
+        }
+      }
+    },
+    "series.order_delete_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Reading Order"
+          }
+        }
+      }
+    },
+    "series.order_delete_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@?"
+          }
+        }
+      }
+    },
+    "series.order_delete_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete…"
+          }
+        }
+      }
+    },
+    "series.order_deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted %1$@"
+          }
+        }
+      }
+    },
+    "series.order_deleting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting…"
+          }
+        }
+      }
+    },
+    "series.order_dropped_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, dropped. Position %2$d of %3$d."
+          }
+        }
+      }
+    },
+    "series.order_edit_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %1$@"
+          }
+        }
+      }
+    },
+    "series.order_edit_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit “%1$@”…"
+          }
+        }
+      }
+    },
+    "series.order_edit_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit reading order"
+          }
+        }
+      }
+    },
+    "series.order_edit_title_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Reading Order"
+          }
+        }
+      }
+    },
+    "series.order_edit_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %1$@…"
+          }
+        }
+      }
+    },
     "series.order_empty": {
       "extractionState": "manual",
       "localizations": {
@@ -29338,6 +29822,39 @@
         }
       }
     },
+    "series.order_lift_cancelled_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, back at position %2$d of %3$d."
+          }
+        }
+      }
+    },
+    "series.order_lifted_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, lifted. Position %2$d of %3$d."
+          }
+        }
+      }
+    },
+    "series.order_lifted_hint_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lifted, use ↑ ↓ then Space"
+          }
+        }
+      }
+    },
     "series.order_made_for": {
       "extractionState": "manual",
       "localizations": {
@@ -29345,6 +29862,292 @@
           "stringUnit": {
             "state": "translated",
             "value": "Made for %1$@"
+          }
+        }
+      }
+    },
+    "series.order_move_a11y_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %1$@"
+          }
+        }
+      }
+    },
+    "series.order_move_down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        }
+      }
+    },
+    "series.order_move_down_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %1$@ down"
+          }
+        }
+      }
+    },
+    "series.order_move_down_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Down"
+          }
+        }
+      }
+    },
+    "series.order_move_to_bottom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to bottom"
+          }
+        }
+      }
+    },
+    "series.order_move_to_bottom_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Bottom"
+          }
+        }
+      }
+    },
+    "series.order_move_to_top": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to top"
+          }
+        }
+      }
+    },
+    "series.order_move_to_top_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Top"
+          }
+        }
+      }
+    },
+    "series.order_move_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        }
+      }
+    },
+    "series.order_move_up_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %1$@ up"
+          }
+        }
+      }
+    },
+    "series.order_move_up_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Up"
+          }
+        }
+      }
+    },
+    "series.order_moved_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, position %2$d of %3$d"
+          }
+        }
+      }
+    },
+    "series.order_name_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "series.order_new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New reading order"
+          }
+        }
+      }
+    },
+    "series.order_new_books": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d new books in %2$@ aren't in this order"
+          }
+        }
+      }
+    },
+    "series.order_new_books_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add them"
+          }
+        }
+      }
+    },
+    "series.order_new_books_add_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Them"
+          }
+        }
+      }
+    },
+    "series.order_new_books_add_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add it"
+          }
+        }
+      }
+    },
+    "series.order_new_books_add_one_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add It"
+          }
+        }
+      }
+    },
+    "series.order_new_books_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 new book in %1$@ isn't in this order"
+          }
+        }
+      }
+    },
+    "series.order_new_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Reading Order"
+          }
+        }
+      }
+    },
+    "series.order_new_menu_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Reading Order…"
+          }
+        }
+      }
+    },
+    "series.order_new_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books can come from %1$@ and its sub-series. Everyone who can see %1$@ can choose this order."
+          }
+        }
+      }
+    },
+    "series.order_new_note_flat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone who can see %1$@ can choose this order."
+          }
+        }
+      }
+    },
+    "series.order_new_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New reading order…"
+          }
+        }
+      }
+    },
+    "series.order_none_yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one has made an order for %1$@ yet."
           }
         }
       }
@@ -29371,6 +30174,61 @@
         }
       }
     },
+    "series.order_offline_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This order is saved on this device. Others will see it once you're back online."
+          }
+        }
+      }
+    },
+    "series.order_offline_body_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This order is saved on this device. Others see it once you're back online."
+          }
+        }
+      }
+    },
+    "series.order_offline_body_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This order is saved in this browser. Others see it once you're back online."
+          }
+        }
+      }
+    },
+    "series.order_offline_title_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're Offline"
+          }
+        }
+      }
+    },
+    "series.order_options_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options for %1$@"
+          }
+        }
+      }
+    },
     "series.order_publication": {
       "extractionState": "manual",
       "localizations": {
@@ -29388,7 +30246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "By release date"
+            "value": "By first release date"
           }
         }
       }
@@ -29411,6 +30269,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Publication"
+          }
+        }
+      }
+    },
+    "series.order_remove_book": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from order"
+          }
+        }
+      }
+    },
+    "series.order_remove_book_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@"
+          }
+        }
+      }
+    },
+    "series.order_remove_book_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "series.order_reorder_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reorder %1$@"
+          }
+        }
+      }
+    },
+    "series.order_reorder_hint_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "drag a handle, or focus it and use Space and the arrow keys"
           }
         }
       }
@@ -29525,6 +30438,17 @@
         }
       }
     },
+    "series.order_series_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Series"
+          }
+        }
+      }
+    },
     "series.order_sheet_title": {
       "extractionState": "manual",
       "localizations": {
@@ -29576,6 +30500,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Up next"
+          }
+        }
+      }
+    },
+    "series.order_visible_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone who can see %1$@ sees these orders."
+          }
+        }
+      }
+    },
+    "series.order_will_be_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "will be added at the end"
+          }
+        }
+      }
+    },
+    "series.order_will_be_added_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "added at the end"
           }
         }
       }

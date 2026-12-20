@@ -110,7 +110,7 @@ class SeriesOrderPickerTest :
             frame.options().map { it.getAttribute("aria-label") } shouldContainExactly
                 [
                     "Series order, Each sub-series in turn, then Cosmere's own books",
-                    "Publication order, By release date",
+                    "Publication order, By first release date",
                     "In-world chronology, By Jess · 18 books",
                     "Ultimate Read Order, By Simon · 12 books",
                 ]
@@ -125,7 +125,7 @@ class SeriesOrderPickerTest :
             frame.options().map { it.getAttribute("aria-label") } shouldContainExactly
                 [
                     "Series order, By book number",
-                    "Publication order, By release date",
+                    "Publication order, By first release date",
                     "Ultimate Read Order, By Simon · 2 of 12 books are here · Following on Cosmere",
                 ]
             frame.find(".sd-ord-note").textContent shouldBe
@@ -136,12 +136,12 @@ class SeriesOrderPickerTest :
             val publication = CosmereOrders.publication()
             val own = page(publication)
             own.openPicker()
-            own.options()[1].getAttribute("aria-label") shouldBe "Publication order, By release date"
+            own.options()[1].getAttribute("aria-label") shouldBe "Publication order, By first release date"
 
             val inherited = page(publication.copy(order = publication.order.copy(inheritedFrom = CosmereOrders.cosmere)))
             inherited.openPicker()
             inherited.options()[1].getAttribute("aria-label") shouldBe
-                "Publication order, By release date · Following on Cosmere"
+                "Publication order, By first release date · Following on Cosmere"
         }
 
         test("a page with no made orders still offers the built-in two, and no note about a series above") {

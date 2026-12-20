@@ -251,7 +251,7 @@ class SeriesOrderSwitcherTest {
 
         composeRule.onNodeWithText("Following on Cosmere").assertExists()
         openSheet()
-        sheetRow("By release date · Following on Cosmere").assertIsSelected()
+        sheetRow("By first release date · Following on Cosmere").assertIsSelected()
     }
 
     @Test

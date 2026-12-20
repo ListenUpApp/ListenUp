@@ -31,7 +31,7 @@ internal fun orderGroups(state: SeriesDetailUiState.Ready): List<OrderGroup> {
     val builtIn =
         [
             OrderRow(SeriesOrderChoiceUi.Series, SERIES_ORDER, seriesOrderDetail(state)),
-            OrderRow(SeriesOrderChoiceUi.Publication, PUBLICATION_ORDER, "By release date"),
+            OrderRow(SeriesOrderChoiceUi.Publication, PUBLICATION_ORDER, "By first release date"),
         ].map { row ->
             // A built-in order says whose choice it is only when that is a series above: "Following" alone would be
             // news to a reader who never picked one.
