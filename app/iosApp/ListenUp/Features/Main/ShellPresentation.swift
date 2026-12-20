@@ -10,6 +10,7 @@ enum ShellSheet: Identifiable, Equatable {
     case chapterEditor(bookId: String)
     case contributorEdit(contributorId: String)
     case seriesEdit(seriesId: String)
+    case readingOrderEdit(orderId: String)
     case shelfForm(shelfId: String?)
     case editProfile
     case createInvite
@@ -20,6 +21,7 @@ enum ShellSheet: Identifiable, Equatable {
         case .chapterEditor(let bookId): "chapterEditor.\(bookId)"
         case .contributorEdit(let contributorId): "contributorEdit.\(contributorId)"
         case .seriesEdit(let seriesId): "seriesEdit.\(seriesId)"
+        case .readingOrderEdit(let orderId): "readingOrderEdit.\(orderId)"
         case .shelfForm(let shelfId): "shelfForm.\(shelfId ?? "new")"
         case .editProfile: "editProfile"
         case .createInvite: "createInvite"
@@ -57,6 +59,8 @@ struct ShellSheetContent: View {
             )
         case .seriesEdit(let seriesId):
             SeriesEditView(seriesId: seriesId, onMergedInto: { shell.retarget(to: SeriesDestination(id: $0)) })
+        case .readingOrderEdit(let orderId):
+            ReadingOrderEditorView(orderId: orderId)
         case .shelfForm(let shelfId):
             CreateEditShelfView(shelfId: shelfId)
         case .editProfile:

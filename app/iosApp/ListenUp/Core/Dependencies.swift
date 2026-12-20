@@ -129,6 +129,10 @@ final class Dependencies: Sendable {
     }
     func createSeriesDetailViewModel() -> SeriesDetailViewModel { KoinHelper.shared.getSeriesDetailViewModel() }
     func createSeriesEditViewModel() -> SeriesEditViewModel { KoinHelper.shared.getSeriesEditViewModel() }
+    /// The editor of exactly this reading order. Parametrized, so a fresh instance per order.
+    func createReadingOrderEditorViewModel(orderId: String) -> ReadingOrderEditorViewModel {
+        KoinHelper.shared.getReadingOrderEditorViewModel(orderId: orderId)
+    }
     func createContributorDetailViewModel() -> ContributorDetailViewModel {
         KoinHelper.shared.getContributorDetailViewModel()
     }
