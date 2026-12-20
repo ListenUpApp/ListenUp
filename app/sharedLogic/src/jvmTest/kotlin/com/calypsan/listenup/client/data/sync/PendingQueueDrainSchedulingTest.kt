@@ -632,6 +632,12 @@ private class CountingDao(
         opType: String,
     ) = delegate.opsInSlot(domainName, entityId, opType)
 
+    override suspend fun queuedOpsIn(
+        domainName: String,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ) = delegate.queuedOpsIn(domainName, ownerUserId, maxAttempts)
+
     override suspend fun deleteQueuedOps(
         domainName: String,
         entityId: String,

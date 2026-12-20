@@ -128,6 +128,12 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
         opType: String,
     ): List<PendingOperationV2Entity> = inserted.filter { it.domainName == domainName && it.entityId == entityId && it.opType == opType }
 
+    override suspend fun queuedOpsIn(
+        domainName: String,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ): List<PendingOperationV2Entity> = inserted.filter { it.domainName == domainName && it.failureCount <= maxAttempts }
+
     override suspend fun deleteQueuedOps(
         domainName: String,
         entityId: String,

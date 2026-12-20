@@ -67,6 +67,9 @@ internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 100
  *   server echo the entity-level anti-flicker shield dropped WHILE the op was in flight lands
  *   promptly — closing the "incomplete optimistic write stays stale until the next digest"
  *   gap (e.g. a new-by-name contributor with no local id). Empty on a wave that sent nothing.
+ * @property waitingOnCreate count of ops this wave held back because the create of the entity they belong to is
+ *   still queued after it (see [OutboxChannel.waitsForCreate]). Not failures: they are in [remainingDispatchable],
+ *   but another wave can't send them until that create goes, so they are no reason to start one.
  */
 internal data class DrainOutcome(
     val sent: Int,
@@ -75,6 +78,7 @@ internal data class DrainOutcome(
     val terminalFailures: Int,
     val remainingDispatchable: Int,
     val sentEntities: List<SentEntityRef> = [],
+    val waitingOnCreate: Int = 0,
 ) {
     /** True when this wave produced a server-answered retryable failure the engine should reschedule on backoff. */
     val hasRetryableFailures: Boolean get() = retryableFailures > 0
@@ -92,6 +96,12 @@ internal data class DrainOutcome(
  * are opaque. [SyncDomainHandler.refetchForOutboxKey] turns it into a fetch the domain can serve.
  */
 internal data class SentEntityRef(
+    val domainName: String,
+    val entityId: String,
+)
+
+/** The create, queued on [domainName] under [entityId], that another op waits for. */
+private data class AwaitedCreate(
     val domainName: String,
     val entityId: String,
 )
@@ -234,6 +244,9 @@ private fun classifyFailure(
  *   [PendingOperationV2Dao.nextDispatchable]'s window-function query breaks any
  *   remaining tie deterministically by `clientOpId` — neither depends on Mutex
  *   coordination or SQLite's undocumented bare-column `GROUP BY` tie-break.
+ * - Across entities there is no order, with one exception: an op on a channel that declares
+ *   [OutboxChannel.waitsForCreate] is held back while the create it names is still queued, and is
+ *   withdrawn with that create if the server refuses it.
  * - [hasQueuedOpFor] is the anti-flicker shield's primitive: a still-dispatchable
  *   op for (domain, entity) means a local edit is in flight, so an inbound echo/
  *   catch-up for that entity is shielded rather than clobbering the optimistic state.
@@ -534,6 +547,10 @@ internal class PendingOperationQueue(
      * (age-based cleanup of terminally-failed ops), then dispatches — the two sets
      * are disjoint (`failureCount > maxAttempts` vs `<=`), so GC never races dispatch.
      *
+     * An op that waits for another entity's create ([OutboxChannel.waitsForCreate]) is skipped, its budget
+     * untouched, while that create is queued. This is asked as the op's turn comes, not when the wave is read, so
+     * a create that goes through earlier in the wave lets its ops follow at once, and one that fails keeps them back.
+     *
      * A [PendingOperationSender] that throws instead of returning
      * [AppResult.Failure] is treated as a transient (retryable) failure — never a
      * reason to abort the wave, and never an instant dead-letter. A raw-proxy
@@ -551,7 +568,15 @@ internal class PendingOperationQueue(
             var parkedFailures = 0
             var terminalFailures = 0
             val sentEntities = mutableListOf<SentEntityRef>()
+            val heldFor = mutableListOf<AwaitedCreate>()
+            val withdrawn = mutableSetOf<String>()
             for (entity in ops) {
+                if (entity.clientOpId in withdrawn) continue
+                val awaited = awaitedCreateOf(entity)
+                if (awaited != null && isQueued(awaited, owner)) {
+                    heldFor += awaited
+                    continue
+                }
                 val op = entity.toDomain()
                 val result =
                     try {
@@ -628,12 +653,13 @@ internal class PendingOperationQueue(
 
                             FailureDisposition.Terminal -> {
                                 // Non-retryable: leap past MAX so the SQL filter never picks it up again.
-                                recordFailedAttempt(
-                                    entity = entity,
-                                    failureCount = MAX_RETRYABLE_ATTEMPTS + 1,
-                                    lastError = error.code,
-                                    mayHaveLanded = entity.mayHaveLanded || !error.isRefusal(),
-                                )
+                                withdrawn +=
+                                    recordFailedAttempt(
+                                        entity = entity,
+                                        failureCount = MAX_RETRYABLE_ATTEMPTS + 1,
+                                        lastError = error.code,
+                                        mayHaveLanded = entity.mayHaveLanded || !error.isRefusal(),
+                                    )
                                 terminalFailures++
                                 logger.warn {
                                     "Pending op ${op.clientOpId} dead-lettered (non-retryable): ${error.code}"
@@ -650,8 +676,24 @@ internal class PendingOperationQueue(
                 terminalFailures = terminalFailures,
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
+                // Asked again: a create sent after the op it was holding leaves that op free to go next wave.
+                waitingOnCreate = heldFor.count { isQueued(it, owner) },
             )
         }
+
+    private fun awaitedCreateOf(op: PendingOperationV2Entity): AwaitedCreate? {
+        val channel = OutboxChannels.named(op.domainName) ?: return null
+        val parent = channel.waitsForCreate?.channel ?: return null
+        return channel.awaitedCreateId(op.payload)?.let { AwaitedCreate(parent.name, it) }
+    }
+
+    private suspend fun isQueued(
+        create: AwaitedCreate,
+        owner: String?,
+    ): Boolean =
+        dao
+            .opsInSlot(create.domainName, create.entityId, OpKind.Create.wire)
+            .any { it.failureCount <= MAX_RETRYABLE_ATTEMPTS && (owner == null || it.ownerUserId == owner) }
 
     /**
      * Records a failed attempt that spends budget, and owns the one transition into a dead letter.
@@ -661,26 +703,61 @@ internal class PendingOperationQueue(
      * optimistic Room value is then a phantom at an unchanged `(id, revision)` that no reconcile,
      * catch-up or echo will repair, so a heal is stored with the update to re-fetch server truth (DRIFT-1).
      * Below the ceiling the op can still land, so the anti-flicker shield stays up and nothing heals.
+     *
+     * A dead letter that can't have landed also withdraws the ops waiting on it, in the same transaction (see
+     * [withdrawOpsWaitingOn]). One that may have landed leaves them: the entity may well be there to take them.
+     *
+     * @return the `clientOpId`s withdrawn, which the wave must no longer send.
      */
+    @IgnorableReturnValue
     private suspend fun recordFailedAttempt(
         entity: PendingOperationV2Entity,
         failureCount: Int,
         lastError: String,
         mayHaveLanded: Boolean,
-    ) {
+    ): Set<String> {
         val deadLettered = failureCount > MAX_RETRYABLE_ATTEMPTS
-        transactionRunner.atomically {
-            dao.update(
-                entity.copy(
-                    failureCount = failureCount,
-                    lastAttemptAt = nowMillis(),
-                    lastError = lastError,
-                    mayHaveLanded = mayHaveLanded,
-                ),
-            )
-            if (deadLettered) requestHeal(entity.domainName, entity.entityId)
-        }
+        val withdrawn =
+            transactionRunner.atomically {
+                dao.update(
+                    entity.copy(
+                        failureCount = failureCount,
+                        lastAttemptAt = nowMillis(),
+                        lastError = lastError,
+                        mayHaveLanded = mayHaveLanded,
+                    ),
+                )
+                if (deadLettered) requestHeal(entity.domainName, entity.entityId)
+                if (deadLettered && !mayHaveLanded) withdrawOpsWaitingOn(entity) else emptySet()
+            }
         if (deadLettered) healSignal.update { it + 1 }
+        return withdrawn
+    }
+
+    /**
+     * Withdraws every op that can only fail now that the server has refused [refused], owing each entity a heal.
+     *
+     * Applies to a create on a channel others wait for ([OutboxChannel.waitsForCreate]); anything else withdraws
+     * nothing. Both the ops waiting from those channels and the entity's own later ops go, such as a rename queued
+     * behind the create: each would come back refused, and the user would be told once per op about one refusal.
+     * The entity's own must go for another reason too: a heal leaves an entity alone while it has an op queued.
+     */
+    private suspend fun withdrawOpsWaitingOn(refused: PendingOperationV2Entity): Set<String> {
+        val dependents = OutboxChannels.waitingOn(refused.domainName)
+        if (refused.opType != OpKind.Create.wire || dependents.isEmpty()) return emptySet()
+        val ownLater =
+            dao.queuedOpsIn(refused.domainName, refused.ownerUserId).filter { it.entityId == refused.entityId }
+        val waiting =
+            dependents.flatMap { channel ->
+                dao
+                    .queuedOpsIn(channel.name, refused.ownerUserId)
+                    .filter { channel.awaitedCreateId(it.payload) == refused.entityId }
+            }
+        return (ownLater + waiting).mapTo(mutableSetOf()) { op ->
+            dao.delete(op.clientOpId)
+            requestHeal(op.domainName, op.entityId)
+            op.clientOpId
+        }
     }
 
     /**

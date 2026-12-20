@@ -243,6 +243,25 @@ internal interface PendingOperationV2Dao {
     ): List<PendingOperationV2Entity>
 
     /**
+     * Every still-queued (within retry budget) op of [domainName], not only each entity's earliest. Dead letters
+     * are excluded. See [nextDispatchable] for the [ownerUserId] scoping contract.
+     */
+    @Query(
+        """
+        SELECT * FROM pending_operation
+         WHERE domainName = :domainName
+           AND failureCount <= :maxAttempts
+           AND (:ownerUserId IS NULL OR ownerUserId = :ownerUserId)
+         ORDER BY enqueuedAt ASC, clientOpId ASC
+        """,
+    )
+    suspend fun queuedOpsIn(
+        domainName: String,
+        ownerUserId: String?,
+        maxAttempts: Int = MAX_RETRYABLE_ATTEMPTS,
+    ): List<PendingOperationV2Entity>
+
+    /**
      * Delete still-queued (within retry budget) ops for one (domain, entity, opType) slot.
      * Backs replace-on-enqueue coalescing; terminally-failed rows (failureCount > [maxAttempts])
      * are preserved — diagnostic state for the failed-operation surface, not superseded work.
