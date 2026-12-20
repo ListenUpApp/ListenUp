@@ -22,7 +22,7 @@ data class UsableApiToken(
  * write-only: [status] describes it by its owner, and only [usable] — for catalogue reads — opens it.
  * A row [cipher] can't open (a backup restored under a different Hardcover token key) reads as rejected and
  * unreadable, not as one Hardcover refused, so the admin is asked to replace it rather than the server failing
- * quietly.
+ * quietly. One Hardcover had already refused keeps saying so.
  */
 class HardcoverApiTokenStore(
     private val sql: ListenUpDatabase,
@@ -36,8 +36,9 @@ class HardcoverApiTokenStore(
         val row = storedRow() ?: return HardcoverApiTokenStatus.NotSet
         val unreadable = row.unreadable_at != null || cipher.decrypt(row.token_enc) == null
         return when {
-            unreadable -> HardcoverApiTokenStatus.Rejected(row.hc_username, unreadable = true)
+            // First: Hardcover's refusal stays the reason even when this server can no longer open the token.
             row.rejected_at != null -> HardcoverApiTokenStatus.Rejected(row.hc_username)
+            unreadable -> HardcoverApiTokenStatus.Rejected(row.hc_username, unreadable = true)
             else -> HardcoverApiTokenStatus.Saved(row.hc_username, row.set_at)
         }
     }

@@ -132,6 +132,21 @@ class HardcoverApiTokenStoreTest :
             }
         }
 
+        test("a token Hardcover rejected still reports that once this server can no longer read it") {
+            withSqlDatabase {
+                runTest {
+                    val before = HardcoverApiTokenStore(sql, cipher("old-secret"))
+                    before.save(TOKEN, "simon")
+                    before.markRejected(TOKEN) shouldBe true
+
+                    val after = HardcoverApiTokenStore(sql, cipher("new-secret"))
+
+                    after.status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = false)
+                    after.usable().shouldBeNull()
+                }
+            }
+        }
+
         test("saving a new token clears both marks") {
             withSqlDatabase {
                 runTest {

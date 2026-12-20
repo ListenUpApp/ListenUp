@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.hardcover
 
 import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
+import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.api.notifications.NotificationEvent
 import com.calypsan.listenup.server.db.UserRoleColumn
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
@@ -176,6 +177,7 @@ class HardcoverKeyMigrationTest :
                     .shouldBeInstanceOf<StoredConnection.Broken>()
                     .credentials
                     ?.refreshToken shouldBe "r"
+                connections.connectionState(USER) shouldBe HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED, "reader")
                 minted.forUser(USER).shouldBeEmpty()
             }
         }
@@ -192,6 +194,7 @@ class HardcoverKeyMigrationTest :
                 migration.run() shouldBe HardcoverKeyMigration.Report(migrated = 0, unreadable = 0)
 
                 sealedRow() shouldBe before
+                connections.connectionState(USER) shouldBe HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED, "reader")
                 minted.forUser(USER).shouldBeEmpty()
             }
         }
@@ -241,6 +244,20 @@ class HardcoverKeyMigrationTest :
                     .unreadable_at
                     .shouldBeNull()
                 minted.forUser(ADMIN).shouldBeEmpty()
+            }
+        }
+
+        test("a token Hardcover rejected before the move still reads as rejected, whichever key sealed it, and nobody is told") {
+            listOf(legacy, stranger).forEach { sealedBy ->
+                migrationTest {
+                    seedApiToken(sealedBy.encrypt("tok"))
+                    val _ = sql.hardcoverApiTokenQueries.markRejected(rejected_at = 1L)
+
+                    migration.run() shouldBe HardcoverKeyMigration.Report(migrated = 0, unreadable = 0)
+
+                    apiTokens.status() shouldBe HardcoverApiTokenStatus.Rejected("simon", unreadable = false)
+                    minted.forUser(ADMIN).shouldBeEmpty()
+                }
             }
         }
 
