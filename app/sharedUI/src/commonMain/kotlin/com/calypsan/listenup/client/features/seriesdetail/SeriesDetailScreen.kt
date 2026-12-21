@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,10 +96,6 @@ fun SeriesDetailScreen(
     lookAtOrderId: String? = null,
     viewModel: SeriesDetailViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(seriesId, lookAtOrderId) {
-        if (lookAtOrderId == null) viewModel.loadSeries(seriesId) else viewModel.lookAtOrder(seriesId, lookAtOrderId)
-    }
-
     SeriesOrderMessages(
         seriesId = seriesId,
         events = viewModel.events,
@@ -112,6 +107,13 @@ fun SeriesDetailScreen(
     )
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    OpenSeriesPage(
+        seriesId = seriesId,
+        lookAtOrderId = lookAtOrderId,
+        state = state,
+        onLoad = viewModel::loadSeries,
+        onLookAt = viewModel::lookAtOrder,
+    )
     val addSubSeries by viewModel.addSubSeries.collectAsStateWithLifecycle()
 
     // The series-authors roster sheet, opened from the folded "{lead}, N other authors" hero line.
