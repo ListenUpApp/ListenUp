@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
@@ -145,6 +146,7 @@ internal const val DAY_MS = 24 * HOUR_MS
 internal fun nextBook(
     id: String = "wor",
     sequenceLabel: String? = "2",
+    order: NextInOrder? = null,
 ): NextInSeries =
     NextInSeries(
         bookId = id,
@@ -155,6 +157,7 @@ internal fun nextBook(
         seriesName = "Stormlight Archive",
         sequenceLabel = sequenceLabel,
         durationMs = 173_700_000L,
+        order = order,
     )
 
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */

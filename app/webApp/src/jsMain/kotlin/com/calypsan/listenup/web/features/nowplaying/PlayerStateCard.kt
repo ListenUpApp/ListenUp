@@ -17,6 +17,7 @@ import com.calypsan.listenup.web.design.coverUrl
 import com.calypsan.listenup.web.features.home.FinishedRating
 import com.calypsan.listenup.web.features.home.HomeWords
 import com.calypsan.listenup.web.features.home.finishedDaysAgo
+import com.calypsan.listenup.web.features.home.nextBookLabel
 import com.calypsan.listenup.web.features.home.shortDayMonth
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.web.dom.Div
@@ -127,7 +128,7 @@ private fun finishedMeta(
         finishedOn = shortDayMonth(finishedAtMs, zone),
     )
 
-/** The next book in the series: its cover, its title and its place. Play next book is the card's button. */
+/** The next book, in a reading order or the series: its cover, its title and its place there. Play next book is the card's button. */
 @Composable
 private fun NextBook(next: NextInSeries) {
     Div(attrs = { classes("np-card-next") }) {
@@ -138,9 +139,9 @@ private fun NextBook(next: NextInSeries) {
             decorative = true,
         )
         Span(attrs = { classes("np-card-next-text") }) {
-            Span(attrs = { classes("np-card-next-k") }) { Text(NowPlayingWords.NEXT_IN_SERIES) }
+            Span(attrs = { classes("np-card-next-k") }) { Text(nextBookLabel(next)) }
             Span(attrs = { classes("np-card-next-t") }) { Text(next.title) }
-            next.sequenceLabel?.let {
+            (next.order?.number?.toString() ?: next.sequenceLabel)?.let {
                 Span(
                     attrs = { classes("np-card-next-n") },
                 ) { Text(NowPlayingWords.nextBook(it)) }

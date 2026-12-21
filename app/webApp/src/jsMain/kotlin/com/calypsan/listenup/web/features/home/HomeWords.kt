@@ -16,6 +16,7 @@ internal object HomeWords {
     const val NOTHING_IN_PROGRESS = "Nothing in progress"
     const val CONTINUE_LISTENING = "Continue listening"
     const val NEXT_IN_A_SERIES = "Next in a series you're reading"
+    const val NEXT_IN_SERIES = "Next in the series"
     const val BROWSE_LIBRARY = "Browse the Library"
     const val DISCOVER = "Discover"
     const val PLAY = "Play"
@@ -50,6 +51,9 @@ internal object HomeWords {
             TimeOfDay.Evening -> "Good evening"
             TimeOfDay.Night -> "Good night"
         }
+
+    /** "Next in Ultimate Read Order": the next book comes from a reading order. */
+    fun nextInOrder(order: String): String = "Next in $order"
 
     /** "Play next book: Words of Radiance" — the button's accessible name. */
     fun playNextBook(title: String): String = "$PLAY_NEXT_BOOK: $title"

@@ -11,7 +11,13 @@ import org.jetbrains.compose.web.dom.Button as DomButton
 
 private const val NEXT_COVER = 40
 
-/** "Next in the series" (the finish card's): a quiet row that opens that book. */
+/** Why this book is next: "Next in Ultimate Read Order" when it comes from a reading order, else [seriesLabel]. */
+internal fun nextBookLabel(
+    next: NextInSeries,
+    seriesLabel: String = HomeWords.NEXT_IN_SERIES,
+): String = next.order?.let { HomeWords.nextInOrder(it.name) } ?: seriesLabel
+
+/** The finish card's next book, under its [nextBookLabel]: a quiet row that opens that book. */
 @Composable
 internal fun NextInSeriesButton(
     next: NextInSeries,
@@ -30,7 +36,7 @@ internal fun NextInSeriesButton(
             overlay = { RestrictedMarker(next.bookId, compact = true) },
         )
         Span(attrs = { classes("home-hero-next-text") }) {
-            Span(attrs = { classes("home-hero-next-k") }) { Text("Next in the series") }
+            Span(attrs = { classes("home-hero-next-k") }) { Text(nextBookLabel(next)) }
             Span(attrs = { classes("home-hero-next-t") }) { Text(next.title) }
         }
     }

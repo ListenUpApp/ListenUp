@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.nowplaying
 
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.FinishedInfo
@@ -126,6 +127,17 @@ class PlayerStateCardTest :
             buttons(host) shouldBe ["Play next book", "Listen again"]
             (host.querySelectorAll(".np-card-actions button").item(0) as HTMLElement).click()
             actions shouldBe [PlayerCardAction.PlayNextBook]
+        }
+
+        test("a next book from a reading order names the order, and its place in it") {
+            val next = nextBook.copy(order = NextInOrder("Ultimate Read Order", number = 7))
+            val host =
+                card(
+                    wayOfKings(phase = PlayerPhase.Finished, primary = PrimaryControl.ListenAgain, finished = finishedInfo(next)),
+                )
+
+            host.querySelector(".np-card-next-k")?.textContent shouldBe "Next in Ultimate Read Order"
+            host.querySelector(".np-card-next-n")?.textContent shouldBe "Book 7"
         }
 
         test("finished with no next book: Listen again alone") {

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.home
 
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
 import com.calypsan.listenup.web.MountRegistry
 import io.kotest.core.spec.style.FunSpec
@@ -40,6 +41,15 @@ class HomeQuietSlotsTest :
             host.buttonsLabelled("Browse the Library").single().click()
             played shouldBe "wor"
             browsed shouldBe true
+        }
+
+        test("a candidate from a reading order names the order, and keeps its series line") {
+            val next = nextBook(order = NextInOrder("Ultimate Read Order", number = 7))
+            val host = mounts.mount { NothingInProgressSlot(nothingSlot(next), homeActions()) }
+
+            host.textContent.orEmpty() shouldContain "Next in Ultimate Read Order"
+            host.textContent.orEmpty() shouldNotContain "Next in a series you're reading"
+            host.textContent.orEmpty() shouldContain "Stormlight Archive, Book 2 · 48h 15m"
         }
 
         test("without a candidate it offers the Library and Discover") {
