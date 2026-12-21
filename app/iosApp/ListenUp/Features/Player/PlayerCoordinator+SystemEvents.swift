@@ -87,9 +87,9 @@ extension PlayerCoordinator {
             let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
             facts.route(outputs.first { $0.portType == .airPlay }?.portName)
             if lostOutput { steps.yield(.routeLost) }
-            zeroVolumePause.update(isPlaying: isAdvancing)
+            zeroVolumePause.update(isPlaying: isEnginePlaying)
         case .volumeChanged:
-            zeroVolumePause.update(isPlaying: isAdvancing)
+            zeroVolumePause.update(isPlaying: isEnginePlaying)
         case .mediaServicesLost:
             Log.warning("iOS lost its media services; nothing can play until they are reset")
         case .mediaServicesReset:
@@ -118,12 +118,16 @@ extension PlayerCoordinator {
     /// The volume stayed at zero for the whole wait. Asked again here, because a play or a turn of the volume may have
     /// been queued ahead of this step.
     func applySilence() async {
-        guard zeroVolumePause.shouldPause(isPlaying: isAdvancing) else { return }
+        guard zeroVolumePause.shouldPause(isPlaying: isEnginePlaying) else { return }
         await pauseForSystem(.silenced)
     }
 
     /// Whether the book is playing, buffering, or loading to play: all three mean audio intent is "advancing".
     var isAdvancing: Bool { isEngineLoading ? playWhenLoaded : isPlaybackActive }
+
+    /// Whether a loaded book is playing or buffering. Not one still loading: until then the volume may be an old
+    /// reading, and a pause would cancel the start.
+    var isEnginePlaying: Bool { !isEngineLoading && isPlaybackActive }
 
     /// Pause for a cause outside the user's hands, recording the cause. Only a book that is advancing
     /// pauses: an interruption landing on a book already paused records nothing, so its end can never start what the

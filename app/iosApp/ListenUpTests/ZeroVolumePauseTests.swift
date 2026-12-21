@@ -7,7 +7,8 @@ struct ZeroVolumePolicyTests {
     /// What the policy answers, in turn, to a playing book at each volume.
     private func pauses(playPressedAtZero: Bool, atZero volumes: [Bool]) -> [Bool] {
         var policy = ZeroVolumePolicy()
-        policy.playPressed(isSilent: playPressedAtZero)
+        policy.playPressed()
+        _ = policy.shouldPause(isPlaying: true, isSilent: playPressedAtZero)
         return volumes.map { policy.shouldPause(isPlaying: true, isSilent: $0) }
     }
 
@@ -23,6 +24,14 @@ struct ZeroVolumePolicyTests {
 
     @Test func playPressedAtZeroPlaysUntilTheVolumeHasBeenUpAgain() {
         #expect(pauses(playPressedAtZero: true, atZero: [true, true, false, true]) == [false, false, false, true])
+    }
+
+    @Test func whatTheVolumeSaidBeforeTheBookPlayedDoesNotCount() {
+        var policy = ZeroVolumePolicy()
+        policy.playPressed()
+        _ = policy.shouldPause(isPlaying: false, isSilent: false)
+        let pauses = policy.shouldPause(isPlaying: true, isSilent: true)
+        #expect(pauses == false)
     }
 
     @Test func onlyZeroIsSilent() {
@@ -138,6 +147,87 @@ struct ZeroVolumePauseTests {
         await awaitObservation { harness.coordinator.isPlaying }
 
         await expectKeepsPlaying(harness)
+    }
+
+    @Test("A volume that only reads zero once the book has loaded was at zero when play was pressed")
+    func loadWithAnOldReadingPlays() async {
+        let harness = PlayerHarness(notificationCenter: session.center)
+        await harness.engine.setBlockLoad(true)
+        harness.instructions.send(.load(bookId: "book1", prepared: .fixture()))
+        await harness.engine.waitForLoadEntered()
+
+        harness.volume.turn(toZero: true)
+        await session.settle(harness)
+        #expect(harness.coordinator.zeroVolumePause.isCountingDown == false)
+        #expect(harness.coordinator.playWhenLoaded)
+
+        await harness.engine.releaseLoad()
+        await awaitObservation { harness.coordinator.isPlaying }
+        await expectKeepsPlaying(harness)
+    }
+
+    @Test("Play after a long pause reads the volume again once the session is active")
+    func playWithAnOldReadingPlays() async {
+        let harness = await playingHarness()
+        await harness.run(.pause)
+        let volume = harness.volume
+        await harness.engine.setOnActivate { volume.correctUnheard(toZero: true) }
+
+        await harness.run(.play)
+        await session.settle(harness)
+
+        #expect(harness.volume.isSilent)
+        #expect(harness.coordinator.zeroVolumePause.isCountingDown == false)
+        #expect(harness.coordinator.isPlaying)
+    }
+
+    @Test("Play pressed on a book already playing at zero keeps it playing")
+    func playWhilePlayingAtZeroPlays() async throws {
+        let harness = await playingHarness()
+        harness.volume.turn(toZero: true)
+        try await waitForCountdown(harness)
+
+        await harness.run(.play)
+
+        await expectKeepsPlaying(harness)
+    }
+
+    @Test("Play pressed on a book already playing does not excuse a later turn to zero")
+    func playWhilePlayingAudiblyStillPausesLater() async throws {
+        let harness = await playingHarness()
+        await harness.run(.play)
+        harness.volume.turn(toZero: true)
+        try await waitOutSilence(harness)
+    }
+
+    @Test("A dropped stream recovering inside the two seconds is not a press of play")
+    func recoveryIsNotAPress() async throws {
+        let harness = await playingHarness()
+        harness.volume.turn(toZero: true)
+        try await waitForCountdown(harness)
+        harness.engine.emit(.failed(.connectionLost(detail: nil)))
+        await awaitUntil { !harness.clock.hasSleeper }
+
+        await harness.run(.load(bookId: "book1", prepared: .fixture(), generation: 1, isPlayPressed: false))
+
+        try await waitOutSilence(harness)
+    }
+
+    @Test("A book chosen at zero goes on playing after its stream drops and recovers")
+    func recoveryKeepsTheChoice() async {
+        let harness = PlayerHarness(notificationCenter: session.center)
+        harness.volume.turn(toZero: true)
+        await harness.loadAndStart()
+        await awaitObservation { harness.coordinator.isPlaying }
+        harness.engine.emit(.failed(.connectionLost(detail: nil)))
+        await awaitObservation { harness.coordinator.engineBook == nil }
+
+        await harness.run(.load(bookId: "book1", prepared: .fixture(), generation: 1, isPlayPressed: false))
+        await awaitObservation { harness.coordinator.isPlaying }
+        await session.settle(harness)
+
+        #expect(harness.coordinator.zeroVolumePause.isCountingDown == false)
+        #expect(harness.coordinator.isPlaying)
     }
 
     @Test("Another book started inside the two seconds plays")

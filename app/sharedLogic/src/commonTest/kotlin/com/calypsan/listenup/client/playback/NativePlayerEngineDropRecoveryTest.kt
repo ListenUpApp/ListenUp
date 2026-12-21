@@ -8,6 +8,7 @@ import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,6 +48,41 @@ class NativePlayerEngineDropRecoveryTest :
                         starts shouldBe [PlaybackStart.Resume, PlaybackStart.Resume]
                         engine.error.value shouldBe null
                         engine.phase.value shouldBe EnginePhase.BUFFERING
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("only the listener's own play marks a load as pressed, even one that joins a recovery already under way") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    var network = CompletableDeferred(Unit)
+                    val engine =
+                        NativePlayerEngine(prepare = { id, _ ->
+                            network.await()
+                            AppResult.Success(preparedPlaybackFor(id.value))
+                        }, scope = scope)
+                    engine.commands.test {
+                        engine.load(BookId("a"), start = PlaybackStart.Resume)
+                        awaitItem().shouldBeInstanceOf<EngineCommand.Load>().isPlayPressed shouldBe true
+
+                        engine.onPhase(1, EnginePhase.PLAYING)
+                        engine.reportConnectionLost(1, null)
+                        advanceTimeBy(1_001)
+                        awaitItem().shouldBeInstanceOf<EngineCommand.Load>().isPlayPressed shouldBe false
+
+                        network = CompletableDeferred()
+                        engine.onPhase(2, EnginePhase.PLAYING)
+                        engine.reportConnectionLost(2, null)
+                        advanceTimeBy(1_001)
+                        engine.play()
+                        network.complete(Unit)
+                        runCurrent()
+                        awaitItem().shouldBeInstanceOf<EngineCommand.Load>().isPlayPressed shouldBe true
+                        expectNoEvents()
                     }
                 } finally {
                     scope.cancel()

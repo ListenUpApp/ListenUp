@@ -10,8 +10,9 @@ extension PlayerCoordinator {
     /// its own step in the same queue (`startLoaded`).
     func execute(_ instruction: EngineInstruction) async {
         switch instruction {
-        case let .load(bookId, prepared, generation):
+        case let .load(bookId, prepared, generation, isPlayPressed):
             factGeneration = generation
+            if isPlayPressed { zeroVolumePause.playPressed(isPlaying: false) }
             load(bookId: bookId, prepared: prepared)
         case .play: await play()
         case .pause: await pause()
@@ -28,7 +29,6 @@ extension PlayerCoordinator {
     /// metadata is replaced synchronously, so a switch never leaks the old book's audio or chapters.
     private func load(bookId: String, prepared: PreparedPlayback) {
         pauseCause = nil
-        zeroVolumePause.playPressed()
         supersedeLoad()
         let generation = loadGeneration
         // Gate engine events for the whole switch→load window (see `isEngineLoading`).
@@ -134,11 +134,13 @@ extension PlayerCoordinator {
 
     func play() async {
         pauseCause = nil
-        zeroVolumePause.playPressed()
+        zeroVolumePause.playPressed(isPlaying: isEnginePlaying)
         if isEngineLoading { playWhenLoaded = true; return }
         // Nothing held (a failure dropped the book): the shared player prepares it afresh, never a `.play` here.
         guard let loaded = engineBook else { return }
         guard !isPlaybackActive else { return }
+        // Before the volume is read again: a session left inactive by a long pause still reports the old one.
+        await engine.activateSession()
         await engine.play()
         enginePhase = .playing
         progress.onPlaybackStarted(bookId: loaded.bookId, positionMs: bookPositionMs,

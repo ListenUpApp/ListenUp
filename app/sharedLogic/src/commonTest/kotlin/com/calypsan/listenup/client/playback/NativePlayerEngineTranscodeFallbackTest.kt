@@ -77,6 +77,7 @@ class NativePlayerEngineTranscodeFallbackTest :
                         runCurrent()
                         val reload = awaitItem().shouldBeInstanceOf<EngineCommand.Load>()
                         reload.generation shouldBe 2
+                        reload.isPlayPressed shouldBe false
                         reload.prepared.timeline.files
                             .single()
                             .hlsUrl shouldBe "https://example.test/master.m3u8"

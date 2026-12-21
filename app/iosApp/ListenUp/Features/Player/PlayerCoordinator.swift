@@ -29,7 +29,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
             facts.phase(enginePhase, generation: factGeneration)
             updateBandwidthSignal()
             saveRefinedMeasurement()
-            zeroVolumePause.update(isPlaying: isAdvancing)
+            zeroVolumePause.update(isPlaying: isEnginePlaying)
         }
     }
 

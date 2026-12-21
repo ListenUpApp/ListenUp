@@ -7,7 +7,9 @@ typealias EngineLoadGeneration = Int32
 /// One instruction from the shared player, in the order it was issued. Native mirror of Kotlin's
 /// `EngineCommand`; the Kotlin adapter maps it once, so the coordinator never sees a bridged type.
 nonisolated enum EngineInstruction: Sendable {
-    case load(bookId: String, prepared: PreparedPlayback, generation: EngineLoadGeneration = 0)
+    /// `isPlayPressed` is false when the shared player loads by itself: a dropped stream recovering, say.
+    case load(
+        bookId: String, prepared: PreparedPlayback, generation: EngineLoadGeneration = 0, isPlayPressed: Bool = true)
     case play
     case pause
     case seek(toMs: Int64)

@@ -18,7 +18,7 @@ struct FrameworkCallbackOrderTests {
         harness.instructions.send(.play)
         await harness.engine.waitForPlayCount(2)
 
-        #expect(await harness.engine.commandLog.suffix(3) == ["pause", "seek", "play"])
+        #expect(await harness.engine.commandLog.suffix(4) == ["pause", "seek", "activate", "play"])
     }
 
     @Test("A route-change pause posted after an instruction seek lands after the seek")

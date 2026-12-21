@@ -111,7 +111,12 @@ actor FakePlaybackEngine: PlaybackEngine {
     func deactivateSession() async {
         didDeactivateSession = true; teardownOrder.append("deactivate"); gate.fire("deactivate")
     }
+    /// Runs as the session activates, for a test whose session reports something new once it is active.
+    private var onActivate: (@MainActor @Sendable () -> Void)?
+    func setOnActivate(_ onActivate: @escaping @MainActor @Sendable () -> Void) { self.onActivate = onActivate }
+
     func activateSession() async {
+        await onActivate?()
         didActivateSession = true; commandLog.append("activate"); gate.fire("activate")
     }
     func release() async {

@@ -23,7 +23,8 @@ final class KotlinEngineInstructions: EngineInstructionSource {
             .load(
                 bookId: load.value.bookId,
                 prepared: PreparedPlayback(kotlin: load.value.prepared),
-                generation: load.value.generation
+                generation: load.value.generation,
+                isPlayPressed: load.value.isPlayPressed
             )
         case .play: .play
         case .pause: .pause

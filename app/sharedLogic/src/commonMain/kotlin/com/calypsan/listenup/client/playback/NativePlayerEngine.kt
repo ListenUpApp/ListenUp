@@ -114,6 +114,9 @@ class NativePlayerEngine internal constructor(
     /** The load a drop's recovery handed Swift, while it is the current one: its failures are the same drop. */
     private var dropRecoveryGeneration: Int? = null
 
+    /** The listener has asked for the book since the last [EngineCommand.Load], so the next one is theirs. */
+    private var isPlayPressed = false
+
     /** The loaded book could not play its original, so every fresh prepare of it asks the server for a transcode. */
     private var isTranscoding = false
 
@@ -138,6 +141,7 @@ class NativePlayerEngine internal constructor(
         cancelDropRecovery()
         restartFrom = null
         isTranscoding = false
+        isPlayPressed = true
         return when (val result = prepare(bookId, start)) {
             is AppResult.Failure -> {
                 result
@@ -168,7 +172,15 @@ class NativePlayerEngine internal constructor(
         phase.value = EnginePhase.BUFFERING
         loadedBookId.value = bookId
         generation++
-        send(EngineCommand.Load(bookId = bookId.value, prepared = prepared, generation = generation))
+        send(
+            EngineCommand.Load(
+                bookId = bookId.value,
+                prepared = prepared,
+                generation = generation,
+                isPlayPressed = isPlayPressed,
+            ),
+        )
+        isPlayPressed = false
     }
 
     /**
@@ -263,6 +275,7 @@ class NativePlayerEngine internal constructor(
         val start = restartFrom
         val bookId = loadedBookId.value
         if (start != null && bookId != null) {
+            isPlayPressed = true
             prepareAgain(bookId, start)
         } else {
             send(EngineCommand.Play)

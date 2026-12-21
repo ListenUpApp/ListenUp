@@ -16,6 +16,9 @@ final class FakeOutputVolume: OutputVolume {
         onChange?()
     }
 
+    /// The dial has moved, and the audio session, inactive at the time, only now has the new reading.
+    func correctUnheard(toZero isZero: Bool) { isSilent = isZero }
+
     /// The volume no longer counts, and only the route change says so: AirPlay picked while the dial stays at zero.
     func moveToOutputWithItsOwnVolume() { isSilent = false }
 }

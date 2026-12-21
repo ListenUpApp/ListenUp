@@ -4,6 +4,9 @@ import AVFoundation
 ///
 /// Only *arriving* at zero pauses. A listener who presses play with the volume already at zero has chosen to play in
 /// silence, and that choice stands until the volume is next above zero.
+///
+/// The choice is read once the book plays, not at the press: the audio session is often inactive until then, and its
+/// volume is whatever it was when the session was last active.
 nonisolated struct ZeroVolumePolicy {
     /// How long the volume must stay at zero before the book pauses, so sweeping past zero doesn't stop it.
     static let wait: Duration = .seconds(2)
@@ -11,15 +14,20 @@ nonisolated struct ZeroVolumePolicy {
     /// Outputs that set their own loudness, whatever volume the device reports while the book plays there.
     private static let outputsWithTheirOwnVolume: Set<AVAudioSession.Port> = [.airPlay, .carAudio, .HDMI, .lineOut]
 
+    private var isPressUnread = false
     private var silenceChosen = false
 
     static func isSilent(volume: Float, outputs: [AVAudioSession.Port]) -> Bool {
         volume == 0 && outputsWithTheirOwnVolume.isDisjoint(with: outputs)
     }
 
-    mutating func playPressed(isSilent: Bool) { silenceChosen = isSilent }
+    mutating func playPressed() { isPressUnread = true }
 
     mutating func shouldPause(isPlaying: Bool, isSilent: Bool) -> Bool {
+        if isPlaying, isPressUnread {
+            isPressUnread = false
+            silenceChosen = true
+        }
         if !isSilent { silenceChosen = false }
         return isPlaying && isSilent && !silenceChosen
     }
@@ -65,9 +73,9 @@ final class ZeroVolumePause {
     }
 
     /// The listener asked for a book to play. At zero, that is a choice to play in silence.
-    func playPressed() {
-        policy.playPressed(isSilent: volume.isSilent)
-        cancel()
+    func playPressed(isPlaying: Bool) {
+        policy.playPressed()
+        update(isPlaying: isPlaying)
     }
 
     /// Something the decision rests on may have changed: the volume, the output, or whether the book is playing.
