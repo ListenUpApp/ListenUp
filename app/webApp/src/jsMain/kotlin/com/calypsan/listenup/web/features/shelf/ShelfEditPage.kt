@@ -65,10 +65,8 @@ fun ShelfEditPage(
     var confirmingDelete by remember { mutableStateOf(false) }
 
     val saving = state is CreateEditShelfUiState.Saving
-    // The app's own error message says why. A refused save is then done with and the form stays as typed; a shelf that
-    // never loaded leaves nothing to edit, so the page offers the way back instead of an empty form.
     val cannotOpen = isEditing && opened == null && state is CreateEditShelfUiState.Error
-    LaunchedEffect(state) { if (state is CreateEditShelfUiState.Error && !cannotOpen) onDismissError() }
+    if (!cannotOpen) ClearRefusal(state, onDismissError)
     val guard =
         rememberUnsavedWorkGuard(
             dirty =
@@ -90,9 +88,7 @@ fun ShelfEditPage(
         }
 
         if (cannotOpen) {
-            EmptyState(title = "This shelf could not be opened") {
-                Button(kind = ButtonKind.Primary, onClick = onCancel) { Text("Back") }
-            }
+            CannotOpen(onCancel)
             return@Div
         }
 
@@ -150,6 +146,23 @@ fun ShelfEditPage(
                 onDelete = onDelete,
             )
         }
+    }
+}
+
+/** The app's own error message has already said a refused save or delete: it is done with, and the form stays as typed. */
+@Composable
+private fun ClearRefusal(
+    state: CreateEditShelfUiState,
+    onDismissError: () -> Unit,
+) {
+    LaunchedEffect(state) { if (state is CreateEditShelfUiState.Error) onDismissError() }
+}
+
+/** A shelf that never loaded leaves nothing to edit: the way back, not an empty form. The app's error message says why. */
+@Composable
+private fun CannotOpen(onBack: () -> Unit) {
+    EmptyState(title = "This shelf could not be opened") {
+        Button(kind = ButtonKind.Primary, onClick = onBack) { Text("Back") }
     }
 }
 

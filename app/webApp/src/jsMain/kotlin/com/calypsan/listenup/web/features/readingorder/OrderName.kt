@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.api.error.AppError
@@ -13,6 +14,7 @@ import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.dom.visibilityState
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.dom.Div
 import org.w3c.dom.Element
 import org.w3c.dom.events.Event
@@ -38,6 +40,8 @@ internal fun OrderName(
     typed: TypedName,
 ) {
     val draft = remember { NameDraft(name) }
+    val leaving = rememberCoroutineScope()
+    val commit by rememberUpdatedState(onCommit)
     val leave by rememberUpdatedState(onLeave)
     val shownError by rememberUpdatedState(error)
     typed.read = { draft.text }
@@ -75,7 +79,10 @@ internal fun OrderName(
         onFocusOut { event ->
             // Another window taking the focus leaves the field holding the page's own: the reader has not left it.
             val field = event.target as? Element
-            if (field == null || field.ownerDocument?.activeElement != field) draft.takeUnsaved()?.let(onCommit)
+            val isLeft = field == null || field.ownerDocument?.activeElement != field
+            // A moment later, because taking the page down while the field has the focus says the same: by then this is
+            // cancelled, and the name goes the way of a page that closes.
+            if (isLeft) leaving.launch { draft.takeUnsaved()?.let(commit) }
         }
         onKeyDown { event ->
             // Enter also ends a composition (Japanese, Chinese): that one chooses a word, not the name.
