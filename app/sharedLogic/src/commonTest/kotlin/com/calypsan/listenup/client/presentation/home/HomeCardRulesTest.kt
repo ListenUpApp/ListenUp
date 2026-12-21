@@ -31,6 +31,15 @@ class HomeCardRulesTest :
             }
         }
 
+        test("an Up next card needs a connection exactly when a book in progress would") {
+            HomeConnectivity.entries.forEach { connectivity ->
+                [true, false].forEach { downloaded ->
+                    upNextCard("babel", isDownloaded = downloaded).needsConnection(connectivity) shouldBe
+                        book(downloaded).needsConnection(connectivity)
+                }
+            }
+        }
+
         test("Up next takes the first places of a short row, but leaves one for a book in progress") {
             upNextPlaces(cardsThatFit = 3, upNext = 3, inProgress = 1) shouldBe 2
             upNextPlaces(cardsThatFit = 3, upNext = 3, inProgress = 0) shouldBe 3

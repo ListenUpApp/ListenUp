@@ -1266,7 +1266,10 @@ class HomeViewModelTest :
         }
     })
 
-private fun upNextCard(bookId: String) =
+internal fun upNextCard(
+    bookId: String,
+    isDownloaded: Boolean = false,
+) =
     UpNextCard(
         orderId = "ultimate",
         orderName = "Ultimate Read Order",
@@ -1279,5 +1282,5 @@ private fun upNextCard(bookId: String) =
         narratorNames = null,
         coverPath = null,
         coverHash = null,
-        isDownloaded = false,
+        isDownloaded = isDownloaded,
     )
