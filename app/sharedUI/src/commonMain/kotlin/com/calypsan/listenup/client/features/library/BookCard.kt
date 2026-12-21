@@ -139,6 +139,9 @@ private const val UNAVAILABLE_ALPHA = 0.5f
  *   the title instead of a progress mark on the art.
  * @param accessibilityLabel When non-null the card is one accessibility element announced by this text:
  *   its title, author, progress and time left stop being separate stops. Click and long-press stay actions on it.
+ * @param byline The line under the title: the author, unless the card has more to say there (Home's Up next names
+ *   the reading order)
+ * @param coverCaption Drawn between the art and the title, in the metadata's column
  * @param modifier Optional modifier for the card
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -168,6 +171,8 @@ fun BookCard(
     captions: List<String> = [],
     unavailableReason: String? = null,
     downloadPhase: DownloadPhase? = null,
+    byline: String? = cover.author,
+    coverCaption: (@Composable () -> Unit)? = null,
 ) {
     val contentAlpha = if (unavailableReason != null) UNAVAILABLE_ALPHA else 1f
     val interactionSource = remember { MutableInteractionSource() }
@@ -369,6 +374,7 @@ fun BookCard(
 
         // Metadata
         Column(modifier = Modifier.padding(horizontal = if (cardWidth != null) 2.dp else 4.dp)) {
+            coverCaption?.invoke()
             Text(
                 text = cover.title,
                 style =
@@ -389,9 +395,9 @@ fun BookCard(
                 modifier = Modifier.alpha(contentAlpha),
             )
 
-            cover.author?.let { author ->
+            byline?.let { line ->
                 Text(
-                    text = author,
+                    text = line,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

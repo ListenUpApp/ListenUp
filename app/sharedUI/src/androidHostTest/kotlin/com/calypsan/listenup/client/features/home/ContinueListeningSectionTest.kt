@@ -47,6 +47,7 @@ class ContinueListeningSectionTest {
         MaterialTheme {
             ContinueListeningSection(
                 items = [babel(), ContinueListeningItem.Loading("pending")],
+                upNext = [],
                 width = width,
                 selection = HomeSelection.None,
                 onOpenBook = onOpenBook,

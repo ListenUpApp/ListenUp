@@ -43,6 +43,9 @@ import listenup.composeapp.generated.resources.library_card_progress_a11y
 import listenup.composeapp.generated.resources.library_card_read_by
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.runtime.key
+import com.calypsan.listenup.client.domain.model.UpNextCard
+import com.calypsan.listenup.client.presentation.home.upNextPlaces
 
 /** A phone rail card's width (board `Main`). */
 private val RailCardWidth = 156.dp
@@ -54,13 +57,14 @@ private val RowCardMinWidth = 140.dp
 private const val ROW_CARD_CAP = 6
 
 /**
- * "Continue listening": every book in progress, the loaded one first (Simon, 2026-10-27; Home has no Resume hero).
- * Absent entirely when there are none (the caller drops the block). The header ends with In
- * Library, which opens the Library filtered to In progress.
+ * "Continue listening": the next book in each reading order the reader follows ([upNext]), then every book in
+ * progress, the loaded one first (Simon, 2026-10-27; Home has no Resume hero). Absent entirely when there are none
+ * (the caller drops the block). The header ends with In Library, which opens the Library filtered to In progress.
  */
 @Composable
 internal fun ContinueListeningSection(
     items: List<ContinueListeningItem>,
+    upNext: List<UpNextCard>,
     width: HomeWidth,
     selection: HomeSelection,
     onOpenBook: (String) -> Unit,
@@ -79,14 +83,14 @@ internal fun ContinueListeningSection(
         Spacer(Modifier.height(Spacing.titleGap))
         if (width == HomeWidth.Compact) {
             BrowseCarousel(
-                items = items,
+                items = upNext.map(RowCard::UpNext) + items.map(RowCard::InProgress),
                 itemWidth = RailCardWidth,
                 itemSpacing = Spacing.itemGap,
                 contentPadding = PaddingValues(horizontal = Spacing.screenMargin),
-                key = { it.bookId },
-            ) { item ->
-                HomeBookCard(
-                    item = item,
+                key = { it.key },
+            ) { card ->
+                RowCardContent(
+                    card = card,
                     isWide = false,
                     selection = selection,
                     onOpenBook = onOpenBook,
@@ -95,15 +99,77 @@ internal fun ContinueListeningSection(
                 )
             }
         } else {
-            AdaptiveCardRow(items = items, selection = selection, onOpenBook = onOpenBook, connectivity = connectivity)
+            AdaptiveCardRow(
+                items = items,
+                upNext = upNext,
+                selection = selection,
+                onOpenBook = onOpenBook,
+                connectivity = connectivity,
+            )
         }
     }
 }
 
-/** One row of equal columns; the count flows with the width (rule 11), capped at [ROW_CARD_CAP]. */
+/** One card in the row, with a key that stays its own as the row changes. */
+private sealed interface RowCard {
+    val key: String
+
+    /** The next book in a followed reading order. */
+    data class UpNext(
+        val card: UpNextCard,
+    ) : RowCard {
+        override val key get() = card.orderId
+    }
+
+    /** A book in progress. */
+    data class InProgress(
+        val item: ContinueListeningItem,
+    ) : RowCard {
+        override val key get() = item.bookId
+    }
+}
+
+@Composable
+private fun RowCardContent(
+    card: RowCard,
+    isWide: Boolean,
+    selection: HomeSelection,
+    onOpenBook: (String) -> Unit,
+    cardWidth: Dp?,
+    connectivity: HomeConnectivity,
+) {
+    when (card) {
+        is RowCard.UpNext -> {
+            HomeUpNextCard(
+                card = card.card,
+                selection = selection,
+                onOpenBook = onOpenBook,
+                cardWidth = cardWidth,
+                connectivity = connectivity,
+            )
+        }
+
+        is RowCard.InProgress -> {
+            HomeBookCard(
+                item = card.item,
+                isWide = isWide,
+                selection = selection,
+                onOpenBook = onOpenBook,
+                cardWidth = cardWidth,
+                connectivity = connectivity,
+            )
+        }
+    }
+}
+
+/**
+ * One row of equal columns; the count flows with the width (rule 11), capped at [ROW_CARD_CAP]. Up next always
+ * leaves a column for a book in progress.
+ */
 @Composable
 private fun AdaptiveCardRow(
     items: List<ContinueListeningItem>,
+    upNext: List<UpNextCard>,
     selection: HomeSelection,
     onOpenBook: (String) -> Unit,
     connectivity: HomeConnectivity,
@@ -111,21 +177,25 @@ private fun AdaptiveCardRow(
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Spacing.screenMargin)) {
         val gap = Spacing.lg
         val columns = ((maxWidth + gap) / (RowCardMinWidth + gap)).toInt().coerceIn(1, ROW_CARD_CAP)
+        val next = upNext.take(upNextPlaces(columns, upNext = upNext.size, inProgress = items.size))
+        val cards = next.map(RowCard::UpNext) + items.take(columns - next.size).map(RowCard::InProgress)
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            items.take(columns).forEach { item ->
-                Box(Modifier.weight(1f)) {
-                    HomeBookCard(
-                        item = item,
-                        isWide = true,
-                        selection = selection,
-                        onOpenBook = onOpenBook,
-                        cardWidth = null,
-                        connectivity = connectivity,
-                    )
+            cards.forEach { card ->
+                key(card.key) {
+                    Box(Modifier.weight(1f)) {
+                        RowCardContent(
+                            card = card,
+                            isWide = true,
+                            selection = selection,
+                            onOpenBook = onOpenBook,
+                            cardWidth = null,
+                            connectivity = connectivity,
+                        )
+                    }
                 }
             }
             // Keep the cards at their column width when there are fewer books than columns.
-            repeat((columns - items.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+            repeat(columns - cards.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

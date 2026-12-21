@@ -131,6 +131,7 @@ private fun HomeBlockContent(
         HomeBlock.ContinueListening -> {
             ContinueListeningSection(
                 items = state.continueListening,
+                upNext = state.upNext,
                 width = width,
                 selection = selection,
                 onOpenBook = actions.onOpenBook,
