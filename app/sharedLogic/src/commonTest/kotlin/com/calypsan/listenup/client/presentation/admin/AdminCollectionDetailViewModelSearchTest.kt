@@ -410,13 +410,17 @@ class AdminCollectionDetailViewModelSearchTest :
                 val vm = f.build()
                 advanceUntilIdle()
 
-                vm.openAddBooks()
-                vm.onBookQueryChange("dune")
-                advanceUntilIdle()
-                vm.onBookQueryChange("dune messiah")
-                advanceUntilIdle()
-                slowSearch.complete(Unit)
-                advanceUntilIdle()
+                f.errorBus.errors.test {
+                    vm.openAddBooks()
+                    vm.onBookQueryChange("dune")
+                    advanceUntilIdle()
+                    vm.onBookQueryChange("dune messiah")
+                    advanceUntilIdle()
+                    slowSearch.complete(Unit)
+                    advanceUntilIdle()
+
+                    expectNoEvents()
+                }
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                 ready.bookSearchFailed shouldBe false

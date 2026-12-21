@@ -294,6 +294,8 @@ class AdminCollectionDetailViewModel internal constructor(
                     } catch (
                         @Suppress("TooGenericExceptionCaught") e: Exception,
                     ) {
+                        // A search that outlived its cancellation answers an older query, so nothing is said of it.
+                        currentCoroutineContext().ensureActive()
                         logger.error { "Book search failed for '$query'" }
                         errorBus.emit(ErrorMapper.map(e))
                         null
