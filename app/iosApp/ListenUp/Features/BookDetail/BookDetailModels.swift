@@ -75,6 +75,29 @@ struct BookSeriesPathItem: Identifiable, Hashable {
     }
 }
 
+/// "Book 4 of 12 in Ultimate Read Order": the book's place in an order you follow.
+struct BookOrderLineItem: Identifiable, Hashable {
+    var id: String { orderId }
+    let orderId: String
+    let orderName: String
+    let number: Int
+    let total: Int
+    /// The series page that shows you the order.
+    let seriesId: String
+}
+
+extension BookOrderLineItem {
+    init(_ line: BookOrderLine) {
+        self.init(
+            orderId: line.orderId,
+            orderName: line.orderName,
+            number: Int(line.number),
+            total: Int(line.total),
+            seriesId: line.seriesId
+        )
+    }
+}
+
 extension BookSeriesPathItem {
     init(_ path: BookSeriesPath) {
         self.init(
