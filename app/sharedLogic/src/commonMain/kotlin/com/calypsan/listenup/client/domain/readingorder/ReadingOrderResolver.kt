@@ -82,12 +82,18 @@ internal data class FollowedPage(
     val books: Set<String>,
 )
 
-/** One [order] that holds a book, at [number] of [total]. [seriesId] is the page to open for it. */
+/**
+ * One [order] that holds a book, at [number] of [total].
+ *
+ * @property seriesId the page to open for it.
+ * @property followedElsewhere the outermost series the reader follows it on, when none of those holds the book.
+ */
 internal data class BookInOrder(
     val order: ReadingOrder,
     val number: Int,
     val total: Int,
     val seriesId: SeriesId,
+    val followedElsewhere: SeriesId? = null,
 )
 
 /**
@@ -166,6 +172,15 @@ internal class ReadingOrderResolver(
     fun shownOn(seriesId: SeriesId): ShownOrder = resolve(seriesId, lineageOf(seriesId))
 
     /**
+     * [seriesId]'s page as it would show the order [orderId] were it chosen there, without choosing it. Null when the
+     * page can't show it.
+     */
+    fun lookAt(
+        seriesId: SeriesId,
+        orderId: ReadingOrderId,
+    ): ShownOrder.UserMade? = userMade(seriesId, seriesId, ReadingOrderChoice.UserMade(orderId))
+
+    /**
      * The orders to offer on [seriesId]'s page: its own by name, then those of each series above it, nearest
      * first, that hold a book from this page.
      */
@@ -196,12 +211,14 @@ internal class ReadingOrderResolver(
                 .mapNotNull { order ->
                     val places = placesOf(order)
                     val place = places.firstOrNull { it.bookId == bookId } ?: return@mapNotNull null
-                    val page = followed.firstOrNull { it.order.id == order.id }?.pageHolding(bookId)
+                    val following = followed.firstOrNull { it.order.id == order.id }
+                    val page = following?.pageHolding(bookId)
                     BookInOrder(
                         order = order,
                         number = place.number,
                         total = places.size,
                         seriesId = page ?: order.seriesId,
+                        followedElsewhere = if (page == null) following?.run { pages.first().seriesId } else null,
                     ) to (page != null)
                 }.sortedWith(compareBy(outerSeriesThenName) { [inOrder, _] -> inOrder })
                 .partition { it.second }

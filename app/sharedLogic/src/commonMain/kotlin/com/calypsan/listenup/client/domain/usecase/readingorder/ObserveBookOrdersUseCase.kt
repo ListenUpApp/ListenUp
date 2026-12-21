@@ -64,4 +64,5 @@ private fun ReadingOrderResolver.toRow(place: BookInOrder) =
         total = place.total,
         seriesId = place.seriesId.value,
         seriesName = seriesName(place.seriesId),
+        followingOn = place.followedElsewhere?.let(::seriesName),
     )

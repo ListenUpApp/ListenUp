@@ -29,7 +29,10 @@ data class BookOrderLine(
  * The book's place in an order the reader doesn't follow for it.
  *
  * @property makerName who made it, or null until their profile has synced.
- * @property seriesId the series the order was made for, which is the page to open.
+ * @property seriesId the series the order was made for, which is the page to open, showing this order without
+ *   following it.
+ * @property followingOn the name of another series the reader follows this order on, one that doesn't hold this book:
+ *   "Following on The Stormlight Archive". Null for every other row, which says nothing.
  */
 data class BookOrderRow(
     val orderId: String,
@@ -39,4 +42,5 @@ data class BookOrderRow(
     val total: Int,
     val seriesId: String,
     val seriesName: String,
+    val followingOn: String? = null,
 )

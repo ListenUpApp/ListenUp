@@ -17,9 +17,11 @@ import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
+import com.calypsan.listenup.client.domain.readingorder.ShownOrder
 import com.calypsan.listenup.client.domain.readingorder.asChoice
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
+import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
@@ -81,6 +83,9 @@ class SeriesDetailViewModel internal constructor(
 
     /** What the page had stored before the last pick, until [undoChoice] puts it back. */
     private var undoableChoice: UndoableChoice? = null
+
+    /** The order the page shows without the reader following it; null when they are not just looking. */
+    private val looking = MutableStateFlow<Looking?>(null)
 
     /** Which order each series shows. Rebuilt only when the hierarchy, an order or a choice changes. */
     private val orderResolver: Flow<ReadingOrderResolver> =
@@ -153,12 +158,54 @@ class SeriesDetailViewModel internal constructor(
         combine(
             seriesRepository.observeSeriesWithBooks(id),
             seriesRepository.observeSeriesLineage(id),
-            combine(orderResolver, orderAccess) { resolver, access -> resolver.ordersOn(SeriesId(id), access) }
-                .distinctUntilChanged(),
+            combine(orderResolver, orderAccess, looking) { resolver, access, look ->
+                resolver.ordersOn(SeriesId(id), access, lookingAt = stillLooking(look, resolver.shownOn(SeriesId(id))))
+            }.distinctUntilChanged(),
         ) { seriesWithBooks, lineage, orders -> seriesWithBooks?.let { seriesPage(it, lineage, orders) } }
+
+    /**
+     * The order to look at, or null once [shown] is the one that ends [look]: following ends it, whether that was done
+     * here or on another device. Until then the page keeps showing the order looked at, so it never flashes the old one
+     * between the pick and Room's word on it.
+     */
+    private fun stillLooking(
+        look: Looking?,
+        shown: ShownOrder,
+    ): ReadingOrderId? {
+        if (look == null) return null
+        if (shown.asChoice() != look.endsWith) return look.orderId
+        val _ = looking.compareAndSet(look, null)
+        return null
+    }
 
     /** Set the series to observe. Safe to call repeatedly with the same id. */
     fun loadSeries(seriesId: String) {
+        open(seriesId, lookAt = null)
+    }
+
+    /**
+     * Set the series to observe, showing the order [orderId] without following it, until the reader follows an order
+     * here or leaves. [SeriesOrderUi.justLooking] is set meanwhile, and stays null when they already follow this one or
+     * the page can't show it. Safe to call repeatedly with the same ids: a look that has ended does not start again.
+     */
+    fun lookAtOrder(
+        seriesId: String,
+        orderId: String,
+    ) {
+        open(seriesId, lookAt = ReadingOrderId(orderId))
+    }
+
+    /** The order the page was last opened to look at, so that opening it the same way again changes nothing. */
+    private var openedToLookAt: ReadingOrderId? = null
+
+    private fun open(
+        seriesId: String,
+        lookAt: ReadingOrderId?,
+    ) {
+        if (seriesIdFlow.value != seriesId || openedToLookAt != lookAt) {
+            openedToLookAt = lookAt
+            looking.value = lookAt?.let { Looking(it, endsWith = ReadingOrderChoice.UserMade(it)) }
+        }
         if (seriesIdFlow.value != seriesId) {
             folds.value = ReaderFolds()
             undoableChoice = null
@@ -206,7 +253,8 @@ class SeriesDetailViewModel internal constructor(
 
     /**
      * Follow [choice] on this series, on every device. Picking what the series would inherit anyway clears its
-     * own choice, so it follows the series above again. Picking the order already showing does nothing.
+     * own choice, so it follows the series above again. Picking the order already followed does nothing, except to
+     * end [lookAtOrder].
      */
     fun chooseOrder(choice: SeriesOrderChoiceUi) {
         val id = seriesIdFlow.value ?: return
@@ -219,7 +267,10 @@ class SeriesDetailViewModel internal constructor(
     ) {
         val orders = orderResolver.first()
         val picked = choice.toChoice()
-        if (orders.shownOn(seriesId).asChoice() == picked) return
+        if (orders.shownOn(seriesId).asChoice() == picked) {
+            looking.value = null
+            return
+        }
         val previous = orders.ownChoice(seriesId)
         when (val result = readingOrderRepository.choose(seriesId, orders.choiceToStore(seriesId, picked))) {
             is AppResult.Failure -> {
@@ -229,6 +280,7 @@ class SeriesDetailViewModel internal constructor(
             is AppResult.Success -> {
                 // The reader has moved on to another series: there is nothing left here to confirm or undo.
                 if (seriesIdFlow.value != seriesId.value) return
+                looking.update { it?.copy(endsWith = picked) }
                 val undoable = UndoableChoice(seriesId, previous, OrderUndoToken())
                 undoableChoice = undoable
                 val _ =
@@ -618,6 +670,12 @@ private fun SeriesOrderUi.foldedBy(folds: ReaderFolds): SeriesOrderUi {
     val numbered = numberedList ?: return this
     return copy(list = numbered.copy(isNotInOrderCollapsed = isCollapsed))
 }
+
+/** The page shows [orderId] without the reader following it, until the series shows [endsWith]. */
+private data class Looking(
+    val orderId: ReadingOrderId,
+    val endsWith: ReadingOrderChoice,
+)
 
 /** A pick on [seriesId] that [token] can undo: [previous] is what the page had stored, null when it inherited. */
 private data class UndoableChoice(

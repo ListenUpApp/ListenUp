@@ -8625,6 +8625,28 @@
         }
       }
     },
+    "book.order_row_place": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book %1$d of %2$d"
+          }
+        }
+      }
+    },
+    "book.order_row_place_by": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book %1$d of %2$d · by %3$@"
+          }
+        }
+      }
+    },
     "book.reader_scrubber_a11y": {
       "extractionState": "manual",
       "localizations": {
@@ -29877,6 +29899,28 @@
         }
       }
     },
+    "series.order_follow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow"
+          }
+        }
+      }
+    },
+    "series.order_follow_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow %1$@"
+          }
+        }
+      }
+    },
     "series.order_followed": {
       "extractionState": "manual",
       "localizations": {
@@ -29950,6 +29994,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 of its %1$d books is in %2$@. The number is its place in the full order."
+          }
+        }
+      }
+    },
+    "series.order_just_looking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just looking."
+          }
+        }
+      }
+    },
+    "series.order_just_looking_following": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just looking. You follow %1$@ here."
           }
         }
       }

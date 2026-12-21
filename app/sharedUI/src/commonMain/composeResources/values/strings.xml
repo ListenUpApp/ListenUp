@@ -785,6 +785,8 @@ One beautiful library.</string>
     <string name="book_order_in_one">In 1 reading order</string>
     <string name="book_order_list_title_ios">Reading Orders</string>
     <string name="book_order_place">Book %1$d of %2$d in %3$s</string>
+    <string name="book_order_row_place">Book %1$d of %2$d</string>
+    <string name="book_order_row_place_by">Book %1$d of %2$d · by %3$s</string>
     <string name="book_reader_scrubber_a11y">Page</string>
     <string name="book_reader_scrubber_page_count">%1$d</string>
     <string name="book_reader_scrubber_page_label">p. %1$d</string>
@@ -2717,6 +2719,8 @@ One beautiful library.</string>
     <string name="series_order_edit_title_ios">Edit Reading Order</string>
     <string name="series_order_edit_web">Edit %1$s…</string>
     <string name="series_order_empty">No books in this order yet</string>
+    <string name="series_order_follow">Follow</string>
+    <string name="series_order_follow_a11y">Follow %1$s</string>
     <string name="series_order_followed">Following %1$s for %2$s</string>
     <string name="series_order_followed_a11y">Following %1$s</string>
     <string name="series_order_following">Following</string>
@@ -2724,6 +2728,8 @@ One beautiful library.</string>
     <string name="series_order_from">From %1$s</string>
     <string name="series_order_in_here">%1$d of its %2$d books are in %3$s. Numbers are their places in the full order.</string>
     <string name="series_order_in_here_one">1 of its %1$d books is in %2$s. The number is its place in the full order.</string>
+    <string name="series_order_just_looking">Just looking.</string>
+    <string name="series_order_just_looking_following">Just looking. You follow %1$s here.</string>
     <string name="series_order_lift_cancelled_a11y">%1$s, back at position %2$d of %3$d.</string>
     <string name="series_order_lifted_a11y">%1$s, lifted. Position %2$d of %3$d.</string>
     <string name="series_order_lifted_hint_web">lifted, use ↑ ↓ then Space</string>

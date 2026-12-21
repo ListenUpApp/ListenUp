@@ -21,25 +21,37 @@ import com.calypsan.listenup.core.SeriesId
 /**
  * What the reading orders say about one page: what it shows, and what it offers.
  *
+ * @property followed what the page would show, while the reader is only looking at [shown]; null when they follow it.
  * @property visible the books the reader can see on the page. Books held for review are not among them.
  * @property access what the reader may do with them.
  */
 internal data class PageOrders(
     val shown: ShownOrder,
+    val followed: ShownOrder?,
     val offered: List<OfferedOrders>,
     val visible: Set<String>,
     val access: ReadingOrderAccess,
 )
 
+/** @param lookingAt the order to show without following it. One the page can't show changes nothing. */
 internal fun ReadingOrderResolver.ordersOn(
     seriesId: SeriesId,
     access: ReadingOrderAccess,
-) = PageOrders(
-    shown = shownOn(seriesId),
-    offered = offeredOn(seriesId),
-    visible = visibleOn(seriesId),
-    access = access,
-)
+    lookingAt: ReadingOrderId? = null,
+): PageOrders {
+    val followed = shownOn(seriesId)
+    val lookedAt =
+        lookingAt
+            ?.let { lookAt(seriesId, it) }
+            ?.takeUnless { it.asChoice() == followed.asChoice() }
+    return PageOrders(
+        shown = lookedAt ?: followed,
+        followed = followed.takeIf { lookedAt != null },
+        offered = offeredOn(seriesId),
+        visible = visibleOn(seriesId),
+        access = access,
+    )
+}
 
 /**
  * Everything on a series page that playback doesn't change: its books, where each one sits, and the order they
@@ -118,6 +130,7 @@ internal fun seriesPage(
                 inheritedFrom = orders.shown.decidedBy?.let(lineage::crumbAbove),
                 groups = orders.offered.map { it.toUi(seriesWithBooks.series.id, orders) },
                 list = orders.shown.listing(books, places, lineage),
+                justLooking = orders.followed?.toJustLooking(),
             ),
         canMakeOrders = orders.access.canMake,
         nudge = newBooksNudge(seriesWithBooks.series, orders, books),
@@ -214,6 +227,12 @@ private fun ShownOrder.listing(
             )
         }
     }
+
+private fun ShownOrder.toJustLooking() =
+    JustLookingUi(
+        followed = decidedBy?.let { asChoice().toUi() },
+        followedName = (this as? ShownOrder.UserMade)?.run { order.name },
+    )
 
 private fun OfferedOrders.toUi(
     pageId: SeriesId,

@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.readingorder.COSMERE
 import com.calypsan.listenup.client.domain.readingorder.MEMBERSHIPS
 import com.calypsan.listenup.client.domain.readingorder.MISTBORN
+import com.calypsan.listenup.client.domain.readingorder.STORMLIGHT
 import com.calypsan.listenup.client.domain.readingorder.choice
 import com.calypsan.listenup.client.domain.readingorder.cosmereHierarchy
 import com.calypsan.listenup.client.domain.readingorder.order
@@ -73,6 +74,15 @@ class ObserveBookOrdersUseCaseTest :
                     hierarchy.value = cosmereHierarchy(MEMBERSHIPS.filter { it.bookId != "hero" })
                     awaitItem() shouldBe BookOrders()
                 }
+            }
+        }
+
+        test("an order followed only on a series without the book says so, and the others say nothing") {
+            runTest {
+                val [bookOrders] = rig(ReadingOrders([ultimate, chronology], mapOf(STORMLIGHT to ultimate.choice)))
+
+                bookOrders("hero").first().run { lines to others.map { it.orderId to it.followingOn } } shouldBe
+                    (emptyList<BookOrderLine>() to listOf("chronology" to null, "ultimate" to "Stormlight"))
             }
         }
 
