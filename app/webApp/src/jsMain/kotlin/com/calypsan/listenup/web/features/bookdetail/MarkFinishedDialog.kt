@@ -13,6 +13,7 @@ import com.calypsan.listenup.web.design.DialogActions
 import com.calypsan.listenup.web.design.ModalDialog
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Text
 
@@ -34,7 +35,7 @@ fun MarkFinishedDialog(
     onConfirm: (startedAt: Long?, finishedAt: Long) -> Unit,
     onDismiss: () -> Unit,
     nowMs: Long = remember(open) { currentEpochMilliseconds() },
-    timeZone: TimeZone = remember { TimeZone.currentSystemDefault() },
+    timeZone: TimeZone = remember { TimeZoneContext.System.currentTimeZone() },
 ) {
     if (!open) return
     val opened = remember(startedAtMs, nowMs, timeZone) { FinishDates.initial(startedAtMs, nowMs, timeZone) }

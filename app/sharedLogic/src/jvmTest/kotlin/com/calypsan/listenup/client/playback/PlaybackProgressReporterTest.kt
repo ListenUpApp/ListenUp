@@ -37,7 +37,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 private const val SETTLE_ROUNDS = 50
 private const val BOOK_ID = "book-test-1"
@@ -415,7 +415,7 @@ private suspend fun withReporterFixture(
                         object : Clock {
                             override fun now(): Instant = Instant.fromEpochMilliseconds(now)
                         },
-                    timeZone = { TimeZone.currentSystemDefault() },
+                    timeZone = { TimeZoneContext.System.currentTimeZone() },
                 )
             }
 

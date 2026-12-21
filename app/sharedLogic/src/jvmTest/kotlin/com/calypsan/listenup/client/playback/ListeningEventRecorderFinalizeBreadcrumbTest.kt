@@ -16,7 +16,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 private const val BOOK_ID = "book-test-1"
 private const val USER_ID = "user-test-1"
@@ -83,7 +83,7 @@ class ListeningEventRecorderFinalizeBreadcrumbTest :
                                 object : Clock {
                                     override fun now(): Instant = Instant.fromEpochMilliseconds(now)
                                 },
-                            timeZone = { TimeZone.currentSystemDefault() },
+                            timeZone = { TimeZoneContext.System.currentTimeZone() },
                         )
 
                     crashedRecorder.onPlay(BOOK_ID, START_POSITION, SPEED)
@@ -115,7 +115,7 @@ class ListeningEventRecorderFinalizeBreadcrumbTest :
                                 object : Clock {
                                     override fun now(): Instant = Instant.fromEpochMilliseconds(now)
                                 },
-                            timeZone = { TimeZone.currentSystemDefault() },
+                            timeZone = { TimeZoneContext.System.currentTimeZone() },
                         )
 
                     freshRecorder.recoverOrphan()

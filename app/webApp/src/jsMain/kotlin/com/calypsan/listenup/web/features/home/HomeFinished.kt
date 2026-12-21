@@ -17,6 +17,7 @@ import com.calypsan.listenup.web.design.RestrictedMarker
 import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.coverUrl
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -45,7 +46,7 @@ internal fun HomeFinishedCard(
     card: FinishedCard,
     nowMs: Long,
     actions: HomeActions,
-    zone: TimeZone = TimeZone.currentSystemDefault(),
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     val book = card.book
     // The cover's wash, or Book Detail's neutral tone when the cover gives none.

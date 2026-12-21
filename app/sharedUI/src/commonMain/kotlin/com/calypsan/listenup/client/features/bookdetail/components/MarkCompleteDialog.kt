@@ -29,6 +29,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.FinishDates
 import com.calypsan.listenup.client.presentation.bookdetail.FinishDatesProblem
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -65,7 +66,7 @@ fun MarkCompleteDialog(
     onConfirm: (startedAt: Long?, finishedAt: Long) -> Unit,
     onDismiss: () -> Unit,
     nowMs: Long = remember { currentEpochMilliseconds() },
-    timeZone: TimeZone = remember { TimeZone.currentSystemDefault() },
+    timeZone: TimeZone = remember { TimeZoneContext.System.currentTimeZone() },
 ) {
     val opened = remember(startedAtMs, nowMs, timeZone) { FinishDates.initial(startedAtMs, nowMs, timeZone) }
     val today = opened.finished

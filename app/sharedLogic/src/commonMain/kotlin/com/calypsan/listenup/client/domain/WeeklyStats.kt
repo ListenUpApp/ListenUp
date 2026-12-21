@@ -3,7 +3,7 @@ package com.calypsan.listenup.client.domain
 import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
@@ -45,7 +45,7 @@ data class WeeklyStats(
             today: LocalDate =
                 Clock.System
                     .now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                     .date,
         ): WeeklyStats =
             WeeklyStats(

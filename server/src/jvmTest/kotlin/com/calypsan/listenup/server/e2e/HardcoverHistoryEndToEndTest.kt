@@ -40,6 +40,7 @@ import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import kotlin.time.Duration.Companion.seconds
@@ -53,7 +54,7 @@ private fun noon(date: String): Long =
     LocalDate
         .parse(date)
         .atTime(12, 0)
-        .toInstant(TimeZone.UTC)
+        .toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE)
         .toEpochMilliseconds()
 
 /**

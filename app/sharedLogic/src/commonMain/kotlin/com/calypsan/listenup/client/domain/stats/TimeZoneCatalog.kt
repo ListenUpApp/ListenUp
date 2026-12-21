@@ -1,8 +1,7 @@
 package com.calypsan.listenup.client.domain.stats
 
 import com.calypsan.listenup.domain.stats.zoneOrNull
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
+import kotlinx.datetime.TimeZoneContext
 import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -39,7 +38,7 @@ object TimeZoneCatalog {
      * All `Area/City` zones, alphabetical by city, offsets as of now. An old name for a place ([ianaBackwardLinks])
      * is left out whenever the platform also knows its current name, so each place is listed once.
      */
-    fun entries(): List<TimeZoneEntry> = entries(TimeZone.availableZoneIds, Clock.System.now())
+    fun entries(): List<TimeZoneEntry> = entries(TimeZoneContext.System.availableZoneIds(), Clock.System.now())
 
     /** [entries] for the given [ids], offsets as of [now]. */
     internal fun entries(

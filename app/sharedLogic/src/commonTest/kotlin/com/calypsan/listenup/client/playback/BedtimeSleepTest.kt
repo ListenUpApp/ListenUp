@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -18,8 +19,8 @@ import kotlin.time.Instant
 
 // 2026-12-14 is a Monday; London is on UTC in December, so London wall time reads straight off these instants.
 private val ORIGIN = Instant.parse("2026-12-14T21:00:00Z")
-private val LONDON = TimeZone.of("Europe/London")
-private val CHICAGO = TimeZone.of("America/Chicago")
+private val LONDON = TimeZoneContext.System.get("Europe/London")
+private val CHICAGO = TimeZoneContext.System.get("America/Chicago")
 private val ON =
     BedtimeSettings(
         enabled = true,
@@ -430,7 +431,7 @@ class BedtimeSleepTest :
             runTest {
                 val rig = Rig(this, ON, ORIGIN + 30.minutes) // 21:30 in London
                 rig.play()
-                rig.zone = TimeZone.of("Europe/Paris") // 22:30 there
+                rig.zone = TimeZoneContext.System.get("Europe/Paris") // 22:30 there
                 rig.advance(60.seconds)
                 rig.active?.source shouldBe SleepTimerSource.Bedtime
             }

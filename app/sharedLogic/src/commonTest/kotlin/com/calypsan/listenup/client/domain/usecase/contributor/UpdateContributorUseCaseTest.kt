@@ -3,7 +3,6 @@ package com.calypsan.listenup.client.domain.usecase.contributor
 import com.calypsan.listenup.api.dto.ContributorUpdate
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.ContributorId
-import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend

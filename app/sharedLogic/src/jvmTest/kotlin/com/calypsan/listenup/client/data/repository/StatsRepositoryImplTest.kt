@@ -36,6 +36,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * Integration tests for [StatsRepositoryImpl].
@@ -481,7 +482,7 @@ class StatsRepositoryImplTest :
                     repo.observeWeeklyStats().test {
                         awaitItem().dailyBuckets[0].isoDayOfWeek shouldBe 3
 
-                        device = TimeZone.of("Asia/Tokyo")
+                        device = TimeZoneContext.System.get("Asia/Tokyo")
                         ticker.emit(Unit)
                         val afterTravel = awaitItem()
                         afterTravel.dailyBuckets[0].isoDayOfWeek shouldBe 4

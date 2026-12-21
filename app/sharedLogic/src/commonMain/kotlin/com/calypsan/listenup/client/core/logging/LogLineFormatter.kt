@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.core.logging
 
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -43,7 +44,7 @@ fun formatLogLine(
     loggerName: String,
     message: String,
     throwable: Throwable? = null,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     val localTime = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone)
     return buildString {

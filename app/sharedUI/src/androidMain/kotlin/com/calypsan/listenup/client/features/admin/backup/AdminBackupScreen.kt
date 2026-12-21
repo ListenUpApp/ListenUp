@@ -75,7 +75,7 @@ import com.calypsan.listenup.client.presentation.admin.AdminBackupUiState
 import com.calypsan.listenup.client.presentation.admin.AdminBackupViewModel
 import com.calypsan.listenup.client.presentation.error.localized
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_backup_created_at
@@ -544,7 +544,7 @@ private fun BackupCard(
             val localDateTime =
                 Instant
                     .fromEpochMilliseconds(backup.createdAt.epochMillis)
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             val timeStr = "${localDateTime.hour}:${localDateTime.minute.toString().padStart(2, '0')}"
             Text(
                 text = stringResource(Res.string.admin_backup_created_at, localDateTime.date.toString(), timeStr),
@@ -618,7 +618,7 @@ private fun ABSImportSummaryCard(
     val localDateTime =
         Instant
             .fromEpochMilliseconds(import.createdAt)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
     val timeStr = "${localDateTime.hour}:${localDateTime.minute.toString().padStart(2, '0')}"
 
     Card(

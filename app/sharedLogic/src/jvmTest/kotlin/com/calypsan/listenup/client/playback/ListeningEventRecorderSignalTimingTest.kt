@@ -14,7 +14,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * 010-A regression: [ListeningEventRecorder] enqueues the finalized span's outbox op INSIDE the
@@ -74,7 +74,7 @@ class ListeningEventRecorderSignalTimingTest :
                                 object : Clock {
                                     override fun now(): Instant = Instant.fromEpochMilliseconds(nowMs)
                                 },
-                            timeZone = { TimeZone.currentSystemDefault() },
+                            timeZone = { TimeZoneContext.System.currentTimeZone() },
                         )
 
                     recorder.onPlay(bookId = "book1", positionMs = 0L, playbackSpeed = 1.0f)

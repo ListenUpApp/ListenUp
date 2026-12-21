@@ -6,7 +6,6 @@ import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
-import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.result.AppResult

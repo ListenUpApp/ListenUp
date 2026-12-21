@@ -45,6 +45,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.home.AlsoFinished
 import com.calypsan.listenup.client.presentation.home.FinishedCard
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.home_also_finished_one
 import listenup.composeapp.generated.resources.home_also_finished_one_more
@@ -76,7 +77,7 @@ internal fun HomeFinishedCard(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     nowMs: Long = Clock.System.now().toEpochMilliseconds(),
-    zone: TimeZone = TimeZone.currentSystemDefault(),
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     val groupLabel = stringResource(Res.string.home_you_finished_a_book_a11y)
     Card(

@@ -20,7 +20,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 
@@ -35,14 +36,14 @@ import kotlinx.datetime.toInstant
 class StatsRecorderStreakMilestoneRunTest :
     FunSpec({
 
-        val edmonton = TimeZone.of("America/Edmonton")
+        val edmonton = TimeZoneContext.System.get("America/Edmonton")
         val userId = "listener"
 
         fun at(
             date: LocalDate,
             hour: Int,
             minute: Int = 0,
-        ): Instant = LocalDateTime(date.year, date.month, date.day, hour, minute).toInstant(edmonton)
+        ): Instant = LocalDateTime(date.year, date.month, date.day, hour, minute).toInstant(edmonton, TransitionHandler.USE_OFFSET_BEFORE)
 
         fun span(
             id: String,

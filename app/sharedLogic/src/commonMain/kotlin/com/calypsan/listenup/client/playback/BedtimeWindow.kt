@@ -4,10 +4,10 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
-import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -74,9 +74,10 @@ data class BedtimeWindow(
         if (!contains(instant, zone)) return null
         val time = LocalTime(startMinute / MINUTES_PER_HOUR, startMinute % MINUTES_PER_HOUR)
         val today = instant.toLocalDateTime(zone).date
-        val startToday = LocalDateTime(today, time).toInstant(zone)
+        val startToday = LocalDateTime(today, time).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
         if (startToday <= instant) return startToday
-        return LocalDateTime(today.minus(1, DateTimeUnit.DAY), time).toInstant(zone)
+        return LocalDateTime(today.minus(1, DateTimeUnit.DAY), time)
+            .toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
     }
 
     /** Window constants and the non-throwing constructor. */
@@ -119,7 +120,7 @@ data class BedtimeWindow(
             zone: TimeZone,
             later: Boolean,
         ): Instant {
-            val first = toInstant(zone)
+            val first = toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE)
             if (!later) return first
             val second = toInstant(zone.offsetAt(first + OVERLAP_PROBE))
             return if (second > first && second.toLocalDateTime(zone) == this) second else first

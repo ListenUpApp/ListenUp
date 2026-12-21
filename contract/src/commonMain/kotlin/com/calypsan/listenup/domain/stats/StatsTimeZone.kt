@@ -3,6 +3,7 @@ package com.calypsan.listenup.domain.stats
 import com.calypsan.listenup.api.dto.auth.TIMEZONE_MAX
 import kotlinx.datetime.IllegalTimeZoneException
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -19,7 +20,7 @@ sealed interface StatsTimeZone {
 
     /**
      * Whether this choice names a zone the platform's tz database lists. A manual zone must be a named region
-     * id from [TimeZone.availableZoneIds]: `TimeZone.of` alone also accepts fixed offsets (`+05:30`, `GMT+5`)
+     * id from [TimeZoneContext.System.availableZoneIds()]: `TimeZone.of` alone also accepts fixed offsets (`+05:30`, `GMT+5`)
      * and, on Kotlin/Native and JS, `SYSTEM` — the host's own zone, which on a server is nobody's day.
      */
     fun isValid(): Boolean
@@ -42,7 +43,8 @@ sealed interface StatsTimeZone {
         override val storedId: String get() = zoneId
 
         override fun isValid(): Boolean =
-            zoneId.length <= TIMEZONE_MAX && zoneId in TimeZone.availableZoneIds && zoneOrNull(zoneId) != null
+            zoneId.length <= TIMEZONE_MAX && zoneId in TimeZoneContext.System.availableZoneIds() &&
+                zoneOrNull(zoneId) != null
     }
 
     /** Factory for the storage encoding. */
@@ -55,7 +57,7 @@ sealed interface StatsTimeZone {
 /** The zone for [id], or null when the tz database doesn't know it. */
 fun zoneOrNull(id: String): TimeZone? =
     try {
-        TimeZone.of(id)
+        TimeZoneContext.System.get(id)
     } catch (_: IllegalTimeZoneException) {
         null
     }

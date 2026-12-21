@@ -22,7 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import kotlin.time.Clock
@@ -105,7 +105,7 @@ internal val playerModule =
                 timer = get(),
                 dismissals = get(),
                 clock = Clock.System,
-                zone = { TimeZone.currentSystemDefault() },
+                zone = { TimeZoneContext.System.currentTimeZone() },
                 scope = scope,
             ).apply { start() }
         }

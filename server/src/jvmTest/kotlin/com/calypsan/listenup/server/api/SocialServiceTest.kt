@@ -47,7 +47,8 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 
 /**
@@ -1300,7 +1301,11 @@ private const val A_MONTH_LATER = 30L * 24 * 60 * 60 * 1000
 private fun at(
     localDateTime: String,
     zone: String,
-): Long = LocalDateTime.parse(localDateTime).toInstant(TimeZone.of(zone)).toEpochMilliseconds()
+): Long =
+    LocalDateTime
+        .parse(localDateTime)
+        .toInstant(TimeZoneContext.System.get(zone), TransitionHandler.USE_OFFSET_BEFORE)
+        .toEpochMilliseconds()
 
 /**
  * Gates [bookId] into a private collection owned by [collectionOwner] so it is

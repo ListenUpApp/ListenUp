@@ -5,7 +5,8 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.time.Instant
 
@@ -13,9 +14,9 @@ class BedtimeWindowTest :
     FunSpec({
         val overnight = BedtimeWindow(startMinute = 22 * 60, endMinute = 7 * 60)
         val evening = BedtimeWindow(startMinute = 20 * 60, endMinute = 23 * 60)
-        val london = TimeZone.of("Europe/London")
+        val london = TimeZoneContext.System.get("Europe/London")
 
-        fun at(text: String) = LocalDateTime.parse(text).toInstant(london)
+        fun at(text: String) = LocalDateTime.parse(text).toInstant(london, TransitionHandler.USE_OFFSET_BEFORE)
 
         test("an overnight window holds late evening and early morning, not the day") {
             overnight.contains(LocalTime(22, 0)) shouldBe true
@@ -53,7 +54,7 @@ class BedtimeWindowTest :
         test("on a fall-back night, an end inside the repeated hour is its second, later occurrence") {
             // 1 November 2026: America/Chicago goes back 02:00 CDT → 01:00 CST, so 01:30 happens twice. Local time
             // is back inside the window after the change, so the window ends at the second 01:30.
-            val chicago = TimeZone.of("America/Chicago")
+            val chicago = TimeZoneContext.System.get("America/Chicago")
             val lateNight = BedtimeWindow(startMinute = 22 * 60, endMinute = 1 * 60 + 30)
             val evening = Instant.parse("2026-11-01T03:30:00Z") // 22:30 CDT, 31 October
             lateNight.nextEndAfter(evening, chicago) shouldBe Instant.parse("2026-11-01T07:30:00Z") // 01:30 CST
@@ -67,7 +68,7 @@ class BedtimeWindowTest :
         }
 
         test("on a fall-back night, the repeated hour belongs to the same window as before the change") {
-            val chicago = TimeZone.of("America/Chicago")
+            val chicago = TimeZoneContext.System.get("America/Chicago")
             val lateNight = BedtimeWindow(startMinute = 22 * 60, endMinute = 1 * 60 + 30)
             val tonight = Instant.parse("2026-11-01T03:00:00Z") // 22:00 CDT, 31 October
             lateNight.startOfCurrent(Instant.parse("2026-11-01T06:15:00Z"), chicago) shouldBe tonight // 01:15 CDT

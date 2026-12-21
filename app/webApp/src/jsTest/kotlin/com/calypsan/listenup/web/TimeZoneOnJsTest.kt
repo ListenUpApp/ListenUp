@@ -2,7 +2,7 @@ package com.calypsan.listenup.web
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -23,7 +23,7 @@ class TimeZoneOnJsTest :
             val local =
                 Instant
                     .fromEpochMilliseconds(MID_JULY_2025_UTC_MILLIS)
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
 
             local.year shouldBe EXPECTED_YEAR
         }
