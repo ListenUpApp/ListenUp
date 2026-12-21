@@ -198,14 +198,12 @@ struct SeriesOrderPage: Hashable {
     /// True when there are more orders than the menu lists.
     var hasMoreThanMenu: Bool { userGroups.flatMap(\.options).count > Self.menuLimit }
 
-    /// The menu's groups: the first few user-made orders, the one you follow always among them.
+    /// The menu's groups: the first few user-made orders, the one showing and the one you follow always among them.
     var menuGroups: [SeriesOrderGroup] {
         guard hasMoreThanMenu else { return allGroups }
         let picks = userGroups.flatMap(\.options).map(\.pick)
-        var listed = Set(picks.prefix(Self.menuLimit))
-        if picks.contains(followed), !listed.contains(followed) {
-            listed = Set(picks.prefix(Self.menuLimit - 1) + [followed])
-        }
+        let kept = Set([selected, followed]).intersection(picks)
+        let listed = kept.union(picks.filter { !kept.contains($0) }.prefix(Self.menuLimit - kept.count))
         return [.builtIn] + userGroups.filtered { listed.contains($0.pick) }
     }
 

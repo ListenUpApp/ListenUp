@@ -27,7 +27,7 @@ struct SeriesOrderMenu: View {
                     ForEach(group.options) { option in
                         // A toggle, not a `Picker` per section: one selection spans every section, and a picker whose
                         // selection sits in another section has no valid tag. It draws and speaks the same checkmark.
-                        Toggle(isOn: isShowing(option)) {
+                        Toggle(isOn: isFollowed(option)) {
                             Text(option.name)
                             if let detail = option.detail { Text(detail) }
                         }
@@ -57,7 +57,7 @@ struct SeriesOrderMenu: View {
     }
 
     /// Whether `option` is the order you follow; setting it, either way, picks it.
-    private func isShowing(_ option: SeriesOrderOption) -> Binding<Bool> {
+    private func isFollowed(_ option: SeriesOrderOption) -> Binding<Bool> {
         Binding(get: { option.pick == order.followed }, set: { _ in actions.choose(option.pick) })
     }
 
