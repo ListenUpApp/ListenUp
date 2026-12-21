@@ -7,7 +7,6 @@ enum CreateEditShelfPhase: Equatable {
     case loadingExisting
     case loaded(name: String, description: String, isPrivate: Bool)
     case saving
-    case error(String)
 }
 
 /// Observes `CreateEditShelfViewModel`, flattening its sealed state into
@@ -40,7 +39,6 @@ final class CreateEditShelfObserver {
     }
 
     func delete() { viewModel.delete() }
-    func dismissError() { viewModel.dismissError() }
 
     private func apply(_ state: CreateEditShelfUiState) {
         switch state.sealedType() {
@@ -53,9 +51,9 @@ final class CreateEditShelfObserver {
             phase = .loaded(name: state.name, description: state.descriptionText, isPrivate: state.isPrivate)
         case .saving:
             phase = .saving
-        case .error(let errorStateType):
-            let errorState = errorStateType.value
-            phase = .error(errorState.message)
+        case .error:
+            // Already on screen: the shared error bus reaches `GlobalErrorObserver`'s alert.
+            viewModel.dismissError()
         }
     }
 

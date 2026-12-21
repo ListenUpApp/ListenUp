@@ -58,22 +58,6 @@ struct CreateEditShelfView: View {
             ) {
                 formContent(observer)
             }
-            .alert(
-                String(localized: "common.error"),
-                isPresented: Binding(
-                    get: {
-                        if case .error = observer.phase { return true }
-                        return false
-                    },
-                    set: { if !$0 { observer.dismissError() } }
-                )
-            ) {
-                Button(String(localized: "common.ok"), role: .cancel) { observer.dismissError() }
-            } message: {
-                if case .error(let msg) = observer.phase {
-                    Text(msg)
-                }
-            }
             .confirmationDialog(
                 String(localized: "shelf.delete_shelf"),
                 isPresented: $showDeleteConfirmation,
