@@ -167,11 +167,12 @@ private struct ReadingOrderEditorList: View {
                         .resizable()
                         .foregroundStyle(.white, Color(.systemGreen))
                         .frame(width: min(badgeSize, 40), height: min(badgeSize, 40))
-                        .opacity(observer.isDeleting ? 0.4 : 1)
+                        .opacity(observer.canAddBooks ? 1 : 0.4)
                     Text(String(localized: "series.order_add_books_button_ios"))
-                        .foregroundStyle(observer.isDeleting ? Color.secondary : Color.luTint)
+                        .foregroundStyle(observer.canAddBooks ? Color.luTint : Color.secondary)
                 }
             }
+            .disabled(!observer.canAddBooks)
             .accessibilityFocused($focus, equals: .addBooks)
             ForEach(observer.rows) { row in
                 ReadingOrderEditorRow(row: row)

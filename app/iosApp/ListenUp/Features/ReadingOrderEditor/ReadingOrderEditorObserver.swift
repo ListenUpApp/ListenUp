@@ -48,6 +48,8 @@ final class ReadingOrderEditorObserver {
     /// The question is open. Once deleting begins the dialog goes, and the sheet itself says so.
     var isConfirmingDelete: Bool { deletion?.step == .asking }
     var isDeleting: Bool { deletion?.step == .deleting }
+    /// Not while the followers are counted either: the list of books would cover the button the question opens from.
+    var canAddBooks: Bool { !isCountingFollowers && !isDeleting }
 
     /// The reader's own delete, said once: whichever comes first of the order going and the event saying so. The sheet
     /// closes on the one and may never hear the other.

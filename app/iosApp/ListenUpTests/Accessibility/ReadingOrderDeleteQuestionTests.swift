@@ -67,6 +67,38 @@ struct ReadingOrderDeleteQuestionTests {
         #expect(editor.questionSource.map(editor.list.frame.intersects) == true)
     }
 
+    /// Add Books would slide in over the button the question opens from.
+    @Test func addBooksWaitsWhileTheCountRuns() async throws {
+        let editor = try await Editor(Fixture.ready())
+        defer { editor.close() }
+        #expect(editor.addBooks?.traits.contains(.notEnabled) == false, "\(editor.hosted.tree)")
+
+        editor.observer.apply(Fixture.ready(deletion: Fixture.deletion(OrderFollowersUiCounting.shared)))
+        await editor.hosted.settle()
+        #expect(editor.addBooks?.traits.contains(.notEnabled) == true, "\(editor.hosted.tree)")
+        #expect(editor.addBooks?.isButton == true)
+
+        editor.observer.apply(Fixture.ready())
+        await editor.hosted.settle()
+        #expect(editor.addBooks?.traits.contains(.notEnabled) == false, "\(editor.hosted.tree)")
+    }
+
+    /// Only one thing can be presented at a time, and the menu is the one to go.
+    @Test func aRowsOpenMenuGivesWayToTheQuestion() async throws {
+        let editor = try await Editor(Self.state(nil))
+        defer { editor.close() }
+        try await editor.scrollToEnd()
+        editor.observer.apply(Self.counting)
+        await editor.hosted.settle()
+        let row = try #require(editor.hosted.stops(labelContaining: "Book 30").first?.label)
+        #expect(editor.hosted.openContextMenu(onStopLabelled: row))
+        try await Task.sleep(for: .milliseconds(500))
+
+        editor.observer.apply(Self.asking())
+        try await wait { editor.question != nil }
+        #expect(editor.question != nil)
+    }
+
     /// Cancelled, answered or failed, it is over: the button coming back into view doesn't bring it back.
     @Test func onceClosedItStaysClosed() async throws {
         let editor = try await Editor(Self.state(nil))
@@ -145,6 +177,8 @@ private struct Editor {
         guard let popover = question?.popoverPresentationController, let view = popover.sourceView else { return nil }
         return view.convert(popover.sourceRect, to: nil)
     }
+
+    var addBooks: AccessibilityStop? { hosted.stop(labelled: "Add Books…") }
 
     /// The delete button, where it is on screen.
     var deleteButton: CGRect? {
