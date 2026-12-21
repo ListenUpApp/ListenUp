@@ -1269,18 +1269,17 @@ class HomeViewModelTest :
 internal fun upNextCard(
     bookId: String,
     isDownloaded: Boolean = false,
-) =
-    UpNextCard(
-        orderId = "ultimate",
-        orderName = "Ultimate Read Order",
-        number = 2,
-        total = 12,
-        seriesId = "cosmere",
-        bookId = bookId,
-        title = bookId,
-        authorNames = "Brandon Sanderson",
-        narratorNames = null,
-        coverPath = null,
-        coverHash = null,
-        isDownloaded = isDownloaded,
-    )
+) = UpNextCard(
+    orderId = "ultimate",
+    orderName = "Ultimate Read Order",
+    number = 2,
+    total = 12,
+    seriesId = "cosmere",
+    bookId = bookId,
+    title = bookId,
+    authorNames = "Brandon Sanderson",
+    narratorNames = null,
+    coverPath = null,
+    coverHash = null,
+    isDownloaded = isDownloaded,
+)
