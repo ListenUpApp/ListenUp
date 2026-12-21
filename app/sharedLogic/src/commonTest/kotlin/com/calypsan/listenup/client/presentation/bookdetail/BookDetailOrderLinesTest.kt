@@ -73,6 +73,7 @@ class BookDetailOrderLinesTest :
                 advanceUntilIdle()
                 vm.ready().orderLines shouldBe [line]
 
+                f.ordersDelayMs = 1_000 // the page is ready before its orders are
                 vm.loadBook("book-2")
                 runCurrent()
                 advanceUntilIdle()

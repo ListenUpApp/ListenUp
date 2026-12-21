@@ -7,7 +7,9 @@ import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.local.db.HeldBookFixture
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.PublicProfileEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderEntity
@@ -22,6 +24,7 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
@@ -126,6 +129,24 @@ class ReadingOrderRepositoryTest :
 
                 repository.observeReadingOrders().first().choices shouldBe
                     mapOf(COSMERE to ReadingOrderChoice.SeriesOrder)
+            }
+        }
+
+        test("where the reader is with a book: a deleted position is none, and an undated finish is when it was last played") {
+            withRepository { db, repository ->
+                val finished =
+                    PlaybackPositionEntity(BookId("well"), positionMs = 0, playbackSpeed = 1f, isFinished = true, updatedAt = 99)
+                val positions =
+                    [
+                        finished.copy(lastPlayedAt = 10),
+                        finished.copy(bookId = BookId("elantris")),
+                        finished.copy(bookId = BookId("hero"), deletedAt = 5),
+                    ]
+                for (position in positions) HeldBookFixture.seedBook(db, position.bookId.value)
+                db.playbackPositionDao().saveAll(positions)
+
+                repository.observeReadingStates(positions.mapTo(mutableSetOf()) { it.bookId }).first() shouldBe
+                    mapOf(BookId("well") to BookReadingState.Finished(10), BookId("elantris") to BookReadingState.Finished(99))
             }
         }
 

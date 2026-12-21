@@ -102,6 +102,13 @@ class FollowedOrdersTest :
             orders.others.map { it.summary() } shouldContainExactly ["ultimate 4/8 cosmere"]
         }
 
+        test("followed on several series without the book, it says the outermost of them") {
+            val orders =
+                resolver([ultimate], mapOf(ERA1 to ultimate.choice, MISTBORN to ultimate.choice)).ordersOf(BookId("elantris"))
+
+            orders.others.single().followedElsewhere shouldBe MISTBORN
+        }
+
         test("orders made for outer series come first, then by name") {
             val novellas = order("a", MISTBORN, "final-empire", name = "Mistborn with novellas")
             val chronology = order("b", COSMERE, "final-empire", name = "in-world chronology")

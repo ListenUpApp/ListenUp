@@ -43,6 +43,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -109,6 +110,9 @@ internal class BookDetailFixture {
     /** The reading orders that hold [bookId]; none until a spec sets them. */
     fun ordersOf(bookId: String): MutableStateFlow<BookOrders> =
         orders.getOrPut(bookId) { MutableStateFlow(BookOrders()) }
+
+    /** How long a book's reading orders take to arrive. */
+    var ordersDelayMs = 0L
 
     /** How many times Book Detail asked the server to be probed again. */
     var reachabilityRetries = 0
@@ -227,7 +231,7 @@ internal class BookDetailFixture {
             loadedBookRepository = FakeLoadedBookRepository(loadedBookId, loaded),
             playhead = FakeLoadedBookPlayhead(playhead),
             loadedBookRetry = loadedBookRetry,
-            observeBookOrders = { id -> ordersOf(id) },
+            observeBookOrders = { id -> ordersOf(id).onStart { delay(ordersDelayMs) } },
         )
 }
 
