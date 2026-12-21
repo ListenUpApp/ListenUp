@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.readingorder.ReadingOrderAccess
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.readingorder.ShownOrder
 import com.calypsan.listenup.client.domain.readingorder.asChoice
+import com.calypsan.listenup.client.domain.readingorder.nextToRead
 import com.calypsan.listenup.client.domain.readingorder.publicationOrder
 import com.calypsan.listenup.client.domain.readingorder.publicationYear
 import com.calypsan.listenup.core.BookId
@@ -73,7 +74,7 @@ internal class SeriesPage(
         inProgress: Set<BookId>,
         finished: Set<BookId>,
     ): BookListItem? {
-        fun List<BookListItem>.next() = firstOrNull { it.id in inProgress } ?: firstOrNull { it.id !in finished }
+        fun List<BookListItem>.next() = nextToRead({ it.id in inProgress }, { it.id in finished })
         return listed.next() ?: order.numberedList?.run { notInOrder.next() }
     }
 
