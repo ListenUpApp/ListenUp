@@ -13,6 +13,8 @@ final class AdminCollectionDetailObserver {
     // MARK: - State
 
     private(set) var phase: AdminCollectionDetailPhase = .loading
+    /// The people to share with couldn't be loaded. Remembered here, because the state's error is cleared on arrival.
+    private(set) var hasUserLoadFailed = false
 
     // MARK: - Dependencies
 
@@ -34,6 +36,7 @@ final class AdminCollectionDetailObserver {
     func removeBook(bookId: String) { viewModel.removeBook(bookId: bookId) }
     func shareWithUser(userId: String) { viewModel.shareWithUser(userId: userId) }
     func revokeShare(userId: String) { viewModel.revokeShare(userId: userId) }
+    /// Opens the sheet, which loads the people too.
     func showAddMemberSheet() { viewModel.showAddMemberSheet() }
     func hideAddMemberSheet() { viewModel.hideAddMemberSheet() }
     func loadUsersForSharing() { viewModel.loadUsersForSharing() }
@@ -48,13 +51,22 @@ final class AdminCollectionDetailObserver {
 
     // MARK: - State mapping
 
-    private func apply(_ state: AdminCollectionDetailUiState) {
+    func apply(_ state: AdminCollectionDetailUiState) {
         switch state.sealedType() {
         case .loading:
             phase = .loading
         case .ready(let readyType):
             let ready = readyType.value
-            phase = .ready(AdminCollectionDetailReadyModel(from: ready))
+            var model = AdminCollectionDetailReadyModel(from: ready)
+            if model.isLoadingUsers { hasUserLoadFailed = false }
+            // While the sheet is open only loading its people can fail. Already on screen: the shared error bus
+            // reaches `GlobalErrorObserver`'s alert.
+            if model.showAddMemberSheet, model.error != nil {
+                hasUserLoadFailed = true
+                model.error = nil
+                viewModel.clearError()
+            }
+            phase = .ready(model)
         case .error(let errType):
             let err = errType.value
             phase = .error(err.message)
@@ -95,7 +107,8 @@ struct AdminCollectionDetailReadyModel {
     let bookQuery: String
     let bookResults: [BookSearchResultModel]
     let isSearchingBooks: Bool
-    let error: String?
+    let bookSearchFailed: Bool
+    var error: String?
 
     init(from ready: AdminCollectionDetailUiStateReady) {
         self.collectionId = ready.collection.id
@@ -117,6 +130,7 @@ struct AdminCollectionDetailReadyModel {
         self.bookQuery = ready.bookQuery
         self.bookResults = Array(ready.bookResults).map(BookSearchResultModel.init(from:))
         self.isSearchingBooks = ready.isSearchingBooks
+        self.bookSearchFailed = ready.bookSearchFailed
         self.error = ready.error
     }
 }

@@ -108,7 +108,16 @@ struct AdminCollectionDetailView: View {
                 set: { if !$0 { observer.hideAddMemberSheet() } }
             )
         ) {
-            addMemberSheet(observer: observer, ready: ready)
+            AddMemberSheet(
+                ready: ready,
+                hasLoadFailed: observer.hasUserLoadFailed,
+                onReload: { observer.loadUsersForSharing() },
+                onSelect: { userId in
+                    observer.shareWithUser(userId: userId)
+                    observer.hideAddMemberSheet()
+                },
+                onCancel: { observer.hideAddMemberSheet() }
+            )
         }
         .sheet(
             isPresented: Binding(
@@ -116,7 +125,12 @@ struct AdminCollectionDetailView: View {
                 set: { if !$0 { observer.closeAddBooks() } }
             )
         ) {
-            addBooksSheet(observer: observer, ready: ready)
+            AddBooksToCollectionSheet(
+                ready: ready,
+                onSearch: { observer.onBookQueryChange($0) },
+                onSelect: { observer.addBookFromSearch(bookId: $0) },
+                onClose: { observer.closeAddBooks() }
+            )
         }
     }
 
@@ -270,7 +284,6 @@ struct AdminCollectionDetailView: View {
         } header: {
             AdminSectionHeader(String(localized: "common.members")) {
                 Button {
-                    observer.loadUsersForSharing()
                     observer.showAddMemberSheet()
                 } label: {
                     Label(String(localized: "common.add"), systemImage: "plus")
@@ -286,7 +299,7 @@ struct AdminCollectionDetailView: View {
         isRevoking: Bool
     ) -> some View {
         HStack(spacing: 12) {
-            InitialsAvatar(initials: initials(for: share.displayName), size: 36)
+            InitialsAvatar(initials: UserAvatarView.initials(from: share.displayName), size: 36)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(share.displayName)
@@ -316,126 +329,6 @@ struct AdminCollectionDetailView: View {
                 .accessibilityLabel(String(localized: "admin.remove_access"))
             }
         }
-    }
-
-    // MARK: - Add books sheet
-
-    @ViewBuilder
-    private func addBooksSheet(observer: AdminCollectionDetailObserver, ready: AdminCollectionDetailReadyModel) -> some View {
-        NavigationStack {
-            Group {
-                if ready.isSearchingBooks {
-                    LoadingStateView()
-                } else if ready.bookResults.isEmpty {
-                    ContentUnavailableView(
-                        String(localized: "admin.add_books"),
-                        systemImage: "text.book.closed",
-                        description: Text(String(localized: "admin.add_books_search_placeholder"))
-                    )
-                } else {
-                    List(ready.bookResults) { book in
-                        Button {
-                            observer.addBookFromSearch(bookId: book.id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(book.title)
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
-                                if let author = book.author, !author.isEmpty {
-                                    Text(author)
-                                        .font(.caption)
-                                        .foregroundStyle(Color.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .searchable(
-                text: Binding(get: { ready.bookQuery }, set: { observer.onBookQueryChange($0) }),
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: String(localized: "admin.add_books_search_placeholder")
-            )
-            .background(Color.luSurface)
-            .navigationTitle(String(localized: "admin.add_books"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "common.done")) { observer.closeAddBooks() }
-                }
-            }
-        }
-    }
-
-    // MARK: - Add member sheet
-
-    @ViewBuilder
-    private func addMemberSheet(observer: AdminCollectionDetailObserver, ready: AdminCollectionDetailReadyModel) -> some View {
-        NavigationStack {
-            addMemberSheetBody(observer: observer, ready: ready)
-                .background(Color.luSurface)
-                .navigationTitle(String(localized: "admin.add_members_to_share_this"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "common.cancel")) {
-                            observer.hideAddMemberSheet()
-                        }
-                    }
-                }
-        }
-    }
-
-    @ViewBuilder
-    private func addMemberSheetBody(observer: AdminCollectionDetailObserver, ready: AdminCollectionDetailReadyModel) -> some View {
-        if ready.isLoadingUsers {
-            LoadingStateView()
-        } else if ready.availableUsers.isEmpty {
-            VStack(spacing: 12) {
-                Image(systemName: "person.2.slash")
-                    .scaledFont(size: 40, relativeTo: .largeTitle)
-                    .foregroundStyle(.secondary)
-                Text(String(localized: "admin.all_users_are_already_members"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            List(ready.availableUsers) { user in
-                Button {
-                    observer.shareWithUser(userId: user.id)
-                    observer.hideAddMemberSheet()
-                } label: {
-                    HStack(spacing: 12) {
-                        InitialsAvatar(initials: initials(for: user.displayName), size: 36)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(user.displayName)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.primary)
-                            Text(user.email)
-                                .font(.caption)
-                                .foregroundStyle(Color.secondary)
-                        }
-                        Spacer()
-                        if ready.isSharing {
-                            ProgressView()
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-            .listStyle(.plain)
-        }
-    }
-
-    // MARK: - Helpers
-
-    private func initials(for name: String) -> String {
-        let parts = name.split(separator: " ").prefix(2)
-        let result = parts.compactMap { $0.first.map(String.init) }.joined()
-        return result.isEmpty ? "?" : result.uppercased()
     }
 }
 
