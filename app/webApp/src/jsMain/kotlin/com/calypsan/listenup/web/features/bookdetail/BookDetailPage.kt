@@ -506,7 +506,11 @@ private fun HeroActions(
             BookPickerDialogs(ready = loaded, pickers = pickers)
             LaunchedEffect(loaded.deleteError) {
                 // The app's own error message says any refusal but the shared folder, which the dialog stays open for.
-                if (loaded.deleteError == null || loaded.deleteError is BookError.FolderNotExclusive) return@LaunchedEffect
+                if (loaded.deleteError == null ||
+                    loaded.deleteError is BookError.FolderNotExclusive
+                ) {
+                    return@LaunchedEffect
+                }
                 showDeleteDialog = false
                 onClearDeleteError()
             }

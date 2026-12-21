@@ -25,8 +25,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 
 /** The Library link of the shell: a way out that is not the editor's own. */
-private fun OpenEditor.linkOut(): HTMLElement =
-    findAll(".ro nav.crumb a").first()
+private fun OpenEditor.linkOut(): HTMLElement = findAll(".ro nav.crumb a").first()
 
 /** The reading order's editor: what it says, its name, each row's controls, and deleting. Every change saves as made. */
 class ReadingOrderEditorPageTest :
