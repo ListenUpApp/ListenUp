@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.nav.Route
@@ -14,9 +15,8 @@ import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.web.nav.editedOrderId
 import com.calypsan.listenup.web.nav.lookedAtOrderId
 import com.calypsan.listenup.web.nav.rememberSession
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.web.dom.B
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
@@ -35,31 +35,62 @@ internal class SeriesLook(
     var visit = 0
         private set
 
-    /** Whether the page has shown the order as one it doesn't follow. */
-    var hasBegun = false
+    private var phase = LookPhase.NotShown
 
-    /** Whether the reader has picked an order while looking. */
-    var hasPicked = false
+    /** What the reader picked while looking: the end it brings moves focus on, any other end leaves focus alone. */
+    private var picked: SeriesOrderChoiceUi? = null
 
-    /** The page's address now asks for [asked]. */
+    /** The page's address now asks for [asked]. The same answer twice changes nothing, so it is safe to ask on every pass. */
     fun onAddress(asked: String?) {
         if (asked == orderId) return
         orderId = asked
-        hasBegun = false
-        hasPicked = false
+        phase = LookPhase.NotShown
+        picked = null
         visit++
     }
 
-    /** The look is over: the address no longer names an order, and a reload shows what the reader follows. */
+    /** The page shows the order as one only looked at, or no longer does: true when that ends the look. */
+    fun onShown(isLooking: Boolean): Boolean {
+        if (!isLooking) return phase == LookPhase.Showing
+        if (phase == LookPhase.NotShown) phase = LookPhase.Showing
+        return false
+    }
+
+    /** The reader picks [choice]: true when the look never showed, so the address is out of date already. */
+    fun onPick(choice: SeriesOrderChoiceUi): Boolean {
+        if (phase == LookPhase.Showing) picked = choice
+        return phase == LookPhase.NotShown
+    }
+
+    /**
+     * The look is over: the address no longer names an order, and a reload shows what the reader follows. True when
+     * the reader picked [followed] here, so focus goes on to it. Ending twice does nothing the second time.
+     */
     fun end(
         router: Router,
         seriesId: String,
-    ) {
+        followed: SeriesOrderChoiceUi?,
+    ): Boolean {
+        if (phase == LookPhase.Over) return false
+        val isOwnPick = picked != null && picked == followed
         orderId = null
-        hasBegun = false
-        hasPicked = false
+        phase = LookPhase.Over
+        picked = null
         router.replace(Routes.series(seriesId))
+        return isOwnPick
     }
+}
+
+/** Where a look has got to. */
+private enum class LookPhase {
+    /** Asked for, not yet shown: the page may never be able to show it. */
+    NotShown,
+
+    /** On show as an order the reader doesn't follow. */
+    Showing,
+
+    /** Over, its order gone from the address. */
+    Over,
 }
 
 /** What the address of [seriesId]'s page asks to look at. An order's editor is not that page, and changes nothing. */
@@ -69,6 +100,8 @@ internal fun rememberSeriesLook(
     route: Route,
 ): SeriesLook {
     val look = remember(seriesId) { SeriesLook(route.lookedAtOrderId()) }
+    // Here, not in an effect: the session is keyed on the visit, and an effect would run a frame late, drawing the
+    // previous visit's page under the new address for that frame.
     if (route.editedOrderId() == null) look.onAddress(route.lookedAtOrderId())
     return look
 }
@@ -94,7 +127,7 @@ internal fun EndLookOnceOver(
     look: SeriesLook,
     session: SeriesDetailSession,
     router: Router,
-    onOver: () -> Unit,
+    onOver: (followed: SeriesOrderChoiceUi) -> Unit,
 ) {
     val over by rememberUpdatedState(onOver)
     val isAsked = router.current.lookedAtOrderId() != null
@@ -102,15 +135,8 @@ internal fun EndLookOnceOver(
         if (!isAsked) return@LaunchedEffect
         session.state
             .filterIsInstance<SeriesDetailUiState.Ready>()
-            .map { it.order.justLooking != null }
-            .distinctUntilChanged()
-            .collect { isLooking ->
-                if (isLooking) {
-                    look.hasBegun = true
-                } else if (look.hasBegun) {
-                    over()
-                }
-            }
+            .distinctUntilChangedBy { it.order.justLooking != null }
+            .collect { page -> if (look.onShown(page.order.justLooking != null)) over(page.order.selected) }
     }
 }
 

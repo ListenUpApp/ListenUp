@@ -14,9 +14,6 @@ import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.awaitPresent
 import com.calypsan.listenup.web.contentOverflow
 import com.calypsan.listenup.web.design.ToastQueue
-import com.calypsan.listenup.web.features.bookdetail.fixedBookDetail
-import com.calypsan.listenup.web.features.bookdetail.otherOrder
-import com.calypsan.listenup.web.features.bookdetail.readyBook
 import com.calypsan.listenup.web.mountAt
 import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
@@ -25,6 +22,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.channels.Channel
@@ -37,6 +35,7 @@ import org.w3c.dom.HTMLElement
 /** Cosmere, whose reader follows Ultimate Read Order and may look at In-world chronology, as the shared ViewModel has it. */
 private class FakeCosmere(
     private val canShowOrder: Boolean = true,
+    private val picksFail: Boolean = false,
 ) {
     val state = MutableStateFlow<SeriesDetailUiState>(CosmereOrders.ultimate())
     val calls = mutableListOf<String>()
@@ -76,10 +75,12 @@ private class FakeCosmere(
             },
             onChooseOrder = { choice ->
                 calls += "choose:${(choice as? SeriesOrderChoiceUi.UserMade)?.orderId ?: choice}"
-                followed(choice)
-                // Picking the order already followed only ends the look: there is nothing to confirm or undo.
-                if (choice != CosmereOrders.ultimateChoice) {
-                    val _ = events.trySend(orderFollowed(undo, choice, CosmereOrders.IN_WORLD))
+                if (!picksFail) {
+                    followed(choice)
+                    // Picking the order already followed only ends the look: there is nothing to confirm or undo.
+                    if (choice != CosmereOrders.ultimateChoice) {
+                        val _ = events.trySend(orderFollowed(undo, choice, CosmereOrders.IN_WORLD))
+                    }
                 }
             },
             onUndoChoice = { undone += it },
@@ -142,12 +143,7 @@ class SeriesLookTest :
         ) {
             val toasts = ToastQueue()
             val [host, router, composition] =
-                mountAt(
-                    path,
-                    openBookDetail = fixedBookDetail(readyBook(otherOrders = [otherOrder("in-world")])),
-                    openSeriesDetail = series.open,
-                    onActionToast = toasts::showAction,
-                )
+                mountAt(path, openSeriesDetail = series.open, onActionToast = toasts::showAction)
             try {
                 OpenPage(series, host, router, toasts).run {
                     settle()
@@ -328,23 +324,29 @@ class SeriesLookTest :
             }
         }
 
-        test("the same order opened again from a book's list is only looked at again") {
-            suspend fun OpenPage.lookFromBook() {
-                router.navigate(Routes.Book.detail("b"))
-                awaitPresent(host, ".bd-order-more")
-                (host.querySelector(".bd-order-more") as HTMLElement).click()
-                awaitPresent(host, ".bd-ord-row")
-                (host.querySelector(".bd-ord-row") as HTMLElement).click()
-                awaitPresent(host, ".sd-look")
-            }
-            onPage(Routes.Book.detail("a").toUrl()) {
-                lookFromBook()
+        test("the same order asked for again after a look has ended is only looked at again") {
+            onPage {
                 pick("Publication order")
                 host.note() shouldBe null
 
-                lookFromBook()
+                router.navigate(Routes.series("cosmere", lookingAt = "in-world"))
+                awaitPresent(host, ".sd-look")
                 url() shouldBe "/series/cosmere?order=in-world"
                 host.note() shouldBe "Just looking. You follow Ultimate Read Order here."
+                series.calls.count { it == "look:in-world" } shouldBe 2
+            }
+        }
+
+        test("a pick that fails, then the order followed on another device, leaves focus alone") {
+            onPage(series = FakeCosmere(picksFail = true)) {
+                follow()
+                settle()
+                host.note() shouldBe "Just looking. You follow Ultimate Read Order here."
+
+                series.followed(SeriesOrderChoiceUi.Publication)
+                settle()
+                url() shouldBe "/series/cosmere"
+                document.activeElement shouldNotBe host.querySelector(".sd-ord-btn")
             }
         }
 

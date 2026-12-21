@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditNavAction
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.WebGraph
@@ -60,17 +61,17 @@ internal fun SeriesRouteContent(
     // Bumped by Undo, so focus lands on the order it puts back, or on the editor's title, rather than on the page, where
     // the toast's vanished button would otherwise leave it. Each page counts its own.
     var focusRequest by remember(session, editedOrderId) { mutableIntStateOf(0) }
-    val endLook = {
-        // The pressed Follow goes with the note, so focus moves on to the order now on show.
-        if (look.hasPicked) focusRequest++
-        look.end(router, seriesId)
+    val endLook = { followed: SeriesOrderChoiceUi? ->
+        // The pressed Follow goes with the note, so focus moves on to the order it followed. An end the reader didn't
+        // bring about here leaves focus where it is.
+        if (look.end(router, seriesId, followed)) focusRequest++
     }
     OrderFollowedToast(
         events = session.events,
         state = session.state,
         onActionToast = onActionToast,
         // Whatever the address asked for, it is out of date: the order may have been followed, or gone, all along.
-        onFollowed = { if (router.current.lookedAtOrderId() != null) endLook() },
+        onFollowed = { choice -> if (router.current.lookedAtOrderId() != null) endLook(choice) },
         onUndo = { token ->
             session.onUndoChoice(token)
             focusRequest++
@@ -103,11 +104,7 @@ internal fun SeriesRouteContent(
         onToggleSection = session.onToggleSection,
         onChooseOrder = { choice ->
             // The address names an order the page can't show, or already follows: the pick is what counts from here.
-            if (look.hasBegun) {
-                look.hasPicked = true
-            } else if (route.lookedAtOrderId() != null) {
-                look.end(router, seriesId)
-            }
+            if (look.onPick(choice) && route.lookedAtOrderId() != null) endLook(null)
             session.onChooseOrder(choice)
         },
         onToggleNotInOrder = session.onToggleNotInOrder,
