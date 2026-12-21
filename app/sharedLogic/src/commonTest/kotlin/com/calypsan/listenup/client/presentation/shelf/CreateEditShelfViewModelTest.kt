@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.shelf
 
 import app.cash.turbine.test
+import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Shelf
@@ -127,6 +128,21 @@ class CreateEditShelfViewModelTest :
 
                 val error = vm.state.value.shouldBeInstanceOf<CreateEditShelfUiState.Error>()
                 error.message shouldNotContain "null"
+            }
+        }
+
+        test("opening a shelf that has gone reports it on the error bus and sets Error state") {
+            runTest {
+                val bus = ErrorBus()
+                val repo: ShelfRepository = mock { everySuspend { getById(ShelfId("s1")) } returns null }
+                val vm = viewModel(repo = repo, errorBus = bus)
+
+                bus.errors.test {
+                    vm.initEdit("s1")
+                    advanceUntilIdle()
+                    awaitItem() shouldBe ShelfError.NotFound()
+                }
+                vm.state.value shouldBe CreateEditShelfUiState.Error("Shelf not found")
             }
         }
 

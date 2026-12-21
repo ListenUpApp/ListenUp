@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.domain.model.Collection
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.LibraryRepository
+import com.calypsan.listenup.api.error.LibraryError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -78,6 +79,7 @@ class AdminCollectionsViewModel(
 
             val libraryId = currentLibraryId()
             if (libraryId == null) {
+                errorBus.emit(LibraryError.NotFound())
                 updateReady { it.copy(isCreating = false, error = "No library available") }
                 return@launch
             }
