@@ -31,6 +31,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.calypsan.listenup.api.error.SyncError
+import com.calypsan.listenup.client.design.components.OpenOverlays
+import com.calypsan.listenup.client.design.components.OverlayErrors
+import androidx.compose.runtime.withFrameNanos
 
 private val logger = KotlinLogging.logger {}
 
@@ -60,8 +64,8 @@ fun GlobalErrorSnackbar(
     val pending = viewModel { PendingErrors() }
     val isRotating = rememberIsChangingConfigurations()
     val overlays = LocalOpenOverlays.current
-    DisposableEffect(pending, errorBus) {
-        pending.listenTo(errorBus)
+    DisposableEffect(pending, errorBus, overlays) {
+        pending.listenTo(errorBus, overlays)
         onDispose { if (!isRotating()) pending.stopListening() }
     }
     val currentOnRetry by rememberUpdatedState(onRetry)
@@ -69,8 +73,17 @@ fun GlobalErrorSnackbar(
     LaunchedEffect(pending) {
         while (true) {
             val [error, message] = pending.awaitNext()
-            // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
-            snapshotFlow { overlays.isAnyOpen }.first { !it }
+            // A sheet opened by the tap that failed is up only from the next frame.
+            repeat(2) { withFrameNanos {} }
+            // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close,
+            // or for one that says errors itself.
+            snapshotFlow { !overlays.isAnyOpen || overlays.errorsFor(error) != null }.first { it }
+            val inOverlay = overlays.errorsFor(error)
+            if (inOverlay != null) {
+                inOverlay.show(message)
+                pending.shown()
+                continue
+            }
 
             val retry = currentOnRetry?.takeIf { currentCanRetry(error) }
             val result =
@@ -100,12 +113,17 @@ private const val MAX_PENDING = 4
 /**
  * The errors the reader has yet to see, oldest first. It outlives the activity, as turning the device recreates it: an
  * error waiting for a sheet to close, on screen at the time, or reported in between is still shown afterwards.
+ *
+ * An open sheet or dialog that says errors itself takes what is reported meanwhile, and that never waits here.
  */
 private class PendingErrors : ViewModel() {
     private val waiting = MutableStateFlow<List<PendingError>>([])
     private var listening: Job? = null
 
-    fun listenTo(errorBus: ErrorBus) {
+    fun listenTo(
+        errorBus: ErrorBus,
+        overlays: OpenOverlays,
+    ) {
         if (listening?.isActive == true) return
         listening =
             viewModelScope.launch {
@@ -114,7 +132,9 @@ private class PendingErrors : ViewModel() {
                     // per-instance detail is the only part of the line that says why.
                     logger.warn { error.surfacedLogLine() }
                     if (error.isShownByItsScreen) return@collect
-                    add(PendingError(error, error.snackbarMessage()))
+                    val message = error.snackbarMessage()
+                    val inOverlay = overlays.errorsFor(error)
+                    if (inOverlay != null) inOverlay.show(message) else add(PendingError(error, message))
                 }
             }
     }
@@ -144,6 +164,13 @@ private class PendingErrors : ViewModel() {
 
 /** Errors the screen that caused them explains itself, naming what is in the way: Book Detail's delete dialog. */
 private val AppError.isShownByItsScreen: Boolean get() = this is BookError.FolderNotExclusive
+
+/**
+ * The open sheet or dialog that says [error] itself, if any. The live connection dropping is no answer to what a sheet
+ * asked, and the app offers to reconnect, so that one is never a sheet's to say.
+ */
+private fun OpenOverlays.errorsFor(error: AppError): OverlayErrors? =
+    errors.takeUnless { error is SyncError.RealtimeDisconnected }
 
 /**
  * The user-facing snackbar text for [this] error. For [AuthError.RateLimited] it surfaces the

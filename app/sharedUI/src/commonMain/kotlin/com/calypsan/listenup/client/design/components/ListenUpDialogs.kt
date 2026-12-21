@@ -20,14 +20,17 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * A dialog that draws all of its own content, at the Material dialog width. Every raw dialog in the app is one of the
  * wrappers in this package, because each counts itself as an open overlay: a message shown meanwhile waits for it.
+ *
+ * @param errors for a dialog that stays open when its request fails; [content] shows them, with [OverlayErrorText].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ListenUpBasicDialog(
     onDismissRequest: () -> Unit,
+    errors: OverlayErrors? = null,
     content: @Composable () -> Unit,
 ) {
-    CountAsOpenOverlay()
+    CountAsOpenOverlay(errors)
     BasicAlertDialog(onDismissRequest = onDismissRequest, content = content)
 }
 

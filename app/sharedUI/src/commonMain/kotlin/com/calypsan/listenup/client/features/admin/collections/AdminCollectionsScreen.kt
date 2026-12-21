@@ -84,6 +84,7 @@ import androidx.compose.foundation.shape.CircleShape
 import com.calypsan.listenup.client.design.theme.ContentShapes
 import listenup.composeapp.generated.resources.admin_collection_created
 import androidx.compose.ui.semantics.Role
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 private const val CARD_PADDING_DP = 18
 private const val CARD_PADDING_WIDE_DP = 22
@@ -560,17 +561,23 @@ internal fun CreateCollectionDialog(
     onConfirm: (String) -> Unit,
 ) {
     val name = rememberTextFieldState()
+    val errors = rememberOverlayErrors()
+    val create = {
+        errors.clear()
+        onConfirm(name.text.toString())
+    }
 
     ListenUpAlertDialog(
         onDismissRequest = { if (!isCreating) onDismiss() },
         title = stringResource(Res.string.admin_create_collection),
         confirmText = stringResource(Res.string.common_create),
-        onConfirm = { onConfirm(name.text.toString()) },
+        onConfirm = create,
         dismissText = stringResource(Res.string.common_cancel),
         onDismiss = onDismiss,
         confirmEnabled = name.text.isNotBlank(),
         confirmBusy = isCreating,
         dismissEnabled = !isCreating,
+        errors = errors,
     ) {
         ListenUpTextField(
             state = name,
@@ -580,7 +587,7 @@ internal fun CreateCollectionDialog(
             keyboardOptions =
                 KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             // Done creates under the Create button's own rule.
-            onKeyboardAction = { if (name.text.isNotBlank() && !isCreating) onConfirm(name.text.toString()) },
+            onKeyboardAction = { if (name.text.isNotBlank() && !isCreating) create() },
         )
     }
 }

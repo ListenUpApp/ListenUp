@@ -72,6 +72,10 @@ import listenup.composeapp.generated.resources.common_remove
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import com.calypsan.listenup.client.design.components.ListenUpBasicDialog
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
+import com.calypsan.listenup.client.design.components.OverlayErrors
+import com.calypsan.listenup.client.design.components.OverlayErrorText
+import com.calypsan.listenup.client.design.components.InlineRetry
 
 /**
  * Screen for viewing and editing a library's settings.
@@ -313,7 +317,12 @@ private fun FolderBrowserDialog(
     onSelectPath: (String) -> Unit,
 ) {
     val haptics = LocalHaptics.current
-    ListenUpBasicDialog(onDismissRequest = onDismiss) {
+    val errors = rememberOverlayErrors()
+    val navigate = { path: String ->
+        errors.clear()
+        onNavigate(path)
+    }
+    ListenUpBasicDialog(onDismissRequest = onDismiss, errors = errors) {
         // A dialog is chrome: tonal, at the dialog container level, with no shadow of its own.
         Card(
             modifier = Modifier.fillMaxWidth().height(500.dp),
@@ -324,7 +333,15 @@ private fun FolderBrowserDialog(
                 // Header
                 ListenUpTopAppBar(
                     title = stringResource(Res.string.admin_select_folder),
-                    onBack = if (state.browserIsRoot) null else onNavigateUp,
+                    onBack =
+                        if (state.browserIsRoot) {
+                            null
+                        } else {
+                            {
+                                errors.clear()
+                                onNavigateUp()
+                            }
+                        },
                     colors =
                         TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -360,6 +377,10 @@ private fun FolderBrowserDialog(
 
                 HorizontalDivider()
 
+                FolderBrowserError(
+                    errors = errors,
+                    onRetry = { navigate(state.browserPath) }.takeIf { state.browserEntries.isEmpty() },
+                )
                 if (state.isBrowserLoading) {
                     FullScreenLoadingIndicator()
                 } else {
@@ -374,7 +395,7 @@ private fun FolderBrowserDialog(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .clickable(role = Role.Button) { onNavigate(entry.path) }
+                                        .clickable(role = Role.Button) { navigate(entry.path) }
                                         .padding(horizontal = Spacing.lg, vertical = Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -395,5 +416,20 @@ private fun FolderBrowserDialog(
                 }
             }
         }
+    }
+}
+
+/** Why a folder didn't open. [onRetry] is for when there is no folder listed to tap again. */
+@Composable
+private fun FolderBrowserError(
+    errors: OverlayErrors,
+    onRetry: (() -> Unit)?,
+) {
+    val message = errors.message ?: return
+    val padding = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+    if (onRetry == null) {
+        OverlayErrorText(errors, modifier = padding)
+    } else {
+        InlineRetry(line = message, onRetry = onRetry, modifier = padding)
     }
 }

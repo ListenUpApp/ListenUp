@@ -123,6 +123,10 @@ import com.calypsan.listenup.client.design.util.rememberUnsavedWorkGuard
 import androidx.compose.foundation.shape.CircleShape
 import com.calypsan.listenup.client.design.components.RestrictedBookMarker
 import com.calypsan.listenup.client.design.components.LoadFailed
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
+import com.calypsan.listenup.client.design.components.ListenUpButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import listenup.composeapp.generated.resources.common_try_again
 
 private const val HERO_BADGE_SIZE_DP = 64
 private const val HERO_BADGE_ICON_RATIO = 0.5f
@@ -200,9 +204,8 @@ fun AdminCollectionDetailScreen(
     // Add member bottom sheet
     if (ready?.showAddMemberSheet == true) {
         AddMemberBottomSheet(
-            isLoading = ready.isLoadingUsers,
-            isSharing = ready.isSharing,
-            users = ready.availableUsers,
+            state = ready,
+            onReload = viewModel::loadUsersForSharing,
             onDismiss = viewModel::hideAddMemberSheet,
             onUserSelected = viewModel::shareWithUser,
         )
@@ -802,22 +805,53 @@ private fun MemberRow(
 }
 
 @Composable
-private fun AddMemberBottomSheet(
-    isLoading: Boolean,
-    isSharing: Boolean,
-    users: List<AdminUserInfo>,
+internal fun AddMemberBottomSheet(
+    state: AdminCollectionDetailUiState.Ready,
+    onReload: () -> Unit,
     onDismiss: () -> Unit,
     onUserSelected: (String) -> Unit,
 ) {
+    val errors = rememberOverlayErrors()
+    // The screen clears the state's error as soon as it arrives, so that the list never loaded is remembered here.
+    var hasLoadFailed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.error) { if (state.error != null) hasLoadFailed = true }
+
     AdaptiveSheet(
         title = stringResource(Res.string.admin_add_member),
         onDismiss = onDismiss,
+        errors = errors,
     ) { _ ->
         Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
             when {
-                isLoading -> AddMemberLoadingPanel()
-                users.isEmpty() -> AddMemberEmptyPanel()
-                else -> AddMemberUserList(users = users, isSharing = isSharing, onUserSelected = onUserSelected)
+                state.isLoadingUsers -> {
+                    AddMemberLoadingPanel()
+                }
+
+                state.availableUsers.isNotEmpty() -> {
+                    AddMemberUserList(
+                        users = state.availableUsers,
+                        isSharing = state.isSharing,
+                        onUserSelected = { userId ->
+                            errors.clear()
+                            onUserSelected(userId)
+                        },
+                    )
+                }
+
+                hasLoadFailed || state.error != null -> {
+                    ListenUpButton(
+                        text = stringResource(Res.string.common_try_again),
+                        onClick = {
+                            errors.clear()
+                            hasLoadFailed = false
+                            onReload()
+                        },
+                    )
+                }
+
+                else -> {
+                    AddMemberEmptyPanel()
+                }
             }
         }
     }
@@ -893,7 +927,7 @@ private fun AddMemberUserList(
 }
 
 @Composable
-private fun AddBooksToCollectionSheet(
+internal fun AddBooksToCollectionSheet(
     query: String,
     results: List<SearchHit>,
     isSearching: Boolean,
@@ -903,11 +937,16 @@ private fun AddBooksToCollectionSheet(
 ) {
     // The sheet opens on a blank query (closeAddBooks resets it) and owns the text while it is open.
     val queryState = rememberTextFieldState(query)
-    queryState.ForwardEdits(onQueryChange)
+    val errors = rememberOverlayErrors()
+    queryState.ForwardEdits { edited ->
+        errors.clear()
+        onQueryChange(edited)
+    }
     AdaptiveSheet(
         title = stringResource(Res.string.admin_add_books),
         onDismiss = onDismiss,
         scrollable = false,
+        errors = errors,
     ) { _ ->
         ListenUpSearchField(
             state = queryState,
@@ -917,7 +956,8 @@ private fun AddBooksToCollectionSheet(
             clearable = true,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
         )
-        if (query.isNotBlank() && results.isEmpty() && !isSearching) {
+        // A search that failed found out nothing, so it doesn't claim there is nothing to find.
+        if (query.isNotBlank() && results.isEmpty() && !isSearching && errors.message == null) {
             Text(
                 text = stringResource(Res.string.import_book_search_no_results),
                 style = MaterialTheme.typography.bodyMedium,
@@ -940,7 +980,11 @@ private fun AddBooksToCollectionSheet(
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.clickable { onBookSelected(hit.id) },
+                    modifier =
+                        Modifier.clickable {
+                            errors.clear()
+                            onBookSelected(hit.id)
+                        },
                 ) { Text(hit.name) }
             }
         }
