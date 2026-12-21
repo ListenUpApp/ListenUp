@@ -1027,22 +1027,71 @@ class HomeViewModelTest :
             }
         }
 
-        test("no Up next card while the library is still arriving") {
+        test("nothing in progress stays away when the Up next book is started on another device") {
             runTest {
                 val fixture = createFixture()
-                fixture.upNextFlow = flowOf([upNextCard("well")])
-                fixture.firstCatchUpFlow.value = true
+                fixture.rig.finish("old", hoursAgo = 24 * 30)
+                val cards = MutableStateFlow([upNextCard("well")])
+                fixture.upNextFlow = cards
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
-                viewModel.state.value
-                    .shouldBeInstanceOf<HomeUiState.Ready>()
-                    .upNext shouldBe []
+
+                fixture.rig.play("well", hoursAgo = 0)
+                fixture.continueListeningFlow.value = [readyItem("well")]
+                cards.value = []
+                advanceUntilIdle()
+                viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>().run {
+                    continueListening.map { it.bookId } shouldBe ["well"]
+                    slot shouldBe HomeSlot.Absent
+                }
+            }
+        }
+
+        test("no Up next card while the library is still arriving, whichever way it arrives") {
+            runTest {
+                val arrivals: List<(TestFixture) -> MutableStateFlow<Boolean>> =
+                    [{ it.firstCatchUpFlow }, { it.buildingInitialLibraryFlow }]
+                for (arrivalOf in arrivals) {
+                    val fixture = createFixture()
+                    fixture.upNextFlow = flowOf([upNextCard("well")])
+                    arrivalOf(fixture).value = true
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+                    advanceUntilIdle()
+                    viewModel.state.value
+                        .shouldBeInstanceOf<HomeUiState.Ready>()
+                        .upNext shouldBe []
+
+                    arrivalOf(fixture).value = false
+                    advanceUntilIdle()
+                    viewModel.state.value
+                        .shouldBeInstanceOf<HomeUiState.Ready>()
+                        .upNext shouldBe [upNextCard("well")]
+                }
+            }
+        }
+
+        test("nothing in progress never flashes when the first sync ends: its skeleton stays until Up next answers") {
+            runTest {
+                val fixture = createFixture()
+                fixture.rig.finish("old", hoursAgo = 24 * 30)
+                fixture.firstCatchUpFlow.value = true
+                val cards = MutableSharedFlow<List<UpNextCard>>()
+                fixture.upNextFlow = cards
+                val viewModel = fixture.build()
+                val slots = mutableListOf<HomeSlot>()
+                backgroundScope.launch {
+                    viewModel.state.filterIsInstance<HomeUiState.Ready>().collect { slots += it.slot }
+                }
+                runCurrent()
+                advanceUntilIdle()
 
                 fixture.firstCatchUpFlow.value = false
                 advanceUntilIdle()
-                viewModel.state.value
-                    .shouldBeInstanceOf<HomeUiState.Ready>()
-                    .upNext shouldBe [upNextCard("well")]
+                runCurrent()
+                cards.emit([upNextCard("well")])
+                advanceUntilIdle()
+                runCurrent()
+                slots.distinct() shouldBe [HomeSlot.FirstSync, HomeSlot.Absent]
             }
         }
 

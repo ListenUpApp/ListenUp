@@ -193,12 +193,12 @@ class HomeViewModel internal constructor(
     private val libraryArriving: Flow<Boolean> = arrivalFlow.map { it.isArriving }.distinctUntilChanged()
 
     /**
-     * The Up next cards. None while the library is still arriving: books land in any order, so a card could name the
-     * wrong one and then change. A failure costs only the cards.
+     * The Up next cards. Null, not known yet, while the library is still arriving: books land in any order, so a card
+     * could name the wrong one and then change. A failure costs only the cards.
      */
-    private fun upNextFlow(): Flow<List<UpNextCard>> =
+    private fun upNextFlow(): Flow<List<UpNextCard>?> =
         libraryArriving
-            .flatMapLatest { arriving -> if (arriving) flowOf([]) else observeUpNext() }
+            .flatMapLatest { arriving -> if (arriving) flowOf(null) else observeUpNext() }
             .fallbackTo { e ->
                 logger.error(e) { "Error observing Up next" }
                 rowReadFailed = true
@@ -302,7 +302,6 @@ class HomeViewModel internal constructor(
                 } else {
                     val timeOfDay = timeOfDayAt(currentHour())
                     val firstName = firstNameOf(user?.displayName)
-                    val cards = if (read.error == null) upNext else []
                     HomeUiState.Ready(
                         myShelves = shelves,
                         isSyncing = shell.isSyncing,
@@ -313,9 +312,14 @@ class HomeViewModel internal constructor(
                         firstName = firstName,
                         // A failed read leaves Continue Listening empty, which the slot rules would read as a new
                         // listener or nothing in progress. The slot is the failure instead.
-                        slot = if (read.error == null) slotState.slot.givingWayTo(cards) else HomeSlot.Absent,
+                        slot =
+                            if (read.error == null) {
+                                slotState.slot.givingWayTo(upNext, slotState.continueListening)
+                            } else {
+                                HomeSlot.Absent
+                            },
                         continueListening = if (read.error == null) slotState.continueListening else [],
-                        upNext = cards,
+                        upNext = upNext?.takeIf { read.error == null } ?: [],
                         connectivity = shell.connectivity,
                         continueListeningError = read.error,
                     )
@@ -407,7 +411,7 @@ private data class ContinueListeningRead(
 /** What Home's Continue listening row is made from, folded for `combine`. */
 private data class HomeRow(
     val read: ContinueListeningRead,
-    val upNext: List<UpNextCard>,
+    val upNext: List<UpNextCard>?,
 )
 
 /** What Home's connectivity is decided from, folded for `combine`. */

@@ -228,11 +228,21 @@ internal fun continueListeningOf(
 }
 
 /**
- * The slot beside [upNext]. "Nothing in progress" offers a next book, which an Up next card already does, so it gives
- * way. This is outside the latch, so the card comes back if the Up next cards go. Pure.
+ * The slot above the row of [upNext] and [continueListening]. "Nothing in progress" offers a next book, so it gives way
+ * to a row that has one, and to its skeleton while [upNext] is null: not known yet. This is outside the latch, so the
+ * card comes back if the row empties. Pure.
  */
-internal fun HomeSlot.givingWayTo(upNext: List<UpNextCard>): HomeSlot =
-    if (this is HomeSlot.NothingInProgress && upNext.isNotEmpty()) HomeSlot.Absent else this
+internal fun HomeSlot.givingWayTo(
+    upNext: List<UpNextCard>?,
+    continueListening: List<ContinueListeningItem>,
+): HomeSlot =
+    when {
+        this !is HomeSlot.NothingInProgress -> this
+        continueListening.isNotEmpty() -> HomeSlot.Absent
+        upNext == null -> HomeSlot.FirstSync
+        upNext.isNotEmpty() -> HomeSlot.Absent
+        else -> this
+    }
 
 /** Finished books, newest finish first, at most [SERIES_CANDIDATE_WALK]. Pure. */
 internal fun finishedNewestFirst(positions: Collection<PlaybackPosition>): List<String> =
