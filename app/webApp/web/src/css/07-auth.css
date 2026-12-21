@@ -492,7 +492,24 @@ a.cd-site { display:inline-block; font-weight:600; color:var(--coral-text); }
 @media (hover: hover) { .bd-order:hover em { text-decoration:underline; } }
 .bd-order:focus { outline:none; }
 .bd-order:focus-visible { outline:2px solid var(--coral); outline-offset:2px; }
-.bd-order-more { font-weight:600; color:var(--ink-2); }
+.bd-order-more { border:none; background:none; font-weight:600; color:var(--ink-2); cursor:pointer; }
+.bd-order-more[aria-expanded=true] { background:var(--surface-3); color:var(--ink); }
+@media (hover: hover) { .bd-order-more:hover { background:var(--surface-3); color:var(--ink); } }
+.bd-order-more:focus { outline:none; }
+.bd-order-more:focus-visible { outline:2px solid var(--coral); outline-offset:2px; }
+/* The list it opens draws its groups and names as the order picker does (31-series-hierarchy.css); its rows are links. */
+.bd-ord-panel .dlg-head { flex-wrap:wrap; }
+.bd-ord-panel .menu-h { padding-inline:var(--sp-12); }
+.bd-ord-row {
+  display:flex; align-items:center; gap:var(--sp-12); min-height:56px; padding:var(--sp-8) var(--sp-12);
+  border-radius:var(--r-md); color:var(--ink); text-decoration:none;
+}
+.bd-ord-row > svg { flex:none; color:var(--ink-3); }
+@media (hover: hover) { .bd-ord-row:hover { background:var(--surface-2); } }
+.bd-ord-row:focus { outline:none; }
+.bd-ord-row:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
+.bd-ord-fol { display:inline-flex; align-items:center; gap:var(--sp-4); font-size:var(--fs-small); font-weight:700; color:var(--success); }
+.bd-ord-fol svg { flex:none; }
 
 /* Search — federated results across books, contributors, series and tags. */
 .search-page { width: 100%; padding: var(--sp-24) 28px 40px; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }

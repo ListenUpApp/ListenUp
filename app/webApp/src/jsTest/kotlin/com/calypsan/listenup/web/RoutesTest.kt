@@ -64,6 +64,7 @@ class RoutesTest :
                 "searchFor" to Routes.searchFor("dune"),
                 "searchType" to Routes.searchType("books", mapOf("q" to "dune")),
                 "series" to Routes.series(id),
+                "seriesLookingAt" to Routes.series(id, lookingAt = "7"),
                 "seriesEdit" to Routes.seriesEdit(id),
                 "seriesReadingOrder" to Routes.seriesOrder(id, "7"),
                 "settings" to Routes.settings,

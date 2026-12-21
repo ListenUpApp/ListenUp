@@ -111,7 +111,8 @@ internal fun otherOrder(
     total: Int = 18,
     seriesId: String = "cosmere",
     seriesName: String = "Cosmere",
-) = BookOrderRow(orderId, orderName, makerName, number, total, seriesId, seriesName)
+    followingOn: String? = null,
+) = BookOrderRow(orderId, orderName, makerName, number, total, seriesId, seriesName, followingOn)
 
 /** The order the ViewModel emits for [stage] (spec §2.4). */
 internal fun defaultOrder(stage: ReadingStage): List<BookDetailSection> =
@@ -305,6 +306,7 @@ internal fun testBookDetailPage(
     onOpenMood: (String) -> Unit = {},
     onOpenContributor: (String) -> Unit = {},
     onOpenSeries: (String) -> Unit = {},
+    onLookAtOrder: (BookOrderRow) -> Unit = {},
     readers: BookReadersUiState = BookReadersUiState.Loading,
     ratings: BookRatingsUiState = BookRatingsUiState.Loading,
     onRate: (halfStars: Int, note: String?) -> Unit = { _, _ -> },
@@ -352,6 +354,7 @@ internal fun testBookDetailPage(
         onOpenMood = onOpenMood,
         onOpenContributor = onOpenContributor,
         onOpenSeries = onOpenSeries,
+        onLookAtOrder = onLookAtOrder,
         readers = readers,
         ratings = ratings,
         onRate = onRate,

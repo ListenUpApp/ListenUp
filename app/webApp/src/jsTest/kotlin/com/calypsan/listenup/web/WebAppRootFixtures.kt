@@ -532,6 +532,9 @@ private const val FRAME_POLL_MS = 10L
 /** An [OpenSeriesDetail] that records every id it was asked to open, in the order asked. */
 internal class RecordingSeriesDetail {
     val requestedIds = mutableListOf<String>()
+
+    /** Every order it was asked to show without following it. */
+    val lookedAt = mutableListOf<String>()
     val open: OpenSeriesDetail = { id ->
         requestedIds += id
         SeriesDetailSession(
@@ -540,6 +543,7 @@ internal class RecordingSeriesDetail {
             orderMade = emptyFlow(),
             addSubSeries = MutableStateFlow(AddSubSeriesUiState.Closed()),
             onToggleSection = {},
+            onLookAtOrder = { lookedAt += it },
             onChooseOrder = {},
             onUndoChoice = {},
             onToggleNotInOrder = {},

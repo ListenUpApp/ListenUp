@@ -9,14 +9,13 @@ import com.calypsan.listenup.web.design.WebIcon
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Em
-import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
 /**
  * The reading orders that hold this book, under its series path: one line for each order the reader follows, "Book 4
  * of 12 in Ultimate Read Order", which opens the series page in that order, then one quiet line that counts the
- * [others].
+ * [others] and opens their list.
  *
  * Renders nothing at all, not an empty group, when no order holds the book.
  */
@@ -25,6 +24,7 @@ internal fun BookOrderLines(
     lines: List<BookOrderLine>,
     others: List<BookOrderRow>,
     onOpenSeries: (String) -> Unit,
+    onLookAtOrder: (BookOrderRow) -> Unit,
 ) {
     if (lines.isEmpty() && others.isEmpty()) return
     Div(attrs = {
@@ -35,10 +35,7 @@ internal fun BookOrderLines(
     }) {
         lines.forEach { line -> key(line.orderId) { FollowedOrder(line, onOpenSeries) } }
         if (others.isNotEmpty()) {
-            P(attrs = { classes("bd-order-more") }) {
-                Icon(WebIcon.ListOrdered, size = ORDER_ICON_SIZE)
-                Text(otherOrdersText(others.size, isBelowFollowed = lines.isNotEmpty()))
-            }
+            OtherOrdersButton(others, otherOrdersText(others.size, isBelowFollowed = lines.isNotEmpty()), onLookAtOrder)
         }
     }
 }

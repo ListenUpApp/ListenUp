@@ -19,11 +19,18 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import kotlin.math.abs
+import org.w3c.dom.DOMRect
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.asList
 
 /** The smallest press target on a page, in px. */
 private const val TARGET = 44.0
+
+private const val WIDE = 1280
+
+/** What rounding to whole pixels may move an edge by. */
+private const val HALF_PIXEL = 0.5
 
 /** WCAG AA for body text. */
 private const val TEXT_CONTRAST = 4.5
@@ -102,6 +109,29 @@ class BookOrderLinesTest :
             page(others = two).quietLine() shouldBe "In 2 reading orders"
             page(others = one).quietLine() shouldBe "In 1 reading order"
             page(lines = [orderLine()]).quietLine() shouldBe null
+        }
+
+        test("on a wide page the cover sits level with the middle of the words, however many lines there are") {
+            val frame =
+                frames.mount(WIDE) {
+                    InShell {
+                        testBookDetailPage(
+                            state =
+                                readyBook(
+                                    orderLines = [orderLine(), orderLine("b", "Mistborn with novellas"), orderLine("c", "By heart")],
+                                    otherOrders = [otherOrder("a")],
+                                ),
+                        )
+                    }
+                }
+            awaitPresent(frame.host, ".bd-order-more")
+
+            fun DOMRect.middle() = (top + bottom) / 2
+            val cover = frame.rect(frame.find(".bd-cover"))
+            val words = frame.rect(frame.find(".bd-tblock"))
+
+            words.height shouldBeGreaterThanOrEqual cover.height
+            abs(cover.middle() - words.middle()) shouldBeLessThanOrEqual HALF_PIXEL
         }
 
         [SMALL_PHONE, PHONE].forEach { width ->

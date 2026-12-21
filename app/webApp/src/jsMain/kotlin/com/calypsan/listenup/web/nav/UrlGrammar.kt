@@ -95,7 +95,11 @@ internal object Routes {
 
     fun profileEdit(id: String): Route = Route([PROFILE_KEY, id, EDIT_KEY])
 
-    fun series(id: String): Route = Route([SERIES_KEY, id])
+    /** `/series/{id}`, or `/series/{id}?order={orderId}`: that order shown on the page without following it. */
+    fun series(
+        id: String,
+        lookingAt: String? = null,
+    ): Route = Route([SERIES_KEY, id], lookingAt?.let { mapOf(ORDER_QUERY_KEY to it) }.orEmpty())
 
     fun seriesEdit(id: String): Route = Route([SERIES_KEY, id, EDIT_KEY])
 
@@ -249,6 +253,10 @@ private fun List<String>.isSeriesOrder(): Boolean = size == 4 && get(2) == ORDER
 internal fun Route.editedOrderId(): String? =
     segments.takeIf { it.firstOrNull() == SERIES_KEY && it.isSeriesOrder() }?.get(3)
 
+/** `/series/{id}?order={orderId}`: the order to show without following it, or null on any other route. */
+internal fun Route.lookedAtOrderId(): String? =
+    query[ORDER_QUERY_KEY]?.takeIf { segments.size == 2 && segments.first() == SERIES_KEY && it.isNotBlank() }
+
 private fun Route.isBulkEdit(): Boolean = segments.firstOrNull() == BOOKS_KEY && segments.getOrNull(1) == EDIT_KEY
 
 /**
@@ -333,6 +341,9 @@ internal const val EDIT_KEY = "edit"
 
 /** The path segment that edits one of a series' reading orders — `/series/{id}/order/{orderId}`. */
 internal const val ORDER_KEY = "order"
+
+/** `/series/{id}?order={orderId}`: the order the page shows without following it. */
+private const val ORDER_QUERY_KEY = "order"
 
 /** `/book/{id}/chapters` — the chapter editor over one book. */
 internal const val CHAPTERS_KEY = "chapters"
