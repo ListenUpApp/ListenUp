@@ -69,6 +69,9 @@ internal fun EntryProviderScope<NavKey>.bookEntries(
                 onSeriesClick = { seriesId ->
                     backStack.add(SeriesDetail(seriesId))
                 },
+                onLookAtOrder = { seriesId, orderId ->
+                    backStack.add(SeriesDetail(seriesId, lookAtOrderId = orderId))
+                },
                 onContributorClick = { contributorId ->
                     backStack.add(ContributorDetail(contributorId))
                 },

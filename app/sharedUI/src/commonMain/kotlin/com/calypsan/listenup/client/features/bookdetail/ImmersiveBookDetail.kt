@@ -291,6 +291,7 @@ private fun PhoneDetailEntry(
                         lines = state.orderLines,
                         others = state.otherOrders,
                         onSeriesClick = actions.onSeriesClick,
+                        onOpenOthers = actions.onOpenOtherOrders,
                         centered = true,
                     )
                 },

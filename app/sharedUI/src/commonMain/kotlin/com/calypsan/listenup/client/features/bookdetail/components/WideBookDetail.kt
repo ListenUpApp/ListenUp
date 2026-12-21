@@ -203,6 +203,7 @@ private fun WideHero(
                 lines = state.orderLines,
                 others = state.otherOrders,
                 onSeriesClick = actions.onSeriesClick,
+                onOpenOthers = actions.onOpenOtherOrders,
                 centered = false,
             )
         },

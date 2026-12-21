@@ -25,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.test.performClick
 
 /** The book's place in each followed reading order, and the quiet line that counts the others. */
 @Config(qualifiers = Windows.PHONE)
@@ -33,6 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 class BookOrderLinesTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    private var opens = 0
 
     private val followed = BookOrderLine("o1", "Ultimate Read Order", number = 4, total = 12, seriesId = "cosmere")
 
@@ -50,7 +53,13 @@ class BookOrderLinesTest {
         MaterialTheme {
             AtFontScale(fontScale) {
                 Box(Modifier.width(360.dp)) {
-                    BookOrderLines(lines = lines, others = others(others), onSeriesClick = {}, centered = centered)
+                    BookOrderLines(
+                        lines = lines,
+                        others = others(others),
+                        onSeriesClick = {},
+                        onOpenOthers = { opens++ },
+                        centered = centered,
+                    )
                 }
             }
         }
@@ -90,6 +99,13 @@ class BookOrderLinesTest {
     }
 
     @Test
+    fun `the quiet line is a full-size target that opens the list`() {
+        render([followed], others = 2)
+        composeRule.onNodeWithText("Also in 2 reading orders").assertTouchTargetAtLeast().performClick()
+        composeRule.runOnIdle { opens shouldBe 1 }
+    }
+
+    @Test
     fun `under a phone's title the lines are centred`() {
         render([followed], centered = true)
         val line = composeRule.onNodeWithText("Book 4 of 12 in Ultimate Read Order").getUnclippedBoundsInRoot()
@@ -118,6 +134,6 @@ class BookOrderLinesTest {
         for (text in ["Book 4 of 12 in ${long.orderName}", "Also in 9 reading orders"]) {
             composeRule.onNodeWithText(text, useUnmergedTree = true).assertNoMidWordBreaks().assertNotClipped()
         }
-        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(2)
     }
 }

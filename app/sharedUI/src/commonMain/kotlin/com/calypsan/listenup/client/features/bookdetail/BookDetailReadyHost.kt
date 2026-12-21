@@ -48,6 +48,7 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.design.components.OverlayErrors
 import com.calypsan.listenup.client.design.components.rememberOverlayErrors
+import com.calypsan.listenup.client.features.bookdetail.components.OtherOrdersSheet
 
 /**
  * The confirmation Book Detail is asking for, if any. Only one can be open.
@@ -65,6 +66,7 @@ private enum class BookDetailDialog {
     ReleaseFromInbox,
     FilesAndAudio,
     Documents,
+    OtherOrders,
 }
 
 /**
@@ -85,6 +87,7 @@ internal fun BookDetailReadyContent(
     onMatchDetailsClick: (bookId: String) -> Unit,
     onEditChaptersClick: (bookId: String) -> Unit,
     onSeriesClick: (seriesId: String) -> Unit,
+    onLookAtOrder: (seriesId: String, orderId: String) -> Unit,
     onContributorClick: (contributorId: String) -> Unit,
     onGenreClick: (genreId: String) -> Unit,
     onTagClick: (tagId: String, tagName: String) -> Unit,
@@ -163,6 +166,7 @@ internal fun BookDetailReadyContent(
         viewModel = viewModel,
         platformActions = platformActions,
         scope = scope,
+        onLookAtOrder = onLookAtOrder,
         onDismiss = { dialog = null },
     )
 
@@ -277,6 +281,7 @@ private fun rememberBookDetailActions(
             onDeleteClick = { onShowDialog(BookDetailDialog.RemoveDownload) },
             onOpenFilesAndAudio = { onShowDialog(BookDetailDialog.FilesAndAudio) },
             onOpenDocuments = { onShowDialog(BookDetailDialog.Documents) },
+            onOpenOtherOrders = { onShowDialog(BookDetailDialog.OtherOrders) },
             onSeriesClick = onSeriesClick,
             onContributorClick = onContributorClick,
             onGenreClick = onGenreClick,
@@ -301,6 +306,7 @@ private fun BookDetailDialogHost(
     viewModel: BookDetailViewModel,
     platformActions: BookDetailPlatformActions,
     scope: CoroutineScope,
+    onLookAtOrder: (seriesId: String, orderId: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val book = state.book
@@ -410,6 +416,19 @@ private fun BookDetailDialogHost(
                 },
                 onDismiss = onDismiss,
             )
+        }
+
+        BookDetailDialog.OtherOrders -> {
+            if (state.otherOrders.isNotEmpty()) {
+                OtherOrdersSheet(
+                    orders = state.otherOrders,
+                    onOpen = { order ->
+                        onDismiss()
+                        onLookAtOrder(order.seriesId, order.orderId)
+                    },
+                    onDismiss = onDismiss,
+                )
+            }
         }
 
         null -> {

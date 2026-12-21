@@ -90,6 +90,7 @@ internal fun heldBookViewModel(
     errorBus: ErrorBus = ErrorBus(),
     refusals: List<AppError> = [],
     addingRefusedWith: AppError = TransportError.NetworkUnavailable(),
+    orders: BookOrders = BookOrders(),
 ): BookDetailViewModel {
     val refusalsLeft = ArrayDeque(refusals)
     val book =
@@ -185,7 +186,7 @@ internal fun heldBookViewModel(
             object : LoadedBookRetry {
                 override fun retryServerFor(bookId: BookId) = Unit
             },
-        observeBookOrders = { flowOf(BookOrders()) },
+        observeBookOrders = { flowOf(orders) },
     )
 }
 

@@ -3,11 +3,9 @@ package com.calypsan.listenup.client.features.bookdetail.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +35,7 @@ import listenup.composeapp.generated.resources.book_order_in
 import listenup.composeapp.generated.resources.book_order_in_one
 import listenup.composeapp.generated.resources.book_order_place
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.TextButton
 
 private val LineMinHeight = 48.dp
 private val LineIcon = 20.dp
@@ -44,13 +43,14 @@ private val LineIcon = 20.dp
 /**
  * The reading orders that hold the book, under its series path: one line for each order the reader follows, "Book 4
  * of 12 in Ultimate Read Order", which opens the series page in that order, then one quiet line that counts the
- * [others]. Draws nothing when no order holds the book.
+ * [others] and opens the list of them. Draws nothing when no order holds the book.
  */
 @Composable
 internal fun BookOrderLines(
     lines: List<BookOrderLine>,
     others: List<BookOrderRow>,
     onSeriesClick: (seriesId: String) -> Unit,
+    onOpenOthers: () -> Unit,
     centered: Boolean,
 ) {
     if (lines.isEmpty() && others.isEmpty()) return
@@ -60,7 +60,9 @@ internal fun BookOrderLines(
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         lines.forEach { line -> FollowedOrderLine(line, onClick = { onSeriesClick(line.seriesId) }) }
-        if (others.isNotEmpty()) OtherOrdersLine(count = others.size, isBelowFollowed = lines.isNotEmpty())
+        if (others.isNotEmpty()) {
+            OtherOrdersLine(count = others.size, isBelowFollowed = lines.isNotEmpty(), onClick = onOpenOthers)
+        }
     }
 }
 
@@ -125,11 +127,14 @@ private fun placeInOrder(line: BookOrderLine): AnnotatedString {
 }
 
 /** "Also in 2 reading orders" below a followed line, "In 2 reading orders" on its own. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OtherOrdersLine(
     count: Int,
     isBelowFollowed: Boolean,
+    onClick: () -> Unit,
 ) {
+    val haptics = LocalHaptics.current
     val label =
         when {
             isBelowFollowed && count == 1 -> stringResource(Res.string.book_order_also_in_one)
@@ -137,18 +142,22 @@ private fun OtherOrdersLine(
             count == 1 -> stringResource(Res.string.book_order_in_one)
             else -> stringResource(Res.string.book_order_in, count)
         }
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier.heightIn(min = LineMinHeight).padding(horizontal = Spacing.lg),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+    TextButton(
+        onClick = {
+            haptics.press()
+            onClick()
+        },
+        shapes =
+            ButtonDefaults.shapes(
+                shape = MaterialTheme.shapes.extraLarge,
+                pressedShape = MaterialTheme.shapes.medium,
+            ),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+        modifier = Modifier.heightIn(min = LineMinHeight),
     ) {
-        Icon(
-            imageVector = ListenUpIcons.FormatListNumbered,
-            contentDescription = null,
-            tint = muted,
-            modifier = Modifier.size(LineIcon),
-        )
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = muted)
+        Icon(ListenUpIcons.FormatListNumbered, contentDescription = null, modifier = Modifier.size(LineIcon))
+        Spacer(Modifier.width(Spacing.sm))
+        Text(text = label, modifier = Modifier.weight(1f, fill = false))
     }
 }
