@@ -61,6 +61,7 @@ internal fun readyDetail(
     shares: List<CollectionShareItem> = [],
     showAddMemberSheet: Boolean = false,
     availableUsers: List<AdminUserInfo> = [],
+    userLoadFailed: Boolean = false,
     isLoadingUsers: Boolean = false,
     showAddBooks: Boolean = false,
     bookQuery: String = "",
@@ -79,6 +80,7 @@ internal fun readyDetail(
         showAddMemberSheet = showAddMemberSheet,
         isLoadingUsers = isLoadingUsers,
         availableUsers = availableUsers,
+        userLoadFailed = userLoadFailed,
         showAddBooks = showAddBooks,
         bookQuery = bookQuery,
         bookResults = bookResults,
@@ -442,38 +444,40 @@ class CollectionDetailPageTest :
         }
 
         test("people who couldn't be loaded are not reported as nobody, and can be asked for again") {
-            val calls = mutableListOf<String>()
+            var loads = 0
             val host =
                 page(
-                    readyDetail(showAddMemberSheet = true, error = "Can't reach the server."),
-                    onShowAddMember = { calls += "load" },
-                    onClearError = { calls += "clear" },
+                    readyDetail(showAddMemberSheet = true, userLoadFailed = true),
+                    onShowAddMember = { loads++ },
                 )
-            val dialog = host.querySelector("dialog.dlg")?.textContent.orEmpty()
 
-            dialog shouldNotContain "nobody else"
-            // The toast in this dialog gives the reason; the dialog doesn't repeat it.
-            dialog shouldNotContain "Can't reach the server."
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldNotContain "nobody else"
             dialogButton(host, "Try again").shouldNotBeNull().click()
             awaitFrame()
 
-            // Cleared first, or a load that then finds nobody would still look like a failure.
-            calls shouldContainExactly ["clear", "load"]
+            loads shouldBe 1
         }
 
-        test("opening the picker clears an older failure, so it can't pass for this load's") {
-            val calls = mutableListOf<String>()
+        test("an older failure on the page doesn't pass for the picker's") {
+            val host = page(readyDetail(showAddMemberSheet = true, error = "Could not remove the book"))
+
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "nobody else"
+            dialogButton(host, "Try again").shouldBeNull()
+        }
+
+        test("people offered before all have it now, but a failed load can't say that is everyone") {
             val host =
                 page(
-                    readyDetail(error = "Could not remove the book"),
-                    onShowAddMember = { calls += "load" },
-                    onClearError = { calls += "clear" },
+                    readyDetail(
+                        showAddMemberSheet = true,
+                        availableUsers = [personFixture(id = "u2")],
+                        shares = [shareFixture(userId = "u2")],
+                        userLoadFailed = true,
+                    ),
                 )
 
-            (host.querySelector(".cdet-share") as HTMLElement).click()
-            awaitFrame()
-
-            calls shouldContainExactly ["clear", "load"]
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldNotContain "Everyone on this server"
+            dialogButton(host, "Try again").shouldNotBeNull()
         }
 
         test("picking a person shares with them") {

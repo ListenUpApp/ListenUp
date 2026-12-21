@@ -9,35 +9,17 @@ import Testing
 @Suite("Collection sheets", .serialized)
 struct CollectionSheetsTests {
     private static let everyoneIsAMember = "All users are already members of this collection"
-    private static let failed = state(error: "The server didn't answer.")
 
-    @Test func peopleThatCouldNotBeLoadedAreRemembered() throws {
-        let observer = makeObserver()
-        observer.apply(Self.state(isLoadingUsers: true))
-        #expect(!observer.hasUserLoadFailed)
-
-        observer.apply(Self.failed)
-        #expect(observer.hasUserLoadFailed)
-        #expect(try ready(observer).error == nil, "the shared alert says why, and nothing repeats it")
-
-        observer.apply(Self.state())
-        #expect(observer.hasUserLoadFailed, "clearing the error loads nobody")
-
-        observer.apply(Self.state(isLoadingUsers: true))
-        observer.apply(Self.state())
-        #expect(!observer.hasUserLoadFailed)
-    }
-
-    @Test func anErrorWhileTheSheetIsClosedIsNotAboutThePeople() throws {
-        let observer = makeObserver()
-        observer.apply(Self.state(isSheetOpen: false, error: "It couldn't be renamed."))
-        #expect(!observer.hasUserLoadFailed)
-        #expect(try ready(observer).error == "It couldn't be renamed.")
+    @Test func anotherActionsFailureIsNotAboutThePeople() async throws {
+        let hosted = await host(Self.state(error: "It couldn't be renamed."))
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: Self.everyoneIsAMember) != nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Try again") == nil)
     }
 
     @Test func aFailedLoadOffersTryAgainAndClaimsNothing() async throws {
         var reloads = 0
-        let hosted = await host(Self.failed, hasLoadFailed: true) { reloads += 1 }
+        let hosted = await host(Self.state(userLoadFailed: true)) { reloads += 1 }
         defer { hosted.close() }
         #expect(hosted.stop(labelled: Self.everyoneIsAMember) == nil)
         #expect(hosted.stop(labelled: "Try again")?.isButton == true, "\(hosted.tree)")
@@ -46,7 +28,7 @@ struct CollectionSheetsTests {
     }
 
     @Test func nobodyLeftToAddStillSaysSo() async throws {
-        let hosted = await host(Self.state(), hasLoadFailed: false)
+        let hosted = await host(Self.state())
         defer { hosted.close() }
         #expect(hosted.stop(labelled: Self.everyoneIsAMember) != nil, "\(hosted.tree)")
         #expect(hosted.stop(labelled: "Try again") == nil)
@@ -69,26 +51,12 @@ struct CollectionSheetsTests {
 
     // MARK: - Fixtures
 
-    private func makeObserver() -> AdminCollectionDetailObserver {
-        AdminCollectionDetailObserver(
-            viewModel: Dependencies.shared.createAdminCollectionDetailViewModel(collectionId: "no-such-collection")
-        )
-    }
-
-    private func ready(_ observer: AdminCollectionDetailObserver) throws -> AdminCollectionDetailReadyModel {
-        guard case .ready(let model) = observer.phase else { throw NotReady() }
-        return model
-    }
-
-    private struct NotReady: Error {}
-
     private func host(
-        _ state: AdminCollectionDetailUiStateReady, hasLoadFailed: Bool, onReload: @escaping () -> Void = {}
+        _ state: AdminCollectionDetailUiStateReady, onReload: @escaping () -> Void = {}
     ) async -> HostedView {
         await HostedView(
             AddMemberSheet(
                 ready: AdminCollectionDetailReadyModel(from: state),
-                hasLoadFailed: hasLoadFailed,
                 onReload: onReload,
                 onSelect: { _ in },
                 onCancel: {}
@@ -112,7 +80,7 @@ struct CollectionSheetsTests {
     }
 
     private static func state(
-        isSheetOpen: Bool = true, isLoadingUsers: Bool = false, error: String? = nil,
+        isSheetOpen: Bool = true, userLoadFailed: Bool = false, error: String? = nil,
         bookQuery: String = "", bookSearchFailed: Bool = false
     ) -> AdminCollectionDetailUiStateReady {
         AdminCollectionDetailUiStateReady(
@@ -122,8 +90,8 @@ struct CollectionSheetsTests {
             ),
             editedName: "Favourites", isSaving: false, saveSuccess: false, books: [], removingBookId: nil,
             error: error, shares: [], showAddMemberSheet: isSheetOpen, isSharing: false, removingShareUserId: nil,
-            isLoadingUsers: isLoadingUsers, availableUsers: [], showAddBooks: false, bookQuery: bookQuery,
-            bookResults: [], isSearchingBooks: false, bookSearchFailed: bookSearchFailed
+            isLoadingUsers: false, availableUsers: [], userLoadFailed: userLoadFailed, showAddBooks: false,
+            bookQuery: bookQuery, bookResults: [], isSearchingBooks: false, bookSearchFailed: bookSearchFailed
         )
     }
 }

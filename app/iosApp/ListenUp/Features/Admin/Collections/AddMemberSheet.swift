@@ -6,7 +6,6 @@ import SwiftUI
 /// already said why.
 struct AddMemberSheet: View {
     let ready: AdminCollectionDetailReadyModel
-    let hasLoadFailed: Bool
     let onReload: () -> Void
     let onSelect: (String) -> Void
     let onCancel: () -> Void
@@ -31,7 +30,7 @@ struct AddMemberSheet: View {
             LoadingStateView()
         } else if !ready.availableUsers.isEmpty {
             people
-        } else if hasLoadFailed {
+        } else if ready.userLoadFailed {
             Button(String(localized: "common.try_again"), action: onReload)
                 .buttonStyle(.bordered)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

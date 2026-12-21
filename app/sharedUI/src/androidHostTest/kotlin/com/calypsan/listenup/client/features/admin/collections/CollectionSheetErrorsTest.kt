@@ -35,13 +35,18 @@ class CollectionSheetErrorsTest {
     private val errors = ErrorBus()
     private var state by mutableStateOf(ready)
     private var loads = 0
+    private val searches = mutableListOf<String>()
 
-    /** Fails as the view model does: on the error bus, and in the state until the screen has seen it. */
+    /** Fails as the view model's load of the people does. */
+    private fun failToLoad() {
+        errors.emit(TransportError.NetworkUnavailable())
+        state = state.copy(isLoadingUsers = false, userLoadFailed = true)
+    }
+
+    /** Fails as the view model's other actions do. */
     private fun fail() {
         errors.emit(TransportError.NetworkUnavailable())
-        state = state.copy(isLoadingUsers = false, error = "No internet connection. Check your network.")
-        composeRule.waitForIdle()
-        state = state.copy(error = null)
+        state = state.copy(error = "No internet connection. Check your network.")
     }
 
     private fun showAddMember() =
@@ -51,7 +56,7 @@ class CollectionSheetErrorsTest {
                     state = state,
                     onReload = {
                         loads++
-                        state = state.copy(isLoadingUsers = true)
+                        state = state.copy(isLoadingUsers = true, userLoadFailed = false)
                     },
                     onDismiss = { state = state.copy(showAddMemberSheet = false) },
                     onUserSelected = { fail() },
@@ -63,7 +68,7 @@ class CollectionSheetErrorsTest {
     fun `people who couldn't be loaded aren't said to be members already`() {
         showAddMember()
 
-        composeRule.runOnIdle { fail() }
+        composeRule.runOnIdle { failToLoad() }
 
         composeRule.awaitText(OFFLINE)
         composeRule.timesOnScreen(ALL_MEMBERS) shouldBe 0
@@ -73,7 +78,7 @@ class CollectionSheetErrorsTest {
     @Test
     fun `trying again loads them, and everyone being a member is then said`() {
         showAddMember()
-        composeRule.runOnIdle { fail() }
+        composeRule.runOnIdle { failToLoad() }
         composeRule.awaitText(OFFLINE)
 
         composeRule.onNodeWithText("Try again").performClick()
@@ -83,6 +88,17 @@ class CollectionSheetErrorsTest {
 
         composeRule.runOnIdle { state = state.copy(isLoadingUsers = false) }
         composeRule.awaitText(ALL_MEMBERS)
+    }
+
+    @Test
+    fun `an unrelated failure doesn't say the people couldn't be loaded`() {
+        showAddMember()
+
+        composeRule.runOnIdle { fail() }
+
+        composeRule.awaitText(OFFLINE)
+        composeRule.timesOnScreen(ALL_MEMBERS) shouldBe 1
+        composeRule.timesOnScreen("Try again") shouldBe 0
     }
 
     @Test
@@ -98,13 +114,31 @@ class CollectionSheetErrorsTest {
     }
 
     @Test
-    fun `a book search that failed doesn't say there are no such books`() {
+    fun `a book search that failed offers another go, and doesn't say there are no such books`() {
+        showAddBooks(results = [])
+
+        composeRule.runOnIdle {
+            errors.emit(TransportError.NetworkUnavailable())
+            state = state.copy(bookSearchFailed = true)
+        }
+
+        composeRule.awaitText(OFFLINE)
+        composeRule.timesOnScreen(NO_RESULTS) shouldBe 0
+        composeRule.onNodeWithText("Try again").performClick()
+        composeRule.waitForIdle()
+        searches shouldBe ["joy"]
+        composeRule.timesOnScreen(OFFLINE) shouldBe 0
+    }
+
+    @Test
+    fun `an unrelated failure leaves what the book search found out alone`() {
         showAddBooks(results = [])
 
         composeRule.runOnIdle { errors.emit(TransportError.NetworkUnavailable()) }
 
         composeRule.awaitText(OFFLINE)
-        composeRule.timesOnScreen(NO_RESULTS) shouldBe 0
+        composeRule.timesOnScreen(NO_RESULTS) shouldBe 1
+        composeRule.timesOnScreen("Try again") shouldBe 0
         composeRule.assertSaidOnlyInOpenSheet(OFFLINE) { state = state.copy(showAddBooks = false) }
     }
 
@@ -125,7 +159,8 @@ class CollectionSheetErrorsTest {
                     query = state.bookQuery,
                     results = state.bookResults,
                     isSearching = false,
-                    onQueryChange = {},
+                    hasFailed = state.bookSearchFailed,
+                    onQueryChange = { searches += it },
                     onBookSelected = { errors.emit(TransportError.NetworkUnavailable()) },
                     onDismiss = {},
                 )

@@ -110,7 +110,6 @@ struct AdminCollectionDetailView: View {
         ) {
             AddMemberSheet(
                 ready: ready,
-                hasLoadFailed: observer.hasUserLoadFailed,
                 onReload: { observer.loadUsersForSharing() },
                 onSelect: { userId in
                     observer.shareWithUser(userId: userId)

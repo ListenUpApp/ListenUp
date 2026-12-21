@@ -133,12 +133,6 @@ private fun ReadyContent(
 ) {
     val managed = state.collection.isSystem
 
-    // An older failure still on the page would read as this load's, so it goes before the people are asked for.
-    val loadPeople = {
-        onClearError()
-        onShowAddMember()
-    }
-
     state.error?.let { message -> CollectionNotice(message, onClearError) }
 
     FormSection(title = "Name") {
@@ -207,7 +201,7 @@ private fun ReadyContent(
             Button(
                 kind = ButtonKind.Secondary,
                 size = ButtonSize.Sm,
-                onClick = loadPeople,
+                onClick = { onShowAddMember() },
                 attrs = {
                     classes("cdet-share")
                     disabledWhen(state.isSharing)
@@ -245,7 +239,7 @@ private fun ReadyContent(
     if (state.showAddMemberSheet) {
         AddMemberDialog(
             state = state,
-            onRetry = loadPeople,
+            onRetry = onShowAddMember,
             onShare = onShare,
             onDismiss = onHideAddMember,
         )
@@ -394,7 +388,7 @@ private fun AddMemberDialog(
                 DialogText("Loading people…")
             }
 
-            state.availableUsers.isEmpty() && state.error != null -> {
+            state.userLoadFailed && offerable.isEmpty() -> {
                 LoadFailed("The list of people didn't load.", onRetry)
             }
 

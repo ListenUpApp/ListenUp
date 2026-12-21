@@ -125,7 +125,6 @@ import com.calypsan.listenup.client.design.components.RestrictedBookMarker
 import com.calypsan.listenup.client.design.components.LoadFailed
 import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 import com.calypsan.listenup.client.design.components.ListenUpButton
-import androidx.compose.runtime.saveable.rememberSaveable
 import listenup.composeapp.generated.resources.common_try_again
 
 private const val HERO_BADGE_SIZE_DP = 64
@@ -217,6 +216,7 @@ fun AdminCollectionDetailScreen(
             query = ready.bookQuery,
             results = ready.bookResults,
             isSearching = ready.isSearchingBooks,
+            hasFailed = ready.bookSearchFailed,
             onQueryChange = viewModel::onBookQueryChange,
             onBookSelected = viewModel::addBookFromSearch,
             onDismiss = viewModel::closeAddBooks,
@@ -812,10 +812,6 @@ internal fun AddMemberBottomSheet(
     onUserSelected: (String) -> Unit,
 ) {
     val errors = rememberOverlayErrors()
-    // The screen clears the state's error as soon as it arrives, so that the list never loaded is remembered here.
-    var hasLoadFailed by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.error) { if (state.error != null) hasLoadFailed = true }
-
     AdaptiveSheet(
         title = stringResource(Res.string.admin_add_member),
         onDismiss = onDismiss,
@@ -838,12 +834,11 @@ internal fun AddMemberBottomSheet(
                     )
                 }
 
-                hasLoadFailed || state.error != null -> {
+                state.userLoadFailed -> {
                     ListenUpButton(
                         text = stringResource(Res.string.common_try_again),
                         onClick = {
                             errors.clear()
-                            hasLoadFailed = false
                             onReload()
                         },
                     )
@@ -931,6 +926,7 @@ internal fun AddBooksToCollectionSheet(
     query: String,
     results: List<SearchHit>,
     isSearching: Boolean,
+    hasFailed: Boolean,
     onQueryChange: (String) -> Unit,
     onBookSelected: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -956,8 +952,17 @@ internal fun AddBooksToCollectionSheet(
             clearable = true,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
         )
-        // A search that failed found out nothing, so it doesn't claim there is nothing to find.
-        if (query.isNotBlank() && results.isEmpty() && !isSearching && errors.message == null) {
+        if (hasFailed) {
+            // It found out nothing, so it doesn't claim there is nothing to find. The sheet says why.
+            ListenUpButton(
+                text = stringResource(Res.string.common_try_again),
+                onClick = {
+                    errors.clear()
+                    onQueryChange(query)
+                },
+                modifier = Modifier.padding(top = Spacing.sm),
+            )
+        } else if (query.isNotBlank() && results.isEmpty() && !isSearching) {
             Text(
                 text = stringResource(Res.string.import_book_search_no_results),
                 style = MaterialTheme.typography.bodyMedium,

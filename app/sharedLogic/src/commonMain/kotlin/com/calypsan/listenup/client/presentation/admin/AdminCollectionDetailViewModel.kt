@@ -324,26 +324,36 @@ class AdminCollectionDetailViewModel internal constructor(
         }
     }
 
-    /** Load users available to share with: all users minus existing recipients and the current user. */
+    private var userLoadJob: Job? = null
+
+    /**
+     * Load users available to share with: all users minus existing recipients and the current user. A failure is said
+     * by the [errorBus]; [AdminCollectionDetailUiState.Ready.userLoadFailed] keeps it from reading as nobody to add.
+     */
     fun loadUsersForSharing() {
         val ready = state.value as? AdminCollectionDetailUiState.Ready ?: return
-        viewModelScope.launch {
-            updateReady { it.copy(isLoadingUsers = true) }
-            when (val result = adminRepository.getUsers()) {
-                is AppResult.Success -> {
-                    val sharedUserIds = ready.shares.map { it.userId }.toSet()
-                    val currentUserId = userRepository.getCurrentUser()?.run { id.value }
-                    val available =
-                        result.data.filter { it.id !in sharedUserIds && it.id != currentUserId }
-                    updateReady { it.copy(isLoadingUsers = false, availableUsers = available) }
-                }
+        userLoadJob?.cancel()
+        updateReady { it.copy(isLoadingUsers = true, userLoadFailed = false) }
+        userLoadJob =
+            viewModelScope.launch {
+                val result = adminRepository.getUsers()
+                // A load that outlived its cancellation has been asked for again since.
+                currentCoroutineContext().ensureActive()
+                when (result) {
+                    is AppResult.Success -> {
+                        val sharedUserIds = ready.shares.map { it.userId }.toSet()
+                        val currentUserId = userRepository.getCurrentUser()?.run { id.value }
+                        val available =
+                            result.data.filter { it.id !in sharedUserIds && it.id != currentUserId }
+                        updateReady { it.copy(isLoadingUsers = false, availableUsers = available) }
+                    }
 
-                is AppResult.Failure -> {
-                    errorBus.emit(result.error)
-                    updateReady { it.copy(isLoadingUsers = false, error = result.error.message) }
+                    is AppResult.Failure -> {
+                        errorBus.emit(result.error)
+                        updateReady { it.copy(isLoadingUsers = false, userLoadFailed = true) }
+                    }
                 }
             }
-        }
     }
 
     /** Share the collection with [userId] at read permission via RPC. */
@@ -461,6 +471,8 @@ sealed interface AdminCollectionDetailUiState {
         val removingShareUserId: String? = null,
         val isLoadingUsers: Boolean = false,
         val availableUsers: List<AdminUserInfo> = [],
+        /** The people couldn't be loaded, so an empty [availableUsers] doesn't mean that there is nobody to add. */
+        val userLoadFailed: Boolean = false,
         val showAddBooks: Boolean = false,
         val bookQuery: String = "",
         val bookResults: List<SearchHit> = [],

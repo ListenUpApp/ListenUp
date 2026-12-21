@@ -13,8 +13,6 @@ final class AdminCollectionDetailObserver {
     // MARK: - State
 
     private(set) var phase: AdminCollectionDetailPhase = .loading
-    /// The people to share with couldn't be loaded. Remembered here, because the state's error is cleared on arrival.
-    private(set) var hasUserLoadFailed = false
 
     // MARK: - Dependencies
 
@@ -57,16 +55,7 @@ final class AdminCollectionDetailObserver {
             phase = .loading
         case .ready(let readyType):
             let ready = readyType.value
-            var model = AdminCollectionDetailReadyModel(from: ready)
-            if model.isLoadingUsers { hasUserLoadFailed = false }
-            // While the sheet is open only loading its people can fail. Already on screen: the shared error bus
-            // reaches `GlobalErrorObserver`'s alert.
-            if model.showAddMemberSheet, model.error != nil {
-                hasUserLoadFailed = true
-                model.error = nil
-                viewModel.clearError()
-            }
-            phase = .ready(model)
+            phase = .ready(AdminCollectionDetailReadyModel(from: ready))
         case .error(let errType):
             let err = errType.value
             phase = .error(err.message)
@@ -103,12 +92,13 @@ struct AdminCollectionDetailReadyModel {
     let removingShareUserId: String?
     let isLoadingUsers: Bool
     let availableUsers: [AvailableUserModel]
+    let userLoadFailed: Bool
     let showAddBooks: Bool
     let bookQuery: String
     let bookResults: [BookSearchResultModel]
     let isSearchingBooks: Bool
     let bookSearchFailed: Bool
-    var error: String?
+    let error: String?
 
     init(from ready: AdminCollectionDetailUiStateReady) {
         self.collectionId = ready.collection.id
@@ -126,6 +116,7 @@ struct AdminCollectionDetailReadyModel {
         self.removingShareUserId = ready.removingShareUserId
         self.isLoadingUsers = ready.isLoadingUsers
         self.availableUsers = Array(ready.availableUsers).map(AvailableUserModel.init(from:))
+        self.userLoadFailed = ready.userLoadFailed
         self.showAddBooks = ready.showAddBooks
         self.bookQuery = ready.bookQuery
         self.bookResults = Array(ready.bookResults).map(BookSearchResultModel.init(from:))
