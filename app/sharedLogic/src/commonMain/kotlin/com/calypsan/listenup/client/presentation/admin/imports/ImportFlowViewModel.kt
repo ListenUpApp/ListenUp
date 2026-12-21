@@ -318,8 +318,19 @@ class ImportFlowViewModel(
                             query = query,
                             types = [SearchHitType.BOOK],
                         )
+                    val found =
+                        when (result) {
+                            is AppResult.Success -> {
+                                result.data.hits
+                            }
+
+                            is AppResult.Failure -> {
+                                logger.error { "Book search failed for '$query' — ${result.error}" }
+                                []
+                            }
+                        }
                     val hits =
-                        result.hits.map { hit ->
+                        found.map { hit ->
                             BookSearchHit(
                                 bookId = BookId(hit.id),
                                 title = hit.name,

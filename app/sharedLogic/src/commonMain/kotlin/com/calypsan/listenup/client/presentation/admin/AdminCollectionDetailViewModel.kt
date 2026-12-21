@@ -9,7 +9,6 @@ import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.domain.model.Collection
 import com.calypsan.listenup.client.domain.model.CollectionBookItem
 import com.calypsan.listenup.client.domain.model.CollectionShare
-import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
@@ -283,27 +282,21 @@ class AdminCollectionDetailViewModel internal constructor(
                     (state.value as? AdminCollectionDetailUiState.Ready)
                         ?.run { books.map { it.id }.toSet() }
                         .orEmpty()
-                val hits =
-                    try {
-                        searchRepository
-                            .search(query = query, types = [SearchHitType.BOOK], limit = BOOK_SEARCH_LIMIT)
-                            .hits
-                            .filter { it.id !in memberIds }
-                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                        throw e
-                    } catch (
-                        @Suppress("TooGenericExceptionCaught") e: Exception,
-                    ) {
-                        // A search that outlived its cancellation answers an older query, so nothing is said of it.
-                        currentCoroutineContext().ensureActive()
-                        logger.error { "Book search failed for '$query'" }
-                        errorBus.emit(ErrorMapper.map(e))
-                        null
-                    }
-                // A search that outlived its cancellation answers an older query, not the one on screen.
+                val result =
+                    searchRepository.search(query = query, types = [SearchHitType.BOOK], limit = BOOK_SEARCH_LIMIT)
+                // A search that outlived its cancellation answers an older query, so nothing is said of it.
                 currentCoroutineContext().ensureActive()
-                updateReady {
-                    it.copy(bookResults = hits.orEmpty(), isSearchingBooks = false, bookSearchFailed = hits == null)
+                when (result) {
+                    is AppResult.Success -> {
+                        val hits = result.data.hits.filter { it.id !in memberIds }
+                        updateReady { it.copy(bookResults = hits, isSearchingBooks = false) }
+                    }
+
+                    is AppResult.Failure -> {
+                        logger.error { "Book search failed for '$query' — ${result.error}" }
+                        errorBus.emit(result.error)
+                        updateReady { it.copy(bookResults = [], isSearchingBooks = false, bookSearchFailed = true) }
+                    }
                 }
             }
     }

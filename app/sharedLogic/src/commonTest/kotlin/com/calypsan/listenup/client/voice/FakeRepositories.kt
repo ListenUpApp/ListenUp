@@ -71,17 +71,19 @@ class FakeSearchRepository : SearchRepository {
         genres: List<String>?,
         genrePath: String?,
         limit: Int,
-    ): SearchResult {
+    ): AppResult<SearchResult> {
         exceptionToThrow?.let { throw it }
 
         lastQuery = query
         lastTypes = types
-        return SearchResult(
-            query = query,
-            total = searchResults.size,
-            tookMs = 10,
-            hits = searchResults.take(limit),
-            facets = SearchFacets(),
+        return AppResult.Success(
+            SearchResult(
+                query = query,
+                total = searchResults.size,
+                tookMs = 10,
+                hits = searchResults.take(limit),
+                facets = SearchFacets(),
+            ),
         )
     }
 

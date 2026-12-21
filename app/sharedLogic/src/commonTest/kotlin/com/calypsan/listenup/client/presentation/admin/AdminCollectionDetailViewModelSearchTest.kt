@@ -1,12 +1,15 @@
 package com.calypsan.listenup.client.presentation.admin
 
 import com.calypsan.listenup.api.dto.SharePermission
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.client.data.local.db.BookContributorCrossRef
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.BookEntity
 import com.calypsan.listenup.client.data.local.db.BookWithContributors
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
+import com.calypsan.listenup.client.data.repository.searchRepositoryOver
+import com.calypsan.listenup.client.data.repository.unreadableIndex
 import com.calypsan.listenup.client.domain.model.Collection
 import com.calypsan.listenup.client.domain.model.CollectionShare
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
@@ -30,7 +33,6 @@ import com.calypsan.listenup.core.error.ErrorBus
 import app.cash.turbine.test
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -45,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -136,23 +139,27 @@ class AdminCollectionDetailViewModelSearchTest :
         )
 
         fun searchResult(vararg hits: SearchHit) =
-            SearchResult(
-                query = "dune",
-                total = hits.size,
-                tookMs = 1L,
-                hits = hits.toList(),
-                facets = SearchFacets(),
+            AppResult.Success(
+                SearchResult(
+                    query = "dune",
+                    total = hits.size,
+                    tookMs = 1L,
+                    hits = hits.toList(),
+                    facets = SearchFacets(),
+                ),
             )
+
+        val offline = AppResult.Failure(TransportError.NetworkUnavailable())
 
         class Fixture(
             systemCollection: Boolean = false,
+            val searchRepo: SearchRepository = mock(),
         ) {
             val repo: CollectionRepository = mock()
             val adminRepo: AdminRepository = mock()
             val userRepo: UserRepository = mock()
             val userProfileRepo: UserProfileRepository = mock()
             val bookDao: BookDao = mock()
-            val searchRepo: SearchRepository = mock()
             val imageStorage: ImageStorage = mock()
             val errorBus = ErrorBus()
             val collectionsFlow = MutableStateFlow([collection(isSystem = systemCollection)])
@@ -320,7 +327,7 @@ class AdminCollectionDetailViewModelSearchTest :
                         types = [SearchHitType.BOOK],
                         limit = 20,
                     )
-                } throws Exception("Network error")
+                } returns offline
                 val vm = f.build()
                 advanceUntilIdle()
 
@@ -344,8 +351,7 @@ class AdminCollectionDetailViewModelSearchTest :
         test("a failed book search is told apart from one that found nothing") {
             runTest(dispatcher) {
                 val f = Fixture()
-                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } throws
-                    Exception("Network error")
+                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } returns offline
                 everySuspend { f.searchRepo.search(query = "zzz", types = any(), limit = any()) } returns searchResult()
                 val vm = f.build()
                 advanceUntilIdle()
@@ -369,11 +375,30 @@ class AdminCollectionDetailViewModelSearchTest :
             }
         }
 
+        test("a book search over an index that can't be read has failed, and says so once") {
+            runTest(dispatcher) {
+                val f = Fixture(searchRepo = searchRepositoryOver(unreadableIndex()))
+                val vm = f.build()
+                advanceUntilIdle()
+
+                f.errorBus.errors.test {
+                    vm.openAddBooks()
+                    vm.onBookQueryChange("dune")
+
+                    awaitItem()
+                    vm.state
+                        .first { it is AdminCollectionDetailUiState.Ready && !it.isSearchingBooks }
+                        .shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
+                        .bookSearchFailed shouldBe true
+                    expectNoEvents()
+                }
+            }
+        }
+
         test("retrying a failed book search never passes through nothing found") {
             runTest(dispatcher) {
                 val f = Fixture()
-                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } throws
-                    Exception("Network error")
+                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } returns offline
                 val vm = f.build()
                 advanceUntilIdle()
                 vm.openAddBooks()
@@ -403,7 +428,7 @@ class AdminCollectionDetailViewModelSearchTest :
                     {
                         // Deaf to cancellation, like a call that has already left for the server.
                         withContext(NonCancellable) { slowSearch.await() }
-                        error("Network error")
+                        offline
                     }
                 everySuspend { f.searchRepo.search(query = "dune messiah", types = any(), limit = any()) } returns
                     searchResult(searchHit("b-new", "Dune Messiah"))

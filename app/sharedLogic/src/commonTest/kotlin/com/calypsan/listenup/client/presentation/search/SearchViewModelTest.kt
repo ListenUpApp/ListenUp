@@ -1,13 +1,17 @@
 package com.calypsan.listenup.client.presentation.search
 
+import app.cash.turbine.Event
 import app.cash.turbine.test
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.repository.searchRepositoryOver
+import com.calypsan.listenup.client.data.repository.unreadableIndex
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -17,8 +21,12 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -27,8 +35,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
-import com.calypsan.listenup.core.error.ErrorBus
 
 /**
  * Tests for [SearchViewModel].
@@ -44,7 +52,7 @@ class SearchViewModelTest :
         class TestFixture {
             val searchRepository: SearchRepository = mock()
 
-            fun build(): SearchViewModel = SearchViewModel(searchRepository = searchRepository, errorBus = ErrorBus())
+            fun build(): SearchViewModel = SearchViewModel(searchRepository = searchRepository)
         }
 
         fun TestScope.createFixture(): TestFixture = TestFixture()
@@ -57,12 +65,14 @@ class SearchViewModelTest :
             query: String = "test",
             hits: List<SearchHit> = [],
             total: Int = hits.size,
-        ): SearchResult =
-            SearchResult(
-                query = query,
-                total = total,
-                tookMs = 10L,
-                hits = hits,
+        ): AppResult<SearchResult> =
+            AppResult.Success(
+                SearchResult(
+                    query = query,
+                    total = total,
+                    tookMs = 10L,
+                    hits = hits,
+                ),
             )
 
         fun createBookHit(
@@ -129,6 +139,8 @@ class SearchViewModelTest :
         test("onQueryChanged reflects new query in state immediately") {
             runTest {
                 val fixture = createFixture()
+                everySuspend { fixture.searchRepository.search(any(), any(), any(), any(), any()) } returns
+                    createSearchResult(query = "hello")
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
                 advanceUntilIdle()
@@ -288,7 +300,11 @@ class SearchViewModelTest :
                 everySuspend {
                     fixture.searchRepository.search(any(), any(), any(), any(), any())
                 } calls {
-                    if (reachable) createSearchResult(hits = [createBookHit("b1")]) else error("offline")
+                    if (reachable) {
+                        createSearchResult(hits = [createBookHit("b1")])
+                    } else {
+                        AppResult.Failure(TransportError.NetworkUnavailable())
+                    }
                 }
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
@@ -312,7 +328,7 @@ class SearchViewModelTest :
                 val fixture = createFixture()
                 everySuspend {
                     fixture.searchRepository.search(any(), any(), any(), any(), any())
-                } throws Exception("Network error")
+                } returns AppResult.Failure(TransportError.NetworkUnavailable())
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
                 advanceUntilIdle()
@@ -324,6 +340,64 @@ class SearchViewModelTest :
                 val state = viewModel.state.value.shouldBeInstanceOf<SearchUiState.Error>()
                 state.query shouldBe "test"
                 state.message shouldBe "Search unavailable. Please try again."
+            }
+        }
+
+        test("an index that can't be read is a failed search, not one that found nothing") {
+            runTest {
+                val viewModel = SearchViewModel(searchRepository = searchRepositoryOver(unreadableIndex()))
+                keepStateHot(viewModel)
+
+                viewModel.onQueryChanged("dune")
+
+                viewModel.state.first { it is SearchUiState.Results || it is SearchUiState.Error } shouldBe
+                    SearchUiState.Error("dune", emptySet(), "Search unavailable. Please try again.")
+            }
+        }
+
+        test("a failure takes the place of the older results") {
+            runTest {
+                val index = unreadableIndex()
+                everySuspend { index.searchTags(any(), any()) } returns []
+                val viewModel = SearchViewModel(searchRepository = searchRepositoryOver(index))
+                keepStateHot(viewModel)
+                viewModel.toggleTypeFilter(SearchHitType.TAG)
+                viewModel.onQueryChanged("dune")
+                viewModel.state.first { it is SearchUiState.Results }
+
+                viewModel.setTypeFilter(SearchHitType.BOOK)
+
+                viewModel.state
+                    .filter { it.selectedTypes == setOf(SearchHitType.BOOK) }
+                    .first { it !is SearchUiState.Searching && it !is SearchUiState.Results }
+                    .shouldBeInstanceOf<SearchUiState.Error>()
+            }
+        }
+
+        test("a slow failure from an earlier query leaves the newer one's results alone") {
+            runTest {
+                val fixture = createFixture()
+                val slowSearch = CompletableDeferred<Unit>()
+                everySuspend { fixture.searchRepository.search("dune", any(), any(), any(), any()) } calls
+                    {
+                        withContext(NonCancellable) { slowSearch.await() }
+                        AppResult.Failure(TransportError.NetworkUnavailable())
+                    }
+                everySuspend { fixture.searchRepository.search("dune messiah", any(), any(), any(), any()) } returns
+                    createSearchResult(query = "dune messiah", hits = [createBookHit("b1")])
+                val viewModel = fixture.build()
+                viewModel.state.test {
+                    viewModel.onQueryChanged("dune")
+                    advanceUntilIdle()
+                    viewModel.onQueryChanged("dune messiah")
+                    advanceUntilIdle()
+                    slowSearch.complete(Unit)
+                    advanceUntilIdle()
+
+                    val seen = cancelAndConsumeRemainingEvents().filterIsInstance<Event.Item<SearchUiState>>()
+                    seen.map { it.value }.filterIsInstance<SearchUiState.Error>().shouldBeEmpty()
+                    seen.last().value.shouldBeInstanceOf<SearchUiState.Results>()
+                }
             }
         }
 

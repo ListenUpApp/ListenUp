@@ -2,8 +2,7 @@ package com.calypsan.listenup.client.presentation.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.calypsan.listenup.core.error.ErrorBus
-import com.calypsan.listenup.client.core.error.ErrorMapper
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
@@ -135,7 +134,6 @@ sealed interface SearchNavAction {
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val searchRepository: SearchRepository,
-    private val errorBus: ErrorBus,
 ) : ViewModel() {
     private val queryFlow = MutableStateFlow("")
     private val typesFlow = MutableStateFlow<Set<SearchHitType>>(emptySet())
@@ -189,24 +187,23 @@ class SearchViewModel(
         types: Set<SearchHitType>,
     ) {
         emit(Phase.Searching)
-        try {
-            val typesList = types.takeIf { it.isNotEmpty() }?.toList()
-            val result =
-                searchRepository.search(
-                    query = query,
-                    types = typesList,
-                    limit = DEFAULT_RESULT_LIMIT,
-                )
-            logger.info { "Search completed: ${result.total} results for '$query'" }
-            emit(Phase.Results(result))
-        } catch (cancel: kotlin.coroutines.cancellation.CancellationException) {
-            throw cancel
-        } catch (
-            @Suppress("TooGenericExceptionCaught") e: Exception,
-        ) {
-            logger.error { "Search failed for '$query'" }
-            errorBus.emit(ErrorMapper.map(e))
-            emit(Phase.Error("Search unavailable. Please try again."))
+        val result =
+            searchRepository.search(
+                query = query,
+                types = types.takeIf { it.isNotEmpty() }?.toList(),
+                limit = DEFAULT_RESULT_LIMIT,
+            )
+        when (result) {
+            is AppResult.Success -> {
+                logger.info { "Search completed: ${result.data.total} results for '$query'" }
+                emit(Phase.Results(result.data))
+            }
+
+            // Not on the error bus: the page says it in place of the results, with a way to try again.
+            is AppResult.Failure -> {
+                logger.error { "Search failed for '$query' — ${result.error}" }
+                emit(Phase.Error("Search unavailable. Please try again."))
+            }
         }
     }
 
