@@ -46,6 +46,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import com.calypsan.listenup.client.presentation.bookdetail.ReadersSummary
 import com.calypsan.listenup.client.presentation.bookdetail.bookDetailMoreMenu
 import kotlinx.coroutines.launch
+import com.calypsan.listenup.client.features.bookdetail.components.BookOrderLines
 
 /**
  * One item of the phone column, keyed. The column is built by walking [phoneDetailItems], so where Readers sits is read
@@ -285,6 +286,14 @@ private fun PhoneDetailEntry(
                 onSeriesClick = actions.onSeriesClick,
                 onShowCast = onShowCast,
                 modifier = Modifier.padding(top = 8.dp),
+                orders = {
+                    BookOrderLines(
+                        lines = state.orderLines,
+                        others = state.otherOrders,
+                        onSeriesClick = actions.onSeriesClick,
+                        centered = true,
+                    )
+                },
             )
         }
 

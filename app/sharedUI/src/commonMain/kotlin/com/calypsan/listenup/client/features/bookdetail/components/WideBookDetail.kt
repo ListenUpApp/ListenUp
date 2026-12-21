@@ -198,6 +198,14 @@ private fun WideHero(
         onContributorClick = actions.onContributorClick,
         onSeriesClick = actions.onSeriesClick,
         onShowCast = onShowCast,
+        orders = {
+            BookOrderLines(
+                lines = state.orderLines,
+                others = state.otherOrders,
+                onSeriesClick = actions.onSeriesClick,
+                centered = false,
+            )
+        },
         resumeUnit = {
             if (showListen) {
                 ResumeUnit(

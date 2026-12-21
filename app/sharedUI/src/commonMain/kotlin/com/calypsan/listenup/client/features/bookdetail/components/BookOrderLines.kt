@@ -1,0 +1,154 @@
+package com.calypsan.listenup.client.features.bookdetail.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.domain.model.BookOrderLine
+import com.calypsan.listenup.client.domain.model.BookOrderRow
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.book_order_also_in
+import listenup.composeapp.generated.resources.book_order_also_in_one
+import listenup.composeapp.generated.resources.book_order_in
+import listenup.composeapp.generated.resources.book_order_in_one
+import listenup.composeapp.generated.resources.book_order_place
+import org.jetbrains.compose.resources.stringResource
+
+private val LineMinHeight = 48.dp
+private val LineIcon = 20.dp
+
+/**
+ * The reading orders that hold the book, under its series path: one line for each order the reader follows, "Book 4
+ * of 12 in Ultimate Read Order", which opens the series page in that order, then one quiet line that counts the
+ * [others]. Draws nothing when no order holds the book.
+ */
+@Composable
+internal fun BookOrderLines(
+    lines: List<BookOrderLine>,
+    others: List<BookOrderRow>,
+    onSeriesClick: (seriesId: String) -> Unit,
+    centered: Boolean,
+) {
+    if (lines.isEmpty() && others.isEmpty()) return
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        lines.forEach { line -> FollowedOrderLine(line, onClick = { onSeriesClick(line.seriesId) }) }
+        if (others.isNotEmpty()) OtherOrdersLine(count = others.size, isBelowFollowed = lines.isNotEmpty())
+    }
+}
+
+/** A tonal button. Its corners are fixed, not fully round, so a name that wraps never runs into them. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FollowedOrderLine(
+    line: BookOrderLine,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHaptics.current
+    FilledTonalButton(
+        onClick = {
+            haptics.press()
+            onClick()
+        },
+        shapes =
+            ButtonDefaults.shapes(
+                shape = MaterialTheme.shapes.extraLarge,
+                pressedShape = MaterialTheme.shapes.medium,
+            ),
+        colors =
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+        modifier = Modifier.heightIn(min = LineMinHeight),
+    ) {
+        Icon(
+            imageVector = ListenUpIcons.FormatListNumbered,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(LineIcon),
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        Text(
+            text = placeInOrder(line),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+/** "Book 4 of 12 in Ultimate Read Order", with the number and the order's name standing out. */
+@Composable
+private fun placeInOrder(line: BookOrderLine): AnnotatedString {
+    val plain = stringResource(Res.string.book_order_place, line.number, line.total, line.orderName)
+    val number = line.number.toString()
+    val numberAt = plain.indexOf(number)
+    val nameAt = plain.lastIndexOf(line.orderName)
+    val numberStyle = SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+    return buildAnnotatedString {
+        append(plain)
+        addStyle(numberStyle, numberAt, numberAt + number.length)
+        addStyle(
+            SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic),
+            nameAt,
+            nameAt + line.orderName.length,
+        )
+    }
+}
+
+/** "Also in 2 reading orders" below a followed line, "In 2 reading orders" on its own. */
+@Composable
+private fun OtherOrdersLine(
+    count: Int,
+    isBelowFollowed: Boolean,
+) {
+    val label =
+        when {
+            isBelowFollowed && count == 1 -> stringResource(Res.string.book_order_also_in_one)
+            isBelowFollowed -> stringResource(Res.string.book_order_also_in, count)
+            count == 1 -> stringResource(Res.string.book_order_in_one)
+            else -> stringResource(Res.string.book_order_in, count)
+        }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier.heightIn(min = LineMinHeight).padding(horizontal = Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = ListenUpIcons.FormatListNumbered,
+            contentDescription = null,
+            tint = muted,
+            modifier = Modifier.size(LineIcon),
+        )
+        Text(text = label, style = MaterialTheme.typography.labelLarge, color = muted)
+    }
+}

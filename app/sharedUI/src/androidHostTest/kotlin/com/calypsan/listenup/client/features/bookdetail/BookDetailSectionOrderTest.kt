@@ -75,6 +75,8 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.calypsan.listenup.client.domain.model.BookOrderLine
+import com.calypsan.listenup.client.domain.model.BookOrderRow
 
 private val inProgressOrder =
     [
@@ -261,10 +263,47 @@ class BookDetailSectionOrderTest {
     }
 
     @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun `on a phone each followed order is a line that opens its series, over one quiet line for the rest`() {
+        assertOrderLinesOpenTheirSeries()
+    }
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun `on a tablet each followed order is a line that opens its series, over one quiet line for the rest`() {
+        assertOrderLinesOpenTheirSeries()
+    }
+
+    private fun assertOrderLinesOpenTheirSeries() {
+        val opened = mutableListOf<String>()
+        val state =
+            ready(ReadingStage.InProgress, inProgressOrder).copy(
+                seriesPaths = [BookSeriesPath("era1", "Mistborn Era 1", "3", [])],
+                orderLines =
+                    [
+                        BookOrderLine("o1", "Ultimate Read Order", number = 4, total = 12, seriesId = "cosmere"),
+                        BookOrderLine("o2", "Mistborn with novellas", number = 3, total = 10, seriesId = "mistborn"),
+                    ],
+                otherOrders = [otherOrder("o3"), otherOrder("o4")],
+            )
+        setScreen(state, actions = noActions().copy(onSeriesClick = { opened += it }))
+        val path = composeRule.onNodeWithText("Mistborn Era 1 #3").getUnclippedBoundsInRoot()
+        val line = composeRule.onNodeWithText("Book 4 of 12 in Ultimate Read Order").getUnclippedBoundsInRoot()
+        val quiet = composeRule.onNodeWithText("Also in 2 reading orders").getUnclippedBoundsInRoot()
+        (path.bottom <= line.top && line.bottom <= quiet.top) shouldBe true
+        composeRule.onNodeWithText("Book 4 of 12 in Ultimate Read Order").performClick()
+        composeRule.onNodeWithText("Book 3 of 10 in Mistborn with novellas").performClick()
+        opened shouldBe ["cosmere", "mistborn"]
+    }
+
+    @Test
     fun `nobody else reading draws no social line`() {
         setScreen(ready(ReadingStage.InProgress, inProgressOrder))
         composeRule.onNodeWithContentDescription("is listening", substring = true).assertDoesNotExist()
     }
+
+    private fun otherOrder(id: String) =
+        BookOrderRow(id, "Order $id", makerName = "Jess", number = 1, total = 8, seriesId = "cosmere", seriesName = "Cosmere")
 
     private fun other(
         name: String,
