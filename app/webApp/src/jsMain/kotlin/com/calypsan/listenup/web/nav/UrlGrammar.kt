@@ -99,6 +99,11 @@ internal object Routes {
 
     fun seriesEdit(id: String): Route = Route([SERIES_KEY, id, EDIT_KEY])
 
+    fun seriesOrder(
+        id: String,
+        orderId: String,
+    ): Route = Route([SERIES_KEY, id, ORDER_KEY, orderId])
+
     fun shelf(id: String): Route = Route([SHELF_KEY, id])
 
     fun shelfEdit(id: String): Route = Route([SHELF_KEY, id, EDIT_KEY])
@@ -207,7 +212,7 @@ private val ROUTE_SHAPES: Map<String, (List<String>) -> Boolean> =
             { it.isIdWith(EDIT_KEY, CHAPTERS_KEY, CHAPTER_MAP_KEY, FILES_KEY, MATCH_KEY, READERS_KEY, HARDCOVER_KEY) },
         BOOKS_KEY to { it.size == 2 && it[1] == EDIT_KEY },
         CONTRIBUTOR_KEY to { it.isIdWith(EDIT_KEY, BOOKS_KEY, MATCH_KEY) },
-        SERIES_KEY to { it.isIdWith(EDIT_KEY) },
+        SERIES_KEY to { it.isIdWith(EDIT_KEY) || it.isSeriesOrder() },
         PROFILE_KEY to { it.isIdWith(EDIT_KEY) },
         TAG_KEY to { it.size == 2 },
         MOOD_KEY to { it.size == 2 },
@@ -237,6 +242,12 @@ internal fun Route.bulkEditIds(): List<String> {
 
 /** `/books/edit?held=…` — a bulk-edit route whose selection lives in this tab's storage, not in the URL. */
 internal fun Route.isHeldBulkEdit(): Boolean = isBulkEdit() && query.containsKey(HELD_QUERY_KEY)
+
+private fun List<String>.isSeriesOrder(): Boolean = size == 4 && get(2) == ORDER_KEY
+
+/** `/series/{id}/order/{orderId}` — the order being edited, or null on any other route. */
+internal fun Route.editedOrderId(): String? =
+    segments.takeIf { it.firstOrNull() == SERIES_KEY && it.isSeriesOrder() }?.get(3)
 
 private fun Route.isBulkEdit(): Boolean = segments.firstOrNull() == BOOKS_KEY && segments.getOrNull(1) == EDIT_KEY
 
@@ -319,6 +330,9 @@ internal const val BOOK_KEY = "book"
 
 /** The trailing segment that turns a book route into its edit form. */
 internal const val EDIT_KEY = "edit"
+
+/** The path segment that edits one of a series' reading orders — `/series/{id}/order/{orderId}`. */
+internal const val ORDER_KEY = "order"
 
 /** `/book/{id}/chapters` — the chapter editor over one book. */
 internal const val CHAPTERS_KEY = "chapters"

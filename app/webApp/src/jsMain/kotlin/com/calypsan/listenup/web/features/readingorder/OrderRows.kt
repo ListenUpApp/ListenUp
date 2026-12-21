@@ -1,0 +1,147 @@
+package com.calypsan.listenup.web.features.readingorder
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
+import com.calypsan.listenup.web.design.Button
+import com.calypsan.listenup.web.design.ButtonKind
+import com.calypsan.listenup.web.design.EmptyLook
+import com.calypsan.listenup.web.design.EmptyState
+import com.calypsan.listenup.web.design.Icon
+import com.calypsan.listenup.web.design.MenuAction
+import com.calypsan.listenup.web.design.PopupMenu
+import com.calypsan.listenup.web.design.ButtonSize
+import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.design.buttonClasses
+import com.calypsan.listenup.web.features.seriesdetail.EMPTY_ORDER
+import com.calypsan.listenup.web.features.seriesdetail.facts
+import com.calypsan.listenup.web.features.seriesdetail.placeLine
+import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.Li
+import org.jetbrains.compose.web.dom.Ol
+import org.jetbrains.compose.web.dom.Span
+import org.jetbrains.compose.web.dom.Text
+import org.jetbrains.compose.web.dom.Button as DomButton
+
+/** The order itself: a numbered list whose rows move by their handle, by their buttons, or by their menu. */
+@Composable
+internal fun OrderRows(
+    state: ReadingOrderEditorUiState.Ready,
+    actions: ReadingOrderEditorActions,
+    undoRequest: Int,
+) {
+    val reorder = rememberRowReorder(state.rows, state.liftedEntryId, actions, undoRequest)
+    Div(attrs = { classes("ro-books") }) {
+        Div(attrs = {
+            classes("ro-books-h")
+            id(BOOKS_HEADING_ID)
+            headingIn(reorder)
+        }) {
+            Text("Books · ${state.rows.size} ")
+            Span(attrs = { classes("ro-hint") }) {
+                Text("— drag a handle, or focus it and use Space and the arrow keys")
+            }
+        }
+        if (state.rows.isEmpty()) EmptyState(title = EMPTY_ORDER, look = EmptyLook.Inline)
+        Ol(attrs = {
+            classes("ro-rows")
+            attr("aria-labelledby", BOOKS_HEADING_ID)
+            rowsIn(reorder)
+        }) {
+            state.rows.forEachIndexed { index, row ->
+                key(row.entryId) {
+                    OrderRow(row, index, lastIndex = state.rows.lastIndex, state.liftedEntryId, reorder, actions)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrderRow(
+    row: OrderedBookRow,
+    index: Int,
+    lastIndex: Int,
+    liftedEntryId: String?,
+    reorder: RowReorder,
+    actions: ReadingOrderEditorActions,
+) {
+    val title = row.book.title
+    val isLifted = row.entryId == liftedEntryId
+    Li(attrs = {
+        classes("ro-row")
+        if (isLifted) classes("is-lifted")
+        attr(ENTRY_ATTR, row.entryId)
+    }) {
+        DomButton(attrs = {
+            classes("ro-grip")
+            attr("type", "button")
+            attr("aria-label", "Move $title")
+            attr("aria-pressed", isLifted.toString())
+            handleOf(row.entryId, reorder)
+        }) { Icon(WebIcon.DragHandle, size = HANDLE_SIZE, strokeWidth = HANDLE_DOT) }
+        Span(attrs = { classes("ro-num") }) { Text(row.number.toString()) }
+        Div(attrs = { classes("ro-text") }) {
+            Div(attrs = { classes("ro-t") }) { Text(title) }
+            Div(attrs = { classes("ro-s") }) {
+                Text(facts(placeLine(row.place), LIFTED_HINT.takeIf { isLifted && reorder.isByKeyboard }))
+            }
+        }
+        // Hidden where the row is too narrow for them: the menu beside them says everything they do.
+        Div(attrs = { classes("ro-acts") }) {
+            RowButton("Move $title up", WebIcon.ChevronUp, enabled = index > 0) {
+                actions.onMoveTo(row.entryId, index - 1)
+            }
+            RowButton("Move $title down", WebIcon.ChevronDown, enabled = index < lastIndex) {
+                actions.onMoveTo(row.entryId, index + 1)
+            }
+            RowButton("Remove $title", WebIcon.X) { actions.onRemove(row.entryId) }
+        }
+        PopupMenu(
+            items = rowMenu(row.entryId, isFirst = index == 0, isLast = index == lastIndex, actions),
+            label = "Options for $title",
+            icon = WebIcon.More,
+            triggerClasses = buttonClasses(ButtonKind.Icon, ButtonSize.Md),
+        )
+    }
+}
+
+@Composable
+private fun RowButton(
+    label: String,
+    icon: WebIcon,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Button(kind = ButtonKind.Icon, onClick = onClick, enabled = enabled, label = label) {
+        Icon(icon, size = ROW_ICON_SIZE)
+    }
+}
+
+private fun rowMenu(
+    entryId: String,
+    isFirst: Boolean,
+    isLast: Boolean,
+    actions: ReadingOrderEditorActions,
+): List<MenuAction> =
+    [
+        MenuAction("Move up", WebIcon.ChevronUp, { actions.onMoveUp(entryId) }, enabled = !isFirst),
+        MenuAction("Move down", WebIcon.ChevronDown, { actions.onMoveDown(entryId) }, enabled = !isLast),
+        MenuAction("Move to top", WebIcon.ArrowUp, { actions.onMoveToTop(entryId) }, enabled = !isFirst),
+        MenuAction("Move to bottom", WebIcon.ArrowDown, { actions.onMoveToBottom(entryId) }, enabled = !isLast),
+        MenuAction("Remove from order", WebIcon.X, { actions.onRemove(entryId) }),
+    ]
+
+/** The attribute a row carries its entry's id in: how [RowReorder] finds a row again after it has moved. */
+internal const val ENTRY_ATTR = "data-entry"
+
+private const val BOOKS_HEADING_ID = "ro-books-heading"
+
+private const val LIFTED_HINT = "lifted, use ↑ ↓ then Space"
+
+private const val HANDLE_SIZE = 20
+
+private const val HANDLE_DOT = 3.2
+
+private const val ROW_ICON_SIZE = 18

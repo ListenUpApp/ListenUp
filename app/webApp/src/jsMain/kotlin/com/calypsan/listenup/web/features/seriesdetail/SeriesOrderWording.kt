@@ -167,4 +167,4 @@ private const val SERIES_ORDER = "Series order"
 
 private const val PUBLICATION_ORDER = "Publication order"
 
-private const val EMPTY_ORDER = "No books in this order yet"
+internal const val EMPTY_ORDER = "No books in this order yet"
