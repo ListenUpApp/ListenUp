@@ -14,6 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.calypsan.listenup.client.domain.model.NextInOrder
 
 /** Spec §2.3 NothingInProgress and NewListener, and H17 (Browse the Library in both) on Android. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,6 +50,14 @@ class HomeQuietSlotsTest {
             MaterialTheme { HomeNothingInProgress(nothingSlot(nextBook(sequenceLabel = null)), HomeActions.None) }
         }
         composeRule.onNodeWithText("Stormlight Archive · 48h 15m").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a candidate from a reading order is named for the order`() {
+        val next = nextBook(order = NextInOrder("Ultimate Read Order", 6))
+        composeRule.setContent { MaterialTheme { HomeNothingInProgress(nothingSlot(next), HomeActions.None) } }
+        composeRule.onNodeWithText("Next in Ultimate Read Order").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Next in a series you're reading").assertCountEquals(0)
     }
 
     @Test

@@ -29,6 +29,8 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.presentation.home.TimeOfDay
 import com.calypsan.listenup.core.ShelfId
+import com.calypsan.listenup.client.domain.model.NextInOrder
+import com.calypsan.listenup.client.domain.model.UpNextCard
 
 // Covers carry a local path so the host tests never reach Koin for a server URL (BookCoverImage's slow path).
 
@@ -41,6 +43,7 @@ internal fun homeReady(
     isLibraryArriving: Boolean = false,
     continueListeningError: AppError? = null,
     scanProgress: ScanProgressState? = null,
+    upNext: List<UpNextCard> = [],
 ) = HomeUiState.Ready(
     myShelves = shelves,
     isSyncing = false,
@@ -51,7 +54,7 @@ internal fun homeReady(
     firstName = "Simon",
     slot = slot,
     continueListening = continueListening,
-    upNext = [],
+    upNext = upNext,
     connectivity = connectivity,
     continueListeningError = continueListeningError,
 )
@@ -77,6 +80,28 @@ internal fun readyItem(
     id: String,
     title: String = "Book $id",
 ) = ContinueListeningItem.Ready(bookId = id, book = book(id, title))
+
+/** "Up next · 8 of 12": the next book in a reading order the reader follows, named after [orderId] unless told. */
+internal fun upNextCard(
+    orderId: String = "ultimate",
+    orderName: String = "Ultimate Read Order",
+    title: String = "The Alloy of Law",
+    number: Int = 8,
+    isDownloaded: Boolean = true,
+) = UpNextCard(
+    orderId = orderId,
+    orderName = orderName,
+    number = number,
+    total = 12,
+    seriesId = "cosmere",
+    bookId = "next-in-$orderId",
+    title = title,
+    authorNames = "Brandon Sanderson",
+    narratorNames = "Michael Kramer",
+    coverPath = "/tmp/cover-$orderId.webp",
+    coverHash = null,
+    isDownloaded = isDownloaded,
+)
 
 /** A week with a live 5-day streak, a 12-day best and three genres. */
 internal fun weekWithStreak() =
@@ -141,6 +166,7 @@ internal fun nextBook(
     id: String = "wor",
     title: String = "Words of Radiance",
     sequenceLabel: String? = "2",
+    order: NextInOrder? = null,
 ) = NextInSeries(
     bookId = id,
     title = title,
@@ -150,6 +176,7 @@ internal fun nextBook(
     seriesName = "Stormlight Archive",
     sequenceLabel = sequenceLabel,
     durationMs = 173_700_000L,
+    order = order,
 )
 
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */

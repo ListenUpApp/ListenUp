@@ -87,7 +87,10 @@ internal fun HomeNothingInProgress(
     }
 }
 
-/** Cover, "Next in a series you're reading", title, narrators and "Stormlight Archive, Book 2 · 48h 15m": one link. */
+/**
+ * Cover, "Next in a series you're reading" (or in a reading order), title, narrators and "Stormlight Archive, Book 2 ·
+ * 48h 15m": one link.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CandidateIdentity(
@@ -113,7 +116,7 @@ private fun CandidateIdentity(
         }
         Column {
             Text(
-                text = stringResource(Res.string.home_next_in_a_series),
+                text = nextBookLabel(next, seriesLabel = Res.string.home_next_in_a_series),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

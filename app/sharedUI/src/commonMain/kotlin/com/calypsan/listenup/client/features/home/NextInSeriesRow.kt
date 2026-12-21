@@ -25,10 +25,22 @@ import com.calypsan.listenup.client.domain.model.NextInSeries
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.home_next_in_series
 import org.jetbrains.compose.resources.stringResource
+import listenup.composeapp.generated.resources.home_next_in_order
+import org.jetbrains.compose.resources.StringResource
 
 private val NextCover = 44.dp
 
-/** "Next in the series" (the finish card's): an opaque list row on `surfaceContainerLowest`, no chevron, that opens that book. */
+/** Why this book is next: "Next in Ultimate Read Order" from a reading order, else [seriesLabel]. */
+@Composable
+internal fun nextBookLabel(
+    next: NextInSeries,
+    seriesLabel: StringResource,
+): String = next.order?.let { stringResource(Res.string.home_next_in_order, it.name) } ?: stringResource(seriesLabel)
+
+/**
+ * The finish card's next book, under its [nextBookLabel]: an opaque list row on `surfaceContainerLowest`, no chevron,
+ * that opens that book.
+ */
 @Composable
 internal fun NextInSeriesRow(
     next: NextInSeries,
@@ -59,7 +71,7 @@ internal fun NextInSeriesRow(
             }
             Column {
                 Text(
-                    text = stringResource(Res.string.home_next_in_series),
+                    text = nextBookLabel(next, seriesLabel = Res.string.home_next_in_series),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
