@@ -2,7 +2,6 @@ package com.calypsan.listenup.web.features.bookdetail
 
 import com.calypsan.listenup.client.presentation.bookdetail.byteSizeLabel
 import androidx.compose.runtime.Composable
-import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.domain.model.BookDocument
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
@@ -18,10 +17,10 @@ import com.calypsan.listenup.web.design.ConfirmDialog
  * **Delete book** wears the danger colour and waits for "I understand the folder is deleted too" to be ticked, every
  * time the dialog opens: one click is not enough for a delete that reaches every device.
  *
- * ⛔ It stays open when the server refuses. [BookDetailUiState.Ready.deleteError] renders inside it, and a
- * [BookError.FolderNotExclusive] names the book that blocked the delete — "another book shares this folder" without
- * saying which leaves the admin nothing to act on. Success never returns here: `BookDeleted` takes the reader off the
- * page.
+ * ⛔ It stays open while the delete runs, and when the server refuses with [BookError.FolderNotExclusive]: only this
+ * dialog says that one, naming the book that blocked the delete — "another book shares this folder" without saying
+ * which leaves the admin nothing to act on. For any other refusal the page closes it, and the app's own error message
+ * says why. Success never returns here: `BookDeleted` takes the reader off the page.
  */
 @Composable
 internal fun DeleteBookDialog(
@@ -43,18 +42,12 @@ internal fun DeleteBookDialog(
         confirmLabel = "Delete book",
         onConfirm = onConfirm,
         onDismiss = onDismiss,
-        error = ready.deleteError?.let(::refusal),
-        confirmEnabled = !ready.isDeletingBook,
+        error = (ready.deleteError as? BookError.FolderNotExclusive)?.let(::blockedBy),
+        busy = ready.isDeletingBook,
         acknowledgement = "I understand the folder is deleted too",
         destructive = true,
     )
 }
 
-/** What the reader is told when the server said no. */
-private fun refusal(error: AppError): String =
-    if (error is BookError.FolderNotExclusive) {
-        "“${error.otherBookTitle}” is in the same folder, so deleting this book would take it too. " +
-            "Nothing was deleted."
-    } else {
-        error.message
-    }
+private fun blockedBy(refusal: BookError.FolderNotExclusive): String =
+    "“${refusal.otherBookTitle}” is in the same folder, so deleting this book would take it too. Nothing was deleted."

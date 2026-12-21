@@ -41,7 +41,7 @@ fun ReadingOrderEditorPage(
     state: ReadingOrderEditorUiState,
     addBooks: AddBooksUiState,
     actions: ReadingOrderEditorActions,
-    /** Saves the name on a way out other than Enter. The route knows whether there is still an order to name. */
+    /** Saves the name as the page or the tab goes. The route knows whether there is still an order to name. */
     onLeaveName: (String) -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSeries: (String) -> Unit,

@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.design
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,9 @@ import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** What a toast is reporting. Drives the dot's colour and the element's ARIA role, nothing else. */
 enum class ToastTone {
@@ -38,7 +42,16 @@ class ToastMessage(
     val text: String,
     val tone: ToastTone,
     val action: ToastAction? = null,
-)
+) {
+    /** When this was first on screen. Null until it is. */
+    internal var shownFrom: TimeMark? = null
+
+    /** When a notice's time began, kept here so that moving it into a dialog or out again does not start it over. */
+    internal var retiringFrom: TimeMark? = null
+
+    /** Whether it has been on screen long enough for a screen reader to have picked it up. */
+    internal val hasBeenSaid: Boolean get() = shownFrom?.let { it.elapsedNow() >= SAID_AFTER } == true
+}
 
 /**
  * The one thing a toast can offer to do — Undo after a one-tap pick, Try again after a sync that did
@@ -141,10 +154,13 @@ val LocalToastQueue = compositionLocalOf<ToastQueue?> { null }
 /**
  * Renders [queue] over the page, and retires each notice on a timer.
  *
- * The stack is ONE polite live region, mounted before any toast arrives and never taken down. A
+ * New toasts go in ONE polite live region, mounted before any toast arrives and never taken down. A
  * region inserted together with its words is announced unreliably — for `status`, often not at all —
  * so a notice is said because it is added to a region the screen reader is already watching. A
  * failure also carries `role="alert"`, the one insertion screen readers reliably interrupt for.
+ *
+ * A dialog opening or closing moves the toasts to another host, which puts them on the page again. Those
+ * already said go outside the live region and carry no role there, so they are not said a second time.
  *
  * Nothing that carries a [ToastAction] times out, and neither does a [ToastTone.Failure]. Undo after a
  * one-press pick is the only way back from it, and an offer that vanished after seven seconds was gone
@@ -164,24 +180,32 @@ fun ToastHost(
     /** The modal dialog this host is inside, or null for the page's own. Only the innermost open one shows toasts. */
     holder: Any? = null,
 ) {
-    var held by remember { mutableStateOf(emptySet<Long>()) }
+    val isShowing = queue.dialogs.lastOrNull() === holder
+    var held by remember(isShowing) { mutableStateOf(emptySet<Long>()) }
+    // Settled once, as this host takes over: a toast must not change place, and so be put on the page again, later.
+    val said = remember(isShowing) { queue.messages.filter { it.hasBeenSaid }.map { it.id } }
+    val [moved, new] = (if (isShowing) queue.messages else []).partition { it.id in said }
 
-    Div(attrs = {
-        classes("toastwrap")
-        attr("aria-live", "polite")
-    }) {
-        val shown = if (queue.dialogs.lastOrNull() === holder) queue.messages else []
-        shown.forEach { message ->
+    val items: @Composable (List<ToastMessage>, Boolean) -> Unit = { messages, isNew ->
+        messages.forEach { message ->
             key(message.id) {
                 ToastItem(
                     message = message,
                     queue = queue,
                     noticeLifetimeMs = noticeLifetimeMs,
+                    isNew = isNew,
                     isHeld = message.id in held,
                     onHold = { isHeld -> held = if (isHeld) held + message.id else held - message.id },
                 )
             }
         }
+    }
+    Div(attrs = { classes("toastwrap") }) {
+        if (moved.isNotEmpty()) Div(attrs = { classes("toasts") }) { items(moved, false) }
+        Div(attrs = {
+            classes("toasts", "toasts-new")
+            attr("aria-live", "polite")
+        }) { items(new, true) }
     }
 }
 
@@ -191,13 +215,20 @@ private fun ToastItem(
     message: ToastMessage,
     queue: ToastQueue,
     noticeLifetimeMs: Long,
+    /** False for one that was said before it moved here. */
+    isNew: Boolean,
     isHeld: Boolean,
     onHold: (Boolean) -> Unit,
 ) {
+    SideEffect { if (message.shownFrom == null) message.shownFrom = TimeSource.Monotonic.markNow() }
     if (message.tone == ToastTone.Notice && message.action == null) {
         LaunchedEffect(message.id, isHeld) {
-            if (isHeld) return@LaunchedEffect
-            delay(noticeLifetimeMs)
+            if (isHeld) {
+                message.retiringFrom = null
+                return@LaunchedEffect
+            }
+            val from = message.retiringFrom ?: TimeSource.Monotonic.markNow().also { message.retiringFrom = it }
+            delay(noticeLifetimeMs.milliseconds - from.elapsedNow())
             queue.dismiss(message.id)
         }
     }
@@ -210,7 +241,7 @@ private fun ToastItem(
         onFocusOut { onHold(false) }
         // A failure is the only report the reader gets, so it interrupts; a notice waits
         // for a pause, said by the polite region it is added to.
-        if (message.tone == ToastTone.Failure) attr("role", "alert")
+        if (isNew && message.tone == ToastTone.Failure) attr("role", "alert")
     }) {
         Div(attrs = {
             classes("t-dot")
@@ -267,6 +298,9 @@ internal fun AppError.toastText(): String {
  * every toast is also dismissible by hand — the timer is a convenience, not the only way out.
  */
 private const val TOAST_LIFETIME_MS = 7_000L
+
+/** How long a toast has to stand before moving it counts as moving one that was said. Said twice beats never said. */
+private val SAID_AFTER = 500.milliseconds
 
 /** How many toasts may stack before the oldest is retired. */
 private const val MAX_VISIBLE = 3

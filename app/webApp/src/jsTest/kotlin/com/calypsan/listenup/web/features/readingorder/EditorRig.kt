@@ -68,6 +68,18 @@ internal class OpenEditor(
         settle()
     }
 
+    /** Presses [element] as a pointer does: down, then the field it was in loses focus, then up and the click. */
+    suspend fun pointAndClick(element: HTMLElement) {
+        val _ = element.dispatchEvent(Event("pointerdown", EventInit(bubbles = true)))
+        element.focus()
+        settle()
+        element.click()
+        settle()
+    }
+
+    /** The refused name as the reader has been told it: under the field, and in the app's error message. */
+    fun timesRefused(): Int = findAll(".ro-name .f-err").size + editor.reported.size
+
     suspend fun type(text: String) {
         nameField().focus()
         nameField().value = text

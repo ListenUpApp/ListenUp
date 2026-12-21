@@ -87,9 +87,8 @@ private fun ReadyContent(
     var creating by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Collection?>(null) }
 
-    state.error?.let { message ->
-        CollectionNotice(message, onClearError)
-    }
+    // The app's own error message has already said it.
+    LaunchedEffect(state.error) { if (state.error != null) onClearError() }
 
     Div(attrs = { classes("coll-bar") }) {
         Span(attrs = { classes("coll-count") }) { Text(collectionSummary(state.collections.size)) }

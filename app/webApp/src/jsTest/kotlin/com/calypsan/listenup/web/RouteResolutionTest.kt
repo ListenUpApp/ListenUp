@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web
 
+import com.calypsan.listenup.client.presentation.shelf.CreateEditShelfUiState
 import com.calypsan.listenup.client.presentation.bulkedit.BulkEditUiState
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverMatchUiState
 import com.calypsan.listenup.client.presentation.home.HomeUiState
@@ -286,6 +287,24 @@ class RouteResolutionTest :
             try {
                 asked shouldBe ["s-bedtime"]
                 heading(host) shouldBe "Edit shelf"
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
+        test("the way back from editing a shelf that is gone is Home, not the shelf's own page") {
+            val [host, router, composition] =
+                mountAt(
+                    "/shelf/s-gone/edit",
+                    openShelfEdit = fixedShelfEdit(CreateEditShelfUiState.Error("Shelf not found")),
+                )
+
+            try {
+                awaitFrame()
+                (host.querySelector(".shelf-edit .btn") as HTMLElement).click()
+                awaitFrame()
+                router.current.toUrl() shouldBe "/"
             } finally {
                 composition.dispose()
                 router.dispose()

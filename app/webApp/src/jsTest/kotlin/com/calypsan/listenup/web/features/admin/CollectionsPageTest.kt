@@ -8,6 +8,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.browser.document
@@ -228,14 +229,14 @@ class CollectionsPageTest :
             labelled(host, "Delete Bedtime").shouldNotBeNull().hasAttribute("disabled") shouldBe true
         }
 
-        test("a failure is reported, announced, and can be dismissed") {
+        test("a failure is left to the app's own error message, and cleared here") {
             var cleared = 0
             val host = page(readyCollections(error = "No library available"), onClearError = { cleared++ })
 
-            host.querySelector(".coll-err-t").shouldNotBeNull().getAttribute("role") shouldBe "alert"
-            (host.querySelector(".coll-err-x") as HTMLElement).click()
             awaitFrame()
 
+            host.querySelector(".coll-new").shouldNotBeNull()
+            host.textContent.orEmpty() shouldNotContain "No library available"
             cleared shouldBe 1
         }
 

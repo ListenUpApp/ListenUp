@@ -4,6 +4,7 @@ import com.calypsan.listenup.web.nav.rememberUnsavedWorkGuard
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.presentation.shelf.CreateEditShelfUiState
 import com.calypsan.listenup.web.design.CheckboxField
 import com.calypsan.listenup.web.design.ConfirmDialog
+import com.calypsan.listenup.web.design.EmptyState
 import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.design.TextAreaField
@@ -18,7 +20,6 @@ import org.jetbrains.compose.web.attributes.onSubmit
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Form
-import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Text
 import com.calypsan.listenup.web.design.SkeletonRegion
 
@@ -64,6 +65,10 @@ fun ShelfEditPage(
     var confirmingDelete by remember { mutableStateOf(false) }
 
     val saving = state is CreateEditShelfUiState.Saving
+    // The app's own error message says why. A refused save is then done with and the form stays as typed; a shelf that
+    // never loaded leaves nothing to edit, so the page offers the way back instead of an empty form.
+    val cannotOpen = isEditing && opened == null && state is CreateEditShelfUiState.Error
+    LaunchedEffect(state) { if (state is CreateEditShelfUiState.Error && !cannotOpen) onDismissError() }
     val guard =
         rememberUnsavedWorkGuard(
             dirty =
@@ -81,6 +86,13 @@ fun ShelfEditPage(
 
         if (state is CreateEditShelfUiState.LoadingExisting) {
             SkeletonRegion { Div(attrs = { classes("skel", "shelf-skel") }) }
+            return@Div
+        }
+
+        if (cannotOpen) {
+            EmptyState(title = "This shelf could not be opened") {
+                Button(kind = ButtonKind.Primary, onClick = onCancel) { Text("Back") }
+            }
             return@Div
         }
 
@@ -113,14 +125,6 @@ fun ShelfEditPage(
                 checked = isPrivate,
                 onChange = { isPrivate = it },
             )
-
-            (state as? CreateEditShelfUiState.Error)?.let { error ->
-                P(attrs = {
-                    classes("shelf-form-error")
-                    attr("role", "alert")
-                }) { Text(error.message) }
-                Button(kind = ButtonKind.Secondary, onClick = { onDismissError() }) { Text("Dismiss") }
-            }
 
             Div(attrs = { classes("shelf-form-actions") }) {
                 Button(

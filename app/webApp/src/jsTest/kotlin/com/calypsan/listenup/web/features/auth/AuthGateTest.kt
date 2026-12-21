@@ -57,6 +57,7 @@ import com.calypsan.listenup.web.features.chaptereditor.fixedChapterEditor
 import com.calypsan.listenup.web.features.match.fixedMatchDetails
 import com.calypsan.listenup.web.features.bookdetail.readyBook
 import com.calypsan.listenup.web.nav.Router
+import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.client.presentation.setup.LibrarySetupUiState
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
@@ -855,6 +856,19 @@ class AuthGateTest :
             (host.querySelector(".toast") as HTMLElement)
                 .textContent
                 .orEmpty() shouldContain "No internet connection."
+        }
+
+        test("a delete refused because of a shared folder is left to its own dialog; the next error still shows") {
+            val errors = MutableSharedFlow<AppError>(extraBufferCapacity = 4)
+            val host = mountGate(FakeAuthGraph(AuthState.NeedsLogin()), errors = errors)
+            awaitFrame()
+
+            errors.tryEmit(BookError.FolderNotExclusive(otherBookId = "b-2", otherBookTitle = "Joyland"))
+            errors.tryEmit(InternalError(correlationId = "1a2b3c4d-5e6f"))
+            awaitFrame()
+
+            host.querySelectorAll(".toast").asList().map { it.textContent } shouldBe
+                ["Something went wrong on the server. Reference 1a2b3c4d."]
         }
 
         test("errors reach the reader on the signed-out screens too") {

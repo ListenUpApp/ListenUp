@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.readingorder
 
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksGroupUi
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
@@ -118,6 +119,12 @@ internal class FakeOrderEditor(
         private set
     private var beforeLift: List<OrderedBookRow> = []
 
+    /** Why every name is refused, if it is: under the field, or in [reported] when it is saved on the way out. */
+    var refusal: AppError? = null
+
+    /** What went to the app's own error message. */
+    val reported = mutableListOf<AppError>()
+
     /** What the delete dialog first knows of the order's followers. */
     var followersOnOpen: OrderFollowersUi = OrderFollowersUi.Unknown
     private val removed = mutableMapOf<RemovedBookToken, Pair<Int, OrderedBookRow>>()
@@ -132,9 +139,18 @@ internal class FakeOrderEditor(
 
     val actions =
         ReadingOrderEditorActions(
-            onCommitName = { calls += "name:$it" },
-            onCommitNameOnLeaving = { calls += "leave:$it" },
-            onFinish = { calls += "finish:$it" },
+            onCommitName = { name ->
+                calls += "name:$name"
+                refusal?.let { update { copy(nameError = it) } }
+            },
+            onCommitNameOnLeaving = { name ->
+                calls += "leave:$name"
+                refusal?.let { reported += it }
+            },
+            onFinish = { name ->
+                calls += "finish:$name"
+                refusal?.let { update { copy(nameError = it) } }
+            },
             onClearNameError = {
                 calls += "clearNameError"
                 update { copy(nameError = null) }

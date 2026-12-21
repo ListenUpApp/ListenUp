@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.bookdetail
 
+import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.web.design.AppLink
 import com.calypsan.listenup.client.presentation.bookdetail.byteSizeLabel
@@ -503,6 +504,12 @@ private fun HeroActions(
                 onRestart = onRestart,
             )
             BookPickerDialogs(ready = loaded, pickers = pickers)
+            LaunchedEffect(loaded.deleteError) {
+                // The app's own error message says any refusal but the shared folder, which the dialog stays open for.
+                if (loaded.deleteError == null || loaded.deleteError is BookError.FolderNotExclusive) return@LaunchedEffect
+                showDeleteDialog = false
+                onClearDeleteError()
+            }
             // Gated on isAdmin as well as the flag, as the collection picker is: the
             // dialog must not render for a member even if the flag ever leaked true.
             if (showDeleteDialog && loaded.isAdmin) {
@@ -510,8 +517,6 @@ private fun HeroActions(
                     ready = loaded,
                     documents = documents,
                     onConfirm = onDeleteBook,
-                    // Left open on failure so the refusal is readable; success leaves
-                    // the page on BookDeleted and never returns here.
                     onDismiss = {
                         showDeleteDialog = false
                         onClearDeleteError()

@@ -19,9 +19,14 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import org.w3c.dom.EventInit
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
+
+/** The Library link of the shell: a way out that is not the editor's own. */
+private fun OpenEditor.linkOut(): HTMLElement =
+    findAll(".ro nav.crumb a").first()
 
 /** The reading order's editor: what it says, its name, each row's controls, and deleting. Every change saves as made. */
 class ReadingOrderEditorPageTest :
@@ -137,13 +142,66 @@ class ReadingOrderEditorPageTest :
             }
         }
 
-        test("leaving the field saves the name as a way out") {
+        test("leaving the field saves the name where its error can show") {
             frames.onEditor {
                 type("Cosmere, slowly")
                 nameField().blur()
                 settle()
 
-                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["leave:Cosmere, slowly"]
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["name:Cosmere, slowly"]
+            }
+        }
+
+        test("a name refused on leaving the field is refused under it, once, and not again on the way out") {
+            val editor = FakeOrderEditor().apply { refusal = ReadingOrderError.InvalidName() }
+            frames.onEditor(editor) {
+                type(" ")
+                nameField().blur()
+                settle()
+                find(".ro-name .f-err").textContent shouldBe "Reading order names need 1 to 80 characters."
+                timesRefused() shouldBe 1
+
+                pointAndClick(linkOut())
+                router.current.toUrl() shouldNotBe EDITOR_PATH
+                editor.reported.shouldBeEmpty()
+            }
+        }
+
+        test("a name refused by the path back to the series is refused once, under the field") {
+            val editor = FakeOrderEditor().apply { refusal = ReadingOrderError.InvalidName() }
+            frames.onEditor(editor) {
+                type(" ")
+                pointAndClick(findAll(".ro nav.crumb a")[1])
+
+                router.current.toUrl() shouldBe EDITOR_PATH
+                findAll(".ro-name .f-err").size shouldBe 1
+                timesRefused() shouldBe 1
+            }
+        }
+
+        test("a link pressed straight from the field takes the page away, and a refused name is still reported") {
+            val editor = FakeOrderEditor().apply { refusal = ReadingOrderError.InvalidName() }
+            frames.onEditor(editor) {
+                type(" ")
+                pointAndClick(linkOut())
+
+                router.current.toUrl() shouldNotBe EDITOR_PATH
+                timesRefused() shouldBe 1
+                editor.reported.size shouldBe 1
+            }
+        }
+
+        test("another window taking the focus is not leaving the field: the tab closing there reports it once") {
+            val editor = FakeOrderEditor().apply { refusal = ReadingOrderError.InvalidName() }
+            frames.onEditor(editor) {
+                type(" ")
+                // What the browser sends when its window loses focus: the field still holds the page's own.
+                val _ = nameField().dispatchEvent(Event("focusout", EventInit(bubbles = true)))
+                val _ = kotlinx.browser.window.dispatchEvent(Event("pagehide"))
+                settle()
+
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["leave: "]
+                timesRefused() shouldBe 1
             }
         }
 
@@ -158,7 +216,7 @@ class ReadingOrderEditorPageTest :
                 type("Cosmere, slowly")
                 nameField().blur()
                 settle()
-                editor.calls shouldContainExactly ["clearNameError", "leave:Cosmere, slowly"]
+                editor.calls shouldContainExactly ["clearNameError", "name:Cosmere, slowly"]
             }
         }
 

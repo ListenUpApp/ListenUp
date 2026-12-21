@@ -79,7 +79,7 @@ class OrderFollowedToastTest :
 
                 lines() shouldContainExactly ["Following Ultimate Read Order for Cosmere"]
                 queue.messages.single().tone shouldBe ToastTone.Notice
-                (toasts.querySelector(".toastwrap") as HTMLElement).getAttribute("aria-live") shouldBe "polite"
+                (toasts.querySelector(".toast") as HTMLElement).closest("[aria-live]")?.getAttribute("aria-live") shouldBe "polite"
                 undoButton().textContent shouldBe "Undo"
             }
         }

@@ -14,12 +14,16 @@ import com.calypsan.listenup.web.dom.visibilityState
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.Div
+import org.w3c.dom.Element
 import org.w3c.dom.events.Event
 
 /**
- * An order's name, saved when the reader is done with it and never while they type. Enter saves it with [onCommit],
- * which shows a refused name under the field. Every way of leaving it saves with [onLeave], whose refusal goes to the
- * app's usual error message: leaving the field, hiding or closing the tab, and the page going.
+ * An order's name, saved when the reader is done with it and never while they type. Enter and leaving the field save it
+ * with [onCommit], which shows a refused name under the field. When the field itself is going (a hidden or closing tab,
+ * another page) it saves with [onLeave], whose refusal goes to the app's usual error message.
+ *
+ * One press can do both: a link pressed straight from the field takes the focus, then the page. So a name [onCommit]
+ * was given is given to [onLeave] too, unless it was saved or the reader has done something since its [error] showed.
  *
  * The text is this field's own. It starts again whenever the saved [name] changes, except when that change is the save
  * it asked for landing after the reader has typed on.
@@ -35,18 +39,21 @@ internal fun OrderName(
 ) {
     val draft = remember { NameDraft(name) }
     val leave by rememberUpdatedState(onLeave)
+    val shownError by rememberUpdatedState(error)
     typed.read = { draft.text }
 
     fun leaveDraft() {
-        draft.takeUnsaved()?.let(leave)
+        draft.takeLeaving()?.let(leave)
     }
 
     LaunchedEffect(name) { draft.saved(name) }
     DisposableEffect(Unit) {
         // A hidden tab may never come back, and an unloading one is the last chance.
-        val onHide: (
-            Event,
-        ) -> Unit = { event -> if (event.type == PAGE_HIDE || document.visibilityState == HIDDEN) leaveDraft() }
+        // A name already refused under the field needs no second report: the field is still there on coming back.
+        val onHide: (Event) -> Unit = { event ->
+            val isHiding = event.type == PAGE_HIDE || document.visibilityState == HIDDEN
+            if (isHiding && shownError == null) leaveDraft()
+        }
         document.addEventListener(VISIBILITY_CHANGE, onHide)
         window.addEventListener(PAGE_HIDE, onHide)
         onDispose {
@@ -59,7 +66,17 @@ internal fun OrderName(
 
     Div(attrs = {
         classes("ro-name")
-        onFocusOut { leaveDraft() }
+        ref { element ->
+            val page = element.ownerDocument
+            val onNextAct: (Event) -> Unit = { if (shownError != null) draft.refusalSeen() }
+            ACTS.forEach { page?.addEventListener(it, onNextAct, true) }
+            onDispose { ACTS.forEach { page?.removeEventListener(it, onNextAct, true) } }
+        }
+        onFocusOut { event ->
+            // Another window taking the focus leaves the field holding the page's own: the reader has not left it.
+            val field = event.target as? Element
+            if (field == null || field.ownerDocument?.activeElement != field) draft.takeUnsaved()?.let(onCommit)
+        }
         onKeyDown { event ->
             // Enter also ends a composition (Japanese, Chinese): that one chooses a word, not the name.
             if (event.key == "Enter" && !event.isComposing) draft.takeUnsaved()?.let(onCommit)
@@ -91,8 +108,26 @@ private class NameDraft(
 
     private var sent: String? = null
 
+    /** True while [sent] was committed and the reader may not know what came of it. */
+    private var isAnswerOpen = false
+
     /** The text, the first time it is asked for after changing; null when there is nothing new to save. */
-    fun takeUnsaved(): String? = text.takeIf { it != (sent ?: savedName) }?.also { sent = it }
+    fun takeUnsaved(): String? =
+        text.takeIf { it != (sent ?: savedName) }?.also {
+            sent = it
+            isAnswerOpen = true
+        }
+
+    /** The text to save as the field goes: a new one, or one committed whose answer may never be seen. */
+    fun takeLeaving(): String? {
+        val leaving = takeUnsaved() ?: sent.takeIf { isAnswerOpen }
+        isAnswerOpen = false
+        return leaving
+    }
+
+    fun refusalSeen() {
+        isAnswerOpen = false
+    }
 
     fun saved(name: String) {
         if (name == savedName) return
@@ -100,8 +135,12 @@ private class NameDraft(
         if (!isOwnSave || text == sent) text = name
         savedName = name
         sent = null
+        isAnswerOpen = false
     }
 }
+
+/** What a reader does next: whatever was on screen before it has been in front of them. */
+private val ACTS = ["pointerdown", "keydown"]
 
 private const val VISIBILITY_CHANGE = "visibilitychange"
 

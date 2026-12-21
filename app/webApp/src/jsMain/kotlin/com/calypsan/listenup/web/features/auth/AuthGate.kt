@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.web.WebAppRoot
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.web.design.LocalToastQueue
 import com.calypsan.listenup.web.design.ToastHost
 import com.calypsan.listenup.web.design.ToastQueue
@@ -130,7 +131,8 @@ fun AuthGate(
             // The toast is for the reader; the line is for whoever has to find out why, and only
             // the per-instance debugInfo says that. WARN, so it reaches the recent log.
             logger.warn { error.surfacedLogLine() }
-            toasts.show(error.toastText(), ToastTone.Failure)
+            // The delete dialog says this one itself, naming the book in the way.
+            if (error !is BookError.FolderNotExclusive) toasts.show(error.toastText(), ToastTone.Failure)
         }
     }
 
