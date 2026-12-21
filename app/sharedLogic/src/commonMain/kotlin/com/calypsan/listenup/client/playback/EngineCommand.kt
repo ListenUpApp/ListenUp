@@ -9,11 +9,15 @@ sealed interface EngineCommand {
      * Load [prepared] for [bookId] and play it from [PreparedPlayback.resumePositionMs] (already resolved).
      * Swift tags every fact it reports about this load with [generation], so a fact from an earlier load
      * that lands late is dropped instead of being applied to this one.
+     *
+     * [isPlayPressed] says the listener asked for this load, by opening the book or playing it again. False when
+     * [NativePlayerEngine] loads it by itself: a dropped stream recovering, or the server's transcode taking over.
      */
     data class Load(
         val bookId: String,
         val prepared: PreparedPlayback,
         val generation: Int,
+        val isPlayPressed: Boolean,
     ) : EngineCommand
 
     /** Resume. */

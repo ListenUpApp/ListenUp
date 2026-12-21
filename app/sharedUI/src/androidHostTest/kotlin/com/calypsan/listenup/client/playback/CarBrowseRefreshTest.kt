@@ -346,6 +346,19 @@ class CarBrowseRefreshTest {
         triesInAMinute() shouldBe 0
     }
 
+    @Test
+    fun `a car browsing is a car here, and any other browser is not`() {
+        askForRoot(controllerOf("com.android.systemui", uid = 1))
+        carSignIn.isCarHere shouldBe false
+
+        askForRoot(controllerOf("com.google.android.projection.gearhead", uid = 1))
+        carSignIn.isCarHere shouldBe true
+    }
+
+    private fun askForRoot(browser: MediaSession.ControllerInfo) {
+        callback.onGetLibraryRoot(service.session, browser, null).get().resultCode shouldBe LibraryResult.RESULT_SUCCESS
+    }
+
     private fun triesInAMinute(): Int {
         val before = decisions
         shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MINUTES)

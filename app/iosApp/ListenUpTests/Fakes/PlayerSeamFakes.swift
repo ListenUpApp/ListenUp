@@ -111,7 +111,12 @@ actor FakePlaybackEngine: PlaybackEngine {
     func deactivateSession() async {
         didDeactivateSession = true; teardownOrder.append("deactivate"); gate.fire("deactivate")
     }
+    /// Runs as the session activates, for a test whose session reports something new once it is active.
+    private var onActivate: (@MainActor @Sendable () -> Void)?
+    func setOnActivate(_ onActivate: @escaping @MainActor @Sendable () -> Void) { self.onActivate = onActivate }
+
     func activateSession() async {
+        await onActivate?()
         didActivateSession = true; commandLog.append("activate"); gate.fire("activate")
     }
     func release() async {
@@ -375,6 +380,8 @@ struct PlayerHarness {
     let progress: FakeProgressReporting
     let instructions: FakeEngineInstructions
     let facts: FakeEngineFacts
+    let volume = FakeOutputVolume()
+    let clock = ManualClock()
 
     init(
         skipIntervals: SkipIntervalProviding? = nil,
@@ -387,7 +394,8 @@ struct PlayerHarness {
         facts = FakeEngineFacts()
         coordinator = PlayerCoordinator(
             instructions: instructions, facts: facts, progress: progress, engine: engine,
-            system: system, skipIntervals: skipIntervals, notificationCenter: notificationCenter)
+            system: system, skipIntervals: skipIntervals, notificationCenter: notificationCenter,
+            outputVolume: volume, clock: clock)
     }
 
     /// Execute one instruction now, as the drain task would, and wait for its synchronous part.

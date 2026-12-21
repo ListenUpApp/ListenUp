@@ -30,6 +30,15 @@ internal class CarSignIn(
     private var wait: Job? = null
     private var retries: Job? = null
 
+    /** Whether a car is browsing the app: from [arrive] until [leave]. */
+    var isCarHere = false
+        private set
+
+    /** A car has asked for the root, the first thing any browser asks for. */
+    fun arrive() {
+        isCarHere = true
+    }
+
     /** The sign-in, once decided or once this visit's one wait for it is over. */
     suspend fun await(): AuthState {
         if (!states.value.isDecided) (wait ?: begin()).join()
@@ -38,6 +47,7 @@ internal class CarSignIn(
 
     /** The car has gone: nothing is tried for it any more, and one that comes back waits afresh. */
     fun leave() {
+        isCarHere = false
         retries?.cancel()
         wait = null
     }

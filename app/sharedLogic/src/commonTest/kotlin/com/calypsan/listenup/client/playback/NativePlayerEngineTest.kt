@@ -33,7 +33,8 @@ class NativePlayerEngineTest :
                     engine.commands.test {
                         engine.load(BookId("b1"), start = PlaybackStart.Resume) shouldBe
                             AppResult.Success(EngineLoad(ServerConversion.COVERED))
-                        awaitItem() shouldBe EngineCommand.Load(bookId = "b1", prepared = prepared, generation = 1)
+                        awaitItem() shouldBe
+                            EngineCommand.Load(bookId = "b1", prepared = prepared, generation = 1, isPlayPressed = true)
                     }
                     runCurrent()
                     engine.loadedBookId.value shouldBe BookId("b1")

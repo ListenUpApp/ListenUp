@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.automotive.CarSignIn
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
@@ -61,6 +62,7 @@ class PlaybackService :
     private var chapterWindowPlayer: ChapterWindowPlayer? = null
     private var notificationProvider: AudiobookNotificationProvider? = null
     private var castSessionController: CastSessionController? = null
+    private var volumeWatch: AutoCloseable? = null
 
     /**
      * The transport state behind "was that play refused, or merely interrupted?".
@@ -263,8 +265,18 @@ class PlaybackService :
                 tokenProvider = tokenProvider,
                 gainProcessor = gainProcessor,
                 listener = listener,
-            )
+            ).also(::pauseAtZeroVolume)
     }
+
+    private fun pauseAtZeroVolume(local: ExoPlayer) {
+        val zeroVolumePause = ZeroVolumePause(local, isSilent = ::isPhoneSilent, scope = serviceScope)
+        local.addListener(zeroVolumePause)
+        volumeWatch = watchMediaVolume(zeroVolumePause::onVolumeChanged)
+    }
+
+    /** Whether the phone's volume makes the book inaudible. Never in a car, which plays it at a volume of its own. */
+    internal fun isPhoneSilent(): Boolean =
+        !carSignIn.isCarHere && getSystemService(AudioManager::class.java).isMediaSilent()
 
     private fun initializeMediaSession() {
         val sessionIntent =
@@ -562,6 +574,8 @@ class PlaybackService :
         chapterWindowPlayer = null
         castSessionController?.release()
         castSessionController = null
+        volumeWatch?.close()
+        volumeWatch = null
         player?.release()
         player = null
         notificationProvider = null

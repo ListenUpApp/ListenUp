@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Looper
 import android.service.media.MediaBrowserService
 import com.calypsan.listenup.client.data.auth.SignInDecision
@@ -67,6 +68,21 @@ class PlaybackServiceCarTest {
 
         service.onUnbind(Intent(MediaBrowserService.SERVICE_INTERFACE)) shouldBe true
         readsIn(minutes = 60) shouldBe 0
+    }
+
+    @Test
+    fun `the phone's zero volume is no silence from the car's arrival until it unbinds`() {
+        val service = Robolectric.buildService(PlaybackService::class.java).get()
+        service.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+        service.isPhoneSilent() shouldBe true
+
+        service.carSignIn.arrive()
+        service.isPhoneSilent() shouldBe false
+        service.onUnbind(Intent("androidx.media3.session.MediaLibraryService")) shouldBe true
+        service.isPhoneSilent() shouldBe false
+
+        service.onUnbind(Intent(MediaBrowserService.SERVICE_INTERFACE)) shouldBe true
+        service.isPhoneSilent() shouldBe true
     }
 
     private fun readsIn(minutes: Long): Int {
