@@ -103,6 +103,9 @@ enum class WebIcon(
     ),
     Hash("M5 9h14 M5 15h14 M10 4l-2 16 M16 4l-2 16"),
     Grip("M5 9h14 M5 15h14"),
+
+    /** Six dots: the handle a row is dragged by. Draw it with a heavy stroke, which is what makes a dot. */
+    DragHandle("M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01"),
     Home("M4 11.4L12 4l8 7.4 M5.6 10v9.6h12.8V10 M9.6 19.6v-5.2h4.8v5.2"),
 
     // From the Admin Inbox canvas (2026-10-01): a tray — the inbox, and the Held marker's glyph.
@@ -206,6 +209,7 @@ enum class WebIcon(
     // Not mirrored from the design project either — it carries no speaker glyph. The cone plus
     // two arcs is the standard shape for the category; reconcile if the design project grows one.
     Volume("M4 9.5h3.5L12 5.5v13l-4.5-4H4z M16 9.5a4 4 0 0 1 0 5 M18.5 7a7.5 7.5 0 0 1 0 10"),
+    WifiOff("M2 8.5a15 15 0 0 1 4-2.5 M9.5 5.2A15 15 0 0 1 22 8.5 M8.5 15.5a5 5 0 0 1 7 0 M3 3l18 18"),
     X("M6 6l12 12 M18 6L6 18"),
     ;
 

@@ -44,6 +44,8 @@ import listenup.composeapp.generated.resources.book_detail_insufficient_storage
 import listenup.composeapp.generated.resources.book_detail_share_unavailable
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
+import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.BookError
 
 /**
  * The confirmation Book Detail is asking for, if any. Only one can be open.
@@ -104,6 +106,14 @@ internal fun BookDetailReadyContent(
     val isPreparing = preparingBookId == BookId(bookId)
 
     var dialog by remember { mutableStateOf<BookDetailDialog?>(null) }
+    DeleteRefusal(
+        error = state.deleteError,
+        onFolderShared = { dialog = BookDetailDialog.DeleteBookFromDisk },
+        onShownElsewhere = {
+            if (dialog == BookDetailDialog.DeleteBookFromDisk) dialog = null
+            viewModel.clearDeleteError()
+        },
+    )
     // Read by the remembered Cancel action, which outlives a single state.
     val currentDownloadStatus = rememberUpdatedState(state.downloadStatus)
 
@@ -327,11 +337,11 @@ private fun BookDetailDialogHost(
                 bookTitle = book.title,
                 trackedFileCount = trackedFiles,
                 trackedBytes = trackedBytes,
-                error = state.deleteError,
+                blockedBy = state.deleteError as? BookError.FolderNotExclusive,
                 isDeleting = state.isDeletingBook,
                 onConfirm = { viewModel.deleteBook() },
-                // Left open on failure so the refusal is readable; the success path never returns here,
-                // it navigates away on BookDetailNavAction.BookDeleted.
+                // Open while the delete runs. DeleteRefusal decides what a refusal does to it; success navigates away on
+                // BookDetailNavAction.BookDeleted.
                 onDismiss = {
                     onDismiss()
                     viewModel.clearDeleteError()
@@ -482,4 +492,24 @@ private suspend fun handleDownloadResult(
         showSnackbar(getString(Res.string.book_detail_insufficient_storage, requiredMb, availableMb))
     }
     // DownloadOutcome.Started and DownloadOutcome.AlreadyDownloaded: no UI action needed
+}
+
+/**
+ * Gives a refused delete one place to be read. A folder shared with another book is this screen's to explain: its
+ * dialog names the book, and opens again if it was closed meanwhile. Any other refusal is on the app-wide snackbar,
+ * which waits for dialogs, so this one closes.
+ */
+@Composable
+private fun DeleteRefusal(
+    error: AppError?,
+    onFolderShared: () -> Unit,
+    onShownElsewhere: () -> Unit,
+) {
+    LaunchedEffect(error) {
+        when (error) {
+            null -> Unit
+            is BookError.FolderNotExclusive -> onFolderShared()
+            else -> onShownElsewhere()
+        }
+    }
 }

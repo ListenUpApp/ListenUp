@@ -109,18 +109,6 @@ struct AdminCollectionsView: View {
                 emptyState(observer: observer)
             }
         }
-        .alert(
-            String(localized: "common.something_went_wrong"),
-            isPresented: Binding(
-                get: { ready.error != nil },
-                set: { if !$0 { observer.clearError() } }
-            ),
-            presenting: ready.error
-        ) { _ in
-            Button(String(localized: "common.ok")) { observer.clearError() }
-        } message: { msg in
-            Text(msg)
-        }
     }
 
     @ViewBuilder

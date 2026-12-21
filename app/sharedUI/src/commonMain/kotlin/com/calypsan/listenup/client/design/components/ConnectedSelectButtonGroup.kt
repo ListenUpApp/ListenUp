@@ -111,32 +111,14 @@ fun <T> ConnectedSelectButtonGroup(
     rowLength: Int = Int.MAX_VALUE,
     tooNarrow: (@Composable () -> Unit)? = null,
 ) {
-    val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelLarge
-    val density = LocalDensity.current
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val rowWidth = minOf(this.maxWidth, maxWidth)
         val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
-        // Each button's content width: its label (as the ToggleButton will set it) plus its padding.
-        val fullWidths =
-            choices.map { choice ->
-                val labelPx =
-                    measurer
-                        .measure(text = choice.label, style = labelStyle, maxLines = 1, softWrap = false)
-                        .size
-                        .width
-                with(density) { labelPx.toDp() } + BUTTON_SIDE_PADDING * 2 +
-                    if (choice.menu != null) MinTouchTarget else 0.dp
-            }
-        val contentWidths =
-            fullWidths.shortenedToFit(
-                shrinkable = choices.indexOfFirst { it.menu != null },
-                room = rowWidth - spacing * (choices.size - 1),
-                // Grows with the label's own size, so a large font gives up on the row before it gives up on the label.
-                shortest = MinTouchTarget + with(density) { labelStyle.fontSize.toDp() } * SHORTEST_LABEL_EMS,
-            )
+        val [contentWidths, menuLabelPadding] =
+            measureChoices(choices = choices, room = rowWidth - spacing * (choices.size - 1))
         val rows = rowsFor(contentWidths = contentWidths, rowWidth = rowWidth, spacing = spacing, rowLength = rowLength)
-        if (tooNarrow != null && rows.size > 1) {
+        val isOneRow = rows.size == 1 && contentWidths.widthAsRow(spacing) <= rowWidth + ROUNDING_SLACK
+        if (tooNarrow != null && !isOneRow) {
             tooNarrow()
             return@BoxWithConstraints
         }
@@ -153,35 +135,47 @@ fun <T> ConnectedSelectButtonGroup(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             rows.forEach { indices ->
-                val rowContent = indices.map { contentWidths[it] }
-                val equal = equalWidthsFit(rowContent, rowWidth, spacing)
-                val share =
-                    (rowWidth - spacing * (indices.size - 1) - rowContent.fold(0.dp) { a, b -> a + b }) / indices.size
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing),
-                ) {
-                    indices.forEachIndexed { position, index ->
-                        val choice = choices[index]
-                        // Weights proportional to each button's target width (its content plus an even
-                        // share), so the row splits exactly as intended with no rounding overflow.
-                        val weight = if (equal) 1f else (contentWidths[index] + share).value
-                        ChoiceButton(
-                            choice = choice,
-                            isSelected = choice.value == selected,
-                            onSelect = onSelect,
-                            shapes =
-                                when (position) {
-                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    indices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                },
-                            colors = colors,
-                            modifier = Modifier.weight(weight).heightIn(min = minHeight),
-                        )
-                    }
+                ChoiceRow(contentWidths = indices.map { contentWidths[it] }, rowWidth = rowWidth) { position, width ->
+                    val choice = choices[indices[position]]
+                    ChoiceButton(
+                        choice = choice,
+                        isSelected = choice.value == selected,
+                        onSelect = onSelect,
+                        shapes =
+                            when (position) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                indices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                        colors = colors,
+                        startPadding = if (choice.menu != null) menuLabelPadding else BUTTON_SIDE_PADDING,
+                        modifier = width.heightIn(min = minHeight),
+                    )
                 }
             }
+        }
+    }
+}
+
+/** One row of the group. Each [button] is given its position and the width it is to take. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ChoiceRow(
+    contentWidths: List<Dp>,
+    rowWidth: Dp,
+    button: @Composable (position: Int, width: Modifier) -> Unit,
+) {
+    val spacing = ButtonGroupDefaults.ConnectedSpaceBetween
+    val equal = equalWidthsFit(contentWidths, rowWidth, spacing)
+    val share = (rowWidth - contentWidths.widthAsRow(spacing)) / contentWidths.size
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        contentWidths.forEachIndexed { position, contentWidth ->
+            // Weights proportional to each button's target width (its content plus an even
+            // share), so the row splits exactly as intended with no rounding overflow.
+            button(position, Modifier.weight(if (equal) 1f else (contentWidth + share).value))
         }
     }
 }
@@ -194,6 +188,7 @@ private fun <T> ChoiceButton(
     onSelect: (T) -> Unit,
     shapes: ToggleButtonShapes,
     colors: ToggleButtonColors,
+    startPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     val openMenu = choice.menu?.takeIf { isSelected }
@@ -202,7 +197,7 @@ private fun <T> ChoiceButton(
         onCheckedChange = { if (openMenu != null) openMenu.onOpen() else onSelect(choice.value) },
         shapes = shapes,
         colors = colors,
-        contentPadding = PaddingValues(horizontal = BUTTON_SIDE_PADDING),
+        contentPadding = PaddingValues(start = startPadding, end = BUTTON_SIDE_PADDING),
         modifier =
             modifier.semantics {
                 role = Role.RadioButton
@@ -245,6 +240,53 @@ private fun <T> RowScope.ChoiceContent(choice: ButtonGroupChoice<T>) {
 }
 
 /**
+ * What each choice asks of its row.
+ *
+ * @property contentWidths each button's label plus its padding.
+ * @property menuLabelPadding the padding before the label of a choice with a menu. Shortened, that label fills its
+ *   button, so unlike a centred one it needs its padding spelled out.
+ */
+private data class ChoiceWidths(
+    val contentWidths: List<Dp>,
+    val menuLabelPadding: Dp,
+)
+
+/** Measures [choices] for a row with [room] for them all, shortening the one with a menu if it has to. */
+@Composable
+private fun <T> measureChoices(
+    choices: List<ButtonGroupChoice<T>>,
+    room: Dp,
+): ChoiceWidths {
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    val labelWidths =
+        choices.map { choice ->
+            val label = measurer.measure(text = choice.label, style = labelStyle, maxLines = 1, softWrap = false)
+            with(density) { label.size.width.toDp() } + if (choice.menu != null) MinTouchTarget else 0.dp
+        }
+    val shrinkable = choices.indexOfFirst { it.menu != null }
+    // Grows with the label's own size, so a large font gives up on the row before it gives up on the label.
+    val shortest = MinTouchTarget + with(density) { labelStyle.fontSize.toDp() } * SHORTEST_LABEL_EMS
+
+    fun widthsWith(sidePadding: Dp): List<Dp> =
+        labelWidths
+            .map { it + sidePadding * 2 }
+            .shortenedToFit(shrinkable = shrinkable, room = room, shortest = shortest)
+
+    // A label that can shorten leaves no spare width to share out, so its neighbours ask for their room first.
+    val roomy =
+        widthsWith(ROOMY_SIDE_PADDING).takeIf { widths ->
+            shrinkable >= 0 && widths.fold(0.dp) { a, b -> a + b } <= room + ROUNDING_SLACK
+        }
+    return if (roomy != null) {
+        ChoiceWidths(contentWidths = roomy, menuLabelPadding = ROOMY_SIDE_PADDING)
+    } else {
+        ChoiceWidths(contentWidths = widthsWith(BUTTON_SIDE_PADDING), menuLabelPadding = BUTTON_SIDE_PADDING)
+    }
+}
+
+/**
  * These content widths with the one at [shrinkable] cut down to what the others leave of [room], never below
  * [shortest] — past that the label would say nothing, and the row is too narrow. Unchanged when they fit
  * already, or when no choice may shrink (-1).
@@ -271,11 +313,13 @@ private fun rowsFor(
     val rows = contentWidths.indices.chunked(rowLength.coerceAtLeast(PAIR))
     val everyRowFits =
         rows.all { row ->
-            row.fold(0.dp) { width, index -> width + contentWidths[index] } + spacing * (row.size - 1) <=
-                rowWidth + ROUNDING_SLACK
+            row.map { contentWidths[it] }.widthAsRow(spacing) <= rowWidth + ROUNDING_SLACK
         }
     return if (everyRowFits) rows else contentWidths.indices.chunked(PAIR)
 }
+
+/** How wide a row of these content widths comes out. */
+private fun List<Dp>.widthAsRow(spacing: Dp): Dp = fold(0.dp) { a, b -> a + b } + spacing * (size - 1)
 
 /** Whether every button in a row can take an equal share and still leave [EQUAL_WIDTH_SIDE_ROOM] per side. */
 private fun equalWidthsFit(
@@ -290,6 +334,9 @@ private fun equalWidthsFit(
 
 /** The least padding beside a label; the even share of spare width adds to it. */
 private val BUTTON_SIDE_PADDING = 4.dp
+
+/** The padding beside each label in a group where one of them shortens, as long as that leaves enough of it to read. */
+private val ROOMY_SIDE_PADDING = 12.dp
 
 /** The room per side every label needs before the buttons switch to equal widths. */
 private val EQUAL_WIDTH_SIDE_ROOM = 16.dp

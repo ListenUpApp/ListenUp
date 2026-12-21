@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import io.kotest.matchers.types.shouldBeInstanceOf
+import com.calypsan.listenup.client.data.sync.readingOrderOutboxBindings
+import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
+import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.SyncStreamService
@@ -57,6 +61,7 @@ import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository as ClientContributorRepository
 import com.calypsan.listenup.client.domain.repository.GenreRepository as ClientGenreRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
+import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository as ClientReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository as ClientSeriesRepository
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
@@ -84,8 +89,10 @@ import com.calypsan.listenup.server.plugins.userPrincipalOrNull
 import com.calypsan.listenup.server.api.contributorServiceScopedTo
 import com.calypsan.listenup.server.api.createContributorService
 import com.calypsan.listenup.server.api.createGenreService
+import com.calypsan.listenup.server.api.createReadingOrderService
 import com.calypsan.listenup.server.api.createSeriesService
 import com.calypsan.listenup.server.api.genreServiceScopedTo
+import com.calypsan.listenup.server.api.readingOrderServiceScopedTo
 import com.calypsan.listenup.server.api.seriesServiceScopedTo
 import com.calypsan.listenup.server.cover.CoverStorage
 import com.calypsan.listenup.server.db.DatabaseConfig
@@ -112,6 +119,8 @@ import com.calypsan.listenup.server.services.StatsRecorder
 import com.calypsan.listenup.server.services.UserStatsBackfillService
 import com.calypsan.listenup.server.services.UserStatsUpdater
 import com.calypsan.listenup.server.sync.PublicProfileRepository
+import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
+import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
@@ -239,12 +248,30 @@ internal data class ClientEngineScope(
     val contributorSearchRepository: ClientContributorRepository,
     val seriesSearchRepository: ClientSeriesRepository,
     val genreRepository: ClientGenreRepository,
+    val readingOrderRepository: ClientReadingOrderRepository,
+    val serverReadingOrderRepository: ReadingOrderRepository,
+    val serverReadingOrderBookRepository: ReadingOrderBookRepository,
+    val serverReadingOrderFollowRepository: ReadingOrderFollowRepository,
     val state: SyncEngineState,
     val dispatcher: SyncEventDispatcher,
     val queue: PendingOperationQueue,
     val syncStreamClient: SyncStreamClient,
     val reconciler: SyncReconciler,
+    /** Signs the same user in on a second device, with nothing synced yet. */
+    val openAnotherDevice: () -> AnotherDevice,
 )
+
+/** A second device of the same user: its own database and cursors, fed by the same server. It never writes. */
+internal class AnotherDevice(
+    val readingOrderRepository: ClientReadingOrderRepository,
+    private val registry: ClientSyncDomainRegistry,
+    private val catchUp: SyncCatchUpClient,
+) {
+    /** Pulls everything the server has written since the last call, as a device does when it comes online. */
+    suspend fun sync() {
+        catchUp.catchUpAll(registry).shouldBeInstanceOf<AppResult.Success<Unit>>()
+    }
+}
 
 /**
  * Boots `:server`'s test application AND the client engine in one process,
@@ -318,6 +345,15 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                 bookRepository = serverRepos.bookRepo,
                 sqlDb = serverSqlDb,
                 driver = serverDriver,
+            )
+        val readingOrderService: ReadingOrderService =
+            createReadingOrderService(
+                orders = serverRepos.readingOrderRepo,
+                members = serverRepos.readingOrderBookRepo,
+                follows = serverRepos.readingOrderFollowRepo,
+                seriesRepo = serverRepos.seriesRepo,
+                sqlDb = serverSqlDb,
+                accessPolicy = bookAccessPolicy,
             )
         // Server-side calls a test makes directly (no client repository exists for them yet) run
         // as ROOT — the same authority the JWT test principal carries on the RPC mount.
@@ -393,6 +429,12 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                                     ?: error("authed RPC mount reached without a principal")
                             guard(genreServiceScopedTo(genreService, PrincipalProvider { p }))
                         }
+                        registerService<ReadingOrderService> {
+                            val p =
+                                call.userPrincipalOrNull()
+                                    ?: error("authed RPC mount reached without a principal")
+                            guard(readingOrderServiceScopedTo(readingOrderService, PrincipalProvider { p }))
+                        }
                         // The RPC firehose — the same per-connection principal scoping production
                         // uses, over the harness's shared ChangeBus.
                         registerService<SyncStreamService> {
@@ -416,6 +458,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
         // ---- Client-side test scope ----
         val clientScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val clientDb = createInMemoryTestDatabase()
+        val otherDatabases = mutableListOf<ListenUpDatabase>()
         val testClient: HttpClient =
             createClient {
                 install(ContentNegotiation) { json(contractJson) }
@@ -475,6 +518,13 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     rpcConfig { serialization { krpcJson(contractJson) } }
                 }.withService<CollectionService>()
         val collectionChannel = RpcChannel.forTest(collectionServiceProxy)
+        // Backs ReadingOrderRepositoryImpl and its three outbox senders.
+        val readingOrderServiceProxy =
+            testClient
+                .rpc("ws://localhost/api/rpc/authed") {
+                    rpcConfig { serialization { krpcJson(contractJson) } }
+                }.withService<ReadingOrderService>()
+        val readingOrderChannel = RpcChannel.forTest(readingOrderServiceProxy)
 
         try {
             val registry = ClientSyncDomainRegistry()
@@ -604,8 +654,11 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                                     OutboxOpSender(OutboxChannels.Profile) { _, patch ->
                                         profileChannel.call { it.updateMyProfile(patch) }
                                     },
-                            ),
+                            ) +
+                                readingOrderOutboxBindings(readingOrderChannel)
+                                    .associate { [channel, sender] -> channel.name to sender },
                         ),
+                    transactionRunner = RoomTransactionRunner(clientDb),
                 )
 
             // Real Books, Contributor, and Series handlers registered into the SAME registry — the
@@ -658,6 +711,23 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     seriesDao = clientDb.seriesDao(),
                     offlineEditor = offlineEditor,
                 )
+
+            fun readingOrdersOn(
+                db: ListenUpDatabase,
+                editor: OfflineEditor,
+            ): ClientReadingOrderRepository =
+                ReadingOrderRepositoryImpl(
+                    orderDao = db.readingOrderDao(),
+                    entryDao = db.readingOrderBookDao(),
+                    followDao = db.readingOrderFollowDao(),
+                    publicProfileDao = db.publicProfileDao(),
+                    offlineEditor = editor,
+                    authSession = FakeAuthSession(),
+                    collectionBookDao = db.collectionBookDao(),
+                    channel = readingOrderChannel,
+                    appScope = clientScope,
+                )
+            val readingOrderRepository = readingOrdersOn(clientDb, offlineEditor)
 
             // Offline-first contributor edits write to client Room and enqueue a
             // "contributors" op; the engine drains it through the OutboxOpSender above
@@ -719,6 +789,30 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     store = store,
                     transactionRunner = RoomTransactionRunner(clientDb),
                 )
+
+            fun openAnotherDevice(): AnotherDevice {
+                val db = createInMemoryTestDatabase().also { otherDatabases += it }
+                val transactions = RoomTransactionRunner(db)
+                val unusedQueue =
+                    PendingOperationQueue(
+                        dao = db.pendingOperationV2Dao(),
+                        sender = { error("the other device only reads") },
+                        transactionRunner = transactions,
+                    )
+                val otherRegistry = ClientSyncDomainRegistry()
+                val _ = registerTestSyncDomains(db = db, registry = otherRegistry, authSession = FakeAuthSession())
+                return AnotherDevice(
+                    readingOrderRepository =
+                        readingOrdersOn(db, OfflineEditor(unusedQueue, transactions, FakeAuthSession())),
+                    registry = otherRegistry,
+                    catchUp =
+                        SyncCatchUpClient(
+                            channel = syncChannel,
+                            store = SyncCursorStore(db.syncCursorDao()),
+                            transactionRunner = transactions,
+                        ),
+                )
+            }
 
             val digestClient = DomainDigestClient(channel = syncChannel)
             val reconciler = SyncReconciler(registry, store, digestClient, catchUp)
@@ -787,17 +881,23 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     contributorSearchRepository = contributorSearchRepository,
                     seriesSearchRepository = seriesSearchRepository,
                     genreRepository = genreRepository,
+                    readingOrderRepository = readingOrderRepository,
+                    serverReadingOrderRepository = serverRepos.readingOrderRepo,
+                    serverReadingOrderBookRepository = serverRepos.readingOrderBookRepo,
+                    serverReadingOrderFollowRepository = serverRepos.readingOrderFollowRepo,
                     state = state,
                     dispatcher = dispatcher,
                     queue = queue,
                     syncStreamClient = syncStreamClient,
                     reconciler = reconciler,
+                    openAnotherDevice = ::openAnotherDevice,
                 ).block()
             } finally {
                 engine.stopAndJoin()
             }
         } finally {
             clientDb.closeAfterCancelling(clientScope)
+            otherDatabases.forEach { it.close() }
             // Stop Koin so the next test starts fresh. Each test creates its own
             // `SyncRegistry` instance (passed into the per-test `TagRepository`),
             // so there's no process-wide state to clean up — `GlobalContext` is
@@ -824,6 +924,8 @@ private data class ServerRepositories(
     val libraryFolderRepo: LibraryFolderRepository,
     val activityRecorder: ActivityRecorder,
     val readingOrderRepo: ReadingOrderRepository,
+    val readingOrderBookRepo: ReadingOrderBookRepository,
+    val readingOrderFollowRepo: ReadingOrderFollowRepository,
 )
 
 /**
@@ -958,6 +1060,8 @@ private fun buildServerRepositories(
         libraryFolderRepo,
         activityRecorder,
         ReadingOrderRepository(serverSqlDb, bus, registry),
+        ReadingOrderBookRepository(serverSqlDb, bus, registry, driver = serverDriver),
+        ReadingOrderFollowRepository(serverSqlDb, bus, registry),
     )
 }
 

@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.seriesdetail.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -10,8 +11,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.calypsan.listenup.client.design.components.TonalLabel
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -19,10 +24,13 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderOptionUi
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.common_edit
 import listenup.composeapp.generated.resources.series_order_all_in_here
 import listenup.composeapp.generated.resources.series_order_books_on_page
 import listenup.composeapp.generated.resources.series_order_by
+import listenup.composeapp.generated.resources.series_order_edit_a11y
 import listenup.composeapp.generated.resources.series_order_empty
 import listenup.composeapp.generated.resources.series_order_following_on
 import listenup.composeapp.generated.resources.series_order_from
@@ -34,12 +42,14 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * What the switcher's buttons can't say about the order showing: who made it and how much of the page it covers;
  * or, for one made for a series above, how much of it is here and the way to the whole of it. When the choice
- * itself comes from a series above, it says that too, unless the order's own line already names that series.
+ * itself comes from a series above, it says that too, unless the order's own line already names that series. Whoever
+ * may change the page's own order has Edit at the end of its line.
  */
 @Composable
 internal fun SeriesOrderSource(
     state: SeriesDetailUiState.Ready,
     onSeriesClick: (String) -> Unit,
+    onEditOrder: (orderId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val numbered = state.order.list as? SeriesOrderList.Numbered
@@ -58,9 +68,32 @@ internal fun SeriesOrderSource(
                     onSeriesClick = onSeriesClick,
                 )
             } else {
-                QuietLine(ownOrderLine(state, numbered))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    QuietLine(ownOrderLine(state, numbered), Modifier.weight(1f))
+                    state.order.featured
+                        ?.takeIf { it.canEdit }
+                        ?.let { EditOrderLink(it, onEditOrder) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EditOrderLink(
+    order: SeriesOrderOptionUi,
+    onEditOrder: (orderId: String) -> Unit,
+) {
+    val haptics = LocalHaptics.current
+    val label = stringResource(Res.string.series_order_edit_a11y, order.name)
+    TextButton(
+        onClick = {
+            haptics.press()
+            onEditOrder(order.orderId)
+        },
+        modifier = Modifier.semantics { contentDescription = label },
+    ) {
+        Text(stringResource(Res.string.common_edit), modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -148,12 +181,15 @@ private fun shareOfFullOrder(
     }
 
 @Composable
-private fun QuietLine(text: String) {
+private fun QuietLine(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.xs),
+        modifier = modifier.padding(horizontal = Spacing.xs),
     )
 }
 

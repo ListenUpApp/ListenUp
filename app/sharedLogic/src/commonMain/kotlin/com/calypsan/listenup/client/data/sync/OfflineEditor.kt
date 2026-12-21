@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.flatten
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.core.suspendRunCatching
@@ -54,9 +55,7 @@ internal class OfflineEditor(
         coalesce: Boolean = false,
         applyLocally: suspend () -> Unit,
     ): AppResult<Unit> {
-        val ownerUserId =
-            authSession.getUserId()
-                ?: return AppResult.Failure(ErrorMapper.map(IllegalStateException("No signed-in user")))
+        val ownerUserId = authSession.getUserId() ?: return noSignedInUser()
         return suspendRunCatching {
             transactionRunner.atomically {
                 applyLocally()
@@ -72,6 +71,53 @@ internal class OfflineEditor(
             }
         }.map { pendingQueue.signalEnqueued() }
     }
+
+    /**
+     * Runs [block] in ONE transaction, with every op it queues: for an edit that reads before it writes, or that
+     * queues more than one op. The ops go out in the order queued. As in [edit], the enqueue signal waits for the
+     * commit.
+     *
+     * A failure [block] returns passes through, and does not roll back: decide before writing. One it throws does
+     * roll back, and surfaces as a typed [AppResult.Failure].
+     */
+    suspend fun <R> editTogether(block: suspend OutboxBatch.() -> AppResult<R>): AppResult<R> {
+        val ownerUserId = authSession.getUserId() ?: return noSignedInUser()
+        val batch = OutboxBatch(pendingQueue, ownerUserId)
+        val result = suspendRunCatching { transactionRunner.atomically { batch.block() } }.flatten()
+        if (batch.hasQueued) pendingQueue.signalEnqueued()
+        return result
+    }
+
+    /**
+     * Deletes [entityId] on this device through [applyLocally] and queues its delete in place of everything still
+     * queued about it, in one transaction: see [PendingOperationQueue.enqueueDelete], which says what is withdrawn
+     * and when the server is not told at all.
+     *
+     * Waits for a drain in progress, and the user may sign out meanwhile. The delete then changes nothing, queues
+     * nothing and succeeds: their library has left the device, and whoever is there now asked for none of this. A
+     * sign-out wipes the library before it clears the user, so [applyLocally] answers whether the entity was still
+     * there to delete.
+     */
+    suspend fun <T : Any> delete(
+        channel: OutboxChannel<T>,
+        entityId: String,
+        patch: T,
+        applyLocally: suspend OutboxBatch.() -> Boolean,
+    ): AppResult<Unit> {
+        val ownerUserId = authSession.getUserId() ?: return noSignedInUser()
+        return suspendRunCatching {
+            pendingQueue.enqueueDelete(
+                channel = channel,
+                entityId = entityId,
+                payload = contractJson.encodeToString(channel.serializer, patch),
+                ownerUserId = ownerUserId,
+            ) {
+                authSession.getUserId() == ownerUserId && OutboxBatch(pendingQueue, ownerUserId).applyLocally()
+            }
+        }
+    }
+
+    private fun noSignedInUser() = AppResult.Failure(ErrorMapper.map(IllegalStateException("No signed-in user")))
 
     /**
      * Withdraws [channel]'s queued [op] for [entityId] if it was never sent, applying [restoreLocally] in
@@ -90,4 +136,51 @@ internal class OfflineEditor(
                 transactionRunner.atomically { restoreLocally() }
             }
         }
+}
+
+/**
+ * The ops one [OfflineEditor] transaction queues. They are stamped in sequence, so the server gets them in the
+ * order they were queued, and none wakes the drain: the editor does that once the transaction commits.
+ *
+ * @property ownerUserId the signed-in user whose edit this is.
+ */
+internal class OutboxBatch(
+    private val pendingQueue: PendingOperationQueue,
+    val ownerUserId: String,
+) {
+    /** Whether anything was queued, so there is something to wake the drain for. */
+    var hasQueued: Boolean = false
+        private set
+
+    /** Queues [patch] for [entityId]. [coalesce] as in [OfflineEditor.edit]. */
+    suspend fun <T : Any> queue(
+        channel: OutboxChannel<T>,
+        entityId: String,
+        patch: T,
+        op: OpKind = OpKind.Update,
+        coalesce: Boolean = false,
+    ) {
+        pendingQueue.enqueue(
+            channel = channel,
+            entityId = entityId,
+            op = op,
+            payload = contractJson.encodeToString(channel.serializer, patch),
+            ownerUserId = ownerUserId,
+            coalesce = coalesce,
+            signal = false,
+            inSequence = true,
+        )
+        hasQueued = true
+    }
+
+    /** Puts [patch] in the place of the [op] still queued for [entityId]. Does nothing when none is. */
+    suspend fun <T : Any> replaceQueued(
+        channel: OutboxChannel<T>,
+        entityId: String,
+        patch: T,
+        op: OpKind,
+    ) {
+        if (pendingQueue.queuedPayload(channel, entityId, op) == null) return
+        queue(channel = channel, entityId = entityId, patch = patch, op = op, coalesce = true)
+    }
 }

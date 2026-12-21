@@ -158,6 +158,7 @@ private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
             "ShelfDetail" to ::getShelfDetailViewModel,
             "CreateEditShelf" to ::getCreateEditShelfViewModel,
             "SeriesEdit" to ::getSeriesEditViewModel,
+            "ReadingOrderEditor" to { getReadingOrderEditorViewModel(orderId = ID) },
             "ChapterEditor" to { getChapterEditorViewModel(bookId = ID) },
             "ContributorEdit" to ::getContributorEditViewModel,
             "UserProfile" to ::getUserProfileViewModel,

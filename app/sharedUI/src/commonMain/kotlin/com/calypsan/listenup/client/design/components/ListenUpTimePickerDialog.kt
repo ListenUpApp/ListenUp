@@ -33,6 +33,7 @@ fun ListenUpTimePickerDialog(
     onConfirm: (minuteOfDay: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    CountAsOpenOverlay()
     val haptics = LocalHaptics.current
     val state =
         rememberTimePickerState(

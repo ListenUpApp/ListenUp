@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.theme.Spacing
 
 /** The gap between two segments of a grouped list — Material 3 Expressive's segmented-list gap. */
-private val SEGMENT_GAP = 2.dp
+internal val SegmentGap = 2.dp
 
 /** Inner corner of a segment; the group's outer corners come from clipping the whole stack. */
 private val SEGMENT_INNER_CORNER = 4.dp
@@ -34,6 +35,22 @@ private val HEADER_MIN_HEIGHT = 40.dp
 
 /** The shape of one segment inside a [SegmentedGroup]: small corners, softened at the ends by the group. */
 internal val SegmentShape: Shape = RoundedCornerShape(SEGMENT_INNER_CORNER)
+
+/**
+ * The shape of segment [index] of [count] in a lazy list, which can't clip the whole stack as [SegmentedGroup] does:
+ * small corners between neighbours, the group's own at its ends.
+ */
+@Composable
+internal fun segmentShape(
+    index: Int,
+    count: Int,
+): Shape {
+    val group = MaterialTheme.shapes.medium
+    val inner = CornerSize(SEGMENT_INNER_CORNER)
+    val top = if (index == 0) group.topStart else inner
+    val bottom = if (index == count - 1) group.bottomStart else inner
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
+}
 
 /**
  * The fill of one segment. Segments sit a container level above the page, so the gaps between them
@@ -115,7 +132,7 @@ fun SegmentedGroup(
 ) {
     Column(
         modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
-        verticalArrangement = Arrangement.spacedBy(SEGMENT_GAP),
+        verticalArrangement = Arrangement.spacedBy(SegmentGap),
         content = content,
     )
 }

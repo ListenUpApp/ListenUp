@@ -87,6 +87,7 @@ fun AdaptiveSheet(
     scrollable: Boolean = true,
     content: @Composable ColumnScope.(SheetPresentation) -> Unit,
 ) {
+    CountAsOpenOverlay()
     val expanded =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
             WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND,

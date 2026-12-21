@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,13 +39,23 @@ class SeriesOrderSnackbarTest {
     private val snackbars = SnackbarHostState()
     private var seriesId by mutableStateOf("cosmere")
     private var isOpen by mutableStateOf(true)
+    private var isOpeningEditor = false
 
     @Before
     fun openPage() {
         composeRule.setContent {
+            val appScope = rememberCoroutineScope()
             CompositionLocalProvider(LocalSnackbarHostState provides snackbars) {
                 Column {
-                    if (isOpen) SeriesOrderSnackbar(seriesId = seriesId, events = eventFlow, onUndo = { undone += it })
+                    if (isOpen) {
+                        SeriesOrderSnackbar(
+                            seriesId = seriesId,
+                            events = eventFlow,
+                            onUndo = { undone += it },
+                            messageScope = appScope,
+                            outlivesPage = { isOpeningEditor },
+                        )
+                    }
                     SnackbarHost(snackbars)
                 }
             }
@@ -118,5 +129,21 @@ class SeriesOrderSnackbarTest {
         awaitGone("Following Series order for Cosmere")
 
         undone shouldHaveSize 0
+    }
+
+    @Test
+    fun `opening a new order's editor leaves its confirmation up, and Undo still takes back the pick`() {
+        val token = follow(CosmereOrders.ultimateChoice, CosmereOrders.ULTIMATE)
+        awaitText("Following Ultimate Read Order for Cosmere")
+
+        isOpeningEditor = true
+        isOpen = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Following Ultimate Read Order for Cosmere").assertExists()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitForIdle()
+
+        undone shouldHaveSize 1
+        undone.single() shouldBeSameInstanceAs token
     }
 }

@@ -3,10 +3,8 @@ package com.calypsan.listenup.client.features.bookdetail
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.presentation.bookdetail.byteSizeLabel
 import androidx.compose.runtime.Composable
-import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.design.components.ListenUpDestructiveDialog
-import com.calypsan.listenup.client.presentation.error.localized
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_delete_book_blocked
 import listenup.composeapp.generated.resources.book_detail_delete_server_body
@@ -24,10 +22,10 @@ import org.jetbrains.compose.resources.stringResource
  * downloads) and that it cannot be undone. The tracked count stays framed as what ListenUp knows: 66 folders in a real
  * library carry bonus PDFs the app never modelled, which is why "everything else in its folder" is in the sentence.
  *
- * [error] is the typed refusal from a previous attempt, rendered underneath. A [BookError.FolderNotExclusive] names the
- * book that blocked the delete, because "another book shares this folder" without saying which one leaves the admin
- * nothing to act on. Focus opens on Cancel. The confirm is the error-coloured text button every other
- * destructive confirm uses (m3.material.io/components/dialogs/guidelines: dialog actions are text buttons).
+ * [blockedBy] is the refusal of a previous attempt, rendered underneath: it names the book that shares the folder,
+ * because "another book shares this folder" without saying which one leaves the admin nothing to act on. Any other
+ * refusal is the app-wide snackbar's to show. Focus opens on Cancel. The confirm is the error-coloured text button
+ * every other destructive confirm uses (m3.material.io/components/dialogs/guidelines: dialog actions are text buttons).
  *
  * @param trackedFileCount audio files plus documents ListenUp knows about in this book's folder.
  * @param trackedBytes their combined size.
@@ -38,7 +36,7 @@ fun DeleteBookDialog(
     bookTitle: String,
     trackedFileCount: Int,
     trackedBytes: Long,
-    error: AppError?,
+    blockedBy: BookError.FolderNotExclusive?,
     isDeleting: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -51,19 +49,9 @@ fun DeleteBookDialog(
             stringResource(Res.string.book_detail_delete_server_body, trackedFileCount, size)
         }
     val refusal =
-        when (error) {
-            null -> {
-                ""
-            }
-
-            is BookError.FolderNotExclusive -> {
-                "\n\n" + stringResource(Res.string.book_detail_delete_book_blocked, error.otherBookTitle)
-            }
-
-            is AppError -> {
-                "\n\n" + error.localized()
-            }
-        }
+        blockedBy
+            ?.let { "\n\n" + stringResource(Res.string.book_detail_delete_book_blocked, it.otherBookTitle) }
+            .orEmpty()
     ListenUpDestructiveDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.book_detail_delete_server_title, bookTitle),

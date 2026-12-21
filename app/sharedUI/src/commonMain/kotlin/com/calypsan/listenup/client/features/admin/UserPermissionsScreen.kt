@@ -17,12 +17,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +53,6 @@ import com.calypsan.listenup.client.presentation.admin.PermissionSection
 import com.calypsan.listenup.client.presentation.admin.UserPermissionsUiState
 import com.calypsan.listenup.client.presentation.admin.UserPermissionsViewModel
 import com.calypsan.listenup.client.presentation.error.localized
-import com.calypsan.listenup.client.presentation.error.localizedString
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_admins_can_do_everything
 import listenup.composeapp.generated.resources.admin_admins_can_do_everything_body
@@ -99,7 +95,6 @@ fun UserPermissionsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ready = state as? UserPermissionsUiState.Ready
-    val snackbarHostState = remember { SnackbarHostState() }
     val actions =
         remember(viewModel) {
             PermissionsActions(
@@ -119,7 +114,6 @@ fun UserPermissionsScreen(
                 onBackClick()
             },
         )
-    LaunchedEffect(ready?.error) { ready?.error?.let { snackbarHostState.showSnackbar(it.localizedString()) } }
 
     ListenUpScaffold(
         modifier = modifier,
@@ -140,7 +134,6 @@ fun UserPermissionsScreen(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         UserPermissionsBody(state = state, actions = actions, padding = padding)
     }

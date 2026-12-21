@@ -44,7 +44,6 @@ import com.calypsan.listenup.web.nav.SEARCH_KEY
 import com.calypsan.listenup.web.nav.SERIES_KEY
 import com.calypsan.listenup.web.nav.browseTarget
 import com.calypsan.listenup.web.nav.bulkEditIds
-import com.calypsan.listenup.web.nav.editTargetOf
 import com.calypsan.listenup.web.nav.idUnder
 import com.calypsan.listenup.web.nav.isHeldBulkEdit
 import com.calypsan.listenup.web.nav.isServed
@@ -177,11 +176,11 @@ internal fun RouteContent(
     } else if (seriesId != null) {
         SeriesRouteContent(
             seriesId = seriesId,
-            editingSeriesId = route.editTargetOf(seriesId),
+            route = route,
             router = router,
-            openSeriesDetail = graph.openSeriesDetail,
-            openSeriesEdit = graph.openSeriesEdit,
+            graph = graph,
             playback = playback,
+            onToast = onToast,
             onActionToast = onActionToast,
         )
     } else if (isSeriesList) {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
+import com.calypsan.listenup.client.presentation.shelf.CreateEditShelfUiState
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.shell.RouteContent
 
@@ -96,7 +97,11 @@ private fun ShelfEditRoute(
             session.onDelete()
         },
         onDismissError = session.onDismissError,
-        onCancel = { if (shelfId == null) goHome() else router.navigate(Routes.shelf(shelfId), force = true) },
+        onCancel = {
+            // The page of a shelf that could not be opened has nothing to show either.
+            val cannotOpen = session.state.value is CreateEditShelfUiState.Error
+            if (shelfId == null || cannotOpen) goHome() else router.navigate(Routes.shelf(shelfId), force = true)
+        },
         hasChanges = session.hasChanges,
     )
 }

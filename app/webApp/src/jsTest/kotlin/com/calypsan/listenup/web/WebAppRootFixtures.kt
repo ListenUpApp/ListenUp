@@ -18,6 +18,10 @@ import com.calypsan.listenup.web.features.hardcover.fixedHardcoverMatch
 import com.calypsan.listenup.web.features.licences.fixedLicences
 import com.calypsan.listenup.web.features.licences.OpenLicences
 import com.calypsan.listenup.web.features.licences.LicencesUiState
+import com.calypsan.listenup.web.features.readingorder.FakeOrderEditor
+import com.calypsan.listenup.web.design.LocalToastQueue
+import com.calypsan.listenup.web.design.ToastQueue
+import com.calypsan.listenup.web.features.readingorder.OpenReadingOrderEditor
 import com.calypsan.listenup.web.features.admin.OpenAdmin
 import com.calypsan.listenup.web.features.admin.fixedAdmin
 import com.calypsan.listenup.client.presentation.admin.LibrarySettingsUiState
@@ -206,6 +210,7 @@ internal fun mountAt(
     openContributorEdit: OpenContributorEdit = fixedContributorEdit(ContributorEditUiState.Loading),
     openSeriesDetail: OpenSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
     openSeriesEdit: OpenSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
+    openReadingOrderEditor: OpenReadingOrderEditor = FakeOrderEditor().open,
     openChapterEditor: OpenChapterEditor = fixedChapterEditor(ChapterEditorUiState.Loading),
     matchDetails: MatchDetailsGraph = fixedMatchDetails(),
     openNotifications: OpenNotifications = fixedNotifications(NotificationsUiState.Empty),
@@ -261,6 +266,8 @@ internal fun mountAt(
     compositionProbe: (String) -> Unit = {},
     beforeRouteChange: (RouteChange) -> Unit = {},
     into: ViewportFrame? = null,
+    /** The app's toasts, for the dialogs to show inside themselves as they do in the app. */
+    toasts: ToastQueue? = null,
 ): Triple<HTMLElement, Router, Composition> {
     // A backstop for the ~60 callers that destructure only `(host, router)` and never dispose: an
     // orphaned shell keeps its palette's window key listener, and once the palette became a modal
@@ -275,7 +282,7 @@ internal fun mountAt(
     val host = into?.host ?: (document.createElement("div") as HTMLElement).also { document.body!!.appendChild(it) }
     val composition =
         renderComposable(root = host) {
-            CompositionLocalProvider(LocalCompositionProbe provides compositionProbe) {
+            CompositionLocalProvider(LocalCompositionProbe provides compositionProbe, LocalToastQueue provides toasts) {
                 InSurfaceWhen(into != null) {
                     WebAppRoot(
                         router = router,
@@ -290,6 +297,7 @@ internal fun mountAt(
                                 openContributorEdit = openContributorEdit,
                                 openSeriesDetail = openSeriesDetail,
                                 openSeriesEdit = openSeriesEdit,
+                                openReadingOrderEditor = openReadingOrderEditor,
                                 openNotifications = openNotifications,
                                 openNotificationPrefs = openNotificationPrefs,
                                 openProfile = openProfile,
@@ -529,11 +537,16 @@ internal class RecordingSeriesDetail {
         SeriesDetailSession(
             state = MutableStateFlow(readySeries(seriesId = id, seriesName = "Series $id")),
             events = emptyFlow(),
+            orderMade = emptyFlow(),
             addSubSeries = MutableStateFlow(AddSubSeriesUiState.Closed()),
             onToggleSection = {},
             onChooseOrder = {},
             onUndoChoice = {},
             onToggleNotInOrder = {},
+            onOpenNewOrder = {},
+            onCreateOrder = {},
+            onClearNewOrderError = {},
+            onDismissNewOrder = {},
             onAddSubSeriesEvent = {},
             close = {},
         )

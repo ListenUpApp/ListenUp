@@ -8,9 +8,10 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.Reading_order_follows
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Clock
+import kotlinx.coroutines.currentCoroutineContext
 
 /** A live follow of an order, with the user who owns it — the delete cascade's fan-out unit. */
-data class ReadingOrderFollower(
+private data class ReadingOrderFollower(
     val followId: String,
     val userId: String,
 )
@@ -162,18 +163,49 @@ class ReadingOrderFollowRepository(
         }
     }
 
+    /**
+     * Stores [follow] as [userId]'s choice, or returns false, writing nothing, when it names an order that isn't
+     * live. The check and the write share one transaction that takes its revision first, so no choice can land on
+     * an order just after its delete cleared the others.
+     */
+    internal suspend fun choose(
+        follow: ReadingOrderFollowSyncPayload,
+        userId: String,
+    ): Boolean {
+        val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            val revision = nextRevision()
+            val orderId = follow.readingOrderId
+            if (orderId != null && !db.readingOrdersQueries.isLive(orderId).executeAsOne()) {
+                false
+            } else {
+                val [_, event] =
+                    upsertEventInOpenTransaction(
+                        value = follow,
+                        suppressed = suppressed,
+                        userId = userId,
+                        revision = revision,
+                    )
+                if (!suppressed) captureAfterCommit(capture, event)
+                true
+            }
+        }
+    }
+
     /** "<userId>:<seriesId>" — the deterministic follow id both sides compute. */
     fun followId(
         userId: String,
         seriesId: String,
     ): String = "$userId:$seriesId"
 
-    /** Every live follow of [orderId], across users. */
-    suspend fun liveFollowersOf(orderId: String): List<ReadingOrderFollower> =
+    /** How many people with a live account follow [orderId]. */
+    suspend fun countFollowers(orderId: String): Int =
         suspendTransaction(db) {
             db.readingOrderFollowsQueries
-                .selectLiveFollowersOfOrder(orderId) { id, userId -> ReadingOrderFollower(id, userId) }
-                .executeAsList()
+                .countLiveFollowers(orderId)
+                .executeAsOne()
+                .toInt()
         }
 
     private fun Reading_order_follows.toSyncPayload(): ReadingOrderFollowSyncPayload =

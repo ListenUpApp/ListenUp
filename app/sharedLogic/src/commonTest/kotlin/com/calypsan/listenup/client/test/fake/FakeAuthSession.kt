@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PendingRegistration
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Minimal [AuthSession] test fake.
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * - [authState]: the reactive state observable. Defaults to [AuthState.Authenticated] so
  *   existing tests that only read `authState` are unaffected.
  * - [getUserIdResult]: what [getUserId] returns (the persisted id, `null` when signed out).
- *   Defaults to the non-null [userId] string for backwards compatibility.
+ *   Defaults to the non-null [userId] string for backwards compatibility. Set it to sign somebody out or in.
  *
  * Use the named-parameter overload for the race scenario:
  * ```kotlin
@@ -35,7 +36,7 @@ class FakeAuthSession(
 ) : AuthSession {
     override val authState: MutableStateFlow<AuthState> = MutableStateFlow(authState)
 
-    private val getUserIdResult: String? = userId
+    var getUserIdResult: String? = userId
 
     override suspend fun currentAuthEpoch(): Long = 0L
 
@@ -53,7 +54,10 @@ class FakeAuthSession(
 
     override suspend fun getSessionId(): String? = null
 
-    override suspend fun getUserId(): String? = getUserIdResult
+    /** How many times [getUserId] has been answered, for a test that has to act once somebody has asked. */
+    val userIdReads = MutableStateFlow(0)
+
+    override suspend fun getUserId(): String? = getUserIdResult.also { userIdReads.update { reads -> reads + 1 } }
 
     override suspend fun updateAccessToken(token: AccessToken) = Unit
 

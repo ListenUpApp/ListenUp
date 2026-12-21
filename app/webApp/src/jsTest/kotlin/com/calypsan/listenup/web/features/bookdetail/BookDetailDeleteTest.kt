@@ -10,10 +10,12 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.w3c.dom.EventInit
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.asList
+import org.w3c.dom.events.Event
 
 /**
  * Delete Book on the web — the admin's way to remove a book's folder from the server's disk.
@@ -105,11 +107,18 @@ class BookDetailDeleteTest :
         }
 
         test("a delete in flight holds the confirm button, so a second press cannot race the first") {
-            val host = rendered({ readyBook().copy(isAdmin = true, isDeletingBook = true) })
-
+            var deletes = 0
+            val state = mutableStateOf<BookDetailUiState>(readyBook().copy(isAdmin = true))
+            val host = rendered({ state.value }, onDeleteBook = { deletes++ })
             openDeleteDialog(host)
+            box(host).click()
+            state.value = readyBook().copy(isAdmin = true, isDeletingBook = true)
+            awaitFrame()
 
-            actions(host)[1].disabled shouldBe true
+            actions(host)[1].click()
+            awaitFrame()
+
+            deletes shouldBe 0
         }
 
         test("a refusal keeps the dialog open, the box still ticked, and names the book that blocked it") {
@@ -132,22 +141,50 @@ class BookDetailDeleteTest :
             box(host).checked shouldBe true
         }
 
-        test("any other refusal renders its own message") {
-            val host =
-                rendered({
-                    readyBook().copy(isAdmin = true, deleteError = TransportError.NetworkUnavailable())
-                })
-
+        test("any other refusal closes the dialog and is cleared: the app's own error message says it") {
+            var cleared = 0
+            val state = mutableStateOf<BookDetailUiState>(readyBook().copy(isAdmin = true))
+            val host = rendered({ state.value }, onClearDeleteError = { cleared++ })
             openDeleteDialog(host)
+            state.value = readyBook().copy(isAdmin = true, isDeletingBook = true)
+            awaitFrame()
+            dialog(host).shouldNotBeNull()
+            cleared = 0
 
-            host.querySelector("dialog.dlg .dlg-err")?.textContent shouldBe TransportError.NetworkUnavailable().message
+            state.value = readyBook().copy(isAdmin = true, deleteError = TransportError.NetworkUnavailable())
+            repeat(2) { awaitFrame() }
+
+            dialog(host).shouldBeNull()
+            host.querySelector(".dlg-err").shouldBeNull()
+            cleared shouldBe 1
+        }
+
+        test("neither Cancel nor Escape closes the dialog while the delete is running, so its answer is seen") {
+            val state = mutableStateOf<BookDetailUiState>(readyBook().copy(isAdmin = true))
+            val host = rendered({ state.value })
+            openDeleteDialog(host)
+            box(host).click()
+            state.value = readyBook().copy(isAdmin = true, isDeletingBook = true)
+            awaitFrame()
+
+            actions(host)[0].click()
+            awaitFrame()
+            dialog(host).shouldNotBeNull().dispatchEvent(Event("cancel", EventInit(cancelable = true))) shouldBe false
+            awaitFrame()
+
+            dialog(host).shouldNotBeNull()
         }
 
         test("dismissing closes the dialog and clears the refusal, so the next attempt starts clean") {
             var cleared = 0
             val host =
                 rendered(
-                    { readyBook().copy(isAdmin = true, deleteError = TransportError.NetworkUnavailable()) },
+                    {
+                        readyBook().copy(
+                            isAdmin = true,
+                            deleteError = BookError.FolderNotExclusive(otherBookId = "b-2", otherBookTitle = "Joyland"),
+                        )
+                    },
                     onClearDeleteError = { cleared++ },
                 )
 

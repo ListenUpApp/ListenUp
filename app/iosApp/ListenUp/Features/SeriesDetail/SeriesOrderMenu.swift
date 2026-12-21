@@ -1,14 +1,24 @@
 import SwiftUI
 
+/// What the order menu does. An action the reader may not take is nil, and its item absent.
+struct SeriesOrderActions {
+    let choose: (SeriesOrderPick) -> Void
+    let showAll: () -> Void
+    /// Ask for a new order's name.
+    var makeNew: (() -> Void)?
+    /// Open the editor of the order with this id.
+    var edit: (String) -> Void = { _ in }
+}
+
 /// The order the page's books are listed in, as a pop-up button: its label is the order showing, its menu every order
 /// on offer with a checkmark on that one (HIG, Pop-up buttons: "a flat list of mutually exclusive options"). Past a
-/// handful of user-made orders it ends with "All Reading Orders…", which opens them all in a searchable list.
+/// handful of user-made orders it goes on to "All Reading Orders…", which opens them all in a searchable list.
+/// Last come New and Edit, for a reader who may.
 struct SeriesOrderMenu: View {
     let order: SeriesOrderPage
     /// Takes the whole width with its name wrapping in full, for when it can't share the heading's line.
     var fillsWidth = false
-    let onChoose: (SeriesOrderPick) -> Void
-    let onShowAll: () -> Void
+    let actions: SeriesOrderActions
 
     var body: some View {
         Menu {
@@ -25,7 +35,17 @@ struct SeriesOrderMenu: View {
                 }
             }
             if order.hasMoreThanMenu {
-                Button(String(localized: "series.order_all_ios"), action: onShowAll)
+                Button(String(localized: "series.order_all_ios"), action: actions.showAll)
+            }
+            Section {
+                if let makeNew = actions.makeNew {
+                    Button(
+                        SeriesOrderText.makeNew(for: order.newOrderSeriesName), systemImage: "plus", action: makeNew
+                    )
+                }
+                if let editable = order.editable, case .userMade(let orderId) = editable.pick {
+                    Button(SeriesOrderText.edit(editable.name), systemImage: "pencil") { actions.edit(orderId) }
+                }
             }
         } label: {
             label
@@ -38,7 +58,7 @@ struct SeriesOrderMenu: View {
 
     /// Whether `option` is the order showing; setting it, either way, picks it.
     private func isShowing(_ option: SeriesOrderOption) -> Binding<Bool> {
-        Binding(get: { option.pick == order.selected }, set: { _ in onChoose(option.pick) })
+        Binding(get: { option.pick == order.selected }, set: { _ in actions.choose(option.pick) })
     }
 
     private var label: some View {

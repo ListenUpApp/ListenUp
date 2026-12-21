@@ -31,7 +31,8 @@ internal object CosmereOrders {
         booksHere: Int = 12,
         total: Int = 12,
         isSelected: Boolean = false,
-    ) = SeriesOrderOptionUi(id, name, maker, booksHere, total, isSelected)
+        canEdit: Boolean = false,
+    ) = SeriesOrderOptionUi(id, name, maker, booksHere, total, isSelected, canEdit)
 
     /** The orders made for Cosmere, as its own page or one below it offers them. */
     fun cosmereGroup(

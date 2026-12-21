@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.seriesdetail
 
 import com.calypsan.listenup.web.nav.RouteSession
 import androidx.lifecycle.ViewModelStore
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderMade
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderUndoToken
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailEvent
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
@@ -24,6 +25,8 @@ class SeriesDetailSession(
     val state: StateFlow<SeriesDetailUiState>,
     /** An order was followed: confirm it, with Undo. */
     val events: Flow<SeriesDetailEvent>,
+    /** An order was made here: open its editor. */
+    val orderMade: Flow<OrderMade>,
     /** The "Add sub-series" dialog the page's tile opens (editors only). */
     val addSubSeries: StateFlow<AddSubSeriesUiState>,
     /** Fold or unfold one sub-series' group of books. */
@@ -34,6 +37,14 @@ class SeriesDetailSession(
     val onUndoChoice: (OrderUndoToken) -> Unit,
     /** Fold or unfold "Not in this order". */
     val onToggleNotInOrder: () -> Unit,
+    /** Open the "New reading order" dialog. */
+    val onOpenNewOrder: () -> Unit,
+    /** Make an order by this name, follow it, and open its editor. */
+    val onCreateOrder: (name: String) -> Unit,
+    /** The name is being typed again: take its error away. */
+    val onClearNewOrderError: () -> Unit,
+    /** Close the "New reading order" dialog. */
+    val onDismissNewOrder: () -> Unit,
     /** Every event of the "Add sub-series" dialog. */
     val onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit,
     override val close: () -> Unit,
@@ -63,11 +74,16 @@ fun graphSeriesDetail(koin: Koin): OpenSeriesDetail =
         SeriesDetailSession(
             state = viewModel.state,
             events = viewModel.events,
+            orderMade = viewModel.orderMade,
             addSubSeries = viewModel.addSubSeries,
             onToggleSection = viewModel::toggleSection,
             onChooseOrder = viewModel::chooseOrder,
             onUndoChoice = viewModel::undoChoice,
             onToggleNotInOrder = viewModel::toggleNotInOrder,
+            onOpenNewOrder = viewModel::openNewOrder,
+            onCreateOrder = viewModel::createOrder,
+            onClearNewOrderError = viewModel::clearNewOrderError,
+            onDismissNewOrder = viewModel::dismissNewOrder,
             onAddSubSeriesEvent = viewModel::onAddSubSeriesEvent,
             close = store::clear,
         )

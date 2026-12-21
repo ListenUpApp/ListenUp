@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -302,16 +303,51 @@ class ShelfPagesTest :
             host.querySelector(".shelf-notice")?.getAttribute("role") shouldBe "alert"
         }
 
-        test("a refused save on the edit form is announced") {
+        test("a refused save is left to the app's own error message, and cleared here") {
+            var dismissed = 0
             val host =
                 mounts.mount {
-                    testShelfEditPage(
-                        CreateEditShelfUiState.Error("That shelf could not be saved."),
-                        true,
+                    ShelfEditPage(
+                        state = CreateEditShelfUiState.Error("That shelf could not be saved."),
+                        isEditing = false,
+                        onSave = { _, _, _ -> },
+                        onDelete = {},
+                        onDismissError = { dismissed++ },
+                        onCancel = {},
+                        hasChanges = { _, _, _ -> false },
                     )
                 }
+            awaitFrame()
 
-            host.querySelector(".shelf-form-error")?.getAttribute("role") shouldBe "alert"
+            host.querySelector("button[type=submit]").shouldNotBeNull()
+            host.textContent.orEmpty() shouldNotContain "That shelf could not be saved."
+            dismissed shouldBe 1
+        }
+
+        test("a shelf that is gone shows a way back, not an empty form to fill in") {
+            var back = 0
+            var dismissed = 0
+            val host =
+                mounts.mount {
+                    ShelfEditPage(
+                        state = CreateEditShelfUiState.Error("Shelf not found"),
+                        isEditing = true,
+                        onSave = { _, _, _ -> },
+                        onDelete = {},
+                        onDismissError = { dismissed++ },
+                        onCancel = { back++ },
+                        hasChanges = { _, _, _ -> false },
+                    )
+                }
+            awaitFrame()
+
+            host.querySelector("form").shouldBeNull()
+            host.textContent.orEmpty() shouldContain "This shelf could not be opened"
+            host.textContent.orEmpty() shouldNotContain "Shelf not found"
+            host.textContent.orEmpty() shouldNotContain "Delete shelf"
+            dismissed shouldBe 0
+            (host.querySelector(".shelf-edit button") as HTMLElement).click()
+            back shouldBe 1
         }
 
         test("dismissing the notice reports it once") {

@@ -4,6 +4,7 @@ import com.calypsan.listenup.web.nav.rememberUnsavedWorkGuard
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.presentation.shelf.CreateEditShelfUiState
 import com.calypsan.listenup.web.design.CheckboxField
 import com.calypsan.listenup.web.design.ConfirmDialog
+import com.calypsan.listenup.web.design.EmptyState
 import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.design.TextAreaField
@@ -18,7 +20,6 @@ import org.jetbrains.compose.web.attributes.onSubmit
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Form
-import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Text
 import com.calypsan.listenup.web.design.SkeletonRegion
 
@@ -58,19 +59,19 @@ fun ShelfEditPage(
     // Keyed on the opened shelf, so the fields carry it from their very first composition rather
     // than a frame later — and so a re-emission of the SAME shelf (a data class, so an equal key)
     // leaves whatever has been typed alone. Only a genuinely different shelf re-seeds.
-    var name by remember(opened) { mutableStateOf(opened?.name.orEmpty()) }
-    var description by remember(opened) { mutableStateOf(opened?.description.orEmpty()) }
-    var isPrivate by remember(opened) { mutableStateOf(opened?.isPrivate ?: false) }
+    val draft = remember(opened) { ShelfDraft(opened) }
     var confirmingDelete by remember { mutableStateOf(false) }
 
     val saving = state is CreateEditShelfUiState.Saving
+    val cannotOpen = isEditing && opened == null && state is CreateEditShelfUiState.Error
+    if (!cannotOpen) ClearRefusal(state, onDismissError)
     val guard =
         rememberUnsavedWorkGuard(
             dirty =
                 holdsDraft(
                     isEditing,
                     isLoaded = opened != null,
-                    changed = hasChanges(name, description, isPrivate),
+                    changed = hasChanges(draft.name, draft.description, draft.isPrivate),
                 ),
         )
     guard.Dialog()
@@ -84,58 +85,12 @@ fun ShelfEditPage(
             return@Div
         }
 
-        // A real <form>, so Enter submits and the browser's own field semantics apply — the same
-        // reason the auth screens are forms rather than divs full of inputs.
-        val submit = onSave
-        Form(attrs = {
-            classes("shelf-form")
-            this.onSubmit { event ->
-                event.preventDefault()
-                if (name.isNotBlank() && !saving) {
-                    submit(name.trim(), description.trim(), isPrivate)
-                }
-            }
-        }) {
-            Field(
-                label = "Name",
-                value = name,
-                onInput = { name = it },
-                placeholder = "Comfort reads",
-            )
-            TextAreaField(
-                label = "Description",
-                value = description,
-                onInput = { description = it },
-                placeholder = "What is this shelf for?",
-            )
-            CheckboxField(
-                label = "Private — only you can see this shelf",
-                checked = isPrivate,
-                onChange = { isPrivate = it },
-            )
-
-            (state as? CreateEditShelfUiState.Error)?.let { error ->
-                P(attrs = {
-                    classes("shelf-form-error")
-                    attr("role", "alert")
-                }) { Text(error.message) }
-                Button(kind = ButtonKind.Secondary, onClick = { onDismissError() }) { Text("Dismiss") }
-            }
-
-            Div(attrs = { classes("shelf-form-actions") }) {
-                Button(
-                    kind = ButtonKind.Primary,
-                    submit = true,
-                    attrs = {
-                        // Disabled on an empty name rather than validated after the fact: a shelf with
-                        // no name is the one input this form genuinely cannot accept.
-                        if (name.isBlank() || saving) attr("disabled", "")
-                    },
-                ) { Text(if (saving) "Saving…" else "Save") }
-
-                Button(kind = ButtonKind.Secondary, onClick = { guard.leave(onCancel) }) { Text("Cancel") }
-            }
+        if (cannotOpen) {
+            CannotOpen(onCancel)
+            return@Div
         }
+
+        ShelfForm(draft, saving, onSave, onCancel = { guard.leave(onCancel) })
 
         if (isEditing) {
             DeleteShelfSection(
@@ -146,6 +101,85 @@ fun ShelfEditPage(
                 onDelete = onDelete,
             )
         }
+    }
+}
+
+/** What the form holds now, starting from the shelf it [opened] on, or from nothing. */
+private class ShelfDraft(
+    opened: CreateEditShelfUiState.Loaded?,
+) {
+    var name by mutableStateOf(opened?.name.orEmpty())
+    var description by mutableStateOf(opened?.description.orEmpty())
+    var isPrivate by mutableStateOf(opened?.isPrivate ?: false)
+}
+
+@Composable
+private fun ShelfForm(
+    draft: ShelfDraft,
+    saving: Boolean,
+    onSave: (name: String, description: String, isPrivate: Boolean) -> Unit,
+    onCancel: () -> Unit,
+) {
+    // A real <form>, so Enter submits and the browser's own field semantics apply — the same
+    // reason the auth screens are forms rather than divs full of inputs.
+    val submit = onSave
+    Form(attrs = {
+        classes("shelf-form")
+        this.onSubmit { event ->
+            event.preventDefault()
+            if (draft.name.isNotBlank() && !saving) {
+                submit(draft.name.trim(), draft.description.trim(), draft.isPrivate)
+            }
+        }
+    }) {
+        Field(
+            label = "Name",
+            value = draft.name,
+            onInput = { draft.name = it },
+            placeholder = "Comfort reads",
+        )
+        TextAreaField(
+            label = "Description",
+            value = draft.description,
+            onInput = { draft.description = it },
+            placeholder = "What is this shelf for?",
+        )
+        CheckboxField(
+            label = "Private — only you can see this shelf",
+            checked = draft.isPrivate,
+            onChange = { draft.isPrivate = it },
+        )
+
+        Div(attrs = { classes("shelf-form-actions") }) {
+            Button(
+                kind = ButtonKind.Primary,
+                submit = true,
+                attrs = {
+                    // Disabled on an empty name rather than validated after the fact: a shelf with
+                    // no name is the one input this form genuinely cannot accept.
+                    if (draft.name.isBlank() || saving) attr("disabled", "")
+                },
+            ) { Text(if (saving) "Saving…" else "Save") }
+
+            Button(kind = ButtonKind.Secondary, onClick = { onCancel() }) { Text("Cancel") }
+        }
+    }
+}
+
+/** The app's own error message has already said a refused save or delete: it is done with, and the form stays as typed. */
+@Composable
+private fun ClearRefusal(
+    state: CreateEditShelfUiState,
+    onDismissError: () -> Unit,
+) {
+    LaunchedEffect(state) { if (state is CreateEditShelfUiState.Error) onDismissError() }
+}
+
+/** A shelf that never loaded leaves nothing to edit: the way back, not an empty form. The app's error message says why. */
+@Composable
+private fun CannotOpen(onBack: () -> Unit) {
+    EmptyState(title = "This shelf could not be opened") {
+        Button(kind = ButtonKind.Primary, onClick = onBack) { Text("Back") }
     }
 }
 

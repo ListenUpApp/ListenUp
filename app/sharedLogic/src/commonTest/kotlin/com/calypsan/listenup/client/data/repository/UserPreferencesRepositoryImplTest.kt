@@ -128,6 +128,24 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
         opType: String,
     ): List<PendingOperationV2Entity> = inserted.filter { it.domainName == domainName && it.entityId == entityId && it.opType == opType }
 
+    override suspend fun queuedOpsIn(
+        domainName: String,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ): List<PendingOperationV2Entity> = inserted.filter { it.domainName == domainName && it.failureCount <= maxAttempts }
+
+    override suspend fun queuedPayloadsBefore(
+        domainName: String,
+        opType: String,
+        before: Long,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ): List<String> =
+        inserted
+            .filter { it.domainName == domainName && it.opType == opType }
+            .filter { it.enqueuedAt < before && it.failureCount <= maxAttempts }
+            .map { it.payload }
+
     override suspend fun deleteQueuedOps(
         domainName: String,
         entityId: String,
@@ -156,6 +174,11 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
             }
         }
     }
+
+    // Nothing here is ever set aside: no preference op waits for another entity's create.
+    override suspend fun rearmSetAsideWith(createOpId: String) = Unit
+
+    override suspend fun deleteSetAsideWith(createOpId: String) = Unit
 
     override fun observeQueueDepth(
         ownerUserId: String?,
@@ -188,6 +211,9 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
     override suspend fun deleteAll() {
         inserted.clear()
     }
+
+    override suspend fun maxEnqueuedAtIn(domainName: String): Long? =
+        inserted.filter { it.domainName == domainName }.maxOfOrNull { it.enqueuedAt }
 
     override suspend fun maxEnqueuedAtFor(
         domainName: String,

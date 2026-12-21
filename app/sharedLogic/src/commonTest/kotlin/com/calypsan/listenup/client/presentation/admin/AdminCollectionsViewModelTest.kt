@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.presentation.admin
 
+import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.SharePermission
+import com.calypsan.listenup.api.error.LibraryError
 import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.client.domain.model.AccessMode
 import com.calypsan.listenup.client.domain.model.Collection
@@ -126,6 +128,26 @@ class AdminCollectionsViewModelTest :
 
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionsUiState.Ready>()
                 ready.error shouldBe "duplicate name"
+                ready.isCreating shouldBe false
+            }
+        }
+
+        test("createCollection with no library reports it on the error bus and as a transient error") {
+            runTest(dispatcher) {
+                // Only the fixture's stubbed collections are used, not its view model.
+                val [_, repo, _] = fixture(MutableStateFlow([]))
+                val noLibraries: LibraryRepository = mock { every { observeAll() } returns MutableStateFlow([]) }
+                val bus = ErrorBus()
+                val vm = AdminCollectionsViewModel(repo, noLibraries, bus)
+                advanceUntilIdle()
+
+                bus.errors.test {
+                    vm.createCollection("New")
+                    advanceUntilIdle()
+                    awaitItem() shouldBe LibraryError.NotFound()
+                }
+                val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionsUiState.Ready>()
+                ready.error shouldBe "No library available"
                 ready.isCreating shouldBe false
             }
         }

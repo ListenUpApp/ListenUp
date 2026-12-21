@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.presentation.genredestination.GenreDestinati
 import com.calypsan.listenup.client.presentation.home.HomeSlotPresenter
 import com.calypsan.listenup.client.presentation.home.HomeStatsViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
+import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailViewModel
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditViewModel
 import com.calypsan.listenup.client.presentation.shelf.CreateEditShelfViewModel
@@ -38,8 +39,21 @@ internal val seriesPresentationModule =
                 imageRepository = get(),
                 playbackPositionRepository = get(),
                 permissionsRepository = get(),
+                userRepository = get(),
                 networkMonitor = get(),
                 seriesEditRepository = get<SeriesEditRepository>(),
+                errorBus = get(),
+            )
+        }
+        // Scoped to one order, named by its id when the editor opens.
+        factory { params ->
+            ReadingOrderEditorViewModel(
+                orderId = params.get(),
+                readingOrderRepository = get(),
+                seriesRepository = get<SeriesRepository>(),
+                userRepository = get(),
+                permissionsRepository = get(),
+                networkMonitor = get(),
                 errorBus = get(),
             )
         }

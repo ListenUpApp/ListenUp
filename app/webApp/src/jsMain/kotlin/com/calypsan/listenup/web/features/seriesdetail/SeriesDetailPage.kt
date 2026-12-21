@@ -62,6 +62,12 @@ fun SeriesDetailPage(
     onToggleSection: (String) -> Unit,
     onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
     onToggleNotInOrder: () -> Unit,
+    onOpenNewOrder: () -> Unit,
+    onCreateOrder: (name: String) -> Unit,
+    onClearNewOrderError: () -> Unit,
+    onDismissNewOrder: () -> Unit,
+    /** Open the editor of one order, named with the series it was made for. */
+    onEditOrder: (orderId: String, seriesId: String) -> Unit,
     /** Each new value moves keyboard focus to the order button: where Undo leaves the reader. */
     orderFocusRequest: Int = 0,
     addSubSeries: AddSubSeriesUiState = AddSubSeriesUiState.Closed(),
@@ -90,6 +96,11 @@ fun SeriesDetailPage(
                         onToggleSection,
                         onChooseOrder,
                         onToggleNotInOrder,
+                        onOpenNewOrder,
+                        onCreateOrder,
+                        onClearNewOrderError,
+                        onDismissNewOrder,
+                        onEditOrder,
                         onAddSubSeriesEvent,
                         onOpenContributor,
                     ),
@@ -144,6 +155,11 @@ internal class SeriesPageActions(
     val onToggleSection: (String) -> Unit,
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
     val onToggleNotInOrder: () -> Unit,
+    val onOpenNewOrder: () -> Unit,
+    val onCreateOrder: (name: String) -> Unit,
+    val onClearNewOrderError: () -> Unit,
+    val onDismissNewOrder: () -> Unit,
+    val onEditOrder: (orderId: String, seriesId: String) -> Unit,
     val onAddSubSeriesEvent: (AddSubSeriesEvent) -> Unit,
     val onOpenContributor: (String) -> Unit,
 )
@@ -166,20 +182,22 @@ private fun ReadyContent(
     // An editor gets the panel on a flat series too: its tile is how a hierarchy starts.
     if (state.childSeries.isNotEmpty() || state.canEditMetadata) SubSeriesPanel(state, actions)
 
-    val orderButton: @Composable () -> Unit = { SeriesOrderButton(state, actions.onChooseOrder, orderFocusRequest) }
+    val orderButton: @Composable () -> Unit = { SeriesOrderButton(state, actions, orderFocusRequest) }
     // en.json's series.books
     Panel(
         title = "Books",
         trailing = { CountBadge(state.books.size) },
-        toolbar = orderButton.takeIf { state.offersOrders },
+        toolbar = orderButton.takeIf { state.offersOrders || state.canMakeOrders },
     ) {
         if (state.offersOrders) SeriesOrderSource(state, actions.onOpenSeries)
+        state.nudge?.let { nudge -> NewBooksNote(nudge) { actions.onEditOrder(nudge.orderId, state.seriesId) } }
         when (val list = state.order.list) {
             SeriesOrderList.Sections -> SectionedBooks(state, actions)
             is SeriesOrderList.ByPublication -> PublicationBooks(state, list, actions.onOpenBook)
             is SeriesOrderList.Numbered -> OrderedBooks(state, list, actions)
         }
     }
+    NewOrderDialog(state, actions)
 }
 
 /** Series order: each sub-series' group in turn, or a flat page's one section, which needs no heading. */

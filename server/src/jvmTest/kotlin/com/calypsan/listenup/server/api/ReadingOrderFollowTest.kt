@@ -13,6 +13,8 @@ import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.shouldFailWith
 import com.calypsan.listenup.server.testing.withSqlDatabase
+import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
+import com.calypsan.listenup.server.sync.SyncRegistry
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -124,6 +126,109 @@ class ReadingOrderFollowTest :
                         .revision shouldBe revision
                     jess.chooseReadingOrder(ids.cosmere, ReadingOrderChoice.SeriesOrder)
                     deps.follows.findLive(followId)!!.choice shouldBe ReadingOrderChoiceKind.SERIES
+                }
+            }
+        }
+
+        test("the follower count is people, not follows, and the maker counts too") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                ["simon", "jess", "priya"].forEach { sql.seedTestUser(it) }
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val simon = deps.serviceAs("simon")
+                    val ro = ReadingOrderId("ro")
+                    simon.createReadingOrder(ro, ids.cosmere, "URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro) shouldBe AppResult.Success(0)
+
+                    val following = ReadingOrderChoice.UserMade(ro)
+                    ["simon", "jess", "priya"].forEach { user ->
+                        deps
+                            .serviceAs(user)
+                            .chooseReadingOrder(ids.cosmere, following)
+                            .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    }
+                    deps
+                        .serviceAs("jess")
+                        .chooseReadingOrder(ids.mistborn, following)
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro) shouldBe AppResult.Success(3)
+
+                    deps
+                        .serviceAs("priya")
+                        .clearReadingOrderChoice(ids.cosmere)
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro) shouldBe AppResult.Success(2)
+                    deps.serviceAs("boss", UserRole.ADMIN).followerCount(ro) shouldBe AppResult.Success(2)
+                }
+            }
+        }
+
+        test("a follower whose account was deleted isn't counted") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                ["simon", "jess"].forEach { sql.seedTestUser(it) }
+                sql.seedTestUser("gone", deletedAt = 5)
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val ro = ReadingOrderId("ro")
+                    val simon = deps.serviceAs("simon")
+                    simon.createReadingOrder(ro, ids.cosmere, "URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    ["jess", "gone"].forEach { user ->
+                        deps
+                            .serviceAs(user)
+                            .chooseReadingOrder(ids.cosmere, ReadingOrderChoice.UserMade(ro))
+                            .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    }
+
+                    simon.followerCount(ro) shouldBe AppResult.Success(1)
+                }
+            }
+        }
+
+        test("following an order deleted meanwhile is ChoiceUnavailable, and stores nothing") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                sql.seedTestUser("jess")
+                val shared = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = shared.seedCosmere()
+                    val ro = ReadingOrderId("ro")
+                    shared.serviceAs("simon", UserRole.ADMIN).createReadingOrder(ro, ids.cosmere, "URO")
+                    val landing = LandsBeforeRead(sql, nth = 1) { landDelete("ro") }
+
+                    shared
+                        .copy(follows = ReadingOrderFollowRepository(landing, shared.hierarchy.bus, SyncRegistry()))
+                        .serviceAs("jess")
+                        .chooseReadingOrder(ids.cosmere, ReadingOrderChoice.UserMade(ro))
+                        .shouldFailWith<ReadingOrderError.ChoiceUnavailable>()
+
+                    landing.hasLanded shouldBe true
+                    shared.follows.findLive("jess:${ids.cosmere.value}") shouldBe null
+                }
+            }
+        }
+
+        test("only those who may change the order learn how many follow it") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                sql.seedTestUser("simon", canMakeReadingOrders = false)
+                sql.seedTestUser("jess")
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val ro = ReadingOrderId("ro")
+                    val simon = deps.serviceAs("simon", UserRole.ADMIN)
+                    simon.createReadingOrder(ro, ids.cosmere, "URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    deps.serviceAs("jess").followerCount(ro).shouldFailWith<ReadingOrderError.Forbidden>()
+                    // The maker, once they may no longer make orders.
+                    deps.serviceAs("simon").followerCount(ro).shouldFailWith<ReadingOrderError.Forbidden>()
+                    simon.followerCount(ReadingOrderId("ghost")).shouldFailWith<ReadingOrderError.NotFound>()
+                    simon.deleteReadingOrder(ro).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    simon.followerCount(ro).shouldFailWith<ReadingOrderError.NotFound>()
                 }
             }
         }

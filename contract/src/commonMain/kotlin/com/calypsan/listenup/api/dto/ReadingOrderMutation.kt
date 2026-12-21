@@ -90,7 +90,8 @@ sealed interface ReadingOrderBookMutation {
      * outbox coalesces these.
      *
      * @property readingOrderId the order being rearranged.
-     * @property orderedEntryIds its entries, first to last.
+     * @property orderedEntryIds the entries the device knew of, first to last. One it doesn't name stays right
+     *   behind the entry it followed.
      */
     @Serializable
     @SerialName("ReadingOrderBookMutation.Reorder")

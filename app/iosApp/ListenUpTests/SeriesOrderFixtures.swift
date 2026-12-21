@@ -18,10 +18,11 @@ enum SeriesOrderFixture {
 
     static func option(
         _ id: String, _ name: String, maker: String? = "Simon", booksHere: Int32 = 12, total: Int32 = 12,
-        isSelected: Bool = false
+        isSelected: Bool = false, canEdit: Bool = false
     ) -> SeriesOrderOptionUi {
         SeriesOrderOptionUi(
-            orderId: id, name: name, makerName: maker, booksHere: booksHere, total: total, isSelected: isSelected
+            orderId: id, name: name, makerName: maker, booksHere: booksHere, total: total, isSelected: isSelected,
+            canEdit: canEdit
         )
     }
 
@@ -58,13 +59,15 @@ enum SeriesOrderFixture {
     }
 
     /// Cosmere in the Ultimate Read Order, made for it by Simon.
-    static func following(_ list: SeriesOrderListNumbered = numbered()) -> SeriesOrderUi {
+    static func following(
+        _ list: SeriesOrderListNumbered = numbered(), canEdit: Bool = false
+    ) -> SeriesOrderUi {
         SeriesOrderUi(
             selected: SeriesOrderChoiceUiUserMade(orderId: "ultimate"),
             inheritedFrom: nil,
             groups: [group(cosmere, isOwn: true, [
                 option("in-world", "In-world chronology", maker: "Jess", booksHere: 18, total: 18),
-                option("ultimate", ultimate, isSelected: true)
+                option("ultimate", ultimate, isSelected: true, canEdit: canEdit)
             ])],
             list: list
         )
@@ -112,7 +115,9 @@ enum SeriesOrderFixture {
     static func ready(
         name: String = "Cosmere", books: [BookListItem] = books, order: SeriesOrderUi = .builtIn(),
         childSeries: [ChildSeriesUi] = [], bookSections: [SeriesBookSection] = [], resume: SeriesResumeUi? = nil,
-        progress: [BookId: BookProgressInProgress] = [:], finished: Set<BookId> = []
+        progress: [BookId: BookProgressInProgress] = [:], finished: Set<BookId> = [],
+        canMakeOrders: Bool = false, newOrder: NewOrderUi? = nil, nudge: NewBooksNudgeUi? = nil,
+        ancestors: [SeriesCrumb] = []
     ) -> SeriesDetailUiStateReady {
         SeriesDetailUiStateReady(
             seriesId: "page", seriesName: name, seriesDescription: nil, seriesAuthors: [], seriesNarrator: nil,
@@ -120,8 +125,9 @@ enum SeriesOrderFixture {
             totalDuration: ExportedKotlinPackages.kotlin.time.Duration.Companion.shared.ZERO,
             books: books, bookProgress: progress, finishedBookIds: finished,
             resumeTarget: resume.map { BookId(value: $0.bookId) },
-            ancestors: [], childSeries: childSeries, bookSections: bookSections, resumeBook: resume, order: order,
-            canEditMetadata: false, isOnline: true
+            ancestors: ancestors, childSeries: childSeries, bookSections: bookSections, resumeBook: resume,
+            order: order,
+            canMakeOrders: canMakeOrders, newOrder: newOrder, nudge: nudge, canEditMetadata: false, isOnline: true
         )
     }
 

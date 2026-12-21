@@ -31,7 +31,6 @@ struct MainTabView: View {
     /// Whether the tab bar lists the Library sections (sidebar shown) or collapses them into one
     /// item (sidebar hidden); reported by every tab's stack through `TabBarSectionsProbe`.
     @State private var isTabBarShowingSections = true
-    @State private var bookLinkError: BookLinkError?
     /// The window's book share links, for every book context menu under the shell.
     @State private var shareLinks = BookShareLinks()
     /// Identifies this window to the process-wide `PushTapRouter`, so a tap lands in one window.
@@ -52,13 +51,12 @@ struct MainTabView: View {
     /// Pairs the mini player's cover with the full player that zooms out of it.
     @Namespace private var playerNamespace
 
-    private enum BookLinkError: Identifiable {
+    private enum BookLinkError {
         case wrongServer, notConnected
-        var id: Int { self == .wrongServer ? 0 : 1 }
-        var message: String {
+        var alert: ErrorAlert {
             switch self {
-            case .wrongServer: String(localized: "error.book_wrong_server")
-            case .notConnected: String(localized: "error.book_not_connected")
+            case .wrongServer: ErrorAlert(title: String(localized: "error.book_wrong_server"), message: nil)
+            case .notConnected: ErrorAlert(title: String(localized: "error.book_not_connected"), message: nil)
             }
         }
     }
@@ -243,12 +241,6 @@ struct MainTabView: View {
             deepLinkRouter.sceneWentAway(sceneID)
             playerObserver?.requests.sceneWentAway(sceneID)
         }
-        .alert(
-            bookLinkError?.message ?? "",
-            isPresented: Binding(get: { bookLinkError != nil }, set: { if !$0 { bookLinkError = nil } })
-        ) {
-            Button(String(localized: "common.ok"), role: .cancel) {}
-        }
     }
 
     // MARK: - Deep links
@@ -259,8 +251,8 @@ struct MainTabView: View {
         switch claimed {
         case .openBook(let id): shell.open(BookDestination(id: id))
         case .openSearch: shell.focusSearch()
-        case .wrongServer: bookLinkError = .wrongServer
-        case .notConnected: bookLinkError = .notConnected
+        case .wrongServer: ErrorAlertCenter.shared.post(BookLinkError.wrongServer.alert)
+        case .notConnected: ErrorAlertCenter.shared.post(BookLinkError.notConnected.alert)
         case .none, .claimInvite: break
         }
     }

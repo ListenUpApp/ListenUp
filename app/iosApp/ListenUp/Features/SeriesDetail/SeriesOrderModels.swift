@@ -38,6 +38,8 @@ struct SeriesOrderOption: Identifiable, Hashable {
     let name: String
     /// "By Simon · 12 books", "6 of 12 books here"; nil for the built-in two.
     var detail: String?
+    /// The reader made it, or is an admin.
+    var canEdit = false
 
     var id: SeriesOrderPick { pick }
 }
@@ -74,7 +76,8 @@ extension SeriesOrderGroup {
                         makerName: isOwn ? option.makerName : nil,
                         booksHere: Int(option.booksHere),
                         total: Int(option.total)
-                    )
+                    ),
+                    canEdit: option.canEdit
                 )
             },
             isFromAbove: !isOwn
@@ -148,12 +151,19 @@ struct SeriesOrderPage: Hashable {
     var listing: SeriesOrderListing = .sections
     var pageName = ""
     var bookCount = 0
+    /// The series to name where a new order is offered; nil at the top of the hierarchy.
+    var newOrderSeriesName: String?
 
     /// Most user-made orders the menu lists before it hands over to the full list.
     static let menuLimit = 5
 
     var numbered: NumberedOrder? {
         if case .numbered(let order) = listing { order } else { nil }
+    }
+
+    /// The order showing, when the reader may change it.
+    var editable: SeriesOrderOption? {
+        userGroups.lazy.flatMap(\.options).first { $0.pick == selected && $0.canEdit }
     }
 
     /// The order showing, for the button: "Ultimate Read Order".
@@ -239,7 +249,8 @@ extension SeriesOrderPage {
             userGroups: order.groups.map(SeriesOrderGroup.init),
             listing: SeriesOrderListing(order.list, makerName: order.featured?.makerName),
             pageName: ready.seriesName,
-            bookCount: ready.books.count
+            bookCount: ready.books.count,
+            newOrderSeriesName: ready.newOrderSeriesName
         )
     }
 }

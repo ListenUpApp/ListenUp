@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,8 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImagePainter
@@ -78,6 +74,8 @@ import listenup.composeapp.generated.resources.edit_frame_zoom_value
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import com.calypsan.listenup.client.design.components.ListenUpBasicDialog
+import com.calypsan.listenup.client.design.components.ListenUpFullScreenDialog
 
 /** The tablet dialog's width and stage, from board `android-tablet`: a 560 dp dialog around a 512×384 dp stage. */
 private val DIALOG_WIDTH = 560.dp
@@ -94,7 +92,6 @@ private const val CENTRE_SLACK = 1e-6
  * receives the canonical frame (spec §6.2), so what is saved is what was shown. [previews] draw the
  * live frame in display shapes the cut-out does not show, captioned [previewLabel].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FrameEditorDialog(
     source: FrameEditorSource,
@@ -122,13 +119,9 @@ fun FrameEditorDialog(
         )
     }
     if (isWideEditor()) {
-        BasicAlertDialog(onDismissRequest = onCancel, content = content)
+        ListenUpBasicDialog(onDismissRequest = onCancel, content = content)
     } else {
-        Dialog(
-            onDismissRequest = onCancel,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            content = content,
-        )
+        ListenUpFullScreenDialog(onDismissRequest = onCancel, content = content)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.seriesdetail
 
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.model.BookListItem
 
 /**
@@ -63,6 +64,8 @@ data class SeriesOrderGroupUi(
  * @property booksHere how many of its books are on this page — equal to [total] on the page it was made for.
  * @property total how many books the whole order has for this reader. One it holds twice counts once.
  * @property isSelected whether the page shows it now.
+ * @property canEdit whether the reader may change it, on the page it was made for: the "Edit" beside it is there only
+ *   then. On the page of a sub-series, an order from above is edited on the series it was made for.
  */
 data class SeriesOrderOptionUi(
     val orderId: String,
@@ -71,6 +74,7 @@ data class SeriesOrderOptionUi(
     val booksHere: Int,
     val total: Int,
     val isSelected: Boolean,
+    val canEdit: Boolean = false,
 )
 
 /** The series page's books, in the shape the chosen order lists them. */
@@ -145,6 +149,35 @@ data class BookPlaceUi(
 data class ResumeOrderUi(
     val name: String,
     val number: Int,
+)
+
+/**
+ * The "New reading order" dialog, while it is open. The name being typed is the screen's own.
+ *
+ * @property nameError why the last name given was refused; null once it is typed in again.
+ * @property isCreating true while the order is being made. The dialog stays, its buttons off.
+ */
+data class NewOrderUi(
+    val nameError: AppError? = null,
+    val isCreating: Boolean = false,
+)
+
+/**
+ * "2 new books in Cosmere aren't in this order", for the maker of the order the page shows.
+ *
+ * @property orderId the order whose editor "Add them" opens.
+ * @property count how many books, one or more.
+ */
+data class NewBooksNudgeUi(
+    val orderId: String,
+    val seriesName: String,
+    val count: Int,
+)
+
+/** The reader made the order [orderId] on [seriesId]: open its editor. */
+data class OrderMade(
+    val orderId: String,
+    val seriesId: String,
 )
 
 /** One-shot events of the series page. */

@@ -33,6 +33,12 @@ internal class PointerDrag(
         }
     }
 
+    /** Moves to [clientY] in [steps] equal steps. */
+    suspend fun moveTo(
+        clientY: Double,
+        steps: Int = 1,
+    ) = moveBy(clientY - y, steps)
+
     fun up() = dispatch("pointerup", buttons = 0)
 
     private fun dispatch(

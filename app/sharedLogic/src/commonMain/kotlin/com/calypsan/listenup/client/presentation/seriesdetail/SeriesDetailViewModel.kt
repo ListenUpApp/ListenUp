@@ -18,17 +18,22 @@ import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.readingorder.asChoice
+import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
+import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesUiState
 import com.calypsan.listenup.client.presentation.seriesedit.SubSeriesAdder
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,13 +43,13 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
@@ -64,6 +69,7 @@ class SeriesDetailViewModel internal constructor(
     private val imageRepository: ImageRepository,
     playbackPositionRepository: PlaybackPositionRepository,
     permissionsRepository: PermissionsRepository,
+    userRepository: UserRepository,
     networkMonitor: NetworkMonitor,
     seriesEditRepository: SeriesEditRepository,
     private val errorBus: ErrorBus,
@@ -83,6 +89,12 @@ class SeriesDetailViewModel internal constructor(
             readingOrderRepository.observeReadingOrders(),
             ::ReadingOrderResolver,
         )
+
+    /** What the reader may do with reading orders, live. */
+    private val orderAccess = observeReadingOrderAccess(userRepository, permissionsRepository)
+
+    /** The "New reading order" dialog, while it is open. */
+    private val newOrderDialog = MutableStateFlow<NewOrderUi?>(null)
 
     /** Whether the reader may edit the series (Edit metadata), and whether the server can be reached to do it. */
     private val hierarchyAccess: Flow<Pair<Boolean, Boolean>> =
@@ -111,9 +123,14 @@ class SeriesDetailViewModel internal constructor(
                         flow2 = playbackPositionRepository.observeAll(),
                         flow3 = folds,
                         flow4 = hierarchyAccess,
-                    ) { page, positions, folds, [canEdit, online] ->
+                        flow5 = newOrderDialog,
+                    ) { page, positions, folds, [canEdit, online], newOrder ->
                         if (page != null) {
-                            buildReadyState(page, positions, folds).copy(canEditMetadata = canEdit, isOnline = online)
+                            buildReadyState(page, positions, folds).copy(
+                                canEditMetadata = canEdit,
+                                isOnline = online,
+                                newOrder = newOrder?.takeIf { page.canMakeOrders },
+                            )
                         } else {
                             SeriesDetailUiState.Error("Series not found")
                         }
@@ -136,7 +153,8 @@ class SeriesDetailViewModel internal constructor(
         combine(
             seriesRepository.observeSeriesWithBooks(id),
             seriesRepository.observeSeriesLineage(id),
-            orderResolver.map { it.ordersOn(SeriesId(id)) }.distinctUntilChanged(),
+            combine(orderResolver, orderAccess) { resolver, access -> resolver.ordersOn(SeriesId(id), access) }
+                .distinctUntilChanged(),
         ) { seriesWithBooks, lineage, orders -> seriesWithBooks?.let { seriesPage(it, lineage, orders) } }
 
     /** Set the series to observe. Safe to call repeatedly with the same id. */
@@ -144,6 +162,7 @@ class SeriesDetailViewModel internal constructor(
         if (seriesIdFlow.value != seriesId) {
             folds.value = ReaderFolds()
             undoableChoice = null
+            newOrderDialog.value = null
             coverFetchRequested = false
         }
         seriesIdFlow.value = seriesId
@@ -244,6 +263,69 @@ class SeriesDetailViewModel internal constructor(
             }
     }
 
+    private val orderMadeChannel = Channel<OrderMade>(Channel.BUFFERED)
+
+    /**
+     * The reader made an order on the series that is open: open its editor. Its [SeriesDetailEvent.OrderFollowed]
+     * came first. The two are separate flows so that whoever shows the confirmation and whoever navigates can each
+     * collect their own.
+     */
+    val orderMade: Flow<OrderMade> =
+        orderMadeChannel.receiveAsFlow().filter { it.seriesId == seriesIdFlow.value }
+
+    /** Open the "New reading order" dialog. */
+    fun openNewOrder() {
+        newOrderDialog.update { it ?: NewOrderUi() }
+    }
+
+    /** Close the dialog without making anything. Does nothing while an order is being made. */
+    fun dismissNewOrder() {
+        newOrderDialog.update { if (it?.isCreating == true) it else null }
+    }
+
+    /** The reader is typing a name again: take the error away. */
+    fun clearNewOrderError() {
+        newOrderDialog.update { it?.copy(nameError = null) }
+    }
+
+    /**
+     * Make an order called [name] on this series and follow it, as [chooseOrder] does and with the same Undo, which
+     * takes back the follow and not the order. Then [orderMade] opens its editor. A refused name stays in the dialog
+     * as [NewOrderUi.nameError]. Leaving the page meanwhile stops none of it.
+     */
+    fun createOrder(name: String) {
+        val id = seriesIdFlow.value ?: return
+        val mayMake = (state.value as? SeriesDetailUiState.Ready)?.canMakeOrders == true
+        if (!mayMake || newOrderDialog.value?.isCreating == true) return
+        newOrderDialog.value = NewOrderUi(isCreating = true)
+        val _ =
+            viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                // Both or neither: an order made and then not followed would look as if it hadn't been made.
+                withContext(NonCancellable) { createAndFollow(SeriesId(id), name) }
+            }
+    }
+
+    private suspend fun createAndFollow(
+        seriesId: SeriesId,
+        name: String,
+    ) {
+        when (val result = readingOrderRepository.create(seriesId, name)) {
+            is AppResult.Success -> {
+                val orderId = result.data.value
+                orderChanges.withLock { follow(seriesId, SeriesOrderChoiceUi.UserMade(orderId)) }
+                if (seriesIdFlow.value != seriesId.value) return
+                newOrderDialog.value = null
+                val _ = orderMadeChannel.trySend(OrderMade(orderId = orderId, seriesId = seriesId.value))
+            }
+
+            is AppResult.Failure -> {
+                val nameError = result.error.takeIf { it.isAboutTheName }
+                if (seriesIdFlow.value == seriesId.value) newOrderDialog.value = NewOrderUi(nameError = nameError)
+                if (nameError == null) errorBus.emit(result.error)
+            }
+        }
+    }
+
     private val subSeries =
         SubSeriesAdder(
             scope = viewModelScope,
@@ -320,6 +402,8 @@ class SeriesDetailViewModel internal constructor(
                     page.resume(it, hasStarted = bookProgress.isNotEmpty() || finishedBookIds.isNotEmpty())
                 },
             order = page.order.foldedBy(folds),
+            canMakeOrders = page.canMakeOrders,
+            nudge = page.nudge,
             ancestors = lineage.ancestors.map { SeriesCrumb(id = it.id.value, name = it.name) },
             childSeries =
                 lineage.children.map { child ->
@@ -427,6 +511,12 @@ sealed interface SeriesDetailUiState {
         val resumeBook: SeriesResumeUi? = null,
         /** The order switcher, and the books as the chosen order lists them. [books] stays in Series order. */
         val order: SeriesOrderUi = SeriesOrderUi(),
+        /** Whether the reader may make reading orders. "New reading order" is there only then. */
+        val canMakeOrders: Boolean = false,
+        /** The "New reading order" dialog, while it is open. */
+        val newOrder: NewOrderUi? = null,
+        /** The new books the maker of the order showing is told about; null when there are none to mention. */
+        val nudge: NewBooksNudgeUi? = null,
         /** Whether the reader may edit the series and its hierarchy (Edit metadata; admins always may). */
         val canEditMetadata: Boolean = false,
         /** Whether the device has a network route; hierarchy changes need the server. */
@@ -440,6 +530,12 @@ sealed interface SeriesDetailUiState {
          * it needs an order someone made — which an empty series may have too.
          */
         val offersOrders: Boolean get() = books.size > 1 || order.groups.isNotEmpty()
+
+        /**
+         * The series to name where a new order is offered, "New order for Mistborn", so that nobody takes it for one
+         * of the series above. Null at the top of the hierarchy, where the plain "New reading order" is enough.
+         */
+        val newOrderSeriesName: String? get() = seriesName.takeIf { ancestors.isNotEmpty() }
 
         /** Number of finished books, for the hero "X finished" stat. */
         val finishedCount: Int get() = finishedBookIds.size

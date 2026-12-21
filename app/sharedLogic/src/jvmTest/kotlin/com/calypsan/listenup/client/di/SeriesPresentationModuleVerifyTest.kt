@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
@@ -31,6 +32,8 @@ import org.koin.test.verify.verify
  *  - [ErrorBus] — owned by `appCoreModule`.
  *  - [NetworkMonitor] — owned by the platform module.
  *  - [PermissionsRepository] — owned by `socialModule`.
+ *  - [UserRepository] — owned by `socialModule`.
+ *  - [String] — the order id the reading-order editor is opened with.
  */
 @OptIn(KoinExperimentalAPI::class)
 class SeriesPresentationModuleVerifyTest :
@@ -41,6 +44,8 @@ class SeriesPresentationModuleVerifyTest :
                 extraTypes =
                     [
                         PermissionsRepository::class,
+                        UserRepository::class,
+                        String::class,
                         SeriesRepository::class,
                         ReadingOrderRepository::class,
                         ImageRepository::class,

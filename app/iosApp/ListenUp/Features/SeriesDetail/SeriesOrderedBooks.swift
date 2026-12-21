@@ -9,8 +9,7 @@ struct SeriesBooksHeader: View {
     let order: SeriesOrderPage
     /// Set where the list can be reversed.
     var isReversed: Binding<Bool>?
-    let onChoose: (SeriesOrderPick) -> Void
-    let onShowAllOrders: () -> Void
+    let actions: SeriesOrderActions
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -49,7 +48,7 @@ struct SeriesBooksHeader: View {
     }
 
     private func menu(fillsWidth: Bool) -> some View {
-        SeriesOrderMenu(order: order, fillsWidth: fillsWidth, onChoose: onChoose, onShowAll: onShowAllOrders)
+        SeriesOrderMenu(order: order, fillsWidth: fillsWidth, actions: actions)
     }
 
     @ViewBuilder private var reverseButton: some View {
@@ -85,6 +84,18 @@ struct FullOrderNoteRows: View {
         NavigationLink(value: SeriesDestination(id: note.seriesId)) {
             Text(note.link).foregroundStyle(Color.luTint)
         }
+    }
+}
+
+/// "2 new books in Cosmere aren't in this order", for the reader who made it, and the way to add them.
+struct NewBooksNoteRows: View {
+    let note: NewBooksNote
+    let onAdd: () -> Void
+
+    var body: some View {
+        Text(note.text).font(.subheadline)
+        Button(note.action, action: onAdd)
+            .foregroundStyle(Color.luTint)
     }
 }
 

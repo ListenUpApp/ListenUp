@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.shelf
 
+import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.api.result.AppResult
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -90,6 +91,7 @@ class CreateEditShelfViewModel(
                             isPrivate = shelf.isPrivate,
                         )
                     } else {
+                        errorBus.emit(ShelfError.NotFound())
                         CreateEditShelfUiState.Error("Shelf not found")
                     }
                 } catch (e: kotlin.coroutines.cancellation.CancellationException) {

@@ -118,14 +118,9 @@ fun AdminCollectionsScreen(
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var collectionToDelete by remember { mutableStateOf<Collection?>(null) }
 
-    // Transient mutation-failure error in snackbar (only meaningful in Ready).
     val readyError = (state as? AdminCollectionsUiState.Ready)?.error
-    LaunchedEffect(readyError) {
-        readyError?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.clearError()
-        }
-    }
+    // The error bus carries this failure too, and the app-wide snackbar says it: here it is only cleared.
+    LaunchedEffect(readyError) { if (readyError != null) viewModel.clearError() }
 
     // Create-success snackbar (only meaningful in Ready).
     val collectionCreatedMessage = stringResource(Res.string.admin_collection_created)

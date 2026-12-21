@@ -2,6 +2,12 @@
 
 package com.calypsan.listenup.server.api
 
+import kotlin.time.Instant
+import kotlin.time.Clock
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.longs.shouldBeGreaterThan
+import com.calypsan.listenup.server.sync.SyncRegistry
+import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
@@ -14,7 +20,14 @@ import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.shouldFailWith
 import com.calypsan.listenup.server.testing.withSqlDatabase
+import com.calypsan.listenup.api.sync.SyncDomains
+import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
+import com.calypsan.listenup.server.sync.FirehoseSuppressed
+import com.calypsan.listenup.server.sync.FrameCapture
+import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -278,7 +291,7 @@ class ReadingOrderMembershipTest :
             }
         }
 
-        test("reorder puts listed entries first in the given order, keeps unlisted entries after, ignores strangers") {
+        test("reorder puts the listed entries in the given order, keeps the rest beside what they follow, ignores strangers") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -308,7 +321,8 @@ class ReadingOrderMembershipTest :
                     // Another device adds elantris; this device's queued reorder only knew e1 and e2.
                     svc.addBookToReadingOrder(RO, BookId("elantris"), entry("e3"))
                     svc.reorderReadingOrder(RO, [entry("e2"), entry("e1")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly ["woa", "tfe", "elantris"]
+                    // It was added behind woa, and goes along with it.
+                    deps.bookIdsOf("ro") shouldContainExactly ["woa", "elantris", "tfe"]
                 }
             }
         }
@@ -331,18 +345,15 @@ class ReadingOrderMembershipTest :
             }
         }
 
-        test("a reorder naming only some entries moves them first and renumbers the rest after, in their old order") {
+        test("a reorder renumbers over the gap a removed entry left") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
                 runTest {
-                    val ids = deps.seedCosmere()
-                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
-                    svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), entry("e$i")) }
-                    svc.reorderReadingOrder(RO, [entry("e2")]).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                    deps.bookIdsOf("ro") shouldContainExactly ["elantris", "tfe", "woa"]
-                    deps.members.liveMembers("ro").map { it.position } shouldContainExactly [0, 1, 2]
+                    val svc = deps.filledOrder("tfe", "woa", "elantris")
+                    svc.removeReadingOrderEntry(RO, entry("e0"))
+                    svc.reorderReadingOrder(RO, ["e2", "e1"].map(::entry)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.members.liveMembers("ro").map { it.id to it.position } shouldContainExactly ["e2" to 0, "e1" to 1]
                 }
             }
         }
@@ -366,6 +377,38 @@ class ReadingOrderMembershipTest :
             }
         }
 
+        test("a reorder moves the order itself too, published once and after its entries; one that moves nothing doesn't") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this).withOrdersOn(AdjustableClock())
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    ["tfe", "woa", "elantris"].forEachIndexed { i, b -> svc.addBookToReadingOrder(RO, BookId(b), entry("e$i")) }
+                    val before = deps.orders.findLive("ro").shouldNotBeNull()
+                    val bus = deps.hierarchy.bus
+                    val published = bus.subscribe().replayCache.size
+
+                    svc.reorderReadingOrder(RO, ["e0", "e1"].map(::entry)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    deps.orders.findLive("ro") shouldBe before
+                    bus.subscribe().replayCache.size shouldBe published
+
+                    svc.reorderReadingOrder(RO, ["e1", "e0", "e2"].map(::entry)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    val after = deps.orders.findLive("ro").shouldNotBeNull()
+                    after.updatedAt shouldBeGreaterThan before.updatedAt
+                    after.revision shouldBeGreaterThan deps.members.liveMembers("ro").maxOf { it.revision }
+                    after shouldBe before.copy(revision = after.revision, updatedAt = after.updatedAt)
+                    bus
+                        .subscribe()
+                        .replayCache
+                        .drop(published)
+                        .map { it.event.id } shouldContainExactly ["e1", "e0", "ro"]
+                }
+            }
+        }
+
         test("a reorder over 5000 ids is InvalidInput and changes nothing") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
@@ -385,13 +428,227 @@ class ReadingOrderMembershipTest :
             }
         }
 
-        test("tolerantOrder handles an empty request, repeats and all strangers") {
-            tolerantOrder(["a", "b"], []) shouldContainExactly ["a", "b"]
-            tolerantOrder(["a", "b", "c"], ["c", "c", "a"]) shouldContainExactly ["c", "a", "b"]
-            tolerantOrder(["a", "b"], ["x", "y"]) shouldContainExactly ["a", "b"]
-            tolerantOrder([], ["x"]) shouldContainExactly []
+        test("a rearrangement by someone who can't see every book leaves the others beside what they follow") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val svc = deps.filledOrder("tfe", "woa", "elantris")
+
+                    svc.reorderReadingOrder(RO, ["e2", "e0"].map(::entry)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    deps.members.liveMembers("ro").map { it.id } shouldContainExactly ["e2", "e0", "e1"]
+                }
+            }
+        }
+
+        test("adding a book and removing one each move the order too, published once and after the entry; a replay doesn't") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val clock = AdjustableClock()
+                val deps = makeReadingOrderDeps(this).withOrdersOn(clock)
+                runTest {
+                    val svc = deps.filledOrder("tfe")
+
+                    suspend fun publishedBy(edit: suspend () -> AppResult<Unit>): List<String> {
+                        val bus = deps.hierarchy.bus
+                        val before = bus.subscribe().replayCache.size
+                        edit().shouldBeInstanceOf<AppResult.Success<Unit>>()
+                        return bus
+                            .subscribe()
+                            .replayCache
+                            .drop(before)
+                            .map { it.event.id }
+                    }
+
+                    var before = deps.orders.findLive("ro").shouldNotBeNull()
+                    for (edit in [
+                        suspend { svc.addBookToReadingOrder(RO, BookId("woa"), entry("e9")) },
+                        suspend { svc.removeReadingOrderEntry(RO, entry("e9")) },
+                    ]) {
+                        publishedBy(edit) shouldContainExactly ["e9", "ro"]
+                        val after = deps.orders.findLive("ro").shouldNotBeNull()
+                        after.updatedAt shouldBeGreaterThan before.updatedAt
+                        after.revision shouldBeGreaterThan
+                            deps.members
+                                .findAny(entry("e9"))
+                                .shouldNotBeNull()
+                                .revision
+                        after shouldBe before.copy(revision = after.revision, updatedAt = after.updatedAt)
+
+                        publishedBy(edit).shouldBeEmpty()
+                        deps.orders.findLive("ro") shouldBe after
+                        before = after
+                    }
+                }
+            }
+        }
+
+        test("twenty books added at once publish two small events each") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val ids = deps.seedCosmere()
+                    val svc = deps.serviceAs("simon", UserRole.ADMIN)
+                    svc.createReadingOrder(RO, ids.cosmere, "URO")
+                    val books = (1..20).map { "novella-$it" }
+                    books.forEach { deps.hierarchy.bookRepo.upsert(bookInSeries(it, ids.cosmere, 3.0)) }
+                    val bus = deps.hierarchy.bus
+                    val before = bus.subscribe().replayCache.size
+
+                    books.forEach { svc.addBookToReadingOrder(RO, BookId(it), entry("e-$it")) }
+
+                    bus
+                        .subscribe()
+                        .replayCache
+                        .drop(before)
+                        .map { it.event.id } shouldContainExactly
+                        books.flatMap { ["e-$it", "ro"] }
+                }
+            }
+        }
+
+        test("an add to an order deleted meanwhile is NotFound, and stores no entry") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val shared = makeReadingOrderDeps(this)
+                runTest {
+                    val _ = shared.filledOrder()
+                    val landing = LandsBeforeRead(sql, nth = 1) { landDelete("ro") }
+
+                    shared
+                        .copy(members = ReadingOrderBookRepository(landing, shared.hierarchy.bus, SyncRegistry(), driver))
+                        .serviceAs("simon", UserRole.ADMIN)
+                        .addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
+                        .shouldFailWith<ReadingOrderError.NotFound>()
+
+                    landing.hasLanded shouldBe true
+                    shared.members.findAny(entry("e1")) shouldBe null
+                }
+            }
+        }
+
+        for (edit in EntryEdit.entries) {
+            test("${edit.label} and the order's own change commit together or not at all") {
+                withSqlDatabase {
+                    sql.seedTestLibraryAndFolder()
+                    val clock = AdjustableClock()
+                    val deps = makeReadingOrderDeps(this).withOrdersOn(clock)
+                    runTest {
+                        val svc = deps.filledOrder("tfe", "woa")
+                        val before = deps.members.liveMembers("ro")
+                        val bus = deps.hierarchy.bus
+                        val published = bus.subscribe().replayCache.size
+                        clock.isBroken = true
+
+                        shouldThrow<IllegalStateException> { edit.runOn(svc) }
+
+                        deps.members.liveMembers("ro") shouldBe before
+                        bus.subscribe().replayCache.size shouldBe published
+                    }
+                }
+            }
+
+            test("${edit.label} hands the caller's own device the order as well as its entries") {
+                withSqlDatabase {
+                    sql.seedTestLibraryAndFolder()
+                    val deps = makeReadingOrderDeps(this)
+                    runTest {
+                        val svc = deps.filledOrder("tfe", "woa")
+                        val capture = FrameCapture()
+
+                        withContext(capture) { edit.runOn(svc) }.shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                        val domains = capture.collected().map { it.domain }
+                        domains.last() shouldBe SyncDomains.READING_ORDERS.name
+                        domains.dropLast(1).distinct() shouldContainExactly [SyncDomains.READING_ORDER_BOOKS.name]
+                    }
+                }
+            }
+
+            test("${edit.label} says nothing on the firehose when that is silenced") {
+                withSqlDatabase {
+                    sql.seedTestLibraryAndFolder()
+                    val deps = makeReadingOrderDeps(this)
+                    runTest {
+                        val svc = deps.filledOrder("tfe", "woa")
+                        val revision =
+                            deps.orders
+                                .findLive("ro")
+                                .shouldNotBeNull()
+                                .revision
+                        val bus = deps.hierarchy.bus
+                        val published = bus.subscribe().replayCache.size
+                        val capture = FrameCapture()
+
+                        withContext(FirehoseSuppressed + capture) { edit.runOn(svc) }
+                            .shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                        bus.subscribe().replayCache.size shouldBe published
+                        capture.collected().shouldBeEmpty()
+                        deps.orders
+                            .findLive("ro")
+                            .shouldNotBeNull()
+                            .revision shouldBeGreaterThan revision
+                    }
+                }
+            }
+        }
+
+        test("a change to the entries of an order deleted meanwhile doesn't bring the order back") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                val deps = makeReadingOrderDeps(this)
+                runTest {
+                    val svc = deps.filledOrder("tfe")
+                    svc.deleteReadingOrder(RO).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    val deleted = deps.orders.findAny("ro").shouldNotBeNull()
+
+                    suspendTransaction(sql) {
+                        with(deps.orders) { touchOrder(RO, suppressed = false, capture = null) }
+                    }
+
+                    deps.orders.findAny("ro") shouldBe deleted
+                }
+            }
         }
     })
+
+/** Each edit of an order's entries, on one that holds `e0` and `e1`. */
+private enum class EntryEdit(
+    val label: String,
+    val runOn: suspend (ReadingOrderServiceImpl) -> AppResult<Unit>,
+) {
+    ADD("an add", { it.addBookToReadingOrder(RO, BookId("elantris"), entry("e2")) }),
+    REMOVE("a removal", { it.removeReadingOrderEntry(RO, entry("e0")) }),
+    REORDER("a rearrangement", { it.reorderReadingOrder(RO, ["e1", "e0"].map(::entry)) }),
+}
+
+/** Makes [RO] on the Cosmere with [books] in it as `e0`, `e1`, …, and returns the maker's service. */
+private suspend fun ReadingOrderDeps.filledOrder(vararg books: String): ReadingOrderServiceImpl {
+    val ids = seedCosmere()
+    val svc = serviceAs("simon", UserRole.ADMIN)
+    svc.createReadingOrder(RO, ids.cosmere, "URO").shouldBeInstanceOf<AppResult.Success<Unit>>()
+    books.forEachIndexed { i, book ->
+        svc.addBookToReadingOrder(RO, BookId(book), entry("e$i")).shouldBeInstanceOf<AppResult.Success<Unit>>()
+    }
+    return svc
+}
+
+private fun ReadingOrderDeps.withOrdersOn(clock: Clock) =
+    copy(orders = ReadingOrderRepository(dbs.sql, hierarchy.bus, SyncRegistry(), clock))
+
+/** A clock that is a second later each time it is asked, until it breaks. */
+private class AdjustableClock : Clock {
+    var isBroken = false
+    private var seconds = 1_000L
+
+    override fun now(): Instant {
+        check(!isBroken) { "clock is broken" }
+        return Instant.fromEpochSeconds(seconds++)
+    }
+}
 
 /** Orders raced at once in the concurrency test; each takes [CONCURRENT_ADDS] adds of one book. */
 private const val CONCURRENT_ROUNDS = 20

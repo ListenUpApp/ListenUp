@@ -5,7 +5,7 @@ import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.map
+import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.api.sync.ReadingOrderFollowSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
@@ -22,6 +22,7 @@ import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.sync.FirehoseSuppressed
+import com.calypsan.listenup.server.sync.OrderCreate
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
@@ -36,6 +37,7 @@ import com.calypsan.listenup.server.auth.requirePermission
  * Who may do what:
  * - make an order: [Permission.MAKE_READING_ORDERS] (ROOT/ADMIN implicit);
  * - change one: ROOT/ADMIN, or its maker while the maker still holds the permission ([requireEditor]);
+ * - learn how many follow one: whoever may change it, since only they are asked to confirm deleting it;
  * - follow one: anyone — a follow only changes the caller's own Home and Up next.
  *
  * An order whose series is not live (deleted, merged away or purged) is dormant: every write to it is
@@ -55,6 +57,7 @@ internal class ReadingOrderServiceImpl(
 ) : ReadingOrderService {
     private val membership =
         ReadingOrderMembership(
+            orders = orders,
             members = members,
             seriesRepo = seriesRepo,
             sqlDb = sqlDb,
@@ -89,12 +92,9 @@ internal class ReadingOrderServiceImpl(
         orders.findAny(id.value)?.let { existing -> return replayOfCreate(existing, caller) }
         if (!seriesIsLive(seriesId.value)) return notFound("series=${seriesId.value}")
         val valid = ReadingOrderName.validate(name) ?: return AppResult.Failure(ReadingOrderError.InvalidName())
-        if (orders.liveIdForName(seriesId.value, valid) != null) {
-            return AppResult.Failure(ReadingOrderError.NameAlreadyExists())
-        }
         val now = clock.now().toEpochMilliseconds()
-        return orders
-            .upsert(
+        val outcome =
+            orders.create(
                 ReadingOrderSyncPayload(
                     id = id.value,
                     seriesId = seriesId.value,
@@ -105,7 +105,12 @@ internal class ReadingOrderServiceImpl(
                     createdAt = now,
                     deletedAt = null,
                 ),
-            ).map { }
+            )
+        return when (outcome) {
+            is OrderCreate.Created -> AppResult.Success(Unit)
+            is OrderCreate.IdTaken -> replayOfCreate(outcome.existing, caller)
+            is OrderCreate.NameTaken -> AppResult.Failure(ReadingOrderError.NameAlreadyExists())
+        }
     }
 
     /**
@@ -136,7 +141,10 @@ internal class ReadingOrderServiceImpl(
         val clash = orders.liveIdForName(order.seriesId, valid)
         if (clash != null && clash != order.id) return AppResult.Failure(ReadingOrderError.NameAlreadyExists())
         if (order.name == valid) return AppResult.Success(Unit)
-        return orders.upsert(order.copy(name = valid)).map { }
+        // Patches what is there now: the order may have been deleted, or moved to another series, since the gate.
+        return orders.patchLive(id) { it.copy(name = valid) }.flatMap { patched ->
+            if (patched == null) notFound("order=${id.value}") else AppResult.Success(Unit)
+        }
     }
 
     override suspend fun deleteReadingOrder(id: ReadingOrderId): AppResult<Unit> {
@@ -211,8 +219,8 @@ internal class ReadingOrderServiceImpl(
         }
         val now = clock.now().toEpochMilliseconds()
         val followId = follows.followId(caller.userId.value, seriesId.value)
-        return follows
-            .upsert(
+        val isStored =
+            follows.choose(
                 ReadingOrderFollowSyncPayload(
                     id = followId,
                     seriesId = seriesId.value,
@@ -224,7 +232,8 @@ internal class ReadingOrderServiceImpl(
                     deletedAt = null,
                 ),
                 userId = caller.userId.value,
-            ).map { }
+            )
+        return if (isStored) AppResult.Success(Unit) else AppResult.Failure(ReadingOrderError.ChoiceUnavailable())
     }
 
     @OpenToAllMembers("A follow is the caller's own row; it only changes their own Home and Up next.")
@@ -235,6 +244,17 @@ internal class ReadingOrderServiceImpl(
         if (follows.findLive(followId) == null) return AppResult.Success(Unit)
         return follows.softDelete(followId, userId = caller.userId.value)
     }
+
+    override suspend fun followerCount(id: ReadingOrderId): AppResult<Int> =
+        when (val gate = requireEditor(id)) {
+            is EditGate.Denied -> {
+                gate.failure
+            }
+
+            is EditGate.Allowed -> {
+                AppResult.Success(follows.countFollowers(gate.order.id))
+            }
+        }
 
     /**
      * The live order [id], when the caller may change it: ROOT/ADMIN always; its maker only while they
@@ -274,6 +294,35 @@ internal class ReadingOrderServiceImpl(
         ) : EditGate
     }
 }
+
+/**
+ * Constructs a [ReadingOrderService] backed by [ReadingOrderServiceImpl]. Public so `:app:sharedLogic`'s
+ * in-process server harness can build one without the Koin graph; production wiring builds the impl directly.
+ */
+fun createReadingOrderService(
+    orders: ReadingOrderRepository,
+    members: ReadingOrderBookRepository,
+    follows: ReadingOrderFollowRepository,
+    seriesRepo: SeriesRepository,
+    sqlDb: ListenUpDatabase,
+    accessPolicy: BookAccessPolicy,
+): ReadingOrderService =
+    ReadingOrderServiceImpl(
+        orders = orders,
+        members = members,
+        follows = follows,
+        seriesRepo = seriesRepo,
+        sqlDb = sqlDb,
+        accessPolicy = accessPolicy,
+        permissionPolicy = PermissionPolicy(sqlDb),
+        principal = PrincipalProvider.None,
+    )
+
+/** Scopes a [ReadingOrderService] built by [createReadingOrderService] to [principal] for one request. */
+fun readingOrderServiceScopedTo(
+    service: ReadingOrderService,
+    principal: PrincipalProvider,
+): ReadingOrderService = (service as ReadingOrderServiceImpl).copyWith(principal)
 
 /** debugInfo for a call that reached the service without a bound caller — a wiring bug. */
 private const val NO_PRINCIPAL = "no principal"

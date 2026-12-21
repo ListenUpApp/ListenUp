@@ -1,0 +1,229 @@
+package com.calypsan.listenup.client.features.readingorder.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.calypsan.listenup.client.design.MinTouchTarget
+import com.calypsan.listenup.client.design.components.segmentColor
+import com.calypsan.listenup.client.design.components.segmentShape
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.theme.HeroInk
+import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.features.seriesdetail.components.placeLabel
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
+import kotlin.math.roundToInt
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.series_order_move_down
+import listenup.composeapp.generated.resources.series_order_move_to_bottom
+import listenup.composeapp.generated.resources.series_order_move_to_top
+import listenup.composeapp.generated.resources.series_order_move_up
+import listenup.composeapp.generated.resources.series_order_options_a11y
+import listenup.composeapp.generated.resources.series_order_remove_book
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** Something one row's menu, or a screen reader's actions, can do to it. */
+internal enum class OrderEntryAction(
+    val label: StringResource,
+) {
+    MoveUp(Res.string.series_order_move_up),
+    MoveDown(Res.string.series_order_move_down),
+    MoveToTop(Res.string.series_order_move_to_top),
+    MoveToBottom(Res.string.series_order_move_to_bottom),
+    Remove(Res.string.series_order_remove_book),
+}
+
+/** What the row at [index] of [count] can do: a move that would leave it where it is isn't offered. */
+internal fun entryActions(
+    index: Int,
+    count: Int,
+): List<OrderEntryAction> =
+    OrderEntryAction.entries.filter { action ->
+        when (action) {
+            OrderEntryAction.MoveUp, OrderEntryAction.MoveToTop -> index > 0
+            OrderEntryAction.MoveDown, OrderEntryAction.MoveToBottom -> index < count - 1
+            OrderEntryAction.Remove -> true
+        }
+    }
+
+/**
+ * One book of the order being edited: its handle, its place, what it is, and its menu. The handle drags it, as does
+ * a long press on the book itself; the menu and the screen reader's actions do the same without dragging.
+ *
+ * @param index the row's place among [count], from 0.
+ * @param focus moves focus to the row, a screen reader's with it.
+ */
+@Composable
+internal fun OrderEntryRow(
+    row: OrderedBookRow,
+    index: Int,
+    count: Int,
+    drag: OrderRowDrag,
+    focus: FocusRequester,
+    onAction: (OrderEntryAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isLifted = drag.liftedId == row.entryId
+    val shape = if (isLifted) MaterialTheme.shapes.medium else segmentShape(index, count)
+    val offered = entryActions(index, count)
+    val spokenActions =
+        offered.map { action ->
+            CustomAccessibilityAction(stringResource(action.label)) {
+                onAction(action)
+                true
+            }
+        }
+    Row(
+        modifier =
+            modifier
+                .zIndex(if (isLifted) 1f else 0f)
+                // Placed, not drawn, below its slot: placing comes after the list has laid the slot out, so the row
+                // can't be a frame late when its slot moves.
+                .offset { IntOffset(0, drag.offsetFromSlot(row.entryId).roundToInt()) }
+                .fillMaxWidth()
+                .shadow(if (isLifted) LIFTED_ELEVATION else 0.dp, shape)
+                .clip(shape)
+                .background(if (isLifted) colors.primaryContainer else segmentColor)
+                .focusRequester(focus)
+                .focusable()
+                .semantics(mergeDescendants = true) { customActions = spokenActions }
+                .heightIn(min = ROW_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(MinTouchTarget)
+                    .pointerInput(row.entryId, drag) { dragOrderRow(row.entryId, drag) },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Nothing to say: a screen reader moves the row with its actions.
+            Icon(
+                ListenUpIcons.DragIndicatorFilled,
+                contentDescription = null,
+                tint = if (isLifted) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            )
+        }
+        // Beside the handle, not around it: held still, a handle inside this would be dragged by both.
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = ROW_HEIGHT)
+                    .pointerInput(row.entryId, drag) { dragOrderRowAfterLongPress(row.entryId, drag) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EntryText(row = row, isLifted = isLifted)
+        }
+        EntryMenu(title = row.book.title, actions = offered, onAction = onAction)
+    }
+}
+
+/** The book's place in the order, its title, and where it sits among the series. */
+@Composable
+private fun RowScope.EntryText(
+    row: OrderedBookRow,
+    isLifted: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = row.number.toString(),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.ExtraBold,
+        textAlign = TextAlign.Center,
+        color = if (isLifted) colors.onPrimaryContainer else colors.primary,
+        modifier = Modifier.widthIn(min = NUMBER_WIDTH),
+    )
+    Column(
+        modifier = Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = row.book.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isLifted) colors.onPrimaryContainer else colors.onSurface,
+        )
+        Text(
+            text = placeLabel(row.place),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isLifted) HeroInk.muted() else colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun EntryMenu(
+    title: String,
+    actions: List<OrderEntryAction>,
+    onAction: (OrderEntryAction) -> Unit,
+) {
+    val haptics = LocalHaptics.current
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = {
+                haptics.press()
+                isOpen = true
+            },
+        ) {
+            Icon(ListenUpIcons.MoreVert, stringResource(Res.string.series_order_options_a11y, title))
+        }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            actions.forEach { action ->
+                if (action == OrderEntryAction.Remove && actions.size > 1) HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(stringResource(action.label)) },
+                    onClick = {
+                        haptics.press()
+                        isOpen = false
+                        onAction(action)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private val ROW_HEIGHT = 64.dp
+private val NUMBER_WIDTH = 24.dp
+private val LIFTED_ELEVATION = 6.dp

@@ -45,6 +45,8 @@ import com.calypsan.listenup.client.presentation.admin.CreateInviteViewModel
 import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.error.localized
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.runtime.LaunchedEffect
+import com.calypsan.listenup.client.features.admin.unreportedError
 
 /** Admin navigation entries (main admin screens). */
 internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<NavKey>) {
@@ -53,6 +55,8 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
         val settingsViewModel: AdminSettingsViewModel = koinViewModel()
         val settingsState by settingsViewModel.state.collectAsStateWithLifecycle()
         val readySettings = settingsState as? AdminSettingsUiState.Ready
+        // The app-wide snackbar says why a change failed: here the failure is only cleared.
+        LaunchedEffect(readySettings?.error) { if (readySettings?.error != null) settingsViewModel.clearError() }
 
         AdminScreen(
             viewModel = viewModel,
@@ -116,11 +120,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
                 ),
             isDirty = readySettings?.isDirty == true,
             onSave = { settingsViewModel.saveAll() },
-            settingsError =
-                (
-                    readySettings?.error
-                        ?: (settingsState as? AdminSettingsUiState.Error)?.error
-                )?.localized(),
+            settingsError = settingsState.unreportedError()?.localized(),
             onClearSettingsError = { settingsViewModel.clearError() },
         )
     }

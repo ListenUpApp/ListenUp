@@ -1,11 +1,15 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
+import com.calypsan.listenup.api.dto.ReadingOrderMutation
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.sync.Tag
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
+import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -284,6 +288,77 @@ class PendingQueueDrainSchedulingTest :
             }
         }
 
+        test("books waiting on a failing create don't make the engine retry it ahead of its backoff") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val creates = AtomicInteger(0)
+                    val sender =
+                        PendingOperationSender { op ->
+                            if (op.domainName == OutboxChannels.ReadingOrders.name) {
+                                creates.incrementAndGet()
+                                AppResult.Failure(TransportError.Server5xx(statusCode = 503))
+                            } else {
+                                AppResult.Success(Unit)
+                            }
+                        }
+                    val queue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = sender)
+                    val state = SyncEngineState()
+                    val engine =
+                        buildEngine(db, queue, state, FakeSyncStreamClient(state), scope, retryBackoffMillis = 60_000L)
+                    // The tag op succeeds, so the wave makes progress; the books are all that is left beside the create.
+                    queue.enqueue(tagsChannel, "t1", OpKind.Upsert, "{}", "u1")
+                    queue.enqueueReadingOrder("ro")
+                    queue.enqueueEntry("e1", OpKind.Create, ReadingOrderBookMutation.Add("e1", "ro", "b1"))
+                    // A second op behind a held one is waiting just the same.
+                    queue.enqueueEntry("e1", OpKind.Delete, ReadingOrderBookMutation.Remove("e1", "ro"))
+                    queue.enqueueEntry("e2", OpKind.Create, ReadingOrderBookMutation.Add("e2", "ro", "b1"))
+
+                    engine.start(currentUserId = "u1")
+                    withTimeout(TIMEOUT_SECONDS.seconds) {
+                        while (creates.get() < 1) delay(POLL_DELAY_MILLIS)
+                    }
+
+                    assertStaysAt(expected = 1) { creates.get() }
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
+        test("a book queued under an earlier clock than its order still goes out without another trigger") {
+            runBlocking {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val db = createInMemoryTestDatabase()
+                try {
+                    val sent = MutableSharedFlow<String>(replay = 64)
+                    val clock = AtomicLong(2_000)
+                    val queue =
+                        PendingOperationQueue(
+                            dao = db.pendingOperationV2Dao(),
+                            sender = { op ->
+                                sent.tryEmit(op.entityId)
+                                AppResult.Success(Unit)
+                            },
+                            nowMillis = clock::get,
+                        )
+                    val state = SyncEngineState()
+                    val engine = buildEngine(db, queue, state, FakeSyncStreamClient(state), scope)
+                    queue.enqueueReadingOrder("ro")
+                    clock.set(1_000)
+                    queue.enqueueEntry("e1", OpKind.Create, ReadingOrderBookMutation.Add("e1", "ro", "b1"))
+
+                    engine.start(currentUserId = "u1")
+
+                    withTimeout(TIMEOUT_SECONDS.seconds) { sent.first { it == "e1" } }
+                    sent.replayCache shouldBe ["ro", "e1"]
+                } finally {
+                    db.closeAfterCancelling(scope)
+                }
+            }
+        }
+
         test("an unreachable-failure wave parks (no fixed-1s busy-loop); a Connected edge re-drives and delivers") {
             runBlocking {
                 // One dedicated engine thread, so "the drain observer has seen this connection value"
@@ -469,6 +544,21 @@ class PendingQueueDrainSchedulingTest :
         }
     })
 
+private suspend fun PendingOperationQueue.enqueueReadingOrder(id: String) {
+    val create = ReadingOrderMutation.Create("cosmere", "Mine")
+    val payload = contractJson.encodeToString(ReadingOrderMutation.serializer(), create)
+    val _ = enqueue(OutboxChannels.ReadingOrders, id, OpKind.Create, payload, "u1")
+}
+
+private suspend fun PendingOperationQueue.enqueueEntry(
+    key: String,
+    op: OpKind,
+    mutation: ReadingOrderBookMutation,
+) {
+    val payload = contractJson.encodeToString(ReadingOrderBookMutation.serializer(), mutation)
+    val _ = enqueue(OutboxChannels.ReadingOrderBooks, key, op, payload, "u1")
+}
+
 private fun buildEngine(
     db: com.calypsan.listenup.client.data.local.db.ListenUpDatabase,
     queue: PendingOperationQueue,
@@ -632,6 +722,20 @@ private class CountingDao(
         opType: String,
     ) = delegate.opsInSlot(domainName, entityId, opType)
 
+    override suspend fun queuedOpsIn(
+        domainName: String,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ) = delegate.queuedOpsIn(domainName, ownerUserId, maxAttempts)
+
+    override suspend fun queuedPayloadsBefore(
+        domainName: String,
+        opType: String,
+        before: Long,
+        ownerUserId: String?,
+        maxAttempts: Int,
+    ) = delegate.queuedPayloadsBefore(domainName, opType, before, ownerUserId, maxAttempts)
+
     override suspend fun deleteQueuedOps(
         domainName: String,
         entityId: String,
@@ -658,6 +762,10 @@ private class CountingDao(
 
     override suspend fun resetFailureCount(clientOpId: String) = delegate.resetFailureCount(clientOpId)
 
+    override suspend fun rearmSetAsideWith(createOpId: String) = delegate.rearmSetAsideWith(createOpId)
+
+    override suspend fun deleteSetAsideWith(createOpId: String) = delegate.deleteSetAsideWith(createOpId)
+
     override fun observeQueueDepth(
         ownerUserId: String?,
         maxAttempts: Int,
@@ -673,6 +781,8 @@ private class CountingDao(
     override suspend fun deleteAllExcept(keepUserId: String) = delegate.deleteAllExcept(keepUserId)
 
     override suspend fun deleteAll() = delegate.deleteAll()
+
+    override suspend fun maxEnqueuedAtIn(domainName: String) = delegate.maxEnqueuedAtIn(domainName)
 
     override suspend fun maxEnqueuedAtFor(
         domainName: String,

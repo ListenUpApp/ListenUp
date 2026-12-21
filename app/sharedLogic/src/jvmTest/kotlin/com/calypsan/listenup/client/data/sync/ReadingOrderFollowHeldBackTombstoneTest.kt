@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import dev.mokkery.mock
+import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.SyncStreamService
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
@@ -191,6 +196,9 @@ private class Device(
             publicProfileDao = db.publicProfileDao(),
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
+            collectionBookDao = db.collectionBookDao(),
+            channel = RpcChannel.forTest(mock<ReadingOrderService>()),
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
 
     init {

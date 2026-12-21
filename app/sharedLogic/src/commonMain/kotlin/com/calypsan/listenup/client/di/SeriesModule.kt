@@ -16,6 +16,8 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
+private const val APP_SCOPE = "appScope"
+
 /**
  * Series aggregate Koin wiring — RPC proxy, repositories, and use cases for the
  * series domain.
@@ -29,10 +31,13 @@ import org.koin.dsl.module
  *  - the three reading-order DAOs and [com.calypsan.listenup.client.data.local.db.PublicProfileDao] —
  *    `persistenceModule`
  *  - [com.calypsan.listenup.client.domain.repository.AuthSession] — `authModule`
+ *  - [com.calypsan.listenup.client.data.local.db.CollectionBookDao] — `persistenceModule`
+ *  - the [com.calypsan.listenup.api.ReadingOrderService] `RpcChannel` — `clientSyncModule`
  *  - the [com.calypsan.listenup.api.SearchService] `RpcChannel` — `searchModule`
  *  - [com.calypsan.listenup.client.domain.repository.NetworkMonitor] — platform device module
  *  - [com.calypsan.listenup.client.domain.repository.ImageStorage] — platform storage module
  *  - [com.calypsan.listenup.client.data.sync.domains.seriesDomain] — `clientSyncModule`
+ *  - [kotlinx.coroutines.CoroutineScope] (named `"appScope"`) — `appCoreModule`
  *  - [com.calypsan.listenup.client.domain.repository.ImageRepository] — `mediaModule`
  *  - [com.calypsan.listenup.client.domain.repository.ImageStagingRepository] — `mediaModule`
  */
@@ -74,6 +79,9 @@ internal val seriesModule: Module =
                 publicProfileDao = get(),
                 offlineEditor = get(),
                 authSession = get(),
+                collectionBookDao = get(),
+                channel = rpcChannel(),
+                appScope = get(qualifier = named(APP_SCOPE)),
             )
         }
 

@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.sync.ReadingOrderBookSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderFollowSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -107,14 +108,15 @@ class ReadingOrderRepositoriesTest :
 
         test("followers of an order are counted across users, live ones only") {
             withSqlDatabase {
+                for (user in ["jess", "priya", "sam"]) sql.seedTestUser(user)
                 val repo = ReadingOrderFollowRepository(sql, ChangeBus(), SyncRegistry())
                 runTest {
                     repo.upsert(follow("jess", "cosmere", ReadingOrderChoiceKind.ORDER, "ro"), userId = "jess")
                     repo.upsert(follow("priya", "mistborn", ReadingOrderChoiceKind.ORDER, "ro"), userId = "priya")
                     repo.upsert(follow("sam", "cosmere", ReadingOrderChoiceKind.SERIES, null), userId = "sam")
-                    repo.liveFollowersOf("ro").size shouldBe 2
+                    repo.countFollowers("ro") shouldBe 2
                     repo.softDelete("priya:mistborn", userId = "priya")
-                    repo.liveFollowersOf("ro") shouldContainExactly [ReadingOrderFollower("jess:cosmere", "jess")]
+                    repo.countFollowers("ro") shouldBe 1
                 }
             }
         }

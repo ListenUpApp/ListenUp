@@ -3,9 +3,11 @@ package com.calypsan.listenup.client.data.sync
 import com.calypsan.listenup.client.data.local.db.BookTagEntity
 import com.calypsan.listenup.client.data.local.db.CollectionBookEntity
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.domains.bookTagsDomain
 import com.calypsan.listenup.client.data.sync.domains.collectionBooksDomain
+import com.calypsan.listenup.client.data.sync.domains.readingOrderBooksDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -69,7 +71,41 @@ class PruneSparesQueuedAddTest :
                 }
             }
         }
+
+        test("pruneTo and pruneWithin spare a book just added to a reading order while the domain has a queued op") {
+            withReadingOrderEntries(queued = true) { handler, db ->
+                handler.pruneTo(setOf("wire-acked"), NOW)
+                db.readingOrderBookDao().liveIds() shouldContainExactlyInAnyOrder ["wire-acked", "minted"]
+                handler.pruneWithin(setOf("wire-acked", "minted"), emptySet(), NOW)
+                db.readingOrderBookDao().liveIds() shouldContainExactlyInAnyOrder ["minted"]
+            }
+        }
+
+        test("pruneTo tombstones a revision-0 reading-order entry once no op is queued") {
+            withReadingOrderEntries(queued = false) { handler, db ->
+                handler.pruneTo(setOf("wire-acked"), NOW)
+                db.readingOrderBookDao().liveIds() shouldContainExactlyInAnyOrder ["wire-acked"]
+            }
+        }
     })
+
+private fun withReadingOrderEntries(
+    queued: Boolean,
+    block: suspend (AccessFilteredSyncHandler, ListenUpDatabase) -> Unit,
+) = runTest {
+    val db = createInMemoryTestDatabase()
+    try {
+        db.readingOrderBookDao().upsert(ReadingOrderBookEntity("ro", "b1", "wire-acked", position = 0, revision = 5, createdAt = 1L))
+        db.readingOrderBookDao().upsert(ReadingOrderBookEntity("ro", "b2", "minted", position = 1, revision = 0, createdAt = 2L))
+        val handler =
+            readingOrderBooksDomain(db)
+                .toHandler(RoomTransactionRunner(db), ClientSyncDomainRegistry(), hasQueuedOpIn = { queued })
+                as AccessFilteredSyncHandler
+        block(handler, db)
+    } finally {
+        db.close()
+    }
+}
 
 private fun withBookTags(
     queued: Boolean,

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -25,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.calypsan.listenup.client.design.MinTouchTarget
+import com.calypsan.listenup.client.design.components.segmentShape
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -66,6 +69,8 @@ internal fun LazyGridScope.publicationBooks(
 /**
  * A user-made order: its books, each with its place in the whole of it, then the page's other books in a group of
  * their own that folds. A row is keyed by its place in the order, because an order may hold a book twice.
+ *
+ * @param headingGap extra room over the second group's heading, where rows sit closer than headings should.
  */
 internal fun LazyGridScope.orderedBooks(
     state: SeriesDetailUiState.Ready,
@@ -73,17 +78,19 @@ internal fun LazyGridScope.orderedBooks(
     layout: SeriesBookLayout,
     actions: SeriesBookListActions,
     gutter: Dp,
+    headingGap: Dp,
 ) {
-    items(
+    itemsIndexed(
         items = list.rows,
-        key = { "order/${it.entryId}" },
-        contentType = { "ordered-$layout" },
-    ) { row ->
+        key = { _, row -> "order/${row.entryId}" },
+        contentType = { _, _ -> "ordered-$layout" },
+    ) { index, row ->
         OrderedBookItem(
             item = orderedBookUi(state, row),
             layout = layout,
             onClick = { actions.onBookClick(row.book.id.value) },
             gutter = gutter,
+            shape = shapeInGroup(layout, index, list.rows.size),
         )
     }
     if (list.notInOrder.isEmpty()) return
@@ -91,23 +98,36 @@ internal fun LazyGridScope.orderedBooks(
         NotInOrderHeading(
             list = list,
             onToggle = actions.onToggleNotInOrder,
-            modifier = Modifier.padding(horizontal = gutter),
+            modifier = Modifier.padding(start = gutter, end = gutter, top = headingGap),
         )
     }
     if (list.isNotInOrderCollapsed) return
-    items(
+    itemsIndexed(
         items = list.notInOrder,
-        key = { "outside/${it.id.value}" },
-        contentType = { "ordered-$layout" },
-    ) { book ->
+        key = { _, book -> "outside/${book.id.value}" },
+        contentType = { _, _ -> "ordered-$layout" },
+    ) { index, book ->
         OrderedBookItem(
             item = unorderedBookUi(state, book),
             layout = layout,
             onClick = { actions.onBookClick(book.id.value) },
             gutter = gutter,
+            shape = shapeInGroup(layout, index, list.notInOrder.size),
         )
     }
 }
+
+/** Rows join into one group; a card in the wide grid stands by itself. */
+@Composable
+private fun shapeInGroup(
+    layout: SeriesBookLayout,
+    index: Int,
+    count: Int,
+): Shape =
+    when (layout) {
+        SeriesBookLayout.Rows -> segmentShape(index, count)
+        SeriesBookLayout.Cards -> MaterialTheme.shapes.medium
+    }
 
 /** "Not in this order", with how many books that is and, while folded, which ones. The whole row folds it. */
 @Composable

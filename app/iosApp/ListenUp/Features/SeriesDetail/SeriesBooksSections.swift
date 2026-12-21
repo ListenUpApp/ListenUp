@@ -8,6 +8,7 @@ import SwiftUI
 struct SeriesBooksSections: View {
     let observer: SeriesDetailObserver
 
+    @Environment(\.presentShellSheet) private var presentShellSheet
     @State private var isReversed = false
     @State private var showsAllOrders = false
 
@@ -17,6 +18,9 @@ struct SeriesBooksSections: View {
         if headingStandsAlone {
             Section {
                 if order.isOffered, let note = order.fullOrderNote { FullOrderNoteRows(note: note) }
+                if let note = observer.making.newBooks {
+                    NewBooksNoteRows(note: note) { edit(note.orderId) }
+                }
             } header: {
                 heading
             }
@@ -29,13 +33,14 @@ struct SeriesBooksSections: View {
         }
     }
 
-    /// The heading sits on the list it names, unless something comes between them: an order's note, a parent page's
-    /// own groups, or no list at all.
+    /// The heading sits on the list it names, unless something comes between them: a note about the order, a parent
+    /// page's own groups, or no list at all.
     private var headingStandsAlone: Bool {
         switch order.listing {
         case .sections: observer.isGrouped
         case .byPublication: false
-        case .numbered(let numbered): order.fullOrderNote != nil || numbered.books.isEmpty
+        case .numbered(let numbered):
+            order.fullOrderNote != nil || observer.making.newBooks != nil || numbered.books.isEmpty
         }
     }
 
@@ -45,13 +50,19 @@ struct SeriesBooksSections: View {
             count: observer.bookCount,
             order: order,
             isReversed: canReverse ? $isReversed : nil,
-            onChoose: { observer.chooseOrder($0) },
-            onShowAllOrders: { showsAllOrders = true }
+            actions: SeriesOrderActions(
+                choose: { observer.chooseOrder($0) },
+                showAll: { showsAllOrders = true },
+                makeNew: observer.making.isOffered ? { observer.openNewOrder() } : nil,
+                edit: edit
+            )
         )
         .sheet(isPresented: $showsAllOrders) {
             SeriesOrderListSheet(order: order, onChoose: { observer.chooseOrder($0) })
         }
     }
+
+    private func edit(_ orderId: String) { presentShellSheet(.readingOrderEdit(orderId: orderId)) }
 
     /// "Books" beside the switcher and on a parent page; "Books in series" where it has the line to itself.
     private var usesShortTitle: Bool { observer.isGrouped || order.isOffered }

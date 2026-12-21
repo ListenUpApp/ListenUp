@@ -71,6 +71,7 @@ internal fun sampleRoutes(): List<Route> =
         )
         add(GenreDestination(genreId = "test-genre-id"))
         add(SeriesEdit(seriesId = "test-series-id"))
+        add(ReadingOrderEdit(orderId = "test-order-id"))
         add(ContributorDetail(contributorId = "test-contributor-id"))
         add(ContributorBooks(contributorId = "test-contributor-id", role = "author"))
         add(ContributorEdit(contributorId = "test-contributor-id"))

@@ -24,7 +24,16 @@ internal enum class EntryAppend {
 
     /** The book already has a live entry in the order under another id; nothing changed. */
     ALREADY_IN_ORDER,
+
+    /** The order isn't there, or was deleted since the caller looked; nothing changed. */
+    ORDER_GONE,
 }
+
+/**
+ * What to write in the transaction that changed an order's entries, given its [FirehoseSuppressed] marker and
+ * [FrameCapture]. It runs after the entries are written, and not at all when nothing changed.
+ */
+internal typealias AlongsideEntries = TransactionWithReturn<*>.(suppressed: Boolean, capture: FrameCapture?) -> Unit
 
 /**
  * SQLDelight syncable repository for reading-order entries (#962): each row is keyed by its own opaque
@@ -158,14 +167,15 @@ class ReadingOrderBookRepository(
      * Appends [bookId] to [orderId] as the entry [entryId], at the end — unless that entry already exists,
      * live or removed (a replay: nothing changes, and a removed entry stays removed), its id is taken by an
      * entry for another order or book, or the book already has a live entry in the order (a second
-     * whole-book entry is refused). The checks and the write
-     * share one transaction that takes its revision first, so it holds the write lock before it reads, and
-     * two concurrent adds of one book can't both pass.
+     * whole-book entry is refused). Nor does it add to an order that isn't live. The checks and the
+     * write share one transaction that takes its revision first, so it holds the write lock before it reads, and
+     * two concurrent adds of one book can't both pass, nor an add and the order's delete.
      */
     internal suspend fun appendEntry(
         orderId: String,
         bookId: String,
         entryId: ReadingOrderEntryId,
+        alongside: AlongsideEntries,
     ): EntryAppend {
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
         val capture = currentCoroutineContext()[FrameCapture.Key]
@@ -174,6 +184,10 @@ class ReadingOrderBookRepository(
             val queries = db.readingOrderBooksQueries
             val existing = queries.selectById(entryId.value).executeAsOneOrNull()
             when {
+                !db.readingOrdersQueries.isLive(orderId).executeAsOne() -> {
+                    EntryAppend.ORDER_GONE
+                }
+
                 existing != null -> {
                     if (existing.reading_order_id == orderId && existing.book_id == bookId) {
                         EntryAppend.REPLAYED
@@ -200,6 +214,7 @@ class ReadingOrderBookRepository(
                         )
                     val [_, event] = upsertEventInOpenTransaction(entry, suppressed, revision = revision)
                     if (!suppressed) captureAfterCommit(capture, event)
+                    alongside(suppressed, capture)
                     EntryAppend.APPENDED
                 }
             }
@@ -214,6 +229,7 @@ class ReadingOrderBookRepository(
     internal suspend fun removeEntry(
         orderId: String,
         entryId: ReadingOrderEntryId,
+        alongside: AlongsideEntries,
     ): Boolean {
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
         val capture = currentCoroutineContext()[FrameCapture.Key]
@@ -225,6 +241,7 @@ class ReadingOrderBookRepository(
             } else {
                 val event = softDeleteInOpenTransaction(entryId, suppressed, revision = revision)
                 if (event != null && !suppressed) captureAfterCommit(capture, event)
+                if (event != null) alongside(suppressed, capture)
                 event != null
             }
         }
@@ -234,9 +251,13 @@ class ReadingOrderBookRepository(
      * Rearranges [orderId]'s live entries into [arrangement] (a function of the current entry ids, first to
      * last, returning their new sequence), and rewrites — with a fresh revision and event
      * each — only the rows whose position changes. One transaction, so a concurrent add can't interleave.
+     *
+     * The same entries in the same order may still be renumbered over a gap. Nobody can see that, so it doesn't
+     * count as a change and [alongside] doesn't run.
      */
-    suspend fun rewritePositions(
+    internal suspend fun rewritePositions(
         orderId: String,
+        alongside: AlongsideEntries,
         arrangement: (List<String>) -> List<String>,
     ) {
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
@@ -248,12 +269,15 @@ class ReadingOrderBookRepository(
                     .executeAsList()
                     .map { it.toPayload() }
             val byId = live.associateBy { it.id }
-            arrangement(live.map { it.id }).forEachIndexed { position, entryId ->
+            val current = live.map { it.id }
+            val rearranged = arrangement(current)
+            rearranged.forEachIndexed { position, entryId ->
                 val member = byId[entryId] ?: return@forEachIndexed
                 if (member.position == position) return@forEachIndexed
                 val [_, event] = upsertEventInOpenTransaction(member.copy(position = position), suppressed)
                 if (!suppressed) captureAfterCommit(capture, event)
             }
+            if (rearranged != current) alongside(suppressed, capture)
         }
     }
 

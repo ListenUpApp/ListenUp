@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.core.currentEpochMilliseconds
-import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.util.formatDateLong
 import com.calypsan.listenup.client.presentation.bookdetail.FinishDates
 import com.calypsan.listenup.client.presentation.bookdetail.FinishDatesProblem
@@ -43,8 +39,8 @@ import listenup.composeapp.generated.resources.book_detail_finished
 import listenup.composeapp.generated.resources.book_detail_mark_as_finished
 import listenup.composeapp.generated.resources.book_detail_started
 import listenup.composeapp.generated.resources.common_cancel
-import listenup.composeapp.generated.resources.common_ok
 import listenup.composeapp.generated.resources.common_select_date
+import com.calypsan.listenup.client.design.components.ListenUpDatePickerDialog
 
 /**
  * Asks when the reader started and finished a book before marking it finished.
@@ -121,10 +117,7 @@ fun MarkCompleteDialog(
         DatePickerDialogWrapper(
             initialDate = dates.started,
             latestDate = today,
-            onDateSelected = { date ->
-                dates = dates.copy(started = date)
-                showStartDatePicker = false
-            },
+            onDateSelected = { dates = dates.copy(started = it) },
             onDismiss = { showStartDatePicker = false },
         )
     }
@@ -133,10 +126,7 @@ fun MarkCompleteDialog(
         DatePickerDialogWrapper(
             initialDate = dates.finished,
             latestDate = today,
-            onDateSelected = { date ->
-                dates = dates.copy(finished = date)
-                showFinishDatePicker = false
-            },
+            onDateSelected = { dates = dates.copy(finished = it) },
             onDismiss = { showFinishDatePicker = false },
         )
     }
@@ -191,7 +181,7 @@ private fun DateField(
 }
 
 /**
- * Wrapper around Material 3 DatePickerDialog.
+ * The date picker, open on [initialDate] and ending at [latestDate].
  *
  * The M3 picker speaks UTC-midnight millis for a calendar day, so the day goes in and comes out
  * through UTC and nowhere else — the reader's zone is applied once, at confirm, by [FinishDates].
@@ -204,7 +194,6 @@ private fun DatePickerDialogWrapper(
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val haptics = LocalHaptics.current
     val latestMillis = latestDate.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
     val datePickerState =
@@ -219,33 +208,9 @@ private fun DatePickerDialogWrapper(
                 },
         )
 
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    datePickerState.selectedDateMillis?.let { selectedMillis ->
-                        // Inside the let: OK with nothing selected commits nothing.
-                        haptics.commit()
-                        onDateSelected(FinishDates.dayOf(selectedMillis, TimeZone.UTC))
-                    }
-                },
-            ) {
-                Text(stringResource(Res.string.common_ok))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    haptics.press()
-                    onDismiss()
-                },
-            ) {
-                Text(stringResource(Res.string.common_cancel))
-            }
-        },
-        shape = MaterialTheme.shapes.large,
-    ) {
-        DatePicker(state = datePickerState)
-    }
+    ListenUpDatePickerDialog(
+        state = datePickerState,
+        onPick = { onDateSelected(FinishDates.dayOf(it, TimeZone.UTC)) },
+        onDismiss = onDismiss,
+    )
 }

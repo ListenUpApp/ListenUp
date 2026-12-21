@@ -5,7 +5,7 @@ import Shared
 /// into a SwiftUI-native `AdminCollectionsPhase` and surfaces collection rows as pre-mapped
 /// Swift models.
 ///
-/// Actions (`createCollection`, `deleteCollection`, `clearError`, `clearCreateSuccess`)
+/// Actions (`createCollection`, `deleteCollection`, `clearCreateSuccess`)
 /// forward directly to the Kotlin VM. The observer never owns business logic.
 @Observable
 final class AdminCollectionsObserver {
@@ -30,7 +30,6 @@ final class AdminCollectionsObserver {
 
     func createCollection(name: String) { viewModel.createCollection(name: name) }
     func deleteCollection(collectionId: String) { viewModel.deleteCollection(collectionId: collectionId) }
-    func clearError() { viewModel.clearError() }
     /// Re-runs the load after it failed; the ViewModel ignores it in any other state.
     func retry() { viewModel.retry() }
     func clearCreateSuccess() { viewModel.clearCreateSuccess() }
@@ -44,6 +43,8 @@ final class AdminCollectionsObserver {
         case .ready(let readyType):
             let ready = readyType.value
             phase = .ready(AdminCollectionsReadyModel(from: ready))
+            // Already on screen: the shared error bus reaches `GlobalErrorObserver`'s alert.
+            if ready.error != nil { viewModel.clearError() }
         case .error(let errType):
             let err = errType.value
             phase = .error(err.message)
@@ -67,14 +68,12 @@ struct AdminCollectionsReadyModel {
     let isCreating: Bool
     let createSuccess: Bool
     let deletingCollectionId: String?
-    let error: String?
 
     init(from ready: AdminCollectionsUiStateReady) {
         self.collections = Array(ready.collections).map(CollectionRowModel.init(from:))
         self.isCreating = ready.isCreating
         self.createSuccess = ready.createSuccess
         self.deletingCollectionId = ready.deletingCollectionId
-        self.error = ready.error
     }
 }
 

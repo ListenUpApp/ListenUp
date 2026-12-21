@@ -20,6 +20,7 @@ import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.dto.SeriesMutation
 import com.calypsan.listenup.api.dto.entity.EntityMutation
 import com.calypsan.listenup.api.dto.worldevent.EventsBatch
+import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.sync.SyncDomains
@@ -175,34 +176,61 @@ internal object OutboxChannels {
 
     // Reading orders (#962) are offline-first from the start, create included: the client mints the id, so
     // a create replays idempotently (same id, same maker → Success). Rename is last-write-wins; delete is
-    // idempotent (NotFound drains as success).
+    // idempotent (NotFound drains as success). The server looks for the id before it judges the name, so a create
+    // refused for its name was never stored, whatever became of the attempts before it.
     val ReadingOrders =
         OutboxChannel(
             name = SyncDomains.READING_ORDERS.name,
             serializer = ReadingOrderMutation.serializer(),
             ops = setOf(OpKind.Create, OpKind.Update, OpKind.Delete),
             idempotent = true,
+            createNeverLanded = { it is ReadingOrderError.NameAlreadyExists || it is ReadingOrderError.InvalidName },
         )
 
     // Reading-order entries: add (Create) and remove (Delete) are idempotent server-side and keyed by the
     // entry id; reorder rides Update keyed by the ORDER id, so it coalesces, and the server merges it
-    // tolerantly, so it may land either side of an add or a remove.
+    // tolerantly. All three wait for the order's own create: the server refuses an entry for an order it doesn't
+    // have. An add also waits for everything queued before it: for removes, because a book taken out and put back
+    // is refused while its old entry is still there; for adds, because the server puts each one last; and for
+    // reorders, because one that doesn't name the new entry would carry it along behind whatever it follows. A
+    // reorder waits for earlier adds, because it can't place a book that isn't there yet. A remove waits for earlier
+    // reorders, because an entry this device doesn't know travels with the one it follows, and has to have moved
+    // before that one goes.
     val ReadingOrderBooks =
         OutboxChannel(
             name = SyncDomains.READING_ORDER_BOOKS.name,
             serializer = ReadingOrderBookMutation.serializer(),
             ops = setOf(OpKind.Create, OpKind.Delete, OpKind.Update),
             idempotent = true,
+            waitsForCreate =
+                CreateDependency(ReadingOrders) { mutation ->
+                    when (mutation) {
+                        is ReadingOrderBookMutation.Add -> mutation.readingOrderId
+                        is ReadingOrderBookMutation.Remove -> mutation.readingOrderId
+                        is ReadingOrderBookMutation.Reorder -> mutation.readingOrderId
+                    }
+                },
+            sentAfter =
+                mapOf(
+                    OpKind.Create to setOf(OpKind.Delete, OpKind.Create, OpKind.Update),
+                    OpKind.Update to setOf(OpKind.Create),
+                    OpKind.Delete to setOf(OpKind.Update),
+                ),
         )
 
     // A user's choice of order on one series: Choose and Clear each carry the whole terminal state for
-    // (user, series), under one kind, so the queue coalesces them — the BookRatings precedent.
+    // (user, series), under one kind, so the queue coalesces them — the BookRatings precedent. Choosing a
+    // user-made order waits for that order's create; every other choice names nothing that could be missing.
     val ReadingOrderFollows =
         OutboxChannel(
             name = SyncDomains.READING_ORDER_FOLLOWS.name,
             serializer = ReadingOrderFollowMutation.serializer(),
             ops = setOf(OpKind.Upsert),
             idempotent = true,
+            waitsForCreate =
+                CreateDependency(ReadingOrders) { mutation ->
+                    (mutation as? ReadingOrderFollowMutation.Choose)?.readingOrderId
+                },
         )
 
     // Collection lifecycle: rename (Update) is last-write-wins; delete (Delete) cascades server-side. Both are
@@ -294,4 +322,11 @@ internal object OutboxChannels {
      * rather than risk double-applying a mutation whose idempotency was never declared.
      */
     fun isIdempotent(domainName: String): Boolean = byName[domainName]?.idempotent == true
+
+    /** The declared channel called [domainName], or null when there is none. */
+    fun named(domainName: String): OutboxChannel<*>? = byName[domainName]
+
+    /** The channels whose ops wait for a create queued on the channel called [domainName]. */
+    fun waitingOn(domainName: String): List<OutboxChannel<*>> =
+        all.filter { it.waitsForCreate?.run { channel.name } == domainName }
 }

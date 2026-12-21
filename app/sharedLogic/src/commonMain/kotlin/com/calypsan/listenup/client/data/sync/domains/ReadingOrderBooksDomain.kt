@@ -28,7 +28,8 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  * deletes the entry instead ([OutboxKeying.discardUnacknowledged]) — only while its revision is 0, so an entry
  * the server acknowledged is never removed by it — and a revision-0 row stays out of the digest. A reorder's
  * re-read takes every entry of the order's books, so a refused one puts the server's positions back; the
- * digest can't see a position-only change.
+ * digest can't see a position-only change. The heal of a refused order delete is keyed by the order too, and gets
+ * back the entries the delete took.
  */
 internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain<ReadingOrderBookSyncPayload> {
     val apply = ReadingOrderBookMirrorApply(database)
@@ -53,6 +54,7 @@ internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain
             AccessGate(
                 liveIds = database.readingOrderBookDao()::liveIds,
                 tombstoneByIds = database.readingOrderBookDao()::tombstoneByIds,
+                unacknowledgedIds = database.readingOrderBookDao()::unacknowledgedIds,
                 delta =
                     AccessDeltaPolicy.Targeted(
                         // After the books gate: a membership is decidable once its book is. After entities (7)
@@ -71,11 +73,12 @@ internal fun readingOrderBooksDomain(database: ListenUpDatabase): MirroredDomain
             OutboxKeying(
                 keysOf = { setOf(it.id) },
                 refetchFor = { key ->
-                    // A reorder is keyed by its order: re-read every entry of the order's books. Anything
-                    // else is keyed by its entry id, which the access-filtered pull serves directly.
+                    // A reorder, and the heal of an order's refused delete, are keyed by the order: re-read every
+                    // entry of its books. Anything else is keyed by its entry id, which the access-filtered pull
+                    // serves directly.
                     database
                         .readingOrderBookDao()
-                        .liveBookIdsForOrder(key)
+                        .bookIdsForOrder(key)
                         .takeIf { it.isNotEmpty() }
                         ?.let { TargetedFetch.ByBookIds(it) }
                         ?: TargetedFetch.ByIds([key])

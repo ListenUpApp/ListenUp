@@ -89,6 +89,27 @@ struct SeriesDetailView: View {
             ) {
                 AddSubSeriesSheet(model: observer.addSubSeries, send: observer.send)
             }
+            .sheet(
+                isPresented: Binding(
+                    get: { observer.making.form != nil },
+                    set: { if !$0 { observer.dismissNewOrder() } }
+                ),
+                onDismiss: { observer.newOrderSheetClosed() }
+            ) {
+                NewReadingOrderSheet(
+                    form: observer.making.form ?? NewOrderForm(isCreating: true),
+                    seriesName: observer.seriesName,
+                    hasSubSeries: observer.isGrouped,
+                    onCreate: { observer.createOrder($0) },
+                    onType: { observer.clearNewOrderError() },
+                    onCancel: { observer.dismissNewOrder() }
+                )
+            }
+            .onChange(of: observer.orderToEdit) { _, orderId in
+                guard let orderId else { return }
+                observer.editorOpened()
+                presentShellSheet(.readingOrderEdit(orderId: orderId))
+            }
         }
     }
 

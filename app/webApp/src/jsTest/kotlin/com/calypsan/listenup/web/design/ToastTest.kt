@@ -1,6 +1,10 @@
 package com.calypsan.listenup.web.design
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.UnexpectedClientError
@@ -13,10 +17,12 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.delay
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.asList
 import org.w3c.dom.events.MouseEvent
 
 class ToastTest :
@@ -36,8 +42,7 @@ class ToastTest :
             val host = mount { ToastHost(ToastQueue()) }
 
             host.querySelectorAll(".toast").length shouldBe 0
-            val region = host.querySelector(".toastwrap") as HTMLElement
-            region.getAttribute("aria-live") shouldBe "polite"
+            host.querySelectorAll(".toastwrap [aria-live=polite]").length shouldBe 1
         }
 
         test("a shown toast reaches the DOM with its text") {
@@ -59,17 +64,108 @@ class ToastTest :
             val queue = ToastQueue()
             val host = mount { ToastHost(queue) }
 
-            val region = host.querySelector(".toastwrap") as HTMLElement
+            val region = host.querySelector("[aria-live=polite]") as HTMLElement
             queue.show("Saved.", ToastTone.Notice)
             awaitFrame()
             // Said by the region it was added to, which was already on the page.
-            host.querySelector(".toastwrap") shouldBe region
+            (host.querySelector(".toast") as HTMLElement).closest("[aria-live]") shouldBe region
             (host.querySelector(".toast") as HTMLElement).hasAttribute("role") shouldBe false
 
             queue.show("It broke.", ToastTone.Failure)
             awaitFrame()
             val toasts = host.querySelectorAll(".toast")
             (toasts.item(1) as HTMLElement).getAttribute("role") shouldBe "alert"
+        }
+
+        test("a failure that has been said moves into a dialog and back without being said again") {
+            val queue = ToastQueue()
+            var isOpen by mutableStateOf(false)
+            val host =
+                mount {
+                    CompositionLocalProvider(LocalToastQueue provides queue) {
+                        ModalDialog(open = isOpen, title = "Delete it?", onDismiss = {}) {}
+                    }
+                    ToastHost(queue)
+                }
+            queue.show("It broke.", ToastTone.Failure)
+            awaitFrame()
+            (host.querySelector(".toast") as HTMLElement).getAttribute("role") shouldBe "alert"
+            delay(SAID_MS)
+
+            isOpen = true
+            repeat(2) { awaitFrame() }
+            val inDialog = (host.querySelector("dialog .toast") as? HTMLElement).shouldNotBeNull()
+            inDialog.isAnnounced() shouldBe false
+
+            isOpen = false
+            repeat(2) { awaitFrame() }
+            host.querySelectorAll("dialog").length shouldBe 0
+            (host.querySelector(".toast") as? HTMLElement).shouldNotBeNull().isAnnounced() shouldBe false
+        }
+
+        test("one that arrives while a dialog is open is said there, beside one that already was") {
+            val queue = ToastQueue()
+            var isOpen by mutableStateOf(false)
+            val host =
+                mount {
+                    CompositionLocalProvider(LocalToastQueue provides queue) {
+                        ModalDialog(open = isOpen, title = "Delete it?", onDismiss = {}) {}
+                    }
+                    ToastHost(queue)
+                }
+            queue.show("It broke.", ToastTone.Failure)
+            awaitFrame()
+            delay(SAID_MS)
+            isOpen = true
+            repeat(2) { awaitFrame() }
+
+            queue.show("Saved.", ToastTone.Notice)
+            queue.show("It broke again.", ToastTone.Failure)
+            awaitFrame()
+
+            val shown = host.querySelectorAll("dialog .toast").asList().map { it as HTMLElement }
+            shown.map { it.textContent } shouldBe ["It broke.", "Saved.", "It broke again."]
+            shown.map { it.isAnnounced() } shouldBe [false, true, true]
+            shown.last().getAttribute("role") shouldBe "alert"
+        }
+
+        test("one that arrives as a dialog opens or closes has not been said yet, so it still is") {
+            val queue = ToastQueue()
+            var isOpen by mutableStateOf(true)
+            val host =
+                mount {
+                    CompositionLocalProvider(LocalToastQueue provides queue) {
+                        ModalDialog(open = isOpen, title = "Delete it?", onDismiss = {}) {}
+                    }
+                    ToastHost(queue)
+                }
+            awaitFrame()
+            queue.show("It broke.", ToastTone.Failure)
+            awaitFrame()
+            isOpen = false
+            repeat(2) { awaitFrame() }
+
+            (host.querySelector(".toast") as? HTMLElement).shouldNotBeNull().isAnnounced() shouldBe true
+        }
+
+        test("a notice that moves into a dialog keeps the time it had left") {
+            val queue = ToastQueue()
+            val dialog = Any()
+            val host =
+                mount {
+                    ToastHost(queue, noticeLifetimeMs = MOVED_LIFETIME_MS)
+                    ToastHost(queue, noticeLifetimeMs = MOVED_LIFETIME_MS, holder = dialog)
+                }
+            queue.show("Saved.", ToastTone.Notice)
+            awaitFrame()
+            delay(MOVED_LIFETIME_MS * 2 / 3)
+            queue.enter(dialog)
+            awaitFrame()
+            host.querySelectorAll(".toast").length shouldBe 1
+
+            delay(MOVED_LIFETIME_MS * 2 / 3)
+            awaitFrame()
+            host.querySelectorAll(".toast").length shouldBe 0
         }
 
         test("a failure stays until it is dismissed; a notice retires itself") {
@@ -280,6 +376,14 @@ class ToastTest :
             host.querySelectorAll(".toast .t-act").length shouldBe 0
         }
     })
+
+/** Whether being put on the page makes a screen reader say it. */
+private fun HTMLElement.isAnnounced(): Boolean = getAttribute("role") == "alert" || closest("[aria-live]") != null
+
+/** Longer than a toast needs to stand before it counts as said. */
+private const val SAID_MS = 700L
+
+private const val MOVED_LIFETIME_MS = 1_500L
 
 /** Short enough to wait out in a spec; the real lifetime is seven seconds. */
 private const val SHORT_LIFETIME_MS = 60L

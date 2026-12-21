@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
+import com.calypsan.listenup.client.test.fake.FakeUserRepository
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.api.result.AppResult
@@ -76,6 +77,7 @@ class SeriesDetailViewModelTest :
                     imageRepository = imageRepository,
                     playbackPositionRepository = playbackPositionRepository,
                     permissionsRepository = permissions,
+                    userRepository = FakeUserRepository(),
                     networkMonitor = networkMonitor,
                     seriesEditRepository = seriesEditRepository,
                     errorBus = ErrorBus(),

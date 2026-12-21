@@ -35,6 +35,13 @@ final class SeriesDetailObserver {
     private(set) var order = SeriesOrderPage()
     /// The shared order `order` was built from. The ViewModel keeps the one instance through every playback position.
     @ObservationIgnored private var sharedOrder: SeriesOrderUi?
+    /// What a reader who may make orders finds here, beside `order`.
+    private(set) var making = SeriesOrderMaking()
+    private var handover = MadeOrderHandover()
+    /// What to say once the name sheet has gone: said sooner, VoiceOver's move back to the page talks over it.
+    private var wordsAfterNameSheet: String?
+    /// The order just made, once its editor can open.
+    var orderToEdit: String? { handover.orderToEdit }
     /// What the reader may change here: Edit series and Add sub-series follow Edit metadata.
     private(set) var editAccess: SeriesEditAccess = .none
     /// The "Add sub-series" sheet.
@@ -132,18 +139,20 @@ final class SeriesDetailObserver {
         self.init(
             viewModel: viewModel,
             events: viewModel.events.asAsyncSequence(),
+            ordersMade: viewModel.orderMade.asAsyncSequence(),
             playerObserver: playerObserver,
             announce: announce
         )
     }
 
-    /// Over `events` of the caller's own, so a test can send one the way the ViewModel does.
-    init<Events: AsyncSequence>(
+    /// Over `events` and `ordersMade` of the caller's own, so a test can send one the way the ViewModel does.
+    init<Events: AsyncSequence, OrdersMade: AsyncSequence>(
         viewModel: SeriesDetailViewModel,
         events: Events,
+        ordersMade: OrdersMade,
         playerObserver: PlayerObserver,
         announce: @escaping @MainActor (String) -> Void
-    ) where Events.Element == any SeriesDetailEvent {
+    ) where Events.Element == any SeriesDetailEvent, OrdersMade.Element == OrderMade {
         self.viewModel = viewModel
         self.announce = announce
         bridge.own(viewModel)
@@ -151,6 +160,7 @@ final class SeriesDetailObserver {
         bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
         bridge.bind(viewModel.addSubSeries) { [weak self] in self?.applyAddSubSeries($0) }
         bridge.bind(events) { [weak self] in self?.handle($0) }
+        bridge.bind(ordersMade) { [weak self] in self?.handle($0) }
     }
 
     // MARK: - Actions
@@ -178,6 +188,23 @@ final class SeriesDetailObserver {
     /// List the books in another order, on every device.
     func chooseOrder(_ pick: SeriesOrderPick) { viewModel.chooseOrder(choice: pick.kotlinChoice) }
 
+    // MARK: Making an order
+
+    func openNewOrder() { viewModel.openNewOrder() }
+    func dismissNewOrder() { viewModel.dismissNewOrder() }
+    func createOrder(_ name: String) { viewModel.createOrder(name: name) }
+    /// The name is being typed again: take the refusal away.
+    func clearNewOrderError() { viewModel.clearNewOrderError() }
+    /// The name sheet has left the screen.
+    func newOrderSheetClosed() {
+        handover.isNameSheetUp = false
+        if let words = wordsAfterNameSheet { announce(words) }
+        wordsAfterNameSheet = nil
+    }
+    /// The editor of `orderToEdit` is on its way.
+    func editorOpened() { handover.madeOrderId = nil }
+    func handle(_ made: OrderMade) { handover.madeOrderId = made.orderId }
+
     /// Fold or unfold the books outside the order showing.
     func toggleNotInOrder() { viewModel.toggleNotInOrder() }
 
@@ -193,7 +220,7 @@ final class SeriesDetailObserver {
         if AddSubSeriesSheetModel.hasError(state) { send(.errorDismissed) }
     }
 
-    private func handle(_ event: any SeriesDetailEvent) {
+    func handle(_ event: any SeriesDetailEvent) {
         switch event.sealedType() {
         case .orderFollowed(let followedType):
             let followed = followedType.value
@@ -204,7 +231,8 @@ final class SeriesDetailObserver {
     /// Says a pick took effect. Sight gets it from the button's new name and the list re-sorting in place, so there
     /// is no toast and no Undo; picking the last order again takes it back.
     private func announceFollowing(_ pick: SeriesOrderPick, orderName: String?) {
-        announce(SeriesOrderText.following(SeriesOrderText.name(of: pick, userMadeName: orderName)))
+        let words = SeriesOrderText.following(SeriesOrderText.name(of: pick, userMadeName: orderName))
+        if handover.isNameSheetUp { wordsAfterNameSheet = words } else { announce(words) }
     }
 
     func apply(_ state: any SeriesDetailUiState) {
@@ -236,6 +264,9 @@ final class SeriesDetailObserver {
                 sharedOrder = newOrder
                 order = SeriesOrderPage(r)
             }
+            let newMaking = SeriesOrderMaking(r)
+            if newMaking != making { making = newMaking }
+            if making.form != nil { handover.isNameSheetUp = true }
             editAccess = SeriesEditAccess(from: r)
             if let raw = r.resumeTarget {
                 resumeTarget = String(describing: raw)

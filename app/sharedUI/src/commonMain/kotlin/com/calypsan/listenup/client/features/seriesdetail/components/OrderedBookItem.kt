@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -105,7 +106,7 @@ internal fun unorderedBookUi(
 
 /** "Mistborn Era 1 · Book 2", "Also in Cosmere", or the series' name alone. */
 @Composable
-private fun placeLabel(place: BookPlaceUi): String {
+internal fun placeLabel(place: BookPlaceUi): String {
     val sequence = place.sequence
     return when {
         sequence != null -> stringResource(Res.string.series_continue_where, place.seriesName, sequence)
@@ -128,13 +129,14 @@ private fun statusLabel(
         else -> null
     }
 
-/** [item] as [layout] draws it: a row on a phone, a cover card in the wide grid. */
+/** [item] as [layout] draws it: a row on a phone, a cover card in the wide grid. [shape] is the row's in its group. */
 @Composable
 internal fun OrderedBookItem(
     item: OrderedBookUi,
     layout: SeriesBookLayout,
     onClick: () -> Unit,
     gutter: Dp,
+    shape: Shape = MaterialTheme.shapes.medium,
 ) {
     val haptics = LocalHaptics.current
     val colors = MaterialTheme.colorScheme
@@ -147,7 +149,7 @@ internal fun OrderedBookItem(
         Modifier
             .padding(horizontal = gutter)
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(shape)
             .background(if (item.isNext) colors.primaryContainer else colors.surfaceContainerLow)
             .clickable(role = Role.Button) {
                 haptics.press()

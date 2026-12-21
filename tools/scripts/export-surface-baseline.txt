@@ -22,10 +22,14 @@ ActivityRowAction
 ActivityRowAction_SealedType
 ActivityUiModel
 ActivityUiModel_SealedType
+AddBooksGroupUi
+AddBooksUiState
+AddBooksUiState_SealedType
 AddSubSeriesEvent
 AddSubSeriesEvent_SealedType
 AddSubSeriesUiState
 AddSubSeriesUiState_SealedType
+AddableBookUi
 AdminBackupUiState
 AdminBackupUiState_SealedType
 AdminBackupViewModel
@@ -696,6 +700,8 @@ NanoId
 NarratorCredit
 NativePlayerEngine
 NetworkMonitor
+NewBooksNudgeUi
+NewOrderUi
 NewSeriesDraft
 NextInSeries
 NotificationBellViewModel
@@ -715,6 +721,10 @@ NotificationsUiState_SealedType
 NotificationsViewModel
 NudgeDirection
 ObserveNextInSeriesUseCase
+OrderDeletionUi
+OrderFollowersUi
+OrderFollowersUi_SealedType
+OrderMade
 OrderUndoToken
 OrderedBookRow
 OrganizeAuthorForm
@@ -873,6 +883,11 @@ ReaderLineKind_SealedType
 ReaderRef
 ReadersPlace
 ReadersSummary
+ReadingOrderEditorEvent
+ReadingOrderEditorEvent_SealedType
+ReadingOrderEditorUiState
+ReadingOrderEditorUiState_SealedType
+ReadingOrderEditorViewModel
 ReadingOrderError
 ReadingOrderError_SealedType
 ReadingStage
@@ -890,6 +905,7 @@ RegisterViewModel
 RegistrationPolicy
 RegistrationStatusStream
 RemoteCache
+RemovedBookToken
 ResolvedMatch
 RestoreBackupUiState
 RestoreBackupUiState_SealedType

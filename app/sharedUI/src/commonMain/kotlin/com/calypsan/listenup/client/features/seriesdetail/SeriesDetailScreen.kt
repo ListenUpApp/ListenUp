@@ -60,6 +60,15 @@ import com.calypsan.listenup.client.features.seriesedit.components.AddSubSeriesS
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesEvent
 import com.calypsan.listenup.client.design.components.DetailUnavailable
 import com.calypsan.listenup.client.design.components.FloatingBackButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.viewModelScope
+import com.calypsan.listenup.client.design.components.SegmentGap
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.features.seriesdetail.components.NewReadingOrderDialog
+import com.calypsan.listenup.client.features.seriesdetail.components.SeriesOrderSheet
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
 
 /**
  * Series detail — a color-blocked hero with the expressive fanned cover deck, a "Continue"
@@ -80,11 +89,23 @@ fun SeriesDetailScreen(
     onContributorClick: (String) -> Unit,
     /** Opens another series — a breadcrumb crumb, a sub-series card, a group heading. Pushed, so Back returns here. */
     onSeriesClick: (String) -> Unit,
+    /** Opens a reading order's editor, over this page. */
+    onEditOrder: (orderId: String) -> Unit,
+    /** Outlives this page, so that following a new order can still be undone in its editor. */
+    messageScope: CoroutineScope,
     viewModel: SeriesDetailViewModel = koinViewModel(),
 ) {
     LaunchedEffect(seriesId) { viewModel.loadSeries(seriesId) }
 
-    SeriesOrderSnackbar(seriesId = seriesId, events = viewModel.events, onUndo = viewModel::undoChoice)
+    SeriesOrderMessages(
+        seriesId = seriesId,
+        events = viewModel.events,
+        orderMade = viewModel.orderMade,
+        onUndo = viewModel::undoChoice,
+        onOrderMade = onEditOrder,
+        messageScope = messageScope,
+        undoLifetime = viewModel.viewModelScope.coroutineContext.job,
+    )
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val addSubSeries by viewModel.addSubSeries.collectAsStateWithLifecycle()
@@ -119,34 +140,22 @@ fun SeriesDetailScreen(
                             onAddSubSeries = { viewModel.onAddSubSeriesEvent(AddSubSeriesEvent.Opened) },
                             onChooseOrder = viewModel::chooseOrder,
                             onToggleNotInOrder = viewModel::toggleNotInOrder,
+                            onOpenNewOrder = viewModel::openNewOrder,
+                            onCreateOrder = viewModel::createOrder,
+                            onClearNewOrderError = viewModel::clearNewOrderError,
+                            onDismissNewOrder = viewModel::dismissNewOrder,
+                            onEditOrder = onEditOrder,
                         )
-                    val wide =
-                        currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
-                            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
-                        )
-                    if (wide) {
-                        WideSeriesDetailContent(
-                            state = current,
-                            onBackClick = onBackClick,
-                            onBookClick = onBookClick,
-                            onPlayBook = onPlayBook,
-                            onContributorClick = onContributorClick,
-                            onShowAuthors = { showAuthorsSheet = true },
-                            onEditClick = { onEditClick(seriesId) },
-                            hierarchy = hierarchy,
-                        )
-                    } else {
-                        NarrowSeriesDetailContent(
-                            state = current,
-                            onBackClick = onBackClick,
-                            onBookClick = onBookClick,
-                            onPlayBook = onPlayBook,
-                            onContributorClick = onContributorClick,
-                            onShowAuthors = { showAuthorsSheet = true },
-                            onEditClick = { onEditClick(seriesId) },
-                            hierarchy = hierarchy,
-                        )
-                    }
+                    SeriesDetailContent(
+                        state = current,
+                        onBackClick = onBackClick,
+                        onBookClick = onBookClick,
+                        onPlayBook = onPlayBook,
+                        onContributorClick = onContributorClick,
+                        onShowAuthors = { showAuthorsSheet = true },
+                        onEditClick = { onEditClick(seriesId) },
+                        hierarchy = hierarchy,
+                    )
 
                     AddSubSeriesSheet(state = addSubSeries, onEvent = viewModel::onAddSubSeriesEvent)
 
@@ -171,13 +180,19 @@ fun SeriesDetailScreen(
 
 // region layouts
 
-/** What a series page's hierarchy parts do: open another series, fold a group, add a sub-series, pick an order. */
+/** What a series page's hierarchy and order parts do: open another series, fold a group, pick or make an order. */
 internal data class SeriesPageHierarchyActions(
     val onSeriesClick: (String) -> Unit = {},
     val onToggleSection: (String) -> Unit = {},
     val onAddSubSeries: () -> Unit = {},
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit = {},
     val onToggleNotInOrder: () -> Unit = {},
+    val onOpenNewOrder: () -> Unit = {},
+    val onCreateOrder: (name: String) -> Unit = {},
+    val onClearNewOrderError: () -> Unit = {},
+    val onDismissNewOrder: () -> Unit = {},
+    val onEditOrder: (orderId: String) -> Unit = {},
+    val onOpenOrders: () -> Unit = {},
 ) {
     fun bookListActions(onBookClick: (String) -> Unit) =
         SeriesBookListActions(
@@ -186,7 +201,88 @@ internal data class SeriesPageHierarchyActions(
             onToggleSection = onToggleSection,
             onChooseOrder = onChooseOrder,
             onToggleNotInOrder = onToggleNotInOrder,
+            onOpenOrders = onOpenOrders,
+            onNewOrder = onOpenNewOrder,
+            onEditOrder = onEditOrder,
         )
+}
+
+/**
+ * The page as the window's width has it, one column or the hero beside a grid of books, with the sheet of orders and
+ * the "New reading order" dialog over it. Both are here, above the layouts: the sheet's button scrolls, and turning the
+ * device can swap the layout or put the button off screen, which must not close what it opened.
+ */
+@Composable
+internal fun SeriesDetailContent(
+    state: SeriesDetailUiState.Ready,
+    onBackClick: () -> Unit,
+    onBookClick: (String) -> Unit,
+    onPlayBook: (String) -> Unit,
+    onContributorClick: (String) -> Unit,
+    onShowAuthors: () -> Unit,
+    onEditClick: () -> Unit,
+    hierarchy: SeriesPageHierarchyActions = SeriesPageHierarchyActions(),
+) {
+    val isWide =
+        currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
+            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+        )
+    val haptics = LocalHaptics.current
+    var isOrderSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val page = hierarchy.copy(onOpenOrders = { isOrderSheetOpen = true })
+    if (isWide) {
+        WideSeriesDetailContent(
+            state = state,
+            onBackClick = onBackClick,
+            onBookClick = onBookClick,
+            onPlayBook = onPlayBook,
+            onContributorClick = onContributorClick,
+            onShowAuthors = onShowAuthors,
+            onEditClick = onEditClick,
+            hierarchy = page,
+        )
+    } else {
+        NarrowSeriesDetailContent(
+            state = state,
+            onBackClick = onBackClick,
+            onBookClick = onBookClick,
+            onPlayBook = onPlayBook,
+            onContributorClick = onContributorClick,
+            onShowAuthors = onShowAuthors,
+            onEditClick = onEditClick,
+            hierarchy = page,
+        )
+    }
+
+    if (isOrderSheetOpen) {
+        SeriesOrderSheet(
+            state = state,
+            onChoose = { choice ->
+                isOrderSheetOpen = false
+                haptics.press()
+                hierarchy.onChooseOrder(choice)
+            },
+            onNewOrder = {
+                isOrderSheetOpen = false
+                hierarchy.onOpenNewOrder()
+            },
+            onEditOrder = { orderId ->
+                isOrderSheetOpen = false
+                hierarchy.onEditOrder(orderId)
+            },
+            onDismiss = { isOrderSheetOpen = false },
+        )
+    }
+    state.newOrder?.let { newOrder ->
+        NewReadingOrderDialog(
+            state = newOrder,
+            seriesName = state.seriesName,
+            hasSubSeries = state.childSeries.isNotEmpty(),
+            onCreate = hierarchy.onCreateOrder,
+            onNameEdited = hierarchy.onClearNewOrderError,
+            onDismiss = hierarchy.onDismissNewOrder,
+        )
+    }
 }
 
 @Composable
@@ -202,11 +298,16 @@ internal fun NarrowSeriesDetailContent(
     stickyTopInset: Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
 ) {
     val gridState = rememberLazyGridState()
+    // The rows of a reading order are one joined group, and a grid has one spacing for everything: with those rows
+    // close together, the items that aren't rows make up the difference themselves.
+    val isJoined = state.order.list is SeriesOrderList.Numbered
+    val spacing = if (isJoined) SegmentGap else NARROW_ITEM_GAP
+    val madeUp = NARROW_ITEM_GAP - spacing
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(1),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "hero", span = { GridItemSpan(maxLineSpan) }, contentType = "hero") {
@@ -223,16 +324,17 @@ internal fun NarrowSeriesDetailContent(
             ContinueButton(
                 state = state,
                 onPlayBook = onPlayBook,
-                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = 6.dp),
+                modifier = Modifier.padding(top = madeUp).padding(horizontal = Spacing.lg, vertical = 6.dp),
             )
         }
-        subSeriesItem(state, hierarchy, Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+        subSeriesItem(state, hierarchy, Modifier.padding(top = madeUp).padding(horizontal = 14.dp, vertical = 6.dp))
         seriesBookList(
             state = state,
             layout = SeriesBookLayout.Rows,
             actions = hierarchy.bookListActions(onBookClick),
             gutter = 14.dp,
             sticky = StickyHeadings(gridState, stickyTopInset),
+            headingGap = madeUp,
         )
     }
 }
@@ -330,6 +432,7 @@ internal fun WideSeriesDetailContent(
     }
 }
 
+private val NARROW_ITEM_GAP = 10.dp
 private val WIDE_PAGE_MARGIN = 20.dp
 
 // endregion

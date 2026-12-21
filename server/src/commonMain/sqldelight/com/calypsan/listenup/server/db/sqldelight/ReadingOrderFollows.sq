@@ -61,6 +61,14 @@ selectLiveFollowersOfOrder:
 SELECT id, user_id FROM reading_order_follows
 WHERE reading_order_id = :reading_order_id AND deleted_at IS NULL;
 
+-- How many people follow an order: someone who chose it on two series counts once, a deleted account not at all.
+countLiveFollowers:
+SELECT COUNT(DISTINCT reading_order_follows.user_id) FROM reading_order_follows
+JOIN users ON users.id = reading_order_follows.user_id
+WHERE reading_order_follows.reading_order_id = :reading_order_id
+  AND reading_order_follows.deleted_at IS NULL
+  AND users.deleted_at IS NULL;
+
 insert:
 INSERT INTO reading_order_follows (id, user_id, series_id, choice, reading_order_id, created_at, updated_at, revision, deleted_at, client_op_id)
 VALUES (:id, :user_id, :series_id, :choice, :reading_order_id, :created_at, :updated_at, :revision, :deleted_at, :client_op_id);

@@ -12,10 +12,11 @@ import kotlinx.rpc.annotations.Rpc
  * RPC contract for reading orders (#962): named, ordered lists of books, each belonging to exactly one
  * series at any level of the hierarchy, and each user's choice of order per series.
  *
- * Every mutation is idempotent on replay, because every client write goes through the outbox. There
- * are no read methods: orders, their entries and the caller's choices
- * reach clients through the `reading_orders`, `reading_order_books` and `reading_order_follows` sync
- * domains, and the cursored pull is the correctness path.
+ * Every mutation is idempotent on replay, because every client write goes through the outbox. Orders,
+ * their entries and the caller's choices reach clients through the `reading_orders`,
+ * `reading_order_books` and `reading_order_follows` sync domains, and the cursored pull is the
+ * correctness path. The one read method, [followerCount], answers what no client can work out: a choice
+ * syncs only to the person who made it.
  *
  * Who may do what:
  * - making an order needs the "make reading orders" permission (ROOT/ADMIN hold it implicitly); a
@@ -72,9 +73,10 @@ interface ReadingOrderService {
     ): AppResult<Unit>
 
     /**
-     * Rearranges the order's entries, tolerantly: the listed live entries first, in the given order, then
-     * every unlisted entry in its previous order. Unknown and removed ids are ignored, so a reorder queued
-     * offline still applies after another device added a book. More than 5,000 ids is `InvalidInput`.
+     * Rearranges the order's entries, tolerantly: the listed live entries in the given order, and every unlisted
+     * one still right behind the entry it followed, or at the front if it was there. So a caller who can't see
+     * some of the books doesn't move them for everyone who can. Unknown and removed ids are ignored, so a reorder
+     * queued offline still applies after another device added a book. More than 5,000 ids is `InvalidInput`.
      */
     suspend fun reorderReadingOrder(
         id: ReadingOrderId,
@@ -92,4 +94,10 @@ interface ReadingOrderService {
 
     /** Clears the caller's choice on [seriesId], so the series inherits again. Idempotent. */
     suspend fun clearReadingOrderChoice(seriesId: SeriesId): AppResult<Unit>
+
+    /**
+     * How many people follow the order, the caller included. Someone who follows it on several series counts
+     * once. Open to those who may change the order: `NotFound` and `Forbidden` as for a rename.
+     */
+    suspend fun followerCount(id: ReadingOrderId): AppResult<Int>
 }

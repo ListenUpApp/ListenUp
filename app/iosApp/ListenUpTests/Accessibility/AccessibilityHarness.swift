@@ -137,6 +137,32 @@ final class HostedView {
         return element.accessibilityActivate()
     }
 
+    /// Runs the custom action `name` of the first stop labelled `label`, as VoiceOver's Actions rotor would, and reports
+    /// whether it was there.
+    @discardableResult
+    func perform(_ name: String, onStopLabelled label: String) -> Bool {
+        var seen = Set<ObjectIdentifier>()
+        let actions = element(labelled: label, in: window, seen: &seen)?.accessibilityCustomActions ?? []
+        guard let action = actions.first(where: { $0.name == name }) else { return false }
+        return action.actionHandler?(action) ?? false
+    }
+
+    /// Opens the press-and-hold menu of the list row holding the first stop labelled `label`, as a long press would,
+    /// and reports whether there was one to open.
+    @discardableResult
+    func openContextMenu(onStopLabelled label: String) -> Bool {
+        let present = Selector(("_presentMenuAtLocation:"))
+        typealias Present = @convention(c) (NSObject, Selector, CGPoint) -> Void
+        guard let frame = stop(labelled: label)?.frame else { return false }
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        for case let list as UICollectionView in scrollViews {
+            guard let menu = list.contextMenuInteraction, menu.responds(to: present) else { continue }
+            unsafeBitCast(menu.method(for: present), to: Present.self)(menu, present, list.convert(point, from: nil))
+            return true
+        }
+        return false
+    }
+
     /// Raises the first adjustable stop labelled `label` one step, as VoiceOver's swipe up would, and reports whether one
     /// was found.
     @discardableResult
@@ -169,6 +195,14 @@ final class HostedView {
     /// The SwiftUI-measured height of the hosted content at the window's width.
     func fittingHeight() -> CGFloat {
         fit(CGSize(width: window.bounds.width, height: .greatestFiniteMagnitude)).height
+    }
+
+    /// The view the keyboard is for.
+    var firstResponder: UIView? {
+        func find(_ view: UIView) -> UIView? {
+            view.isFirstResponder ? view : view.subviews.lazy.compactMap(find).first
+        }
+        return find(window)
     }
 
     func close() {
