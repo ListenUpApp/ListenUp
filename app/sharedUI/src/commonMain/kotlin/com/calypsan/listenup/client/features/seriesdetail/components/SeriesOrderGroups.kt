@@ -70,7 +70,7 @@ internal fun orderGroups(state: SeriesDetailUiState.Ready): List<OrderGroup> {
                 ].map { row ->
                     // A built-in order says whose choice it is only when that is a series above: "Following" alone
                     // would be news to a reader who never picked one.
-                    val isInherited = row.choice == state.order.selected && state.order.inheritedFrom != null
+                    val isInherited = row.choice == followed && state.order.followedInheritedFrom() != null
                     if (isInherited) row.copy(detail = row.detail + META_SEPARATOR + following) else row
                 },
         )
@@ -79,7 +79,7 @@ internal fun orderGroups(state: SeriesDetailUiState.Ready): List<OrderGroup> {
 
 @Composable
 private fun followingLabel(state: SeriesDetailUiState.Ready): String =
-    state.order.inheritedFrom?.let { stringResource(Res.string.series_order_following_on, it.name) }
+    state.order.followedInheritedFrom()?.let { stringResource(Res.string.series_order_following_on, it.name) }
         ?: stringResource(Res.string.series_order_following)
 
 @Composable

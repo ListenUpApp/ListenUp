@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.seriesdetail.JustLookingUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
 import listenup.composeapp.generated.resources.Res
@@ -64,6 +65,15 @@ internal fun JustLookingNote(
             Text(stringResource(Res.string.series_order_follow), modifier = Modifier.clearAndSetSemantics {})
         }
     }
+}
+
+/**
+ * The series above whose choice the order the reader follows here is: during a look, the followed order's, not the one
+ * shown. Null when the page chose itself, or nobody chose.
+ */
+internal fun SeriesOrderUi.followedInheritedFrom(): SeriesCrumb? {
+    val look = justLooking ?: return inheritedFrom
+    return look.followedInheritedFrom
 }
 
 /** The order the reader follows on the page, which is not the one it shows while they are just looking. */

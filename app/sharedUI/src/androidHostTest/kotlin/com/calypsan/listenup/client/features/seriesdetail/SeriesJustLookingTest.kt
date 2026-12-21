@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.testing.AtFontScale
@@ -124,6 +125,31 @@ class SeriesJustLookingTest {
         val radios = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
         val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
         composeRule.onAllNodes(radios and selected).assertCountEquals(1)
+    }
+
+    @Test
+    fun `a reading order followed from a series above says so in the sheet`() {
+        render(CosmereOrders.justLooking(followedInheritedFrom = SeriesCrumb("shards", "The Shards")))
+
+        composeRule.onNodeWithContentDescription("All reading orders").performClick()
+
+        composeRule.onNode(isSelectable() and hasText("By Simon · 12 books · Following on The Shards")).assertIsSelected()
+    }
+
+    @Test
+    fun `a built-in order followed from a series above says so in the sheet`() {
+        render(
+            CosmereOrders.justLooking(
+                followed = SeriesOrderChoiceUi.Publication,
+                followedInheritedFrom = SeriesCrumb("shards", "The Shards"),
+            ),
+        )
+
+        composeRule.onNodeWithContentDescription("All reading orders").performClick()
+
+        composeRule
+            .onNode(isSelectable() and hasText("By first release date · Following on The Shards"))
+            .assertIsSelected()
     }
 
     @Test

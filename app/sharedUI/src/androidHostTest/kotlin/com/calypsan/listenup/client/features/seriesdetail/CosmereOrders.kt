@@ -90,6 +90,7 @@ internal object CosmereOrders {
     fun justLooking(
         followed: SeriesOrderChoiceUi? = ultimateChoice,
         followedName: String? = ULTIMATE.takeIf { followed == ultimateChoice },
+        followedInheritedFrom: SeriesCrumb? = null,
     ): SeriesDetailUiState.Ready =
         ultimate.copy(
             order =
@@ -112,7 +113,7 @@ internal object CosmereOrders {
                                     ],
                             ),
                         ],
-                    justLooking = JustLookingUi(followed, followedName),
+                    justLooking = JustLookingUi(followed, followedName, followedInheritedFrom),
                 ),
         )
 
