@@ -26,6 +26,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val TIMEOUT_MS = 5_000L
 
@@ -39,6 +40,17 @@ class BookDetailOtherOrdersTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val chronology =
+        BookOrderRow(
+            orderId = "o1",
+            orderName = "In-world chronology",
+            makerName = "Jess",
+            number = 9,
+            total = 18,
+            seriesId = "cosmere",
+            seriesName = "Cosmere",
+        )
+    private val orders = MutableStateFlow(BookOrders(others = [chronology]))
     private val lookedAt = mutableListOf<Pair<String, String>>()
 
     // The screen's busy button reads the real PlayerSession; it lives here, cancelled after each test.
@@ -68,6 +80,27 @@ class BookDetailOtherOrdersTest {
         composeRule.onNodeWithText("In-world chronology").performClick()
 
         composeRule.runOnIdle { lookedAt shouldBe ["cosmere" to "o1"] }
+        composeRule.onNodeWithText("In-world chronology").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a list whose last order went away stays closed when one comes back`() {
+        render()
+        composeRule.waitUntil(TIMEOUT_MS) {
+            composeRule.onAllNodesWithText(QUIET_LINE).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(QUIET_LINE).performClick()
+        composeRule.onNodeWithText("In-world chronology").assertExists()
+
+        orders.value = BookOrders()
+        composeRule.waitUntil(TIMEOUT_MS) {
+            composeRule.onAllNodesWithText(QUIET_LINE).fetchSemanticsNodes().isEmpty()
+        }
+        orders.value = BookOrders(others = [chronology])
+        composeRule.waitUntil(TIMEOUT_MS) {
+            composeRule.onAllNodesWithText(QUIET_LINE).fetchSemanticsNodes().isNotEmpty()
+        }
+
         composeRule.onNodeWithText("In-world chronology").assertDoesNotExist()
     }
 
@@ -101,21 +134,7 @@ class BookDetailOtherOrdersTest {
         heldBookViewModel(
             heldBookId = BOOK_ID,
             inbox = HeldInbox(BookId(BOOK_ID)),
-            orders =
-                BookOrders(
-                    others =
-                        [
-                            BookOrderRow(
-                                orderId = "o1",
-                                orderName = "In-world chronology",
-                                makerName = "Jess",
-                                number = 9,
-                                total = 18,
-                                seriesId = "cosmere",
-                                seriesName = "Cosmere",
-                            ),
-                        ],
-                ),
+            orders = orders,
         )
 
     private companion object {

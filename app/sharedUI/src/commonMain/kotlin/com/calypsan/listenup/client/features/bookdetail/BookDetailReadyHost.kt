@@ -419,7 +419,10 @@ private fun BookDetailDialogHost(
         }
 
         BookDetailDialog.OtherOrders -> {
-            if (state.otherOrders.isNotEmpty()) {
+            if (state.otherOrders.isEmpty()) {
+                // Closed for good: orders that arrive later must not open it by themselves.
+                LaunchedEffect(Unit) { onDismiss() }
+            } else {
                 OtherOrdersSheet(
                     orders = state.otherOrders,
                     onOpen = { order ->
