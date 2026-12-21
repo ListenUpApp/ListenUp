@@ -17436,17 +17436,6 @@
         }
       }
     },
-    "home.everything_in_progress_ios": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything in Progress"
-          }
-        }
-      }
-    },
     "home.finished_days_ago": {
       "extractionState": "manual",
       "localizations": {

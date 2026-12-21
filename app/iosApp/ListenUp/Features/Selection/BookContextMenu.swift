@@ -6,6 +6,8 @@ import SwiftUI
 enum BookContextMenuAction: Hashable {
     /// Play, Resume with its time left, or Listen Again: whatever the book's state leads with.
     case primary
+    /// The series page showing the reading order an Up Next card comes from.
+    case showReadingOrder
     case addToShelf
     case share
     case select
@@ -57,9 +59,10 @@ enum BookContextMenuModel {
     static func sections(
         canShare: Bool,
         canSelect: Bool,
-        isAdmin: Bool = false
+        isAdmin: Bool = false,
+        hasReadingOrder: Bool = false
     ) -> [[BookContextMenuAction]] {
-        var sections: [[BookContextMenuAction]] = [[.primary]]
+        var sections: [[BookContextMenuAction]] = [hasReadingOrder ? [.primary, .showReadingOrder] : [.primary]]
         let keep = (canSelect ? [BookContextMenuAction.addToShelf] : []) + (canShare ? [.share] : [])
         if !keep.isEmpty { sections.append(keep) }
         if canSelect { sections.append([.select]) }
@@ -126,8 +129,11 @@ struct BookContextMenuItems: View {
     let selection: BookSelectionObserver?
     /// What the menu leads with; the Library passes the book's state, other screens keep Play.
     var primary: BookMenuPrimaryValue = .play
+    /// The series page to open for the reading order that offered this book; nil on an ordinary book.
+    var orderSeriesId: String?
 
     @Environment(\.dependencies) private var deps
+    @Environment(\.openSeries) private var openSeries
     @Environment(\.bookShareLinks) private var shareLinks
 
     var body: some View {
@@ -135,7 +141,8 @@ struct BookContextMenuItems: View {
         let sections = BookContextMenuModel.sections(
             canShare: shareURL != nil,
             canSelect: selection != nil,
-            isAdmin: selection?.isAdmin == true
+            isAdmin: selection?.isAdmin == true,
+            hasReadingOrder: orderSeriesId != nil
         )
         ForEach(sections, id: \.self) { section in
             Section {
@@ -157,6 +164,12 @@ struct BookContextMenuItems: View {
             }
             // The board draws the primary in the Library coral (N6).
             .tint(Color.listenUpOrange)
+        case .showReadingOrder:
+            if let orderSeriesId {
+                Button(String(localized: "home.show_reading_order_ios"), systemImage: "list.number") {
+                    openSeries(orderSeriesId)
+                }
+            }
         case .addToShelf:
             if let selection {
                 // "…": the item needs more input, a shelf (HIG, Menus).
@@ -200,10 +213,13 @@ extension View {
         bookId: String,
         selection: BookSelectionObserver?,
         primary: BookMenuPrimaryValue = .play,
+        orderSeriesId: String? = nil,
         @ViewBuilder preview: () -> Preview
     ) -> some View {
         contextMenu {
-            BookContextMenuItems(bookId: bookId, selection: selection, primary: primary)
+            BookContextMenuItems(
+                bookId: bookId, selection: selection, primary: primary, orderSeriesId: orderSeriesId
+            )
         } preview: {
             preview()
         }

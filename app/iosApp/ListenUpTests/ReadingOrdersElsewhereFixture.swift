@@ -1,0 +1,51 @@
+import ListenupContract
+import Shared
+import SwiftUI
+@testable import ListenUp
+
+/// The boards' books and orders: Ultimate Read Order, made for Cosmere, and Mistborn with novellas.
+enum ElsewhereFixture {
+    static let lines = [
+        BookOrderLineItem(
+            orderId: "ultimate", orderName: "Ultimate Read Order", number: 2, total: 12, seriesId: "cosmere"
+        ),
+        BookOrderLineItem(
+            orderId: "novellas", orderName: "Mistborn with novellas", number: 1, total: 10, seriesId: "mistborn"
+        )
+    ]
+
+    static func upNextCard(
+        orderId: String = "ultimate", orderName: String = "Ultimate Read Order", bookId: String = "alloy",
+        title: String = "The Alloy of Law", isDownloaded: Bool = false
+    ) -> UpNextCard {
+        UpNextCard(
+            orderId: orderId, orderName: orderName, number: 8, total: 12, seriesId: "cosmere", bookId: bookId,
+            title: title, authorNames: "Brandon Sanderson", narratorNames: "Michael Kramer", coverPath: nil,
+            coverHash: nil, isDownloaded: isDownloaded
+        )
+    }
+
+    static func bookInProgress(_ id: String = "hail-mary", title: String = "Project Hail Mary") -> ContinueItem {
+        ContinueItem(
+            id: id, title: title, author: "Andy Weir", coverPath: nil, coverHash: nil, progress: 0.64,
+            progressPercent: 64, timeLeft: "", remainingMs: 20_880_000, totalMs: 58_000_000,
+            narrators: "Ray Porter", isLoading: false
+        )
+    }
+
+    /// Home's row as it stands in `width`.
+    static func row(
+        connectivity: HomeConnectivity = HomeConnectivity.Online,
+        cards: [UpNextCard] = [upNextCard()],
+        items: [ContinueItem] = [bookInProgress()],
+        width: CGFloat = 393
+    ) -> some View {
+        ContinueListeningSection(
+            upNext: cards.map { UpNextItem(from: $0, connectivity: connectivity) },
+            items: items,
+            layout: HomeLayout.forWidth(width),
+            selection: nil,
+            onOpenInProgress: {}
+        )
+    }
+}

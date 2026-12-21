@@ -12,6 +12,12 @@ struct BookContextMenuTests {
             == [[.primary], [.addToShelf, .share], [.select]])
     }
 
+    /// An Up Next card's menu is the book's, with the order it comes from right after Play.
+    @Test func aBookFromAReadingOrderOffersToShowIt() {
+        #expect(BookContextMenuModel.sections(canShare: true, canSelect: true, hasReadingOrder: true)
+            == [[.primary, .showReadingOrder], [.addToShelf, .share], [.select]])
+    }
+
     /// Open question 2: the admin group on every platform, last and short.
     @Test func adminMenuAddsTheAdminGroupLast() {
         #expect(BookContextMenuModel.sections(canShare: true, canSelect: true, isAdmin: true).last

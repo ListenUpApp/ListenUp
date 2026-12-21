@@ -193,7 +193,8 @@ struct HomeWrapperTests {
             timeOfDay: TimeOfDay.Evening,
             firstName: "Simon",
             slot: HomeSlotAbsent.shared,
-            everythingInProgress: [],
+            continueListening: [],
+            upNext: [],
             connectivity: HomeConnectivity.Online,
             continueListeningError: nil
         )
@@ -215,28 +216,29 @@ struct HomeWrapperTests {
         )
     }
 
-    private func next(_ id: String) -> NextInSeries {
+    private func next(_ id: String, order: NextInOrder? = nil) -> NextInSeries {
         NextInSeries(
             bookId: id, title: "Words of Radiance", coverPath: nil, coverHash: nil, narratorNames: "Kate Reading",
-            seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 173_700_000
+            seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 173_700_000, order: order
         )
     }
 
-    @Test func theLoadedBookIsFirstInEverythingInProgress() {
-        // The shared rule puts the loaded book first (`everythingInProgressOf`); the wrapper keeps that order.
+    @Test func theLoadedBookIsFirstInContinueListening() {
+        // The shared rule puts the loaded book first (`continueListeningOf`); the wrapper keeps that order.
         let ready = HomeUiStateReady(
             myShelves: [], isSyncing: false,
             isBuildingInitialLibrary: false, isLibraryArriving: false,
             scanProgress: nil, timeOfDay: TimeOfDay.Morning, firstName: nil,
             slot: HomeSlotAbsent.shared,
-            everythingInProgress: [
+            continueListening: [
                 ContinueListeningItemReady(bookId: "loaded", book: clBook("loaded")),
                 ContinueListeningItemReady(bookId: "other", book: clBook("other"))
             ],
+            upNext: [],
             connectivity: HomeConnectivity.Online,
             continueListeningError: nil
         )
-        #expect(HomeReady(from: ready).everythingInProgress.map(\.id) == ["loaded", "other"])
+        #expect(HomeReady(from: ready).continueListening.map(\.id) == ["loaded", "other"])
     }
 
     @Test func slotMapsJustFinished() {
@@ -280,13 +282,14 @@ struct HomeWrapperTests {
             isBuildingInitialLibrary: false, isLibraryArriving: false,
             scanProgress: nil, timeOfDay: TimeOfDay.Morning, firstName: nil,
             slot: HomeSlotAbsent.shared,
-            everythingInProgress: [ContinueListeningItemReady(bookId: "b", book: clBook("b"))],
+            continueListening: [ContinueListeningItemReady(bookId: "b", book: clBook("b"))],
+            upNext: [],
             connectivity: HomeConnectivity.ServerUnreachable,
             continueListeningError: UnexpectedClientError(correlationId: nil, debugInfo: nil)
         )
         let mapped = HomeReady(from: ready)
         #expect(mapped.continueListeningError == "Something went wrong in the app.")
-        #expect(mapped.everythingInProgress.map(\.id) == ["b"])
+        #expect(mapped.continueListening.map(\.id) == ["b"])
         #expect(mapped.connectivity == .serverUnreachable)
     }
 
@@ -322,14 +325,16 @@ struct HomeWrapperTests {
     private func ready(
         isLibraryArriving: Bool = false,
         scanProgress: ScanProgressState? = nil,
-        everythingInProgress: [ContinueListeningItem] = [],
+        continueListening: [ContinueListeningItem] = [],
+        upNext: [UpNextCard] = [],
         connectivity: HomeConnectivity = HomeConnectivity.Online
     ) -> HomeUiStateReady {
         HomeUiStateReady(
             myShelves: [], isSyncing: false,
             isBuildingInitialLibrary: false, isLibraryArriving: isLibraryArriving,
             scanProgress: scanProgress, timeOfDay: TimeOfDay.Morning, firstName: nil,
-            slot: HomeSlotFirstSync.shared, everythingInProgress: everythingInProgress,
+            slot: HomeSlotFirstSync.shared, continueListening: continueListening,
+            upNext: upNext,
             connectivity: connectivity,
             continueListeningError: nil
         )
@@ -355,8 +360,39 @@ struct HomeWrapperTests {
         #expect(ContinueItem(from: item, connectivity: HomeConnectivity.ServerUnreachable).needsConnection)
         #expect(ContinueItem(from: item, connectivity: HomeConnectivity.LocalNetworkBlocked).needsConnection)
         #expect(!ContinueItem(from: item, connectivity: HomeConnectivity.Online).needsConnection)
-        let mapped = HomeReady(from: ready(everythingInProgress: [item], connectivity: HomeConnectivity.Offline))
-        #expect(mapped.everythingInProgress.first?.needsConnection == true)
+        let mapped = HomeReady(from: ready(continueListening: [item], connectivity: HomeConnectivity.Offline))
+        #expect(mapped.continueListening.first?.needsConnection == true)
+    }
+
+    // MARK: - Up Next
+
+    @Test func upNextCardsComeWithTheirOrderAndKeepTheRowOnTheirOwn() {
+        let mapped = HomeReady(from: ready(upNext: [upNextCard()], connectivity: HomeConnectivity.Online))
+        #expect(mapped.upNext.map(\.id) == ["ultimate"])
+        #expect(mapped.upNext.first?.bookId == "alloy")
+        #expect(mapped.upNext.first?.seriesId == "cosmere")
+        #expect(mapped.upNext.first?.needsConnection == false)
+        #expect(mapped.blocks(isWide: false).contains(.continueListening))
+        #expect(!HomeReady(from: ready()).blocks(isWide: false).contains(.continueListening))
+    }
+
+    @Test func anUpNextCardSaysWhenItNeedsAConnection() {
+        let offline = HomeConnectivity.Offline
+        #expect(UpNextItem(from: upNextCard(), connectivity: offline).needsConnection)
+        #expect(!UpNextItem(from: upNextCard(isDownloaded: true), connectivity: offline).needsConnection)
+    }
+
+    @Test func aNextBookIsNamedAfterTheOrderItComesFrom() {
+        let inOrder = NextBookItem(from: next("words", order: NextInOrder(name: "Ultimate Read Order", number: 7)))
+        #expect(UpNextText.nextInSeries(inOrder) == "Next in Ultimate Read Order")
+        #expect(UpNextText.nextInASeries(inOrder) == "Next in Ultimate Read Order")
+        let inSeries = NextBookItem(from: next("words"))
+        #expect(UpNextText.nextInSeries(inSeries) == String(localized: "home.next_in_series_ios"))
+        #expect(UpNextText.nextInASeries(inSeries) == String(localized: "home.next_in_a_series"))
+    }
+
+    private func upNextCard(isDownloaded: Bool = false) -> UpNextCard {
+        ElsewhereFixture.upNextCard(isDownloaded: isDownloaded)
     }
 
     @Test func readyCarriesTheSharedOfflineAndStripSignals() {

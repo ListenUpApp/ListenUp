@@ -121,7 +121,7 @@ struct PlayerCardModelTests {
     static func finishedState(next: Bool) -> PlayerUiStateLoaded {
         let book = NextInSeries(
             bookId: "b2", title: "Words of Radiance", coverPath: nil, coverHash: nil, narratorNames: nil,
-            seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 172_800_000)
+            seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 172_800_000, order: nil)
         let info = FinishedInfo(
             finishedAtMs: 1_791_651_600_000, startedAtMs: 1_788_652_800_000, durationMs: 163_800_000,
             yourHalfStars: 8, nextBook: next ? book : nil)

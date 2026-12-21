@@ -1586,7 +1586,6 @@ One beautiful library.</string>
     <string name="home_couldnt_load_stats">Couldn't load your stats.</string>
     <string name="home_date_range">%1$s – %2$s</string>
     <string name="home_dismiss_everywhere_a11y">Dismiss on all your devices</string>
-    <string name="home_everything_in_progress_ios">Everything in Progress</string>
     <string name="home_finished_days_ago">Finished %1$d days ago</string>
     <string name="home_finished_days_ago_ios">Finished %1$d Days Ago</string>
     <string name="home_finished_line_no_range">%1$s · %2$s</string>

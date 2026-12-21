@@ -18,6 +18,8 @@ import SwiftUI
 struct SelectableBookCard<Label: View>: View {
     let bookId: String
     let selection: BookSelectionObserver?
+    /// An Up Next card's reading order, as the series page to open: its menu offers Show Reading Order.
+    var orderSeriesId: String?
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -31,11 +33,11 @@ struct SelectableBookCard<Label: View>: View {
             // library grid's `bookCell` (BooksContent).
             NavigationLink(value: BookDestination(id: bookId)) { label() }
                 .buttonStyle(.pressScaleCard)
-                .bookContextMenu(bookId: bookId, selection: selection) { label() }
+                .bookContextMenu(bookId: bookId, selection: selection, orderSeriesId: orderSeriesId) { label() }
         } else {
             NavigationLink(value: BookDestination(id: bookId)) { label() }
                 .buttonStyle(.pressScaleCard)
-                .bookContextMenu(bookId: bookId, selection: nil) { label() }
+                .bookContextMenu(bookId: bookId, selection: nil, orderSeriesId: orderSeriesId) { label() }
         }
     }
 }

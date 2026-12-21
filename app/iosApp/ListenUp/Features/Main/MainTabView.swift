@@ -214,7 +214,7 @@ struct MainTabView: View {
         }
         // Discover's "Recently Added" link: Books newest first, for this session only (plan Q6).
         .onChange(of: shell.libraryNewestRequest) { _, _ in libraryObserver?.showNewestFirst() }
-        // Home's "Everything in Progress" link: Books filtered to In Progress.
+        // Home's "Continue Listening" link: Books filtered to In Progress.
         .onChange(of: shell.libraryInProgressRequest) { _, _ in libraryObserver?.setStatusFilter(.inProgress) }
         .onChange(of: shell.selectedTab) { _, _ in saveNavigation() }
         .onChange(of: shell.paths) { _, _ in saveNavigation() }
@@ -362,6 +362,7 @@ struct MainTabView: View {
         // Applied on the NavigationStack (not its root content) so pushed destinations AND the
         // sheets they present inherit it — lets the Cast & Credits sheet push a contributor onto
         // THIS tab's main stack (a full page) instead of navigating inside the sheet.
+        .environment(\.openSeries, { shell.open(SeriesDestination(id: $0)) })
         .environment(\.navigateToContributor, { shell.open(ContributorDestination(id: $0)) })
         .environment(\.openLibraryNewestFirst, { shell.openLibraryNewestFirst() })
         .environment(\.openDiscoverLeaderboard, { shell.landOnLeaderboard() })
@@ -493,6 +494,10 @@ extension EnvironmentValues {
     /// Open the Library's Books filtered to In Progress (spec §6.4). Provided by `MainTabView`; Home's Also in
     /// Progress heading uses it.
     @Entry var openLibraryInProgress: () -> Void = {}
+
+    /// Push a series' page onto this tab's stack: Show Reading Order in an Up Next card's menu. Provided by
+    /// `MainTabView`.
+    @Entry var openSeries: (String) -> Void = { _ in }
 
     /// Push an activity row's book, shelf or person onto this tab's stack: its context menu and
     /// VoiceOver actions (spec §3.5). Provided by `MainTabView`.
