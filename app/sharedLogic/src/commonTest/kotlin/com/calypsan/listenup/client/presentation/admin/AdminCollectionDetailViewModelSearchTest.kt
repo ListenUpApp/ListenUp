@@ -28,6 +28,7 @@ import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.error.ErrorBus
 import app.cash.turbine.test
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.every
@@ -39,8 +40,10 @@ import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -49,6 +52,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 
 /**
  * Tests for the book search-and-add flow on [AdminCollectionDetailViewModel].
@@ -334,6 +338,89 @@ class AdminCollectionDetailViewModelSearchTest :
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                 ready.bookResults shouldBe []
                 ready.isSearchingBooks shouldBe false
+            }
+        }
+
+        test("a failed book search is told apart from one that found nothing") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } throws
+                    Exception("Network error")
+                everySuspend { f.searchRepo.search(query = "zzz", types = any(), limit = any()) } returns searchResult()
+                val vm = f.build()
+                advanceUntilIdle()
+
+                fun ready() = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
+
+                vm.openAddBooks()
+                vm.onBookQueryChange("dune")
+                advanceUntilIdle()
+                ready().bookSearchFailed shouldBe true
+
+                vm.onBookQueryChange("zzz")
+                ready().bookSearchFailed shouldBe false
+                advanceUntilIdle()
+                ready().bookSearchFailed shouldBe false
+
+                vm.onBookQueryChange("dune")
+                advanceUntilIdle()
+                vm.closeAddBooks()
+                ready().bookSearchFailed shouldBe false
+            }
+        }
+
+        test("retrying a failed book search never passes through nothing found") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } throws
+                    Exception("Network error")
+                val vm = f.build()
+                advanceUntilIdle()
+                vm.openAddBooks()
+                vm.onBookQueryChange("dune")
+                advanceUntilIdle()
+
+                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } returns
+                    searchResult(searchHit("b-new", "Dune Messiah"))
+                vm.onBookQueryChange("dune")
+
+                // The debounce is still running, so nothing has been searched again yet.
+                vm.state.value
+                    .shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
+                    .bookSearchFailed shouldBe true
+                advanceUntilIdle()
+                val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
+                ready.bookSearchFailed shouldBe false
+                ready.bookResults.map { it.id } shouldBe ["b-new"]
+            }
+        }
+
+        test("a slow failure from an earlier query leaves the newer one alone") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                val slowSearch = CompletableDeferred<Unit>()
+                everySuspend { f.searchRepo.search(query = "dune", types = any(), limit = any()) } calls
+                    {
+                        // Deaf to cancellation, like a call that has already left for the server.
+                        withContext(NonCancellable) { slowSearch.await() }
+                        error("Network error")
+                    }
+                everySuspend { f.searchRepo.search(query = "dune messiah", types = any(), limit = any()) } returns
+                    searchResult(searchHit("b-new", "Dune Messiah"))
+                val vm = f.build()
+                advanceUntilIdle()
+
+                vm.openAddBooks()
+                vm.onBookQueryChange("dune")
+                advanceUntilIdle()
+                vm.onBookQueryChange("dune messiah")
+                advanceUntilIdle()
+                slowSearch.complete(Unit)
+                advanceUntilIdle()
+
+                val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
+                ready.bookSearchFailed shouldBe false
+                ready.bookResults.map { it.id } shouldBe ["b-new"]
             }
         }
 

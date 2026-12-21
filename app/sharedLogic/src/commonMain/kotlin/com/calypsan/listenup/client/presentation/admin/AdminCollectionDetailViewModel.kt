@@ -24,7 +24,9 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -246,6 +248,7 @@ class AdminCollectionDetailViewModel internal constructor(
                 bookQuery = "",
                 bookResults = [],
                 isSearchingBooks = false,
+                bookSearchFailed = false,
             )
         }
     }
@@ -257,14 +260,16 @@ class AdminCollectionDetailViewModel internal constructor(
      * [MutableStateFlow] imperatively via [updateReady] (unlike [SearchViewModel]'s `stateIn` +
      * `.debounce()` flow pipeline), so the debounce lives in the launched job, not in the state flow.
      * A backend search failure is surfaced (logged + emitted to [errorBus]) rather than swallowed, so
-     * it isn't indistinguishable from "no results"; results then collapse to empty.
+     * it isn't indistinguishable from "no results"; results then collapse to empty and
+     * [AdminCollectionDetailUiState.Ready.bookSearchFailed] says why. Passing the same query again retries it.
      *
      * A query below [MIN_SEARCH_QUERY_LENGTH] is treated the same as a blank one: the trigram FTS5
      * index cannot match anything shorter, so running the search would only produce a false "no
      * results" rather than a genuine miss.
      */
     fun onBookQueryChange(query: String) {
-        updateReady { it.copy(bookQuery = query) }
+        // A retry of the same query stays failed until its search starts, or it would read as "no results" meanwhile.
+        updateReady { it.copy(bookQuery = query, bookSearchFailed = it.bookSearchFailed && it.bookQuery == query) }
         bookSearchJob?.cancel()
         if (query.isBlank() || query.length < MIN_SEARCH_QUERY_LENGTH) {
             updateReady { it.copy(bookResults = [], isSearchingBooks = false) }
@@ -273,7 +278,7 @@ class AdminCollectionDetailViewModel internal constructor(
         bookSearchJob =
             viewModelScope.launch {
                 delay(BOOK_SEARCH_DEBOUNCE_MS)
-                updateReady { it.copy(isSearchingBooks = true) }
+                updateReady { it.copy(isSearchingBooks = true, bookSearchFailed = false) }
                 val memberIds =
                     (state.value as? AdminCollectionDetailUiState.Ready)
                         ?.run { books.map { it.id }.toSet() }
@@ -291,9 +296,13 @@ class AdminCollectionDetailViewModel internal constructor(
                     ) {
                         logger.error { "Book search failed for '$query'" }
                         errorBus.emit(ErrorMapper.map(e))
-                        []
+                        null
                     }
-                updateReady { it.copy(bookResults = hits, isSearchingBooks = false) }
+                // A search that outlived its cancellation answers an older query, not the one on screen.
+                currentCoroutineContext().ensureActive()
+                updateReady {
+                    it.copy(bookResults = hits.orEmpty(), isSearchingBooks = false, bookSearchFailed = hits == null)
+                }
             }
     }
 
@@ -454,6 +463,8 @@ sealed interface AdminCollectionDetailUiState {
         val bookQuery: String = "",
         val bookResults: List<SearchHit> = [],
         val isSearchingBooks: Boolean = false,
+        /** The search for [bookQuery] failed, so an empty [bookResults] doesn't mean that nothing matched. */
+        val bookSearchFailed: Boolean = false,
     ) : AdminCollectionDetailUiState {
         /** True when [editedName] (trimmed) differs from the collection's canonical name. */
         val isDirty: Boolean
