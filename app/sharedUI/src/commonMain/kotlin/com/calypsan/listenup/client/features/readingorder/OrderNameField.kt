@@ -131,9 +131,9 @@ internal fun OrderNameField(
             focus.clearFocus()
         },
         modifier =
-            modifier.fillMaxWidth().onFocusChanged {
-                if (hadFocus && !it.hasFocus) afterFrame.launch { draft.commit() }
-                hadFocus = it.hasFocus
+            modifier.fillMaxWidth().onFocusChanged { focusNow ->
+                if (hadFocus && !focusNow.hasFocus) afterFrame.launch { draft.commit() }
+                hadFocus = focusNow.hasFocus
             },
     )
 }

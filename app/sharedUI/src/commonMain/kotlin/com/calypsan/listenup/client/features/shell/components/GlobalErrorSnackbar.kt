@@ -77,7 +77,7 @@ fun GlobalErrorSnackbar(
                 snackbarHostState.showSnackbar(
                     ErrorSnackbarVisuals(
                         message = error.snackbarMessage(),
-                        actionLabel = if (retry != null) getString(Res.string.common_retry) else null,
+                        actionLabel = retry?.let { getString(Res.string.common_retry) },
                         duration = if (retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
                     ),
                 )
