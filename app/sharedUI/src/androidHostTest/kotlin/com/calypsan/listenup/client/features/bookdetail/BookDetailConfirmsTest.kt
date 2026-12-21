@@ -33,7 +33,7 @@ class BookDetailConfirmsTest {
                     bookTitle = "The Way of Kings",
                     trackedFileCount = 76,
                     trackedBytes = 1_288_490_189L,
-                    error = null,
+                    blockedBy = null,
                     isDeleting = false,
                     onConfirm = {},
                     onDismiss = {},
@@ -60,7 +60,7 @@ class BookDetailConfirmsTest {
                     "Circe",
                     trackedFileCount = 1,
                     trackedBytes = 1_024L,
-                    error = null,
+                    blockedBy = null,
                     isDeleting = false,
                     onConfirm = {},
                     onDismiss = {},
@@ -71,14 +71,14 @@ class BookDetailConfirmsTest {
     }
 
     @Test
-    fun `a typed refusal stays in the dialog and names the blocking book`() {
+    fun `a folder shared with another book is said in the dialog, which names the blocking book`() {
         composeRule.setContent {
             MaterialTheme {
                 DeleteBookDialog(
                     "Circe",
                     3,
                     3_000L,
-                    error = BookError.FolderNotExclusive(otherBookId = "b2", otherBookTitle = "Joyland"),
+                    blockedBy = BookError.FolderNotExclusive(otherBookId = "b2", otherBookTitle = "Joyland"),
                     isDeleting = false,
                     onConfirm = {},
                     onDismiss = {},

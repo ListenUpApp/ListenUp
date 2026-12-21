@@ -19,6 +19,8 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_retry
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
+import com.calypsan.listenup.api.error.BookError
+import kotlinx.coroutines.flow.filterNot
 
 private val logger = KotlinLogging.logger {}
 
@@ -47,7 +49,7 @@ fun GlobalErrorSnackbar(
 ) {
     val overlays = LocalOpenOverlays.current
     LaunchedEffect(errorBus, onRetry, canRetry) {
-        errorBus.errors.collect { error ->
+        errorBus.errors.filterNot { it.isShownByItsScreen }.collect { error ->
             // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
             snapshotFlow { overlays.isAnyOpen }.first { !it }
             // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
@@ -70,6 +72,9 @@ fun GlobalErrorSnackbar(
         }
     }
 }
+
+/** Errors the screen that caused them explains itself, naming what is in the way: Book Detail's delete dialog. */
+private val AppError.isShownByItsScreen: Boolean get() = this is BookError.FolderNotExclusive
 
 /**
  * The user-facing snackbar text for [this] error. For [AuthError.RateLimited] it surfaces the
