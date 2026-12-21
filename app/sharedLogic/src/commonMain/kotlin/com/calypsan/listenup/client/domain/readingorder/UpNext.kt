@@ -45,45 +45,43 @@ internal fun upNextCards(
         .mapNotNull { order -> order.lastFinishedAt(states)?.let { order to it } }
         .sortedWith(
             compareByDescending<Pair<FollowedOrder, Long>> { [_, at] -> at }.thenBy(followedByName) { it.first },
-        ).mapNotNull { [order, _] -> order.upNext(states) }
+        ).mapNotNull { [order, _] -> order.takeUnless { it.hasBookInProgress(states) }?.next(states) }
         .distinctBy { it.bookId }
         .take(MAX_UP_NEXT)
         .toList()
 
 /**
  * The book to go on to after [finished], from an order the reader follows that holds it: the one the order's own page
- * would continue with. Null when they follow none, or have finished every one of them.
+ * would continue with. An order with nothing in progress answers first, because that is the one with an Up next card;
+ * after that they go by name. Null when they follow none, or have finished every one of them.
  */
 internal fun nextAfter(
     finished: BookId,
     followed: List<FollowedOrder>,
     states: Map<BookId, BookReadingState>,
-): UpNext? =
-    followed
+): UpNext? {
+    // Its own finish may not be saved yet. When it was doesn't matter here.
+    val read = states + (finished to BookReadingState.Finished(atMs = 0))
+    return followed
         .filter { order -> order.places.any { it.bookId == finished } }
-        .sortedWith(followedByName)
-        .firstNotNullOfOrNull { order ->
-            order.next(
-                isInProgress = { it != finished && states[it] is BookReadingState.InProgress },
-                isFinished = { it == finished || states[it] is BookReadingState.Finished },
-            )
-        }
+        .sortedWith(compareBy<FollowedOrder> { it.hasBookInProgress(read) }.then(followedByName))
+        .firstNotNullOfOrNull { it.next(read) }
+}
 
 private val followedByName = compareBy<FollowedOrder>({ it.order.name.lowercase() }, { it.order.id.value })
 
 private fun FollowedOrder.lastFinishedAt(states: Map<BookId, BookReadingState>): Long? =
     places.mapNotNull { (states[it.bookId] as? BookReadingState.Finished)?.atMs }.maxOrNull()
 
-private fun FollowedOrder.upNext(states: Map<BookId, BookReadingState>): UpNext? {
-    if (places.any { states[it.bookId] is BookReadingState.InProgress }) return null
-    return next(isInProgress = { false }, isFinished = { states[it] is BookReadingState.Finished })
-}
+private fun FollowedOrder.hasBookInProgress(states: Map<BookId, BookReadingState>): Boolean =
+    places.any { states[it.bookId] is BookReadingState.InProgress }
 
-private inline fun FollowedOrder.next(
-    isInProgress: (BookId) -> Boolean,
-    isFinished: (BookId) -> Boolean,
-): UpNext? {
-    val place = places.nextToRead({ isInProgress(it.bookId) }, { isFinished(it.bookId) }) ?: return null
+private fun FollowedOrder.next(states: Map<BookId, BookReadingState>): UpNext? {
+    val place =
+        places.nextToRead(
+            isInProgress = { states[it.bookId] is BookReadingState.InProgress },
+            isFinished = { states[it.bookId] is BookReadingState.Finished },
+        ) ?: return null
     val page = pageHolding(place.bookId) ?: return null
     return UpNext(
         orderId = order.id,

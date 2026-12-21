@@ -27,6 +27,8 @@ internal class PlayerViewModelRig(
     testScope: TestScope,
     storedBookId: String? = null,
     isAdmin: Boolean = false,
+    /** What comes after a finished book; nothing unless a spec says so. */
+    private val observeNextInSeries: ObserveNextInSeriesUseCase? = null,
 ) {
     val s = PlayerSessionRig(testScope, storedBookId)
     val users = FakeUserRepository(initialIsAdmin = isAdmin)
@@ -71,7 +73,9 @@ internal class PlayerViewModelRig(
             contributorRepository = contributors,
             documentRepository = documents,
             bookRatingRepository = ratings,
-            observeNextInSeries = ObserveNextInSeriesUseCase(s.books, series, s.inbox) { flowOf(FollowedReading()) },
+            observeNextInSeries =
+                observeNextInSeries
+                    ?: ObserveNextInSeriesUseCase(s.books, series, s.inbox) { flowOf(FollowedReading()) },
             userRepository = users,
             userPreferences = userPreferences,
             authSession = s.auth,

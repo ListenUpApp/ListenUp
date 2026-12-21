@@ -111,19 +111,25 @@ class UpNextTest :
             ).map { it.orderId.value } shouldContainExactly ["3", "2", "1"]
         }
 
-        test("a book two orders point to is the first one's card, and the next order moves up") {
+        test("a book two orders point to is the first one's card, and the next orders move up") {
             val short = order("short", MISTBORN, "final-empire", "well", name = "A short one")
             val other = order("other", STORMLIGHT, "way-of-kings", "words")
+            val last = order("last", ERA2, "alloy", "shadows")
             val resolver =
                 resolver(
-                    [ultimate, short, other],
-                    mapOf(COSMERE to ultimate.choice, MISTBORN to short.choice, STORMLIGHT to other.choice),
+                    [ultimate, short, other, last],
+                    mapOf(
+                        COSMERE to ultimate.choice,
+                        MISTBORN to short.choice,
+                        STORMLIGHT to other.choice,
+                        ERA2 to last.choice,
+                    ),
                 )
             // Ultimate has the later finish, so its card stays; `way-of-kings` belongs to it as well.
-            val read = ["elantris" to done(3), "final-empire" to done(2), "way-of-kings" to done(1)]
+            val read = ["elantris" to done(3), "final-empire" to done(2), "way-of-kings" to done(1), "alloy" to done(0)]
 
             cards(resolver, *read.toTypedArray()).map { it.orderId.value to it.bookId.value } shouldContainExactly
-                ["ultimate" to "well", "other" to "words"]
+                ["ultimate" to "well", "other" to "words", "last" to "shadows"]
         }
 
         // ── After a finished book ───────────────────────────────────────────────
@@ -145,6 +151,27 @@ class UpNextTest :
 
             nextAfter(BookId("alloy"), resolver.followed(), emptyMap()).shouldBeNull()
             nextAfter(BookId("well"), resolver.followed(), statesOf("final-empire" to done(1))).shouldBeNull()
+        }
+
+        test("with two orders followed, the one with nothing in progress answers, as it does on Home; then the first by name") {
+            val a = order("2", MISTBORN, "final-empire", "shadows", "well", name = "a")
+            val b = order("1", COSMERE, "final-empire", "warbreaker", "elantris", name = "B")
+
+            fun next(vararg read: Pair<String, BookReadingState>): String? {
+                val followed = resolver([a, b], mapOf(MISTBORN to a.choice, COSMERE to b.choice)).followed()
+                // They come in no particular order, so either way round must do.
+                return [followed, followed.reversed()]
+                    .map { nextAfter(BookId("final-empire"), it, statesOf("final-empire" to done(1), *read))?.run { bookId.value } }
+                    .distinct()
+                    .single()
+            }
+
+            next() shouldBe "shadows"
+            next("shadows" to BookReadingState.InProgress) shouldBe "warbreaker"
+            next("warbreaker" to BookReadingState.InProgress) shouldBe "shadows"
+            next("well" to BookReadingState.InProgress, "elantris" to BookReadingState.InProgress) shouldBe "well"
+            // Nothing left to read in B.
+            next("well" to BookReadingState.InProgress, "warbreaker" to done(1), "elantris" to done(1)) shouldBe "well"
         }
 
         // ── Home and the series page agree ──────────────────────────────────────
