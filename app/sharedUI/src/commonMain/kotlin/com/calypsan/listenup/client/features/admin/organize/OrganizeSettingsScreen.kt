@@ -48,7 +48,6 @@ import com.calypsan.listenup.client.presentation.admin.OrganizeSettingsEvent
 import com.calypsan.listenup.client.presentation.admin.OrganizeSettingsUiState
 import com.calypsan.listenup.client.presentation.admin.OrganizeSettingsViewModel
 import com.calypsan.listenup.client.presentation.error.localized
-import com.calypsan.listenup.client.presentation.error.localizedString
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_organize
 import listenup.composeapp.generated.resources.admin_organize_author_first_last
@@ -101,12 +100,8 @@ fun OrganizeSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val readyError = (state as? OrganizeSettingsUiState.Ready)?.error
-    LaunchedEffect(readyError) {
-        readyError?.let { error ->
-            snackbarHostState.showSnackbar(error.localizedString())
-            viewModel.clearError()
-        }
-    }
+    // The error bus carries this failure too, and the app-wide snackbar says it: here it is only cleared.
+    LaunchedEffect(readyError) { if (readyError != null) viewModel.clearError() }
 
     // One-shot "rules saved — nothing moved" confirmation.
     val rulesSavedMessage = stringResource(Res.string.admin_organize_saved)

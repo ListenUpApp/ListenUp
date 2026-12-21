@@ -163,14 +163,9 @@ fun AdminCollectionDetailScreen(
     val ready = state as? AdminCollectionDetailUiState.Ready
     val requestLeave = rememberUnsavedWorkGuard(dirty = ready?.isDirty == true, onLeave = onBackClick)
 
-    // Transient mutation-failure error in snackbar (only meaningful in Ready).
     val readyError = ready?.error
-    LaunchedEffect(readyError) {
-        readyError?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.clearError()
-        }
-    }
+    // The error bus carries this failure too, and the app-wide snackbar says it: here it is only cleared.
+    LaunchedEffect(readyError) { if (readyError != null) viewModel.clearError() }
 
     val saveSuccessMessage = stringResource(Res.string.admin_collection_updated)
     val saveSuccess = ready?.saveSuccess == true

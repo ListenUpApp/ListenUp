@@ -22,8 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +38,6 @@ import com.calypsan.listenup.client.design.components.LoadFailed
 import com.calypsan.listenup.client.presentation.admin.AdminCategoriesUiState
 import com.calypsan.listenup.client.presentation.admin.AdminCategoriesViewModel
 import com.calypsan.listenup.client.presentation.error.localized
-import com.calypsan.listenup.client.presentation.error.localizedString
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_add_genre
 import listenup.composeapp.generated.resources.admin_collapse_all
@@ -66,7 +63,6 @@ fun AdminCategoriesScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     // Dialog state — hoisted to top level so both the FAB (in the Scaffold)
     // and the per-row context menus (in the Ready content) can trigger dialogs.
@@ -86,18 +82,12 @@ fun AdminCategoriesScreen(
     val moveSourceIdState = remember { mutableStateOf("") }
     val moveSourceNameState = remember { mutableStateOf("") }
 
-    // Show transient mutation-failure error in snackbar (only meaningful in Ready).
     val readyError = (state as? AdminCategoriesUiState.Ready)?.error
-    LaunchedEffect(readyError) {
-        readyError?.let { error ->
-            snackbarHostState.showSnackbar(error.localizedString())
-            viewModel.clearError()
-        }
-    }
+    // The error bus carries this failure too, and the app-wide snackbar says it: here it is only cleared.
+    LaunchedEffect(readyError) { if (readyError != null) viewModel.clearError() }
 
     ListenUpScaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CategoriesTopBar(
                 state = state,

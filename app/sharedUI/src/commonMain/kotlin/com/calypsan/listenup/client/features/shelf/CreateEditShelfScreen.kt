@@ -26,15 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,7 +125,6 @@ fun CreateEditShelfScreen(
     viewModel: CreateEditShelfViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
 
     val isEditing = shelfId != null
@@ -162,11 +158,11 @@ fun CreateEditShelfScreen(
         }
     }
 
+    // The app-wide snackbar says what went wrong. A shelf that never opened, gone since it was chosen, leaves nothing to
+    // edit: its form closes, back to where it was opened from, with that message over it.
     LaunchedEffect(state) {
-        val current = state
-        if (current is CreateEditShelfUiState.Error) {
-            snackbarHostState.showSnackbar(current.message)
-            viewModel.dismissError()
+        if (state is CreateEditShelfUiState.Error) {
+            if (isEditing && !seeded) onBack() else viewModel.dismissError()
         }
     }
 
@@ -220,11 +216,6 @@ fun CreateEditShelfScreen(
             isWide -> ShelfFormWideLayout(formState = formState)
             else -> ShelfFormPhoneLayout(formState = formState)
         }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 
