@@ -20,7 +20,17 @@ import listenup.composeapp.generated.resources.common_retry
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import com.calypsan.listenup.api.error.BookError
-import kotlinx.coroutines.flow.filterNot
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.calypsan.listenup.client.design.util.rememberIsChangingConfigurations
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 private val logger = KotlinLogging.logger {}
 
@@ -47,30 +57,69 @@ fun GlobalErrorSnackbar(
     canRetry: (AppError) -> Boolean = { false },
     errorBus: ErrorBus = koinInject(),
 ) {
+    val pending = viewModel { PendingErrors() }
+    val isRotating = rememberIsChangingConfigurations()
+    DisposableEffect(pending, errorBus) {
+        pending.listenTo(errorBus)
+        onDispose { if (!isRotating()) pending.stopListening() }
+    }
     val overlays = LocalOpenOverlays.current
-    LaunchedEffect(errorBus, onRetry, canRetry) {
-        errorBus.errors.filterNot { it.isShownByItsScreen }.collect { error ->
+    val currentOnRetry by rememberUpdatedState(onRetry)
+    val currentCanRetry by rememberUpdatedState(canRetry)
+    LaunchedEffect(pending) {
+        while (true) {
+            val error = pending.awaitNext()
             // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
             snapshotFlow { overlays.isAnyOpen }.first { !it }
-            // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
-            // per-instance detail is the only part of the line that says why.
-            logger.warn { error.surfacedLogLine() }
 
-            val offerRetry = onRetry != null && canRetry(error)
+            val retry = currentOnRetry?.takeIf { currentCanRetry(error) }
             val result =
                 snackbarHostState.showSnackbar(
                     ErrorSnackbarVisuals(
                         message = error.snackbarMessage(),
-                        actionLabel = if (offerRetry) getString(Res.string.common_retry) else null,
-                        duration = if (offerRetry) SnackbarDuration.Long else SnackbarDuration.Short,
+                        actionLabel = if (retry != null) getString(Res.string.common_retry) else null,
+                        duration = if (retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
                     ),
                 )
+            pending.shown()
 
-            if (result == SnackbarResult.ActionPerformed && offerRetry) {
-                onRetry(error)
-            }
+            if (result == SnackbarResult.ActionPerformed) retry?.invoke(error)
         }
     }
+}
+
+/**
+ * The errors the reader has yet to see, oldest first. It outlives the activity, as turning the device recreates it: an
+ * error waiting for a sheet to close, on screen at the time, or reported in between is still shown afterwards.
+ */
+private class PendingErrors : ViewModel() {
+    private val waiting = MutableStateFlow<List<AppError>>([])
+    private var listening: Job? = null
+
+    fun listenTo(errorBus: ErrorBus) {
+        if (listening?.isActive == true) return
+        listening =
+            viewModelScope.launch {
+                errorBus.errors.collect { error ->
+                    // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
+                    // per-instance detail is the only part of the line that says why.
+                    logger.warn { error.surfacedLogLine() }
+                    if (!error.isShownByItsScreen) waiting.update { it + error }
+                }
+            }
+    }
+
+    /** The app's messages are gone for good, as signing out takes them: nothing left over greets the next reader. */
+    fun stopListening() {
+        listening?.cancel()
+        listening = null
+        waiting.value = []
+    }
+
+    /** The oldest error waiting. It stays first in line until [shown]. */
+    suspend fun awaitNext(): AppError = waiting.first { it.isNotEmpty() }.first()
+
+    fun shown() = waiting.update { it.drop(1) }
 }
 
 /** Errors the screen that caused them explains itself, naming what is in the way: Book Detail's delete dialog. */
