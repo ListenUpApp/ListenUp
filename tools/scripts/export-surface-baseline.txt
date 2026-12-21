@@ -177,6 +177,9 @@ BookMetadata
 BookMultiSelectEvent
 BookMultiSelectEvent_SealedType
 BookMultiSelectViewModel
+BookOrderLine
+BookOrderRow
+BookOrders
 BookPlaceUi
 BookPlayhead
 BookProgress
@@ -573,6 +576,7 @@ InviteError_SealedType
 InviteInfo
 InvitePreview
 InviteRepository
+JustLookingUi
 KeepOffRemoves
 KeptOffBook
 KeptOffBooksEvent
@@ -703,6 +707,7 @@ NetworkMonitor
 NewBooksNudgeUi
 NewOrderUi
 NewSeriesDraft
+NextInOrder
 NextInSeries
 NotificationBellViewModel
 NotificationDescriptor
@@ -1133,6 +1138,7 @@ UnexpectedClientError
 UnexpectedClientError_SealedType
 UnknownError
 UnknownError_SealedType
+UpNextCard
 UploadBooksUiState
 UploadBooksUiState_SealedType
 UploadBooksViewModel
