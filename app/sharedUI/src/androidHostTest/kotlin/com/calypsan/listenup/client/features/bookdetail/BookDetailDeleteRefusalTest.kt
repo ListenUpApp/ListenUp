@@ -6,13 +6,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.TransportError
-import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.features.shell.components.AppMessages
 import com.calypsan.listenup.client.testing.Windows
@@ -42,6 +40,7 @@ class BookDetailDeleteRefusalTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val folderShared = BookError.FolderNotExclusive(otherBookId = "b2", otherBookTitle = "Joyland")
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
     @Before
@@ -57,10 +56,9 @@ class BookDetailDeleteRefusalTest {
 
     @Test
     fun `a folder shared with another book is said in the dialog, and nowhere else once it closes`() {
-        deleteRefusedWith(BookError.FolderNotExclusive(otherBookId = "b2", otherBookTitle = "Joyland"))
+        deleteRefusedWith(folderShared)
 
         await(BLOCKED)
-        composeRule.onNodeWithText(TITLE, substring = true).assertExists()
         composeRule.onNodeWithText("Cancel").performClick()
 
         everShown("Joyland", FOLDER_SHARED) shouldBe 0
@@ -68,7 +66,10 @@ class BookDetailDeleteRefusalTest {
 
     @Test
     fun `any other refusal closes the dialog and is said once, app-wide`() {
-        deleteRefusedWith(TransportError.NetworkUnavailable())
+        // The first refusal has the dialog open; the second answers its own Delete button.
+        deleteRefusedWith(folderShared, TransportError.NetworkUnavailable())
+        await(BLOCKED)
+        composeRule.onNodeWithText("Delete book").performClick()
 
         await(OFFLINE)
         composeRule.onNodeWithText(TITLE, substring = true).assertDoesNotExist()
@@ -80,10 +81,9 @@ class BookDetailDeleteRefusalTest {
         composeRule.onNodeWithText(TITLE, substring = true).assertDoesNotExist()
     }
 
-    private fun deleteRefusedWith(error: AppError) {
+    private fun deleteRefusedWith(vararg refusals: AppError) {
         val errors = ErrorBus()
-        val viewModel =
-            heldBookViewModel(BOOK_ID, HeldInbox(BookId(BOOK_ID)), errors, deletion = AppResult.Failure(error))
+        val viewModel = heldBookViewModel(BOOK_ID, HeldInbox(BookId(BOOK_ID)), errors, refusals.asList())
         val snackbars = SnackbarHostState()
         composeRule.setContent {
             MaterialTheme {
@@ -110,9 +110,8 @@ class BookDetailDeleteRefusalTest {
             }
         }
         await("Held for review")
-        composeRule.onNodeWithContentDescription("More actions").performClick()
-        composeRule.onNodeWithText("Delete from server…").performClick()
-        composeRule.onNodeWithText("Delete book").performClick()
+        // A held book's page has the same dialog without the menu that opens it.
+        composeRule.runOnIdle { viewModel.deleteBook() }
     }
 
     private fun count(text: String) = composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size

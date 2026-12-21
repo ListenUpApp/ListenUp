@@ -37,6 +37,8 @@ import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.MockMode
+import com.calypsan.listenup.api.error.AppError
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -74,15 +76,17 @@ internal fun bookDetailScreenModule(
     }
 
 /**
- * The real view model of a held book, read by an admin. A held book keeps the page to what needs no Koin graph beyond
- * [bookDetailScreenModule]: its ordinary page adds rating, readers and Hardcover sections.
+ * The real view model of a held book, read by an admin. Deleting it is refused with each of [refusals] in turn. A held
+ * book keeps the page to what needs no Koin graph beyond [bookDetailScreenModule]: its ordinary page adds rating,
+ * readers and Hardcover sections.
  */
 internal fun heldBookViewModel(
     heldBookId: String,
     inbox: InboxRepository,
     errorBus: ErrorBus = ErrorBus(),
-    deletion: AppResult<Unit> = AppResult.Success(Unit),
+    refusals: List<AppError> = [],
 ): BookDetailViewModel {
+    val refusalsLeft = ArrayDeque(refusals)
     val book =
         BookDetail(
             id = BookId(heldBookId),
@@ -103,7 +107,7 @@ internal fun heldBookViewModel(
                 every { observeBookDetail(heldBookId) } returns flowOf(book)
                 every { observeChapters(heldBookId) } returns flowOf([])
                 every { observeMatchRecord(heldBookId) } returns flowOf(null)
-                everySuspend { deleteBook(any()) } returns deletion
+                everySuspend { deleteBook(any()) } calls { AppResult.Failure(refusalsLeft.removeFirst()) }
             },
         tagRepository = mock<TagRepository> { every { observeAll() } returns flowOf([]) },
         playbackPositionRepository =

@@ -67,8 +67,8 @@ class OverlaysAreCountedTest {
     private companion object {
         val RAW_WINDOW =
             Regex(
-                "import (androidx\\.compose\\.material3\\.(AlertDialog|BasicAlertDialog|DatePickerDialog|TimePickerDialog|" +
-                    "ModalBottomSheet)|androidx\\.compose\\.ui\\.window\\.Dialog)",
+                """import androidx\.compose\.(material3\.(AlertDialog|BasicAlertDialog|DatePickerDialog|TimePickerDialog|""" +
+                    """ModalBottomSheet)|ui\.window\.Dialog)""",
             )
     }
 }
