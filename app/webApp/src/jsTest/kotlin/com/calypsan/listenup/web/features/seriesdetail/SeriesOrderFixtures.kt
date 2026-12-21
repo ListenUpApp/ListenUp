@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.seriesdetail
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.DatedBookRow
+import com.calypsan.listenup.client.presentation.seriesdetail.JustLookingUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderUndoToken
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.ResumeOrderUi
@@ -84,6 +85,32 @@ internal object CosmereOrders {
                                 notInOrder = [era1Books[1]],
                                 isNotInOrderCollapsed = true,
                             ),
+                    ),
+            )
+        }
+
+    /** Cosmere showing Jess's In-world chronology to a reader who follows [followed] there. */
+    fun justLooking(
+        followed: SeriesOrderChoiceUi? = ultimateChoice,
+        followedName: String? = ULTIMATE,
+        name: String = IN_WORLD,
+    ): SeriesDetailUiState.Ready =
+        ultimate().withNumbered { copy(name = name) }.let { page ->
+            page.copy(
+                resumeBook = page.resumeBook?.copy(order = ResumeOrderUi(name, 4)),
+                order =
+                    page.order.copy(
+                        selected = SeriesOrderChoiceUi.UserMade("in-world"),
+                        groups =
+                            [
+                                cosmereGroup(
+                                    [
+                                        option("in-world", name, maker = "Jess", isSelected = true),
+                                        option("ultimate", ULTIMATE),
+                                    ],
+                                ),
+                            ],
+                        justLooking = JustLookingUi(followed, followedName),
                     ),
             )
         }

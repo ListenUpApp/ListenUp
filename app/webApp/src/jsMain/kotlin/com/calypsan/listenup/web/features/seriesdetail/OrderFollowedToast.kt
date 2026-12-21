@@ -29,9 +29,11 @@ internal fun OrderFollowedToast(
     events: Flow<SeriesDetailEvent>,
     state: Flow<SeriesDetailUiState>,
     onActionToast: ShowActionToast,
+    onFollowed: () -> Unit,
     onUndo: (OrderUndoToken) -> Unit,
 ) {
     val showToast by rememberUpdatedState(onActionToast)
+    val followed by rememberUpdatedState(onFollowed)
     val undo by rememberUpdatedState(onUndo)
     LaunchedEffect(events) {
         var dismiss: DismissToast = {}
@@ -49,6 +51,7 @@ internal fun OrderFollowedToast(
                                 tone = ToastTone.Notice,
                                 action = ToastAction("Undo") { undo(event.undo) },
                             )
+                        followed()
                     }
                 }
             }

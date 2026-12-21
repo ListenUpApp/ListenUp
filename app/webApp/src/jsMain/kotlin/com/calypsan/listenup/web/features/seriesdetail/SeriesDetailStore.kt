@@ -32,7 +32,7 @@ class SeriesDetailSession(
     /** Fold or unfold one sub-series' group of books. */
     val onToggleSection: (seriesId: String) -> Unit,
     /** Show the order with this id without following it. Called as the page opens, when the route names one. */
-    val onLookAtOrder: (orderId: String) -> Unit = {},
+    val onLookAtOrder: (orderId: String) -> Unit,
     /** Follow a reading order on this series. */
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
     /** Take back the pick a confirmation came with. */

@@ -87,6 +87,7 @@ private class FakeSeries(
             orderMade = orderMade.receiveAsFlow(),
             addSubSeries = MutableStateFlow(AddSubSeriesUiState.Closed()),
             onToggleSection = {},
+            onLookAtOrder = {},
             onChooseOrder = {},
             onUndoChoice = { undone += it },
             onToggleNotInOrder = {},

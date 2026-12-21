@@ -22,6 +22,7 @@ import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.web.nav.editTargetOf
 import com.calypsan.listenup.web.nav.editedOrderId
+import com.calypsan.listenup.web.nav.lookedAtOrderId
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.shell.RouteContent
 import kotlinx.coroutines.flow.filterIsInstance
@@ -53,20 +54,29 @@ internal fun SeriesRouteContent(
         return
     }
 
-    val session = seriesDetailSession(seriesId, graph.openSeriesDetail)
+    val look = rememberSeriesLook(seriesId, route)
+    val session = seriesDetailSession(seriesId, route, look, graph.openSeriesDetail)
     val editedOrderId = route.editedOrderId()
     // Bumped by Undo, so focus lands on the order it puts back, or on the editor's title, rather than on the page, where
     // the toast's vanished button would otherwise leave it. Each page counts its own.
     var focusRequest by remember(session, editedOrderId) { mutableIntStateOf(0) }
+    val endLook = {
+        // The pressed Follow goes with the note, so focus moves on to the order now on show.
+        if (look.hasPicked) focusRequest++
+        look.end(router, seriesId)
+    }
     OrderFollowedToast(
         events = session.events,
         state = session.state,
         onActionToast = onActionToast,
+        // Whatever the address asked for, it is out of date: the order may have been followed, or gone, all along.
+        onFollowed = { if (router.current.lookedAtOrderId() != null) endLook() },
         onUndo = { token ->
             session.onUndoChoice(token)
             focusRequest++
         },
     )
+    EndLookOnceOver(look, session, router, onOver = endLook)
     OpenOrderOnceMade(session, router)
     if (editedOrderId != null) OrderUnderItsOwnSeries(session, seriesId, editedOrderId, router)
     if (editedOrderId != null) {
@@ -91,7 +101,15 @@ internal fun SeriesRouteContent(
         onOpenSeries = { id -> router.navigate(Routes.series(id)) },
         onOpenContributor = { id -> router.navigate(Routes.Contributor.detail(id)) },
         onToggleSection = session.onToggleSection,
-        onChooseOrder = session.onChooseOrder,
+        onChooseOrder = { choice ->
+            // The address names an order the page can't show, or already follows: the pick is what counts from here.
+            if (look.hasBegun) {
+                look.hasPicked = true
+            } else if (route.lookedAtOrderId() != null) {
+                look.end(router, seriesId)
+            }
+            session.onChooseOrder(choice)
+        },
         onToggleNotInOrder = session.onToggleNotInOrder,
         onOpenNewOrder = session.onOpenNewOrder,
         onCreateOrder = session.onCreateOrder,
@@ -181,16 +199,4 @@ private fun SeriesEditRoute(
         addSubSeries = session.addSubSeries.collectAsState().value,
         onAddSubSeriesEvent = session.onAddSubSeriesEvent,
     )
-}
-
-/**
- * Opens a Series Detail session for [seriesId] and collects it.
- */
-@Composable
-private fun seriesDetailSession(
-    seriesId: String,
-    openSeriesDetail: OpenSeriesDetail,
-): SeriesDetailSession {
-    val session = rememberSession(seriesId) { openSeriesDetail(seriesId) }
-    return session
 }

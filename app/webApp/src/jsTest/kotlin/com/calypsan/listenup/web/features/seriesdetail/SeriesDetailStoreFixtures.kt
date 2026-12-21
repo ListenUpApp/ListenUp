@@ -30,6 +30,7 @@ fun fixedSeriesDetail(
             orderMade = orderMade,
             addSubSeries = MutableStateFlow(addSubSeries),
             onToggleSection = onToggleSection,
+            onLookAtOrder = {},
             onChooseOrder = onChooseOrder,
             onUndoChoice = onUndoChoice,
             onToggleNotInOrder = onToggleNotInOrder,
