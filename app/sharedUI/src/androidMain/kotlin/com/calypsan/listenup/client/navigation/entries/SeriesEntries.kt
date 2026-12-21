@@ -36,6 +36,7 @@ internal fun EntryProviderScope<NavKey>.seriesEntries(
         HeroEntry {
             com.calypsan.listenup.client.features.seriesdetail.SeriesDetailScreen(
                 seriesId = args.seriesId,
+                lookAtOrderId = args.lookAtOrderId,
                 onBackClick = {
                     backStack.popFrom(args)
                 },

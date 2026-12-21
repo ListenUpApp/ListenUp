@@ -47,6 +47,7 @@ internal fun List<OrderGroup>.matching(query: CharSequence): List<OrderGroup> =
 /** Everything the sheet lists, in order: the built-in two, the page's own orders, then each series' above it. */
 @Composable
 internal fun orderGroups(state: SeriesDetailUiState.Ready): List<OrderGroup> {
+    val followed = state.order.followed()
     val following = followingLabel(state)
     val builtIn =
         OrderGroup(
@@ -73,7 +74,7 @@ internal fun orderGroups(state: SeriesDetailUiState.Ready): List<OrderGroup> {
                     if (isInherited) row.copy(detail = row.detail + META_SEPARATOR + following) else row
                 },
         )
-    return [builtIn] + state.order.groups.map { it.toOrderGroup(following) }
+    return [builtIn] + state.order.groups.map { it.toOrderGroup(followed, following) }
 }
 
 @Composable
@@ -98,7 +99,10 @@ private fun seriesOrderDetail(state: SeriesDetailUiState.Ready): String =
     }
 
 @Composable
-private fun SeriesOrderGroupUi.toOrderGroup(following: String): OrderGroup =
+private fun SeriesOrderGroupUi.toOrderGroup(
+    followed: SeriesOrderChoiceUi,
+    following: String,
+): OrderGroup =
     OrderGroup(
         key = seriesId,
         label =
@@ -108,11 +112,12 @@ private fun SeriesOrderGroupUi.toOrderGroup(following: String): OrderGroup =
             ),
         rows =
             options.map { option ->
+                val choice = SeriesOrderChoiceUi.UserMade(option.orderId)
                 OrderRowUi(
                     key = "order:${option.orderId}",
-                    choice = SeriesOrderChoiceUi.UserMade(option.orderId),
+                    choice = choice,
                     name = option.name,
-                    detail = option.detail(following),
+                    detail = option.detail(following.takeIf { choice == followed }),
                     editableOrderId = option.orderId.takeIf { option.canEdit },
                 )
             },
@@ -120,7 +125,7 @@ private fun SeriesOrderGroupUi.toOrderGroup(following: String): OrderGroup =
 
 /** "By Simon · 6 of 12 books are here · Following on Cosmere". */
 @Composable
-private fun SeriesOrderOptionUi.detail(following: String): String =
+private fun SeriesOrderOptionUi.detail(following: String?): String =
     listOfNotNull(
         makerName?.let { stringResource(Res.string.series_order_by, it) },
         when (booksHere) {
@@ -128,5 +133,5 @@ private fun SeriesOrderOptionUi.detail(following: String): String =
             1 -> stringResource(Res.string.series_order_books_here_one, total)
             else -> stringResource(Res.string.series_order_books_here, booksHere, total)
         },
-        following.takeIf { isSelected },
+        following,
     ).joinToString(META_SEPARATOR)

@@ -39,6 +39,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 
 /**
  * One choice in a [ConnectedSelectButtonGroup].
@@ -47,12 +54,14 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
  * @property label The short text the button shows.
  * @property accessibleLabel What a screen reader hears instead, when the short text alone is ambiguous.
  * @property menu The ▾ at the button's end, when this choice stands for more of them than the group shows.
+ * @property isPreviewed Whether the page shows this choice without it being selected. It gets a dashed outline.
  */
 data class ButtonGroupChoice<T>(
     val value: T,
     val label: String,
     val accessibleLabel: String = label,
     val menu: ButtonGroupMenu? = null,
+    val isPreviewed: Boolean = false,
 )
 
 /**
@@ -199,14 +208,33 @@ private fun <T> ChoiceButton(
         colors = colors,
         contentPadding = PaddingValues(start = startPadding, end = BUTTON_SIDE_PADDING),
         modifier =
-            modifier.semantics {
-                role = Role.RadioButton
-                contentDescription = choice.accessibleLabel
-                // Only the label: the action stays the button's own.
-                openMenu?.let { onClick(label = it.actionLabel, action = null) }
-            },
+            modifier
+                .then(if (choice.isPreviewed) Modifier.dashedOutline(shapes.shape) else Modifier)
+                .semantics {
+                    role = Role.RadioButton
+                    contentDescription = choice.accessibleLabel
+                    // Only the label: the action stays the button's own.
+                    openMenu?.let { onClick(label = it.actionLabel, action = null) }
+                },
     ) {
         ChoiceContent(choice)
+    }
+}
+
+/** A dashed line just inside [shape]'s edge. */
+@Composable
+private fun Modifier.dashedOutline(shape: Shape): Modifier {
+    val color = MaterialTheme.colorScheme.primary
+    return drawWithCache {
+        val width = PREVIEW_OUTLINE_WIDTH.toPx()
+        val dash = PREVIEW_DASH.toPx()
+        val inside = Size(size.width - width, size.height - width)
+        val outline = shape.createOutline(inside, layoutDirection, this)
+        val stroke = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
+        onDrawWithContent {
+            drawContent()
+            translate(left = width / 2, top = width / 2) { drawOutline(outline, color, style = stroke) }
+        }
     }
 }
 
@@ -355,6 +383,11 @@ private val ROUNDING_SLACK = 0.01.dp
 
 /** The ▾'s glyph, inside its full-size target. */
 private val MENU_ICON_SIZE = 20.dp
+
+private val PREVIEW_OUTLINE_WIDTH = 2.dp
+
+/** A dash of a previewed choice's outline, and the gap after it. */
+private val PREVIEW_DASH = 4.dp
 
 /** Choices per row once the group wraps. */
 private const val PAIR = 2

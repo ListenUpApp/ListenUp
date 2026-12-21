@@ -93,9 +93,13 @@ fun SeriesDetailScreen(
     onEditOrder: (orderId: String) -> Unit,
     /** Outlives this page, so that following a new order can still be undone in its editor. */
     messageScope: CoroutineScope,
+    /** A reading order to show without following it; null for the one the reader follows here. */
+    lookAtOrderId: String? = null,
     viewModel: SeriesDetailViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(seriesId) { viewModel.loadSeries(seriesId) }
+    LaunchedEffect(seriesId, lookAtOrderId) {
+        if (lookAtOrderId == null) viewModel.loadSeries(seriesId) else viewModel.lookAtOrder(seriesId, lookAtOrderId)
+    }
 
     SeriesOrderMessages(
         seriesId = seriesId,

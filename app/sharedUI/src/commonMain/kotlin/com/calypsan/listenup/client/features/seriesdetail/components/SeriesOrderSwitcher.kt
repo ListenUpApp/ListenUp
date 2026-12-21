@@ -40,6 +40,9 @@ import org.jetbrains.compose.resources.stringResource
  * sheet instead. Until someone has made an order, a reader who may has a + beside the two; from then on, making
  * one is in the sheet.
  *
+ * An order the page only shows, without the reader following it, is outlined, not selected, and a note says so with
+ * Follow beside it.
+ *
  * The sheet itself belongs to the page, not here: this scrolls away, and a sheet inside it would close.
  */
 @Composable
@@ -69,6 +72,13 @@ internal fun SeriesOrderSwitcher(
             ) {
                 NewOrderButton(state.newOrderLabel(), actions.onNewOrder)
             }
+        }
+        state.order.justLooking?.let { look ->
+            JustLookingNote(
+                look = look,
+                orderName = state.order.selectedName(),
+                onFollow = { actions.onChooseOrder(state.order.selected) },
+            )
         }
         SeriesOrderSource(state = state, onSeriesClick = actions.onSeriesClick, onEditOrder = actions.onEditOrder)
     }
@@ -117,9 +127,10 @@ private fun OrderButtonGroup(
                 accessibleLabel = stringResource(Res.string.series_order_publication),
             ),
         ]
+    val userMade = order.featured?.toChoice(isPreviewed = order.justLooking != null, onOpenSheet = openFromMenu)
     ConnectedSelectButtonGroup(
-        choices = builtIn + listOfNotNull(order.featured?.toChoice(openFromMenu)),
-        selected = order.selected,
+        choices = builtIn + listOfNotNull(userMade),
+        selected = order.followed(),
         onSelect = onChoose,
         groupLabel = stringResource(Res.string.series_order_switcher_label),
         modifier = modifier,
@@ -134,7 +145,10 @@ private fun OrderButtonGroup(
 }
 
 @Composable
-private fun SeriesOrderOptionUi.toChoice(onOpenSheet: () -> Unit): ButtonGroupChoice<SeriesOrderChoiceUi> =
+private fun SeriesOrderOptionUi.toChoice(
+    isPreviewed: Boolean,
+    onOpenSheet: () -> Unit,
+): ButtonGroupChoice<SeriesOrderChoiceUi> =
     ButtonGroupChoice(
         value = SeriesOrderChoiceUi.UserMade(orderId),
         label = name,
@@ -144,12 +158,17 @@ private fun SeriesOrderOptionUi.toChoice(onOpenSheet: () -> Unit): ButtonGroupCh
                 actionLabel = stringResource(Res.string.series_order_choose_another_a11y),
                 onOpen = onOpenSheet,
             ),
+        isPreviewed = isPreviewed,
     )
 
 @Composable
-private fun SeriesOrderUi.selectedName(): String =
-    when (selected) {
+private fun SeriesOrderUi.selectedName(): String = selected.name(userMade = featured?.name)
+
+/** What the choice is called: a built-in order's own name, or [userMade] for one that someone made. */
+@Composable
+internal fun SeriesOrderChoiceUi.name(userMade: String?): String =
+    when (this) {
         is SeriesOrderChoiceUi.Series -> stringResource(Res.string.series_order_series)
         is SeriesOrderChoiceUi.Publication -> stringResource(Res.string.series_order_publication)
-        is SeriesOrderChoiceUi.UserMade -> featured?.name.orEmpty()
+        is SeriesOrderChoiceUi.UserMade -> userMade.orEmpty()
     }
