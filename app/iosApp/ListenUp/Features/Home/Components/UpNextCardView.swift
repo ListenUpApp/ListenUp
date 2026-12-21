@@ -42,7 +42,9 @@ struct UpNextCardView: View {
                 .foregroundStyle(Color.luTintInk)
                 .padding(.horizontal, Spacing.xs)
                 .padding(.vertical, 3)
-                .background(Color.luTint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .background(
+                    Color.luTint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+                )
                 .opacity(contentOpacity)
 
             VStack(alignment: .leading, spacing: 1) {
