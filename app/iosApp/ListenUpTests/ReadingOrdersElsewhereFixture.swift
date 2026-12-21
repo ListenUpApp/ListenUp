@@ -58,13 +58,14 @@ enum ElsewhereFixture {
         connectivity: HomeConnectivity = HomeConnectivity.Online,
         cards: [UpNextCard] = [upNextCard()],
         items: [ContinueItem] = [bookInProgress()],
-        width: CGFloat = 393
+        width: CGFloat = 393,
+        selection: BookSelectionObserver? = nil
     ) -> some View {
         ContinueListeningSection(
             upNext: cards.map { UpNextItem(from: $0, connectivity: connectivity) },
             items: items,
             layout: HomeLayout.forWidth(width),
-            selection: nil,
+            selection: selection,
             onOpenInProgress: {}
         )
     }

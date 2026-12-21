@@ -18,7 +18,7 @@ final class BookDetailObserver {
     private(set) var seriesPaths: [BookSeriesPathItem] = []
     /// The book's place in each reading order you follow.
     private(set) var orderLines: [BookOrderLineItem] = []
-    /// How many other reading orders hold the book.
+    /// The other reading orders that hold the book.
     private(set) var otherOrders: [OtherOrderItem] = []
     private(set) var bookDescription: String = ""
     private(set) var narrators: String = ""
@@ -387,7 +387,7 @@ final class BookDetailObserver {
 
     // MARK: - State mapping
 
-    private func apply(_ state: BookDetailUiState) {
+    func apply(_ state: BookDetailUiState) {
         switch state.sealedType() {
         case .loading:
             isLoading = true

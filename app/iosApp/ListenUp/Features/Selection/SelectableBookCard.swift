@@ -43,6 +43,19 @@ struct SelectableBookCard<Label: View>: View {
 }
 
 extension View {
+    /// Makes a Home card one VoiceOver stop saying `label`. While selecting it says whether the book is selected, and
+    /// drops the hint that a tap opens it.
+    func bookCardStop(_ label: String, bookId: String, selection: BookSelectionObserver?) -> some View {
+        let isSelecting = selection?.isSelecting == true
+        let isSelected = isSelecting && selection?.isSelected(bookId) == true
+        return accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            // VoiceOver speaks the trait as "Selected"; there is none for the opposite.
+            .accessibilityValue(isSelecting && !isSelected ? String(localized: "common.not_selected") : "")
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(isSelecting ? "" : String(localized: "home.opens_book"))
+    }
+
     /// Overlays the multi-select selection circle (top-leading, matching `BookCoverCard`) when the
     /// screen is selecting. A no-op when `selection` is nil or not in selection mode.
     func bookSelectionCircle(bookId: String, selection: BookSelectionObserver?) -> some View {

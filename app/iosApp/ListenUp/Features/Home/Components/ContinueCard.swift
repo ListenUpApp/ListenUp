@@ -18,8 +18,7 @@ struct ContinueCard: View {
             skeleton
         } else {
             SelectableBookCard(bookId: item.id, selection: selection) { content }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
+                .bookCardStop(
                     RestrictedMarker.label(
                         HomeCardText.label(
                             title: item.title,
@@ -30,10 +29,10 @@ struct ContinueCard: View {
                             needsConnection: item.needsConnection
                         ),
                         isRestricted: restrictedBooks?.isRestricted(item.id) == true
-                    )
+                    ),
+                    bookId: item.id,
+                    selection: selection
                 )
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(String(localized: "home.opens_book"))
         }
     }
 

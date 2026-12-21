@@ -18,9 +18,11 @@ struct BookDetailHero: View {
     let subtitle: String?
     /// One line per series — "Cosmere › Mistborn › Mistborn Era 1 #1". None for a standalone book.
     let seriesPaths: [BookSeriesPathItem]
-    /// The book's place in each reading order you follow, and how many others hold it.
+    /// The book's place in each reading order you follow.
     var orderLines: [BookOrderLineItem] = []
+    /// The other reading orders that hold the book, and whether their list is open.
     var otherOrders: [OtherOrderItem] = []
+    var isOrderListOpen: Binding<Bool> = .constant(false)
     /// Tappable author chips; falls back to `author` text when empty.
     let authors: [CastMember]
     /// Plain authors string for the no-contributors fallback.
@@ -54,7 +56,7 @@ struct BookDetailHero: View {
                 seriesPathLines
                     .padding(.top, Spacing.m)
             }
-            BookOrderLines(lines: orderLines, otherOrders: otherOrders)
+            BookOrderLines(lines: orderLines, otherOrders: otherOrders, isListOpen: isOrderListOpen)
 
             summary
         }

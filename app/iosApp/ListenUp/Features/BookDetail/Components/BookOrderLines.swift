@@ -5,6 +5,8 @@ import SwiftUI
 struct BookOrderLines: View {
     let lines: [BookOrderLineItem]
     let otherOrders: [OtherOrderItem]
+    /// The page's, not this view's: crossing the two-column width rebuilds these lines, and the list stays open.
+    @Binding var isListOpen: Bool
 
     var body: some View {
         if !lines.isEmpty || !otherOrders.isEmpty {
@@ -14,7 +16,7 @@ struct BookOrderLines: View {
                         .buttonStyle(.plain)
                 }
                 if !otherOrders.isEmpty {
-                    OtherOrdersLine(orders: otherOrders, isAlso: !lines.isEmpty)
+                    OtherOrdersLine(orders: otherOrders, isAlso: !lines.isEmpty, isListOpen: $isListOpen)
                 }
             }
             .padding(.top, Spacing.xxs)
@@ -51,10 +53,10 @@ private struct BookOrderLineLabel: View {
 private struct OtherOrdersLine: View {
     let orders: [OtherOrderItem]
     let isAlso: Bool
+    @Binding var isListOpen: Bool
 
     @Environment(\.openSeries) private var openSeries
     @Environment(\.horizontalSizeClass) private var widthClass
-    @State private var isListOpen = false
 
     var body: some View {
         Button { isListOpen = true } label: {

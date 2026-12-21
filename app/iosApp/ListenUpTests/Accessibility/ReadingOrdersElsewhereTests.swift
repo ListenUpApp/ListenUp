@@ -13,7 +13,7 @@ struct ReadingOrdersElsewhereTests {
         var path: [SeriesDestination] = []
         let hosted = await HostedView(
             NavigationStack(path: Binding(get: { path }, set: { path = $0 })) {
-                BookOrderLines(lines: ElsewhereFixture.lines, otherOrders: [])
+                BookOrderLines(lines: ElsewhereFixture.lines, otherOrders: [], isListOpen: .constant(false))
                     .navigationDestination(for: SeriesDestination.self) { Text(verbatim: $0.id) }
             }
         )
@@ -35,7 +35,7 @@ struct ReadingOrdersElsewhereTests {
     }
 
     @Test func aBookInNoOrderShowsNothing() async {
-        let hosted = await HostedView(BookOrderLines(lines: [], otherOrders: []))
+        let hosted = await HostedView(BookOrderLines(lines: [], otherOrders: [], isListOpen: .constant(false)))
         defer { hosted.close() }
         #expect(hosted.stops.isEmpty, "\(hosted.tree)")
     }
@@ -57,7 +57,12 @@ struct ReadingOrdersElsewhereTests {
         )
         let hosted = await HostedView(
             NavigationStack {
-                ScrollView { BookOrderLines(lines: [line], otherOrders: ElsewhereFixture.others).padding(.horizontal) }
+                ScrollView {
+                    BookOrderLines(
+                        lines: [line], otherOrders: ElsewhereFixture.others, isListOpen: .constant(false)
+                    )
+                    .padding(.horizontal)
+                }
             },
             size: CGSize(width: 375, height: 1200), dynamicTypeSize: .accessibility5
         )
@@ -72,7 +77,7 @@ struct ReadingOrdersElsewhereTests {
     @Test func theQuietLineOpensTheListAndARowOpensThePageOnItsOrder() async throws {
         var opened: [SeriesDestination] = []
         let hosted = await HostedView(
-            BookOrderLines(lines: ElsewhereFixture.lines, otherOrders: ElsewhereFixture.others)
+            OrderLinesPage()
                 .environment(\.openSeries, { opened.append($0) })
         )
         defer { hosted.close() }
@@ -87,9 +92,33 @@ struct ReadingOrdersElsewhereTests {
         #expect(opened.isEmpty)
 
         #expect(hosted.activate(labelled: row), "\(hosted.tree)")
-        #expect(opened == [SeriesDestination(id: "cosmere", orderId: "in-world")])
+        #expect(opened.map { [$0.id, $0.orderId] } == [["cosmere", "in-world"]])
         await settle(hosted) { hosted.stop(labelled: row) == nil }
         #expect(hosted.stop(labelled: row) == nil, "the list closes behind the page it opened")
+    }
+
+    /// Crossing the two-column width moves the lines into another layout, which must not close their list.
+    @Test func theListStaysOpenWhenThePageChangesLayout() async throws {
+        let layout = OrderLinesPage.Layout()
+        let hosted = await HostedView(OrderLinesPage(layout: layout))
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: "Also in 3 reading orders"))
+        let row = "In-world chronology, Book 9 of 18 · by Jess"
+        await settle(hosted) { hosted.stop(labelled: row) != nil }
+        layout.isWide = true
+        for _ in 0..<10 { await hosted.settle() }
+        #expect(hosted.stop(labelled: row) != nil, "\(hosted.tree)")
+    }
+
+    /// A sheet has a Close button; a popover closes when you tap away.
+    @Test(arguments: [UserInterfaceSizeClass.compact, .regular])
+    func onlyTheSheetHasACloseButton(_ width: UserInterfaceSizeClass) async {
+        let hosted = await HostedView(OrderLinesPage().environment(\.horizontalSizeClass, width))
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: "Also in 3 reading orders"))
+        await settle(hosted) { hosted.stop(labelled: "Reading Orders") != nil }
+        #expect(hosted.stop(labelled: "Reading Orders") != nil, "\(hosted.tree)")
+        #expect((hosted.stop(labelled: "Close") != nil) == (width == .compact), "\(hosted.tree)")
     }
 
     @Test func theOrdersAreListedUnderTheSeriesTheyWereMadeFor() async {
@@ -161,7 +190,87 @@ struct ReadingOrdersElsewhereTests {
         #expect(hosted.stop(labelled: label) != nil, "\(hosted.tree)")
     }
 
+    /// The menu's own buttons, outside a menu: one that is open can't be pressed from a test.
+    @Test func showReadingOrderOpensTheOrdersSeries() async throws {
+        var opened: [SeriesDestination] = []
+        let hosted = await HostedView(
+            VStack { BookContextMenuItems(bookId: "alloy", selection: nil, orderSeriesId: "cosmere") }
+                .environment(\.openSeries, { opened.append($0) })
+        )
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: "Show Reading Order"), "\(hosted.tree)")
+        #expect(opened == [SeriesDestination(id: "cosmere")])
+    }
+
+    /// While selecting, a tap selects: each card says whether it is, and no longer that it opens the book.
+    @Test(arguments: [("The Alloy of Law", "alloy"), ("Project Hail Mary", "hail-mary")])
+    func aCardSaysWhetherItIsSelected(_ card: String, bookId: String) async throws {
+        let selection = BookSelectionObserver(viewModel: Dependencies.shared.createBookMultiSelectViewModel())
+        let hosted = await HostedView(NavigationStack { ElsewhereFixture.row(selection: selection) })
+        defer { hosted.close() }
+        var stop: AccessibilityStop? { hosted.stops(labelContaining: card).first }
+        let opensBook = String(localized: "home.opens_book")
+        let before = try #require(stop, "\(hosted.tree)")
+        #expect(before.hint == opensBook)
+        #expect(before.value.isEmpty)
+
+        selection.enter("another")
+        await settle(hosted) { stop?.value.isEmpty == false }
+        #expect(stop?.value == "Not selected")
+        #expect(stop?.hint.isEmpty == true)
+        #expect(stop?.isSelected == false)
+
+        selection.toggle(bookId)
+        await settle(hosted) { stop?.isSelected == true }
+        #expect(stop?.isSelected == true, "\(hosted.tree)")
+        #expect(stop?.isButton == true)
+        #expect(stop?.value.isEmpty == true)
+    }
+
+    /// At the largest text the order's name wraps for as long as it needs: a longer one makes a taller card.
+    @Test func theOrdersNameIsNeverCutAtTheLargestText() async {
+        func height(_ words: Int) async -> CGFloat {
+            let name = Array(repeating: "chronology", count: words).joined(separator: " ")
+            let item = UpNextItem(
+                from: ElsewhereFixture.upNextCard(orderName: name), connectivity: HomeConnectivity.Online
+            )
+            let hosted = await HostedView(
+                UpNextCardView(item: item, width: 170), size: CGSize(width: 170, height: 1600),
+                dynamicTypeSize: .accessibility5
+            )
+            defer { hosted.close() }
+            return hosted.fittingHeight()
+        }
+        let five = await height(5)
+        #expect(await height(9) > five + 50)
+    }
+
     private func host(connectivity: HomeConnectivity) async -> HostedView {
         await HostedView(NavigationStack { ElsewhereFixture.row(connectivity: connectivity) })
+    }
+}
+
+/// Book Detail's lines, held by a page that can change its layout, as `BookDetailView` holds them.
+private struct OrderLinesPage: View {
+    @Observable
+    final class Layout {
+        var isWide = false
+    }
+
+    var layout = Layout()
+    @State private var isListOpen = false
+
+    var body: some View {
+        if layout.isWide {
+            HStack { lines }
+        } else {
+            VStack { lines }
+        }
+    }
+
+    private var lines: some View {
+        BookOrderLines(
+            lines: ElsewhereFixture.lines, otherOrders: ElsewhereFixture.others, isListOpen: $isListOpen
+        )
     }
 }

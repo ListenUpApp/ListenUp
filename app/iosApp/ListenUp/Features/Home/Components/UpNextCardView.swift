@@ -14,15 +14,14 @@ struct UpNextCardView: View {
 
     var body: some View {
         SelectableBookCard(bookId: item.bookId, selection: selection, orderSeriesId: item.seriesId) { content }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
+            .bookCardStop(
                 RestrictedMarker.label(
                     UpNextText.label(item),
                     isRestricted: restrictedBooks?.isRestricted(item.bookId) == true
-                )
+                ),
+                bookId: item.bookId,
+                selection: selection
             )
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint(String(localized: "home.opens_book"))
     }
 
     private var content: some View {
@@ -50,9 +49,11 @@ struct UpNextCardView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Group {
                     Text(item.title).font(.subheadline)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                    // In full at the largest sizes: the order is why the card is here.
                     Text(item.orderName).font(.footnote).foregroundStyle(.secondary)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                 .opacity(contentOpacity)
                 if item.needsConnection {
                     Text(String(localized: "home.needs_connection"))

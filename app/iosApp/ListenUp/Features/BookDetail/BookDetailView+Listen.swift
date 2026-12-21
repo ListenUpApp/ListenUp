@@ -12,6 +12,7 @@ extension BookDetailView {
             seriesPaths: observer.seriesPaths,
             orderLines: observer.orderLines,
             otherOrders: observer.otherOrders,
+            isOrderListOpen: $isOrderListOpen,
             authors: observer.heroAuthors,
             author: observer.authors,
             narrators: observer.heroNarrators,
