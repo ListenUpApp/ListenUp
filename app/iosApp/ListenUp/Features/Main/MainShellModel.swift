@@ -51,6 +51,8 @@ final class MainShellModel {
     var selectedTab: ShellTab = .home
     /// Per-tab navigation paths, so each tab keeps its own history.
     private(set) var paths: [ShellTab: NavigationPath] = [:]
+    /// Which of the looks at a reading order in `paths` are over.
+    private(set) var orderLooks = OrderLooks()
     /// Whether the full-screen player covers the shell.
     var isPlayerPresented = false {
         didSet { if isPlayerPresented { playerCloseNavigates = false } }
@@ -301,7 +303,8 @@ final class MainShellModel {
         let state = ShellSceneState(
             selectedTab: selectedTab,
             librarySection: librarySection,
-            paths: encodedPaths
+            paths: encodedPaths,
+            endedOrderLooks: orderLooks.ended(in: encodedPaths)
         )
         return try? JSONEncoder().encode(state)
     }
@@ -316,6 +319,7 @@ final class MainShellModel {
             state.paths.map { ($0.tab, NavigationPath($0.path)) },
             uniquingKeysWith: { _, last in last }
         )
+        orderLooks = OrderLooks(ended: state.endedOrderLooks ?? [])
     }
 }
 
@@ -329,4 +333,6 @@ struct ShellSceneState: Codable {
     let selectedTab: ShellTab
     let librarySection: LibraryTab
     let paths: [Entry]
+    /// Nil in a snapshot saved before there were any.
+    let endedOrderLooks: Set<UUID>?
 }

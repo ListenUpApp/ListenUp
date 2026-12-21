@@ -218,6 +218,7 @@ struct MainTabView: View {
         .onChange(of: shell.libraryInProgressRequest) { _, _ in libraryObserver?.setStatusFilter(.inProgress) }
         .onChange(of: shell.selectedTab) { _, _ in saveNavigation() }
         .onChange(of: shell.paths) { _, _ in saveNavigation() }
+        .onChange(of: shell.orderLooks.ended) { _, _ in saveNavigation() }
         // Every window's shell observes the one router; the claim hands a link to the front window
         // only, so it opens once. `initial: true` covers the link that launched the app.
         .onChange(of: deepLinkRouter.outcome, initial: true) { _, _ in claimDeepLink() }
@@ -362,14 +363,7 @@ struct MainTabView: View {
         // Applied on the NavigationStack (not its root content) so pushed destinations AND the
         // sheets they present inherit it — lets the Cast & Credits sheet push a contributor onto
         // THIS tab's main stack (a full page) instead of navigating inside the sheet.
-        .environment(\.openSeries, { shell.open($0) })
-        .environment(\.navigateToContributor, { shell.open(ContributorDestination(id: $0)) })
-        .environment(\.openLibraryNewestFirst, { shell.openLibraryNewestFirst() })
-        .environment(\.openDiscoverLeaderboard, { shell.landOnLeaderboard() })
-        .environment(\.openLibraryInProgress, { shell.openLibraryInProgress() })
-        .environment(\.openActivitySubject, { shell.open(subject: $0) })
-        .environment(\.presentShellSheet, { shell.present($0) })
-        .environment(\.presentShellCover, { shell.present($0) })
+        .modifier(ShellNavigationActions(shell: shell))
         .environment(\.heroNamespace, heroNamespace)
         .modifier(TabBarSectionsProbe(isShowingSections: $isTabBarShowingSections))
     }
@@ -473,6 +467,24 @@ struct ProfileDestinationView: View {
 
 // MARK: - Navigation actions
 
+/// Gives a tab's pages, and the sheets they present, the shell's navigation.
+struct ShellNavigationActions: ViewModifier {
+    let shell: MainShellModel
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.openSeries, { shell.open($0) })
+            .environment(\.orderLooks, shell.orderLooks)
+            .environment(\.navigateToContributor, { shell.open(ContributorDestination(id: $0)) })
+            .environment(\.openLibraryNewestFirst, { shell.openLibraryNewestFirst() })
+            .environment(\.openDiscoverLeaderboard, { shell.landOnLeaderboard() })
+            .environment(\.openLibraryInProgress, { shell.openLibraryInProgress() })
+            .environment(\.openActivitySubject, { shell.open(subject: $0) })
+            .environment(\.presentShellSheet, { shell.present($0) })
+            .environment(\.presentShellCover, { shell.present($0) })
+    }
+}
+
 extension EnvironmentValues {
     /// Push a contributor's full detail page onto the current tab's main navigation stack. Provided
     /// by `MainTabView`; used by modally-presented content (the Cast & Credits sheet) to open a
@@ -491,13 +503,17 @@ extension EnvironmentValues {
     /// card's leaderboard link (Home) uses it.
     @Entry var openDiscoverLeaderboard: () -> Void = {}
 
-    /// Open the Library's Books filtered to In Progress (spec §6.4). Provided by `MainTabView`; Home's Also in
-    /// Progress heading uses it.
+    /// Open the Library's Books filtered to In Progress (spec §6.4). Provided by `MainTabView`; Home's Continue
+    /// Listening heading uses it.
     @Entry var openLibraryInProgress: () -> Void = {}
 
     /// Push a series' page onto this tab's stack: Show Reading Order in an Up Next card's menu, and a row of Book
     /// Detail's list of reading orders. Provided by `MainTabView`.
     @Entry var openSeries: (SeriesDestination) -> Void = { _ in }
+
+    /// Which looks at a reading order are over, for a series page to read and add to. Provided by `MainTabView`, which
+    /// saves them.
+    @Entry var orderLooks: OrderLooks?
 
     /// Push an activity row's book, shelf or person onto this tab's stack: its context menu and
     /// VoiceOver actions (spec §3.5). Provided by `MainTabView`.
