@@ -269,11 +269,14 @@ class PlaybackService :
     }
 
     private fun pauseAtZeroVolume(local: ExoPlayer) {
-        val audioManager = getSystemService(AudioManager::class.java)
-        val zeroVolumePause = ZeroVolumePause(local, isSilent = audioManager::isMediaSilent, scope = serviceScope)
+        val zeroVolumePause = ZeroVolumePause(local, isSilent = ::isPhoneSilent, scope = serviceScope)
         local.addListener(zeroVolumePause)
         volumeWatch = watchMediaVolume(zeroVolumePause::onVolumeChanged)
     }
+
+    /** Whether the phone's volume makes the book inaudible. Never in a car, which plays it at a volume of its own. */
+    internal fun isPhoneSilent(): Boolean =
+        !carSignIn.isCarHere && getSystemService(AudioManager::class.java).isMediaSilent()
 
     private fun initializeMediaSession() {
         val sessionIntent =

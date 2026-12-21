@@ -162,10 +162,12 @@ internal class ListenUpSessionCallback(
         browser: MediaSession.ControllerInfo,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        if (session.classifyController(browser) == ControllerTrust.UNKNOWN) {
+        val trust = session.classifyController(browser)
+        if (trust == ControllerTrust.UNKNOWN) {
             logger.debug { "onGetLibraryRoot rejected for untrusted controller: ${browser.packageName}" }
             return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_PERMISSION_DENIED))
         }
+        if (trust == ControllerTrust.AUTO_OR_AUTOMOTIVE) carSignIn.arrive()
         // ⛔ The root NEVER gates on sign-in, however signed out we are. A root that errors leaves
         // the browser with no content hierarchy, and the head unit answers "ListenUp doesn't seem
         // to be working right now" — the app reads as broken rather than as signed out, and there
