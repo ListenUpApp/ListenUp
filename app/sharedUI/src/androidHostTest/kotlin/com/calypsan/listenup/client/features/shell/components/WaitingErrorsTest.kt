@@ -12,6 +12,7 @@ import com.calypsan.listenup.api.error.LibraryError
 import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.design.components.CountAsOpenOverlay
+import com.calypsan.listenup.client.design.components.OverlayErrors
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.collections.shouldNotContain
@@ -33,11 +34,15 @@ class WaitingErrorsTest {
     private val snackbars = SnackbarHostState()
     private var isSheetOpen by mutableStateOf(true)
 
+    /** Where a second sheet, one that says errors itself, says them; null while it is closed. */
+    private var sayingSheet by mutableStateOf<OverlayErrors?>(null)
+
     private fun show() {
         composeRule.setContent {
             ListenUpTheme(dynamicColor = false) {
                 Box {
                     if (isSheetOpen) CountAsOpenOverlay()
+                    sayingSheet?.let { CountAsOpenOverlay(it) }
                     AppMessages(snackbars, onReconnect = {}, errorBus = errors)
                 }
             }
@@ -122,6 +127,54 @@ class WaitingErrorsTest {
         report(offline("2"))
 
         messagesShown() shouldBe [OFFLINE]
+    }
+
+    @Test
+    fun `errors from before a sheet opened aren't its to say, and wait for it to close`() {
+        show()
+        report(offline("1"), ShelfError.NotFound())
+        val sheet = OverlayErrors()
+        composeRule.runOnIdle { sayingSheet = sheet }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        sheet.message shouldBe null
+
+        report(LibraryError.NotFound())
+        sheet.message shouldBe "Library not found."
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.runOnIdle {
+            isSheetOpen = false
+            sayingSheet = null
+        }
+
+        messagesShown() shouldBe [OFFLINE, "Shelf not found."]
+    }
+
+    @Test
+    fun `an error a sheet took as it was closing is said by the app instead`() {
+        isSheetOpen = false
+        val sheet = OverlayErrors()
+        sayingSheet = sheet
+        show()
+        report(offline("1"))
+        sheet.message shouldBe OFFLINE
+
+        composeRule.runOnIdle { sayingSheet = null }
+
+        messagesShown() shouldBe [OFFLINE]
+    }
+
+    @Test
+    fun `an error a sheet had up long enough to read isn't said again`() {
+        isSheetOpen = false
+        sayingSheet = OverlayErrors()
+        show()
+        report(offline("1"))
+        composeRule.mainClock.advanceTimeBy(2_000)
+
+        composeRule.runOnIdle { sayingSheet = null }
+
+        messagesShown() shouldBe []
     }
 
     /** Two reports of one failure differ in the details only a log shows. */

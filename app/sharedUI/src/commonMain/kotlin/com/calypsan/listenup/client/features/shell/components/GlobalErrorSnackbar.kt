@@ -70,22 +70,23 @@ fun GlobalErrorSnackbar(
     }
     val currentOnRetry by rememberUpdatedState(onRetry)
     val currentCanRetry by rememberUpdatedState(canRetry)
-    LaunchedEffect(pending) {
+    LaunchedEffect(pending, overlays) {
+        while (true) {
+            val reported = pending.awaitReported()
+            // A sheet opened or closed by the tap that failed is up or gone only from the next frame.
+            repeat(2) { withFrameNanos {} }
+            val inOverlay = reported.error?.let(overlays::errorsFor)
+            pending.settled(reported, inOverlay)
+        }
+    }
+    LaunchedEffect(pending, overlays) {
         while (true) {
             val [error, message] = pending.awaitNext()
-            // A sheet opened by the tap that failed is up only from the next frame.
-            repeat(2) { withFrameNanos {} }
-            // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close,
-            // or for one that says errors itself.
-            snapshotFlow { !overlays.isAnyOpen || overlays.errorsFor(error) != null }.first { it }
-            val inOverlay = overlays.errorsFor(error)
-            if (inOverlay != null) {
-                inOverlay.show(message)
-                pending.shown()
-                continue
-            }
+            // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
+            // One opened since says only its own errors, so this is never its to say.
+            snapshotFlow { overlays.isAnyOpen }.first { !it }
 
-            val retry = currentOnRetry?.takeIf { currentCanRetry(error) }
+            val retry = currentOnRetry?.takeIf { error != null && currentCanRetry(error) }
             val result =
                 snackbarHostState.showSnackbar(
                     ErrorSnackbarVisuals(
@@ -96,14 +97,14 @@ fun GlobalErrorSnackbar(
                 )
             pending.shown()
 
-            if (result == SnackbarResult.ActionPerformed) retry?.invoke(error)
+            if (result == SnackbarResult.ActionPerformed) error?.let { retry?.invoke(it) }
         }
     }
 }
 
-/** An error to show, and the words the reader will see. */
+/** The words the reader will see, and the error they are for; null for words a sheet or dialog handed back. */
 private data class PendingError(
-    val error: AppError,
+    val error: AppError?,
     val message: String,
 )
 
@@ -114,9 +115,11 @@ private const val MAX_PENDING = 4
  * The errors the reader has yet to see, oldest first. It outlives the activity, as turning the device recreates it: an
  * error waiting for a sheet to close, on screen at the time, or reported in between is still shown afterwards.
  *
- * An open sheet or dialog that says errors itself takes what is reported meanwhile, and that never waits here.
+ * Each is first only [reported], until it is clear which sheets and dialogs are up. An open one that says errors itself
+ * takes it then; if none does it is [waiting] for the snackbar.
  */
 private class PendingErrors : ViewModel() {
+    private val reported = MutableStateFlow<List<PendingError>>([])
     private val waiting = MutableStateFlow<List<PendingError>>([])
     private var listening: Job? = null
 
@@ -127,21 +130,19 @@ private class PendingErrors : ViewModel() {
         if (listening?.isActive == true) return
         listening =
             viewModelScope.launch {
+                launch { overlays.unread.collect { waiting.add(PendingError(error = null, message = it)) } }
                 errorBus.errors.collect { error ->
                     // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
                     // per-instance detail is the only part of the line that says why.
                     logger.warn { error.surfacedLogLine() }
-                    if (error.isShownByItsScreen) return@collect
-                    val message = error.snackbarMessage()
-                    val inOverlay = overlays.errorsFor(error)
-                    if (inOverlay != null) inOverlay.show(message) else add(PendingError(error, message))
+                    if (!error.isShownByItsScreen) reported.add(PendingError(error, error.snackbarMessage()))
                 }
             }
     }
 
     /** The first in line may be on screen, and [shown] takes it off, so it is never the one to go. */
-    private fun add(next: PendingError) =
-        waiting.update { pending ->
+    private fun MutableStateFlow<List<PendingError>>.add(next: PendingError) =
+        update { pending ->
             when {
                 pending.any { it.message == next.message } -> pending
                 pending.size < MAX_PENDING -> pending + next
@@ -153,7 +154,20 @@ private class PendingErrors : ViewModel() {
     fun stopListening() {
         listening?.cancel()
         listening = null
+        reported.value = []
         waiting.value = []
+    }
+
+    /** The oldest error whose place isn't settled. It stays first in line until [settled]. */
+    suspend fun awaitReported(): PendingError = reported.first { it.isNotEmpty() }.first()
+
+    /** [next] is said in the sheet or dialog that has [inOverlay], or waits for the snackbar where there is none. */
+    fun settled(
+        next: PendingError,
+        inOverlay: OverlayErrors?,
+    ) {
+        if (inOverlay != null) inOverlay.show(next.message) else waiting.add(next)
+        reported.update { it.drop(1) }
     }
 
     /** The oldest error waiting. It stays first in line until [shown]. */

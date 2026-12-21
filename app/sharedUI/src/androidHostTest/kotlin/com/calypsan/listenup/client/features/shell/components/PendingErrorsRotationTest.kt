@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ActivityScenario
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.design.components.CountAsOpenOverlay
+import com.calypsan.listenup.client.design.components.OverlayErrorText
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.shouldBe
@@ -31,6 +33,7 @@ class PendingErrorsRotationTest {
 
     private val errors = ErrorBus()
     private var isSheetOpen by mutableStateOf(false)
+    private var isSayingSheetOpen by mutableStateOf(false)
     private var isSignedIn by mutableStateOf(true)
 
     /** One call site for both activities, as an app's own onCreate is. */
@@ -39,6 +42,11 @@ class PendingErrorsRotationTest {
             ListenUpTheme(dynamicColor = false) {
                 Box {
                     if (isSheetOpen) CountAsOpenOverlay()
+                    if (isSayingSheetOpen) {
+                        val sheetErrors = rememberOverlayErrors()
+                        CountAsOpenOverlay(sheetErrors)
+                        OverlayErrorText(sheetErrors)
+                    }
                     if (isSignedIn) AppMessages(remember { SnackbarHostState() }, onReconnect = {}, errorBus = errors)
                 }
             }
@@ -74,6 +82,26 @@ class PendingErrorsRotationTest {
             composeRule.runOnIdle { isSheetOpen = false }
 
             awaitMessage()
+        }
+
+    @Test
+    fun `an error a sheet has only just said stays the sheet's when the device turns`() =
+        launch {
+            composeRule.runOnIdle { isSayingSheetOpen = true }
+            composeRule.waitForIdle()
+            errors.emit(TransportError.NetworkUnavailable())
+            awaitMessage()
+
+            rotate()
+            awaitMessage()
+            composeRule.mainClock.advanceTimeBy(2_000)
+            composeRule.runOnIdle { isSayingSheetOpen = false }
+
+            repeat(20) {
+                composeRule.mainClock.advanceTimeBy(250)
+                composeRule.waitForIdle()
+                timesOnScreen() shouldBe 0
+            }
         }
 
     @Test

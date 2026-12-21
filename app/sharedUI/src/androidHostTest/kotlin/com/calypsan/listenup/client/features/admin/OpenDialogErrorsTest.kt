@@ -104,6 +104,20 @@ class OpenDialogErrorsTest {
         composeRule.timesOnScreen(OFFLINE) shouldBe 0
     }
 
+    @Test
+    fun `a folder refused as its browser closes is explained by the app`() {
+        showFolderBrowser {
+            everySuspend { browseFilesystem("/") } returns AppResult.Success(root)
+            everySuspend { addScanPath("/") } returns offline
+        }
+        composeRule.awaitText("media")
+
+        composeRule.onNodeWithText("Save & scan folder").performClick()
+
+        composeRule.awaitText(OFFLINE)
+        composeRule.timesOnScreen("media") shouldBe 0
+    }
+
     private fun showFolderBrowser(browsing: AdminRepository.() -> Unit) {
         val admin: AdminRepository =
             mock {

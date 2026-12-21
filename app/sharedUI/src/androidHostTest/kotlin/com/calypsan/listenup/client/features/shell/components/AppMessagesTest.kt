@@ -104,6 +104,7 @@ class AppMessagesTest {
         awaitText(offlineMessage)
         snackbars.currentSnackbarData.shouldBeNull()
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.mainClock.advanceTimeBy(2_000) // Time to read it.
 
         composeRule.onNodeWithText("Cancel").performClick()
         repeat(20) {
