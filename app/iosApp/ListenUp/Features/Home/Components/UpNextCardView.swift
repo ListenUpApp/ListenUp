@@ -40,9 +40,9 @@ struct UpNextCardView: View {
             Text(UpNextText.place(number: item.number, total: item.total))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.luTintInk)
-                .padding(.horizontal, 7)
+                .padding(.horizontal, Spacing.xs)
                 .padding(.vertical, 3)
-                .background(Color.luTint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.luTint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .opacity(contentOpacity)
 
             VStack(alignment: .leading, spacing: 1) {

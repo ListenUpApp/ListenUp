@@ -38,7 +38,7 @@ private struct BookOrderLineLabel: View {
                 .accessibilityHidden(true)
         }
         .font(.subheadline)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Spacing.s)
         .padding(.vertical, Spacing.xs)
         .frame(minHeight: TapTarget.minimum)
         .background(Color.luFill, in: RoundedRectangle(cornerRadius: TapTarget.minimum / 2, style: .continuous))
@@ -86,7 +86,7 @@ private struct QuietLineButtonStyle: ButtonStyle {
         configuration.label
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Spacing.s)
             .frame(minHeight: TapTarget.minimum)
             .background(
                 configuration.isPressed ? Color.luFill : Color.clear,
