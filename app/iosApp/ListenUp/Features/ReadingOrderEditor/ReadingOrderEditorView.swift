@@ -81,10 +81,17 @@ private struct ReadingOrderEditorList: View {
     @FocusState private var isNameFocused: Bool
     @AccessibilityFocusState private var focus: ReadingOrderFocus?
 
+    private static let deleteButton = "delete"
+
     var body: some View {
         ScrollViewReader { proxy in
             list.onChange(of: observer.reveal) { _, reveal in
                 if let reveal { Task { await show(reveal.place, in: proxy) } }
+            }
+            // VoiceOver, or books arriving, may have moved the list all the same. A question whose button is out of
+            // sight has nowhere to open, and would turn up when the button did.
+            .onChange(of: observer.isConfirmingDelete) { _, isAsking in
+                if isAsking { proxy.scrollTo(Self.deleteButton) }
             }
         }
     }
@@ -129,20 +136,8 @@ private struct ReadingOrderEditorList: View {
         .animation(reduceMotion ? nil : .default, value: observer.isOnline)
         .scrollDismissesKeyboard(.interactively)
         .background(ListDragReader(observer: observer).accessibilityHidden(true))
-        // On the list, not the button: its row may have scrolled away by the time the question opens.
-        .confirmationDialog(
-            ReadingOrderEditorText.deleteTitle(observer.orderName),
-            isPresented: Binding(
-                get: { observer.isConfirmingDelete },
-                set: { if !$0 { observer.dismissDelete() } }
-            ),
-            titleVisibility: .hidden
-        ) {
-            Button(String(localized: "series.order_delete_ios"), role: .destructive) { observer.confirmDelete() }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
-        } message: {
-            Text(observer.deletion?.message ?? "")
-        }
+        // The question opens from the delete button, so the button stays put while the count is on its way.
+        .scrollDisabled(observer.isCountingFollowers)
     }
 
     private var nameSection: some View {
@@ -213,9 +208,25 @@ private struct ReadingOrderEditorList: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+                .id(Self.deleteButton)
                 .accessibilityValue(
                     observer.isCountingFollowers ? String(localized: "common.accessibility_loading") : ""
                 )
+                .confirmationDialog(
+                    ReadingOrderEditorText.deleteTitle(observer.orderName),
+                    isPresented: Binding(
+                        get: { observer.isConfirmingDelete },
+                        set: { if !$0 { observer.dismissDelete() } }
+                    ),
+                    titleVisibility: .hidden
+                ) {
+                    Button(String(localized: "series.order_delete_ios"), role: .destructive) {
+                        observer.confirmDelete()
+                    }
+                    Button(String(localized: "common.cancel"), role: .cancel) {}
+                } message: {
+                    Text(observer.deletion?.message ?? "")
+                }
             }
         }
     }

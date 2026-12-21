@@ -99,9 +99,9 @@ struct ReadingOrderSnapshotExportTests {
         let three = OrderFollowersUiPeople(count: 3, includesYou: true)
         let counting = Fixture.deletion(OrderFollowersUiCounting.shared)
         for var look in Look.all {
-            // The question points at its button, so the button has to be on screen.
-            if look.name == "-se" { look.size.height = 900 }
-            let rows = look.name == "-ax5" ? [] : Fixture.rows
+            // Where the question opens depends on the screen, so none taller than a phone's.
+            if look.name == "-ax5" { look.size.height = 667 }
+            let rows = Fixture.rows
             // As it goes on a phone: the count is on its way, then it comes and the question opens.
             let observer = Fixture.observer(Fixture.ready(rows: rows, deletion: counting))
             try await export("I-04-delete", look: look, then: { _ in
