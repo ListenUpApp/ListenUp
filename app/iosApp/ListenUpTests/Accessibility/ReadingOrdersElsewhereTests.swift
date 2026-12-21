@@ -110,6 +110,23 @@ struct ReadingOrdersElsewhereTests {
         #expect(hosted.stop(labelled: row) != nil, "\(hosted.tree)")
     }
 
+    /// The last of the other orders goes while the list is open, and one comes back later.
+    @Test func theListDoesNotOpenByItselfWhenTheLineComesBack() async throws {
+        let layout = OrderLinesPage.Layout()
+        let hosted = await HostedView(OrderLinesPage(layout: layout))
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: "Also in 3 reading orders"))
+        await settle(hosted) { hosted.stop(labelled: "Reading Orders") != nil }
+        #expect(hosted.stop(labelled: "Reading Orders") != nil, "\(hosted.tree)")
+
+        layout.otherOrders = []
+        for _ in 0..<10 { await hosted.settle() }
+        layout.otherOrders = ElsewhereFixture.others
+        for _ in 0..<10 { await hosted.settle() }
+        #expect(hosted.stop(labelled: "Reading Orders") == nil, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Also in 3 reading orders") != nil, "\(hosted.tree)")
+    }
+
     /// A sheet has a Close button; a popover closes when you tap away.
     @Test(arguments: [UserInterfaceSizeClass.compact, .regular])
     func onlyTheSheetHasACloseButton(_ width: UserInterfaceSizeClass) async {
@@ -255,6 +272,7 @@ private struct OrderLinesPage: View {
     @Observable
     final class Layout {
         var isWide = false
+        var otherOrders = ElsewhereFixture.others
     }
 
     var layout = Layout()
@@ -270,7 +288,7 @@ private struct OrderLinesPage: View {
 
     private var lines: some View {
         BookOrderLines(
-            lines: ElsewhereFixture.lines, otherOrders: ElsewhereFixture.others, isListOpen: $isListOpen
+            lines: ElsewhereFixture.lines, otherOrders: layout.otherOrders, isListOpen: $isListOpen
         )
     }
 }

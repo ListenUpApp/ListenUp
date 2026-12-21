@@ -9,17 +9,24 @@ struct BookOrderLines: View {
     @Binding var isListOpen: Bool
 
     var body: some View {
-        if !lines.isEmpty || !otherOrders.isEmpty {
-            VStack(spacing: 6) {
-                ForEach(lines) { line in
-                    NavigationLink(value: SeriesDestination(id: line.seriesId)) { BookOrderLineLabel(line: line) }
-                        .buttonStyle(.plain)
+        // Always there, so it is still watching once the last line has gone.
+        VStack(spacing: 0) {
+            if !lines.isEmpty || !otherOrders.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(lines) { line in
+                        NavigationLink(value: SeriesDestination(id: line.seriesId)) { BookOrderLineLabel(line: line) }
+                            .buttonStyle(.plain)
+                    }
+                    if !otherOrders.isEmpty {
+                        OtherOrdersLine(orders: otherOrders, isAlso: !lines.isEmpty, isListOpen: $isListOpen)
+                    }
                 }
-                if !otherOrders.isEmpty {
-                    OtherOrdersLine(orders: otherOrders, isAlso: !lines.isEmpty, isListOpen: $isListOpen)
-                }
+                .padding(.top, Spacing.xxs)
             }
-            .padding(.top, Spacing.xxs)
+        }
+        // The list outlives the line that opened it, so without this it would open by itself when the line came back.
+        .onChange(of: otherOrders.isEmpty, initial: true) { _, isEmpty in
+            if isEmpty { isListOpen = false }
         }
     }
 }
