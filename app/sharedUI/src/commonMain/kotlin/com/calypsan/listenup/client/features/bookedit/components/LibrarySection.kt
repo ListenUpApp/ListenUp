@@ -5,14 +5,11 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.util.formatDateLong
 import org.jetbrains.compose.resources.stringResource
@@ -30,8 +26,7 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_edit_date_added
 import listenup.composeapp.generated.resources.book_edit_not_set
 import listenup.composeapp.generated.resources.book_edit_pick_date
-import listenup.composeapp.generated.resources.common_cancel
-import listenup.composeapp.generated.resources.common_ok
+import com.calypsan.listenup.client.design.components.ListenUpDatePickerDialog
 
 /**
  * Library information section: Date Added.
@@ -46,7 +41,6 @@ fun LibrarySection(
     addedAt: Long?,
     onAddedAtChange: (Long?) -> Unit,
 ) {
-    val haptics = LocalHaptics.current
     var showDatePicker by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -64,35 +58,11 @@ fun LibrarySection(
                 initialSelectedDateMillis = addedAt,
             )
 
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { selectedMillis ->
-                            haptics.commit()
-                            onAddedAtChange(selectedMillis)
-                        }
-                        showDatePicker = false
-                    },
-                ) {
-                    Text(stringResource(Res.string.common_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        haptics.press()
-                        showDatePicker = false
-                    },
-                ) {
-                    Text(stringResource(Res.string.common_cancel))
-                }
-            },
-            shape = MaterialTheme.shapes.large,
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        ListenUpDatePickerDialog(
+            state = datePickerState,
+            onPick = onAddedAtChange,
+            onDismiss = { showDatePicker = false },
+        )
     }
 }
 

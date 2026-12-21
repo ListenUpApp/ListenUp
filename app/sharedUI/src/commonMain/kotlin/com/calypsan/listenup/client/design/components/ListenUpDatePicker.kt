@@ -4,15 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -30,9 +27,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.common_cancel
 import listenup.composeapp.generated.resources.common_clear_date
-import listenup.composeapp.generated.resources.common_ok
 import listenup.composeapp.generated.resources.common_select_date
 
 /**
@@ -121,38 +116,11 @@ fun ListenUpDatePicker(
                 initialSelectedDateMillis = initialSelectionMillis,
             )
 
-        DatePickerDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            // Inside the let: OK with nothing selected commits nothing, so it
-                            // must not play the heaviest verb.
-                            haptics.commit()
-                            val selectedDate = epochMillisToLocalDate(millis)
-                            onValueChange(formatIsoDate(selectedDate))
-                        }
-                        showDialog = false
-                    },
-                ) {
-                    Text(stringResource(Res.string.common_ok))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        haptics.press()
-                        showDialog = false
-                    },
-                ) {
-                    Text(stringResource(Res.string.common_cancel))
-                }
-            },
-            shape = MaterialTheme.shapes.large,
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        ListenUpDatePickerDialog(
+            state = datePickerState,
+            onPick = { onValueChange(formatIsoDate(epochMillisToLocalDate(it))) },
+            onDismiss = { showDialog = false },
+        )
     }
 }
 

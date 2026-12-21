@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +71,7 @@ import listenup.composeapp.generated.resources.common_cancel
 import listenup.composeapp.generated.resources.common_remove
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
+import com.calypsan.listenup.client.design.components.ListenUpBasicDialog
 
 /**
  * Screen for viewing and editing a library's settings.
@@ -313,9 +313,7 @@ private fun FolderBrowserDialog(
     onSelectPath: (String) -> Unit,
 ) {
     val haptics = LocalHaptics.current
-    BasicAlertDialog(
-        onDismissRequest = onDismiss,
-    ) {
+    ListenUpBasicDialog(onDismissRequest = onDismiss) {
         // A dialog is chrome: tonal, at the dialog container level, with no shadow of its own.
         Card(
             modifier = Modifier.fillMaxWidth().height(500.dp),
