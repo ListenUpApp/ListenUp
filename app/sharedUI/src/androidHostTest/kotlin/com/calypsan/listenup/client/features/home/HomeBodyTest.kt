@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Spec §2.1–§2.2 on screen: books in progress are Everything in progress, never a Resume hero (Simon, 2026-10-27). */
+/** Spec §2.1–§2.2 on screen: books in progress are Continue listening, never a Resume hero (Simon, 2026-10-27). */
 @RunWith(RobolectricTestRunner::class)
 class HomeBodyTest {
     @get:Rule
@@ -45,26 +45,26 @@ class HomeBodyTest {
     }
 
     @Test
-    fun `books in progress open Home with Everything in progress, and there is no Resume hero`() {
-        render(homeReady(slot = HomeSlot.Absent, everythingInProgress = [readyItem("babel")]))
+    fun `books in progress open Home with Continue listening, and there is no Resume hero`() {
+        render(homeReady(slot = HomeSlot.Absent, continueListening = [readyItem("babel")]))
         composeRule.onAllNodesWithText("Resume").assertCountEquals(0)
-        composeRule.onNodeWithText("Everything in progress").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue listening").assertIsDisplayed()
     }
 
     @Test
-    fun `one book in progress is a one-card Everything in progress`() {
-        render(homeReady(slot = HomeSlot.Absent, everythingInProgress = [readyItem("babel", title = "Babel")]))
-        composeRule.onNodeWithText("Everything in progress").assertIsDisplayed()
+    fun `one book in progress is a one-card Continue listening`() {
+        render(homeReady(slot = HomeSlot.Absent, continueListening = [readyItem("babel", title = "Babel")]))
+        composeRule.onNodeWithText("Continue listening").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Babel", substring = true).assertExists()
         composeRule.onAllNodesWithText("Resume").assertCountEquals(0)
     }
 
     @Test
-    fun `with a book loaded, its card comes first in Everything in progress`() {
+    fun `with a book loaded, its card comes first in Continue listening`() {
         render(
             homeReady(
                 slot = HomeSlot.Absent,
-                everythingInProgress = [readyItem("b", title = "The Loaded Book"), readyItem("a", title = "Another Book")],
+                continueListening = [readyItem("b", title = "The Loaded Book"), readyItem("a", title = "Another Book")],
             ),
         )
         val loaded = composeRule.onNodeWithContentDescription("The Loaded Book", substring = true).getUnclippedBoundsInRoot()
@@ -73,9 +73,9 @@ class HomeBodyTest {
     }
 
     @Test
-    fun `nothing in progress while loaded leaves no Everything in progress section`() {
-        render(homeReady(slot = HomeSlot.Absent, everythingInProgress = []))
-        composeRule.onAllNodesWithText("Everything in progress").assertCountEquals(0)
+    fun `nothing in progress while loaded leaves no Continue listening section`() {
+        render(homeReady(slot = HomeSlot.Absent, continueListening = []))
+        composeRule.onAllNodesWithText("Continue listening").assertCountEquals(0)
         composeRule.onAllNodesWithText("Nothing playing yet").assertCountEquals(0)
         composeRule.onNodeWithText("Your last 7 days").assertExists()
     }
@@ -84,7 +84,7 @@ class HomeBodyTest {
     fun `nothing in progress takes the slot with Browse the Library, and the interim empty state is gone`() {
         var opened = false
         render(
-            homeReady(slot = HomeSlot.NothingInProgress(candidate = null), everythingInProgress = []),
+            homeReady(slot = HomeSlot.NothingInProgress(candidate = null), continueListening = []),
             actions = HomeActions.None.copy(onOpenLibrary = { opened = true }),
         )
         composeRule.onNodeWithText("Nothing in progress").assertIsDisplayed()
@@ -97,7 +97,7 @@ class HomeBodyTest {
     fun `In Library opens In progress, Browse the Library opens the Library, and the finishers open the readers`() {
         val asked = mutableListOf<String>()
         render(
-            homeReady(slot = finishedSlot(), everythingInProgress = [readyItem("babel")]),
+            homeReady(slot = finishedSlot(), continueListening = [readyItem("babel")]),
             actions =
                 HomeActions.None.copy(
                     onOpenLibrary = { asked += "library" },
@@ -112,7 +112,7 @@ class HomeBodyTest {
 
     @Test
     fun `a new listener is welcomed in the greeting and the slot`() {
-        render(homeReady(slot = welcomeSlot(), everythingInProgress = []))
+        render(homeReady(slot = welcomeSlot(), continueListening = []))
         composeRule.onNodeWithText("Welcome,").assertIsDisplayed()
         composeRule.onNodeWithText("Pick something new").assertIsDisplayed()
     }

@@ -60,7 +60,7 @@ class EverythingInProgressSectionTest {
         var opened: String? = null
         show(HomeWidth.Compact, onOpenBook = { opened = it })
 
-        composeRule.onNodeWithText("Everything in progress").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue listening").assertIsDisplayed()
         composeRule
             .onNodeWithContentDescription("Babel, by R. F. Kuang, 11 percent listened, 18h 40m left")
             .performClick()
@@ -77,10 +77,10 @@ class EverythingInProgressSectionTest {
     }
 
     @Test
-    fun `the header says Everything in progress and In Library opens the In progress Library`() {
+    fun `the header says Continue listening and In Library opens the In progress Library`() {
         var opened = false
         show(HomeWidth.Compact, onOpenInProgress = { opened = true })
-        composeRule.onNodeWithText("Everything in progress").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue listening").assertIsDisplayed()
         composeRule.onNodeWithText("In Library").performClick()
         opened shouldBe true
     }

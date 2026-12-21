@@ -104,4 +104,10 @@ internal class ObserveFollowedReadingUseCase(
 }
 
 private fun Map<BookId, BookReadingState>.withLoaded(loaded: BookId?): Map<BookId, BookReadingState> =
-    if (loaded == null || this[loaded] is BookReadingState.Finished) this else this + (loaded to BookReadingState.InProgress)
+    if (loaded == null ||
+        this[loaded] is BookReadingState.Finished
+    ) {
+        this
+    } else {
+        this + (loaded to BookReadingState.InProgress)
+    }

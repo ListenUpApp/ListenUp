@@ -34,7 +34,7 @@ class HomeSlotPresenterTest :
                     awaitItem().shouldBeNull()
                     expectNoEvents()
                     rig.loaded.value = LoadedBook.NothingLoaded
-                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe ["a"]
+                    awaitState<HomeSlot.Absent>().continueListening.map { it.bookId } shouldBe ["a"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -47,9 +47,9 @@ class HomeSlotPresenterTest :
                 rig.continueListening.value = [readyItem("a", positionMs = 1_000L), readyItem("b")]
                 rig.slots().test {
                     val state = awaitState<HomeSlot.Absent>()
-                    state.everythingInProgress.map { it.bookId } shouldBe ["a", "b"]
+                    state.continueListening.map { it.bookId } shouldBe ["a", "b"]
                     rig.continueListening.value = [readyItem("a")]
-                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe ["a"]
+                    awaitState<HomeSlot.Absent>().continueListening.map { it.bookId } shouldBe ["a"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -64,7 +64,7 @@ class HomeSlotPresenterTest :
                 rig.continueListening.value = [readyItem("a"), readyItem("b")]
                 rig.slots().test {
                     val state = awaitState<HomeSlot.Absent>()
-                    state.everythingInProgress.map { it.bookId } shouldBe ["a", "b"]
+                    state.continueListening.map { it.bookId } shouldBe ["a", "b"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -233,7 +233,7 @@ class HomeSlotPresenterTest :
                 rig.slots().test {
                     awaitSlot<HomeSlot.FirstSync>()
                     rig.continueListening.value = [readyItem("a")]
-                    awaitState<HomeSlot.Absent>().everythingInProgress.map { it.bookId } shouldBe ["a"]
+                    awaitState<HomeSlot.Absent>().continueListening.map { it.bookId } shouldBe ["a"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

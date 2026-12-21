@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
+import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.db.realBookRepository
@@ -20,6 +21,7 @@ import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.db.realSeriesRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
+import com.calypsan.listenup.client.test.fake.FakeInboxRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -56,6 +58,8 @@ internal class UpNextRoomRig(
             loadedBookRepository = loadedBook,
             scope = scope,
         )
+    val observeNextInSeries =
+        ObserveNextInSeriesUseCase(books, seriesRepository, FakeInboxRepository(), observeFollowedReading::invoke)
     val observeUpNext = ObserveUpNextUseCase(observeFollowedReading, books, downloads)
 
     suspend fun series(
@@ -75,10 +79,11 @@ internal class UpNextRoomRig(
     suspend fun book(
         id: String,
         series: String,
+        sequence: Double? = null,
     ) {
         HeldBookFixture.seedBook(db, id, title = id)
         HeldBookFixture.publish(db, id)
-        db.bookSeriesDao().insert(BookSeriesCrossRef(BookId(id), SeriesId(series)))
+        db.bookSeriesDao().insert(BookSeriesCrossRef(BookId(id), SeriesId(series), sequence))
     }
 
     suspend fun order(
@@ -122,7 +127,9 @@ internal class UpNextRoomRig(
         book: String,
         at: Long = 1_000L,
     ) {
-        positions.markComplete(BookId(book), startedAt = null, finishedAt = at).shouldBeInstanceOf<AppResult.Success<Unit>>()
+        positions
+            .markComplete(BookId(book), startedAt = null, finishedAt = at)
+            .shouldBeInstanceOf<AppResult.Success<Unit>>()
     }
 
     suspend fun listen(
@@ -144,7 +151,7 @@ internal suspend fun UpNextRoomRig.seedCosmere() {
     HeldBookFixture.seedSystemCollections(db)
     series("cosmere")
     series("mistborn", parent = "cosmere")
-    ["final-empire", "well", "alloy"].forEach { book(it, "mistborn") }
+    ["final-empire", "well", "alloy"].forEachIndexed { index, id -> book(id, "mistborn", sequence = index + 1.0) }
     book("warbreaker", "cosmere")
     order("ultimate", "cosmere", "final-empire", "well", "warbreaker", "alloy")
 }

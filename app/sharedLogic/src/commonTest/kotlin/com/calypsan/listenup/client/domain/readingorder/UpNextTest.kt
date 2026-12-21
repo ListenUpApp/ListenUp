@@ -130,7 +130,7 @@ class UpNextTest :
 
         test("the book after a finished one is what the order continues with") {
             fun next(vararg read: Pair<String, BookReadingState>) =
-                nextAfter(BookId("final-empire"), followingUltimate.followed(), statesOf(*read))?.bookId?.value
+                nextAfter(BookId("final-empire"), followingUltimate.followed(), statesOf(*read))?.run { bookId.value }
 
             next() shouldBe "elantris"
             next("elantris" to done(1)) shouldBe "well"
@@ -177,8 +177,8 @@ class UpNextTest :
                     val page = cosmerePage(resolver, card.seriesId)
                     page
                         .nextBook(
-                            inProgress = states.filterValues { it is BookReadingState.InProgress }.keys,
-                            finished = states.filterValues { it is BookReadingState.Finished }.keys,
+                            inProgress = states.filterValues { state -> state is BookReadingState.InProgress }.keys,
+                            finished = states.filterValues { state -> state is BookReadingState.Finished }.keys,
                         )?.id shouldBe card.bookId
                     page.order.selected shouldBe SeriesOrderChoiceUi.UserMade(card.orderId.value)
                 }

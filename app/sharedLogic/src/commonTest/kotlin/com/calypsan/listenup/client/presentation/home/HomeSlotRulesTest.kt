@@ -16,7 +16,7 @@ private const val HOUR = 3_600_000L
 class HomeSlotRulesTest :
     FunSpec({
         context("precedence (spec §2.2)") {
-            test("nothing loaded and a book in progress: no slot, Everything in progress lists them (no Resume hero)") {
+            test("nothing loaded and a book in progress: no slot, Continue listening lists them (no Resume hero)") {
                 slotKindFor(inputs(cl = [ready("a"), ready("b")], hasHistory = true)) shouldBe SlotKind.Absent
             }
 
@@ -210,28 +210,28 @@ class HomeSlotRulesTest :
             }
         }
 
-        context("Everything in progress") {
+        context("Continue listening") {
             val cl = [ready("a"), ready("b"), ready("c")]
 
             test("puts the loaded book first and keeps the rest in their order") {
-                everythingInProgressOf(cl, loaded("b")).map { it.bookId } shouldBe ["b", "a", "c"]
+                continueListeningOf(cl, loaded("b")).map { it.bookId } shouldBe ["b", "a", "c"]
             }
 
             test("a loaded book that is already first stays first") {
-                everythingInProgressOf(cl, loaded("a")).map { it.bookId } shouldBe ["a", "b", "c"]
+                continueListeningOf(cl, loaded("a")).map { it.bookId } shouldBe ["a", "b", "c"]
             }
 
             test("a loaded book that is not in progress is not added") {
-                everythingInProgressOf(cl, loaded("done")).map { it.bookId } shouldBe ["a", "b", "c"]
+                continueListeningOf(cl, loaded("done")).map { it.bookId } shouldBe ["a", "b", "c"]
             }
 
             test("with nothing loaded it is every book in progress, most recent first") {
-                everythingInProgressOf(cl, LoadedKey.NothingLoaded).map { it.bookId } shouldBe ["a", "b", "c"]
+                continueListeningOf(cl, LoadedKey.NothingLoaded).map { it.bookId } shouldBe ["a", "b", "c"]
             }
 
             test("one book in progress is the whole list, loaded or not") {
-                everythingInProgressOf([ready("a")], loaded("a")).map { it.bookId } shouldBe ["a"]
-                everythingInProgressOf([ready("a")], LoadedKey.NothingLoaded).map { it.bookId } shouldBe ["a"]
+                continueListeningOf([ready("a")], loaded("a")).map { it.bookId } shouldBe ["a"]
+                continueListeningOf([ready("a")], LoadedKey.NothingLoaded).map { it.bookId } shouldBe ["a"]
             }
         }
 

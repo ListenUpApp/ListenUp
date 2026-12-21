@@ -36,7 +36,7 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.home_needs_connection
 import listenup.composeapp.generated.resources.home_needs_connection_a11y
 import listenup.composeapp.generated.resources.book_time_left
-import listenup.composeapp.generated.resources.home_everything_in_progress
+import listenup.composeapp.generated.resources.home_continue_listening
 import listenup.composeapp.generated.resources.home_card_by_author
 import listenup.composeapp.generated.resources.home_in_library
 import listenup.composeapp.generated.resources.library_card_progress_a11y
@@ -70,7 +70,7 @@ internal fun EverythingInProgressSection(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         SectionTitle(
-            title = stringResource(Res.string.home_everything_in_progress),
+            title = stringResource(Res.string.home_continue_listening),
             modifier = Modifier.padding(horizontal = Spacing.screenMargin),
             trailing = {
                 TextButton(onClick = onOpenInProgress) { Text(stringResource(Res.string.home_in_library)) }

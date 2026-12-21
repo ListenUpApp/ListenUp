@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.presentation.browsefacet.BrowseFacetViewModel
 import com.calypsan.listenup.client.presentation.contributordetail.ContributorBooksViewModel
@@ -135,6 +136,7 @@ internal val discoverPresentationModule =
                 shelfRepository = get(),
                 syncRepository = get(),
                 slotPresenter = get(),
+                observeUpNext = get<ObserveUpNextUseCase>()::invoke,
                 serverReachability = get(),
                 networkMonitor = get(),
                 activeServerUrl = get<ServerConfig>().activeUrl,

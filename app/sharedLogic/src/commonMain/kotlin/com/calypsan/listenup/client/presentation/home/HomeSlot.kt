@@ -9,7 +9,7 @@ import com.calypsan.listenup.client.domain.model.ShelfCover
  */
 sealed interface HomeSlot {
     /**
-     * No slot: a book is loaded (the mini player owns it), or books are in progress, which Everything in progress
+     * No slot: a book is loaded (the mini player owns it), or books are in progress, which Continue listening
      * lists (Simon, 2026-10-27: Home has no Resume hero).
      */
     data object Absent : HomeSlot

@@ -2,10 +2,13 @@ package com.calypsan.listenup.client.domain.usecase.readingorder
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.HeldBookFixture
 import com.calypsan.listenup.client.data.local.db.awaitItemMatching
+import com.calypsan.listenup.client.data.repository.homeRepositoryOf
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.LoadedBook
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
@@ -128,6 +131,51 @@ class ObserveUpNextUseCaseTest :
                         .single()
                         .run { "$number/$total" } shouldBe "2/3"
                 }
+            }
+        }
+
+        test("the finished book's next book is the Up next card's, not the series' next") {
+            withUpNextRig {
+                seedCosmere()
+                follow("cosmere", "ultimate")
+                finish("final-empire")
+                finish("well", at = 2_000L)
+                val card = observeUpNext().first { it.isNotEmpty() }.single()
+                val next = observeNextInSeries("well").first { it != null }!!
+
+                card.bookId shouldBe "warbreaker"
+                next.bookId shouldBe card.bookId
+                next.order shouldBe NextInOrder(card.orderName, card.number)
+
+                follow("cosmere", null)
+                observeNextInSeries("well").first { it?.order == null }?.bookId shouldBe "alloy"
+            }
+        }
+
+        test("a book of the order still in progress blocks its card, however many were played since") {
+            withUpNextRig {
+                seedCosmere()
+                follow("cosmere", "ultimate")
+                finish("final-empire")
+                listen("alloy")
+                repeat(12) { index ->
+                    book("other$index", "mistborn")
+                    listen("other$index")
+                }
+                observeUpNext().first() shouldBe []
+            }
+        }
+
+        test("the next book is never one to resume: Continue Listening doesn't have it") {
+            withUpNextRig {
+                seedCosmere()
+                follow("cosmere", "ultimate")
+                finish("final-empire")
+                val home = homeRepositoryOf(bookRepository = books, playbackPositionDao = db.playbackPositionDao())
+
+                observeUpNext().first { it.isNotEmpty() }.single().bookId shouldBe "well"
+                home.getContinueListening(10) shouldBe AppResult.Success([])
+                home.observeContinueListening(10).first() shouldBe []
             }
         }
 

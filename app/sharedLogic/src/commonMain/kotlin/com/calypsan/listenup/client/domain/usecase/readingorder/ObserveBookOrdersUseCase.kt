@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.readingorder
 import com.calypsan.listenup.client.domain.model.BookOrderLine
 import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.domain.model.BookOrders
+import com.calypsan.listenup.client.domain.readingorder.BookInOrder
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
@@ -42,28 +43,25 @@ internal class ObserveBookOrdersUseCase(
 
 private fun ReadingOrderResolver.bookOrders(bookId: BookId): BookOrders {
     val orders = ordersOf(bookId)
-    return BookOrders(
-        lines =
-            orders.followed.map {
-                BookOrderLine(
-                    orderId = it.order.id.value,
-                    orderName = it.order.name,
-                    number = it.number,
-                    total = it.total,
-                    seriesId = it.seriesId.value,
-                )
-            },
-        others =
-            orders.others.map {
-                BookOrderRow(
-                    orderId = it.order.id.value,
-                    orderName = it.order.name,
-                    makerName = it.order.makerName,
-                    number = it.number,
-                    total = it.total,
-                    seriesId = it.seriesId.value,
-                    seriesName = seriesName(it.seriesId),
-                )
-            },
-    )
+    return BookOrders(lines = orders.followed.map { it.toLine() }, others = orders.others.map(::toRow))
 }
+
+private fun BookInOrder.toLine() =
+    BookOrderLine(
+        orderId = order.id.value,
+        orderName = order.name,
+        number = number,
+        total = total,
+        seriesId = seriesId.value,
+    )
+
+private fun ReadingOrderResolver.toRow(place: BookInOrder) =
+    BookOrderRow(
+        orderId = place.order.id.value,
+        orderName = place.order.name,
+        makerName = place.order.makerName,
+        number = place.number,
+        total = place.total,
+        seriesId = place.seriesId.value,
+        seriesName = seriesName(place.seriesId),
+    )

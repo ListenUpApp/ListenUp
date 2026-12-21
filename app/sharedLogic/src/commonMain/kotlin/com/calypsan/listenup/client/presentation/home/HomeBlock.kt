@@ -29,8 +29,8 @@ sealed interface HomeBlock {
     /** Whichever slot applies, beside the stats on a wide window. */
     data object SlotBesideStats : HomeBlock
 
-    /** Every book in progress. */
-    data object EverythingInProgress : HomeBlock
+    /** Up next and every book in progress, in one row. */
+    data object ContinueListening : HomeBlock
 
     /** Your last 7 days. */
     data object Stats : HomeBlock
@@ -46,7 +46,7 @@ sealed interface HomeBlock {
  * Home's sections, top to bottom, decided once for every platform. The offline notice sits under the
  * greeting ([isOffline]), then the library-arriving strip ([showsStrip]), then the slot — or, when Continue
  * Listening failed and there is no slot, the one-line failure in its place. Offline and the failure are separate
- * signals, so both can show. Below the slot the order is always Everything in progress → Your last 7 days → My
+ * signals, so both can show. Below the slot the order is always Continue listening → Your last 7 days → My
  * shelves. A wide window ([isWide]) puts the slot beside the stats, and the stats beside the shelves when there is no
  * slot. What counts as wide is each platform's layout decision; the order is not.
  */
@@ -55,7 +55,7 @@ fun homeBlocks(
     isOffline: Boolean,
     continueListeningFailed: Boolean,
     showsStrip: Boolean,
-    hasEverythingInProgress: Boolean,
+    hasInProgressRow: Boolean,
     isWide: Boolean,
 ): List<HomeBlock> =
     buildList {
@@ -67,7 +67,7 @@ fun homeBlocks(
             slotBlock != null -> add(slotBlock)
             continueListeningFailed -> add(HomeBlock.ContinueListeningFailed)
         }
-        if (hasEverythingInProgress) add(HomeBlock.EverythingInProgress)
+        if (hasInProgressRow) add(HomeBlock.ContinueListening)
         when {
             contains(HomeBlock.SlotBesideStats) -> {
                 add(HomeBlock.Shelves)

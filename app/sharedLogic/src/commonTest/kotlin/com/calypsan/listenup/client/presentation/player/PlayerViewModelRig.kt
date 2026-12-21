@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.domain.model.BookDocument
 import com.calypsan.listenup.client.domain.model.ListenerRating
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
+import com.calypsan.listenup.client.domain.usecase.readingorder.FollowedReading
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.test.fake.FakeBookRatingRepository
@@ -70,7 +71,7 @@ internal class PlayerViewModelRig(
             contributorRepository = contributors,
             documentRepository = documents,
             bookRatingRepository = ratings,
-            observeNextInSeries = ObserveNextInSeriesUseCase(s.books, series, s.inbox),
+            observeNextInSeries = ObserveNextInSeriesUseCase(s.books, series, s.inbox) { flowOf(FollowedReading()) },
             userRepository = users,
             userPreferences = userPreferences,
             authSession = s.auth,

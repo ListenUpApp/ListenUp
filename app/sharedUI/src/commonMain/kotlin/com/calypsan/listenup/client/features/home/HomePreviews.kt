@@ -137,7 +137,8 @@ private fun mockReady(slot: HomeSlot) =
         timeOfDay = TimeOfDay.Evening,
         firstName = PREVIEW_USER_NAME,
         slot = slot,
-        everythingInProgress = mockContinue(),
+        continueListening = mockContinue(),
+        upNext = [],
         connectivity = HomeConnectivity.Online,
         continueListeningError = null,
     )

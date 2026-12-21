@@ -54,7 +54,7 @@ class DailyListeningChartTest {
                 density = LocalDensity.current
                 MaterialTheme {
                     HomeBody(
-                        state = homeReady(slot = HomeSlot.Absent, everythingInProgress = []),
+                        state = homeReady(slot = HomeSlot.Absent, continueListening = []),
                         stats = weekWithStreak(),
                         width = HomeWidth.Compact,
                         actions = HomeActions.None,

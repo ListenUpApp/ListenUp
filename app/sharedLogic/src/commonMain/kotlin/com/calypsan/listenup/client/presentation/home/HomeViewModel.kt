@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.SyncState
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -84,8 +85,14 @@ sealed interface HomeUiState {
         val firstName: String?,
         /** The one slot under the greeting, held until a decision point passes. */
         val slot: HomeSlot,
-        /** Continue Listening, the loaded book first (Home's Everything in progress): every book in progress. */
-        val everythingInProgress: List<ContinueListeningItem>,
+        /** Home's Continue listening: every book in progress, the loaded book first. */
+        val continueListening: List<ContinueListeningItem>,
+        /**
+         * The next book in each reading order the reader follows, ready to draw in this order, before
+         * [continueListening] in the same row. Where the row has a fixed number of places, [upNextPlaces] says how many
+         * of them these take. Empty while the library is still arriving.
+         */
+        val upNext: List<UpNextCard>,
         /** Whether this device and the server can be reached. */
         val connectivity: HomeConnectivity,
         /**
@@ -100,6 +107,10 @@ sealed interface HomeUiState {
          */
         val isOffline: Boolean
             get() = connectivity != HomeConnectivity.Online
+
+        /** Whether the Continue listening row has anything in it: a book in progress or an Up next card. */
+        val hasInProgressRow: Boolean
+            get() = continueListening.isNotEmpty() || upNext.isNotEmpty()
 
         /** Whether Home shows the library-arriving strip above the slot: arriving, or a scan is running. */
         val showsArrivalStrip: Boolean
@@ -132,6 +143,7 @@ sealed interface HomeUiState {
  * [refresh] and a [dismissFinished] — and the two finish-card actions. Play actions are not here: platforms call the
  * player's play entry.
  *
+ * @param observeUpNext the Up next cards; asked only once the library has arrived.
  * @param activeServerUrl the URL every request goes to; its host is what the local-network gate is asked about.
  * @param localNetworkAccess tells a server that is down apart from one the operating system is blocking.
  */
@@ -142,6 +154,7 @@ class HomeViewModel internal constructor(
     shelfRepository: ShelfRepository,
     private val syncRepository: SyncRepository,
     private val slotPresenter: HomeSlotPresenter,
+    private val observeUpNext: () -> Flow<List<UpNextCard>>,
     private val serverReachability: ServerReachability,
     networkMonitor: NetworkMonitor,
     activeServerUrl: Flow<ServerUrl?>,
@@ -158,10 +171,10 @@ class HomeViewModel internal constructor(
         }
 
     /**
-     * Set when this run's Continue Listening observation fell back to an empty row, so [refresh] knows the run needs
-     * restarting even though the screen is not in [HomeUiState.Error].
+     * Set when this run's Continue Listening or Up next observation fell back to nothing, so [refresh] knows the run
+     * needs restarting even though the screen is not in [HomeUiState.Error].
      */
-    @Volatile private var continueListeningFailed = false
+    @Volatile private var rowReadFailed = false
 
     private fun continueListeningFlow(): Flow<ContinueListeningRead> =
         homeRepository
@@ -169,13 +182,28 @@ class HomeViewModel internal constructor(
             .map { ContinueListeningRead(it, error = null) }
             .fallbackTo { e ->
                 logger.error(e) { "Error observing continue listening" }
-                continueListeningFailed = true
+                rowReadFailed = true
                 ContinueListeningRead([], ErrorMapper.map(e))
             }
 
     /** The library's first population and this device's first catch-up, folded (`combine` is typed to five flows). */
     private val arrivalFlow: Flow<LibraryArrival> =
         combine(syncRepository.buildingInitialLibrary, syncRepository.firstCatchUpRunning, ::LibraryArrival)
+
+    private val libraryArriving: Flow<Boolean> = arrivalFlow.map { it.isArriving }.distinctUntilChanged()
+
+    /**
+     * The Up next cards. None while the library is still arriving: books land in any order, so a card could name the
+     * wrong one and then change. A failure costs only the cards.
+     */
+    private fun upNextFlow(): Flow<List<UpNextCard>> =
+        libraryArriving
+            .flatMapLatest { arriving -> if (arriving) flowOf([]) else observeUpNext() }
+            .fallbackTo { e ->
+                logger.error(e) { "Error observing Up next" }
+                rowReadFailed = true
+                []
+            }
 
     /** Bumped by [retryAfterLocalNetworkGrant] so the gate is asked again: granting access moves nothing else. */
     private val localNetworkRechecks = MutableStateFlow(0)
@@ -256,22 +284,25 @@ class HomeViewModel internal constructor(
             val slot =
                 slotPresenter.observe(
                     continueListening = continueListening.map { it.items },
-                    isLibraryArriving = arrivalFlow.map { it.isArriving }.distinctUntilChanged(),
+                    isLibraryArriving = libraryArriving,
                     decisionRuns = decisionRuns,
                     dismissedHere = dismissedHere,
                 )
+            // Home waits for the first Up next answer, so the nothing-in-progress card can't show and then give way.
+            val row = combine(continueListening, upNextFlow(), ::HomeRow)
             combine(
                 flow = userFlow,
-                flow2 = continueListening,
+                flow2 = row,
                 flow3 = shelvesFlow,
                 flow4 = shellFlow,
                 flow5 = slot,
-            ) { user, read, shelves, shell, slotState ->
+            ) { user, [read, upNext], shelves, shell, slotState ->
                 if (slotState == null) {
                     HomeUiState.Loading
                 } else {
                     val timeOfDay = timeOfDayAt(currentHour())
                     val firstName = firstNameOf(user?.displayName)
+                    val cards = if (read.error == null) upNext else []
                     HomeUiState.Ready(
                         myShelves = shelves,
                         isSyncing = shell.isSyncing,
@@ -282,8 +313,9 @@ class HomeViewModel internal constructor(
                         firstName = firstName,
                         // A failed read leaves Continue Listening empty, which the slot rules would read as a new
                         // listener or nothing in progress. The slot is the failure instead.
-                        slot = if (read.error == null) slotState.slot else HomeSlot.Absent,
-                        everythingInProgress = if (read.error == null) slotState.everythingInProgress else [],
+                        slot = if (read.error == null) slotState.slot.givingWayTo(cards) else HomeSlot.Absent,
+                        continueListening = if (read.error == null) slotState.continueListening else [],
+                        upNext = cards,
                         connectivity = shell.connectivity,
                         continueListeningError = read.error,
                     )
@@ -307,8 +339,8 @@ class HomeViewModel internal constructor(
      * stay up for exactly as long as the refresh takes. Sync failures are logged, not thrown.
      */
     suspend fun refreshNow() {
-        if (state.value is HomeUiState.Error || continueListeningFailed) {
-            continueListeningFailed = false
+        if (state.value is HomeUiState.Error || rowReadFailed) {
+            rowReadFailed = false
             pipelineRuns.update { it + 1 }
         }
         decisionRuns.update { it + 1 }
@@ -370,6 +402,12 @@ class HomeViewModel internal constructor(
 private data class ContinueListeningRead(
     val items: List<ContinueListeningItem>,
     val error: AppError?,
+)
+
+/** What Home's Continue listening row is made from, folded for `combine`. */
+private data class HomeRow(
+    val read: ContinueListeningRead,
+    val upNext: List<UpNextCard>,
 )
 
 /** What Home's connectivity is decided from, folded for `combine`. */

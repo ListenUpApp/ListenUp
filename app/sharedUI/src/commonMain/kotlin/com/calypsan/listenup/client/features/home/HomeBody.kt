@@ -67,7 +67,7 @@ internal fun HomeBody(
             isOffline = state.isOffline,
             continueListeningFailed = state.continueListeningError != null,
             showsStrip = state.showsArrivalStrip,
-            hasEverythingInProgress = state.everythingInProgress.isNotEmpty(),
+            hasInProgressRow = state.hasInProgressRow,
             isWide = width == HomeWidth.Expanded,
         ).forEach { block ->
             HomeBlockContent(
@@ -128,9 +128,9 @@ private fun HomeBlockContent(
             )
         }
 
-        HomeBlock.EverythingInProgress -> {
+        HomeBlock.ContinueListening -> {
             EverythingInProgressSection(
-                items = state.everythingInProgress,
+                items = state.continueListening,
                 width = width,
                 selection = selection,
                 onOpenBook = actions.onOpenBook,

@@ -72,7 +72,6 @@ app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/model/
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/model/DownloadedBookSummary.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/model/LibraryShowcase.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/model/LoadedBook.kt 2
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/model/NextInSeries.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/model/PermissionPresets.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/repository/CoverThemeRepository.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/repository/GenreRepository.kt 1
@@ -80,7 +79,6 @@ app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/reposi
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/repository/LoadedBookStore.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/repository/SettingsRepository.kt 3
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/usecase/contributor/UpdateContributorUseCase.kt 2
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/domain/usecase/series/ObserveNextInSeriesUseCase.kt 2
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/bookedit/BookEditModels.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/chaptereditor/timeline/TimelineLane.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/connection/ConnectionHealthViewModel.kt 1

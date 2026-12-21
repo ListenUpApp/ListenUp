@@ -40,7 +40,7 @@ class BookDetailOrderLinesTest :
         fun BookDetailViewModel.ready() = state.value.shouldBeInstanceOf<BookDetailUiState.Ready>()
 
         test("the page has the book's lines and other orders, and an open page follows a change made elsewhere") {
-            runTest(Dispatchers.Main) {
+            runTest {
                 val f = BookDetailFixture()
                 f.ordersOf("book-1").value = BookOrders(others = [row])
                 val vm = f.build()
@@ -58,7 +58,7 @@ class BookDetailOrderLinesTest :
         }
 
         test("switching books never shows the last book's lines") {
-            runTest(Dispatchers.Main) {
+            runTest {
                 val f = BookDetailFixture()
                 f.ordersOf("book-1").value = BookOrders(lines = [line])
                 val vm = f.build()

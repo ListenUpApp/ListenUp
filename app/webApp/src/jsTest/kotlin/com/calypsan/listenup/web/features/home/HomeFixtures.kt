@@ -58,7 +58,7 @@ internal fun readyHome(
     continueListeningError: AppError? = null,
     timeOfDay: TimeOfDay = TimeOfDay.Afternoon,
     firstName: String? = "Simon",
-    everythingInProgress: List<ContinueListeningItem> = [],
+    continueListening: List<ContinueListeningItem> = [],
 ): HomeUiState.Ready =
     HomeUiState.Ready(
         myShelves = myShelves,
@@ -69,7 +69,8 @@ internal fun readyHome(
         timeOfDay = timeOfDay,
         firstName = firstName,
         slot = slot,
-        everythingInProgress = everythingInProgress,
+        continueListening = continueListening,
+        upNext = [],
         connectivity = connectivity,
         continueListeningError = continueListeningError,
     )

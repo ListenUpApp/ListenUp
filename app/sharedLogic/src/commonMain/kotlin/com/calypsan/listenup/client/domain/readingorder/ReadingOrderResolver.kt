@@ -116,6 +116,9 @@ internal class ReadingOrderResolver(
     private val ordersById = readingOrders.orders.associateBy { it.id }
     private val ordersBySeries = readingOrders.orders.groupBy { it.seriesId }
 
+    private val outerSeriesThenName: Comparator<BookInOrder> =
+        compareBy({ depthOf(it.order.seriesId) }, { it.order.name.lowercase() }, { it.order.id.value })
+
     /** Every order's places for the books the reader can see. Worked out once, and only when asked for. */
     private val placesByOrder: Map<ReadingOrderId, List<OrderPlace>> by lazy {
         ordersBySeries
@@ -200,13 +203,8 @@ internal class ReadingOrderResolver(
                         total = places.size,
                         seriesId = page ?: order.seriesId,
                     ) to (page != null)
-                }.sortedWith(
-                    compareBy(
-                        { depthOf(it.first.order.seriesId) },
-                        { it.first.order.name.lowercase() },
-                        { it.first.order.id.value },
-                    ),
-                ).partition { it.second }
+                }.sortedWith(compareBy(outerSeriesThenName) { [inOrder, _] -> inOrder })
+                .partition { it.second }
         return OrdersOfBook(followed = following.map { it.first }, others = others.map { it.first })
     }
 

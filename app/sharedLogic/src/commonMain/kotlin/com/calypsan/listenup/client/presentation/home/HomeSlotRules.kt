@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.domain.repository.Reachability
 
 /** How long a finished book keeps its card. */
@@ -87,7 +88,7 @@ internal sealed interface SlotKind {
     /** The library's first sync is still arriving. */
     data object FirstSync : SlotKind
 
-    /** No slot: a book is loaded, or books are in progress (Everything in progress lists them). */
+    /** No slot: a book is loaded, or books are in progress (Continue listening lists them). */
     data object Absent : SlotKind
 
     /** The just-finished card for [bookId]. */
@@ -212,12 +213,12 @@ private val SlotKind.resolvesInPlace: Boolean
     get() = this == SlotKind.FirstSync || this == SlotKind.NewListener
 
 /**
- * Everything in progress (Simon, 2026-10-27): Continue Listening with the loaded book moved to the front, so the book
+ * Home's Continue listening (Simon, 2026-10-27): every book in progress, with the loaded book moved to the front, so the book
  * in the mini player is never missing from the list. With nothing loaded it is every book in progress, most recent
  * first, one book or many: Home has no Resume hero. A loaded book that Continue Listening does not hold (finished,
  * held) is not added. Pure.
  */
-internal fun everythingInProgressOf(
+internal fun continueListeningOf(
     continueListening: List<ContinueListeningItem>,
     loaded: LoadedKey,
 ): List<ContinueListeningItem> {
@@ -225,6 +226,13 @@ internal fun everythingInProgressOf(
     val [front, rest] = continueListening.partition { it.bookId == loadedId }
     return front + rest
 }
+
+/**
+ * The slot beside [upNext]. "Nothing in progress" offers a next book, which an Up next card already does, so it gives
+ * way. This is outside the latch, so the card comes back if the Up next cards go. Pure.
+ */
+internal fun HomeSlot.givingWayTo(upNext: List<UpNextCard>): HomeSlot =
+    if (this is HomeSlot.NothingInProgress && upNext.isNotEmpty()) HomeSlot.Absent else this
 
 /** Finished books, newest finish first, at most [SERIES_CANDIDATE_WALK]. Pure. */
 internal fun finishedNewestFirst(positions: Collection<PlaybackPosition>): List<String> =

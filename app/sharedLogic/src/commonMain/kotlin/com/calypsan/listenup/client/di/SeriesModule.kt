@@ -116,6 +116,7 @@ internal val seriesModule: Module =
                 bookRepository = get(),
                 seriesRepository = get(),
                 inboxRepository = get(),
+                observeFollowedReading = get<ObserveFollowedReadingUseCase>()::invoke,
             )
         }
         factory {

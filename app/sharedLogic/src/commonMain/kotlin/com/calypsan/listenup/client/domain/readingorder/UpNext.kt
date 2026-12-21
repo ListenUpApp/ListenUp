@@ -41,11 +41,14 @@ internal fun upNextCards(
     states: Map<BookId, BookReadingState>,
 ): List<UpNext> =
     followed
+        .asSequence()
         .mapNotNull { order -> order.lastFinishedAt(states)?.let { order to it } }
-        .sortedWith(compareByDescending<Pair<FollowedOrder, Long>> { [_, at] -> at }.thenBy(followedByName) { it.first })
-        .mapNotNull { [order, _] -> order.upNext(states) }
+        .sortedWith(
+            compareByDescending<Pair<FollowedOrder, Long>> { [_, at] -> at }.thenBy(followedByName) { it.first },
+        ).mapNotNull { [order, _] -> order.upNext(states) }
         .distinctBy { it.bookId }
         .take(MAX_UP_NEXT)
+        .toList()
 
 /**
  * The book to go on to after [finished], from an order the reader follows that holds it: the one the order's own page

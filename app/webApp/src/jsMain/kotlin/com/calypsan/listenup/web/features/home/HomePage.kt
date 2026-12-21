@@ -79,7 +79,7 @@ fun HomePage(
                         isOffline = state.isOffline,
                         continueListeningFailed = state.continueListeningError != null,
                         showsStrip = state.showsArrivalStrip,
-                        hasEverythingInProgress = state.everythingInProgress.isNotEmpty(),
+                        hasInProgressRow = state.hasInProgressRow,
                         isWide = isWide,
                     )
                 blocks.forEach { block ->
@@ -145,8 +145,8 @@ private fun HomeBlockContent(
             ContinueListeningFailedLine(onRetry = actions.onRetry)
         }
 
-        HomeBlock.EverythingInProgress -> {
-            EverythingInProgress(state.everythingInProgress, isWide, actions, selection)
+        HomeBlock.ContinueListening -> {
+            EverythingInProgress(state.continueListening, isWide, actions, selection)
         }
 
         HomeBlock.Stats -> {

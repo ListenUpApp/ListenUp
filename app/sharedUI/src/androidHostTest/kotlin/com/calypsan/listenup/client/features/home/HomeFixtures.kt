@@ -35,7 +35,7 @@ import com.calypsan.listenup.core.ShelfId
 /** A Home in its Ready state, every constructor argument named. */
 internal fun homeReady(
     slot: HomeSlot,
-    everythingInProgress: List<ContinueListeningItem>,
+    continueListening: List<ContinueListeningItem>,
     shelves: List<Shelf> = [],
     connectivity: HomeConnectivity = HomeConnectivity.Online,
     isLibraryArriving: Boolean = false,
@@ -50,7 +50,8 @@ internal fun homeReady(
     timeOfDay = TimeOfDay.Evening,
     firstName = "Simon",
     slot = slot,
-    everythingInProgress = everythingInProgress,
+    continueListening = continueListening,
+    upNext = [],
     connectivity = connectivity,
     continueListeningError = continueListeningError,
 )
@@ -71,7 +72,7 @@ private fun book(
     isDownloaded = false,
 )
 
-/** A ready Everything in progress card: author, narrators, 11% through. */
+/** A ready Continue listening card: author, narrators, 11% through. */
 internal fun readyItem(
     id: String,
     title: String = "Book $id",

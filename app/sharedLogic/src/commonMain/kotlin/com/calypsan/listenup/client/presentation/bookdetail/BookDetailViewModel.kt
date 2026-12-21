@@ -93,7 +93,7 @@ class BookDetailViewModel(
     loadedBookRepository: LoadedBookRepository,
     private val playhead: LoadedBookPlayhead,
     private val loadedBookRetry: LoadedBookRetry,
-    private val observeBookOrders: (bookId: String) -> Flow<BookOrders>,
+    observeBookOrders: (bookId: String) -> Flow<BookOrders>,
 ) : ViewModel() {
     /**
      * The requested book id. Writing it is the single entry point for switching books; every per-book flow
@@ -175,7 +175,12 @@ class BookDetailViewModel(
 
     val state: StateFlow<BookDetailUiState> =
         merge(
-            combine(bookIdFlow, page, ambient, orders) { requested, current, ambientFacts, bookOrders ->
+            combine(
+                flow = bookIdFlow,
+                flow2 = page,
+                flow3 = ambient,
+                flow4 = orders,
+            ) { requested, current, ambientFacts, bookOrders ->
                 bookDetailUiState(
                     requestedBookId = requested,
                     load = current.load,
