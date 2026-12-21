@@ -38,6 +38,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 
 /** The next book in a followed reading order comes first in Continue listening, on every width. */
 @Config(qualifiers = Windows.PHONE)
@@ -173,6 +175,18 @@ class HomeUpNextTest {
         composeRule.onNodeWithContentDescription("Up next in", substring = true).performClick()
         toggled shouldBe ["next-in-ultimate"]
         opened shouldBe []
+    }
+
+    @Test
+    fun `while selecting, a card not picked says so`() {
+        render([upNextCard()], selection = HomeSelection.None.copy(isActive = true))
+        composeRule.onNodeWithContentDescription("Up next in", substring = true).assertIsOff()
+    }
+
+    @Test
+    fun `while selecting, a card that is picked says so`() {
+        render([upNextCard()], selection = HomeSelection.None.copy(isActive = true, selectedIds = setOf("next-in-ultimate")))
+        composeRule.onNodeWithContentDescription("Up next in", substring = true).assertIsOn()
     }
 
     @Test
