@@ -53,6 +53,8 @@ import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import dev.mokkery.everySuspend
 import org.koin.core.module.Module
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.domain.usecase.shelf.AddBooksToShelfUseCase
 
 /** What the screen itself resolves from Koin while it shows the held book [bookId]. */
 internal fun bookDetailScreenModule(
@@ -76,7 +78,8 @@ internal fun bookDetailScreenModule(
     }
 
 /**
- * The real view model of a held book, read by an admin. Deleting it is refused with each of [refusals] in turn. A held
+ * The real view model of a held book, read by an admin. Deleting it is refused with each of [refusals] in turn,
+ * and adding it to a shelf or a collection with [addingRefusedWith]. A held
  * book keeps the page to what needs no Koin graph beyond [bookDetailScreenModule]: its ordinary page adds rating,
  * readers and Hardcover sections.
  */
@@ -85,6 +88,7 @@ internal fun heldBookViewModel(
     inbox: InboxRepository,
     errorBus: ErrorBus = ErrorBus(),
     refusals: List<AppError> = [],
+    addingRefusedWith: AppError = TransportError.NetworkUnavailable(),
 ): BookDetailViewModel {
     val refusalsLeft = ArrayDeque(refusals)
     val book =
@@ -126,8 +130,14 @@ internal fun heldBookViewModel(
                 every { observeShelvesContainingBook(any()) } returns flowOf([])
             },
         collectionRepository =
-            mock<CollectionRepository> { every { observeCollections() } returns flowOf([]) },
-        addBooksToShelfUseCase = mock(MockMode.autoUnit),
+            mock<CollectionRepository> {
+                every { observeCollections() } returns flowOf([])
+                everySuspend { addBook(any(), any()) } returns AppResult.Failure(addingRefusedWith)
+            },
+        addBooksToShelfUseCase =
+            mock<AddBooksToShelfUseCase> {
+                everySuspend { invoke(any(), any()) } returns AppResult.Failure(addingRefusedWith)
+            },
         createShelfUseCase = mock(MockMode.autoUnit),
         errorBus = errorBus,
         bookAvailability =

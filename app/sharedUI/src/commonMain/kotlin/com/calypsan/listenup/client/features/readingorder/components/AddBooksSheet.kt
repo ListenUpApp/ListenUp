@@ -56,6 +56,7 @@ import listenup.composeapp.generated.resources.series_order_add_search
 import listenup.composeapp.generated.resources.series_order_already_in
 import listenup.composeapp.generated.resources.series_order_will_be_added
 import org.jetbrains.compose.resources.stringResource
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 /**
  * Chooses books for an order out of its series and everything under it, grouped as the series page groups them. The
@@ -68,10 +69,12 @@ internal fun AddBooksSheet(
     actions: ReadingOrderEditorActions,
     onDismiss: () -> Unit,
 ) {
+    val errors = rememberOverlayErrors()
     AdaptiveSheet(
         title = stringResource(Res.string.series_order_add_books_from, seriesName),
         onDismiss = onDismiss,
         scrollable = false,
+        errors = errors,
     ) { _ ->
         when (state) {
             is AddBooksUiState.Loading -> {
@@ -81,7 +84,15 @@ internal fun AddBooksSheet(
             }
 
             is AddBooksUiState.Ready -> {
-                BookPicker(state = state, actions = actions, onDismiss = onDismiss)
+                BookPicker(
+                    state = state,
+                    actions = actions,
+                    onAdd = {
+                        errors.clear()
+                        actions.onAddSelectedBooks()
+                    },
+                    onDismiss = onDismiss,
+                )
             }
         }
     }
@@ -92,6 +103,7 @@ internal fun AddBooksSheet(
 private fun ColumnScope.BookPicker(
     state: AddBooksUiState.Ready,
     actions: ReadingOrderEditorActions,
+    onAdd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val query = rememberForwardingTextFieldState(state.query, onEdited = actions.onChangeBookQuery)
@@ -105,7 +117,7 @@ private fun ColumnScope.BookPicker(
         )
     }
     val buttons = @Composable {
-        PickerButtons(selectedCount = state.selectedCount, onAdd = actions.onAddSelectedBooks, onCancel = onDismiss)
+        PickerButtons(selectedCount = state.selectedCount, onAdd = onAdd, onCancel = onDismiss)
     }
     val allScrolls = isSheetTooShortForFixedParts()
 
