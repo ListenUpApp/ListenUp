@@ -28,6 +28,7 @@ extension PlayerCoordinator {
     /// metadata is replaced synchronously, so a switch never leaks the old book's audio or chapters.
     private func load(bookId: String, prepared: PreparedPlayback) {
         pauseCause = nil
+        zeroVolumePause.playPressed()
         supersedeLoad()
         let generation = loadGeneration
         // Gate engine events for the whole switch→load window (see `isEngineLoading`).
@@ -133,6 +134,7 @@ extension PlayerCoordinator {
 
     func play() async {
         pauseCause = nil
+        zeroVolumePause.playPressed()
         if isEngineLoading { playWhenLoaded = true; return }
         // Nothing held (a failure dropped the book): the shared player prepares it afresh, never a `.play` here.
         guard let loaded = engineBook else { return }

@@ -375,6 +375,8 @@ struct PlayerHarness {
     let progress: FakeProgressReporting
     let instructions: FakeEngineInstructions
     let facts: FakeEngineFacts
+    let volume = FakeOutputVolume()
+    let clock = ManualClock()
 
     init(
         skipIntervals: SkipIntervalProviding? = nil,
@@ -387,7 +389,8 @@ struct PlayerHarness {
         facts = FakeEngineFacts()
         coordinator = PlayerCoordinator(
             instructions: instructions, facts: facts, progress: progress, engine: engine,
-            system: system, skipIntervals: skipIntervals, notificationCenter: notificationCenter)
+            system: system, skipIntervals: skipIntervals, notificationCenter: notificationCenter,
+            outputVolume: volume, clock: clock)
     }
 
     /// Execute one instruction now, as the drain task would, and wait for its synchronous part.

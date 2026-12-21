@@ -29,6 +29,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
             facts.phase(enginePhase, generation: factGeneration)
             updateBandwidthSignal()
             saveRefinedMeasurement()
+            zeroVolumePause.update(isPlaying: isAdvancing)
         }
     }
 
@@ -107,6 +108,9 @@ final class PlayerCoordinator: RemoteCommandHandler {
     /// Source of the audio-session interruption/route-change notifications this coordinator observes.
     /// Tests inject a private center so a post from one test can't reach another test's coordinator.
     let notificationCenter: NotificationCenter
+    /// The device's volume. Tests inject one they can turn.
+    let outputVolume: OutputVolume
+    let zeroVolumePause: ZeroVolumePause
     let bridge = FlowBridge()
     /// One step of the coordinator's ordered work: an instruction from the shared player, or a load's start once
     /// the engine holds the book.
@@ -116,6 +120,8 @@ final class PlayerCoordinator: RemoteCommandHandler {
         case interruption(InterruptionPolicy.Action)
         /// The output device went away (headphones unplugged, AirPods out): pause, for good.
         case routeLost
+        /// The device's volume was turned down to zero and stayed there: pause, for good.
+        case silenced
         /// The system restarted its media services: the engine's player is dead and must be rebuilt.
         case mediaServicesReset
         case remote(RemoteAction)
@@ -157,6 +163,8 @@ final class PlayerCoordinator: RemoteCommandHandler {
         case interruption
         /// The output device went away: nothing but the user resumes, or the book would play out of the speaker.
         case routeLost
+        /// The listener turned the volume down to zero: turning it back up does not resume, only play does.
+        case silenced
     }
     /// Set while playback is paused by the system, `nil` when it plays or the user paused it. Gates
     /// `.ended + .shouldResume`: a user's deliberate pause is never overridden.
@@ -177,7 +185,9 @@ final class PlayerCoordinator: RemoteCommandHandler {
         system: SystemIntegration = SystemIntegration(),
         skipIntervals: SkipIntervalProviding? = nil,
         bandwidthCoordinator: PlaybackBandwidthCoordinator? = nil,
-        notificationCenter: NotificationCenter = .default
+        notificationCenter: NotificationCenter = .default,
+        outputVolume: OutputVolume = SystemOutputVolume(),
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.instructions = instructions
         self.facts = facts
@@ -189,6 +199,8 @@ final class PlayerCoordinator: RemoteCommandHandler {
         self.notificationCenter = notificationCenter
         let (stream, steps) = AsyncStream<Step>.makeStream(bufferingPolicy: .unbounded)
         self.steps = steps
+        self.outputVolume = outputVolume
+        zeroVolumePause = ZeroVolumePause(volume: outputVolume, clock: clock) { steps.yield(.silenced) }
         system.attach(handler: self)
         system.updateSkipIntervals(forwardSeconds: skipForwardSec, backwardSeconds: skipBackwardSec)
         bridge.bind(engine.events) { [weak self] in self?.handleEngineEvent($0) }
@@ -202,6 +214,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
                 case .loadResolved(let book): await self?.startLoaded(book)
                 case .interruption(let action): await self?.applyInterruption(action)
                 case .routeLost: await self?.applyRouteLoss()
+                case .silenced: await self?.applySilence()
                 case .mediaServicesReset: await self?.applyMediaServicesReset()
                 case .remote(let command): await self?.perform(command)
                 }

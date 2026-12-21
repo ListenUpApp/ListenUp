@@ -12,12 +12,14 @@ nonisolated enum RemoteAction: Sendable {
     case seekBook(Int64)
 }
 
-/// What one audio-session notification asks of the player, read on the thread that posted it.
+/// What one audio-session notification or volume change asks of the player, read on the thread that posted it.
 nonisolated enum AudioSessionEvent: Sendable {
     case interruption(InterruptionPolicy.Action)
     /// Every route change may move the AirPlay device the status slot names; `lostOutput` says the device the book
     /// was playing on went away.
     case routeChanged(lostOutput: Bool)
+    /// The device's volume moved.
+    case volumeChanged
     /// The system's media services stopped; a reset follows when they are back. Logged: nothing can play meanwhile.
     case mediaServicesLost
     /// The system restarted its media services: every audio object the app held is dead.
@@ -68,8 +70,10 @@ extension PlayerCoordinator {
                 if let event = AudioSessionEvent(note) { sink.yield(event) }
             }
         }
+        let stopObservingVolume = outputVolume.observe { sink.yield(.volumeChanged) }
         bridge.onRelease {
             for observer in observers { center.removeObserver(observer) }
+            stopObservingVolume()
             sink.finish()
         }
         bridge.bind(events) { [weak self] event in self?.receive(event) }
@@ -83,6 +87,9 @@ extension PlayerCoordinator {
             let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
             facts.route(outputs.first { $0.portType == .airPlay }?.portName)
             if lostOutput { steps.yield(.routeLost) }
+            zeroVolumePause.update(isPlaying: isAdvancing)
+        case .volumeChanged:
+            zeroVolumePause.update(isPlaying: isAdvancing)
         case .mediaServicesLost:
             Log.warning("iOS lost its media services; nothing can play until they are reset")
         case .mediaServicesReset:
@@ -108,13 +115,21 @@ extension PlayerCoordinator {
 
     func applyRouteLoss() async { await pauseForSystem(.routeLost) }
 
-    /// Pause for a cause outside the user's hands, recording the cause. Only a book that is advancing (playing,
-    /// buffering, or loading to play) pauses: an interruption landing on a book already paused records nothing,
-    /// so its end can never start what the user or a lost route had stopped.
+    /// The volume stayed at zero for the whole wait. Asked again here, because a play or a turn of the volume may have
+    /// been queued ahead of this step.
+    func applySilence() async {
+        guard zeroVolumePause.shouldPause(isPlaying: isAdvancing) else { return }
+        await pauseForSystem(.silenced)
+    }
+
+    /// Whether the book is playing, buffering, or loading to play: all three mean audio intent is "advancing".
+    var isAdvancing: Bool { isEngineLoading ? playWhenLoaded : isPlaybackActive }
+
+    /// Pause for a cause outside the user's hands, recording the cause. Only a book that is advancing
+    /// pauses: an interruption landing on a book already paused records nothing, so its end can never start what the
+    /// user or a lost route had stopped.
     private func pauseForSystem(_ cause: PauseCause) async {
         guard let loaded = engineBook else { return }
-        // .playing OR .buffering: both mean audio intent is "advancing".
-        let isAdvancing = isEngineLoading ? playWhenLoaded : isPlaybackActive
         guard isAdvancing else {
             // Headphones out during a call: its end must not resume the book on the speaker.
             if cause == .routeLost, pauseCause == .interruption { pauseCause = .routeLost }
