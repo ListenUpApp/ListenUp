@@ -17,13 +17,18 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.Event
+import org.w3c.dom.EventInit
 import org.w3c.dom.events.KeyboardEvent
+import org.w3c.dom.events.MouseEvent
+import org.w3c.dom.events.MouseEventInit
 import org.w3c.dom.events.KeyboardEventInit
 import org.w3c.dom.pointerevents.PointerEvent
 import org.w3c.dom.pointerevents.PointerEventInit
@@ -160,6 +165,39 @@ class OtherOrdersTest :
             frame.awaitClosed()
             frame.awaitLineFocused()
             opened.shouldBeEmpty()
+        }
+
+        test("on a phone, Escape closes the sheet and gives focus back to the line") {
+            val frame = page(PHONE)
+            frame.open()
+            val _ = frame.find("dialog.bd-ord-panel").dispatchEvent(Event("cancel", EventInit(cancelable = true)))
+
+            frame.awaitClosed()
+            frame.awaitLineFocused()
+        }
+
+        test("on a phone, a press above the sheet closes it; a press inside it does not") {
+            val frame = page(PHONE)
+            frame.open()
+            val sheet = frame.find("dialog.bd-ord-panel")
+            val box = frame.rect(sheet)
+
+            fun press(y: Double) =
+                sheet.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, clientX = 20, clientY = y.toInt())))
+            val _ = press(box.top + box.height / 2)
+            frame.findAll(".bd-ord-panel").size shouldBe 1
+
+            val _ = press(box.top - 20)
+            frame.awaitClosed()
+            frame.awaitLineFocused()
+        }
+
+        test("the list comes after the book's title, so its heading follows the page's") {
+            val frame = page()
+            frame.open()
+
+            val headings = frame.findAll("h1, h2")
+            headings.indexOf(frame.find(".bd-ord-panel .dlg-t")) shouldBeGreaterThan headings.indexOf(frame.find("h1"))
         }
 
         test("a press outside closes the list, and so does the line itself") {

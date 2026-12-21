@@ -24,7 +24,7 @@ internal fun BookOrderLines(
     lines: List<BookOrderLine>,
     others: List<BookOrderRow>,
     onOpenSeries: (String) -> Unit,
-    onLookAtOrder: (BookOrderRow) -> Unit,
+    otherOrdersList: OtherOrdersList,
 ) {
     if (lines.isEmpty() && others.isEmpty()) return
     Div(attrs = {
@@ -35,7 +35,7 @@ internal fun BookOrderLines(
     }) {
         lines.forEach { line -> key(line.orderId) { FollowedOrder(line, onOpenSeries) } }
         if (others.isNotEmpty()) {
-            OtherOrdersButton(others, otherOrdersText(others.size, isBelowFollowed = lines.isNotEmpty()), onLookAtOrder)
+            OtherOrdersButton(otherOrdersText(others.size, isBelowFollowed = lines.isNotEmpty()), otherOrdersList)
         }
     }
 }

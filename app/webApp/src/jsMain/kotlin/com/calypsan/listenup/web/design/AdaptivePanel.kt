@@ -45,7 +45,7 @@ internal fun panelPlacementFor(opener: HTMLElement?): PanelPlacement {
 /**
  * The shell of a panel you visit and leave (a player control, a series' reading orders), in one of two placements.
  *
- * - [PanelPlacement.Sheet]: the app's one [ModalDialog] — focus trap, inert page, Escape — docked to the bottom and
+ * - [PanelPlacement.Sheet]: the app's one [ModalDialog] — focus trap, inert page, Escape, a press outside — docked to the bottom and
  *   rounded on top (`.panel-sheet`), with Close beside the heading (`Sheets-WebPhone`).
  * - [PanelPlacement.Anchored]: a non-modal `role="dialog"` popover in the top layer, placed against its opener by the
  *   same [placeAgainst] every menu uses. Focus moves to its heading as it opens; Escape, Close or a press outside closes
@@ -73,6 +73,7 @@ internal fun AdaptivePanel(
                 panelClass = panelClass,
                 extraClass = SHEET_CLASS,
                 headerAction = { CloseButton(onDismiss) },
+                dismissOnOutsidePress = true,
             ) { content() }
         }
 

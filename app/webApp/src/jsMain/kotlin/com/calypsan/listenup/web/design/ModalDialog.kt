@@ -16,6 +16,7 @@ import kotlinx.browser.window
 import org.w3c.dom.HTMLDialogElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
+import org.w3c.dom.events.MouseEvent
 
 /**
  * The modal shell every dialog in the app is built on: a real `<dialog>` opened with `showModal()`.
@@ -61,6 +62,8 @@ fun ModalDialog(
     showTitle: Boolean = true,
     extraClass: String? = null,
     headerAction: (@Composable () -> Unit)? = null,
+    /** A panel you visit and leave closes on a press outside it, as its popover does; a question waits for an answer. */
+    dismissOnOutsidePress: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (!open) return
@@ -98,11 +101,17 @@ fun ModalDialog(
             // A close the browser makes without a `cancel` first: the caller has to hear about it
             // or its `open` flag drifts out of step with reality.
             val onClose: (Event) -> Unit = { currentOnDismiss() }
+            // A press on the backdrop lands on the dialog itself, outside its box.
+            val onPress: (Event) -> Unit = { event ->
+                if (event.target == dialog && (event as MouseEvent).isOutside(dialog)) currentOnDismiss()
+            }
             dialog.addEventListener("cancel", onCancel)
             dialog.addEventListener("close", onClose)
+            if (dismissOnOutsidePress) dialog.addEventListener("click", onPress)
             onDispose {
                 dialog.removeEventListener("cancel", onCancel)
                 dialog.removeEventListener("close", onClose)
+                dialog.removeEventListener("click", onPress)
                 if (dialog.open) dialog.close()
                 returnTo.restore()
             }
@@ -242,3 +251,8 @@ fun DialogText(text: String) {
  * inert, so a second dialog cannot be reached to open it.
  */
 internal const val DIALOG_TITLE_ID = "lu-dialog-title"
+
+private fun MouseEvent.isOutside(element: HTMLElement): Boolean {
+    val box = element.getBoundingClientRect()
+    return clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom
+}

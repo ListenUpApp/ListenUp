@@ -376,8 +376,10 @@ private fun SharedHeader(
             } else {
                 // Where the book sits, read before what it is called (board rev 7).
                 SeriesPathLines(ready.seriesPaths, onOpenSeries)
-                BookOrderLines(ready.orderLines, ready.otherOrders, onOpenSeries, onLookAtOrder)
+                val otherOrders = rememberOtherOrdersList(id, ready.otherOrders)
+                BookOrderLines(ready.orderLines, ready.otherOrders, onOpenSeries, otherOrders)
                 PageHeader(title = ready.book.title, display = true)
+                OtherOrdersPanel(ready.otherOrders, otherOrders, onLookAtOrder)
                 ready.subtitle?.takeIf { it.isNotBlank() }?.let { P(attrs = { classes("bd-subtitle") }) { Text(it) } }
                 Byline(ready, onOpenContributor)
                 if (ready.isHeld) HeldPill()

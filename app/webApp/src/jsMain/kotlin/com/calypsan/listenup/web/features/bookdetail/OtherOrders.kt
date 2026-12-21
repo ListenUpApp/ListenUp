@@ -22,24 +22,36 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
 /**
- * "Also in 2 reading orders": opens the list of them, a popover hung from the line, or a bottom sheet on a phone. Each
- * row goes to its order's series page, showing that order without following it. However the list closes, focus comes
- * back here.
+ * Whether the list behind "Also in" is open, and how. The page keeps it, so the list can come after the book's title:
+ * opened as a popover it is not modal, and a screen reader going by headings meets the page's H1 first.
+ */
+internal class OtherOrdersList {
+    var placement by mutableStateOf<PanelPlacement?>(null)
+}
+
+/** The list of [bookId]'s other [orders], closed again whenever they all go: one that comes back does not reopen. */
+@Composable
+internal fun rememberOtherOrdersList(
+    bookId: String,
+    orders: List<BookOrderRow>,
+): OtherOrdersList = remember(bookId, orders.isNotEmpty()) { OtherOrdersList() }
+
+/**
+ * "Also in 2 reading orders": opens [list], a popover hung from the line, or a bottom sheet on a phone. However the list
+ * closes, focus comes back here.
  */
 @Composable
 internal fun OtherOrdersButton(
-    orders: List<BookOrderRow>,
     text: String,
-    onLookAtOrder: (BookOrderRow) -> Unit,
+    list: OtherOrdersList,
 ) {
     val button = remember { NodeHolder() }
-    var list by remember { mutableStateOf<PanelPlacement?>(null) }
     Button(attrs = {
         classes("bd-order-more")
         attr("type", "button")
         attr("aria-haspopup", "dialog")
-        attr("aria-expanded", (list != null).toString())
-        onClick { list = if (list == null) panelPlacementFor(button.element) else null }
+        attr("aria-expanded", (list.placement != null).toString())
+        onClick { list.placement = if (list.placement == null) panelPlacementFor(button.element) else null }
         ref { element ->
             button.element = element
             onDispose { button.element = null }
@@ -49,16 +61,25 @@ internal fun OtherOrdersButton(
         Span { Text(text) }
         Icon(WebIcon.ChevronDown, size = CHEVRON_SIZE)
     }
+}
+
+/** The other [orders] in [list], each row going to its order's series page to show it without following it. */
+@Composable
+internal fun OtherOrdersPanel(
+    orders: List<BookOrderRow>,
+    list: OtherOrdersList,
+    onLookAtOrder: (BookOrderRow) -> Unit,
+) {
     AdaptivePanel(
-        open = list != null,
+        open = list.placement != null && orders.isNotEmpty(),
         // en.json's series.order_sheet_title
         title = "Reading orders",
         panelClass = "bd-ord-panel",
-        placement = list ?: PanelPlacement.Sheet,
-        onDismiss = { list = null },
+        placement = list.placement ?: PanelPlacement.Sheet,
+        onDismiss = { list.placement = null },
     ) {
         OtherOrders(orders) { row ->
-            list = null
+            list.placement = null
             onLookAtOrder(row)
         }
     }
