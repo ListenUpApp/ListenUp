@@ -40,10 +40,13 @@ data class SeriesOrderUi(
  * @property followed the order they do follow here, their own choice or one from a series above. Null when nobody
  *   chose, and the note is just "Just looking."
  * @property followedName its name when someone made it; null for the built-in ones.
+ * @property followedInheritedFrom the series above whose choice [followed] is, as [SeriesOrderUi.inheritedFrom] says it
+ *   for the order showing. Null when the choice is the page's own, or nobody chose.
  */
 data class JustLookingUi(
     val followed: SeriesOrderChoiceUi?,
     val followedName: String?,
+    val followedInheritedFrom: SeriesCrumb? = null,
 )
 
 /** An order the reader can pick on a series page. */

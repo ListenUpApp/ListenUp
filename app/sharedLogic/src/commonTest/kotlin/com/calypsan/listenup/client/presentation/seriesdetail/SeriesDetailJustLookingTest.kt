@@ -53,8 +53,10 @@ class SeriesDetailJustLookingTest :
             }
         }
 
-        test("the note names a built-in order, or an order followed on a series above, or nothing") {
+        test("the note names a built-in order, or one followed on a series above and which series that is, or nothing") {
             runTest {
+                val cosmere = SeriesCrumb("cosmere", "Cosmere")
+
                 fun justLooking(
                     seriesId: String,
                     vararg choices: Pair<String, ReadingOrderChoice>,
@@ -68,7 +70,11 @@ class SeriesDetailJustLookingTest :
                 justLooking("cosmere", "cosmere" to ReadingOrderChoice.PublicationOrder) shouldBe
                     JustLookingUi(SeriesOrderChoiceUi.Publication, followedName = null)
                 justLooking("mistborn", "cosmere" to ultimate.choice) shouldBe
-                    JustLookingUi(followed, "Ultimate Read Order")
+                    JustLookingUi(followed, "Ultimate Read Order", followedInheritedFrom = cosmere)
+                justLooking("mistborn", "cosmere" to ReadingOrderChoice.PublicationOrder) shouldBe
+                    JustLookingUi(SeriesOrderChoiceUi.Publication, followedName = null, followedInheritedFrom = cosmere)
+                justLooking("mistborn", "cosmere" to ReadingOrderChoice.SeriesOrder) shouldBe
+                    JustLookingUi(SeriesOrderChoiceUi.Series, followedName = null, followedInheritedFrom = cosmere)
                 justLooking("cosmere") shouldBe JustLookingUi(followed = null, followedName = null)
             }
         }

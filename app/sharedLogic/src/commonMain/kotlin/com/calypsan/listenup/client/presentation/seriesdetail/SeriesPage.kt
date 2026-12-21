@@ -130,7 +130,7 @@ internal fun seriesPage(
                 inheritedFrom = orders.shown.decidedBy?.let(lineage::crumbAbove),
                 groups = orders.offered.map { it.toUi(seriesWithBooks.series.id, orders) },
                 list = orders.shown.listing(books, places, lineage),
-                justLooking = orders.followed?.toJustLooking(),
+                justLooking = orders.followed?.toJustLooking(lineage),
             ),
         canMakeOrders = orders.access.canMake,
         nudge = newBooksNudge(seriesWithBooks.series, orders, books),
@@ -228,10 +228,11 @@ private fun ShownOrder.listing(
         }
     }
 
-private fun ShownOrder.toJustLooking() =
+private fun ShownOrder.toJustLooking(lineage: SeriesLineage) =
     JustLookingUi(
         followed = decidedBy?.let { asChoice().toUi() },
         followedName = (this as? ShownOrder.UserMade)?.run { order.name },
+        followedInheritedFrom = decidedBy?.let(lineage::crumbAbove),
     )
 
 private fun OfferedOrders.toUi(
