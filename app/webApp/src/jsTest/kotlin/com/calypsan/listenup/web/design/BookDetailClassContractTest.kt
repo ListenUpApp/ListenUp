@@ -43,6 +43,8 @@ import com.calypsan.listenup.web.features.bookdetail.BookFilesPage
 import com.calypsan.listenup.web.features.bookdetail.ChapterMapPage
 import com.calypsan.listenup.web.features.bookdetail.PlacedReaders
 import com.calypsan.listenup.web.features.bookdetail.face
+import com.calypsan.listenup.web.features.bookdetail.orderLine
+import com.calypsan.listenup.web.features.bookdetail.otherOrder
 import com.calypsan.listenup.web.features.bookdetail.readyBook
 import com.calypsan.listenup.web.features.bookdetail.sampleDocuments
 import com.calypsan.listenup.web.features.bookdetail.testBookDetailPage
@@ -128,6 +130,8 @@ private fun bookdetailShapes1(): Map<String, @Composable () -> Unit> =
                         // book with genres alone would leave two thirds of them unseen.
                         tags = [Tag(id = "t1", name = "Grimdark", slug = "grimdark")],
                         moods = [Mood(id = "m1", name = "Cosy", slug = "cosy")],
+                        orderLines = [orderLine()],
+                        otherOrders = [otherOrder("in-world")],
                     ),
             )
         },
