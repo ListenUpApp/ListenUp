@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.api.error.surfacedLogLine
 import io.github.oshai.kotlinlogging.KotlinLogging
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.web.WebAppRoot
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.web.design.LocalToastQueue
 import com.calypsan.listenup.web.design.ToastHost
 import com.calypsan.listenup.web.design.ToastQueue
 import com.calypsan.listenup.web.design.ToastTone
@@ -148,69 +150,72 @@ fun AuthGate(
 
     WebAppSurface {
         notice()
-        when (val state = authState) {
-            AuthState.Initializing,
-            AuthState.CheckingServer,
-            // Unreachable on web — main() seeds the server URL from the page origin before the
-            // composition mounts. Rendered as the boot surface rather than thrown on: an
-            // unreachable state should be inert, not fatal.
-            AuthState.NeedsServerUrl,
-            -> {
-                AuthBoot()
-            }
+        // A modal dialog shows the toasts inside itself: outside it, they would be inert.
+        CompositionLocalProvider(LocalToastQueue provides toasts) {
+            when (val state = authState) {
+                AuthState.Initializing,
+                AuthState.CheckingServer,
+                // Unreachable on web — main() seeds the server URL from the page origin before the
+                // composition mounts. Rendered as the boot surface rather than thrown on: an
+                // unreachable state should be inert, not fatal.
+                AuthState.NeedsServerUrl,
+                -> {
+                    AuthBoot()
+                }
 
-            AuthState.NeedsSetup -> {
-                SetupBranch(authGraph)
-            }
+                AuthState.NeedsSetup -> {
+                    SetupBranch(authGraph)
+                }
 
-            is AuthState.NeedsLogin -> {
-                // One-shot, and held ABOVE the branch so it survives the branch but not its own
-                // use. Read straight from the parameter, a code redeemed minutes ago would
-                // re-open the claim pane every time the reader came back to sign-in — the branch
-                // remembers its pane, but it re-derives the opening one each time it remounts.
-                LoginBranch(
-                    authGraph = authGraph,
-                    openRegistration = state.openRegistration,
-                    initialInviteCode = pendingInviteCode,
-                    onInviteConsumed = { pendingInviteCode = null },
-                )
-            }
-
-            is AuthState.PendingApproval -> {
-                PendingApprovalBranch(authGraph, state.userId.value, state.email)
-            }
-
-            // ⛔ SessionLapsed rides with Authenticated because the shell still works — the library
-            // is in OPFS and reads, and an already-loaded book keeps playing. What it does NOT get
-            // to do is stay silent: this branch used to render the ordinary signed-in shell with no
-            // banner and no way back, so a reader whose refresh token died just watched requests
-            // fail. (The comment that stood here claimed the affordance was "deferred on every
-            // platform". It was not: Android ships a non-dismissible ConnectionHealthBanner and iOS
-            // a SessionLapsedBanner with a re-auth sheet. Web was alone in having nothing.)
-            is AuthState.Authenticated,
-            is AuthState.SessionLapsed,
-            -> {
-                // ⛔ The projection decides, not `state`. `ConnectionHealthStore` derives its
-                // SessionExpired from this very flow, so reading both would show two banners for
-                // one expired session — and the projection additionally carries the version-
-                // mismatch hint, which nothing on web could surface before.
-                val health = rememberSession { openConnectionHealth() }
-                ConnectionHealthBanner(
-                    state = health.state.collectAsState().value,
-                    authGraph = authGraph,
-                    onDismissOutdated = health.onDismiss,
-                )
-                LibraryReadinessGate(openLibraryReadiness, openLibrarySetup) {
-                    WebAppRoot(
-                        router = router,
-                        graph = graph,
-                        // A confirmed bulk action is exactly the kind of thing a toast is for:
-                        // the change is real, it happened off-screen, and the number is the
-                        // part the reader cannot check for themselves.
-                        onToast = { message -> toasts.show(message, ToastTone.Notice) },
-                        onActionToast = toasts::showAction,
-                        onSignOut = { scope.launch { authGraph.signOut() } },
+                is AuthState.NeedsLogin -> {
+                    // One-shot, and held ABOVE the branch so it survives the branch but not its own
+                    // use. Read straight from the parameter, a code redeemed minutes ago would
+                    // re-open the claim pane every time the reader came back to sign-in — the branch
+                    // remembers its pane, but it re-derives the opening one each time it remounts.
+                    LoginBranch(
+                        authGraph = authGraph,
+                        openRegistration = state.openRegistration,
+                        initialInviteCode = pendingInviteCode,
+                        onInviteConsumed = { pendingInviteCode = null },
                     )
+                }
+
+                is AuthState.PendingApproval -> {
+                    PendingApprovalBranch(authGraph, state.userId.value, state.email)
+                }
+
+                // ⛔ SessionLapsed rides with Authenticated because the shell still works — the library
+                // is in OPFS and reads, and an already-loaded book keeps playing. What it does NOT get
+                // to do is stay silent: this branch used to render the ordinary signed-in shell with no
+                // banner and no way back, so a reader whose refresh token died just watched requests
+                // fail. (The comment that stood here claimed the affordance was "deferred on every
+                // platform". It was not: Android ships a non-dismissible ConnectionHealthBanner and iOS
+                // a SessionLapsedBanner with a re-auth sheet. Web was alone in having nothing.)
+                is AuthState.Authenticated,
+                is AuthState.SessionLapsed,
+                -> {
+                    // ⛔ The projection decides, not `state`. `ConnectionHealthStore` derives its
+                    // SessionExpired from this very flow, so reading both would show two banners for
+                    // one expired session — and the projection additionally carries the version-
+                    // mismatch hint, which nothing on web could surface before.
+                    val health = rememberSession { openConnectionHealth() }
+                    ConnectionHealthBanner(
+                        state = health.state.collectAsState().value,
+                        authGraph = authGraph,
+                        onDismissOutdated = health.onDismiss,
+                    )
+                    LibraryReadinessGate(openLibraryReadiness, openLibrarySetup) {
+                        WebAppRoot(
+                            router = router,
+                            graph = graph,
+                            // A confirmed bulk action is exactly the kind of thing a toast is for:
+                            // the change is real, it happened off-screen, and the number is the
+                            // part the reader cannot check for themselves.
+                            onToast = { message -> toasts.show(message, ToastTone.Notice) },
+                            onActionToast = toasts::showAction,
+                            onSignOut = { scope.launch { authGraph.signOut() } },
+                        )
+                    }
                 }
             }
         }

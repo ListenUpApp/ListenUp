@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.design
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -112,11 +113,30 @@ class ToastQueue {
         return { dismiss(id) }
     }
 
+    /**
+     * The modal dialogs open now, innermost last. `showModal()` makes everything outside the innermost one inert, the
+     * page's toasts included: nobody would hear a toast there or reach its button. So that dialog shows them instead.
+     */
+    internal var dialogs: List<Any> by mutableStateOf([])
+        private set
+
+    /** A modal dialog has opened: the toasts show inside it, as [holder], until it [leaves][leave]. */
+    internal fun enter(holder: Any) {
+        dialogs = dialogs + holder
+    }
+
+    internal fun leave(holder: Any) {
+        dialogs = dialogs - holder
+    }
+
     /** Removes the toast with [id]. A no-op if it has already gone — expiry and a click can race. */
     fun dismiss(id: Long) {
         messages = messages.filterNot { it.id == id }
     }
 }
+
+/** The app's toasts, for a modal dialog to show inside itself. Null where there is no app around the dialog. */
+val LocalToastQueue = compositionLocalOf<ToastQueue?> { null }
 
 /**
  * Renders [queue] over the page, and retires each notice on a timer.
@@ -141,6 +161,8 @@ class ToastQueue {
 fun ToastHost(
     queue: ToastQueue,
     noticeLifetimeMs: Long = TOAST_LIFETIME_MS,
+    /** The modal dialog this host is inside, or null for the page's own. Only the innermost open one shows toasts. */
+    holder: Any? = null,
 ) {
     var held by remember { mutableStateOf(emptySet<Long>()) }
 
@@ -148,53 +170,72 @@ fun ToastHost(
         classes("toastwrap")
         attr("aria-live", "polite")
     }) {
-        queue.messages.forEach { message ->
+        val shown = if (queue.dialogs.lastOrNull() === holder) queue.messages else []
+        shown.forEach { message ->
             key(message.id) {
-                if (message.tone == ToastTone.Notice && message.action == null) {
-                    LaunchedEffect(message.id, message.id in held) {
-                        if (message.id in held) return@LaunchedEffect
-                        delay(noticeLifetimeMs)
-                        queue.dismiss(message.id)
-                    }
-                }
-
-                Div(attrs = {
-                    classes("toast")
-                    onMouseEnter { held = held + message.id }
-                    onMouseLeave { held = held - message.id }
-                    onFocusIn { held = held + message.id }
-                    onFocusOut { held = held - message.id }
-                    // A failure is the only report the reader gets, so it interrupts; a notice waits
-                    // for a pause, said by the polite region it is added to.
-                    if (message.tone == ToastTone.Failure) attr("role", "alert")
-                }) {
-                    Div(attrs = {
-                        classes("t-dot")
-                        if (message.tone == ToastTone.Failure) classes("t-bad")
-                    }) {}
-                    Span { Text(message.text) }
-                    message.action?.let { action ->
-                        Button(attrs = {
-                            classes("t-act")
-                            attr("type", "button")
-                            onClick {
-                                queue.dismiss(message.id)
-                                action.onAction()
-                            }
-                        }) { Text(action.label) }
-                    }
-                    // A real button: this was a `<span role="button">` — announced as a button and then
-                    // impossible to press from the keyboard, with no tab stop and no key handler.
-                    Button(attrs = {
-                        classes("t-x")
-                        attr("type", "button")
-                        attr("aria-label", "Dismiss notification")
-                        onClick { queue.dismiss(message.id) }
-                    }) {
-                        Icon(WebIcon.X, size = DISMISS_ICON_SIZE)
-                    }
-                }
+                ToastItem(
+                    message = message,
+                    queue = queue,
+                    noticeLifetimeMs = noticeLifetimeMs,
+                    isHeld = message.id in held,
+                    onHold = { isHeld -> held = if (isHeld) held + message.id else held - message.id },
+                )
             }
+        }
+    }
+}
+
+/** One toast: its words, its action, its dismiss button, and the timer that retires a notice nobody is holding. */
+@Composable
+private fun ToastItem(
+    message: ToastMessage,
+    queue: ToastQueue,
+    noticeLifetimeMs: Long,
+    isHeld: Boolean,
+    onHold: (Boolean) -> Unit,
+) {
+    if (message.tone == ToastTone.Notice && message.action == null) {
+        LaunchedEffect(message.id, isHeld) {
+            if (isHeld) return@LaunchedEffect
+            delay(noticeLifetimeMs)
+            queue.dismiss(message.id)
+        }
+    }
+
+    Div(attrs = {
+        classes("toast")
+        onMouseEnter { onHold(true) }
+        onMouseLeave { onHold(false) }
+        onFocusIn { onHold(true) }
+        onFocusOut { onHold(false) }
+        // A failure is the only report the reader gets, so it interrupts; a notice waits
+        // for a pause, said by the polite region it is added to.
+        if (message.tone == ToastTone.Failure) attr("role", "alert")
+    }) {
+        Div(attrs = {
+            classes("t-dot")
+            if (message.tone == ToastTone.Failure) classes("t-bad")
+        }) {}
+        Span { Text(message.text) }
+        message.action?.let { action ->
+            Button(attrs = {
+                classes("t-act")
+                attr("type", "button")
+                onClick {
+                    queue.dismiss(message.id)
+                    action.onAction()
+                }
+            }) { Text(action.label) }
+        }
+        // A real button: this was a `<span role="button">` — announced as a button and then
+        // impossible to press from the keyboard, with no tab stop and no key handler.
+        Button(attrs = {
+            classes("t-x")
+            attr("type", "button")
+            attr("aria-label", "Dismiss notification")
+            onClick { queue.dismiss(message.id) }
+        }) {
+            Icon(WebIcon.X, size = DISMISS_ICON_SIZE)
         }
     }
 }

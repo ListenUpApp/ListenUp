@@ -1,6 +1,8 @@
 package com.calypsan.listenup.web.design
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import org.jetbrains.compose.web.dom.Button
@@ -68,6 +70,14 @@ fun ModalDialog(
     // composition's `onDismiss` for the dialog's whole life — a rule like "ask before discarding
     // a changed draft" would be judged against the draft as it opened.
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    // Everything outside a modal dialog is inert, the page's toasts too, so an error or a confirmation that arrives
+    // while this is open shows inside it.
+    val toasts = LocalToastQueue.current
+    val toastHolder = remember { Any() }
+    DisposableEffect(toasts) {
+        toasts?.enter(toastHolder)
+        onDispose { toasts?.leave(toastHolder) }
+    }
 
     Dialog(attrs = {
         classes("dlg")
@@ -123,6 +133,7 @@ fun ModalDialog(
             }
             content()
         }
+        toasts?.let { ToastHost(it, holder = toastHolder) }
     }
 }
 
