@@ -41,6 +41,7 @@ import com.calypsan.listenup.web.features.home.homeActions
 import com.calypsan.listenup.web.features.home.readyHome
 import com.calypsan.listenup.web.features.home.scanning
 import com.calypsan.listenup.web.features.home.shelf
+import com.calypsan.listenup.web.features.home.upNextCard
 import com.calypsan.listenup.web.features.home.weekStats
 import com.calypsan.listenup.web.features.home.welcomeSlot
 import com.calypsan.listenup.web.features.match.failed
@@ -183,6 +184,17 @@ private fun homeShapes2(): Map<String, @Composable () -> Unit> =
                 weekStats(currentStreakDays = 3, longestStreakDays = 9),
                 homeActions(),
                 isWide = true,
+            )
+        },
+        shape("#20: HomePage( readyHome(upNext = [upNextCard()], offline") {
+            HomePage(
+                readyHome(
+                    upNext = [upNextCard()],
+                    continueListening = [continuing("b1", "The Institute")],
+                    connectivity = HomeConnectivity.ServerUnreachable,
+                ),
+                weekStats(),
+                homeActions(),
             )
         },
     )

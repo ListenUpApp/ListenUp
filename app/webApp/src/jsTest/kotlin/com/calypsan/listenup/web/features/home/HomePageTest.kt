@@ -181,6 +181,83 @@ class HomePageTest :
             homePage(readyHome(continueListening = (1..9).map { continuing("b$it", "Book $it") })).count(".home-card") shouldBe 6
         }
 
+        // ── up next ─────────────────────────────────────────────────────────────
+
+        test("Up next comes first in the row, and says its place, its title and the order") {
+            val host = homePage(readyHome(upNext = [upNextCard()], continueListening = [continuing("b1", "Babel")]))
+            val [next, babel] = host.querySelectorAll(".home-card").asList().map { it as HTMLElement }
+
+            next.getAttribute("aria-label") shouldBe
+                "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12"
+            next.querySelector(".home-up-next")?.textContent shouldBe "Up next · 8 of 12"
+            next.querySelector(".home-card-t")?.textContent shouldBe "The Alloy of Law"
+            next.querySelector(".home-card-a")?.textContent shouldBe "Ultimate Read Order"
+            next.querySelector(".progress") shouldBe null
+            babel.getAttribute("aria-label").orEmpty() shouldStartWith "Babel"
+        }
+
+        test("Up next alone still draws Continue listening") {
+            val host = homePage(readyHome(upNext = [upNextCard()]))
+
+            host.textOf(".home-listening-h") shouldBe "Continue listening"
+            host.count(".home-card") shouldBe 1
+        }
+
+        test("an Up next card opens its book, by mouse and by keyboard") {
+            val opened = mutableListOf<String>()
+            val host = homePage(readyHome(upNext = [upNextCard()]), actions = homeActions(onOpenBook = { opened += it }))
+            val card = host.querySelector(".home-card") as HTMLElement
+
+            card.click()
+            card.press("Enter")
+
+            opened shouldBe ["alloy", "alloy"]
+        }
+
+        test("Up next counts towards the six cards") {
+            val host =
+                homePage(
+                    readyHome(
+                        upNext = [upNextCard("a"), upNextCard("b"), upNextCard("c")],
+                        continueListening = (1..9).map { continuing("b$it", "Book $it") },
+                    ),
+                )
+
+            host.count(".home-card") shouldBe 6
+            host.count(".home-up-next") shouldBe 3
+        }
+
+        test("while selecting, an Up next card is picked like any other") {
+            val host =
+                homePage(
+                    readyHome(upNext = [upNextCard()], continueListening = [continuing("dcc", "DCC")]),
+                    selection = selecting(selected = setOf("alloy")),
+                )
+
+            host.querySelectorAll("[role=checkbox]").asList().map { (it as HTMLElement).getAttribute("aria-checked") } shouldBe
+                ["true", "false"]
+        }
+
+        test("with the server out of reach, every card dims and says it needs a connection") {
+            val host =
+                homePage(
+                    readyHome(
+                        upNext = [upNextCard()],
+                        continueListening = [continuing("b1", "Babel", progress = 0.11f)],
+                        connectivity = HomeConnectivity.ServerUnreachable,
+                    ),
+                )
+            val [next, babel] = host.querySelectorAll(".home-card.is-dim").asList().map { it as HTMLElement }
+
+            next.getAttribute("aria-label") shouldBe
+                "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12, not downloaded, needs a connection"
+            next.textContent.orEmpty() shouldEndWith "Needs a connection"
+            babel.getAttribute("aria-label") shouldBe
+                "Babel, by A. Writer, 11% listened, not downloaded, needs a connection"
+            babel.textContent.orEmpty() shouldEndWith "Needs a connection"
+            homePage(readyHome(upNext = [upNextCard()])).count(".is-dim") shouldBe 0
+        }
+
         // ── the blocks (§2.1, §3.4) ─────────────────────────────────────────────
 
         test("a slot on a wide page sits beside the stats, before Continue listening (§3.4)") {

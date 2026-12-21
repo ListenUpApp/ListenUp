@@ -550,6 +550,15 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
   font-size: var(--fs-small); color: var(--ink-2); font-weight: 500;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* "Up next · 8 of 12", between the art and the title. It wraps at large text, so its corners are fixed. */
+.luw .home-up-next {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: var(--sp-4); max-width: 100%;
+  padding: var(--sp-4) var(--sp-8); border-radius: var(--r-md); background: var(--coral-soft);
+  font-size: 0.75rem; font-weight: 700; line-height: 1.3; color: var(--coral-text);
+}
+.luw .home-up-next svg { flex: none; }
+/* Out of reach: the art steps back; the words keep their contrast, since they say why. */
+.luw .home-card.is-dim .cover { opacity: 0.5; }
 /* Time left in the action colour (spec §2.5); --coral-text clears 4.5:1 on paper. */
 .luw .home-card-sub { font-size: var(--fs-small); font-weight: 700; color: var(--coral-text); }
 @media (max-width: 759px) {

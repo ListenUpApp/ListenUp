@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.ShelfCover
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.presentation.home.AlsoFinished
 import com.calypsan.listenup.client.presentation.home.FinishedBook
 import com.calypsan.listenup.client.presentation.home.FinishedCard
@@ -60,6 +61,7 @@ internal fun readyHome(
     timeOfDay: TimeOfDay = TimeOfDay.Afternoon,
     firstName: String? = "Simon",
     continueListening: List<ContinueListeningItem> = [],
+    upNext: List<UpNextCard> = [],
 ): HomeUiState.Ready =
     HomeUiState.Ready(
         myShelves = myShelves,
@@ -71,9 +73,32 @@ internal fun readyHome(
         firstName = firstName,
         slot = slot,
         continueListening = continueListening,
-        upNext = [],
+        upNext = upNext,
         connectivity = connectivity,
         continueListeningError = continueListeningError,
+    )
+
+/** The next book in a reading order: "The Alloy of Law", 8 of 12 in Ultimate Read Order. */
+internal fun upNextCard(
+    bookId: String = "alloy",
+    title: String = "The Alloy of Law",
+    orderName: String = "Ultimate Read Order",
+    number: Int = 8,
+    total: Int = 12,
+): UpNextCard =
+    UpNextCard(
+        orderId = "order-$bookId",
+        orderName = orderName,
+        number = number,
+        total = total,
+        seriesId = "cosmere",
+        bookId = bookId,
+        title = title,
+        authorNames = "Brandon Sanderson",
+        narratorNames = "Michael Kramer",
+        coverPath = null,
+        coverHash = null,
+        isDownloaded = false,
     )
 
 /** A shelf with enough shape for Home to render a card for it. */
