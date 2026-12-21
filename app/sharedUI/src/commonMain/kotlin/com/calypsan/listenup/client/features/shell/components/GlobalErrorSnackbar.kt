@@ -59,16 +59,16 @@ fun GlobalErrorSnackbar(
 ) {
     val pending = viewModel { PendingErrors() }
     val isRotating = rememberIsChangingConfigurations()
+    val overlays = LocalOpenOverlays.current
     DisposableEffect(pending, errorBus) {
         pending.listenTo(errorBus)
         onDispose { if (!isRotating()) pending.stopListening() }
     }
-    val overlays = LocalOpenOverlays.current
     val currentOnRetry by rememberUpdatedState(onRetry)
     val currentCanRetry by rememberUpdatedState(canRetry)
     LaunchedEffect(pending) {
         while (true) {
-            val error = pending.awaitNext()
+            val [error, message] = pending.awaitNext()
             // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
             snapshotFlow { overlays.isAnyOpen }.first { !it }
 
@@ -76,7 +76,7 @@ fun GlobalErrorSnackbar(
             val result =
                 snackbarHostState.showSnackbar(
                     ErrorSnackbarVisuals(
-                        message = error.snackbarMessage(),
+                        message = message,
                         actionLabel = retry?.let { getString(Res.string.common_retry) },
                         duration = if (retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
                     ),
@@ -88,12 +88,21 @@ fun GlobalErrorSnackbar(
     }
 }
 
+/** An error to show, and the words the reader will see. */
+private data class PendingError(
+    val error: AppError,
+    val message: String,
+)
+
+/** Past this many the oldest still waiting goes, since the newest is about what the reader just did. */
+private const val MAX_PENDING = 4
+
 /**
  * The errors the reader has yet to see, oldest first. It outlives the activity, as turning the device recreates it: an
  * error waiting for a sheet to close, on screen at the time, or reported in between is still shown afterwards.
  */
 private class PendingErrors : ViewModel() {
-    private val waiting = MutableStateFlow<List<AppError>>([])
+    private val waiting = MutableStateFlow<List<PendingError>>([])
     private var listening: Job? = null
 
     fun listenTo(errorBus: ErrorBus) {
@@ -104,10 +113,21 @@ private class PendingErrors : ViewModel() {
                     // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
                     // per-instance detail is the only part of the line that says why.
                     logger.warn { error.surfacedLogLine() }
-                    if (!error.isShownByItsScreen) waiting.update { it + error }
+                    if (error.isShownByItsScreen) return@collect
+                    add(PendingError(error, error.snackbarMessage()))
                 }
             }
     }
+
+    /** The first in line may be on screen, and [shown] takes it off, so it is never the one to go. */
+    private fun add(next: PendingError) =
+        waiting.update { pending ->
+            when {
+                pending.any { it.message == next.message } -> pending
+                pending.size < MAX_PENDING -> pending + next
+                else -> pending.take(1) + pending.drop(2) + next
+            }
+        }
 
     /** The app's messages are gone for good, as signing out takes them: nothing left over greets the next reader. */
     fun stopListening() {
@@ -117,7 +137,7 @@ private class PendingErrors : ViewModel() {
     }
 
     /** The oldest error waiting. It stays first in line until [shown]. */
-    suspend fun awaitNext(): AppError = waiting.first { it.isNotEmpty() }.first()
+    suspend fun awaitNext(): PendingError = waiting.first { it.isNotEmpty() }.first()
 
     fun shown() = waiting.update { it.drop(1) }
 }
