@@ -3,8 +3,10 @@ package com.calypsan.listenup.client.playback
 import android.service.media.MediaBrowserService
 import com.calypsan.listenup.client.automotive.CarSignIn
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
@@ -61,6 +63,7 @@ class PlaybackService :
     private var chapterWindowPlayer: ChapterWindowPlayer? = null
     private var notificationProvider: AudiobookNotificationProvider? = null
     private var castSessionController: CastSessionController? = null
+    private var volumeReceiver: BroadcastReceiver? = null
 
     /**
      * The transport state behind "was that play refused, or merely interrupted?".
@@ -263,7 +266,14 @@ class PlaybackService :
                 tokenProvider = tokenProvider,
                 gainProcessor = gainProcessor,
                 listener = listener,
-            )
+            ).also(::pauseAtZeroVolume)
+    }
+
+    private fun pauseAtZeroVolume(local: ExoPlayer) {
+        val audioManager = getSystemService(AudioManager::class.java)
+        val zeroVolumePause = ZeroVolumePause(local, isSilent = audioManager::isMediaSilent, scope = serviceScope)
+        local.addListener(zeroVolumePause)
+        volumeReceiver = registerVolumeReceiver(zeroVolumePause::onVolumeChanged)
     }
 
     private fun initializeMediaSession() {
@@ -562,6 +572,8 @@ class PlaybackService :
         chapterWindowPlayer = null
         castSessionController?.release()
         castSessionController = null
+        volumeReceiver?.let(::unregisterReceiver)
+        volumeReceiver = null
         player?.release()
         player = null
         notificationProvider = null
