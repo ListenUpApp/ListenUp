@@ -6,8 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
-import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.web.design.AdaptivePanel
 import com.calypsan.listenup.web.design.Button
@@ -30,12 +30,24 @@ import org.jetbrains.compose.web.dom.Text
 @Composable
 internal fun SeriesOrderButton(
     state: SeriesDetailUiState.Ready,
-    onChoose: (SeriesOrderChoiceUi) -> Unit,
+    actions: SeriesPageActions,
     focusRequest: Int,
 ) {
     val button = remember { NodeHolder() }
     var picker by remember { mutableStateOf<PanelPlacement?>(null) }
     LaunchedEffect(focusRequest) { if (focusRequest > 0) button.element?.focus() }
+    val isMakingOrder = state.newOrder != null
+    var wasMakingOrder by remember { mutableStateOf(false) }
+    LaunchedEffect(isMakingOrder) {
+        if (wasMakingOrder && !isMakingOrder) {
+            // The dialog was opened from a picker that is gone, so it may have nowhere to give focus back to.
+            withFrameNanos { }
+            val element = button.element
+            val document = element?.ownerDocument
+            if (document != null && document.activeElement == document.body) element.focus()
+        }
+        wasMakingOrder = isMakingOrder
+    }
 
     Button(
         kind = ButtonKind.Secondary,
@@ -71,7 +83,15 @@ internal fun SeriesOrderButton(
             state = state,
             onPick = { choice ->
                 picker = null
-                onChoose(choice)
+                actions.onChooseOrder(choice)
+            },
+            onNew = {
+                picker = null
+                actions.onOpenNewOrder()
+            },
+            onEdit = { orderId, seriesId ->
+                picker = null
+                actions.onEditOrder(orderId, seriesId)
             },
         )
     }

@@ -33,6 +33,8 @@ import org.w3c.dom.HTMLElement
 internal fun SeriesOrderPicker(
     state: SeriesDetailUiState.Ready,
     onPick: (SeriesOrderChoiceUi) -> Unit,
+    onNew: () -> Unit,
+    onEdit: (orderId: String, seriesId: String) -> Unit,
 ) {
     val groups = orderGroups(state)
     var query by remember { mutableStateOf("") }
@@ -87,6 +89,7 @@ internal fun SeriesOrderPicker(
             Text("Choosing an order here changes ${state.seriesName}, not the series above it.")
         }
     }
+    OrderMakingRows(state, matches.flatMap { it.rows }.map { it.choice }.toSet(), onNew, onEdit)
 }
 
 /** Filters the orders by name. ArrowDown steps from the field into the list. */

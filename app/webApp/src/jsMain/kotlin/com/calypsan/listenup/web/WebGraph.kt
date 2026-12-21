@@ -85,6 +85,8 @@ import com.calypsan.listenup.web.features.search.graphSearch
 import com.calypsan.listenup.web.features.search.graphSeeAll
 import com.calypsan.listenup.web.features.seriesdetail.OpenSeriesDetail
 import com.calypsan.listenup.web.features.seriesdetail.graphSeriesDetail
+import com.calypsan.listenup.web.features.readingorder.OpenReadingOrderEditor
+import com.calypsan.listenup.web.features.readingorder.graphReadingOrderEditor
 import com.calypsan.listenup.web.features.seriesedit.OpenSeriesEdit
 import com.calypsan.listenup.web.features.seriesedit.graphSeriesEdit
 import com.calypsan.listenup.web.features.settings.OpenSettings
@@ -127,6 +129,7 @@ class WebGraph(
     val openContributorEdit: OpenContributorEdit,
     val openSeriesDetail: OpenSeriesDetail,
     val openSeriesEdit: OpenSeriesEdit,
+    val openReadingOrderEditor: OpenReadingOrderEditor,
     val openNotifications: OpenNotifications,
     val openNotificationPrefs: OpenNotificationPrefs,
     val openLicences: OpenLicences,
@@ -189,6 +192,7 @@ fun graphWeb(koin: Koin): WebGraph =
         openContributorEdit = graphContributorEdit(koin),
         openSeriesDetail = graphSeriesDetail(koin),
         openSeriesEdit = graphSeriesEdit(koin),
+        openReadingOrderEditor = graphReadingOrderEditor(koin),
         openNotifications = graphNotifications(koin),
         openNotificationPrefs = graphNotificationPrefs(koin),
         openProfile = graphProfile(koin),

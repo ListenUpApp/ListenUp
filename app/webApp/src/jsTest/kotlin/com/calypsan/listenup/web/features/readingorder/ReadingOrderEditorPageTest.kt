@@ -1,0 +1,351 @@
+package com.calypsan.listenup.web.features.readingorder
+
+import com.calypsan.listenup.api.error.ReadingOrderError
+import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
+import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
+import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.web.ViewportFrames
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.events.Event
+
+/** The reading order's editor: what it says, its name, each row's controls, and deleting. Every change saves as made. */
+class ReadingOrderEditorPageTest :
+    FunSpec({
+        val frames = ViewportFrames()
+        afterTest { frames.disposeAll() }
+
+        // --- what it says ---
+
+        test("it has a title and a path back, and no Save or Cancel") {
+            frames.onEditor {
+                find(".shell-main h1").textContent shouldBe "Edit reading order"
+                find(".ro nav.crumb").textContent shouldBe "LibraryCosmereEdit reading order"
+                findAll(".ro button").map { it.textContent?.trim() }.let {
+                    it shouldNotContain "Save"
+                    it shouldNotContain "Cancel"
+                }
+            }
+        }
+
+        test("the series in the path opens the series the order was made for") {
+            frames.onEditor {
+                click(findAll(".ro nav.crumb a")[1])
+                router.current.toUrl() shouldBe "/series/cosmere"
+            }
+        }
+
+        test("the path names only what it knows while the order is read") {
+            frames.onEditor(FakeOrderEditor(ReadingOrderEditorUiState.Loading)) {
+                find(".shell-main h1").textContent shouldBe "Edit reading order"
+                findAll(".ro [role=status]").size shouldBe 1
+                findAll(".ro-row").shouldBeEmpty()
+            }
+        }
+
+        test("each row says its place, its title and where the book sits") {
+            frames.onEditor {
+                findAll(".ro-row .ro-num").map { it.textContent } shouldContainExactly ["1", "2", "3", "4", "5"]
+                rowTitles() shouldContainExactly
+                    ["Elantris", "The Final Empire", "The Well of Ascension", "The Hero of Ages", "Warbreaker"]
+                findAll(".ro-row .ro-s").map { it.textContent } shouldContainExactly
+                    [
+                        "Elantris",
+                        "Mistborn Era 1 · Book 1",
+                        "Mistborn Era 1 · Book 2",
+                        "Mistborn Era 1 · Book 3",
+                        "Also in Cosmere",
+                    ]
+                find(".ro-books-h").textContent shouldContain "Books · 5"
+                find(".ro-books-h").textContent shouldContain
+                    "drag a handle, or focus it and use Space and the arrow keys"
+                find(".ro-series").textContent shouldBe "SeriesCosmere"
+            }
+        }
+
+        test("a numbered book says its series and number, even when that series is the order's own") {
+            val numbered = ultimateRows().take(1).map { it.copy(place = BookPlaceUi("Cosmere", true, "3")) }
+            frames.onEditor(FakeOrderEditor(ultimateEditor(rows = numbered))) {
+                find(".ro-row .ro-s").textContent shouldBe "Cosmere · Book 3"
+            }
+        }
+
+        test("an order with no books says so") {
+            frames.onEditor(FakeOrderEditor(ultimateEditor(rows = []))) {
+                findAll(".ro-row").shouldBeEmpty()
+                find(".ro").textContent shouldContain "No books in this order yet"
+            }
+        }
+
+        test("offline it says where the changes are, and everything still works") {
+            frames.onEditor(FakeOrderEditor(ultimateEditor(isOnline = false))) {
+                find(".ro-offline").textContent shouldBe
+                    "You're offlineThis order is saved in this browser. Others see it once you're back online."
+                click(named("Remove Elantris"))
+                editor.calls shouldContainExactly ["remove:e-el"]
+            }
+        }
+
+        test("online there is no offline note") {
+            frames.onEditor { findAll(".ro-offline").shouldBeEmpty() }
+        }
+
+        // --- the name ---
+
+        test("typing a name saves nothing, and takes its error away") {
+            frames.onEditor {
+                editor.update { copy(nameError = ReadingOrderError.InvalidName()) }
+                settle()
+                find(".ro-name .f-err").textContent shouldBe "Reading order names need 1 to 80 characters."
+
+                type("Cosmere, slowly")
+
+                editor.calls shouldContainExactly ["clearNameError"]
+                findAll(".ro-name .f-err").shouldBeEmpty()
+            }
+        }
+
+        test("Enter saves the name once, however the field is then left") {
+            frames.onEditor {
+                type("Cosmere, slowly")
+                press("Enter")
+                nameField().blur()
+                settle()
+
+                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+            }
+        }
+
+        test("leaving the field saves the name") {
+            frames.onEditor {
+                type("Cosmere, slowly")
+                nameField().blur()
+                settle()
+
+                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+            }
+        }
+
+        test("a name nobody changed is not saved again") {
+            frames.onEditor {
+                nameField().focus()
+                press("Enter")
+                nameField().blur()
+                settle()
+
+                editor.calls.shouldBeEmpty()
+            }
+        }
+
+        test("leaving the page saves the name being typed, while the session is still open") {
+            val editor = FakeOrderEditor()
+            frames.onEditor(editor) {
+                type("Cosmere, slowly")
+                editor.closed shouldBe 0
+                router.navigate(com.calypsan.listenup.web.nav.Routes.library)
+                settle()
+
+                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+                editor.closed shouldBe 1
+            }
+        }
+
+        test("closing the tab saves the name being typed") {
+            frames.onEditor {
+                type("Cosmere, slowly")
+                val _ = kotlinx.browser.window.dispatchEvent(Event("pagehide"))
+
+                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+            }
+        }
+
+        test("a name changed elsewhere replaces the text, but one's own save never eats newer typing") {
+            frames.onEditor {
+                editor.update { copy(name = "Renamed on the phone") }
+                settle()
+                nameField().value shouldBe "Renamed on the phone"
+
+                type("Mine")
+                press("Enter")
+                type("Mine, and more")
+                editor.update { copy(name = "Mine") }
+                settle()
+                nameField().value shouldBe "Mine, and more"
+            }
+        }
+
+        // --- each row's controls ---
+
+        test("the buttons on a row move it and take it out, by name") {
+            frames.onEditor {
+                click(named("Move Elantris down"))
+                click(named("Move Warbreaker up"))
+                rowTitles() shouldContainExactly
+                    ["The Final Empire", "Elantris", "The Well of Ascension", "Warbreaker", "The Hero of Ages"]
+                click(named("Remove Elantris"))
+                editor.titles() shouldNotContain "Elantris"
+            }
+        }
+
+        test("the first row cannot go up, nor the last down") {
+            frames.onEditor {
+                (named("Move Elantris up") as HTMLButtonElement).disabled shouldBe true
+                (named("Move Warbreaker down") as HTMLButtonElement).disabled shouldBe true
+                (named("Move Elantris down") as HTMLButtonElement).disabled shouldBe false
+            }
+        }
+
+        test("each row's menu offers every move, and Remove") {
+            frames.onEditor {
+                val chosen = ["Move up", "Move down", "Move to top", "Move to bottom", "Remove from order"]
+                val sent = ["up:e-wa", "down:e-wa", "top:e-wa", "bottom:e-wa", "remove:e-wa"]
+                chosen.zip(sent).forEach { [item, call] ->
+                    click(named("Options for The Well of Ascension"))
+                    findAll("[role=menuitem]").map { it.textContent?.trim() } shouldContainExactly chosen
+                    click(findAll("[role=menuitem]").first { it.textContent?.trim() == item })
+                    withClue(item) { editor.calls.last() shouldBe call }
+                }
+            }
+        }
+
+        test("a menu move that would change nothing is off") {
+            frames.onEditor {
+                click(named("Options for Elantris"))
+                findAll("[role=menuitem]").map { it.hasAttribute("disabled") } shouldContainExactly
+                    [true, false, true, false, false]
+            }
+        }
+
+        test("a move is said aloud, with where the book landed") {
+            frames.onEditor {
+                click(named("Move Elantris down"))
+                said() shouldBe "Elantris, position 2 of 5"
+            }
+        }
+
+        test("removing a book brings an Undo that puts it back") {
+            frames.onEditor {
+                click(named("Remove The Final Empire"))
+                toasts.messages.map { it.text } shouldContainExactly ["Removed The Final Empire"]
+
+                toasts.messages
+                    .single()
+                    .action!!
+                    .onAction()
+                settle()
+                editor.calls shouldContainExactly ["remove:e-fe", "undo:e-fe"]
+            }
+        }
+
+        test("the Undo goes when the editor does") {
+            frames.onEditor {
+                click(named("Remove The Final Empire"))
+                router.navigate(
+                    com.calypsan.listenup.web.nav.Routes
+                        .series("cosmere"),
+                )
+                settle()
+                toasts.messages.shouldBeEmpty()
+            }
+        }
+
+        // --- deleting ---
+
+        test("Delete… asks first, and Cancel leaves the order alone") {
+            frames.onEditor {
+                click(button("Delete…"))
+                find("dialog .dlg-t").textContent shouldBe "Delete Ultimate Read Order?"
+                click(button("Cancel"))
+
+                editor.calls shouldContainExactly ["openDelete", "dismissDelete"]
+                findAll("dialog").shouldBeEmpty()
+                awaitFocus { button("Delete…") }
+            }
+        }
+
+        test("the dialog says who follows the order, in one sentence each") {
+            val rest = "Their books and listening progress stay as they are."
+            val sentences =
+                [
+                    OrderFollowersUi.Unknown to "Anyone who follows it will go back to Series order for Cosmere. $rest",
+                    OrderFollowersUi.Nobody to "No one follows it. Books and listening progress stay as they are.",
+                    OrderFollowersUi.OnlyYou to
+                        "Only you follow it. You'll go back to Series order for Cosmere. " +
+                        "Your books and listening progress stay as they are.",
+                    OrderFollowersUi.OnePerson to
+                        "1 person follows it. They'll go back to Series order for Cosmere. $rest",
+                    OrderFollowersUi.People(3, includesYou = false) to
+                        "3 people follow it. They'll go back to Series order for Cosmere. $rest",
+                    OrderFollowersUi.People(3, includesYou = true) to
+                        "3 people follow it, you included. They'll go back to Series order for Cosmere. $rest",
+                ]
+            frames.onEditor {
+                sentences.forEach { [followers, sentence] ->
+                    editor.update { copy(deletion = OrderDeletionUi(followers, isDeleting = false)) }
+                    settle()
+                    find("dialog .dlg-p").textContent shouldBe sentence
+                }
+            }
+        }
+
+        test("while it deletes, the dialog stays with both buttons off") {
+            frames.onEditor {
+                click(button("Delete…"))
+                click(button("Delete order"))
+                click(button("Deleting…"))
+                click(button("Cancel"))
+
+                editor.calls shouldContainExactly ["openDelete", "confirmDelete"]
+                findAll("dialog .dlg-actions button").map { it.getAttribute("aria-disabled") } shouldContainExactly
+                    ["true", "true"]
+            }
+        }
+
+        test("an order that is gone closes its editor, and leaves no way back to it") {
+            frames.onEditor {
+                editor.state.value = ReadingOrderEditorUiState.Gone
+                settle()
+                router.current.toUrl() shouldBe "/series/cosmere"
+                editor.closed shouldBe 1
+            }
+        }
+
+        test("a deletion is said even when the order is gone before the word of it comes") {
+            frames.onEditor {
+                click(button("Delete…"))
+                click(button("Delete order"))
+                editor.state.value = ReadingOrderEditorUiState.Gone
+                settle()
+                router.current.toUrl() shouldBe "/series/cosmere"
+                editor.closed shouldBe 1
+                val _ =
+                    editor.events.trySend(
+                        com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
+                            .Deleted("Ultimate Read Order"),
+                    )
+                settle()
+
+                toasts.messages.map { it.text } shouldContainExactly ["Deleted Ultimate Read Order"]
+                router.current.toUrl() shouldBe "/series/cosmere"
+            }
+        }
+
+        test("the first order opened is the one the address names") {
+            frames.onEditor { editor.opened shouldContainExactly ["ultimate"] }
+        }
+
+        test("nothing is asked of the order just by opening it") {
+            frames.onEditor {
+                editor.calls.shouldBeEmpty()
+                focused() shouldNotBe null
+            }
+        }
+    })

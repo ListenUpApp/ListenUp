@@ -313,7 +313,14 @@ private fun libraryShapes4(): Map<String, @Composable () -> Unit> =
         shape("SeriesDetailPage in the page's own reading order") { testSeriesDetailPage(CosmereOrders.ultimate()) },
         shape("SeriesDetailPage in a reading order from above") { testSeriesDetailPage(CosmereOrders.eraOne()) },
         shape("SeriesDetailPage in publication order") { testSeriesDetailPage(CosmereOrders.publication()) },
-        shape("SeriesOrderPicker, with a search") { SeriesOrderPicker(CosmereOrders.manyOrders(), onPick = {}) },
+        shape("SeriesOrderPicker, with a search") {
+            SeriesOrderPicker(
+                CosmereOrders.manyOrders().copy(canMakeOrders = true),
+                onPick = {},
+                onNew = {},
+                onEdit = { _, _ -> },
+            )
+        },
         shape("#26: SeriesDetailPage( state = SeriesDetailUiState.Error(") {
             testSeriesDetailPage(
                 state = SeriesDetailUiState.Error("Series not found"),

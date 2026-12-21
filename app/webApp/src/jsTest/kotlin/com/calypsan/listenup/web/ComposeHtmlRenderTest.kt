@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web
 
+import com.calypsan.listenup.web.features.readingorder.FakeOrderEditor
 import com.calypsan.listenup.web.design.recordedToasts
 import com.calypsan.listenup.web.features.admin.fixedInboxBadge
 import com.calypsan.listenup.web.features.discover.fixedActivityFeed
@@ -127,6 +128,7 @@ class ComposeHtmlRenderTest :
                                 openContributorEdit = fixedContributorEdit(ContributorEditUiState.Loading),
                                 openSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
                                 openSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
+                                openReadingOrderEditor = FakeOrderEditor().open,
                                 openNotifications = fixedNotifications(NotificationsUiState.Empty),
                                 openNotificationPrefs = fixedNotificationPrefs(NotificationPrefsUiState.Loading),
                                 openProfile = fixedProfile(UserProfileUiState.Loading),
@@ -213,6 +215,7 @@ class ComposeHtmlRenderTest :
                                 openContributorEdit = fixedContributorEdit(ContributorEditUiState.Loading),
                                 openSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
                                 openSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
+                                openReadingOrderEditor = FakeOrderEditor().open,
                                 openNotifications = fixedNotifications(NotificationsUiState.Empty),
                                 openNotificationPrefs = fixedNotificationPrefs(NotificationPrefsUiState.Loading),
                                 openProfile = fixedProfile(UserProfileUiState.Loading),

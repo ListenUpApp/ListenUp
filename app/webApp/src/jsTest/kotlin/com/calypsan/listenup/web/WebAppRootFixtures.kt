@@ -18,6 +18,8 @@ import com.calypsan.listenup.web.features.hardcover.fixedHardcoverMatch
 import com.calypsan.listenup.web.features.licences.fixedLicences
 import com.calypsan.listenup.web.features.licences.OpenLicences
 import com.calypsan.listenup.web.features.licences.LicencesUiState
+import com.calypsan.listenup.web.features.readingorder.FakeOrderEditor
+import com.calypsan.listenup.web.features.readingorder.OpenReadingOrderEditor
 import com.calypsan.listenup.web.features.admin.OpenAdmin
 import com.calypsan.listenup.web.features.admin.fixedAdmin
 import com.calypsan.listenup.client.presentation.admin.LibrarySettingsUiState
@@ -206,6 +208,7 @@ internal fun mountAt(
     openContributorEdit: OpenContributorEdit = fixedContributorEdit(ContributorEditUiState.Loading),
     openSeriesDetail: OpenSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
     openSeriesEdit: OpenSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
+    openReadingOrderEditor: OpenReadingOrderEditor = FakeOrderEditor().open,
     openChapterEditor: OpenChapterEditor = fixedChapterEditor(ChapterEditorUiState.Loading),
     matchDetails: MatchDetailsGraph = fixedMatchDetails(),
     openNotifications: OpenNotifications = fixedNotifications(NotificationsUiState.Empty),
@@ -290,6 +293,7 @@ internal fun mountAt(
                                 openContributorEdit = openContributorEdit,
                                 openSeriesDetail = openSeriesDetail,
                                 openSeriesEdit = openSeriesEdit,
+                                openReadingOrderEditor = openReadingOrderEditor,
                                 openNotifications = openNotifications,
                                 openNotificationPrefs = openNotificationPrefs,
                                 openProfile = openProfile,

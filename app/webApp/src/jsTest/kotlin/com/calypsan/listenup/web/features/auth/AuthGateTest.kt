@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.auth
 
+import com.calypsan.listenup.web.features.readingorder.FakeOrderEditor
 import com.calypsan.listenup.web.NoCoverThemes
 import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.features.discover.fixedActivityFeed
@@ -204,6 +205,7 @@ private fun Gate(
                 openContributorEdit = fixedContributorEdit(ContributorEditUiState.Loading),
                 openSeriesDetail = fixedSeriesDetail(SeriesDetailUiState.Loading),
                 openSeriesEdit = fixedSeriesEdit(SeriesEditUiState.Loading),
+                openReadingOrderEditor = FakeOrderEditor().open,
                 openNotifications = fixedNotifications(NotificationsUiState.Empty),
                 openNotificationPrefs = fixedNotificationPrefs(NotificationPrefsUiState.Loading),
                 openProfile = fixedProfile(UserProfileUiState.Loading),

@@ -6,52 +6,81 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesedit.SeriesEditNavAction
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.nowplaying.PlaybackSession
+import com.calypsan.listenup.web.features.readingorder.ReadingOrderEditorRoute
 import com.calypsan.listenup.web.features.seriesedit.OpenSeriesEdit
 import com.calypsan.listenup.web.features.seriesedit.SeriesEditPage
+import com.calypsan.listenup.web.nav.Route
 import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
+import com.calypsan.listenup.web.nav.editTargetOf
+import com.calypsan.listenup.web.nav.editedOrderId
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.shell.RouteContent
+import kotlinx.coroutines.flow.first
 
 /**
- * The `/series/{id}` branch of [RouteContent], detail and form together.
+ * The `/series/{id}` branch of [RouteContent]: the page, the form over it, and the editor of one of its orders.
  *
  * ⛔ The form is tested first. `/series/{id}` is a prefix of `/series/{id}/edit`, so a branch order
  * that asks "is this a series?" before "is this the form over one?" makes the form unreachable by
  * link — which is how it has to be ordered wherever these two live.
+ *
+ * An order's editor keeps the series' own session open behind it. Making an order also follows it, and the way to undo
+ * that has to last into the editor the new order opens in.
  */
 @Composable
 internal fun SeriesRouteContent(
     seriesId: String,
-    editingSeriesId: String?,
+    route: Route,
     router: Router,
-    openSeriesDetail: OpenSeriesDetail,
-    openSeriesEdit: OpenSeriesEdit,
+    graph: WebGraph,
     playback: PlaybackSession,
+    onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
 ) {
+    val editingSeriesId = route.editTargetOf(seriesId)
     if (editingSeriesId != null) {
-        SeriesEditRoute(router = router, openSeriesEdit = openSeriesEdit, seriesId = editingSeriesId)
+        SeriesEditRoute(router = router, openSeriesEdit = graph.openSeriesEdit, seriesId = editingSeriesId)
         return
     }
 
-    val session = seriesDetailSession(seriesId, openSeriesDetail)
-    // Bumped by Undo, so focus lands on the order it puts back rather than on the page, where the toast's
-    // vanished button would otherwise leave it.
-    var orderFocusRequest by remember(session) { mutableIntStateOf(0) }
+    val session = seriesDetailSession(seriesId, graph.openSeriesDetail)
+    val editedOrderId = route.editedOrderId()
+    // Bumped by Undo, so focus lands on the order it puts back, or on the editor's title, rather than on the page, where
+    // the toast's vanished button would otherwise leave it. Each page counts its own.
+    var focusRequest by remember(session, editedOrderId) { mutableIntStateOf(0) }
     OrderFollowedToast(
         events = session.events,
         onActionToast = onActionToast,
         onUndo = { token ->
             session.onUndoChoice(token)
-            orderFocusRequest++
+            focusRequest++
         },
     )
+    OpenOrderOnceMade(session, router)
+    val outliving = rememberCoroutineScope()
+    if (editedOrderId != null) {
+        ReadingOrderEditorRoute(
+            seriesId = seriesId,
+            orderId = editedOrderId,
+            router = router,
+            openReadingOrderEditor = graph.openReadingOrderEditor,
+            onToast = onToast,
+            onActionToast = onActionToast,
+            titleFocusRequest = focusRequest,
+            outliving = outliving,
+        )
+        return
+    }
     SeriesDetailPage(
         state = session.state.collectAsState().value,
         onEdit = { router.navigate(Routes.seriesEdit(seriesId)) },
@@ -64,10 +93,31 @@ internal fun SeriesRouteContent(
         onToggleSection = session.onToggleSection,
         onChooseOrder = session.onChooseOrder,
         onToggleNotInOrder = session.onToggleNotInOrder,
-        orderFocusRequest = orderFocusRequest,
+        onOpenNewOrder = session.onOpenNewOrder,
+        onCreateOrder = session.onCreateOrder,
+        onClearNewOrderError = session.onClearNewOrderError,
+        onDismissNewOrder = session.onDismissNewOrder,
+        onEditOrder = { orderId, madeFor -> router.navigate(Routes.seriesOrder(madeFor, orderId)) },
+        orderFocusRequest = focusRequest,
         addSubSeries = session.addSubSeries.collectAsState().value,
         onAddSubSeriesEvent = session.onAddSubSeriesEvent,
     )
+}
+
+/** Opens the editor of an order the reader has just made, to choose its books. */
+@Composable
+private fun OpenOrderOnceMade(
+    session: SeriesDetailSession,
+    router: Router,
+) {
+    LaunchedEffect(session) {
+        session.orderMade.collect { made ->
+            // The dialog has to be gone, and have given focus back, for the editor's title to take it.
+            session.state.first { (it as? SeriesDetailUiState.Ready)?.newOrder == null }
+            repeat(2) { withFrameNanos { } }
+            router.navigate(Routes.seriesOrder(made.seriesId, made.orderId))
+        }
+    }
 }
 
 /**

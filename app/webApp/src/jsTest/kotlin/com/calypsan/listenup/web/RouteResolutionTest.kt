@@ -71,6 +71,8 @@ class RouteResolutionTest :
             "/contributor/c1/books/nonsense",
             "/series/s1/nonsense",
             "/series/s1/edit/nonsense",
+            "/series/s1/order",
+            "/series/s1/order/o1/nonsense",
             "/profile/u1/nonsense",
             "/tag/t1/nonsense",
             "/mood/m1/nonsense",
