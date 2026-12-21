@@ -42,11 +42,12 @@ internal fun ultimateEditor(
     rows: List<OrderedBookRow> = ultimateRows(),
     isOnline: Boolean = true,
     deletion: OrderDeletionUi? = null,
+    hasSubSeries: Boolean = true,
 ) = ReadingOrderEditorUiState.Ready(
     name = name,
     nameError = null,
     seriesName = "Cosmere",
-    hasSubSeries = true,
+    hasSubSeries = hasSubSeries,
     rows = rows,
     liftedEntryId = null,
     isOnline = isOnline,
@@ -116,6 +117,9 @@ internal class FakeOrderEditor(
     var closed = 0
         private set
     private var beforeLift: List<OrderedBookRow> = []
+
+    /** What the delete dialog first knows of the order's followers. */
+    var followersOnOpen: OrderFollowersUi = OrderFollowersUi.Unknown
     private val removed = mutableMapOf<RemovedBookToken, Pair<Int, OrderedBookRow>>()
 
     val ready: ReadingOrderEditorUiState.Ready get() = state.value as ReadingOrderEditorUiState.Ready
@@ -129,6 +133,8 @@ internal class FakeOrderEditor(
     val actions =
         ReadingOrderEditorActions(
             onCommitName = { calls += "name:$it" },
+            onCommitNameOnLeaving = { calls += "leave:$it" },
+            onFinish = { calls += "finish:$it" },
             onClearNameError = {
                 calls += "clearNameError"
                 update { copy(nameError = null) }
@@ -172,6 +178,7 @@ internal class FakeOrderEditor(
                 val row = ready.rows[index]
                 val token = RemovedBookToken()
                 removed[token] = index to row
+                lastRemoval = token
                 show(ready.rows - row)
                 val _ = events.trySend(ReadingOrderEditorEvent.Removed(row.book.title, token))
             },
@@ -186,7 +193,7 @@ internal class FakeOrderEditor(
             onAddBooks = { calls += "addBooks" },
             onOpenDelete = {
                 calls += "openDelete"
-                update { copy(deletion = OrderDeletionUi(OrderFollowersUi.Unknown, isDeleting = false)) }
+                update { copy(deletion = OrderDeletionUi(followersOnOpen, isDeleting = false)) }
             },
             onDismissDelete = {
                 calls += "dismissDelete"
@@ -197,6 +204,10 @@ internal class FakeOrderEditor(
                 update { copy(deletion = deletion?.copy(isDeleting = true)) }
             },
         )
+
+    /** The token of the last removal, for an Undo that could not be saved and comes back. */
+    var lastRemoval: RemovedBookToken? = null
+        private set
 
     val open: OpenReadingOrderEditor = { id ->
         opened += id

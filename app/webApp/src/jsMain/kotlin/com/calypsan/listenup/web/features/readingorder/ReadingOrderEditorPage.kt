@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
+import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesCrumb
 import com.calypsan.listenup.web.design.Button
@@ -40,6 +41,8 @@ fun ReadingOrderEditorPage(
     state: ReadingOrderEditorUiState,
     addBooks: AddBooksUiState,
     actions: ReadingOrderEditorActions,
+    /** Saves the name on a way out other than Enter. The route knows whether there is still an order to name. */
+    onLeaveName: (String) -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSeries: (String) -> Unit,
     announcement: String,
@@ -48,6 +51,7 @@ fun ReadingOrderEditorPage(
     undoRequest: Int,
 ) {
     val page = remember { NodeHolder() }
+    val typed = remember { TypedName() }
     LaunchedEffect(titleFocusRequest) {
         if (titleFocusRequest > 0) (page.element?.querySelector("h1") as? HTMLElement)?.let(::focusAsLanding)
     }
@@ -64,14 +68,24 @@ fun ReadingOrderEditorPage(
             ancestors = ready?.let { [SeriesCrumb(seriesId, it.seriesName)] }.orEmpty(),
             current = TITLE,
             onOpenLibrary = onOpenLibrary,
-            onOpenSeries = onOpenSeries,
+            // The editor's own way back waits for the name: Finished opens the series, a refused name stays to be fixed.
+            onOpenSeries = { id -> typed.read?.invoke()?.let(actions.onFinish) ?: onOpenSeries(id) },
         )
+        // Until the count of followers is in (two seconds at most) the dialog would only guess, so the button waits.
+        val counting = ready?.deletion?.followers == OrderFollowersUi.Counting
         val delete: @Composable () -> Unit = {
             Button(
                 kind = ButtonKind.Ghost,
                 onClick = actions.onOpenDelete,
-                attrs = { classes("ro-delete") },
-            ) { Text("Delete…") }
+                pressable = !counting,
+                attrs = {
+                    classes("ro-delete")
+                    if (counting) attr("aria-busy", "true")
+                },
+            ) {
+                if (counting) Span(attrs = { classes("ro-wait") })
+                Text("Delete…")
+            }
         }
         PageHeader(title = TITLE, actions = delete.takeIf { ready != null })
         if (ready == null) {
@@ -79,10 +93,10 @@ fun ReadingOrderEditorPage(
         } else {
             if (!ready.isOnline) OfflineNote()
             Div(attrs = { classes("ro-cols") }) {
-                OrderPanel(ready, actions, undoRequest)
+                OrderPanel(ready, actions, undoRequest, typed, onLeaveName)
                 AddBooksPanel(ready.seriesName, addBooks, actions)
             }
-            ready.deletion?.let { DeleteOrderDialog(ready, it, actions) }
+            ready.deletion?.takeIf { !counting }?.let { DeleteOrderDialog(ready, it, actions) }
         }
         // Here from the start, so a screen reader is already listening when there is something to say. Assertive,
         // because each step of a move answers a key just pressed.
@@ -98,6 +112,8 @@ private fun OrderPanel(
     state: ReadingOrderEditorUiState.Ready,
     actions: ReadingOrderEditorActions,
     undoRequest: Int,
+    typed: TypedName,
+    onLeave: (String) -> Unit,
 ) {
     Div(attrs = { classes("ro-order") }) {
         Panel(title = "Order") {
@@ -106,12 +122,12 @@ private fun OrderPanel(
                     name = state.name,
                     error = state.nameError,
                     onCommit = actions.onCommitName,
+                    onLeave = onLeave,
+                    typed = typed,
                     onTyping = actions.onClearNameError,
                 )
                 OrderSeriesRow(state.seriesName)
-                P(attrs = { classes("ro-note") }) {
-                    Text("Everyone who can see ${state.seriesName} can choose this order.")
-                }
+                P(attrs = { classes("ro-note") }) { Text(whoCanChoose(state.seriesName, state.hasSubSeries)) }
                 OrderRows(state, actions, undoRequest)
             }
         }
@@ -150,7 +166,7 @@ private fun DeleteOrderDialog(
     ConfirmDialog(
         open = true,
         title = "Delete ${state.name}?",
-        body = deletionBody(deletion.followers, state.seriesName),
+        body = deletionBody(deletion.followers),
         confirmLabel = if (deletion.isDeleting) "Deleting…" else "Delete order",
         onConfirm = actions.onConfirmDelete,
         onDismiss = actions.onDismissDelete,

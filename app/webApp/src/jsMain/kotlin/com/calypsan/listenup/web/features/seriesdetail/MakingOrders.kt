@@ -17,6 +17,7 @@ import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.ModalDialog
 import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.features.readingorder.OrderSeriesRow
+import com.calypsan.listenup.web.features.readingorder.whoCanChoose
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -51,7 +52,7 @@ internal fun OrderMakingRows(
 
     Div(attrs = { classes("sd-ord-make") }) {
         note?.let { P(attrs = { classes("sd-ord-note") }) { Text(it) } }
-        if (state.canMakeOrders) ActionRow(WebIcon.Plus, "New reading order…", onNew)
+        if (state.canMakeOrders) ActionRow(WebIcon.Plus, newOrderLabel(state.newOrderSeriesName), onNew)
         editable.forEach { [option, seriesId] ->
             ActionRow(WebIcon.Pencil, "Edit ${option.name}…") { onEdit(option.orderId, seriesId) }
         }
@@ -99,11 +100,7 @@ internal fun NewOrderDialog(
                 autocomplete = "off",
             )
             OrderSeriesRow(state.seriesName)
-            P(attrs = { classes("ro-note") }) {
-                val whoSees = "Everyone who can see ${state.seriesName} can choose this order."
-                val whichBooks = "Books can come from ${state.seriesName} and its sub-series. "
-                Text(if (state.childSeries.isEmpty()) whoSees else whichBooks + whoSees)
-            }
+            P(attrs = { classes("ro-note") }) { Text(whoCanChoose(state.seriesName, state.childSeries.isNotEmpty())) }
             DialogActions(
                 confirmLabel = "Create",
                 onConfirm = {},
@@ -134,5 +131,9 @@ internal fun NewBooksNote(
         Button(kind = ButtonKind.Secondary, onClick = onAdd) { Text(if (nudge.count == 1) "Add it" else "Add them") }
     }
 }
+
+/** "New order for Mistborn…" on a sub-series page, so it isn't taken for an order of the series above. */
+private fun newOrderLabel(seriesName: String?): String =
+    seriesName?.let { "New order for $it…" } ?: "New reading order…"
 
 private const val ACTION_ICON_SIZE = 18

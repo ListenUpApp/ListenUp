@@ -58,17 +58,13 @@ internal fun AddableBookUi.detail(): String {
     }
 }
 
-/** Who a deletion sends back to Series order: one whole sentence for each case. */
-internal fun deletionBody(
-    followers: OrderFollowersUi,
-    seriesName: String,
-): String {
-    val back = "go back to Series order for $seriesName."
-    return when (followers) {
+/** What deleting does to the people who follow the order: one whole sentence for each case. */
+internal fun deletionBody(followers: OrderFollowersUi): String =
+    when (followers) {
         OrderFollowersUi.Counting,
         OrderFollowersUi.Unknown,
         -> {
-            "Anyone who follows it will $back $THEIR_BOOKS"
+            "Anyone who follows it will stop following it. $THEIR_BOOKS"
         }
 
         OrderFollowersUi.Nobody -> {
@@ -76,18 +72,31 @@ internal fun deletionBody(
         }
 
         OrderFollowersUi.OnlyYou -> {
-            "Only you follow it. You'll $back Your books and listening progress stay as they are."
+            "Only you follow it. You'll stop following it. $YOUR_BOOKS"
         }
 
         OrderFollowersUi.OnePerson -> {
-            "1 person follows it. They'll $back $THEIR_BOOKS"
+            "1 person follows it. They'll stop following it. $THEIR_BOOKS"
         }
 
         is OrderFollowersUi.People -> {
-            val people = "${followers.count} people follow it" + if (followers.includesYou) ", you included." else "."
-            "$people They'll $back $THEIR_BOOKS"
+            if (followers.includesYou) {
+                "${followers.count} people follow it, you included. You'll all stop following it. $YOUR_BOOKS"
+            } else {
+                "${followers.count} people follow it. They'll stop following it. $THEIR_BOOKS"
+            }
         }
     }
+
+/** The note under the series' name: who can choose the order, and where its books can come from. */
+internal fun whoCanChoose(
+    seriesName: String,
+    hasSubSeries: Boolean,
+): String {
+    val everyone = "Everyone who can see $seriesName can choose this order."
+    return if (hasSubSeries) "Books can come from $seriesName and its sub-series. $everyone" else everyone
 }
 
 private const val THEIR_BOOKS = "Their books and listening progress stay as they are."
+
+private const val YOUR_BOOKS = "Your books and listening progress stay as they are."

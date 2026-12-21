@@ -1,122 +1,130 @@
 /* ============================================================
    READING ORDERS: the editor, the books to add, and making an order
    ============================================================ */
-.ro { display: flex; flex-direction: column; gap: var(--sp-16); }
-.ro-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.luw .ro { display: flex; flex-direction: column; gap: var(--sp-16); }
+.luw .ro-cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
 /* The basis decides when they stack; `min()` keeps it from being wider than the page itself. */
-.ro-order { flex: 3 1 min(28.75rem, 100%); min-width: 0; }
-.ro-add { flex: 2 1 min(20rem, 100%); min-width: 0; }
+.luw .ro-order { flex: 3 1 min(28.75rem, 100%); min-width: 0; }
+.luw .ro-add { flex: 2 1 min(20rem, 100%); min-width: 0; }
 /* Beside a title, not among equals: the words in full ink. */
-.ro .ro-delete { color: var(--ink); }
-.ro-name { min-width: 0; }
-.ro-form { display: flex; flex-direction: column; gap: var(--sp-16); }
-.ro-note { margin: 0; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
+.luw .ro .ro-delete { color: var(--ink); }
+.luw .ro-name { min-width: 0; }
+.luw .ro-form { display: flex; flex-direction: column; gap: var(--sp-16); }
+.luw .ro-note { margin: 0; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
 
-.ro-series {
+.luw .ro-series {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) 14px; padding: 12px 14px;
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2);
 }
-.ro-series-k { min-width: 4.5rem; font-size: var(--fs-small); font-weight: 700; color: var(--ink-2); }
-.ro-series-v { flex: 1 1 8rem; min-width: 0; font-size: var(--fs-body); font-weight: 800; overflow-wrap: anywhere; }
+.luw .ro-series-k { min-width: 4.5rem; font-size: var(--fs-small); font-weight: 700; color: var(--ink-2); }
+.luw .ro-series-v { flex: 1 1 8rem; min-width: 0; font-size: var(--fs-body); font-weight: 800; overflow-wrap: anywhere; }
 
-.ro-offline {
+.luw .ro-offline {
   display: flex; align-items: flex-start; gap: 14px; padding: 14px var(--sp-16);
   border-radius: var(--r-md); background: var(--warn-soft); color: var(--ink); font-size: var(--fs-ui); line-height: 1.5;
 }
-.ro-offline svg { flex: none; margin-top: 2px; color: var(--warn); }
-.ro-offline p { margin: 0; }
-.ro-offline-t { font-weight: 800; }
+.luw .ro-offline svg { flex: none; margin-top: 2px; color: var(--warn); }
+.luw .ro-offline p { margin: 0; }
+.luw .ro-offline-t { font-weight: 800; }
 
 /* ---- the order's rows ---- */
-.ro-books { container: ro-books / inline-size; display: flex; flex-direction: column; gap: var(--sp-8); }
-.ro-books-h { font-size: var(--fs-small); font-weight: 800; color: var(--ink-2); }
-.ro-books-h:focus { outline: none; }
-.ro-books-h:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
-.ro-hint { font-weight: 600; }
-.ro-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.ro-row {
+.luw .ro-books { container: ro-books / inline-size; display: flex; flex-direction: column; gap: var(--sp-8); }
+.luw .ro-books-h { font-size: var(--fs-small); font-weight: 800; color: var(--ink-2); }
+.luw .ro-books-h:focus { outline: none; }
+.luw .ro-books-h:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.luw .ro-hint { font-weight: 600; }
+.luw .ro-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.luw .ro-row {
   display: flex; align-items: center; gap: var(--sp-12); min-width: 0; padding: 8px 8px 8px 6px;
   border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface);
 }
-.ro-row.is-lifted { position: relative; z-index: 1; border-color: var(--coral); box-shadow: var(--shadow-float); }
-.ro-grip {
+.luw .ro-row.is-lifted { position: relative; z-index: 1; border-color: var(--coral); box-shadow: var(--shadow-float); }
+.luw .ro-grip {
   flex: none; display: flex; align-items: center; justify-content: center; position: relative; width: 32px; height: 44px;
   padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: grab;
   /* A finger on the handle drags the row; anywhere else it scrolls. */
   touch-action: none; -webkit-user-select: none; user-select: none;
 }
 /* 44px to a fingertip, 32px to the eye. */
-.ro-grip::after { content: ""; position: absolute; inset: 0 -6px; }
-.ro-row.is-lifted .ro-grip { color: var(--ink); cursor: grabbing; }
-.ro-grip:focus { outline: none; }
-.ro-grip:focus-visible { outline: 2px solid var(--coral); outline-offset: 0; }
-@media (hover: hover) { .ro-grip:hover { color: var(--ink); background: var(--surface-2); } }
-.ro-grip:active { background: var(--surface-3); }
-.ro-num {
+.luw .ro-grip::after { content: ""; position: absolute; inset: 0 -6px; }
+.luw .ro-row.is-lifted .ro-grip { color: var(--ink); cursor: grabbing; }
+.luw .ro-grip:focus { outline: none; }
+.luw .ro-grip:focus-visible { outline: 2px solid var(--coral); outline-offset: 0; }
+@media (hover: hover) { .luw .ro-grip:hover { color: var(--ink); background: var(--surface-2); } }
+.luw .ro-grip:active { background: var(--surface-3); }
+.luw .ro-num {
   flex: none; min-width: 1.6rem; font-family: var(--mono); font-size: var(--fs-body); font-weight: 600;
   text-align: right; font-variant-numeric: tabular-nums; color: var(--coral-text);
 }
-.ro-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ro-t { font-size: var(--fs-ui); font-weight: 800; overflow-wrap: anywhere; }
-.ro-s { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); overflow-wrap: anywhere; }
-.ro-acts { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
-.ro-row > .menu-anchor { flex: none; }
+.luw .ro-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.luw .ro-t { font-size: var(--fs-ui); font-weight: 800; overflow-wrap: anywhere; }
+.luw .ro-s { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); overflow-wrap: anywhere; }
+.luw .ro-acts { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
+.luw .ro-row > .menu-anchor { flex: none; }
 /* Too narrow for the buttons beside a title: the menu, which has every one of them, stays. */
 @container ro-books (max-width: 32rem) {
-  .ro-acts { display: none; }
-  .ro-row { gap: var(--sp-8); }
+  .luw .ro-acts { display: none; }
+  .luw .ro-row { gap: var(--sp-8); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ro-row { transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
-  .ro-row.is-lifted { transform: rotate(-.6deg); }
+  .luw .ro-row { transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+  .luw .ro-row.is-lifted { transform: rotate(-.6deg); }
 }
 
 /* ---- the books to add ---- */
-.ro-add-body { display: flex; flex-direction: column; gap: 6px; }
-.ro-add-group { display: flex; flex-direction: column; }
-.ro-add-h {
+.luw .ro-add-body { display: flex; flex-direction: column; gap: 6px; }
+.luw .ro-add-group { display: flex; flex-direction: column; }
+.luw .ro-add-h {
   margin: var(--sp-8) 10px var(--sp-4); font-size: var(--fs-caption); font-weight: 800; letter-spacing: .08em;
   text-transform: uppercase; color: var(--ink-2); overflow-wrap: anywhere;
 }
-.ro-book {
+.luw .ro-book {
   display: flex; align-items: center; gap: var(--sp-12); width: 100%; min-height: 44px; padding: 6px 10px; border: 0;
   border-radius: 10px; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
 }
-.ro-book .ro-t { font-weight: 700; }
-.ro-book:focus { outline: none; }
-.ro-book:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
-@media (hover: hover) { .ro-book:not(.is-in):hover { background: var(--surface-2); } }
-.ro-book:not(.is-in):active { background: var(--surface-3); }
-.ro-box {
+.luw .ro-book .ro-t { font-weight: 700; }
+.luw .ro-book:focus { outline: none; }
+.luw .ro-book:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
+@media (hover: hover) { .luw .ro-book:not(.is-in):hover { background: var(--surface-2); } }
+.luw .ro-book:not(.is-in):active { background: var(--surface-3); }
+.luw .ro-box {
   flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px;
   border: 1.5px solid var(--outline); border-radius: 6px; background: var(--surface); color: var(--on-coral);
 }
-.ro-book[aria-checked=true] .ro-box { border-color: transparent; background: var(--coral-fill); }
+.luw .ro-book[aria-checked=true] .ro-box { border-color: transparent; background: var(--coral-fill); }
 /* In the order already: quieter, and still readable. */
-.ro-book.is-in { cursor: default; }
-.ro-book.is-in .ro-t { color: var(--ink-2); }
-.ro-book.is-in .ro-box { background: var(--surface-3); color: var(--ink-2); }
-.ro-add-go { align-self: flex-start; margin-top: 10px; }
+.luw .ro-book.is-in { cursor: default; }
+.luw .ro-book.is-in .ro-t { color: var(--ink-2); }
+.luw .ro-book.is-in .ro-box { background: var(--surface-3); color: var(--ink-2); }
+.luw .ro-add-go { align-self: flex-start; margin-top: 10px; }
 
 /* ---- making an order from the series page ---- */
 /* Large text on a small phone: Close goes under the title instead of into it. */
-.sd-orders .dlg-head { flex-wrap: wrap; }
-.sd-ord-make { display: flex; flex-direction: column; gap: 2px; padding-top: var(--sp-8); border-top: 1px solid var(--line); }
-.sd-ord-make .sd-ord-note { padding: var(--sp-4) 10px; }
-.sd-ord-act {
+.luw .sd-orders .dlg-head { flex-wrap: wrap; }
+.luw .sd-ord-make { display: flex; flex-direction: column; gap: 2px; padding-top: var(--sp-8); border-top: 1px solid var(--line); }
+.luw .sd-ord-make .sd-ord-note { padding: var(--sp-4) 10px; }
+.luw .sd-ord-act {
   display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0;
   border-radius: 10px; background: none; font: inherit; font-size: var(--fs-ui); font-weight: 800; text-align: left;
   color: var(--coral-text); cursor: pointer;
 }
-.sd-ord-act svg { flex: none; }
-.sd-ord-act span { min-width: 0; overflow-wrap: anywhere; }
-.sd-ord-act:focus { outline: none; }
-.sd-ord-act:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
-@media (hover: hover) { .sd-ord-act:hover { background: var(--surface-2); } }
-.sd-ord-act:active { background: var(--surface-3); }
+.luw .sd-ord-act svg { flex: none; }
+.luw .sd-ord-act span { min-width: 0; overflow-wrap: anywhere; }
+.luw .sd-ord-act:focus { outline: none; }
+.luw .sd-ord-act:focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
+@media (hover: hover) { .luw .sd-ord-act:hover { background: var(--surface-2); } }
+.luw .sd-ord-act:active { background: var(--surface-3); }
 
-.ro-nudge {
+.luw .ro-nudge {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16);
   margin-bottom: var(--sp-12); padding: 10px 10px 10px var(--sp-16); border-radius: var(--r-md); background: var(--surface-2);
 }
-.ro-nudge p { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--fs-ui); font-weight: 600; overflow-wrap: anywhere; }
+.luw .ro-nudge p { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--fs-ui); font-weight: 600; overflow-wrap: anywhere; }
+
+/* The Delete… button while the followers are counted: the dialog opens once there is a number to put in it. */
+.luw .ro-wait {
+  flex: none; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--coral);
+}
+@media (prefers-reduced-motion: no-preference) { .luw .ro-wait { animation: ro-spin .8s linear infinite; } }
+@keyframes ro-spin { to { transform: rotate(360deg); } }

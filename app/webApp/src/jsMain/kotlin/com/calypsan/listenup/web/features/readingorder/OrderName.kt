@@ -17,8 +17,9 @@ import org.jetbrains.compose.web.dom.Div
 import org.w3c.dom.events.Event
 
 /**
- * An order's name, saved when the reader is done with it and never while they type: on Enter, on leaving the field, and
- * before the page goes, whether to another page or with the tab.
+ * An order's name, saved when the reader is done with it and never while they type. Enter saves it with [onCommit],
+ * which shows a refused name under the field. Every way of leaving it saves with [onLeave], whose refusal goes to the
+ * app's usual error message: leaving the field, hiding or closing the tab, and the page going.
  *
  * The text is this field's own. It starts again whenever the saved [name] changes, except when that change is the save
  * it asked for landing after the reader has typed on.
@@ -28,13 +29,16 @@ internal fun OrderName(
     name: String,
     error: AppError?,
     onCommit: (String) -> Unit,
+    onLeave: (String) -> Unit,
     onTyping: () -> Unit,
+    typed: TypedName,
 ) {
     val draft = remember { NameDraft(name) }
-    val commit by rememberUpdatedState(onCommit)
+    val leave by rememberUpdatedState(onLeave)
+    typed.read = { draft.text }
 
-    fun commitDraft() {
-        draft.takeUnsaved()?.let(commit)
+    fun leaveDraft() {
+        draft.takeUnsaved()?.let(leave)
     }
 
     LaunchedEffect(name) { draft.saved(name) }
@@ -42,22 +46,23 @@ internal fun OrderName(
         // A hidden tab may never come back, and an unloading one is the last chance.
         val onHide: (
             Event,
-        ) -> Unit = { event -> if (event.type == PAGE_HIDE || document.visibilityState == HIDDEN) commitDraft() }
+        ) -> Unit = { event -> if (event.type == PAGE_HIDE || document.visibilityState == HIDDEN) leaveDraft() }
         document.addEventListener(VISIBILITY_CHANGE, onHide)
         window.addEventListener(PAGE_HIDE, onHide)
         onDispose {
             document.removeEventListener(VISIBILITY_CHANGE, onHide)
             window.removeEventListener(PAGE_HIDE, onHide)
-            commitDraft()
+            typed.read = null
+            leaveDraft()
         }
     }
 
     Div(attrs = {
         classes("ro-name")
-        onFocusOut { commitDraft() }
+        onFocusOut { leaveDraft() }
         onKeyDown { event ->
             // Enter also ends a composition (Japanese, Chinese): that one chooses a word, not the name.
-            if (event.key == "Enter" && !event.isComposing) commitDraft()
+            if (event.key == "Enter" && !event.isComposing) draft.takeUnsaved()?.let(onCommit)
         }
     }) {
         Field(
@@ -71,6 +76,11 @@ internal fun OrderName(
             autocomplete = "off",
         )
     }
+}
+
+/** What is in the name field right now, for a control elsewhere on the page that saves it. Null while there is none. */
+internal class TypedName {
+    var read: (() -> String)? = null
 }
 
 /** The name as typed, beside the name as saved and the name last sent to be. */

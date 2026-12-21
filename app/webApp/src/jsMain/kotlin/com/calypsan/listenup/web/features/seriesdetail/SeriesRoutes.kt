@@ -6,7 +6,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
@@ -25,6 +24,7 @@ import com.calypsan.listenup.web.nav.editTargetOf
 import com.calypsan.listenup.web.nav.editedOrderId
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.shell.RouteContent
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 
 /**
@@ -60,6 +60,7 @@ internal fun SeriesRouteContent(
     var focusRequest by remember(session, editedOrderId) { mutableIntStateOf(0) }
     OrderFollowedToast(
         events = session.events,
+        state = session.state,
         onActionToast = onActionToast,
         onUndo = { token ->
             session.onUndoChoice(token)
@@ -67,7 +68,7 @@ internal fun SeriesRouteContent(
         },
     )
     OpenOrderOnceMade(session, router)
-    val outliving = rememberCoroutineScope()
+    if (editedOrderId != null) OrderUnderItsOwnSeries(session, seriesId, editedOrderId, router)
     if (editedOrderId != null) {
         ReadingOrderEditorRoute(
             seriesId = seriesId,
@@ -77,7 +78,6 @@ internal fun SeriesRouteContent(
             onToast = onToast,
             onActionToast = onActionToast,
             titleFocusRequest = focusRequest,
-            outliving = outliving,
         )
         return
     }
@@ -117,6 +117,27 @@ private fun OpenOrderOnceMade(
             repeat(2) { withFrameNanos { } }
             router.navigate(Routes.seriesOrder(made.seriesId, made.orderId))
         }
+    }
+}
+
+/**
+ * An order's editor lives under the series the order was made for, which an old or hand-typed address may not name. The
+ * series page lists each order under the series it was made for, so once it is read, the address is put right.
+ */
+@Composable
+private fun OrderUnderItsOwnSeries(
+    session: SeriesDetailSession,
+    seriesId: String,
+    orderId: String,
+    router: Router,
+) {
+    LaunchedEffect(session, orderId) {
+        val page = session.state.filterIsInstance<SeriesDetailUiState.Ready>().first()
+        val owner =
+            page.order.groups
+                .firstOrNull { group -> group.options.any { it.orderId == orderId } }
+                ?.seriesId
+        if (owner != null && owner != seriesId) router.replace(Routes.seriesOrder(owner, orderId))
     }
 }
 

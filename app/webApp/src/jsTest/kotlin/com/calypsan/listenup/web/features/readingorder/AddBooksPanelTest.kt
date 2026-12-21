@@ -142,6 +142,10 @@ class AddBooksPanelTest :
                 val _ = editor.events.trySend(ReadingOrderEditorEvent.BooksAdded(0))
                 settle()
                 toasts.messages.shouldBeEmpty()
+
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.BooksAdded(1))
+                settle()
+                toasts.messages.map { it.text } shouldContainExactly ["Added 1 book"]
             }
         }
     })

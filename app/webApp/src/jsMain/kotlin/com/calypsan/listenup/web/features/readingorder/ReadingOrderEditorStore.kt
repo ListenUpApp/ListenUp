@@ -25,8 +25,12 @@ class ReadingOrderEditorSession(
 
 /** Everything the editor can ask for. Each change saves as it is made. */
 class ReadingOrderEditorActions(
-    /** Save the name: on Enter, on leaving the field, and before the page closes. */
+    /** Save the name on Enter. A refused name shows under the field. */
     val onCommitName: (name: String) -> Unit,
+    /** Save the name on every other way out. A refused one goes to the app's usual error message. */
+    val onCommitNameOnLeaving: (name: String) -> Unit,
+    /** The editor's way back: save the name, then [ReadingOrderEditorEvent.Finished]. A refused name keeps the page. */
+    val onFinish: (name: String) -> Unit,
     /** The name is being typed again: take its error away. */
     val onClearNameError: () -> Unit,
     /** Put a row at an index, counted from 0. */
@@ -71,6 +75,8 @@ fun graphReadingOrderEditor(koin: Koin): OpenReadingOrderEditor =
             actions =
                 ReadingOrderEditorActions(
                     onCommitName = viewModel::commitName,
+                    onCommitNameOnLeaving = viewModel::commitNameOnLeaving,
+                    onFinish = viewModel::finish,
                     onClearNameError = viewModel::clearNameError,
                     onMoveTo = viewModel::moveEntry,
                     onMoveUp = viewModel::moveUp,

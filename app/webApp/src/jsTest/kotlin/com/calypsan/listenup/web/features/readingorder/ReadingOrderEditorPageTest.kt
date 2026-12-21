@@ -1,6 +1,11 @@
 package com.calypsan.listenup.web.features.readingorder
 
 import com.calypsan.listenup.api.error.ReadingOrderError
+import io.kotest.matchers.string.shouldStartWith
+import com.calypsan.listenup.web.features.seriesdetail.fixedSeriesDetail
+import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders
+import com.calypsan.listenup.web.design.ToastTone
+import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
@@ -15,6 +20,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 
 /** The reading order's editor: what it says, its name, each row's controls, and deleting. Every change saves as made. */
@@ -36,9 +42,13 @@ class ReadingOrderEditorPageTest :
             }
         }
 
-        test("the series in the path opens the series the order was made for") {
+        test("the series in the path opens the series the order was made for, once the name is in") {
             frames.onEditor {
                 click(findAll(".ro nav.crumb a")[1])
+                editor.calls shouldContainExactly ["finish:Ultimate Read Order"]
+
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.Finished)
+                settle()
                 router.current.toUrl() shouldBe "/series/cosmere"
             }
         }
@@ -95,7 +105,10 @@ class ReadingOrderEditorPageTest :
         }
 
         test("online there is no offline note") {
-            frames.onEditor { findAll(".ro-offline").shouldBeEmpty() }
+            frames.onEditor {
+                rowTitles().size shouldBe 5
+                findAll(".ro-offline").shouldBeEmpty()
+            }
         }
 
         // --- the name ---
@@ -113,24 +126,24 @@ class ReadingOrderEditorPageTest :
             }
         }
 
-        test("Enter saves the name once, however the field is then left") {
+        test("Enter saves the name where its error can show, once, however the field is then left") {
             frames.onEditor {
                 type("Cosmere, slowly")
                 press("Enter")
                 nameField().blur()
                 settle()
 
-                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["name:Cosmere, slowly"]
             }
         }
 
-        test("leaving the field saves the name") {
+        test("leaving the field saves the name as a way out") {
             frames.onEditor {
                 type("Cosmere, slowly")
                 nameField().blur()
                 settle()
 
-                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["leave:Cosmere, slowly"]
             }
         }
 
@@ -140,8 +153,12 @@ class ReadingOrderEditorPageTest :
                 press("Enter")
                 nameField().blur()
                 settle()
-
                 editor.calls.shouldBeEmpty()
+
+                type("Cosmere, slowly")
+                nameField().blur()
+                settle()
+                editor.calls shouldContainExactly ["clearNameError", "leave:Cosmere, slowly"]
             }
         }
 
@@ -153,7 +170,7 @@ class ReadingOrderEditorPageTest :
                 router.navigate(com.calypsan.listenup.web.nav.Routes.library)
                 settle()
 
-                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["leave:Cosmere, slowly"]
                 editor.closed shouldBe 1
             }
         }
@@ -163,7 +180,32 @@ class ReadingOrderEditorPageTest :
                 type("Cosmere, slowly")
                 val _ = kotlinx.browser.window.dispatchEvent(Event("pagehide"))
 
-                editor.calls.filter { it.startsWith("name:") } shouldContainExactly ["name:Cosmere, slowly"]
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") } shouldContainExactly ["leave:Cosmere, slowly"]
+            }
+        }
+
+        test("the path back to the series waits for the name, and Finished takes it there") {
+            frames.onEditor {
+                type("Cosmere, slowly")
+                click(findAll(".ro nav.crumb a")[1])
+
+                editor.calls.filter { it.startsWith("finish:") } shouldContainExactly ["finish:Cosmere, slowly"]
+                router.current.toUrl() shouldBe EDITOR_PATH
+
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.Finished)
+                settle()
+                router.current.toUrl() shouldBe "/series/cosmere"
+            }
+        }
+
+        test("an order that has gone is not named on the way out") {
+            frames.onEditor {
+                type("Cosmere, slowly")
+                editor.state.value = ReadingOrderEditorUiState.Gone
+                settle()
+
+                router.current.toUrl() shouldBe "/series/cosmere"
+                editor.calls.filter { it.startsWith("name:") || it.startsWith("leave:") }.shouldBeEmpty()
             }
         }
 
@@ -192,6 +234,17 @@ class ReadingOrderEditorPageTest :
                     ["The Final Empire", "Elantris", "The Well of Ascension", "Warbreaker", "The Hero of Ages"]
                 click(named("Remove Elantris"))
                 editor.titles() shouldNotContain "Elantris"
+            }
+        }
+
+        test("two quick presses of a row's down button move it two places, whatever the page has drawn") {
+            frames.onEditor {
+                named("Move Elantris down").click()
+                named("Move Elantris down").click()
+                settle()
+
+                editor.calls shouldContainExactly ["down:e-el", "down:e-el"]
+                rowTitles().indexOf("Elantris") shouldBe 2
             }
         }
 
@@ -248,6 +301,7 @@ class ReadingOrderEditorPageTest :
         test("the Undo goes when the editor does") {
             frames.onEditor {
                 click(named("Remove The Final Empire"))
+                toasts.messages.map { it.text } shouldContainExactly ["Removed The Final Empire"]
                 router.navigate(
                     com.calypsan.listenup.web.nav.Routes
                         .series("cosmere"),
@@ -272,20 +326,18 @@ class ReadingOrderEditorPageTest :
         }
 
         test("the dialog says who follows the order, in one sentence each") {
-            val rest = "Their books and listening progress stay as they are."
+            val theirs = "Their books and listening progress stay as they are."
+            val yours = "Your books and listening progress stay as they are."
             val sentences =
                 [
-                    OrderFollowersUi.Unknown to "Anyone who follows it will go back to Series order for Cosmere. $rest",
+                    OrderFollowersUi.Unknown to "Anyone who follows it will stop following it. $theirs",
                     OrderFollowersUi.Nobody to "No one follows it. Books and listening progress stay as they are.",
-                    OrderFollowersUi.OnlyYou to
-                        "Only you follow it. You'll go back to Series order for Cosmere. " +
-                        "Your books and listening progress stay as they are.",
-                    OrderFollowersUi.OnePerson to
-                        "1 person follows it. They'll go back to Series order for Cosmere. $rest",
+                    OrderFollowersUi.OnlyYou to "Only you follow it. You'll stop following it. $yours",
+                    OrderFollowersUi.OnePerson to "1 person follows it. They'll stop following it. $theirs",
                     OrderFollowersUi.People(3, includesYou = false) to
-                        "3 people follow it. They'll go back to Series order for Cosmere. $rest",
+                        "3 people follow it. They'll stop following it. $theirs",
                     OrderFollowersUi.People(3, includesYou = true) to
-                        "3 people follow it, you included. They'll go back to Series order for Cosmere. $rest",
+                        "3 people follow it, you included. You'll all stop following it. $yours",
                 ]
             frames.onEditor {
                 sentences.forEach { [followers, sentence] ->
@@ -306,6 +358,100 @@ class ReadingOrderEditorPageTest :
                 editor.calls shouldContainExactly ["openDelete", "confirmDelete"]
                 findAll("dialog .dlg-actions button").map { it.getAttribute("aria-disabled") } shouldContainExactly
                     ["true", "true"]
+            }
+        }
+
+        test("Delete… waits, and says so, until it knows who follows the order") {
+            val editor = FakeOrderEditor().apply { followersOnOpen = OrderFollowersUi.Counting }
+            frames.onEditor(editor) {
+                click(button("Delete…"))
+                click(button("Delete…"))
+
+                findAll("dialog").shouldBeEmpty()
+                button("Delete…").getAttribute("aria-busy") shouldBe "true"
+                button("Delete…").getAttribute("aria-disabled") shouldBe "true"
+                editor.calls shouldContainExactly ["openDelete"]
+
+                editor.update { copy(deletion = deletion?.copy(followers = OrderFollowersUi.OnePerson)) }
+                settle()
+                find("dialog .dlg-p").textContent.orEmpty() shouldStartWith "1 person follows it."
+                button("Delete…").hasAttribute("aria-busy") shouldBe false
+                awaitFocus { button("Cancel") }
+            }
+        }
+
+        test("a delete that fails closes the dialog, and focus goes back to Delete…") {
+            frames.onEditor {
+                click(button("Delete…"))
+                click(button("Delete order"))
+                editor.update { copy(deletion = null) }
+                settle()
+
+                findAll("dialog").shouldBeEmpty()
+                awaitFocus { button("Delete…") }
+            }
+        }
+
+        test("an error arriving over the delete dialog leaves it open") {
+            frames.onEditor {
+                click(button("Delete…"))
+                toasts.show("Couldn't reach the server.", ToastTone.Failure)
+                settle()
+
+                isReachable(toastsShown().single()) shouldBe true
+                findAll("dialog[open]").size shouldBe 1
+                editor.calls shouldContainExactly ["openDelete"]
+            }
+        }
+
+        test("an Undo that could not be saved offers Undo again") {
+            frames.onEditor {
+                click(named("Remove The Final Empire"))
+                click(toastsShown().single().querySelector(".t-act").unsafeCast<HTMLElement>())
+                toasts.messages.shouldBeEmpty()
+
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.Removed("The Final Empire", editor.lastRemoval!!))
+                settle()
+
+                toasts.messages.map { it.text to it.action?.label } shouldContainExactly
+                    ["Removed The Final Empire" to "Undo"]
+            }
+        }
+
+        test("leaving while it deletes still says it was deleted") {
+            frames.onEditor {
+                click(button("Delete…"))
+                click(button("Delete order"))
+                router.navigate(com.calypsan.listenup.web.nav.Routes.library)
+                settle()
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.Deleted("Ultimate Read Order"))
+                settle()
+
+                toasts.messages.map { it.text } shouldContainExactly ["Deleted Ultimate Read Order"]
+            }
+        }
+
+        test("the same words twice in a row are said twice") {
+            frames.onEditor {
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.Moved("Elantris", 2, 5))
+                settle()
+                val first = said()
+                val _ = editor.events.trySend(ReadingOrderEditorEvent.Moved("Elantris", 2, 5))
+                settle()
+
+                first shouldBe "Elantris, position 2 of 5"
+                (said() == first) shouldBe false
+                said().trim() shouldBe first
+            }
+        }
+
+        test("an address naming another series is put right to the series the order was made for") {
+            frames.onEditor(
+                path = "/series/era1/order/ultimate",
+                openSeriesDetail = fixedSeriesDetail(CosmereOrders.eraOne()),
+            ) {
+                settle()
+                router.current.toUrl() shouldBe EDITOR_PATH
             }
         }
 
@@ -344,6 +490,7 @@ class ReadingOrderEditorPageTest :
 
         test("nothing is asked of the order just by opening it") {
             frames.onEditor {
+                rowTitles().size shouldBe 5
                 editor.calls.shouldBeEmpty()
                 focused() shouldNotBe null
             }

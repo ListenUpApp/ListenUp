@@ -216,6 +216,10 @@ class RowReorderTest :
                     )
                 settle()
                 editor.calls.shouldBeEmpty()
+
+                handle("Elantris").press("mouse").up()
+                settle()
+                editor.calls.first() shouldBe "lift:e-el"
             }
         }
 
@@ -324,6 +328,51 @@ class RowReorderTest :
                 editor.calls.none { it.startsWith("moveLifted") } shouldBe true
                 press(" ")
                 editor.calls.last() shouldBe "lift:e-fe"
+            }
+        }
+
+        /** Another device adds Secret History at the top and takes The Well of Ascension out. */
+        fun FakeOrderEditor.syncMidGesture() =
+            update {
+                val arrived = rows.last().copy(entryId = "e-sh", book = rows.last().book.copy(title = "Secret History"))
+                copy(rows = [arrived] + rows.filterNot { it.entryId == "e-wa" })
+            }
+
+        test("a book arriving and another leaving mid-lift: the keys still move the lifted book, from where it is now") {
+            frames.onEditor {
+                handle("Elantris").focus()
+                press(" ")
+                editor.syncMidGesture()
+                settle()
+
+                press("ArrowDown")
+                press("ArrowDown")
+                press(" ")
+
+                editor.calls.takeLast(3) shouldContainExactly ["moveLifted:2", "moveLifted:3", "drop"]
+                rowTitles() shouldContainExactly
+                    ["Secret History", "The Final Empire", "The Hero of Ages", "Elantris", "Warbreaker"]
+                focused() shouldBe handle("Elantris")
+            }
+        }
+
+        test("a book arriving and another leaving mid-drag: the dragged book lands where the pointer lets go") {
+            frames.onEditor {
+                val drag = handle("Elantris").press("mouse")
+                drag.moveBy(10.0, steps = 2)
+                settle()
+                editor.syncMidGesture()
+                settle()
+
+                val heroOfAges = frame.rect(findAll(".ro-row").first { it.textContent.orEmpty().contains("Hero of Ages") })
+                drag.moveTo(heroOfAges.top + heroOfAges.height / 2 + 6, steps = 4)
+                settle()
+                drag.up()
+                settle()
+
+                editor.calls.last() shouldBe "drop"
+                rowTitles() shouldContainExactly
+                    ["Secret History", "The Final Empire", "The Hero of Ages", "Elantris", "Warbreaker"]
             }
         }
 

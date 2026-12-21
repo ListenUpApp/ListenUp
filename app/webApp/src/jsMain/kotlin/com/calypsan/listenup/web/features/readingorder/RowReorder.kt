@@ -258,10 +258,11 @@ internal class RowReorder(
         if (lifted != null && liftedIndex() == null) cancel()
         val element = list ?: heading ?: return
         val returned = rows.firstOrNull { awaitsReturn && it.entryId in arrived }
+        // One change only: if the book did not come back with it, a later book arriving must not take focus.
+        awaitsReturn = false
         // The toast's Undo may still hold focus on its way out, so a book that came back takes it either way.
         if (returned == null && !isFocusAdrift(element)) return
         val target = if (returned != null) RowFocus(returned.entryId, RowControl.Handle, 0) else held ?: return
-        awaitsReturn = false
         // The row itself, else the one now in its place, else the last.
         val row = rows.firstOrNull { it.entryId == target.entryId } ?: rows.getOrNull(target.index) ?: rows.lastOrNull()
         val control = row?.let { control(it.entryId, target.control) }
@@ -376,7 +377,9 @@ internal fun AttrsScope<HTMLElement>.handleOf(
     onKeyDown { event -> if (reorder.key(event.key, entryId)) event.preventDefault() }
     // Some browsers press a button when Space comes up, even when its going down was taken.
     onKeyUp { event -> if (event.key == " ") event.preventDefault() }
-    // A pointer's click counts its presses; a key's, or a screen reader's, has none.
+    // A pointer's click counts its presses; a key's, or a desktop screen reader's, has none. A touch screen reader's
+    // double tap arrives as a pointer press, which starts and ends a drag that goes nowhere: a lift would not help there
+    // anyway, with no arrow keys to move it, so the row's ↑ ↓ buttons and its menu are how that reader moves a book.
     onClick { event -> if (event.nativeEvent.unsafeCast<UIEvent>().detail == 0) reorder.toggle(entryId) }
 }
 

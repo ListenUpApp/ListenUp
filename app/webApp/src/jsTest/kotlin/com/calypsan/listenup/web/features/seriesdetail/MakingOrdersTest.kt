@@ -9,6 +9,8 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailEvent
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesedit.AddSubSeriesUiState
 import com.calypsan.listenup.web.PHONE
+import com.calypsan.listenup.web.design.ToastTone
+import org.w3c.dom.HTMLElement
 import com.calypsan.listenup.web.SMALL_PHONE
 import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.contentOverflow
@@ -133,7 +135,7 @@ class MakingOrdersTest :
 
         suspend fun OpenEditor.openDialog() {
             openPicker()
-            click(button("New reading order…"))
+            click(findAll(".sd-ord-act").first { it.textContent.orEmpty().startsWith("New ") })
         }
 
         // --- the picker ---
@@ -289,7 +291,7 @@ class MakingOrdersTest :
             }
         }
 
-        test("a confirmation that comes while the dialog is still up is there in the editor too") {
+        test("a confirmation that comes while the dialog is still up waits for it, then can be heard and reached") {
             val series = FakeSeries()
             onSeries(series) {
                 openDialog()
@@ -297,12 +299,47 @@ class MakingOrdersTest :
                 val _ = series.orderMade.trySend(OrderMade("ultimate", "cosmere"))
                 settle()
                 router.current.toUrl() shouldBe "/series/cosmere"
+                toasts.messages.shouldBeEmpty()
 
                 series.show(null)
                 settle()
                 settle()
                 router.current.toUrl() shouldBe "/series/cosmere/order/ultimate"
                 toasts.messages.map { it.text } shouldContainExactly ["Following Ultimate Read Order for Cosmere"]
+                val toast = toastsShown().single()
+                isReachable(toast) shouldBe true
+                isReachable(toast.querySelector(".t-act") as HTMLElement) shouldBe true
+            }
+        }
+
+        test("an error while the name dialog is open shows inside it, and leaves it open") {
+            val series = FakeSeries()
+            onSeries(series) {
+                openDialog()
+                toasts.show("Couldn't reach the server.", ToastTone.Failure)
+                settle()
+
+                val toast = toastsShown().single()
+                isReachable(toast) shouldBe true
+                toast.getAttribute("role") shouldBe "alert"
+                findAll("dialog[open]").size shouldBe 1
+                series.calls shouldNotContain "dismiss"
+
+                click(button("Cancel"))
+                isReachable(toastsShown().single()) shouldBe true
+            }
+        }
+
+        [PHONE, WIDE].forEach { width ->
+            test("an error while the picker is open at $width px leaves it open, and can be reached") {
+                onSeries(width = width) {
+                    openPicker()
+                    toasts.show("Couldn't reach the server.", ToastTone.Failure)
+                    settle()
+
+                    findAll(".sd-orders").size shouldBe 1
+                    isReachable(toastsShown().single()) shouldBe true
+                }
             }
         }
 
@@ -345,7 +382,19 @@ class MakingOrdersTest :
         }
 
         test("with nothing new there is no note") {
-            onSeries { findAll(".ro-nudge").shouldBeEmpty() }
+            onSeries {
+                find(".sd-ord-btn")
+                findAll(".ro-nudge").shouldBeEmpty()
+            }
+        }
+
+        // --- a sub-series ---
+
+        test("on a sub-series page New names the sub-series, and an order from above has no Edit") {
+            onSeries(FakeSeries(CosmereOrders.eraOne().copy(canMakeOrders = true)), path = "/series/era1") {
+                openPicker()
+                actionRows() shouldContainExactly ["New order for Mistborn Era 1…"]
+            }
         }
 
         // --- small screens ---

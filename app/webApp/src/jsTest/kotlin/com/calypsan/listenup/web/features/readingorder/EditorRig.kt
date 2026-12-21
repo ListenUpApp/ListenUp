@@ -6,7 +6,9 @@ import com.calypsan.listenup.web.Pointer
 import com.calypsan.listenup.web.ViewportFrame
 import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.awaitFrame
+import com.calypsan.listenup.web.design.ToastHost
 import com.calypsan.listenup.web.design.ToastQueue
+import org.jetbrains.compose.web.renderComposable
 import com.calypsan.listenup.web.design.ToastTone
 import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders
 import com.calypsan.listenup.web.features.seriesdetail.OpenSeriesDetail
@@ -75,6 +77,20 @@ internal class OpenEditor(
 
     suspend fun settle() = repeat(2) { awaitFrame() }
 
+    /** The toasts on screen, wherever they are shown. */
+    fun toastsShown(): List<HTMLElement> = findAll(".toast")
+
+    /**
+     * Whether a screen reader, or anyone, can reach [element]: an open modal dialog makes everything outside it inert,
+     * and a toast must sit in a live region to be said at all.
+     */
+    fun isReachable(element: HTMLElement): Boolean {
+        val modal = findAll("dialog[open]").lastOrNull()
+        return (modal == null || modal.contains(element)) &&
+            element.closest("[inert]") == null &&
+            element.closest("[aria-live]") != null
+    }
+
     suspend fun awaitFocus(element: () -> Element?) =
         withTimeout(2_000) { while (element() == null || focused() != element()) delay(10) }
 }
@@ -100,13 +116,27 @@ internal suspend fun ViewportFrames.onEditor(
             onToast = { toasts.show(it, ToastTone.Notice) },
             onActionToast = toasts::showAction,
             into = frame,
+            toasts = toasts,
         )
+    // The toasts on screen, as the app shows them over the page: an error arriving must not close what is open.
+    // Made in the frame's own window, so an `as` cast to this window's HTMLElement would fail.
+    val toastHost =
+        frame.host.ownerDocument!!
+            .createElement("div")
+            .unsafeCast<HTMLElement>()
+    toastHost.className = "luw"
+    frame.host.ownerDocument!!
+        .body!!
+        .appendChild(toastHost)
+    val toastView = renderComposable(root = toastHost) { ToastHost(toasts) }
     try {
         val open = OpenEditor(frame, editor, router, toasts)
         open.settle()
         open.check()
     } finally {
         composition.dispose()
+        toastView.dispose()
+        toastHost.remove()
         router.dispose()
         window.history.replaceState(null, "", address)
     }

@@ -90,11 +90,11 @@ private fun OrderRow(
         }
         // Hidden where the row is too narrow for them: the menu beside them says everything they do.
         Div(attrs = { classes("ro-acts") }) {
-            RowButton("Move $title up", WebIcon.ChevronUp, enabled = index > 0) {
-                actions.onMoveTo(row.entryId, index - 1)
-            }
+            // One step from wherever the row is when the press lands, not from where it was drawn: a quick second press,
+            // or a sync between the two, would otherwise move it by an index that no longer holds.
+            RowButton("Move $title up", WebIcon.ChevronUp, enabled = index > 0) { actions.onMoveUp(row.entryId) }
             RowButton("Move $title down", WebIcon.ChevronDown, enabled = index < lastIndex) {
-                actions.onMoveTo(row.entryId, index + 1)
+                actions.onMoveDown(row.entryId)
             }
             RowButton("Remove $title", WebIcon.X) { actions.onRemove(row.entryId) }
         }

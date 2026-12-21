@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.readingorder
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.web.nav.rememberSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,8 +41,6 @@ internal fun ReadingOrderEditorRoute(
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
     titleFocusRequest: Int,
-    /** Lives on after the editor closes: "Deleted …" can come once it has. */
-    outliving: CoroutineScope,
 ) {
     val session = rememberSession(orderId) { openReadingOrderEditor(orderId) }
     var announcement by remember(session) { mutableStateOf("") }
@@ -48,34 +48,44 @@ internal fun ReadingOrderEditorRoute(
 
     EditorEvents(
         session = session,
-        onAnnounce = { announcement = it },
+        // The live region speaks only what changed: the same words twice in a row (two steps that land on the same
+        // position after a sync) get an invisible space, so the second is said too.
+        onAnnounce = { words -> announcement = if (announcement == words) "$words$REPEAT_MARK" else words },
         onToast = onToast,
         onActionToast = onActionToast,
         onUndone = { undoRequest++ },
+        onFinished = { router.navigate(Routes.series(seriesId)) },
     )
     val toast by rememberUpdatedState(onToast)
+    val deleting = remember(session) { DeletingNow() }
     LaunchedEffect(session) {
-        var isDeleting = false
         session.state.collect { state ->
             when (state) {
                 ReadingOrderEditorUiState.Loading -> {}
 
                 is ReadingOrderEditorUiState.Ready -> {
-                    isDeleting = state.deletion?.isDeleting == true
+                    deleting.value = state.deletion?.isDeleting == true
                 }
 
                 ReadingOrderEditorUiState.Gone -> {
-                    if (isDeleting) {
-                        val _ =
-                            outliving.launch {
-                                withTimeoutOrNull(FAREWELL_MS) {
-                                    session.events.filterIsInstance<ReadingOrderEditorEvent.Deleted>().first()
-                                }?.let { toast(deleted(it)) }
-                            }
-                    }
                     // Replaced, not pushed: Back must not lead to the editor of an order that no longer exists.
                     router.replace(Routes.series(seriesId))
                 }
+            }
+        }
+    }
+    // A delete carries on when the page goes, whether the order's going took it or the reader left first, so its
+    // "Deleted …" is listened for somewhere that outlives the page.
+    DisposableEffect(session) {
+        onDispose {
+            if (deleting.value) {
+                // Its own scope: the page's, and the series page's around it, may both be going. Bounded by the wait.
+                val _ =
+                    CoroutineScope(Job()).launch {
+                        withTimeoutOrNull(FAREWELL_MS) {
+                            session.events.filterIsInstance<ReadingOrderEditorEvent.Deleted>().first()
+                        }?.let { toast(deleted(it)) }
+                    }
             }
         }
     }
@@ -85,6 +95,11 @@ internal fun ReadingOrderEditorRoute(
         state = session.state.collectAsState().value,
         addBooks = session.addBooks.collectAsState().value,
         actions = session.actions,
+        // Read at the moment of leaving, not as last drawn: an order that has gone takes the page with it before the
+        // page has drawn it gone, and there is nothing left to name.
+        onLeaveName = { name ->
+            if (session.state.value is ReadingOrderEditorUiState.Ready) session.actions.onCommitNameOnLeaving(name)
+        },
         onOpenLibrary = { router.navigate(Routes.library) },
         onOpenSeries = { id -> router.navigate(Routes.series(id)) },
         announcement = announcement,
@@ -101,7 +116,9 @@ private fun EditorEvents(
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
     onUndone: () -> Unit,
+    onFinished: () -> Unit,
 ) {
+    val finished by rememberUpdatedState(onFinished)
     val toast by rememberUpdatedState(onToast)
     val actionToast by rememberUpdatedState(onActionToast)
     val announce by rememberUpdatedState(onAnnounce)
@@ -114,7 +131,8 @@ private fun EditorEvents(
                 when (event) {
                     is ReadingOrderEditorEvent.Removed -> {
                         // Before the new one shows: the queue folds a toast into one that says the same words, and the
-                        // older one's Undo is for another removal.
+                        // older one's Undo is for another removal. An Undo that could not be saved comes back as the
+                        // same removal, and gets its Undo again.
                         dismissRemoved()
                         dismissRemoved =
                             actionToast(
@@ -136,11 +154,14 @@ private fun EditorEvents(
                         toast(deleted(event))
                     }
 
+                    ReadingOrderEditorEvent.Finished -> {
+                        finished()
+                    }
+
                     is ReadingOrderEditorEvent.Moved,
                     is ReadingOrderEditorEvent.Lifted,
                     is ReadingOrderEditorEvent.Dropped,
                     is ReadingOrderEditorEvent.LiftCancelled,
-                    ReadingOrderEditorEvent.Finished,
                     -> {}
                 }
             }
@@ -151,6 +172,14 @@ private fun EditorEvents(
 }
 
 private fun deleted(event: ReadingOrderEditorEvent.Deleted): String = "Deleted ${event.orderName}"
+
+/** Whether a delete has begun. Plain, not state: nothing is drawn from it. */
+private class DeletingNow {
+    var value = false
+}
+
+/** Makes the same words a change the live region speaks again; nothing a reader sees. */
+private const val REPEAT_MARK = "\u00A0"
 
 /** How long "Deleted …" is listened for after the editor has closed. It may have been said already. */
 private const val FAREWELL_MS = 5_000L
