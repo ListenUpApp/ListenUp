@@ -28,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.test.hasSetTextAction
 
 /** Rotation recreates the activity. The editor comes back where the reader was, the name they were typing unsaved. */
 @RunWith(RobolectricTestRunner::class)
@@ -77,6 +78,30 @@ class ReadingOrderEditorRotationTest {
 
             book("Title 21").assertIsDisplayed()
             log.calls.filter { it.startsWith("commit") || it.startsWith("leave") }.shouldBeEmpty()
+        }
+    }
+
+    private val nameField get() = composeRule.onNode(hasSetTextAction())
+
+    private fun ActivityScenario<ComponentActivity>.turnTo(qualifiers: String) {
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        recreate()
+        onActivity { it.show() }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp")
+    fun `a phone turned on its side and back at the top of the order is still at the top`() {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.show() }
+            nameField.assertIsDisplayed()
+
+            scenario.turnTo("w800dp-h411dp-land")
+            nameField.assertIsDisplayed()
+            scenario.turnTo("w411dp-h800dp")
+
+            nameField.assertIsDisplayed()
         }
     }
 }

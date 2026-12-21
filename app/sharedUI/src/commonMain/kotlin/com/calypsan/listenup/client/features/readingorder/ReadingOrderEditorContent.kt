@@ -367,7 +367,7 @@ private class EditorFocus {
 
 /**
  * Keeps the reader's place in [list] when the layout changes, as turning the device does: narrow, the order's details
- * are the list's first item, and wide they sit beside it, so every book's index moves by one.
+ * are the list's first item, and wide they sit beside it, so every book's index moves by one. The top stays the top.
  */
 @Composable
 private fun KeepPlaceAcrossLayouts(
@@ -378,8 +378,13 @@ private fun KeepPlaceAcrossLayouts(
     LaunchedEffect(isWide) {
         if (laidOutWide == isWide) return@LaunchedEffect
         laidOutWide = isWide
-        val index = list.firstVisibleItemIndex + if (isWide) -1 else 1
-        list.scrollToItem(index.coerceAtLeast(0), list.firstVisibleItemScrollOffset)
+        val index = list.firstVisibleItemIndex
+        val offset = list.firstVisibleItemScrollOffset
+        when {
+            isWide && index == 0 -> list.scrollToItem(0)
+            isWide -> list.scrollToItem(index - 1, offset)
+            index > 0 || offset > 0 -> list.scrollToItem(index + 1, offset)
+        }
     }
 }
 
