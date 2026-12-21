@@ -24,9 +24,11 @@ struct BookReadersDestination: Hashable, Codable {
     let bookId: String
 }
 
-/// Series detail screen.
+/// Series detail screen. `orderId` opens it on a reading order without following it. Optional, so a path saved before
+/// it existed still decodes.
 struct SeriesDestination: Hashable, Codable {
     let id: String
+    var orderId: String?
 }
 
 /// Contributor (author/narrator) detail screen.

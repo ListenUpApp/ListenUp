@@ -386,6 +386,17 @@ struct MainShellModelTests {
         #expect(decoded.focus == nil)
     }
 
+    @Test func aSeriesDestinationDecodesWithoutAnOrder() throws {
+        let decoded = try JSONDecoder().decode(SeriesDestination.self, from: Data(#"{"id":"cosmere"}"#.utf8))
+        #expect(decoded == SeriesDestination(id: "cosmere"))
+    }
+
+    @Test func aSeriesDestinationOnAnOrderRoundTrips() throws {
+        let destination = SeriesDestination(id: "cosmere", orderId: "in-world")
+        let decoded = try JSONDecoder().decode(SeriesDestination.self, from: JSONEncoder().encode(destination))
+        #expect(decoded == destination)
+    }
+
     @Test func aBookDestinationWithItsReadersInViewRoundTrips() throws {
         let destination = BookDestination(id: "wok", focus: .readers)
         let decoded = try JSONDecoder().decode(BookDestination.self, from: JSONEncoder().encode(destination))

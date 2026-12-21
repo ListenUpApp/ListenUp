@@ -19,6 +19,8 @@ import Shared
 /// sized from the width, beside the book `List` on the right.
 struct SeriesDetailView: View {
     let seriesId: String
+    /// The reading order to open on without following it.
+    var orderId: String?
 
     @Environment(\.presentShellSheet) private var presentShellSheet
     @State private var showAuthors: Bool = false
@@ -41,7 +43,7 @@ struct SeriesDetailView: View {
         WithObserver(id: activeSeriesId) { deps in
             let vm = deps.createSeriesDetailViewModel()
             let obs = SeriesDetailObserver(viewModel: vm, playerObserver: deps.playerObserver)
-            obs.loadSeries(seriesId: activeSeriesId)
+            obs.open(seriesId: activeSeriesId, lookingAt: orderId)
             return obs
         } content: { observer in
             Group {

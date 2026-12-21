@@ -20,7 +20,7 @@ struct BookDetailHero: View {
     let seriesPaths: [BookSeriesPathItem]
     /// The book's place in each reading order you follow, and how many others hold it.
     var orderLines: [BookOrderLineItem] = []
-    var otherOrderCount = 0
+    var otherOrders: [OtherOrderItem] = []
     /// Tappable author chips; falls back to `author` text when empty.
     let authors: [CastMember]
     /// Plain authors string for the no-contributors fallback.
@@ -54,7 +54,7 @@ struct BookDetailHero: View {
                 seriesPathLines
                     .padding(.top, Spacing.m)
             }
-            BookOrderLines(lines: orderLines, otherOrderCount: otherOrderCount)
+            BookOrderLines(lines: orderLines, otherOrders: otherOrders)
 
             summary
         }

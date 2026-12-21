@@ -14,6 +14,26 @@ enum ElsewhereFixture {
         )
     ]
 
+    /// The others, as the shared state lists them: two made for Cosmere, one for a sub-series.
+    static let others = [
+        otherRow("in-world", "In-world chronology", maker: "Jess", number: 9, total: 18),
+        otherRow("newcomers", "Cosmere for newcomers", maker: "Theo", number: 3, total: 8),
+        otherRow(
+            "secret", "Era 1 with the Secret History", maker: nil, number: 3, total: 4,
+            series: SeriesCrumb(id: "era1", name: "Mistborn Era 1")
+        )
+    ].map { OtherOrderItem($0) }
+
+    static func otherRow(
+        _ id: String, _ name: String, maker: String?, number: Int32, total: Int32,
+        series: SeriesCrumb = SeriesCrumb(id: "cosmere", name: "Cosmere"), followingOn: String? = nil
+    ) -> BookOrderRow {
+        BookOrderRow(
+            orderId: id, orderName: name, makerName: maker, number: number, total: total, seriesId: series.id,
+            seriesName: series.name, followingOn: followingOn
+        )
+    }
+
     static func upNextCard(
         orderId: String = "ultimate", orderName: String = "Ultimate Read Order", bookId: String = "alloy",
         title: String = "The Alloy of Law", isDownloaded: Bool = false

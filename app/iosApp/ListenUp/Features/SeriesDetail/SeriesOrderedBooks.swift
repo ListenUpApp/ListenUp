@@ -32,6 +32,9 @@ struct SeriesBooksHeader: View {
                         // The colour, not the style: a list header already dims its text once.
                         .foregroundStyle(Color.secondary)
                 }
+                if let look = order.justLooking {
+                    JustLookingNote(look: look, orderName: order.selectedName) { actions.choose(order.selected) }
+                }
             } else {
                 titleLine
             }
@@ -64,6 +67,37 @@ struct SeriesBooksHeader: View {
             .accessibilityLabel(
                 String(localized: isUp ? "series.sort_ascending_a11y" : "series.sort_descending_a11y")
             )
+        }
+    }
+}
+
+/// "Just looking. You follow Ultimate Read Order here.", with Follow, which takes the next line when large text leaves
+/// it no room.
+private struct JustLookingNote: View {
+    let look: JustLooking
+    let orderName: String
+    let onFollow: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: Spacing.s))
+        layout {
+            Text(look.note)
+                .font(.footnote)
+                .foregroundStyle(Color.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onFollow) {
+                Text(String(localized: "series.order_follow"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.luTintInk)
+                    .frame(minWidth: TapTarget.minimum, minHeight: TapTarget.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SeriesOrderText.follow(orderName))
         }
     }
 }

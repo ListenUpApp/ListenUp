@@ -13,7 +13,7 @@ struct ReadingOrdersElsewhereTests {
         var path: [SeriesDestination] = []
         let hosted = await HostedView(
             NavigationStack(path: Binding(get: { path }, set: { path = $0 })) {
-                BookOrderLines(lines: ElsewhereFixture.lines, otherOrderCount: 0)
+                BookOrderLines(lines: ElsewhereFixture.lines, otherOrders: [])
                     .navigationDestination(for: SeriesDestination.self) { Text(verbatim: $0.id) }
             }
         )
@@ -35,7 +35,7 @@ struct ReadingOrdersElsewhereTests {
     }
 
     @Test func aBookInNoOrderShowsNothing() async {
-        let hosted = await HostedView(BookOrderLines(lines: [], otherOrderCount: 0))
+        let hosted = await HostedView(BookOrderLines(lines: [], otherOrders: []))
         defer { hosted.close() }
         #expect(hosted.stops.isEmpty, "\(hosted.tree)")
     }
@@ -56,12 +56,87 @@ struct ReadingOrdersElsewhereTests {
             seriesId: "s"
         )
         let hosted = await HostedView(
-            NavigationStack { ScrollView { BookOrderLines(lines: [line], otherOrderCount: 2).padding(.horizontal) } },
+            NavigationStack {
+                ScrollView { BookOrderLines(lines: [line], otherOrders: ElsewhereFixture.others).padding(.horizontal) }
+            },
             size: CGSize(width: 375, height: 1200), dynamicTypeSize: .accessibility5
         )
         defer { hosted.close() }
         let stop = try #require(hosted.stops(labelContaining: "The complete Cosmere").first, "\(hosted.tree)")
         #expect(stop.frame.minX >= 0 && stop.frame.maxX <= 375, "\(stop.frame)")
+    }
+
+    // MARK: - The other orders
+
+    /// The quiet line opens the list, and a row opens its order's page on that order.
+    @Test func theQuietLineOpensTheListAndARowOpensThePageOnItsOrder() async throws {
+        var opened: [SeriesDestination] = []
+        let hosted = await HostedView(
+            BookOrderLines(lines: ElsewhereFixture.lines, otherOrders: ElsewhereFixture.others)
+                .environment(\.openSeries, { opened.append($0) })
+        )
+        defer { hosted.close() }
+        let line = try #require(hosted.stop(labelled: "Also in 3 reading orders"), "\(hosted.tree)")
+        #expect(line.isButton)
+        #expect(line.frame.height >= TapTarget.minimum)
+
+        #expect(hosted.activate(labelled: line.label))
+        let row = "In-world chronology, Book 9 of 18 · by Jess"
+        await settle(hosted) { hosted.stop(labelled: row) != nil }
+        #expect(hosted.stop(labelled: "Reading Orders") != nil, "\(hosted.tree)")
+        #expect(opened.isEmpty)
+
+        #expect(hosted.activate(labelled: row), "\(hosted.tree)")
+        #expect(opened == [SeriesDestination(id: "cosmere", orderId: "in-world")])
+        await settle(hosted) { hosted.stop(labelled: row) == nil }
+        #expect(hosted.stop(labelled: row) == nil, "the list closes behind the page it opened")
+    }
+
+    @Test func theOrdersAreListedUnderTheSeriesTheyWereMadeFor() async {
+        let groups = OtherOrderGroup.groups(of: ElsewhereFixture.others)
+        #expect(groups.map(\.seriesName) == ["Cosmere", "Mistborn Era 1"])
+        #expect(groups.map { $0.orders.map(\.orderId) } == [["in-world", "newcomers"], ["secret"]])
+
+        let hosted = await host(ElsewhereFixture.others)
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "Made for Cosmere")?.isHeader == true, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Made for Mistborn Era 1")?.isHeader == true, "\(hosted.tree)")
+        // Its maker's profile hasn't synced.
+        #expect(hosted.stop(labelled: "Era 1 with the Secret History, Book 3 of 4")?.isButton == true, "\(hosted.tree)")
+    }
+
+    @Test func anOrderYouFollowOnAnotherSeriesSaysWhere() async {
+        let row = ElsewhereFixture.otherRow(
+            "ultimate", "Ultimate Read Order", maker: "Theo", number: 3, total: 12,
+            followingOn: "The Stormlight Archive"
+        )
+        let hosted = await host([OtherOrderItem(row)])
+        defer { hosted.close() }
+        let label = "Ultimate Read Order, Book 3 of 12 · by Theo, Following on The Stormlight Archive"
+        #expect(hosted.stop(labelled: label) != nil, "\(hosted.tree)")
+    }
+
+    @Test func theListFitsTheLargestText() async throws {
+        let long = ElsewhereFixture.otherRow(
+            "long", "The complete Cosmere, publication-faithful, with every novella", maker: "Marisol", number: 31,
+            total: 47, followingOn: "The Stormlight Archive"
+        )
+        let hosted = await host([OtherOrderItem(long)], dynamicTypeSize: .accessibility5)
+        defer { hosted.close() }
+        let row = try #require(hosted.stops(labelContaining: "The complete Cosmere").first, "\(hosted.tree)")
+        #expect(row.frame.minX >= 0 && row.frame.maxX <= 375, "\(row.frame)")
+    }
+
+    private func host(_ orders: [OtherOrderItem], dynamicTypeSize: DynamicTypeSize = .large) async -> HostedView {
+        await HostedView(
+            OtherOrdersList(orders: orders, onOpen: { _ in }),
+            size: CGSize(width: 375, height: 1600), dynamicTypeSize: dynamicTypeSize
+        )
+    }
+
+    /// Waits out a sheet's animation.
+    private func settle(_ hosted: HostedView, until isDone: () -> Bool) async {
+        for _ in 0..<20 where !isDone() { await hosted.settle() }
     }
 
     // MARK: - Home

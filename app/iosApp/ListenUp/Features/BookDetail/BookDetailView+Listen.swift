@@ -11,7 +11,7 @@ extension BookDetailView {
             subtitle: observer.subtitle,
             seriesPaths: observer.seriesPaths,
             orderLines: observer.orderLines,
-            otherOrderCount: observer.otherOrderCount,
+            otherOrders: observer.otherOrders,
             authors: observer.heroAuthors,
             author: observer.authors,
             narrators: observer.heroNarrators,

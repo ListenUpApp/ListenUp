@@ -1,24 +1,20 @@
 import SwiftUI
 
 /// Where a book sits in reading orders, under its series paths: a link for each order you follow, then one quiet line
-/// counting the others. Nothing when no order holds the book.
+/// that counts the others and opens a list of them. Nothing when no order holds the book.
 struct BookOrderLines: View {
     let lines: [BookOrderLineItem]
-    let otherOrderCount: Int
+    let otherOrders: [OtherOrderItem]
 
     var body: some View {
-        if !lines.isEmpty || otherOrderCount > 0 {
+        if !lines.isEmpty || !otherOrders.isEmpty {
             VStack(spacing: 6) {
                 ForEach(lines) { line in
                     NavigationLink(value: SeriesDestination(id: line.seriesId)) { BookOrderLineLabel(line: line) }
                         .buttonStyle(.plain)
                 }
-                if otherOrderCount > 0 {
-                    Text(BookOrderText.others(otherOrderCount, isAlso: !lines.isEmpty))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(minHeight: TapTarget.minimum)
+                if !otherOrders.isEmpty {
+                    OtherOrdersLine(orders: otherOrders, isAlso: !lines.isEmpty)
                 }
             }
             .padding(.top, Spacing.xxs)
@@ -50,6 +46,56 @@ private struct BookOrderLineLabel: View {
     }
 }
 
+/// "Also in 2 reading orders ›". Its list is a half-height sheet on iPhone and a popover pointing at the line where the
+/// width is regular (HIG, Popovers: "reserve popovers for wide views").
+private struct OtherOrdersLine: View {
+    let orders: [OtherOrderItem]
+    let isAlso: Bool
+
+    @Environment(\.openSeries) private var openSeries
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @State private var isListOpen = false
+
+    var body: some View {
+        Button { isListOpen = true } label: {
+            HStack(spacing: 6) {
+                Text(BookOrderText.others(orders.count, isAlso: isAlso))
+                    .multilineTextAlignment(.center)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(QuietLineButtonStyle())
+        .popover(isPresented: $isListOpen) {
+            OtherOrdersList(orders: orders, showsClose: widthClass != .regular) { order in
+                isListOpen = false
+                openSeries(SeriesDestination(id: order.seriesId, orderId: order.orderId))
+            }
+            .frame(idealWidth: 380, idealHeight: 420)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+/// Secondary words with no shape of their own until pressed.
+private struct QuietLineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: TapTarget.minimum)
+            .background(
+                configuration.isPressed ? Color.luFill : Color.clear,
+                in: RoundedRectangle(cornerRadius: TapTarget.minimum / 2, style: .continuous)
+            )
+            .contentShape(Rectangle())
+    }
+}
+
 /// What Book Detail says about reading orders.
 enum BookOrderText {
     /// "Book 4 of 12 in Ultimate Read Order", with the order's name set apart.
@@ -71,5 +117,14 @@ enum BookOrderText {
         case (false, 1): String(localized: "book.order_in_one")
         case (false, _): String(format: String(localized: "book.order_in"), Int32(count))
         }
+    }
+
+    /// "Book 9 of 18 · by Jess", or "Book 9 of 18" until its maker's profile has synced.
+    static func place(_ order: OtherOrderItem) -> String {
+        let number = Int32(order.number), total = Int32(order.total)
+        guard let maker = order.makerName else {
+            return String(format: String(localized: "book.order_row_place"), number, total)
+        }
+        return String(format: String(localized: "book.order_row_place_by"), number, total, maker)
     }
 }

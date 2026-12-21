@@ -32,7 +32,7 @@ extension View {
     func contentDestinations() -> some View {
         self
             .navigationDestination(for: SeriesDestination.self) { destination in
-                SeriesDetailView(seriesId: destination.id)
+                SeriesDetailView(seriesId: destination.id, orderId: destination.orderId)
                     .heroDestination(seriesHeroID(destination.id))
             }
             .navigationDestination(for: ContributorDestination.self) { destination in

@@ -362,7 +362,7 @@ struct MainTabView: View {
         // Applied on the NavigationStack (not its root content) so pushed destinations AND the
         // sheets they present inherit it — lets the Cast & Credits sheet push a contributor onto
         // THIS tab's main stack (a full page) instead of navigating inside the sheet.
-        .environment(\.openSeries, { shell.open(SeriesDestination(id: $0)) })
+        .environment(\.openSeries, { shell.open($0) })
         .environment(\.navigateToContributor, { shell.open(ContributorDestination(id: $0)) })
         .environment(\.openLibraryNewestFirst, { shell.openLibraryNewestFirst() })
         .environment(\.openDiscoverLeaderboard, { shell.landOnLeaderboard() })
@@ -495,9 +495,9 @@ extension EnvironmentValues {
     /// Progress heading uses it.
     @Entry var openLibraryInProgress: () -> Void = {}
 
-    /// Push a series' page onto this tab's stack: Show Reading Order in an Up Next card's menu. Provided by
-    /// `MainTabView`.
-    @Entry var openSeries: (String) -> Void = { _ in }
+    /// Push a series' page onto this tab's stack: Show Reading Order in an Up Next card's menu, and a row of Book
+    /// Detail's list of reading orders. Provided by `MainTabView`.
+    @Entry var openSeries: (SeriesDestination) -> Void = { _ in }
 
     /// Push an activity row's book, shelf or person onto this tab's stack: its context menu and
     /// VoiceOver actions (spec §3.5). Provided by `MainTabView`.

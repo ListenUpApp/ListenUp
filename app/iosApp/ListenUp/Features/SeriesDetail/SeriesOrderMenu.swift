@@ -11,8 +11,8 @@ struct SeriesOrderActions {
 }
 
 /// The order the page's books are listed in, as a pop-up button: its label is the order showing, its menu every order
-/// on offer with a checkmark on that one (HIG, Pop-up buttons: "a flat list of mutually exclusive options"). Past a
-/// handful of user-made orders it goes on to "All Reading Orders…", which opens them all in a searchable list.
+/// on offer with a checkmark on the one you follow (HIG, Pop-up buttons: "a flat list of mutually exclusive options").
+/// Past a handful of user-made orders it goes on to "All Reading Orders…", which opens them all in a searchable list.
 /// Last come New and Edit, for a reader who may.
 struct SeriesOrderMenu: View {
     let order: SeriesOrderPage
@@ -56,9 +56,9 @@ struct SeriesOrderMenu: View {
         .accessibilityValue(order.accessibilityValue)
     }
 
-    /// Whether `option` is the order showing; setting it, either way, picks it.
+    /// Whether `option` is the order you follow; setting it, either way, picks it.
     private func isShowing(_ option: SeriesOrderOption) -> Binding<Bool> {
-        Binding(get: { option.pick == order.selected }, set: { _ in actions.choose(option.pick) })
+        Binding(get: { option.pick == order.followed }, set: { _ in actions.choose(option.pick) })
     }
 
     private var label: some View {
@@ -77,6 +77,13 @@ struct SeriesOrderMenu: View {
         .padding(.vertical, Spacing.xs)
         .frame(minHeight: TapTarget.minimum)
         .background(Color.luFill, in: RoundedRectangle(cornerRadius: TapTarget.minimum / 2))
+        .overlay {
+            // Dashed while you are just looking: shown, not chosen.
+            if order.justLooking != nil {
+                RoundedRectangle(cornerRadius: TapTarget.minimum / 2)
+                    .strokeBorder(Color.luTintInk, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            }
+        }
         .contentShape(Rectangle())
     }
 }
@@ -99,7 +106,7 @@ struct SeriesOrderListSheet: View {
                             SelectableOptionRow(
                                 title: option.name,
                                 subtitle: option.detail,
-                                isSelected: option.pick == order.selected,
+                                isSelected: option.pick == order.followed,
                                 onSelect: {
                                     dismiss()
                                     onChoose(option.pick)

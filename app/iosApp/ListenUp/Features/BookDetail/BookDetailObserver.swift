@@ -19,7 +19,7 @@ final class BookDetailObserver {
     /// The book's place in each reading order you follow.
     private(set) var orderLines: [BookOrderLineItem] = []
     /// How many other reading orders hold the book.
-    private(set) var otherOrderCount = 0
+    private(set) var otherOrders: [OtherOrderItem] = []
     private(set) var bookDescription: String = ""
     private(set) var narrators: String = ""
     private(set) var year: Int?
@@ -400,7 +400,7 @@ final class BookDetailObserver {
             subtitle = r.subtitle
             seriesPaths = r.seriesPaths.map(BookSeriesPathItem.init)
             orderLines = r.orderLines.map(BookOrderLineItem.init)
-            otherOrderCount = r.otherOrders.count
+            otherOrders = r.otherOrders.map(OtherOrderItem.init)
             bookDescription = r.descriptionText
             narrators = r.narrators
             year = r.year.map { Int($0) }

@@ -115,6 +115,43 @@ struct SeriesOrderAccessibilityTests {
         #expect(large.stops.allSatisfy { $0.frame.maxX <= 393.5 && $0.frame.minX >= -0.5 }, "\(large.tree)")
     }
 
+    // MARK: - Just looking
+
+    @Test func aLookSaysSoAndOffersFollow() async throws {
+        let hosted = await host(Fixture.ready(order: Fixture.looking()))
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "Just looking. You follow In-world chronology here.") != nil, "\(hosted.tree)")
+        let follow = try #require(hosted.stop(labelled: "Follow Ultimate Read Order"), "\(hosted.tree)")
+        #expect(follow.isButton)
+        #expect(follow.frame.height >= TapTarget.minimum - 0.5, "\(follow)")
+    }
+
+    @Test func anOrderYouFollowOffersNoFollow() async {
+        let hosted = await host(Fixture.ready(order: Fixture.following()))
+        defer { hosted.close() }
+        #expect(hosted.stops(labelContaining: "Just looking").isEmpty, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Follow Ultimate Read Order") == nil, "\(hosted.tree)")
+    }
+
+    /// Follow picks the order showing.
+    @Test func followPicksTheOrderShowing() async {
+        var chosen: [SeriesOrderPick] = []
+        let hosted = await HostedView(SeriesBooksHeader(
+            title: "Books", count: 4, order: SeriesOrderPage(Fixture.ready(order: Fixture.looking())),
+            actions: SeriesOrderActions(choose: { chosen.append($0) }, showAll: {})
+        ))
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: "Follow Ultimate Read Order"), "\(hosted.tree)")
+        #expect(chosen == [Fixture.ultimatePick])
+    }
+
+    @Test func atAX5TheLookFitsTheScreen() async {
+        let hosted = await host(Fixture.ready(order: Fixture.looking()), dynamicTypeSize: .accessibility5)
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "Follow Ultimate Read Order") != nil, "\(hosted.tree)")
+        #expect(hosted.stops.allSatisfy { $0.frame.maxX <= 393.5 && $0.frame.minX >= -0.5 }, "\(hosted.tree)")
+    }
+
     // MARK: - The full list
 
     @Test func theFullListMarksTheOrderShowingAndChoosesAnother() async throws {

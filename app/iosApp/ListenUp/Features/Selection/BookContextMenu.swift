@@ -167,7 +167,7 @@ struct BookContextMenuItems: View {
         case .showReadingOrder:
             if let orderSeriesId {
                 Button(String(localized: "home.show_reading_order_ios"), systemImage: "list.number") {
-                    openSeries(orderSeriesId)
+                    openSeries(SeriesDestination(id: orderSeriesId))
                 }
             }
         case .addToShelf:

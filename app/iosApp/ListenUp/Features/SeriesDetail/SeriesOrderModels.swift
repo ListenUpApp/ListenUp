@@ -139,6 +139,21 @@ struct FullOrderNote: Hashable {
     let link: String
 }
 
+/// The page shows an order you don't follow on it.
+struct JustLooking: Hashable {
+    /// What you do follow here; nil when nobody chose.
+    var followed: SeriesOrderPick?
+    /// Its name, when someone made it.
+    var followedName: String?
+
+    /// "Just looking. You follow Ultimate Read Order here."
+    var note: String {
+        SeriesOrderText.justLooking(
+            following: followed.map { SeriesOrderText.name(of: $0, userMadeName: followedName) }
+        )
+    }
+}
+
 /// Everything the order switcher says, and the list it produces.
 struct SeriesOrderPage: Hashable {
     /// Whether the page shows the switcher at all.
@@ -153,6 +168,14 @@ struct SeriesOrderPage: Hashable {
     var bookCount = 0
     /// The series to name where a new order is offered; nil at the top of the hierarchy.
     var newOrderSeriesName: String?
+    /// Set while the page shows `selected` without your following it.
+    var justLooking: JustLooking?
+
+    /// The order you follow here, which the menu ticks: the one showing, unless you are just looking.
+    var followed: SeriesOrderPick {
+        guard let justLooking else { return selected }
+        return justLooking.followed ?? .series
+    }
 
     /// Most user-made orders the menu lists before it hands over to the full list.
     static let menuLimit = 5
@@ -175,13 +198,13 @@ struct SeriesOrderPage: Hashable {
     /// True when there are more orders than the menu lists.
     var hasMoreThanMenu: Bool { userGroups.flatMap(\.options).count > Self.menuLimit }
 
-    /// The menu's groups: the first few user-made orders, the one showing always among them.
+    /// The menu's groups: the first few user-made orders, the one you follow always among them.
     var menuGroups: [SeriesOrderGroup] {
         guard hasMoreThanMenu else { return allGroups }
         let picks = userGroups.flatMap(\.options).map(\.pick)
         var listed = Set(picks.prefix(Self.menuLimit))
-        if picks.contains(selected), !listed.contains(selected) {
-            listed = Set(picks.prefix(Self.menuLimit - 1) + [selected])
+        if picks.contains(followed), !listed.contains(followed) {
+            listed = Set(picks.prefix(Self.menuLimit - 1) + [followed])
         }
         return [.builtIn] + userGroups.filtered { listed.contains($0.pick) }
     }
@@ -212,9 +235,11 @@ struct SeriesOrderPage: Hashable {
         )
     }
 
-    /// The button's VoiceOver value: "Ultimate Read Order, From Cosmere".
+    /// The button's VoiceOver value: "Ultimate Read Order, From Cosmere". A look says so here too, or it would pass
+    /// for the order you follow.
     var accessibilityValue: String {
-        [selectedName, fullOrderNote?.source, followingOn].compactMap(\.self).joined(separator: ", ")
+        let look = justLooking.map { _ in SeriesOrderText.justLooking(following: nil) }
+        return [selectedName, fullOrderNote?.source, followingOn, look].compactMap(\.self).joined(separator: ", ")
     }
 }
 
@@ -250,7 +275,10 @@ extension SeriesOrderPage {
             listing: SeriesOrderListing(order.list, makerName: order.featured?.makerName),
             pageName: ready.seriesName,
             bookCount: ready.books.count,
-            newOrderSeriesName: ready.newOrderSeriesName
+            newOrderSeriesName: ready.newOrderSeriesName,
+            justLooking: order.justLooking.map { look in
+                JustLooking(followed: look.followed.map { SeriesOrderPick($0) }, followedName: look.followedName)
+            }
         )
     }
 }

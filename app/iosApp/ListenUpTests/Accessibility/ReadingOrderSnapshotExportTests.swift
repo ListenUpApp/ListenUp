@@ -54,6 +54,37 @@ struct ReadingOrderSnapshotExportTests {
         try await export("I-05-only-others", showing: bookPage([], 1))
     }
 
+    /// The list over the book's page: a half-height sheet on iPhone, a popover on iPad.
+    @Test func otherOrders() async throws {
+        for look in Look.all {
+            try await export(
+                "also-in-list", look: look, then: { $0.activate(labelled: "Also in 2 reading orders") },
+                showing: bookPage([ElsewhereFixture.lines[0]], 2)
+            )
+        }
+        let following = OtherOrderItem(ElsewhereFixture.otherRow(
+            "ultimate", "Ultimate Read Order", maker: "Theo", number: 3, total: 12,
+            followingOn: "The Stormlight Archive"
+        ))
+        let long = OtherOrderItem(ElsewhereFixture.otherRow(
+            "long", "The complete Cosmere, publication-faithful, with every novella and short story in its place",
+            maker: "Marisol", number: 31, total: 47
+        ))
+        for look in [Look.phone, Look(name: "-dark", appearance: .dark), Look.all[3]] {
+            try await export("also-in-many", look: look, showing: OtherOrdersList(
+                orders: [following, long] + ElsewhereFixture.others, onOpen: { _ in }
+            ))
+        }
+    }
+
+    @Test func justLooking() async throws {
+        let state = SeriesOrderFixture.ready(order: SeriesOrderFixture.looking())
+        for look in Look.all { try await export("just-looking", look: look, showing: page(state)) }
+        try await export(
+            "just-looking-menu", then: { $0.activate(labelled: "Reading Order") }, showing: page(state)
+        )
+    }
+
     private func bookPage(_ lines: [BookOrderLineItem], _ others: Int) -> some View {
         let era = BookSeriesPathItem(
             seriesId: "era1", seriesName: "Mistborn Era 1", sequence: "1",
@@ -65,7 +96,8 @@ struct ReadingOrderSnapshotExportTests {
             ScrollView {
                 BookDetailHero(
                     header: nil, title: "The Final Empire", subtitle: nil, seriesPaths: [era], orderLines: lines,
-                    otherOrderCount: others, authors: [], author: "Brandon Sanderson", narrators: [],
+                    otherOrders: Array(ElsewhereFixture.others.prefix(others)), authors: [],
+                    author: "Brandon Sanderson", narrators: [],
                     narratorsText: "Michael Kramer", duration: "24 hr 39 min", year: 2006, isAbridged: false,
                     onOpenCast: {}
                 )

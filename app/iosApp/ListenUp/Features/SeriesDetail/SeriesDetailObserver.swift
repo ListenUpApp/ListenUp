@@ -165,7 +165,14 @@ final class SeriesDetailObserver {
 
     // MARK: - Actions
 
-    func loadSeries(seriesId: String) { viewModel.loadSeries(seriesId: seriesId) }
+    /// Show a series, on the order `orderId` when there is one: a look at it, which follows nothing.
+    func open(seriesId: String, lookingAt orderId: String? = nil) {
+        if let orderId {
+            viewModel.lookAtOrder(seriesId: seriesId, orderId: orderId)
+        } else {
+            viewModel.loadSeries(seriesId: seriesId)
+        }
+    }
 
     /// Start/resume the series at its resume target.
     func continueSeries() {
