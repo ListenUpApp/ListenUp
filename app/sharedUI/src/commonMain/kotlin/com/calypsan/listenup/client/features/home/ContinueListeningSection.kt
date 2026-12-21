@@ -54,12 +54,12 @@ private val RowCardMinWidth = 140.dp
 private const val ROW_CARD_CAP = 6
 
 /**
- * "Everything in progress": every book in progress, the loaded one first (Simon, 2026-10-27; Home has no Resume hero).
+ * "Continue listening": every book in progress, the loaded one first (Simon, 2026-10-27; Home has no Resume hero).
  * Absent entirely when there are none (the caller drops the block). The header ends with In
  * Library, which opens the Library filtered to In progress.
  */
 @Composable
-internal fun EverythingInProgressSection(
+internal fun ContinueListeningSection(
     items: List<ContinueListeningItem>,
     width: HomeWidth,
     selection: HomeSelection,

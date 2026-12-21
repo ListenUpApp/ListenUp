@@ -246,8 +246,8 @@ fun HomePreviewGallery() {
             GalleryLabel("Greeting")
             HomeHeader(timeOfDay = TimeOfDay.Evening, firstName = PREVIEW_USER_NAME, isWide = false)
 
-            GalleryLabel("Everything in progress")
-            EverythingInProgressSection(
+            GalleryLabel("Continue listening")
+            ContinueListeningSection(
                 items = mockContinue(),
                 width = HomeWidth.Compact,
                 selection = HomeSelection.None,

@@ -129,7 +129,7 @@ private fun HomeBlockContent(
         }
 
         HomeBlock.ContinueListening -> {
-            EverythingInProgressSection(
+            ContinueListeningSection(
                 items = state.continueListening,
                 width = width,
                 selection = selection,

@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 
 /** Spec §2.5 on Android: one label per card, author always, narrator only on wide windows, no now-playing marker. */
 @RunWith(RobolectricTestRunner::class)
-class EverythingInProgressSectionTest {
+class ContinueListeningSectionTest {
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -45,7 +45,7 @@ class EverythingInProgressSectionTest {
         onOpenInProgress: () -> Unit = {},
     ) = composeRule.setContent {
         MaterialTheme {
-            EverythingInProgressSection(
+            ContinueListeningSection(
                 items = [babel(), ContinueListeningItem.Loading("pending")],
                 width = width,
                 selection = HomeSelection.None,

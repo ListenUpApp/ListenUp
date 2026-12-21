@@ -126,7 +126,7 @@ internal fun HomeSkeletonSlot(modifier: Modifier = Modifier) {
     }
 }
 
-/** "Everything in progress" over three card-sized skeletons, read as one "Loading books". */
+/** "Continue listening" over three card-sized skeletons, read as one "Loading books". */
 @Composable
 internal fun HomeSkeletonRail(modifier: Modifier = Modifier) {
     val label = stringResource(Res.string.home_loading_books_a11y)

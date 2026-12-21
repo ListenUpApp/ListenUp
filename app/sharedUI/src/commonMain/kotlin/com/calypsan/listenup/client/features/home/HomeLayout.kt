@@ -26,7 +26,7 @@ internal data class HomeActions(
     val onOpenLeaderboard: () -> Unit,
     val onOpenShelf: (String) -> Unit,
     val onCreateShelf: () -> Unit,
-    /** Opens Library filtered to In progress (Everything in progress's "In Library"). */
+    /** Opens Library filtered to In progress (the "In Library" button on Continue listening). */
     val onOpenInProgress: () -> Unit = {},
     /** Opens Discover (the quiet slots' second button). */
     val onOpenDiscover: () -> Unit = {},
