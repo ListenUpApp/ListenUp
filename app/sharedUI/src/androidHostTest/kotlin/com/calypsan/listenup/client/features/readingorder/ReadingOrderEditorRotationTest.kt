@@ -29,6 +29,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 
 /** Rotation recreates the activity. The editor comes back where the reader was, the name they were typing unsaved. */
 @RunWith(RobolectricTestRunner::class)
@@ -102,6 +105,22 @@ class ReadingOrderEditorRotationTest {
             scenario.turnTo("w411dp-h800dp")
 
             nameField.assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h800dp")
+    fun `turning the device halfway through typing a name saves nothing, and keeps what was typed`() {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { it.show() }
+            nameField.performClick()
+            nameField.performTextReplacement("Cosmere, my w")
+            composeRule.waitForIdle()
+
+            scenario.turnTo("w800dp-h411dp-land")
+
+            nameField.assertTextContains("Cosmere, my w")
+            log.calls.filter { it.startsWith("commit") || it.startsWith("leave") }.shouldBeEmpty()
         }
     }
 }

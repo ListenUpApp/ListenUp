@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.series_order_name_label
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.runtime.setValue
 
 /**
  * The order's name while it is typed. It is saved when the reader is done with it, never per keystroke: when the field
@@ -116,6 +117,8 @@ internal fun OrderNameField(
     // Focus is lost as the screen goes too, which saves the name its own way: a save started here only after the
     // frame, when a screen that has gone has nothing left to start it, can't show an error on it.
     val afterFrame = rememberCoroutineScope()
+    // The field says it has no focus as it appears too, as it does after a rotation: nothing was left, so nothing saves.
+    var hadFocus by remember { mutableStateOf(false) }
     ListenUpTextField(
         state = draft.text,
         label = stringResource(Res.string.series_order_name_label),
@@ -129,7 +132,8 @@ internal fun OrderNameField(
         },
         modifier =
             modifier.fillMaxWidth().onFocusChanged {
-                if (!it.hasFocus) afterFrame.launch { draft.commit() }
+                if (hadFocus && !it.hasFocus) afterFrame.launch { draft.commit() }
+                hadFocus = it.hasFocus
             },
     )
 }
