@@ -4,7 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -37,19 +41,30 @@ internal class ZeroVolumePause(
     private val isSilent: () -> Boolean,
     private val scope: CoroutineScope,
 ) : Player.Listener {
-    private var wasPlaying = false
     private var silenceChosen = false
+    private var hasEnded = false
     private var countdown: Job? = null
 
-    /** The device's media volume, or its mute, may have changed. */
+    /** The device's media volume, its mute, or the output it plays on may have changed. */
     fun onVolumeChanged() = update()
 
+    /** A stream that drops and recovers never comes through here: [Player.getPlayWhenReady] stays true throughout. */
     override fun onPlayWhenReadyChanged(
         playWhenReady: Boolean,
         reason: Int,
-    ) = update()
+    ) {
+        if (playWhenReady) playPressed()
+        update()
+    }
 
-    override fun onPlaybackStateChanged(playbackState: Int) = update()
+    /** A finished book played again goes back to playing without play ever having been let go. */
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (hasEnded) playPressed()
+        hasEnded = playbackState == Player.STATE_ENDED
+        update()
+    }
+
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) = update()
 
     /** Another book taking over from a playing one is a fresh press of play, with no pause between to show it. */
     override fun onTimelineChanged(
@@ -57,19 +72,19 @@ internal class ZeroVolumePause(
         reason: Int,
     ) {
         if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
-        wasPlaying = false
+        playPressed()
         update()
     }
 
-    private fun update() {
-        // Not isPlaying: a book that is buffering, or waiting out a navigation prompt, is still on its way to playing.
-        val playing =
-            player.playWhenReady && player.playbackState in [Player.STATE_BUFFERING, Player.STATE_READY]
-        val silent = isSilent()
-        silenceChosen = silent && (silenceChosen || (playing && !wasPlaying))
-        wasPlaying = playing
+    private fun playPressed() {
+        silenceChosen = isSilent()
+    }
 
-        if (!playing || !silent || silenceChosen) {
+    private fun update() {
+        val silent = isSilent()
+        silenceChosen = silenceChosen && silent
+
+        if (!silent || silenceChosen || !isPlayingOrBuffering()) {
             countdown?.cancel()
         } else if (countdown?.isActive != true) {
             countdown =
@@ -79,6 +94,12 @@ internal class ZeroVolumePause(
                 }
         }
     }
+
+    /** False while a call or a spoken prompt holds the book: a pause then would cancel its return afterwards. */
+    private fun isPlayingOrBuffering(): Boolean =
+        player.playWhenReady &&
+            player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            player.playbackState in [Player.STATE_BUFFERING, Player.STATE_READY]
 }
 
 /**
@@ -90,13 +111,13 @@ internal fun AudioManager.isMediaSilent(): Boolean =
         (isStreamMute(AudioManager.STREAM_MUSIC) || getStreamVolume(AudioManager.STREAM_MUSIC) == 0)
 
 /**
- * Calls [onChanged] on the main thread whenever a stream's volume or mute changes, until the returned receiver is
- * unregistered.
+ * Calls [onChanged] on the main thread whenever a stream's volume or mute changes, or an output (headphones, a
+ * Bluetooth speaker) comes or goes, since each has a volume of its own. Until the returned watch is closed.
  *
  * This is instead of ExoPlayer's device volume control, which would also hand every connected controller (a car, a
  * watch, another app) the commands to change the phone's volume.
  */
-internal fun Context.registerVolumeReceiver(onChanged: () -> Unit): BroadcastReceiver {
+internal fun Context.watchMediaVolume(onChanged: () -> Unit): AutoCloseable {
     val receiver =
         object : BroadcastReceiver() {
             override fun onReceive(
@@ -110,5 +131,18 @@ internal fun Context.registerVolumeReceiver(onChanged: () -> Unit): BroadcastRec
             addAction(STREAM_MUTE_CHANGED_ACTION)
         }
     ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-    return receiver
+
+    val outputs =
+        object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = onChanged()
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = onChanged()
+        }
+    val audioManager = getSystemService(AudioManager::class.java)
+    audioManager.registerAudioDeviceCallback(outputs, Handler(Looper.getMainLooper()))
+
+    return AutoCloseable {
+        unregisterReceiver(receiver)
+        audioManager.unregisterAudioDeviceCallback(outputs)
+    }
 }

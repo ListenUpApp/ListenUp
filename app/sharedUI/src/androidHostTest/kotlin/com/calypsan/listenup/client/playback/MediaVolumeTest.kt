@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.playback
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Looper
 import io.kotest.matchers.shouldBe
@@ -13,6 +14,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.ShadowAudioManager
 
 /** What counts as silence from the device's side, and how a change to it is heard about. */
@@ -44,18 +46,47 @@ class MediaVolumeTest {
     }
 
     @Test
-    fun `volume and mute changes are heard until the receiver is unregistered`() {
+    fun `volume and mute changes are heard until the watch is closed`() {
         var changes = 0
-        val receiver = context.registerVolumeReceiver { changes++ }
+        val watch = watching { changes++ }
 
         send("android.media.VOLUME_CHANGED_ACTION")
         changes shouldBe 1
         send("android.media.STREAM_MUTE_CHANGED_ACTION")
         changes shouldBe 2
 
-        context.unregisterReceiver(receiver)
+        watch.close()
         send("android.media.VOLUME_CHANGED_ACTION")
         changes shouldBe 2
+    }
+
+    // Each output keeps its own volume, and moving between them posts no volume change.
+    @Test
+    fun `headphones coming and going are heard until the watch is closed`() {
+        var changes = 0
+        val watch = watching { changes++ }
+        val headphones = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES).build()
+
+        shadowOf(audio).addOutputDevice(headphones, true)
+        shadowOf(Looper.getMainLooper()).idle()
+        changes shouldBe 1
+        shadowOf(audio).removeOutputDevice(headphones, true)
+        shadowOf(Looper.getMainLooper()).idle()
+        changes shouldBe 2
+
+        watch.close()
+        shadowOf(audio).addOutputDevice(headphones, true)
+        shadowOf(Looper.getMainLooper()).idle()
+        changes shouldBe 2
+    }
+
+    /** Android reports the outputs already there as soon as anyone asks to hear about them; [onChanged] follows that. */
+    private fun watching(onChanged: () -> Unit): AutoCloseable {
+        var isSettled = false
+        val watch = context.watchMediaVolume { if (isSettled) onChanged() }
+        shadowOf(Looper.getMainLooper()).idle()
+        isSettled = true
+        return watch
     }
 
     private fun send(action: String) {
