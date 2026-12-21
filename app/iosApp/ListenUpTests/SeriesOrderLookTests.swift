@@ -35,6 +35,18 @@ struct SeriesOrderLookTests {
         #expect(tabs.openings.last == ["load cosmere"])
     }
 
+    /// The order was followed on another device while the app was closed, so this page never says "Just looking".
+    /// Picking another order still ends the look.
+    @Test func aPickEndsALookThatNeverShowed() async {
+        let tabs = await Tabs(opening: SeriesDestination(id: "cosmere", orderId: "in-world"))
+        defer { tabs.close() }
+        tabs.show(Fixture.following())
+        tabs.pages.last?.observer.handle(Fixture.followed(SeriesOrderChoiceUiPublication.shared, orderName: nil))
+        await tabs.rebuild()
+        #expect(tabs.openings.count > 1)
+        #expect(tabs.openings.last == ["load cosmere"])
+    }
+
     /// Out of sight for a while, the page goes through Loading and comes back still looking.
     @Test func aPageRebuiltDuringItsLookKeepsLooking() async {
         let tabs = await Tabs(opening: SeriesDestination(id: "cosmere", orderId: "in-world"))

@@ -126,7 +126,8 @@ final class SeriesDetailObserver {
     func progress(for bookId: String) -> ListeningProgress? { bookProgress[bookId] }
     func isFinished(_ bookId: String) -> Bool { finishedBookIds.contains(bookId) }
 
-    /// The reader followed the order they were looking at, picked another, or it left the page.
+    /// The reader followed the order they were looking at, picked another, or it left the page. Can be called twice for
+    /// one look, and for a page that was never looking.
     @ObservationIgnored var onLookEnded: () -> Void = {}
 
     private let viewModel: SeriesDetailViewModel
@@ -237,6 +238,8 @@ final class SeriesDetailObserver {
     func handle(_ event: any SeriesDetailEvent) {
         switch event.sealedType() {
         case .orderFollowed(let followedType):
+            // Also here, for a look the page never got to show: the reader has chosen, so it must not come back.
+            onLookEnded()
             let followed = followedType.value
             announceFollowing(SeriesOrderPick(followed.choice), orderName: followed.orderName)
         }
