@@ -147,20 +147,33 @@ final class HostedView {
         return action.actionHandler?(action) ?? false
     }
 
-    /// Opens the press-and-hold menu of the list row holding the first stop labelled `label`, as a long press would,
-    /// and reports whether there was one to open.
+    /// Opens the press-and-hold menu of the list row or card holding the first stop labelled `label`, as a long press
+    /// would, and reports whether there was one to open.
     @discardableResult
     func openContextMenu(onStopLabelled label: String) -> Bool {
         let present = Selector(("_presentMenuAtLocation:"))
         typealias Present = @convention(c) (NSObject, Selector, CGPoint) -> Void
         guard let frame = stop(labelled: label)?.frame else { return false }
         let point = CGPoint(x: frame.midX, y: frame.midY)
-        for case let list as UICollectionView in scrollViews {
-            guard let menu = list.contextMenuInteraction, menu.responds(to: present) else { continue }
-            unsafeBitCast(menu.method(for: present), to: Present.self)(menu, present, list.convert(point, from: nil))
+        let listMenus = scrollViews.compactMap { ($0 as? UICollectionView)?.contextMenuInteraction }
+        for menu in listMenus + contextMenus(at: point) {
+            guard let view = menu.view, menu.responds(to: present) else { continue }
+            unsafeBitCast(menu.method(for: present), to: Present.self)(menu, present, view.convert(point, from: nil))
             return true
         }
         return false
+    }
+
+    /// The menus attached to the views under `point`, innermost first.
+    private func contextMenus(at point: CGPoint) -> [UIContextMenuInteraction] {
+        var found: [UIContextMenuInteraction] = []
+        func walk(_ view: UIView) {
+            guard !view.isHidden, view.bounds.contains(view.convert(point, from: nil)) else { return }
+            view.subviews.reversed().forEach(walk)
+            found += view.interactions.compactMap { $0 as? UIContextMenuInteraction }
+        }
+        walk(window)
+        return found
     }
 
     /// Raises the first adjustable stop labelled `label` one step, as VoiceOver's swipe up would, and reports whether one
