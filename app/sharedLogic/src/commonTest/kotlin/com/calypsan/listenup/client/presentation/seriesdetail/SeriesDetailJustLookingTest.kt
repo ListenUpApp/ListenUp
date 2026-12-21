@@ -18,11 +18,13 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration.Companion.seconds
 
 /** A series page opened to look at an order: it shows that order, says what the reader follows, and stores nothing. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -179,6 +181,61 @@ class SeriesDetailJustLookingTest :
                 advanceUntilIdle()
 
                 page.ready.order.run { selected to justLooking } shouldBe (followed to null)
+            }
+        }
+
+        test("a page that is just looking says so without a break: when it reloads, and whatever else changes meanwhile") {
+            runTest {
+                val page = openPage("cosmere", library("cosmere" to ultimate.choice))
+                page.viewModel.lookAtOrder("cosmere", "chronology")
+                advanceUntilIdle()
+                page.screen.cancel()
+                val looks = mutableListOf<JustLookingUi?>()
+
+                fun watch() =
+                    backgroundScope.launch {
+                        page.viewModel.state
+                            .filterIsInstance<SeriesDetailUiState.Ready>()
+                            .collect { looks += it.order.justLooking }
+                    }
+
+                fun change(transform: (ReadingOrders) -> ReadingOrders) {
+                    page.repository.readingOrders.update(transform)
+                    advanceUntilIdle()
+                    runCurrent()
+                }
+
+                // Out of sight long enough for the page to load again when the reader comes back.
+                val before = watch()
+                runCurrent()
+                before.cancel()
+                advanceTimeBy(6.seconds)
+                val _ = watch()
+                page.viewModel.lookAtOrder("cosmere", "chronology")
+                runCurrent()
+                advanceUntilIdle()
+
+                change { it.copy(orders = [ultimate, chronology.copy(name = "Renamed", entries = chronology.entries.reversed())]) }
+                change { it.copy(orders = it.orders + order("new", "cosmere", "New", "Jess", "alloy")) }
+                change { it.copy(choices = mapOf(SeriesId("cosmere") to ReadingOrderChoice.PublicationOrder)) }
+                page.finish("warbreaker")
+                advanceUntilIdle()
+                runCurrent()
+
+                looks.distinct() shouldContainExactly
+                    [JustLookingUi(followed, "Ultimate Read Order"), JustLookingUi(SeriesOrderChoiceUi.Publication, followedName = null)]
+            }
+        }
+
+        test("a pick on the page just left doesn't end the look at the next one") {
+            runTest {
+                val page = openPage("cosmere", library("cosmere" to ultimate.choice))
+                advanceUntilIdle()
+                page.viewModel.chooseOrder(followed)
+                page.viewModel.lookAtOrder("mistborn", "chronology")
+                advanceUntilIdle()
+
+                page.ready.order.justLooking shouldBe JustLookingUi(followed, "Ultimate Read Order", SeriesCrumb("cosmere", "Cosmere"))
             }
         }
 

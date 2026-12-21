@@ -13,7 +13,8 @@ import com.calypsan.listenup.client.domain.model.BookListItem
  * @property groups the user-made orders on offer: the page's own, then those of each series above it, nearest
  *   first. A series with none to offer has no group.
  * @property list the books as [selected] lists them.
- * @property justLooking set while the page shows [selected] without following it; null on every other page.
+ * @property justLooking set while the page shows [selected] without following it; null on every other page. Once set, a
+ *   ready page that has it null has stopped looking. A page that is loading again says nothing either way.
  */
 data class SeriesOrderUi(
     val selected: SeriesOrderChoiceUi = SeriesOrderChoiceUi.Series,

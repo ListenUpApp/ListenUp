@@ -159,7 +159,9 @@ class SeriesDetailViewModel internal constructor(
             seriesRepository.observeSeriesWithBooks(id),
             seriesRepository.observeSeriesLineage(id),
             combine(orderResolver, orderAccess, looking) { resolver, access, look ->
-                resolver.ordersOn(SeriesId(id), access, lookingAt = stillLooking(look, resolver.shownOn(SeriesId(id))))
+                val seriesId = SeriesId(id)
+                val here = look?.takeIf { it.seriesId == seriesId }
+                resolver.ordersOn(seriesId, access, lookingAt = stillLooking(here, resolver.shownOn(seriesId)))
             }.distinctUntilChanged(),
         ) { seriesWithBooks, lineage, orders -> seriesWithBooks?.let { seriesPage(it, lineage, orders) } }
 
@@ -204,7 +206,7 @@ class SeriesDetailViewModel internal constructor(
     ) {
         if (seriesIdFlow.value != seriesId || openedToLookAt != lookAt) {
             openedToLookAt = lookAt
-            looking.value = lookAt?.let { Looking(it, endsWith = ReadingOrderChoice.UserMade(it)) }
+            looking.value = lookAt?.let { Looking(SeriesId(seriesId), it, endsWith = ReadingOrderChoice.UserMade(it)) }
         }
         if (seriesIdFlow.value != seriesId) {
             folds.value = ReaderFolds()
@@ -268,7 +270,8 @@ class SeriesDetailViewModel internal constructor(
         val orders = orderResolver.first()
         val picked = choice.toChoice()
         if (orders.shownOn(seriesId).asChoice() == picked) {
-            looking.value = null
+            // By now another page may be open, looking at an order of its own.
+            looking.update { look -> look?.takeUnless { it.seriesId == seriesId } }
             return
         }
         val previous = orders.ownChoice(seriesId)
@@ -671,8 +674,9 @@ private fun SeriesOrderUi.foldedBy(folds: ReaderFolds): SeriesOrderUi {
     return copy(list = numbered.copy(isNotInOrderCollapsed = isCollapsed))
 }
 
-/** The page shows [orderId] without the reader following it, until the series shows [endsWith]. */
+/** [seriesId]'s page shows [orderId] without the reader following it, until the series shows [endsWith]. */
 private data class Looking(
+    val seriesId: SeriesId,
     val orderId: ReadingOrderId,
     val endsWith: ReadingOrderChoice,
 )
