@@ -40,6 +40,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** The next book in a followed reading order comes first in Continue listening, on every width. */
 @Config(qualifiers = Windows.PHONE)
@@ -96,6 +99,29 @@ class HomeUpNextTest {
         composeRule.onNodeWithText("Ultimate Read Order", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(label).performClick()
         opened shouldBe ["next-in-ultimate"]
+    }
+
+    @Test
+    fun `cards that arrive after the books in progress are in view on a phone`() {
+        var arrived by mutableStateOf(emptyList<UpNextCard>())
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(400.dp)) {
+                    ContinueListeningSection(
+                        items = List(4) { readyItem("book$it") },
+                        upNext = arrived,
+                        width = HomeWidth.Compact,
+                        selection = HomeSelection.None,
+                        onOpenBook = {},
+                        onOpenInProgress = {},
+                    )
+                }
+            }
+        }
+        composeRule.runOnIdle { arrived = three() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Up next in Ultimate Read Order", substring = true).assertIsDisplayed()
     }
 
     @Test
