@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.navigation
 
 import androidx.navigation3.runtime.NavKey
+import kotlin.uuid.Uuid
 
 /**
  * Opens [destination] from the screen [from], first closing anything stacked above [from].
@@ -53,4 +54,17 @@ internal fun MutableList<NavKey>.openFromOutside(
 internal fun MutableList<NavKey>.popFrom(screen: NavKey) {
     val index = lastIndexOf(screen)
     if (index > 0) subList(index, size).clear()
+}
+
+/**
+ * Opens the page of the series [seriesId] showing its reading order [orderId], without following it.
+ *
+ * Pages of equal routes share their saved state and view model, so a second look at an order would find the first one's
+ * page, where the look has ended. Every look therefore gets a route of its own.
+ */
+internal fun MutableList<NavKey>.lookAtOrder(
+    seriesId: String,
+    orderId: String,
+) {
+    add(SeriesDetail(seriesId, lookAtOrderId = orderId, visit = Uuid.random().toString()))
 }

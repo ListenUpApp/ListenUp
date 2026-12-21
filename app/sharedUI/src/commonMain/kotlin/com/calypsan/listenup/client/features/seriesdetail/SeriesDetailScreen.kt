@@ -93,7 +93,7 @@ fun SeriesDetailScreen(
     /** Outlives this page, so that following a new order can still be undone in its editor. */
     messageScope: CoroutineScope,
     /** A reading order to show without following it; null for the one the reader follows here. */
-    lookAtOrderId: String? = null,
+    lookAtOrderId: String?,
     viewModel: SeriesDetailViewModel = koinViewModel(),
 ) {
     SeriesOrderMessages(

@@ -67,7 +67,7 @@ internal fun sampleRoutes(): List<Route> =
         add(ChapterEditor(bookId = "test-book-id"))
         add(BulkEdit(bookIds = ["test-book-a", "test-book-b"]))
         add(SeriesDetail(seriesId = "test-series-id"))
-        add(SeriesDetail(seriesId = "test-series-id", lookAtOrderId = "test-order-id"))
+        add(SeriesDetail(seriesId = "test-series-id", lookAtOrderId = "test-order-id", visit = "test-visit"))
         add(
             BrowseFacet(
                 kind = com.calypsan.listenup.client.domain.model.FacetKind.Tag,

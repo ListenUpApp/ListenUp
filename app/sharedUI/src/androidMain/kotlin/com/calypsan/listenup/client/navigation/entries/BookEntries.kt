@@ -37,6 +37,7 @@ import com.calypsan.listenup.client.presentation.genredestination.GenreDestinati
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import com.calypsan.listenup.client.navigation.lookAtOrder
 
 /**
  * Book navigation entries.
@@ -70,7 +71,7 @@ internal fun EntryProviderScope<NavKey>.bookEntries(
                     backStack.add(SeriesDetail(seriesId))
                 },
                 onLookAtOrder = { seriesId, orderId ->
-                    backStack.add(SeriesDetail(seriesId, lookAtOrderId = orderId))
+                    backStack.lookAtOrder(seriesId, orderId)
                 },
                 onContributorClick = { contributorId ->
                     backStack.add(ContributorDetail(contributorId))
