@@ -2,7 +2,10 @@ package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.domain.BookProgress
 
-/** Where the reader is with a book, as far as picking the next one goes. It holds no position, so playing changes nothing. */
+/**
+ * Where the reader is with a book, as far as picking the next one goes. It holds no position, so playing changes nothing
+ * until the end credits: there each save moves [Finished.atMs], unless the book has been marked finished.
+ */
 internal sealed interface BookReadingState {
     /** Finished, at [atMs]: when it was marked finished, else when it was last played. */
     data class Finished(
