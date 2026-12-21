@@ -6,6 +6,25 @@ import androidx.room3.Upsert
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.Flow
 
+/** How far the reader is through one book: a row of [PlaybackPositionDao.observeReadingProgress]. */
+internal data class ReadingProgressRow(
+    val bookId: BookId,
+    val positionMs: Long,
+    val durationMs: Long,
+    val isFinished: Boolean,
+    val finishedAt: Long?,
+    val lastPlayedAt: Long,
+)
+
+/** Finds each position and its book by key, so its cost follows the books asked for and not the library. */
+internal const val READING_PROGRESS_SQL = """
+    SELECT p.bookId AS bookId, p.positionMs AS positionMs, b.totalDuration AS durationMs, p.isFinished AS isFinished,
+           p.finishedAt AS finishedAt, COALESCE(p.lastPlayedAt, p.updatedAt) AS lastPlayedAt
+      FROM playback_positions p
+      INNER JOIN books b ON b.id = p.bookId
+     WHERE p.bookId IN (:bookIds) AND p.deletedAt IS NULL
+"""
+
 /**
  * Room DAO for [PlaybackPositionEntity] operations.
  *
@@ -83,6 +102,13 @@ internal interface PlaybackPositionDao {
      */
     @Query("SELECT * FROM playback_positions WHERE bookId IN (:bookIds) AND deletedAt IS NULL")
     suspend fun getByBookIds(bookIds: List<BookId>): List<PlaybackPositionEntity>
+
+    /**
+     * How far the reader is through each of [bookIds], leaving out those with no live position. Re-emits on every
+     * position or book write, so map it to something a position tick doesn't change.
+     */
+    @Query(READING_PROGRESS_SQL)
+    fun observeReadingProgress(bookIds: List<BookId>): Flow<List<ReadingProgressRow>>
 
     /**
      * Update only the playback position and timestamps for an existing record.

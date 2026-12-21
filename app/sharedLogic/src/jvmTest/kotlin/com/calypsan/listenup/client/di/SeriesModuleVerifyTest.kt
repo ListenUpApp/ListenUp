@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.di
 import kotlinx.coroutines.CoroutineScope
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderDao
@@ -19,7 +20,9 @@ import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.repository.PendingImageUploads
 import com.calypsan.listenup.client.domain.repository.ImageStorage
+import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
+import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import io.kotest.core.spec.style.FunSpec
@@ -51,6 +54,9 @@ import org.koin.test.verify.verify
  *  - [PendingImageUploads] — owned by `mediaModule`.
  *  - [BookRepository] — owned by `bookModule`.
  *  - [InboxRepository] — owned by `collectionModule`.
+ *  - [PlaybackPositionDao] — owned by `persistenceModule`.
+ *  - [LoadedBookRepository] — owned by `playerModule`.
+ *  - [DownloadRepository] — owned by `mediaModule`.
  *  - [CoroutineScope] (`appScope`) — owned by `appCoreModule`.
  */
 @OptIn(KoinExperimentalAPI::class)
@@ -68,6 +74,9 @@ class SeriesModuleVerifyTest :
                         ReadingOrderBookDao::class,
                         ReadingOrderFollowDao::class,
                         PublicProfileDao::class,
+                        PlaybackPositionDao::class,
+                        LoadedBookRepository::class,
+                        DownloadRepository::class,
                         CollectionBookDao::class,
                         OfflineEditor::class,
                         AuthSession::class,

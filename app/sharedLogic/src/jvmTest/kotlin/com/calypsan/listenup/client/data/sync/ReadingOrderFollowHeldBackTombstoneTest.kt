@@ -194,6 +194,7 @@ private class Device(
             entryDao = db.readingOrderBookDao(),
             followDao = db.readingOrderFollowDao(),
             publicProfileDao = db.publicProfileDao(),
+            playbackPositionDao = db.playbackPositionDao(),
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
             collectionBookDao = db.collectionBookDao(),

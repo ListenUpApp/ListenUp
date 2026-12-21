@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.scan.ScanIssue
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookAvailability
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
@@ -184,6 +185,7 @@ internal fun heldBookViewModel(
             object : LoadedBookRetry {
                 override fun retryServerFor(bookId: BookId) = Unit
             },
+        observeBookOrders = { flowOf(BookOrders()) },
     )
 }
 

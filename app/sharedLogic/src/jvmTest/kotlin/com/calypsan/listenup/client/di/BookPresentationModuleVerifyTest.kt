@@ -33,6 +33,7 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.usecase.book.LoadBookForEditUseCase
 import com.calypsan.listenup.client.domain.usecase.book.UpdateBookUseCase
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
 import com.calypsan.listenup.client.domain.usecase.shelf.AddBooksToShelfUseCase
 import com.calypsan.listenup.client.domain.usecase.shelf.CreateShelfUseCase
 import com.calypsan.listenup.core.error.ErrorBus
@@ -131,6 +132,9 @@ class BookPresentationModuleVerifyTest :
                         LoadedBookPlayhead::class,
                         // The player's Retry: Book Detail's Retry on the player's stopped book is the player's own.
                         LoadedBookRetry::class,
+                        // The orders that hold a book: a lambda built in the same definition from the use case.
+                        ObserveBookOrdersUseCase::class,
+                        Function1::class,
                         // Who is listening now, and for whom: Book Detail's readers ring a live listener.
                         ActiveSessionRepository::class,
                         AuthSession::class,

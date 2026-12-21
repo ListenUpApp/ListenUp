@@ -3,8 +3,6 @@
 package com.calypsan.listenup.client.presentation.library
 
 import com.calypsan.listenup.api.sync.BookSyncPayload
-import com.calypsan.listenup.api.sync.ContributorSyncPayload
-import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
@@ -15,30 +13,24 @@ import com.calypsan.listenup.client.data.local.db.BookEntityMapper
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.api.ContributorService
 import com.calypsan.listenup.api.BookService
-import com.calypsan.listenup.api.SeriesService
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.repository.BookDetailJoinSources
 import com.calypsan.listenup.client.data.repository.BookRepositoryImpl
-import com.calypsan.listenup.client.data.repository.ContributorRepositoryImpl
-import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
-import com.calypsan.listenup.client.data.repository.SeriesRepositoryImpl
-import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
-import com.calypsan.listenup.client.data.sync.PendingOperationQueue
-import com.calypsan.listenup.client.data.sync.PendingOperationSender
-import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.data.sync.domains.booksDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
 import com.calypsan.listenup.client.domain.model.ContributorRole
-import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.GenreRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.stubImageStorage
+import com.calypsan.listenup.client.test.db.realBookRepository
+import com.calypsan.listenup.client.test.db.realSeriesRepository
+import com.calypsan.listenup.client.test.db.realContributorRepository
+import com.calypsan.listenup.client.test.db.realPlaybackPositionRepository
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -236,75 +228,3 @@ private fun bookRepositoryWith(
             ).toHandler(transactionRunner = transactionRunner, registry = ClientSyncDomainRegistry()),
     )
 }
-
-// ───────────────────────────────── real repositories over Room ─────────────────────────────────
-//
-// The observe-flows touch only the DAOs + ImageStorage; every other collaborator (RPC, network,
-// API, sync handlers, pending queue) is mocked because the read path never invokes it.
-
-private fun mockImageStorage(): ImageStorage = mock<ImageStorage> { every { exists(any()) } returns false }
-
-private fun realBookRepository(db: ListenUpDatabase): BookRepositoryImpl {
-    val transactionRunner = RoomTransactionRunner(db)
-    val genreRepository = mock<GenreRepository> { every { observeGenresForBook(any()) } returns MutableStateFlow([]) }
-    val tagRepository =
-        mock<com.calypsan.listenup.client.domain.repository.TagRepository> {
-            every { observeTagsForBook(any()) } returns MutableStateFlow([])
-        }
-    val moodRepository =
-        mock<com.calypsan.listenup.client.domain.repository.MoodRepository> {
-            every { observeMoodsForBook(any()) } returns MutableStateFlow([])
-        }
-    return BookRepositoryImpl(
-        bookDao = db.bookDao(),
-        chapterDao = mock<ChapterDao>(),
-        audioFileDao = mock<AudioFileDao>(),
-        searchDao = db.searchDao(),
-        collectionBookDao = db.collectionBookDao(),
-        transactionRunner = transactionRunner,
-        imageStorage = mockImageStorage(),
-        joinSources = BookDetailJoinSources(genreRepository, tagRepository, moodRepository),
-        networkMonitor = mock<NetworkMonitor> { every { isOnline() } returns false },
-        channel = RpcChannel.forTest(mock<BookService>()),
-        bookSyncDomainHandler =
-            booksDomain(
-                database = db,
-                mapper = BookEntityMapper(),
-                imageStorage = stubImageStorage(),
-            ).toHandler(transactionRunner = transactionRunner, registry = ClientSyncDomainRegistry()),
-    )
-}
-
-private fun realSeriesRepository(db: ListenUpDatabase): SeriesRepositoryImpl =
-    SeriesRepositoryImpl(
-        seriesDao = db.seriesDao(),
-        bookDao = db.bookDao(),
-        searchDao = db.searchDao(),
-        networkMonitor = mock<NetworkMonitor> { every { isOnline() } returns false },
-        imageStorage = mockImageStorage(),
-        channel = RpcChannel.forTest(mock<SeriesService>()),
-        seriesSyncHandler = mock<SyncDomainHandler<SeriesSyncPayload>>(),
-    )
-
-private fun realContributorRepository(db: ListenUpDatabase): ContributorRepositoryImpl =
-    ContributorRepositoryImpl(
-        contributorDao = db.contributorDao(),
-        bookDao = db.bookDao(),
-        searchDao = db.searchDao(),
-        networkMonitor = mock<NetworkMonitor> { every { isOnline() } returns false },
-        imageStorage = mockImageStorage(),
-        channel = RpcChannel.forTest(mock<ContributorService>()),
-        contributorSyncHandler = mock<SyncDomainHandler<ContributorSyncPayload>>(),
-    )
-
-private fun realPlaybackPositionRepository(db: ListenUpDatabase): PlaybackPositionRepositoryImpl =
-    PlaybackPositionRepositoryImpl(
-        dao = db.playbackPositionDao(),
-        transactionRunner = RoomTransactionRunner(db),
-        pendingQueue =
-            PendingOperationQueue(
-                dao = db.pendingOperationV2Dao(),
-                sender = PendingOperationSender { AppResult.Success(Unit) },
-            ),
-        authSession = mock<AuthSession>(),
-    )

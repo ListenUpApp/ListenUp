@@ -11,6 +11,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
@@ -102,6 +103,12 @@ internal class BookDetailFixture {
 
     /** The player's answer to Book Detail's Retry. */
     val loadedBookRetry = FakeLoadedBookRetry()
+
+    private val orders = mutableMapOf<String, MutableStateFlow<BookOrders>>()
+
+    /** The reading orders that hold [bookId]; none until a spec sets them. */
+    fun ordersOf(bookId: String): MutableStateFlow<BookOrders> =
+        orders.getOrPut(bookId) { MutableStateFlow(BookOrders()) }
 
     /** How many times Book Detail asked the server to be probed again. */
     var reachabilityRetries = 0
@@ -220,6 +227,7 @@ internal class BookDetailFixture {
             loadedBookRepository = FakeLoadedBookRepository(loadedBookId, loaded),
             playhead = FakeLoadedBookPlayhead(playhead),
             loadedBookRetry = loadedBookRetry,
+            observeBookOrders = { id -> ordersOf(id) },
         )
 }
 

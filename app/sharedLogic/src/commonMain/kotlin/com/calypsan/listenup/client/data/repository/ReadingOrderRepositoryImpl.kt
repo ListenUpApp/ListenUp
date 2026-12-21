@@ -13,6 +13,7 @@ import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.api.result.mapSuspend
 import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
@@ -28,6 +29,8 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.readingorder.BookReadingState
+import com.calypsan.listenup.client.domain.readingorder.bookReadingStateOf
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.core.BookId
@@ -64,6 +67,7 @@ internal class ReadingOrderRepositoryImpl(
     private val entryDao: ReadingOrderBookDao,
     private val followDao: ReadingOrderFollowDao,
     private val publicProfileDao: PublicProfileDao,
+    private val playbackPositionDao: PlaybackPositionDao,
     private val offlineEditor: OfflineEditor,
     private val authSession: AuthSession,
     private val collectionBookDao: CollectionBookDao,
@@ -95,11 +99,30 @@ internal class ReadingOrderRepositoryImpl(
                             entries = entriesByOrder[order.id].orEmpty(),
                         )
                     },
-                choices = follows.associate { SeriesId(it.seriesId) to it.toChoice() },
+                choices = follows.toChoices(),
             )
         }.flowOn(IODispatcher) // groups the whole library's entries: keep it off the collector (Main).
             // Room re-runs a query on any write to its table, whether or not a row it returns changed.
             .distinctUntilChanged()
+
+    override fun observeChoices(): Flow<Map<SeriesId, ReadingOrderChoice>> =
+        followDao.observeLive().map { it.toChoices() }.distinctUntilChanged()
+
+    override fun observeReadingStates(bookIds: Set<BookId>): Flow<Map<BookId, BookReadingState>> =
+        playbackPositionDao
+            .observeReadingProgress(bookIds.toList())
+            .map { rows ->
+                rows.associate { row ->
+                    row.bookId to
+                        bookReadingStateOf(
+                            positionMs = row.positionMs,
+                            durationMs = row.durationMs,
+                            isFinished = row.isFinished,
+                            finishedAtMs = row.finishedAt,
+                            lastPlayedAtMs = row.lastPlayedAt,
+                        )
+                }
+            }.distinctUntilChanged()
 
     /** Display names by user id. A profile row also changes with every listening total, which no order shows. */
     private fun observeDisplayNames(): Flow<Map<String, String>> =
@@ -409,6 +432,9 @@ private fun ReadingOrderChoice?.toMutation(seriesId: SeriesId): ReadingOrderFoll
     } else {
         ReadingOrderFollowMutation.Choose(seriesId.value, kind, readingOrderIdOrNull()?.value)
     }
+
+private fun List<ReadingOrderFollowEntity>.toChoices(): Map<SeriesId, ReadingOrderChoice> =
+    associate { SeriesId(it.seriesId) to it.toChoice() }
 
 /** A kind this build doesn't know can only come from a newer server; it reads as Series order. */
 private fun ReadingOrderFollowEntity.toChoice(): ReadingOrderChoice =
