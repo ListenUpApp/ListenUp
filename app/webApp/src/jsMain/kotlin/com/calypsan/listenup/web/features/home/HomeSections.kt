@@ -39,7 +39,7 @@ import com.calypsan.listenup.web.design.SkeletonRegion
 private const val TODAY_LABEL = "Today"
 
 /** The caps: desktop one row of up to six; the phone CSS shows the first four. */
-internal const val EVERYTHING_IN_PROGRESS_CAP = 6
+internal const val CONTINUE_LISTENING_CAP = 6
 
 /** The cover rung a card asks the server for, in px. */
 private const val CARD_COVER_RUNG = 168
@@ -55,23 +55,23 @@ private const val ARIA_LABEL = "aria-label"
 /** A section's own heading is an H2, so anything headed inside it is an H3. */
 internal const val SECTION_HEADING_LEVEL = 2
 
-/** "Everything in progress", the loaded book first, with its header link. Absent when nothing is in progress. */
+/** "Continue listening", the loaded book first, with its header link. Absent when nothing is in progress. */
 @Composable
-internal fun EverythingInProgress(
+internal fun ContinueListeningSection(
     items: List<ContinueListeningItem>,
     isWide: Boolean,
     actions: HomeActions,
     selection: BookSelection?,
 ) {
     Section(attrs = {
-        classes("home-section", "home-progress")
-        attr("aria-labelledby", "home-progress-h")
+        classes("home-section", "home-listening")
+        attr("aria-labelledby", "home-listening-h")
     }) {
         Div(attrs = { classes("home-section-row") }) {
             H2(attrs = {
-                id("home-progress-h")
-                classes("home-section-h", "home-progress-h")
-            }) { Text(HomeWords.EVERYTHING_IN_PROGRESS) }
+                id("home-listening-h")
+                classes("home-section-h", "home-listening-h")
+            }) { Text(HomeWords.CONTINUE_LISTENING) }
             Div(attrs = { classes("home-section-actions") }) {
                 // The way into selection on web: a pointer has no long-press. Hidden while selecting — the bulk
                 // bar's Done ends it.
@@ -82,7 +82,7 @@ internal fun EverythingInProgress(
             }
         }
         Div(attrs = { classes("home-continue") }) {
-            items.take(EVERYTHING_IN_PROGRESS_CAP).forEach { item ->
+            items.take(CONTINUE_LISTENING_CAP).forEach { item ->
                 key(item.bookId) { HomeCard(item, isWide, actions.onOpenBook, selection) }
             }
         }

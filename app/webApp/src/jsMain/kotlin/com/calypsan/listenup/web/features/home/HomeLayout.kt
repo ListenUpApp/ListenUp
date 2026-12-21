@@ -36,7 +36,7 @@ data class HomeActions(
     val onRateFinished: (String, Int) -> Unit,
     /** Asks for the server again (the "Can't reach your server" notice's Retry). */
     val onRetryConnection: () -> Unit,
-    /** Opens the Library filtered to In progress: Everything in progress's "In Library". */
+    /** Opens the Library filtered to In progress: Continue listening's "In Library". */
     val onOpenInProgress: () -> Unit,
     /** Opens Discover's leaderboard on Week: the stats footer. */
     val onOpenLeaderboard: () -> Unit,
