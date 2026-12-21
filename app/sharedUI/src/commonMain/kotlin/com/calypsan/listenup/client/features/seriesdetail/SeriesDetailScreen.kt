@@ -96,9 +96,10 @@ fun SeriesDetailScreen(
     lookAtOrderId: String?,
     viewModel: SeriesDetailViewModel = koinViewModel(),
 ) {
+    val look = rememberSeriesPageLook(seriesId, lookAtOrderId)
     SeriesOrderMessages(
         seriesId = seriesId,
-        events = viewModel.events,
+        events = remember(viewModel, look) { viewModel.events.ending(look) },
         orderMade = viewModel.orderMade,
         onUndo = viewModel::undoChoice,
         onOrderMade = onEditOrder,
@@ -110,6 +111,7 @@ fun SeriesDetailScreen(
     OpenSeriesPage(
         seriesId = seriesId,
         lookAtOrderId = lookAtOrderId,
+        look = look,
         state = state,
         onLoad = viewModel::loadSeries,
         onLookAt = viewModel::lookAtOrder,

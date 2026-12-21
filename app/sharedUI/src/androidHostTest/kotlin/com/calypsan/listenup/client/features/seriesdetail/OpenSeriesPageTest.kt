@@ -13,6 +13,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import androidx.compose.runtime.LaunchedEffect
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderUndoToken
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailEvent
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** A page opened to look at an order keeps looking until the look ends, and never starts it again. */
 @RunWith(RobolectricTestRunner::class)
@@ -27,6 +33,7 @@ class OpenSeriesPageTest {
     private class Page {
         var state by mutableStateOf<SeriesDetailUiState>(SeriesDetailUiState.Idle)
         val opened = mutableListOf<String>()
+        val events = Channel<SeriesDetailEvent>(Channel.BUFFERED)
 
         fun load(seriesId: String) {
             opened += "$seriesId as followed"
@@ -38,7 +45,8 @@ class OpenSeriesPageTest {
             orderId: String,
         ) {
             opened += "$seriesId looking at $orderId"
-            state = CosmereOrders.justLooking()
+            // An order the reader already follows is not one they are just looking at.
+            state = if (orderId == "ultimate") CosmereOrders.ultimate else CosmereOrders.justLooking()
         }
     }
 
@@ -46,9 +54,17 @@ class OpenSeriesPageTest {
         restoration.setContent {
             val current = remember { Page() }
             SideEffect { page = current }
+            val look = rememberSeriesPageLook("cosmere", lookAtOrderId)
+            LaunchedEffect(look) {
+                current.events
+                    .receiveAsFlow()
+                    .ending(look)
+                    .collect {}
+            }
             OpenSeriesPage(
                 seriesId = "cosmere",
                 lookAtOrderId = lookAtOrderId,
+                look = look,
                 state = current.state,
                 onLoad = current::load,
                 onLookAt = current::lookAt,
@@ -102,6 +118,38 @@ class OpenSeriesPageTest {
     fun `a look that ended while the page loaded again has ended`() {
         open()
         becomes(SeriesDetailUiState.Loading)
+        becomes(CosmereOrders.publication)
+
+        reopened() shouldBe ["cosmere as followed"]
+    }
+
+    @Test
+    fun `an order already followed when the page opened is not looked at once another is picked`() {
+        open(lookAtOrderId = "ultimate")
+        composeRule.runOnIdle {
+            val _ =
+                page.events.trySend(
+                    SeriesDetailEvent.OrderFollowed(
+                        choice = SeriesOrderChoiceUi.Publication,
+                        orderName = null,
+                        seriesId = "cosmere",
+                        seriesName = "Cosmere",
+                        undo = OrderUndoToken(),
+                    ),
+                )
+        }
+        becomes(CosmereOrders.publication)
+
+        reopened() shouldBe ["cosmere as followed"]
+    }
+
+    @Test
+    fun `an order followed elsewhere during a look is not looked at once the page is rebuilt twice`() {
+        open()
+        composeRule.waitForIdle()
+        reopened() shouldBe ["cosmere looking at in-world"]
+        // The page comes back to find the order followed: it is no longer just looking.
+        becomes(CosmereOrders.ultimate)
         becomes(CosmereOrders.publication)
 
         reopened() shouldBe ["cosmere as followed"]

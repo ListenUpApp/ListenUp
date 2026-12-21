@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.calypsan.listenup.client.features.seriesdetail.rememberSeriesPageLook
 
 /** Looking at a reading order from Book Detail, on a real back stack with the app's saved state and view models. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +57,7 @@ class LookAtOrderTest {
                 OpenSeriesPage(
                     seriesId = args.seriesId,
                     lookAtOrderId = args.lookAtOrderId,
+                    look = rememberSeriesPageLook(args.seriesId, args.lookAtOrderId),
                     state = current.state,
                     onLoad = { current.open(it, orderId = null) },
                     onLookAt = current::open,
