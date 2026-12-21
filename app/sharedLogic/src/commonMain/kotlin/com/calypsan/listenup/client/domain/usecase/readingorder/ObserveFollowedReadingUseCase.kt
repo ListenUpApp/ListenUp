@@ -1,7 +1,7 @@
 package com.calypsan.listenup.client.domain.usecase.readingorder
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
-import com.calypsan.listenup.client.core.fallbackTo
+import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.readingorder.FollowedOrder
@@ -11,7 +11,6 @@ import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.IODispatcher
-import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,8 +24,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
-
-private val logger = KotlinLogging.logger {}
 
 /** Matches how long a screen keeps its own state alive without a collector. */
 private const val STOP_TIMEOUT_MS = 5_000L
@@ -46,9 +43,10 @@ internal data class FollowedReading(
  * "what comes after this book" need the same answer.
  *
  * A reader who follows no order pays for one small query: the series hierarchy covers the whole library, so it is read
- * only once there is an order to place in it. A saved position changes no [BookReadingState], so playing emits nothing.
+ * only once there is an order to place in it. A saved position changes no [BookReadingState] short of a book's end
+ * credits, so playing emits nothing until then.
  *
- * A failure is logged and reads as following nothing, until the pipeline is next started.
+ * A failure is logged and reads as following nothing until a retry succeeds.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ObserveFollowedReadingUseCase(
@@ -63,11 +61,9 @@ internal class ObserveFollowedReadingUseCase(
             .map { choices -> choices.values.any { it is ReadingOrderChoice.UserMade } }
             .distinctUntilChanged()
             .flatMapLatest { follows -> if (follows) followedReading() else flowOf(FollowedReading()) }
+            .resubscribeOnFailure("The followed reading orders") { emit(FollowedReading()) }
             .distinctUntilChanged()
-            .fallbackTo { e ->
-                logger.error(e) { "Could not read the followed orders" }
-                FollowedReading()
-            }.flowOn(IODispatcher) // placing every order in the library's hierarchy: keep it off the collector (Main).
+            .flowOn(IODispatcher) // placing every order in the library's hierarchy: keep it off the collector (Main).
             .shareIn(
                 scope = scope,
                 // A late collector must not see where the reader was when the last one left.
