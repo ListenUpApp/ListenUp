@@ -61,8 +61,10 @@ class BookReadsRepository(
      * re-read. A below-threshold replay (e.g. finishing, then rewinding just the last chapter and
      * "finishing" again) instead moves the existing row's `finished_at` to this finish, so it counts as the
      * same read. That move may go backward: a reader who re-dates a finish to the day they picked is
-     * correcting the one read they made, and that day is the truth about it. The first-ever finish always appends; when the book's duration is unknown or zero the
-     * coverage can't be assessed, so it appends (matching the pre-rule always-append behavior).
+     * correcting the one read they made, and that day is the truth about it. A finish at the very moment of the previous one is that finish
+     * put back (a client undoing a jump into a finished book), and merges whatever was heard since. The first-ever
+     * finish always appends; when the book's duration is unknown or zero the coverage can't be assessed, so it
+     * appends (matching the pre-rule always-append behavior).
      *
      * The whole decision runs in one transaction so a concurrent completion can't interleave between
      * the coverage read and the write. Returns true when it appended a new read, and false when it
@@ -92,8 +94,11 @@ class BookReadsRepository(
                                 sinceMs = previous.finished_at,
                             ).executeAsOne()
                     val isNewRead =
-                        duration == null || duration <= 0 ||
-                            coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
+                        finishedAtMs != previous.finished_at &&
+                            (
+                                duration == null || duration <= 0 ||
+                                    coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
+                            )
                     if (isNewRead) null else previous.id
                 }
             if (mergeIntoId == null) {

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.services
 
 import com.calypsan.listenup.api.dto.activity.ActivityType
+import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.server.hardcover.HARDCOVER_SCOPES
 import com.calypsan.listenup.server.hardcover.HardcoverBookLinkStore
 import com.calypsan.listenup.server.hardcover.HardcoverConnectionStore
@@ -66,6 +67,7 @@ private class FinishRig(
         HardcoverConnectionStore(sql, HardcoverTokenCipher(HardcoverTokenCipher.deriveKey("secret")), clock)
     private val activities = ActivityRepository(db = sql)
     val positions: PlaybackPositionRepository
+    private val events: ListeningEventRepository
 
     init {
         sql.seedTestUser(USER)
@@ -99,6 +101,7 @@ private class FinishRig(
                         clock = clock,
                     ),
             )
+        events = ListeningEventRepository(db = sql, bus = bus, registry = registry)
         positions =
             PlaybackPositionRepository(
                 db = sql,
@@ -128,6 +131,38 @@ private class FinishRig(
         finishedAt = finishedAt,
         startedAt = startedAt,
     )
+
+    /** The listener hears [heardMs] of the book, ending now. */
+    suspend fun listen(
+        id: String,
+        heardMs: Long,
+    ) {
+        val now = clock.now().toEpochMilliseconds()
+        val _ =
+            events.upsert(
+                ListeningEventSyncPayload(
+                    id = id,
+                    bookId = BOOK,
+                    startPositionMs = 0L,
+                    endPositionMs = heardMs,
+                    startedAt = now - heardMs,
+                    endedAt = now,
+                    playbackSpeed = 1.0f,
+                    tz = "America/Edmonton",
+                    deviceLabel = null,
+                    revision = 0L,
+                    updatedAt = 0L,
+                    createdAt = 0L,
+                    deletedAt = null,
+                ),
+                clientOpId = null,
+                userId = USER,
+            )
+    }
+
+    fun bookLasts(durationMs: Long) = sql.booksQueries.updateTotalDuration(total_duration = durationMs, id = BOOK)
+
+    suspend fun activityCount(): Int = activities.page(before = null, limit = 50).size
 
     fun readsFinishedAt(): List<Long> = sql.bookReadsQueries.finishesForUserBook(USER, BOOK).executeAsList()
 
@@ -351,6 +386,53 @@ class PlaybackPositionPickedFinishDateTest :
                 record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
 
                 historyStartsBefore(PRESSED_AT + ONE_MINUTE_MS) shouldBe [null]
+            }
+        }
+
+        // Undoing a jump into a finished book: the jump opened a re-listen, and the undo sends the old finish back.
+        suspend fun FinishRig.jumpInAndUndo(finishedAt: Long) {
+            record(finished = false, lastPlayedAt = PRESSED_AT + ONE_MINUTE_MS)
+            record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = finishedAt)
+        }
+
+        test("putting a finish back after a jump into the book is the same read, and tells no one") {
+            finishTest {
+                connectHardcover()
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val before = [activityCount(), queuedFinishes().size]
+
+                jumpInAndUndo(finishedAt = PRESSED_AT)
+
+                readsFinishedAt() shouldBe [PRESSED_AT]
+                [activityCount(), queuedFinishes().size] shouldBe before
+                positions.getPosition(USER, BOOK).shouldNotBeNull().run { [finished, finishedAt] } shouldBe [true, PRESSED_AT]
+            }
+        }
+
+        test("putting back a finish dated before most of the listening is still the same read") {
+            finishTest {
+                connectHardcover()
+                bookLasts(10 * ONE_MINUTE_MS)
+                listen("the whole book, on the day it was marked", heardMs = 10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
+                val before = [activityCount(), queuedFinishes().size]
+
+                jumpInAndUndo(finishedAt = SEP_30)
+
+                readsFinishedAt() shouldBe [SEP_30]
+                [activityCount(), queuedFinishes().size] shouldBe before
+            }
+        }
+
+        test("putting a finish back is the same read when the book's length is not known") {
+            finishTest {
+                bookLasts(0L)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+
+                jumpInAndUndo(finishedAt = PRESSED_AT)
+
+                readsFinishedAt() shouldBe [PRESSED_AT]
             }
         }
     })
