@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.admin
 
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
+import com.calypsan.listenup.web.features.settings.SettingRow
 import com.calypsan.listenup.web.nav.rememberUnsavedWorkGuard
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Breadcrumb
@@ -160,19 +162,23 @@ private fun ReadyContent(
     }) {
         FormSection(title = "Identity") {
             Hint("What this server calls itself, wherever it introduces itself to a listener.")
-            Field(
-                label = "Server name",
-                value = state.serverName,
-                onInput = onServerName,
-                id = "srv-name",
-            )
-            Field(
-                label = "Remote URL",
-                value = state.remoteUrl,
-                onInput = onRemoteUrl,
-                placeholder = "https://audiobooks.example.com",
-                id = "srv-remote-url",
-            )
+            SettingRow(SettingId.SERVER_NAME) {
+                Field(
+                    label = "Server name",
+                    value = state.serverName,
+                    onInput = onServerName,
+                    id = "srv-name",
+                )
+            }
+            SettingRow(SettingId.REMOTE_URL) {
+                Field(
+                    label = "Remote URL",
+                    value = state.remoteUrl,
+                    onInput = onRemoteUrl,
+                    placeholder = "https://audiobooks.example.com",
+                    id = "srv-remote-url",
+                )
+            }
             Hint(
                 "Where this server is reachable from outside your network. Invites are sent with " +
                     "this address, so an empty or wrong one sends people somewhere they cannot reach.",
@@ -193,6 +199,7 @@ private fun ReadyContent(
         // ⛔ Not inside the form above, and not under its Save. Each of these writes on the flick.
         Hint("These take effect the moment you flick them — there is nothing to save.")
         SwitchRow(
+            id = SettingId.HOLD_NEW_BOOKS,
             label = "Hold new books for review",
             description =
                 "New books wait in the inbox instead of joining the library. Healthy books wait " +
@@ -202,6 +209,7 @@ private fun ReadyContent(
             onChange = onHoldNewBooks,
         )
         SwitchRow(
+            id = SettingId.SERVER_PUSH_NOTIFICATIONS,
             label = "Push notifications",
             description = "Deliver invites and alerts to devices through the ListenUp relay.",
             checked = state.pushNotificationsEnabled,
@@ -211,19 +219,21 @@ private fun ReadyContent(
     }
 
     if (state.ratingSources.isNotEmpty()) {
-        FormSection(title = "Rating sources") {
-            Hint(
-                "Where the score on every book comes from. Switching one off hides its scores; " +
-                    "switching it back on brings them back.",
-            )
-            state.ratingSources.forEach { source ->
-                key(source.source) {
-                    RatingSourceRow(
-                        status = source,
-                        nowMs = nowMs,
-                        enabled = !state.isSaving,
-                        onChange = { enabled -> onSetRatingSourceEnabled(source.source, enabled) },
-                    )
+        SettingRow(SettingId.RATING_SOURCES) {
+            FormSection(title = "Rating sources") {
+                Hint(
+                    "Where the score on every book comes from. Switching one off hides its scores; " +
+                        "switching it back on brings them back.",
+                )
+                state.ratingSources.forEach { source ->
+                    key(source.source) {
+                        RatingSourceRow(
+                            status = source,
+                            nowMs = nowMs,
+                            enabled = !state.isSaving,
+                            onChange = { enabled -> onSetRatingSourceEnabled(source.source, enabled) },
+                        )
+                    }
                 }
             }
         }
@@ -232,13 +242,15 @@ private fun ReadyContent(
     // Outside the identity form, like the switches: a choice saves the moment it is made.
     FormSection(title = "Store region") {
         Hint("Used for Audible searches in this library. Each search can still pick another store.")
-        SelectField(
-            label = "Store region",
-            value = state.metadataRegion,
-            options = MetadataLocale.SUPPORTED.map { SelectOption(value = it.region, label = it.displayName) },
-            onSelect = { region -> region?.let(onMetadataRegion) },
-            id = "srv-store-region",
-        )
+        SettingRow(SettingId.STORE_REGION) {
+            SelectField(
+                label = "Store region",
+                value = state.metadataRegion,
+                options = MetadataLocale.SUPPORTED.map { SelectOption(value = it.region, label = it.displayName) },
+                onSelect = { region -> region?.let(onMetadataRegion) },
+                id = "srv-store-region",
+            )
+        }
     }
 
     // #1542: under Rating sources and Store region, outside the identity form — each action saves on its own.
@@ -348,13 +360,14 @@ private fun ratingSourceHealth(
  */
 @Composable
 private fun SwitchRow(
+    id: SettingId,
     label: String,
     description: String,
     checked: Boolean,
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Div(attrs = { classes("srv-toggle") }) {
+    SettingRow(id, "srv-toggle") {
         Span(attrs = { classes("srv-toggle-d") }) { Text(description) }
         SwitchField(label = label, checked = checked, onChange = onChange, enabled = enabled)
     }

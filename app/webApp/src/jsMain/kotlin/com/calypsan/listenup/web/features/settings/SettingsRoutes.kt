@@ -1,11 +1,14 @@
 package com.calypsan.listenup.web.features.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.core.currentEpochMilliseconds
+import com.calypsan.listenup.web.design.LandingPage
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.admin.AdminRoute
 import com.calypsan.listenup.web.features.admin.AdminRouteContent
@@ -30,6 +33,7 @@ import com.calypsan.listenup.web.nav.PENDING_SECTION
 import com.calypsan.listenup.web.nav.Route
 import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
+import com.calypsan.listenup.web.nav.SEARCH_QUERY_KEY
 import com.calypsan.listenup.web.nav.SECTION_QUERY_KEY
 import com.calypsan.listenup.web.nav.SETTINGS_KEY
 import com.calypsan.listenup.web.nav.rememberSession
@@ -40,18 +44,40 @@ import com.calypsan.listenup.web.shell.nowMs
 /**
  * The `/settings` branch.
  *
- * No router: nothing on this page navigates. Every control writes a preference and the effect is
- * the page itself changing — the theme most visibly, since it repaints the whole shell.
+ * Every control writes a preference and the effect is the page itself changing — the theme most visibly, since it
+ * repaints the whole shell.
+ *
+ * What is typed in the search lives in the address, `/settings?q=sle`, rewritten in place as Search's own `?q=` is. So
+ * Back from a page a result opened finds the results again, a reload keeps them, another tab has its own, and a plain
+ * link to Settings starts with none: leaving ends the search without anything having to clear it.
  */
 @Composable
 private fun SettingsRoute(
     router: Router,
+    route: Route,
     openSettings: OpenSettings,
+    search: SettingsSearchSession,
 ) {
     val session = rememberSession { openSettings() }
+    val state = session.state.collectAsState().value
+    val hardcoverRow = session.hardcoverRow.collectAsState().value
+    val query = route.query[SEARCH_QUERY_KEY].orEmpty()
+    val entries = remember(state, hardcoverRow) { settingEntries(state, hardcoverRow, session.downloadLogs != null) }
+    LaunchedEffect(search, entries) { search.onEntries(entries) }
+    LaunchedEffect(search, query) { search.onQuery(query) }
 
     SettingsPage(
-        state = session.state.collectAsState().value,
+        state = state,
+        search =
+            SettingsSearch(
+                query = query,
+                results = search.results.collectAsState().value,
+                onQuery = { typed ->
+                    search.onQuery(typed)
+                    router.replace(settingsSearchedFor(typed))
+                },
+                onChoose = { id -> openSetting(id, router) },
+            ),
         onThemeMode = session.onThemeMode,
         onDefaultSpeed = session.onDefaultSpeed,
         onDefaultBoost = session.onDefaultBoost,
@@ -69,12 +95,28 @@ private fun SettingsRoute(
         onOpenDevices = { router.navigate(Routes.settingsDevices) },
         onOpenNotifications = { router.navigate(Routes.settingsNotifications) },
         onOpenLicences = { router.navigate(Routes.settingsLicences) },
-        hardcoverRow = session.hardcoverRow.collectAsState().value,
+        hardcoverRow = hardcoverRow,
         onOpenHardcover = { router.navigate(Routes.settingsHardcover) },
         canCurateLibrary = session.canCurateLibrary.collectAsState().value,
         onOpenCategories = { router.navigate(Routes.settingsCategories) },
         onDownloadLogs = session.downloadLogs,
     )
+}
+
+/** Settings with [query] typed in its search; plain Settings when there is none. */
+private fun settingsSearchedFor(query: String): Route =
+    if (query.isEmpty()) Routes.settings else Route([SETTINGS_KEY], mapOf(SEARCH_QUERY_KEY to query))
+
+/**
+ * Opens the page [id]'s row is on, at that row. A row on Settings takes the search's own place in history, because
+ * reaching it ends the search; a deeper page goes on top, so Back returns to the results.
+ */
+private fun openSetting(
+    id: SettingId,
+    router: Router,
+) {
+    val destination = landingRouteFor(id) ?: return
+    if (destination.segments == Routes.settings.segments) router.replace(destination) else router.navigate(destination)
 }
 
 /**
@@ -128,13 +170,55 @@ internal fun isAccountRoute(
     active: String,
 ): Boolean = active == SETTINGS_KEY || active == ADMIN_KEY || segments.firstOrNull() == SETTINGS_KEY
 
-/** The account family: settings, the devices beneath it, and admin. */
+/**
+ * The account family: settings, the devices beneath it, and admin — each opened at the row `?setting=` names, if it
+ * names one. The search is held here rather than by Settings' own page, because a result can open any of them and Back
+ * comes home to it.
+ */
 @Composable
 internal fun AccountRouteContent(
     route: Route,
     active: String,
     router: Router,
     openSettings: OpenSettings,
+    openSettingsSearch: OpenSettingsSearch,
+    openDevices: OpenDevices,
+    openHardcover: OpenHardcover,
+    openAdmin: OpenAdmin,
+    openNotificationPrefs: OpenNotificationPrefs,
+    openLicences: OpenLicences,
+    admin: AdminSessions,
+    onToast: (String) -> Unit,
+    onActionToast: ShowActionToast,
+) {
+    val search = rememberSession { openSettingsSearch() }
+    LandingPage(rememberSettingLanding(route, router)) {
+        AccountPage(
+            route = route,
+            active = active,
+            router = router,
+            openSettings = openSettings,
+            search = search,
+            openDevices = openDevices,
+            openHardcover = openHardcover,
+            openAdmin = openAdmin,
+            openNotificationPrefs = openNotificationPrefs,
+            openLicences = openLicences,
+            admin = admin,
+            onToast = onToast,
+            onActionToast = onActionToast,
+        )
+    }
+}
+
+/** The one page of the family [route] names. */
+@Composable
+private fun AccountPage(
+    route: Route,
+    active: String,
+    router: Router,
+    openSettings: OpenSettings,
+    search: SettingsSearchSession,
     openDevices: OpenDevices,
     openHardcover: OpenHardcover,
     openAdmin: OpenAdmin,
@@ -214,7 +298,7 @@ internal fun AccountRouteContent(
         // `/settings/*` URL, so without it this branch swallows `/settings/nonsense` and renders
         // Settings — which is exactly what the comment below has always said it does not do.
         active == SETTINGS_KEY && segments.size <= 1 -> {
-            SettingsRoute(router = router, openSettings = openSettings)
+            SettingsRoute(router = router, route = route, openSettings = openSettings, search = search)
         }
 
         // A `/settings/anything-else` URL. Falls through to the shell's own not-found rather than

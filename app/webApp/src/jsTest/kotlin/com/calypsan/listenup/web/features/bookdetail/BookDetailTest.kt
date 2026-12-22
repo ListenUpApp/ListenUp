@@ -27,6 +27,7 @@ import com.calypsan.listenup.web.features.admin.fixedServerSettings
 import com.calypsan.listenup.web.features.admin.fixedLibrarySettings
 import com.calypsan.listenup.web.features.devices.fixedDevices
 import com.calypsan.listenup.web.features.hardcover.fixedHardcover
+import com.calypsan.listenup.web.features.settings.FakeSettingsSearch
 import com.calypsan.listenup.web.features.settings.fixedSettings
 import com.calypsan.listenup.web.features.shelf.fixedShelfDetail
 import com.calypsan.listenup.web.features.shelf.fixedShelfEdit
@@ -159,6 +160,7 @@ class BookDetailTest :
                                 openDiscover = fixedDiscover(),
                                 openActivityFeed = fixedActivityFeed(),
                                 openSettings = fixedSettings(),
+                                openSettingsSearch = FakeSettingsSearch().open,
                                 openLicences = fixedLicences(LicencesUiState.Ready([])),
                                 openDevices = fixedDevices(),
                                 openHardcover = fixedHardcover(),

@@ -220,6 +220,7 @@ internal fun RouteContent(
             active = active,
             router = router,
             openSettings = graph.openSettings,
+            openSettingsSearch = graph.openSettingsSearch,
             openDevices = graph.openDevices,
             openHardcover = graph.openHardcover,
             openAdmin = graph.openAdmin,

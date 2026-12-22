@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.devices
 
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import com.calypsan.listenup.web.design.ConfirmDialog
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.features.settings.SettingRow
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
@@ -95,14 +97,16 @@ fun DevicesPage(
 
                 if (others.isNotEmpty()) {
                     Div(attrs = { classes("dev-danger") }) {
-                        Button(
-                            kind = ButtonKind.Secondary,
-                            onClick = { confirming = true },
-                            enabled = !state.signingOutOthers,
-                        ) {
-                            Text(
-                                if (state.signingOutOthers) "Signing out other devices…" else "Sign out all other devices",
-                            )
+                        SettingRow(SettingId.SIGN_OUT_OTHER_DEVICES, "land-fit") {
+                            Button(
+                                kind = ButtonKind.Secondary,
+                                onClick = { confirming = true },
+                                enabled = !state.signingOutOthers,
+                            ) {
+                                Text(
+                                    if (state.signingOutOthers) "Signing out other devices…" else "Sign out all other devices",
+                                )
+                            }
                         }
                     }
                 }

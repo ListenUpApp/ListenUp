@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.notifications
 
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.notifications.NotificationEvent
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 
 /** What one inbox row says: a headline and a sentence under it. */
 class NotificationCopy(
@@ -121,5 +122,16 @@ fun notificationTypeName(type: String): String? =
         "registration_approval" -> "Pending registrations"
         "hardcover_reconnect" -> "Hardcover connection problems"
         "hardcover_api_token_unusable" -> "Hardcover API token problems"
+        else -> null
+    }
+
+/** The setting a notification type's row is, for Search in Settings to land on; null for a type this build cannot name. */
+internal fun notificationSetting(type: String): SettingId? =
+    when (type) {
+        "campfire_invite" -> SettingId.NOTIFY_CAMPFIRE_INVITES
+        "registration_decision" -> SettingId.NOTIFY_REGISTRATION_DECISIONS
+        "registration_approval" -> SettingId.NOTIFY_PENDING_REGISTRATIONS
+        "hardcover_reconnect" -> SettingId.NOTIFY_HARDCOVER_CONNECTION
+        "hardcover_api_token_unusable" -> SettingId.NOTIFY_HARDCOVER_API_TOKEN
         else -> null
     }

@@ -37,6 +37,7 @@ import com.calypsan.listenup.web.TABLET
 import com.calypsan.listenup.web.ViewportFrames
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import com.calypsan.listenup.client.domain.model.ThemeMode
+import com.calypsan.listenup.web.features.settings.FakeSettingsSearch
 import com.calypsan.listenup.web.features.settings.fixedSettings
 import com.calypsan.listenup.web.features.shelf.fixedShelfDetail
 import com.calypsan.listenup.web.features.shelf.fixedShelfEdit
@@ -216,6 +217,7 @@ private fun Gate(
                 openDiscover = fixedDiscover(),
                 openActivityFeed = fixedActivityFeed(),
                 openSettings = fixedSettings(),
+                openSettingsSearch = FakeSettingsSearch().open,
                 openLicences = fixedLicences(LicencesUiState.Ready([])),
                 openDevices = fixedDevices(),
                 openHardcover = fixedHardcover(),

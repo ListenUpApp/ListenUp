@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.settings
 
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
@@ -43,6 +44,9 @@ import org.jetbrains.compose.web.dom.Text
  * Volume boost is no longer among them: `WebGainStage` amplifies through a Web Audio gain node, so
  * the number set here reaches this browser's own speakers rather than only the listener's phone.
  *
+ * [search] sits under the heading. While it has something to say, its results stand in for the sections; every row
+ * here is a [SettingRow], so a result can lead to it.
+ *
  * The synced/local split is real and worth saying out loud — playback defaults follow the reader to
  * their phone, appearance and library display stay on this browser — so each section says which it
  * is rather than leaving someone to discover it by changing a phone and watching nothing happen.
@@ -50,6 +54,7 @@ import org.jetbrains.compose.web.dom.Text
 @Composable
 fun SettingsPage(
     state: SettingsUiState,
+    search: SettingsSearch,
     onThemeMode: (ThemeMode) -> Unit,
     onDefaultSpeed: (Float) -> Unit,
     onDefaultBoost: (Float) -> Unit,
@@ -76,53 +81,69 @@ fun SettingsPage(
     Div(attrs = { classes("set") }) {
         PageHeader(title = "Settings")
 
+        // Above the skeleton too: what can be found does not wait for what each setting is set to.
+        SettingsSearchArea(search)
+        if (search.isSearching) return@Div
+
         if (state.isLoading) {
             Div(attrs = { classes("skel", "set-skel") })
             return@Div
         }
 
         Section("Appearance", "Kept on this browser.") {
-            SelectField(
-                label = "Theme",
-                value = state.themeMode.name,
-                options = THEME_OPTIONS,
-                onSelect = { raw -> onThemeMode(themeModeOf(raw.orEmpty())) },
-            )
+            SettingRow(SettingId.THEME) {
+                SelectField(
+                    label = "Theme",
+                    value = state.themeMode.name,
+                    options = THEME_OPTIONS,
+                    onSelect = { raw -> onThemeMode(themeModeOf(raw.orEmpty())) },
+                )
+            }
         }
 
         Section("Playback", "Follows you to your other devices.") {
-            SelectField(
-                label = "Default speed",
-                value = speedKey(state.defaultPlaybackSpeed),
-                options = speedOptions(state.defaultPlaybackSpeed),
-                onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultSpeed) },
-            )
+            SettingRow(SettingId.DEFAULT_SPEED) {
+                SelectField(
+                    label = "Default speed",
+                    value = speedKey(state.defaultPlaybackSpeed),
+                    options = speedOptions(state.defaultPlaybackSpeed),
+                    onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultSpeed) },
+                )
+            }
             // Offered because the browser can now act on it: `WebGainStage` amplifies through a
             // Web Audio gain node, so this number reaches the speakers rather than being stored
             // for other devices to honour.
-            SelectField(
-                label = "Default volume boost",
-                value = boostKey(state.defaultVolumeBoostDb),
-                options = BOOST_OPTIONS,
-                onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultBoost) },
-            )
-            SelectField(
-                label = "Skip back",
-                value = state.defaultSkipBackwardSec.toString(),
-                options = skipOptions(PlaybackPresets.skipBackwardChoicesIncluding(state.defaultSkipBackwardSec)),
-                onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipBackward) },
-            )
-            SelectField(
-                label = "Skip forward",
-                value = state.defaultSkipForwardSec.toString(),
-                options = skipOptions(PlaybackPresets.skipForwardChoicesIncluding(state.defaultSkipForwardSec)),
-                onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipForward) },
-            )
-            CheckboxField(
-                label = "Rewind a little when you come back to a book",
-                checked = state.autoRewindEnabled,
-                onChange = onAutoRewind,
-            )
+            SettingRow(SettingId.DEFAULT_VOLUME_BOOST) {
+                SelectField(
+                    label = "Default volume boost",
+                    value = boostKey(state.defaultVolumeBoostDb),
+                    options = BOOST_OPTIONS,
+                    onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultBoost) },
+                )
+            }
+            SettingRow(SettingId.SKIP_BACKWARD) {
+                SelectField(
+                    label = "Skip back",
+                    value = state.defaultSkipBackwardSec.toString(),
+                    options = skipOptions(PlaybackPresets.skipBackwardChoicesIncluding(state.defaultSkipBackwardSec)),
+                    onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipBackward) },
+                )
+            }
+            SettingRow(SettingId.SKIP_FORWARD) {
+                SelectField(
+                    label = "Skip forward",
+                    value = state.defaultSkipForwardSec.toString(),
+                    options = skipOptions(PlaybackPresets.skipForwardChoicesIncluding(state.defaultSkipForwardSec)),
+                    onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipForward) },
+                )
+            }
+            SettingRow(SettingId.AUTO_REWIND) {
+                CheckboxField(
+                    label = "Rewind a little when you come back to a book",
+                    checked = state.autoRewindEnabled,
+                    onChange = onAutoRewind,
+                )
+            }
         }
 
         // The default timer and bedtime together, as every platform groups them, with bedtime's rule under the group
@@ -140,13 +161,15 @@ fun SettingsPage(
                 ),
         ) {
             // Off is the empty choice; the rest is the shared ladder, plus a value set on another device.
-            SelectField(
-                label = "Default sleep timer",
-                value = state.defaultSleepTimerMin?.toString(),
-                options = sleepOptions(state.defaultSleepTimerMin),
-                emptyLabel = "Off",
-                onSelect = { raw -> onDefaultSleep(raw?.toIntOrNull()) },
-            )
+            SettingRow(SettingId.DEFAULT_SLEEP_TIMER) {
+                SelectField(
+                    label = "Default sleep timer",
+                    value = state.defaultSleepTimerMin?.toString(),
+                    options = sleepOptions(state.defaultSleepTimerMin),
+                    emptyLabel = "Off",
+                    onSelect = { raw -> onDefaultSleep(raw?.toIntOrNull()) },
+                )
+            }
             BedtimeRows(
                 bedtime = state.bedtime,
                 defaultSleepMinutes = state.defaultSleepTimerMin,
@@ -161,21 +184,25 @@ fun SettingsPage(
         // library: the server refuses merge and delete to anyone else.
         val categories: (@Composable () -> Unit)? =
             if (canCurateLibrary) {
-                { CategoriesEntry(onOpenCategories) }
+                { SettingRow(SettingId.CATEGORIES) { CategoriesEntry(onOpenCategories) } }
             } else {
                 null
             }
         Section("Library", "Kept on this browser.", lead = categories) {
-            CheckboxField(
-                label = "Ignore articles when sorting",
-                checked = state.ignoreTitleArticles,
-                onChange = onIgnoreTitleArticles,
-            )
-            CheckboxField(
-                label = "Hide series that contain only one book",
-                checked = state.hideSingleBookSeries,
-                onChange = onHideSingleBookSeries,
-            )
+            SettingRow(SettingId.IGNORE_ARTICLES) {
+                CheckboxField(
+                    label = "Ignore articles when sorting",
+                    checked = state.ignoreTitleArticles,
+                    onChange = onIgnoreTitleArticles,
+                )
+            }
+            SettingRow(SettingId.HIDE_SINGLE_BOOK_SERIES) {
+                CheckboxField(
+                    label = "Hide series that contain only one book",
+                    checked = state.hideSingleBookSeries,
+                    onChange = onHideSingleBookSeries,
+                )
+            }
         }
 
         // No note above: the footer's rule ends by saying it syncs, as the Sleep timer section's does.
@@ -193,20 +220,26 @@ fun SettingsPage(
         }
 
         Section("Account", null) {
-            Button(kind = ButtonKind.Secondary, onClick = { onOpenDevices() }) { Text("Devices you are signed in on") }
-            Button(
-                kind = ButtonKind.Secondary,
-                onClick = { onOpenNotifications() },
-            ) { Text("Which notifications reach you") }
-            hardcoverRow?.let { row -> HardcoverEntry(row, onOpenHardcover) }
+            SettingRow(SettingId.DEVICES) {
+                Button(kind = ButtonKind.Secondary, onClick = { onOpenDevices() }) { Text("Devices you are signed in on") }
+            }
+            SettingRow(SettingId.NOTIFICATIONS) {
+                Button(
+                    kind = ButtonKind.Secondary,
+                    onClick = { onOpenNotifications() },
+                ) { Text("Which notifications reach you") }
+            }
+            hardcoverRow?.let { row -> SettingRow(SettingId.HARDCOVER) { HardcoverEntry(row, onOpenHardcover) } }
         }
 
         Section("About", null) {
-            Row("App version", state.appVersion)
-            Row("Server", state.serverUrl ?: "Not configured")
-            state.serverVersion?.let { Row("Server version", it) }
-            Button(kind = ButtonKind.Secondary, onClick = { onOpenLicences() }) { Text("Open source licenses") }
-            onDownloadLogs?.let { DownloadLogsEntry(it) }
+            Row(SettingId.APP_VERSION, "App version", state.appVersion)
+            Row(SettingId.SERVER_ADDRESS, "Server", state.serverUrl ?: "Not configured")
+            state.serverVersion?.let { Row(SettingId.SERVER_VERSION, "Server version", it) }
+            SettingRow(SettingId.LICENSES) {
+                Button(kind = ButtonKind.Secondary, onClick = { onOpenLicences() }) { Text("Open source licenses") }
+            }
+            onDownloadLogs?.let { SettingRow(SettingId.LOGS) { DownloadLogsEntry(it) } }
         }
     }
 }
@@ -239,7 +272,7 @@ private fun CategoriesEntry(onOpen: () -> Unit) {
         onClick { onOpen() }
     }) {
         Span(attrs = { classes("set-link-t") }) { Text("Categories") }
-        Span(attrs = { classes("set-link-sub") }) { Text("Merge and delete genres for everyone") }
+        Span(attrs = { classes("set-link-sub") }) { Text(CATEGORIES_HINT) }
     }
 }
 
@@ -255,12 +288,12 @@ private fun DownloadLogsEntry(onDownload: () -> Unit) {
         onClick { onDownload() }
     }) {
         Span(attrs = { classes("set-link-t") }) { Text("Download logs") }
-        Span(attrs = { classes("set-link-sub") }) { Text("Export recent app logs for troubleshooting") }
+        Span(attrs = { classes("set-link-sub") }) { Text(LOGS_HINT) }
     }
 }
 
 /** The entry's second line, from en.json's `hardcover.row_subtitle_*`. */
-private fun hardcoverSubtitle(row: HardcoverRowState): String =
+internal fun hardcoverSubtitle(row: HardcoverRowState): String =
     when (row) {
         HardcoverRowState.NotConnected -> "Share what you finish with Hardcover"
         is HardcoverRowState.Connected -> "Connected as ${row.username}"
@@ -290,16 +323,23 @@ private fun Section(
 
 @Composable
 private fun Row(
+    id: SettingId,
     label: String,
     value: String,
 ) {
-    Div(attrs = { classes("set-row") }) {
+    SettingRow(id, "set-row") {
         Span(attrs = { classes("set-row-k") }) { Text(label) }
         Span(attrs = { classes("set-row-v", "mono") }) { Text(value) }
     }
 }
 
 private const val TYPE_BUTTON = "button"
+
+/** Under Categories: `admin.categories_curate_subtitle`. */
+internal const val CATEGORIES_HINT = "Merge and delete genres for everyone"
+
+/** Under Download logs: `settings.share_logs_subtitle`. */
+internal const val LOGS_HINT = "Export recent app logs for troubleshooting"
 
 /** The theme choices, in the order someone reasons about them: follow, then override. */
 private val THEME_OPTIONS =

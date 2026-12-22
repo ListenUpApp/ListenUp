@@ -338,6 +338,13 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
 @media (hover: hover) { .luw .set-link:hover { background: var(--surface-3); } }
 .luw .set-link-t { font-size: 0.95rem; font-weight: 700; color: var(--ink); }
 .luw .set-link-sub { font-size: 0.82rem; color: var(--ink-2); }
+/* Search in Settings: a result is a .set-link, with the page it is on or the keyword that found it under its name. */
+.luw .set-search { display: flex; flex-direction: column; gap: 2rem; }
+.luw .set-hits { display: flex; flex-direction: column; gap: 0.6rem; }
+.luw .set-hit-m { font-weight: 800; color: var(--coral-text); }
+.luw .set-hit-path { font-size: var(--fs-small); font-weight: 600; color: var(--ink-3); }
+.luw .set-hit-sep { opacity: .5; padding: 0 3px; }
+.luw .set-hit-why { font-size: var(--fs-small); color: var(--ink-3); }
 /* A setting that takes effect as it moves: the switch's own label is the title, the track at the row's end, and the
    sentence it is described by under the title — the permission rows' shape. */
 .luw .set-switch { display: flex; flex-direction: column; gap: 2px; }

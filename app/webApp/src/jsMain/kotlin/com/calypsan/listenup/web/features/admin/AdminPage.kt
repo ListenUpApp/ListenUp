@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.admin
 
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import com.calypsan.listenup.web.design.ConfirmDialog
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.design.SelectField
 import com.calypsan.listenup.web.design.SelectOption
+import com.calypsan.listenup.web.features.settings.SettingRow
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
@@ -77,7 +79,7 @@ fun AdminPage(
         // with its own loading and failure states, and this page's own KDoc already says why it
         // is deliberately only the people.
         Div(attrs = { classes("adm-links") }) {
-            AdminLink("Library folders", onOpenLibrarySettings)
+            SettingRow(SettingId.LIBRARY_SETTINGS) { AdminLink("Library folders", onOpenLibrarySettings) }
             AdminLink("Inbox", onOpenInbox)
             AdminLink("Server settings", onOpenServerSettings)
             AdminLink("Categories", onOpenCategories)
@@ -85,7 +87,7 @@ fun AdminPage(
             AdminLink("Backups", onOpenBackups)
             AdminLink("Imports", onOpenImports)
             AdminLink("Upload books", onOpenUpload)
-            AdminLink("File organization", onOpenOrganize)
+            SettingRow(SettingId.FILE_ORGANIZATION) { AdminLink("File organization", onOpenOrganize) }
             AdminLink("Invite someone", onOpenInvite)
         }
 
@@ -174,12 +176,14 @@ private fun ReadyContent(
     ErrorBanner(state.error, onRetry, onClearError)
 
     Section("Who can join") {
-        SelectField(
-            label = "Registration",
-            value = state.registrationPolicy.name,
-            options = POLICY_OPTIONS,
-            onSelect = { raw -> raw?.let { onSetRegistrationPolicy(policyOf(it)) } },
-        )
+        SettingRow(SettingId.REGISTRATION) {
+            SelectField(
+                label = "Registration",
+                value = state.registrationPolicy.name,
+                options = POLICY_OPTIONS,
+                onSelect = { raw -> raw?.let { onSetRegistrationPolicy(policyOf(it)) } },
+            )
+        }
     }
 
     PendingSection(

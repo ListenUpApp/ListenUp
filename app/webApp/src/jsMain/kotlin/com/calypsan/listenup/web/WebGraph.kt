@@ -90,7 +90,9 @@ import com.calypsan.listenup.web.features.readingorder.graphReadingOrderEditor
 import com.calypsan.listenup.web.features.seriesedit.OpenSeriesEdit
 import com.calypsan.listenup.web.features.seriesedit.graphSeriesEdit
 import com.calypsan.listenup.web.features.settings.OpenSettings
+import com.calypsan.listenup.web.features.settings.OpenSettingsSearch
 import com.calypsan.listenup.web.features.settings.graphSettings
+import com.calypsan.listenup.web.features.settings.graphSettingsSearch
 import com.calypsan.listenup.web.features.shelf.OpenShelfDetail
 import com.calypsan.listenup.web.features.shelf.OpenShelfEdit
 import com.calypsan.listenup.web.features.shelf.OpenMyShelves
@@ -140,6 +142,7 @@ class WebGraph(
     /** See all activity's own feed session (X33). */
     val openActivityFeed: OpenActivityFeed,
     val openSettings: OpenSettings,
+    val openSettingsSearch: OpenSettingsSearch,
     val openDevices: OpenDevices,
     val openHardcover: OpenHardcover,
     val openAdmin: OpenAdmin,
@@ -203,6 +206,7 @@ fun graphWeb(koin: Koin): WebGraph =
         openDiscover = graphDiscover(koin),
         openActivityFeed = graphActivityFeed(koin),
         openSettings = graphSettings(koin),
+        openSettingsSearch = graphSettingsSearch(koin),
         openLicences = graphLicences(),
         openDevices = graphDevices(koin),
         openHardcover = graphHardcover(koin),

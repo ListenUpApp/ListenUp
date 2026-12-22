@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
 import com.calypsan.listenup.client.domain.stats.TimeZoneEntry
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.domain.stats.StatsTimeZone
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
@@ -34,16 +35,10 @@ internal fun StatsTimeZoneRows(
     onAutomatic: (Boolean) -> Unit,
 ) {
     val manual = statsTimeZone as? StatsTimeZone.Manual
-    val chosen = remember(manual?.zoneId) { manual?.zoneId?.let(TimeZoneCatalog::entry) }
-    val label =
-        when {
-            manual == null -> deviceZone?.let(::zoneLabel)
-            chosen != null -> zoneLabel(chosen)
-            else -> manual.zoneId.substringAfterLast('/').replace('_', ' ')
-        }
+    val label = remember(statsTimeZone, deviceZone) { statsZoneLabel(statsTimeZone, deviceZone) }
     var picking by remember { mutableStateOf(false) }
 
-    Div(attrs = { classes("set-switch") }) {
+    SettingRow(SettingId.TIME_ZONE_AUTOMATIC, "set-switch") {
         SwitchField(
             label = "Set time zone automatically",
             checked = manual == null,
@@ -53,29 +48,31 @@ internal fun StatsTimeZoneRows(
         Span(attrs = {
             classes("set-switch-d")
             attr("id", AUTOMATIC_HINT_ID)
-        }) { Text("Use this browser’s time zone") }
+        }) { Text(AUTOMATIC_ZONE_HINT) }
     }
     label?.let { zone ->
-        Div(attrs = {
-            classes("set-zone")
-            if (manual == null) classes("off")
-        }) {
-            Span(attrs = {
-                classes("set-zone-k")
-                attr("id", ZONE_LABEL_ID)
-            }) { Text("Time zone") }
-            Button(
-                kind = ButtonKind.Secondary,
-                size = ButtonSize.Sm,
-                enabled = manual != null,
-                onClick = { picking = true },
-                attrs = {
-                    attr("aria-haspopup", "dialog")
-                    attr("aria-labelledby", "$ZONE_LABEL_ID $ZONE_VALUE_ID")
-                },
-            ) {
-                Span(attrs = { attr("id", ZONE_VALUE_ID) }) { Text(zone) }
-                Icon(WebIcon.ChevronDown, size = CHEVRON_SIZE)
+        SettingRow(SettingId.TIME_ZONE) {
+            Div(attrs = {
+                classes("set-zone")
+                if (manual == null) classes("off")
+            }) {
+                Span(attrs = {
+                    classes("set-zone-k")
+                    attr("id", ZONE_LABEL_ID)
+                }) { Text("Time zone") }
+                Button(
+                    kind = ButtonKind.Secondary,
+                    size = ButtonSize.Sm,
+                    enabled = manual != null,
+                    onClick = { picking = true },
+                    attrs = {
+                        attr("aria-haspopup", "dialog")
+                        attr("aria-labelledby", "$ZONE_LABEL_ID $ZONE_VALUE_ID")
+                    },
+                ) {
+                    Span(attrs = { attr("id", ZONE_VALUE_ID) }) { Text(zone) }
+                    Icon(WebIcon.ChevronDown, size = CHEVRON_SIZE)
+                }
             }
         }
     }
@@ -114,8 +111,19 @@ internal fun statsTimeZoneFooter(
     return listOfNotNull(rule, away)
 }
 
+/** The zone the Time zone row names, or null when there is none to name and so no row. */
+internal fun statsZoneLabel(
+    statsTimeZone: StatsTimeZone,
+    deviceZone: TimeZoneEntry?,
+): String? {
+    val zoneId = (statsTimeZone as? StatsTimeZone.Manual)?.zoneId ?: return deviceZone?.let(::zoneLabel)
+    return TimeZoneCatalog.entry(zoneId)?.let(::zoneLabel) ?: zoneId.substringAfterLast('/').replace('_', ' ')
+}
+
 /** A zone as the row names it: `Tokyo · GMT+9`. */
 private fun zoneLabel(zone: TimeZoneEntry): String = "${zone.city} · ${zone.offsetLabel}"
+
+internal const val AUTOMATIC_ZONE_HINT = "Use this browser’s time zone"
 
 private const val AUTOMATIC_HINT_ID = "set-tz-auto-d"
 

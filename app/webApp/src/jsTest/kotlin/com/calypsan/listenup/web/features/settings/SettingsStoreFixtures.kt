@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Suppress("LongParameterList")
 internal fun testSettingsPage(
     state: SettingsUiState,
+    search: SettingsSearch = NO_SEARCH,
     onThemeMode: (ThemeMode) -> Unit = {},
     onDefaultSpeed: (Float) -> Unit = {},
     onDefaultBoost: (Float) -> Unit = {},
@@ -38,6 +39,7 @@ internal fun testSettingsPage(
 ) {
     SettingsPage(
         state = state,
+        search = search,
         onThemeMode = onThemeMode,
         onDefaultSpeed = onDefaultSpeed,
         onDefaultBoost = onDefaultBoost,
@@ -82,6 +84,7 @@ fun fixedSettings(
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     hardcoverRow: HardcoverRowState? = null,
     canCurateLibrary: Boolean = false,
+    downloadLogs: (() -> Unit)? = null,
 ): OpenSettings =
     {
         SettingsSession(
@@ -102,6 +105,7 @@ fun fixedSettings(
             onAutoRewind = onAutoRewind,
             onIgnoreTitleArticles = onIgnoreTitleArticles,
             onHideSingleBookSeries = onHideSingleBookSeries,
+            downloadLogs = downloadLogs,
             close = {},
         )
     }
