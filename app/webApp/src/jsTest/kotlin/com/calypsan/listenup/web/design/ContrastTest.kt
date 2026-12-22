@@ -8,6 +8,7 @@ import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotBeEmpty
 import kotlinx.browser.document
+import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
@@ -41,6 +42,7 @@ class ContrastTest :
                         }
                         Button(kind = ButtonKind.Primary) { Text("Sign in") }
                         Span(attrs = { classes("bmx-edited") }) { Text("You edited this") }
+                        A(href = "https://example.com", attrs = { classes("srv-ext") }) { Text("Get a token") }
                         Div(attrs = { id("sw-off") }) { SwitchField(label = "Sync", checked = false, onChange = {}) }
                         Div(attrs = { id("sw-on") }) { SwitchField(label = "Sync", checked = true, onChange = {}) }
                     }
@@ -182,13 +184,19 @@ class ContrastTest :
 
             test("$theme: a landed-on row's words read at 4.5:1 while it is lit") {
                 val palette = palette(theme)
-                val lit = palette.token("--landing").over(palette.token("--paper"))
 
-                for (ink in ["--ink", "--ink-2"]) {
-                    withClue("$ink on the light: ${contrastRatio(palette.token(ink), lit)}") {
+                LIT_WORDS.forEach { [ink, ground] ->
+                    val lit = palette.token("--landing").over(palette.token(ground))
+                    withClue("$ink on the light over $ground: ${contrastRatio(palette.token(ink), lit)}") {
                         contrastRatio(palette.token(ink), lit) shouldBeGreaterThanOrEqual AA_TEXT
                     }
                 }
+            }
+
+            test("$theme: the link to Hardcover's tokens is the app's link colour, not the browser's") {
+                val palette = palette(theme)
+
+                palette.elementColour(palette.frame.find(".srv-ext"), "color") shouldBe palette.token("--coral-text")
             }
 
             test("$theme: Match details' You edited this flag reads at 4.5:1 as drawn") {
@@ -223,6 +231,16 @@ private enum class Theme { Light, Dark }
 
 /** What text and controls are drawn on. */
 private val GROUNDS = ["--paper", "--surface", "--surface-2"]
+
+/** The inks a row that can be landed on is written in, each with what that row lies on. The quietest is only on cards. */
+private val LIT_WORDS =
+    [
+        "--ink" to "--paper",
+        "--ink-2" to "--paper",
+        "--ink" to "--surface",
+        "--ink-2" to "--surface",
+        "--ink-3" to "--surface",
+    ]
 
 private const val AA_TEXT = 4.5
 private const val AA_NON_TEXT = 3.0

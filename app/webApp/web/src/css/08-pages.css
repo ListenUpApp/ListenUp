@@ -785,7 +785,7 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
 .luw .srv-toggle { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.2rem; }
 .luw .srv-toggle-d { flex: 1 1 10rem; min-width: 0; font-size: var(--fs-ui); color: var(--ink-2); line-height: 1.45; overflow-wrap: anywhere; }
 .luw .srv-toggle-acts { display: flex; flex-wrap: wrap; gap: var(--sp-8); max-width: 100%; }
-.luw .srv-ext { display: inline-flex; align-items: center; gap: var(--sp-4); align-self: flex-start; }
+.luw .srv-ext { display: inline-flex; align-items: center; gap: var(--sp-4); align-self: flex-start; color: var(--coral-text); text-underline-offset: 2px; }
 .luw .srv-err { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); background: var(--coral-soft); color: var(--coral-text); font-size: var(--fs-ui); font-weight: 600; }
 .luw .srv-err-t { flex: 1; min-width: 0; margin: 0; }
 .luw .srv-err-x { flex: none; width: 26px; height: 26px; padding: 0; border: none; border-radius: var(--r-sm); background: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
