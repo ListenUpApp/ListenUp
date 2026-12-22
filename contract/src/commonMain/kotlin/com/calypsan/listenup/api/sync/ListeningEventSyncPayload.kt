@@ -13,9 +13,9 @@ import kotlinx.serialization.Serializable
  * `endedAt - startedAt`: two devices can play at once, so it is worked out over all the
  * spans together by [com.calypsan.listenup.domain.stats.countedOnce].
  *
- * A span is by definition uninterrupted: a pause / sleep-timer / book-end / speed
- * change / user seek closes the current span and (optionally) opens a new one.
- * Each event therefore has a single `playbackSpeed`.
+ * A span is by definition uninterrupted: a pause / sleep-timer / book-end / user
+ * seek closes the current span and (optionally) opens a new one. A speed change
+ * does not: `playbackSpeed` is the speed the span opened at.
  *
  * `tz` is the IANA name the client supplied (e.g. `Europe/London`) at recording
  * time. Stats day-boundary math (streaks) runs in this TZ.

@@ -517,7 +517,7 @@ internal data class UserPreferencesEntity(
  *
  * Single-row table (a user can only listen to one thing at a time). The row
  * exists only while a span is open; it is finalized into a [ListeningEventEntity]
- * and queued for sync on pause / book-end / speed-change / seek, or on app restart
+ * and queued for sync on pause / book-end / seek, or on app restart
  * when an orphan span is detected.
  */
 @Entity(tableName = "tentative_span")
