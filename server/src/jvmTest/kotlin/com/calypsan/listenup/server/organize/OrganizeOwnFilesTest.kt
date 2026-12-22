@@ -320,6 +320,56 @@ class OrganizeOwnFilesTest :
             }
         }
 
+        test("every file of a multi-disc book lands under its disc folder, and the old folders go") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("Book/CD1/01.mp3", "disc one")
+                    raw("Book/CD2/01.mp3", "disc two!")
+                    raw("Book/cover.jpg", "cover")
+                },
+            ) {
+                Organizer(this).organize(onlyBook()) shouldBe AppResult.Success(Unit)
+
+                tree() shouldBe
+                    mapOf(
+                        "Unknown Author/Book/CD1/01.mp3" to "disc one",
+                        "Unknown Author/Book/CD2/01.mp3" to "disc two!",
+                        "Unknown Author/Book/cover.jpg" to "cover",
+                    )
+                locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/CD1/01.mp3", "Unknown Author/Book/CD2/01.mp3"]
+                Files.exists(fixture.root.resolve("Book")) shouldBe false
+            }
+        }
+
+        test("a move that fails halfway is finished by the next run once the cause is gone") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("Book/CD1/01.mp3", "disc one")
+                    raw("Book/CD2/01.mp3", "disc two!")
+                },
+            ) {
+                val organizer = Organizer(this)
+                val blocker = fixture.raw("Unknown Author/Book/CD2/01.mp3", "in the way")
+
+                organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+
+                withClue("half moved: the stored path still names the old folder") {
+                    tree() shouldBe
+                        mapOf(
+                            "Unknown Author/Book/CD1/01.mp3" to "disc one",
+                            "Book/CD2/01.mp3" to "disc two!",
+                            "Unknown Author/Book/CD2/01.mp3" to "in the way",
+                        )
+                    onlyBook().rootRelPath shouldBe "Book"
+                }
+                Files.delete(blocker)
+
+                organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
+
+                locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/CD1/01.mp3", "Unknown Author/Book/CD2/01.mp3"]
+            }
+        }
+
         test("a half-moved book whose one audio file was already renamed is finished with its new name") {
             unattributedLibrary(
                 audioLibrary {

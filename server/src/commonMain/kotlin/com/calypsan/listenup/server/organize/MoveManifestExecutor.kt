@@ -18,31 +18,31 @@ import kotlinx.io.files.SystemFileSystem
 private val logger = loggerFor<MoveManifestExecutor>()
 
 /**
- * Executes one [MovePlanEntry], whose files are the book's own (see [BookOwnership]) and are checked
- * once more to still be before anything moves: moves every file in [MovePlanEntry.files] via
- * [LibraryWriteBroker] (journaled, watcher-suppressed, crash-resumable), deletes the now-empty
- * source folder and every ancestor the move left empty below the library folder root
- * ([ancestorPruneOps], shared with Delete Book), and — only once the broker reports the manifest fully applied — rewrites the
- * book's `root_rel_path` — and, for a single-file book the plan renamed, its
- * `book_audio_files.filename` — in a single narrow DB transaction
- * ([BookRepository.moveRootRelPath]).
+ * Executes one [MovePlanEntry]: moves its files, tidies the folders they came from, and then rewrites
+ * the book's `root_rel_path` — and, for a single-file book the plan renamed, its
+ * `book_audio_files.filename` — in a single narrow DB transaction ([BookRepository.moveRootRelPath]).
  *
- * The scanner's disk-diff is never involved: because the DB write happens in the same logical
- * step as the disk move (not via a rescan), the book's identity — positions, collections,
- * provenance — is untouched by design (spec §5). [execute] is safe to call again on the same
- * [MovePlanEntry] after a prior failure: every [WriteOp] the manifest is built from is
- * individually idempotent to re-apply (see their KDoc on [WriteOp]), so a retry naturally skips
- * whatever already landed and finishes the rest. The manifest's `opId` is deterministic per book
- * (not re-minted per call), so a retry reuses — rather than orphans — the previous attempt's
- * journal entry.
+ * **Only the book's own files move.** The plan lists nothing else ([BookOwnership] has the rule), and
+ * because a plan can wait a long time for its turn, the list is checked once more against the books
+ * catalogued since. Every folder the move needs is an explicit step too, created parents first; the
+ * broker makes none of its own accord. Folders at the source go only when the move emptied them:
+ * those the files were in, the book's own, and every ancestor below the library folder root
+ * ([ancestorPruneOps], shared with Delete Book).
  *
- * Crash window: if the process dies between the broker reporting success and the DB write
- * landing, the files are already at their new location but `books.root_rel_path` still points at
- * the old one. This window is narrow (a fraction of a single transaction) and **self-heals at the
- * next scan via the Differ inode fallback**: a same-filesystem move preserves inode, so when the
- * scanner's path match misses, the `(folder_id, inode)` lookup — the existing moved-book
- * detection in `BookRepository.resolveOrInsert` — re-links the book to its new path under its
- * original id, no operator intervention required.
+ * All of it goes through [LibraryWriteBroker] (journaled, watcher-suppressed) as one manifest. The
+ * scanner's disk-diff is never involved: because the DB write happens in the same logical step as the
+ * disk move (not via a rescan), the book's identity — positions, collections, provenance — is
+ * untouched by design.
+ *
+ * **When a move fails halfway**, the files that arrived stay where they are, the database keeps the old
+ * path, and the failure is returned. The next plan for the book moves the rest and then rewrites the
+ * path. Executing the same entry again does too: every [WriteOp] is idempotent to re-apply. When all
+ * the files arrived and only tidying failed, the path is rewritten all the same.
+ *
+ * **When the process dies during a move**, the broker finishes the manifest at the next boot, but the
+ * database still has the old path. The next scan relinks the book under its original id by inode, which
+ * a same-filesystem move preserves. It cannot where the filesystem has no stable inodes, or where the
+ * old folder still stands because another book lives in it: there the book is catalogued as a new one.
  *
  * Scans: the file move and the path rewrite run under [layoutLock], the lock a scan's persist also
  * holds. A scan that walked the book at its old folder therefore persists either wholly before the
@@ -98,9 +98,11 @@ class MoveManifestExecutor(
             opId = "organize-owned-files-${entry.bookId}",
             ops =
                 buildList {
-                    add(WriteOp.EnsureDir(entry.toDir))
+                    foldersHolding(entry.files.map { it.to }, entry.toDir).forEach { add(WriteOp.EnsureDir(it)) }
                     entry.files.forEach { add(WriteOp.MoveFile(it.from, it.to)) }
-                    add(WriteOp.DeleteDirIfEmpty(entry.fromDir))
+                    foldersHolding(entry.files.map { it.from }, entry.fromDir)
+                        .asReversed()
+                        .forEach { add(WriteOp.DeleteDirIfEmpty(it)) }
                     // The folders above it too: a moved-out book was often the last occupant of its
                     // series and author folders, and leaving them standing strands empty husks
                     // that describe nothing. Bounded at the library folder root.
@@ -114,3 +116,16 @@ class MoveManifestExecutor(
 
 /** True when nothing is left at the source and the file is at its destination. */
 private fun FileMove.hasArrived(): Boolean = !SystemFileSystem.exists(from) && SystemFileSystem.exists(to)
+
+/**
+ * Every folder from [base] down that [files] sit in, parents before the folders inside them. Empty
+ * when [base] is itself the one file, as it is for a book loose in the library root.
+ */
+private fun foldersHolding(
+    files: List<Path>,
+    base: Path,
+): List<Path> =
+    files
+        .flatMap { file -> generateSequence(file.parent) { it.parent }.takeWhile { it.isUnder(base) } }
+        .distinct()
+        .sortedBy { it.toString().length }

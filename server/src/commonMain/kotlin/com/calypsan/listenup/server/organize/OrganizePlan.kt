@@ -6,7 +6,7 @@ import kotlinx.io.files.Path
  * The result of planning a full-library reorganization. Two kinds of [MovePlanEntry] live here,
  * and the counts keep them apart because they are different promises to the person confirming:
  *
- * - **Relocations** — the book's folder is not where the rules say, so the whole folder moves.
+ * - **Relocations** — the book's folder is not where the rules say, so everything of the book's in it moves.
  * - **In-place renames** — the folder is already canonical, but the book's single audio file still
  *   carries an old name (`Book 1 - The Land Founding/The Land - Founding.m4b`). Nothing moves
  *   between folders; one file is renamed where it stands.
@@ -37,11 +37,12 @@ data class MovePlan(
 /**
  * One book's planned work.
  *
- * **A relocation** ([isRelocation]) moves the whole folder from [fromDir] to [toDir] (both
- * absolute, library-folder-rooted paths). [files] then carries every file found under [fromDir] at
- * plan time — audio, documents, covers, and any sidecar the scanner doesn't track in its own
- * tables — expanded as absolute (from, to) pairs that preserve each file's position relative to
- * the book folder.
+ * **A relocation** ([isRelocation]) moves the book from [fromDir] to [toDir] (both absolute,
+ * library-folder-rooted paths). [files] then carries every file of the book's own found under
+ * [fromDir] at plan time — audio, documents, covers, and any sidecar the scanner doesn't track in its
+ * own tables, but nothing that belongs to a book nested there ([BookOwnership]) — expanded as absolute
+ * (from, to) pairs that preserve each file's position relative to the book folder. For a book that is
+ * one file loose in the library root, [fromDir] is that file and [files] is its one move.
  *
  * **An in-place rename** has [fromDir] == [toDir]: the folder is already canonical and only the
  * book's single audio file is misnamed. [files] then carries **exactly that one rename** and
