@@ -239,19 +239,7 @@ private fun ReadyContent(
         }
     }
 
-    // Outside the identity form, like the switches: a choice saves the moment it is made.
-    FormSection(title = "Store region") {
-        Hint("Used for Audible searches in this library. Each search can still pick another store.")
-        SettingRow(SettingId.STORE_REGION) {
-            SelectField(
-                label = "Store region",
-                value = state.metadataRegion,
-                options = MetadataLocale.SUPPORTED.map { SelectOption(value = it.region, label = it.displayName) },
-                onSelect = { region -> region?.let(onMetadataRegion) },
-                id = "srv-store-region",
-            )
-        }
-    }
+    StoreRegionSection(region = state.metadataRegion, onRegion = onMetadataRegion)
 
     // #1542: under Rating sources and Store region, outside the identity form — each action saves on its own.
     state.hardcoverSource?.let { source ->
@@ -265,6 +253,29 @@ private fun ReadyContent(
             land = landing,
             onLanded = { landing = false },
         )
+    }
+}
+
+/**
+ * The Audible store searches start in. Outside the identity form, like the switches: a choice saves the moment it is
+ * made.
+ */
+@Composable
+private fun StoreRegionSection(
+    region: String,
+    onRegion: (String) -> Unit,
+) {
+    FormSection(title = "Store region") {
+        Hint("Used for Audible searches in this library. Each search can still pick another store.")
+        SettingRow(SettingId.STORE_REGION) {
+            SelectField(
+                label = "Store region",
+                value = region,
+                options = MetadataLocale.SUPPORTED.map { SelectOption(value = it.region, label = it.displayName) },
+                onSelect = { chosen -> chosen?.let(onRegion) },
+                id = "srv-store-region",
+            )
+        }
     }
 }
 

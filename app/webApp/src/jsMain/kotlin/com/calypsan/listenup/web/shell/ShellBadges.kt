@@ -80,12 +80,16 @@ internal fun restrictedBooks(openRestrictedBooks: OpenRestrictedBooks): Set<Stri
 }
 
 /**
- * Opens a Library session while the page is showing and closes it when it stops, so the ViewModel's
- * flows do not outlive the route.
+ * The Library session, open for as long as the shell is, and told each time the Library comes [onScreen]: it may have
+ * been away while Settings changed what it sorts by.
  */
 @Composable
-internal fun libraryState(openLibrary: OpenLibrary): LibrarySession {
+internal fun libraryState(
+    openLibrary: OpenLibrary,
+    onScreen: Boolean,
+): LibrarySession {
     val session = rememberSession { openLibrary() }
+    LaunchedEffect(session, onScreen) { if (onScreen) session.onShown() }
     return session
 }
 

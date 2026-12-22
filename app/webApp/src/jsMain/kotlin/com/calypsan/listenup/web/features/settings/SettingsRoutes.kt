@@ -3,26 +3,21 @@ package com.calypsan.listenup.web.features.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.core.currentEpochMilliseconds
+import com.calypsan.listenup.web.WebGraph
 import com.calypsan.listenup.web.design.LandingPage
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.admin.AdminRoute
 import com.calypsan.listenup.web.features.admin.AdminRouteContent
-import com.calypsan.listenup.web.features.admin.AdminSessions
 import com.calypsan.listenup.web.features.admin.CategoriesRoute
-import com.calypsan.listenup.web.features.admin.OpenAdmin
 import com.calypsan.listenup.web.features.devices.DevicesPage
 import com.calypsan.listenup.web.features.devices.OpenDevices
 import com.calypsan.listenup.web.features.hardcover.HardcoverRoute
-import com.calypsan.listenup.web.features.hardcover.OpenHardcover
 import com.calypsan.listenup.web.features.licences.LicencesPage
 import com.calypsan.listenup.web.features.licences.OpenLicences
 import com.calypsan.listenup.web.features.notifications.NotificationPrefsRoute
-import com.calypsan.listenup.web.features.notifications.OpenNotificationPrefs
 import com.calypsan.listenup.web.nav.ADMIN_KEY
 import com.calypsan.listenup.web.nav.CATEGORIES_KEY
 import com.calypsan.listenup.web.nav.DEVICES_KEY
@@ -180,31 +175,18 @@ internal fun AccountRouteContent(
     route: Route,
     active: String,
     router: Router,
-    openSettings: OpenSettings,
-    openSettingsSearch: OpenSettingsSearch,
-    openDevices: OpenDevices,
-    openHardcover: OpenHardcover,
-    openAdmin: OpenAdmin,
-    openNotificationPrefs: OpenNotificationPrefs,
-    openLicences: OpenLicences,
-    admin: AdminSessions,
+    graph: WebGraph,
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
 ) {
-    val search = rememberSession { openSettingsSearch() }
+    val search = rememberSession { graph.openSettingsSearch() }
     LandingPage(rememberSettingLanding(route, router)) {
         AccountPage(
             route = route,
             active = active,
             router = router,
-            openSettings = openSettings,
+            graph = graph,
             search = search,
-            openDevices = openDevices,
-            openHardcover = openHardcover,
-            openAdmin = openAdmin,
-            openNotificationPrefs = openNotificationPrefs,
-            openLicences = openLicences,
-            admin = admin,
             onToast = onToast,
             onActionToast = onActionToast,
         )
@@ -217,14 +199,8 @@ private fun AccountPage(
     route: Route,
     active: String,
     router: Router,
-    openSettings: OpenSettings,
+    graph: WebGraph,
     search: SettingsSearchSession,
-    openDevices: OpenDevices,
-    openHardcover: OpenHardcover,
-    openAdmin: OpenAdmin,
-    openNotificationPrefs: OpenNotificationPrefs,
-    openLicences: OpenLicences,
-    admin: AdminSessions,
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
 ) {
@@ -236,23 +212,23 @@ private fun AccountPage(
                 id = segments.getOrNull(2),
                 section = route.query[SECTION_QUERY_KEY],
                 router = router,
-                admin = admin,
+                admin = graph.admin,
                 onToast = onToast,
             )
         }
 
         segments.firstOrNull() == SETTINGS_KEY && segments.getOrNull(1) == DEVICES_KEY -> {
-            DevicesRoute(openDevices = openDevices)
+            DevicesRoute(openDevices = graph.openDevices)
         }
 
         segments.firstOrNull() == SETTINGS_KEY && segments.getOrNull(1) == NOTIFICATIONS_KEY -> {
-            NotificationPrefsRoute(router = router, openNotificationPrefs = openNotificationPrefs)
+            NotificationPrefsRoute(router = router, openNotificationPrefs = graph.openNotificationPrefs)
         }
 
         segments.firstOrNull() == SETTINGS_KEY && segments.getOrNull(1) == HARDCOVER_KEY -> {
             HardcoverRoute(
                 router = router,
-                openHardcover = openHardcover,
+                openHardcover = graph.openHardcover,
                 onToast = onToast,
                 onActionToast = onActionToast,
                 subPage = segments.getOrNull(2),
@@ -260,14 +236,14 @@ private fun AccountPage(
         }
 
         segments.firstOrNull() == SETTINGS_KEY && segments.getOrNull(1) == LICENCES_KEY -> {
-            LicencesRoute(router = router, openLicences = openLicences)
+            LicencesRoute(router = router, openLicences = graph.openLicences)
         }
 
         segments.firstOrNull() == SETTINGS_KEY && segments.getOrNull(1) == CATEGORIES_KEY -> {
             // `/settings/categories` — the same screen, reached by a curator who has no admin area.
             CategoriesRoute(
                 router = router,
-                openCategories = admin.categories,
+                openCategories = graph.admin.categories,
                 parentCrumb = "Settings",
                 parent = Routes.settings,
             )
@@ -277,7 +253,7 @@ private fun AccountPage(
         // every `/admin/*` URL, so without it this swallows `/admin/nonsense` and shows Admin.
         active == ADMIN_KEY && segments.size <= 1 -> {
             AdminRoute(
-                openAdmin = openAdmin,
+                openAdmin = graph.openAdmin,
                 onOpenLibrarySettings = { router.navigate(Routes.Admin.library) },
                 onOpenInbox = { router.navigate(Routes.Admin.inbox) },
                 onOpenServerSettings = { router.navigate(Routes.Admin.serverSettings) },
@@ -298,7 +274,7 @@ private fun AccountPage(
         // `/settings/*` URL, so without it this branch swallows `/settings/nonsense` and renders
         // Settings — which is exactly what the comment below has always said it does not do.
         active == SETTINGS_KEY && segments.size <= 1 -> {
-            SettingsRoute(router = router, route = route, openSettings = openSettings, search = search)
+            SettingsRoute(router = router, route = route, openSettings = graph.openSettings, search = search)
         }
 
         // A `/settings/anything-else` URL. Falls through to the shell's own not-found rather than

@@ -8,6 +8,10 @@ import com.calypsan.listenup.web.nav.Route
 import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.web.nav.SETTING_QUERY_KEY
 
+private const val ADMIN_SECTION = "Admin"
+
+private const val ACCOUNT_SECTION = "Account"
+
 /**
  * Where a setting's row is: the page it is on, the heading its results go under, and how that page is named after
  * the heading. [page] is null for a row on Settings itself.
@@ -17,18 +21,18 @@ private enum class SettingPlace(
     val page: String?,
     val route: Route,
 ) {
-    SERVER_SETTINGS("Admin", "Server settings", Routes.Admin.serverSettings),
-    WHO_CAN_JOIN("Admin", "Who can join", Routes.Admin.root),
-    PEOPLE("Admin", "People", Routes.Admin.root),
+    SERVER_SETTINGS(ADMIN_SECTION, "Server settings", Routes.Admin.serverSettings),
+    WHO_CAN_JOIN(ADMIN_SECTION, "Who can join", Routes.Admin.root),
+    PEOPLE(ADMIN_SECTION, "People", Routes.Admin.root),
     APPEARANCE("Appearance", null, Routes.settings),
     PLAYBACK("Playback", null, Routes.settings),
     SLEEP_TIMER("Sleep timer", null, Routes.settings),
     LIBRARY("Library", null, Routes.settings),
     LISTENING_STATS("Listening stats", null, Routes.settings),
-    ACCOUNT("Account", null, Routes.settings),
-    DEVICES("Account", "Devices", Routes.settingsDevices),
-    NOTIFICATIONS("Account", "Notifications", Routes.settingsNotifications),
-    HARDCOVER("Account", "Hardcover", Routes.settingsHardcover),
+    ACCOUNT(ACCOUNT_SECTION, null, Routes.settings),
+    DEVICES(ACCOUNT_SECTION, "Devices", Routes.settingsDevices),
+    NOTIFICATIONS(ACCOUNT_SECTION, "Notifications", Routes.settingsNotifications),
+    HARDCOVER(ACCOUNT_SECTION, "Hardcover", Routes.settingsHardcover),
     ABOUT("About", null, Routes.settings),
 }
 
@@ -44,7 +48,7 @@ private class WebSetting(
  * `SettingsSearchCoverageTest` holds each one to a row on the page it names, and each row on Settings to a line here.
  *
  * Not here, because a browser has no such row: dynamic colours, haptics, assistant access, Wi-Fi-only downloads,
- * storage, a test notification, and signing out, which is the account menu's.
+ * storage, and signing out, which is the account menu's.
  */
 private val WEB_SETTINGS: List<WebSetting> =
     [

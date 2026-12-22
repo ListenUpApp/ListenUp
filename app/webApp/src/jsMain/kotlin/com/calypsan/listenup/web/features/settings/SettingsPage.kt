@@ -28,7 +28,8 @@ import org.jetbrains.compose.web.dom.Text
  * Settings — the preferences a browser can actually keep.
  *
  * Dynamic colours are Android's wallpaper palette, Wi-Fi-only downloads need machinery web does not
- * have, and haptics need hardware. Each is omitted rather than shown disabled: a control that cannot keep its promise is the same lie as a screen that reports success
+ * have, and haptics need hardware. Each is omitted rather than shown disabled: a control that cannot keep its promise
+ * is the same lie as a screen that reports success
  * it did not have, and this app has spent a lot of effort not telling that one.
  *
  * Ignore articles when sorting is the Library Sort menu's Ignore “A”, “An”, “The”: one preference, offered in both
@@ -101,50 +102,14 @@ fun SettingsPage(
             }
         }
 
-        Section("Playback", "Follows you to your other devices.") {
-            SettingRow(SettingId.DEFAULT_SPEED) {
-                SelectField(
-                    label = "Default speed",
-                    value = speedKey(state.defaultPlaybackSpeed),
-                    options = speedOptions(state.defaultPlaybackSpeed),
-                    onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultSpeed) },
-                )
-            }
-            // Offered because the browser can now act on it: `WebGainStage` amplifies through a
-            // Web Audio gain node, so this number reaches the speakers rather than being stored
-            // for other devices to honour.
-            SettingRow(SettingId.DEFAULT_VOLUME_BOOST) {
-                SelectField(
-                    label = "Default volume boost",
-                    value = boostKey(state.defaultVolumeBoostDb),
-                    options = BOOST_OPTIONS,
-                    onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultBoost) },
-                )
-            }
-            SettingRow(SettingId.SKIP_BACKWARD) {
-                SelectField(
-                    label = "Skip back",
-                    value = state.defaultSkipBackwardSec.toString(),
-                    options = skipOptions(PlaybackPresets.skipBackwardChoicesIncluding(state.defaultSkipBackwardSec)),
-                    onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipBackward) },
-                )
-            }
-            SettingRow(SettingId.SKIP_FORWARD) {
-                SelectField(
-                    label = "Skip forward",
-                    value = state.defaultSkipForwardSec.toString(),
-                    options = skipOptions(PlaybackPresets.skipForwardChoicesIncluding(state.defaultSkipForwardSec)),
-                    onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipForward) },
-                )
-            }
-            SettingRow(SettingId.AUTO_REWIND) {
-                CheckboxField(
-                    label = "Rewind a little when you come back to a book",
-                    checked = state.autoRewindEnabled,
-                    onChange = onAutoRewind,
-                )
-            }
-        }
+        PlaybackSection(
+            state = state,
+            onDefaultSpeed = onDefaultSpeed,
+            onDefaultBoost = onDefaultBoost,
+            onSkipBackward = onSkipBackward,
+            onSkipForward = onSkipForward,
+            onAutoRewind = onAutoRewind,
+        )
 
         // The default timer and bedtime together, as every platform groups them, with bedtime's rule under the group
         // while bedtime is on: with it off there are no hours for the rule to describe. No note above: the footer's
@@ -242,6 +207,62 @@ fun SettingsPage(
                 Button(kind = ButtonKind.Secondary, onClick = { onOpenLicences() }) { Text("Open source licenses") }
             }
             onDownloadLogs?.let { SettingRow(SettingId.LOGS) { DownloadLogsEntry(it) } }
+        }
+    }
+}
+
+/** How a book plays unless it has settings of its own. */
+@Composable
+private fun PlaybackSection(
+    state: SettingsUiState,
+    onDefaultSpeed: (Float) -> Unit,
+    onDefaultBoost: (Float) -> Unit,
+    onSkipBackward: (Int) -> Unit,
+    onSkipForward: (Int) -> Unit,
+    onAutoRewind: (Boolean) -> Unit,
+) {
+    Section("Playback", "Follows you to your other devices.") {
+        SettingRow(SettingId.DEFAULT_SPEED) {
+            SelectField(
+                label = "Default speed",
+                value = speedKey(state.defaultPlaybackSpeed),
+                options = speedOptions(state.defaultPlaybackSpeed),
+                onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultSpeed) },
+            )
+        }
+        // Offered because the browser can now act on it: `WebGainStage` amplifies through a
+        // Web Audio gain node, so this number reaches the speakers rather than being stored
+        // for other devices to honour.
+        SettingRow(SettingId.DEFAULT_VOLUME_BOOST) {
+            SelectField(
+                label = "Default volume boost",
+                value = boostKey(state.defaultVolumeBoostDb),
+                options = BOOST_OPTIONS,
+                onSelect = { raw -> raw?.toFloatOrNull()?.let(onDefaultBoost) },
+            )
+        }
+        SettingRow(SettingId.SKIP_BACKWARD) {
+            SelectField(
+                label = "Skip back",
+                value = state.defaultSkipBackwardSec.toString(),
+                options = skipOptions(PlaybackPresets.skipBackwardChoicesIncluding(state.defaultSkipBackwardSec)),
+                onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipBackward) },
+            )
+        }
+        SettingRow(SettingId.SKIP_FORWARD) {
+            SelectField(
+                label = "Skip forward",
+                value = state.defaultSkipForwardSec.toString(),
+                options = skipOptions(PlaybackPresets.skipForwardChoicesIncluding(state.defaultSkipForwardSec)),
+                onSelect = { raw -> raw?.toIntOrNull()?.let(onSkipForward) },
+            )
+        }
+        SettingRow(SettingId.AUTO_REWIND) {
+            CheckboxField(
+                label = "Rewind a little when you come back to a book",
+                checked = state.autoRewindEnabled,
+                onChange = onAutoRewind,
+            )
         }
     }
 }
