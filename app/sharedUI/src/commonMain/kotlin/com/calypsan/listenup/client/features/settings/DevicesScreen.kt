@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +46,7 @@ import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.TwoPaneMinWidth
+import com.calypsan.listenup.client.design.components.DetailUnavailable
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
 import com.calypsan.listenup.client.design.components.HeroNavRow
 import com.calypsan.listenup.client.design.components.ListenUpDestructiveDialog
@@ -49,7 +54,6 @@ import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicatorSm
 import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SectionSegment
 import com.calypsan.listenup.client.design.components.TonalIconTile
-import com.calypsan.listenup.client.design.components.LoadFailed
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.theme.extendedColors
@@ -156,7 +160,12 @@ internal fun DevicesBody(
         }
 
         is DevicesUiState.Error -> {
-            LoadFailed(message = state.error.localized(), onRetry = onRetry, modifier = modifier)
+            DetailUnavailable(
+                message = state.error.localized(),
+                onBack = onBack,
+                onRetry = onRetry,
+                modifier = modifier,
+            )
         }
 
         is DevicesUiState.Ready -> {
@@ -205,43 +214,52 @@ private fun DevicesPhoneLayout(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    LazyColumn(
-        state = listState,
-        modifier =
-            modifier
-                .landingViewport(listState) {
-                    OTHER_DEVICES_INDEX.takeIf { _ -> it == SettingId.SIGN_OUT_OTHER_DEVICES }
-                }.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
-    ) {
-        // Hero — primaryContainer block with rounded bottom corners
-        item(key = "hero", contentType = "hero") {
-            DevicesHero(
-                totalCount = state.devices.size,
-                currentDevice = currentDevice,
-                onBack = onBack,
-                isWide = false,
-            )
-        }
-
-        // Other Devices section
-        item(key = ITEM_OTHER_DEVICES, contentType = ITEM_OTHER_DEVICES) {
-            Spacer(modifier = Modifier.height(22.dp))
-            Column(modifier = Modifier.padding(horizontal = Spacing.lg)) {
-                DevicesOtherSection(
-                    otherDevices = otherDevices,
-                    signingOut = state.signingOut,
-                    nowMs = nowMs,
-                    onRevokeDevice = onRevokeDevice,
+    Box(modifier) {
+        LazyColumn(
+            state = listState,
+            modifier =
+                Modifier
+                    .landingViewport(listState) {
+                        OTHER_DEVICES_INDEX.takeIf { _ -> it == SettingId.SIGN_OUT_OTHER_DEVICES }
+                    }.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp),
+        ) {
+            // Hero — primaryContainer block with rounded bottom corners
+            item(key = "hero", contentType = "hero") {
+                DevicesHero(
+                    totalCount = state.devices.size,
+                    currentDevice = currentDevice,
+                    onBack = onBack,
+                    isWide = false,
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                DevicesNoteRow()
+            }
+
+            // Other Devices section
+            item(key = ITEM_OTHER_DEVICES, contentType = ITEM_OTHER_DEVICES) {
                 Spacer(modifier = Modifier.height(22.dp))
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    SignOutAllOthersButton(onClick = onSignOutOthers, isBusy = state.signingOutOthers)
+                Column(modifier = Modifier.padding(horizontal = Spacing.lg)) {
+                    DevicesOtherSection(
+                        otherDevices = otherDevices,
+                        signingOut = state.signingOut,
+                        nowMs = nowMs,
+                        onRevokeDevice = onRevokeDevice,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    DevicesNoteRow()
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        SignOutAllOthersButton(onClick = onSignOutOthers, isBusy = state.signingOutOthers)
+                    }
                 }
             }
         }
+        // The hero scrolls away, but its colour stays behind the clock, so no row runs under it.
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        )
     }
 }
 
@@ -258,7 +276,8 @@ private fun DevicesWideLayout(
     onSignOutOthers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    // The phone's hero reaches behind the status bar; these panels don't, so they start under it.
+    Column(modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         // Wide hero — flat bar with back, title, count, and sign-out-all button
         DevicesWideHero(
             totalCount = state.devices.size,

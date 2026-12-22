@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,6 +15,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.presentation.settings.DevicesUiState
+import com.calypsan.listenup.client.testing.UnderStatusBar
 import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.features.settings.DevicesBody
@@ -41,6 +48,9 @@ class SettingsSearchSnapshotExportTest {
     val composeRule = createComposeRule()
 
     private val dir = System.getenv("LU_SNAPSHOT_DIR")
+
+    private val manyDevices =
+        ThreeDevices.copy(devices = ThreeDevices.devices + List(12) { ThreeDevices.devices.last().copy(sessionId = "$it") })
 
     @Before
     fun onlyWhenAsked() {
@@ -125,6 +135,41 @@ class SettingsSearchSnapshotExportTest {
         }
         composeRule.mainClock.advanceTimeBy(WHILE_LIT_MS)
         save("6-landed-devices")
+    }
+
+    @Test
+    fun devicesScrolled() = exportDevices("10-devices-scrolled", manyDevices, isScrolled = true)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp-mdpi")
+    fun devicesWide() = exportDevices("10-devices-wide", manyDevices, isWide = true, isScrolled = true)
+
+    @Test
+    fun devicesFailed() = exportDevices("10-devices-failed", DevicesUiState.Error(TransportError.NetworkUnavailable()))
+
+    private fun exportDevices(
+        name: String,
+        state: DevicesUiState,
+        isWide: Boolean = false,
+        isScrolled: Boolean = false,
+    ) {
+        composeRule.setContent {
+            UnderStatusBar(height = 32.dp) {
+                Themed(isDark = false) {
+                    DevicesBody(
+                        state = state,
+                        isWide = isWide,
+                        onBack = {},
+                        onRevokeDevice = {},
+                        onSignOutOthers = {},
+                        onRetry = {},
+                    )
+                }
+            }
+        }
+        if (isScrolled) composeRule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        save(name)
     }
 
     private fun export(
