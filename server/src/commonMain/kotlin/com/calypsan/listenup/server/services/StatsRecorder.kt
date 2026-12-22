@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.activity.RealListen
 import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.api.sync.UserStatsSyncPayload
 import com.calypsan.listenup.domain.stats.countedOnce
+import com.calypsan.listenup.domain.stats.secondsSince
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.SelectAwaitingRealStart
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
@@ -17,6 +18,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 private val log = loggerFor<StatsRecorder>()
@@ -178,7 +180,14 @@ class StatsRecorder(
                 deriveUserStats(sql = sql, userId = event.userId, nowMs = clock.now().toEpochMilliseconds(), tz = tz)
             val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = event.userId)
             publicProfileMaintainer.refresh(event.userId, tz)
-            emitMilestoneCrossings(userId = event.userId, base = base, derived = derived, tz = tz)
+            // A finish can make today a streak day, but adds no listening time, so it can earn no hours.
+            emitStreakMilestones(
+                userId = event.userId,
+                base = base,
+                derived = derived,
+                earnedOn = localDayOf(finishedAtMs, tz),
+                tz = tz,
+            )
         }
         // Announced once per read, like the Hardcover push: a merged replay is the read already announced.
         if (appended) {
@@ -271,13 +280,25 @@ class StatsRecorder(
         if (currentCoroutineContext()[StatsCascadeDeferred.Key] == null) {
             val tz = sql.homeTimeZone(userId)
             val base = userStatsRepo.getForUser(userId) ?: emptyStatsFor(userId)
+            val history = listenSpansOf(sql, userId)
             val derived =
-                deriveUserStats(sql = sql, userId = userId, nowMs = clock.now().toEpochMilliseconds(), tz = tz)
+                deriveUserStats(
+                    sql = sql,
+                    userId = userId,
+                    nowMs = clock.now().toEpochMilliseconds(),
+                    tz = tz,
+                    spans = history,
+                )
             val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
             publicProfileMaintainer.refresh(userId, tz)
-            // Milestones fire once per forward crossing; the per-user lock in [record] makes
-            // base→derived windows non-overlapping.
-            emitMilestoneCrossings(userId = userId, base = base, derived = derived, tz = tz)
+            emitStreakMilestones(
+                userId = userId,
+                base = base,
+                derived = derived,
+                earnedOn = localDayOf(span.endedAt, tz),
+                tz = tz,
+            )
+            emitHoursMilestones(userId = userId, span = span, history = history, derived = derived)
         }
         activityRecorder.record(
             userId = userId,
@@ -429,29 +450,24 @@ class StatsRecorder(
     }
 
     /**
-     * Emits STREAK_MILESTONE / LISTENING_MILESTONE activities for every milestone value crossed
-     * forward between [base] and [derived]. Enumerates the whole (base, derived] range so a jump
-     * over several thresholds emits each one; a decrease (a delete/heal re-derive lowering a value)
-     * emits nothing. Both milestone lists are small constants, so the filter is bounded.
+     * Announces every hours milestone that [span] itself took the all-time total past: at or below the total in
+     * [derived], and above what the rest of [history] adds up to. Judged this way rather than against the stored
+     * row, time that arrived without being counted yet (an import still under way) is not announced as if the
+     * listener had just earned it.
      *
-     * A crossing is only a candidate, because a corrected total can fall and climb past the same value again:
-     * hours are announced once ever, and [emitStreakMilestones] announces a streak once per run.
+     * Each is announced once ever, because a corrected total can fall and climb past the same value again.
      */
-    private suspend fun emitMilestoneCrossings(
+    private suspend fun emitHoursMilestones(
         userId: String,
-        base: UserStatsSyncPayload,
+        span: ListeningEventSyncPayload,
+        history: List<ListenSpan>,
         derived: UserStatsSyncPayload,
-        tz: TimeZone,
     ) {
-        val streakCrossings =
-            STREAK_MILESTONES.filter { it > base.currentStreakDays && it <= derived.currentStreakDays }
-        if (streakCrossings.isNotEmpty()) {
-            emitStreakMilestones(userId = userId, crossed = streakCrossings, derived = derived, tz = tz)
-        }
-        val prevHours = (base.totalSecondsAllTime / 3600L).toInt()
-        val newHours = (derived.totalSecondsAllTime / 3600L).toInt()
+        val counted = listenSpanOf(userId)(span.bookId, span.startedAt, span.endedAt)
+        val hoursWithout = (history - counted).countedOnce().secondsSince(Long.MIN_VALUE) / SECONDS_PER_HOUR
+        val hoursWith = derived.totalSecondsAllTime / SECONDS_PER_HOUR
         LISTENING_MILESTONES
-            .filter { prevHours < it && newHours >= it }
+            .filter { it in (hoursWithout + 1)..hoursWith }
             .filterNot { hasAnnouncedHours(userId, it) }
             .forEach { milestone ->
                 activityRecorder.record(
@@ -474,7 +490,12 @@ class StatsRecorder(
         }
 
     /**
-     * Announces each crossed streak milestone at most once per streak run, dated when it was earned.
+     * Announces each streak milestone passed between [base] and [derived] at most once per streak run, dated when
+     * it was earned.
+     *
+     * [earnedOn] is the day of the listen or finish being counted. A milestone the run reached on an earlier day was
+     * not earned by it: that is history which arrived another way, such as an import still under way, and is left
+     * unannounced. A late day that joins two runs does earn what the days after it now reach.
      *
      * The stored base streak is not a record of what was announced: the decay heal drops it to 0 the
      * morning after a day with no *synced* listening, and when that day's listening arrives late the
@@ -487,14 +508,17 @@ class StatsRecorder(
      */
     private suspend fun emitStreakMilestones(
         userId: String,
-        crossed: List<Int>,
+        base: UserStatsSyncPayload,
         derived: UserStatsSyncPayload,
+        earnedOn: LocalDate,
         tz: TimeZone,
     ) {
+        val passed = STREAK_MILESTONES.filter { it > base.currentStreakDays && it <= derived.currentStreakDays }
+        if (passed.isEmpty()) return
         val run =
             currentStreakRun(sql = sql, userId = userId, currentStreakDays = derived.currentStreakDays, tz = tz)
                 ?: return
-        crossed.forEach { milestone ->
+        passed.filter { run.dayOfLength(it) >= earnedOn }.forEach { milestone ->
             val alreadyAnnounced =
                 suspendTransaction(sql) {
                     sql.activitiesQueries
@@ -517,6 +541,7 @@ class StatsRecorder(
     }
 
     private companion object {
+        private const val SECONDS_PER_HOUR = 3_600L
         private val STREAK_MILESTONES = [7, 14, 30, 60, 100, 365]
         private val LISTENING_MILESTONES = [10, 50, 100, 250, 500, 1000]
     }

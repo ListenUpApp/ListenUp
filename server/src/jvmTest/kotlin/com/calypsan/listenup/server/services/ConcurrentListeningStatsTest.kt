@@ -226,6 +226,39 @@ class ConcurrentListeningStatsTest :
             }
         }
 
+        test("a listen in the middle of an import announces what it earned, not what was imported") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    // Twelve hours over the eight days before today, saved but not yet recomputed.
+                    for (day in 1..8) {
+                        val start = -day * DAY_MIN
+                        f.persist(span("abs:$day", "b1", fromMin = start, toMin = start + 90))
+                    }
+
+                    f.listen(span("live", "b1", fromMin = 0, toMin = 10))
+
+                    f.stats().totalSecondsAllTime shouldBe (12 * 60 + 10) * 60L
+                    f.stats().currentStreakDays shouldBe 9
+                    f.hoursMilestones().shouldBeEmpty()
+                    f.streakMilestones().shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a listen that takes an imported total past a milestone announces that one") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.persist(span("abs:1", "b1", fromMin = -100 * 60, toMin = -51 * 60))
+
+                    f.listen(span("live", "b1", fromMin = 0, toMin = 60))
+
+                    f.hoursMilestones() shouldBe [50]
+                }
+            }
+        }
+
         test("forty seconds on two devices together is not yet a started book") {
             withSqlDatabase {
                 val f = ConcurrentListeningFixture(this)
@@ -253,7 +286,8 @@ private const val USER = "u1"
 private const val BASE_MS = 1_779_451_200_000L // 2026-05-22 12:00 UTC
 private const val NOW_MS = BASE_MS + 3 * 3_600_000L
 private const val MINUTE_MS = 60_000L
-private const val YEAR_MIN = 365L * 24 * 60
+private const val DAY_MIN = 24L * 60
+private const val YEAR_MIN = 365 * DAY_MIN
 
 private fun span(
     id: String,
@@ -379,6 +413,8 @@ private class ConcurrentListeningFixture(
             .page(before = null, limit = 100)
             .filter { it.type == ActivityType.LISTENING_MILESTONE }
             .map { it.milestoneValue }
+
+    suspend fun streakMilestones() = activities.page(before = null, limit = 100).filter { it.type == ActivityType.STREAK_MILESTONE }
 
     suspend fun listeningSessions() = activities.page(before = null, limit = 100).filter { it.type == ActivityType.LISTENING_SESSION }
 

@@ -132,15 +132,16 @@ class StatsRecorderMilestoneEmissionTest :
                 val recorder = recorderWith(userStatsRepo, testClock)
 
                 runTest {
-                    userStatsRepo.upsert(emptyUserStats("u1", currentStreakDays = 6), clientOpId = null, userId = "u1")
+                    userStatsRepo.upsert(emptyUserStats("u1", currentStreakDays = 4), clientOpId = null, userId = "u1")
 
-                    var last: ListeningEventSyncPayload? = null
-                    for (n in 0..7) {
+                    // The fourth day syncs last and joins the three days before it to the four after: 4 becomes 8.
+                    val late = eventAt("e3", "b1", endedAtMs = day0Ms + 3 * dayMs, wallSeconds = 30L)
+                    for (n in (0..7) - 3) {
                         val e = eventAt("e$n", "b1", endedAtMs = day0Ms + n * dayMs, wallSeconds = 30L)
                         eventRepo.upsert(e, clientOpId = null, userId = "u1")
-                        last = e
                     }
-                    recorder.record(StatsEvent.ListeningSessionClosed(userId = "u1", span = last!!))
+                    eventRepo.upsert(late, clientOpId = null, userId = "u1")
+                    recorder.record(StatsEvent.ListeningSessionClosed(userId = "u1", span = late))
 
                     userStatsRepo.getForUser("u1").shouldNotBeNull().currentStreakDays shouldBe 8
 
