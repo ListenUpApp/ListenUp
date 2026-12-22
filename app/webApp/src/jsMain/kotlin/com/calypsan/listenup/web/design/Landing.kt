@@ -57,12 +57,15 @@ class Landing(
         }
     }
 
-    /** Waits for the row, and gives up once the reader moves the page themselves or the row is too late. */
+    /**
+     * Waits for the row, and gives up once the reader acts or the row is too late. A key counts wherever it is pressed:
+     * choosing a result can leave focus on the body, and a Tab from there is the reader's own way into the page.
+     */
     internal suspend fun waitForRow(port: HTMLElement?) {
         if (port == null) {
             delay(rowWaitMs)
         } else {
-            watchingReader(port) { readerMoved ->
+            watchingReader(port, keysFrom = port.ownerDocument ?: port) { readerMoved ->
                 val deadline = window.performance.now() + rowWaitMs
                 while (!isSpent && !readerMoved() && window.performance.now() < deadline) delay(ROW_POLL_MS)
             }
@@ -155,8 +158,8 @@ internal const val LANDING_ANCHOR = "data-landing"
 /** How long the row stays lit. */
 internal const val LIT_MS = 1_500L
 
-/** Time for a server that answers slowly, not for one that never will. */
-private const val ROW_WAIT_MS = 10_000L
+/** Longer than one call to the server may take (`RpcChannel`'s 15 s), so a row that waits for a slow answer still lands. */
+private const val ROW_WAIT_MS = 20_000L
 
 private const val ROW_POLL_MS = 50L
 

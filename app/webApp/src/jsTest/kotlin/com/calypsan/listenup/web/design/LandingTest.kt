@@ -15,10 +15,15 @@ import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
+import org.w3c.dom.events.KeyboardEvent
+import org.w3c.dom.events.KeyboardEventInit
 
 private const val FRAME_HEIGHT = 800
 
 private const val ROWS = 40
+
+/** Taller than the frame, so a row it pushes down is out of sight. */
+private const val LATE_BLOCK = 900
 
 /** The row most specs land on: far enough down that nothing but a landing brings it up. */
 private const val TARGET = "row-25"
@@ -28,11 +33,13 @@ class LandingTest :
     FunSpec({
         val frames = ViewportFrames()
         val rowsLoaded = mutableStateOf(true)
+        val lateBlock = mutableStateOf(false)
         val landing = mutableStateOf<Landing?>(null)
 
         afterTest {
             frames.disposeAll()
             rowsLoaded.value = true
+            lateBlock.value = false
             landing.value = null
         }
 
@@ -40,6 +47,8 @@ class LandingTest :
             frames.mount(1280, FRAME_HEIGHT) {
                 InShell {
                     LandingPage(landing.value) {
+                        // Wrapped, as the rows are: the scroller is a flex column and would squash a bare block.
+                        if (lateBlock.value) Div { Div(attrs = { style { height(LATE_BLOCK.px) } }) { Text("Late") } }
                         if (rowsLoaded.value) {
                             repeat(ROWS) { i ->
                                 LandingRow("row-$i") {
@@ -133,6 +142,41 @@ class LandingTest :
             delay(200)
 
             main.scrollTop shouldBe 0.0
+        }
+
+        test("a reader who tabs away before the row has come keeps their focus") {
+            rowsLoaded.value = false
+            landing.value = Landing(TARGET, name = "Bedtime")
+            val frame = mount()
+            delay(100)
+            // Choosing a result took the button away, so focus, and the key, are on the body: outside the scroller.
+            val body = frame.host.ownerDocument!!.body!!
+            body.dispatchEvent(KeyboardEvent("keydown", KeyboardEventInit(key = "Tab", bubbles = true)))
+            delay(200)
+            rowsLoaded.value = true
+            delay(200)
+
+            frame.litRow() shouldBe null
+            frame.host.ownerDocument!!.activeElement shouldBe body
+        }
+
+        test("a lit row keeps its place when something loads above it") {
+            landing.value = Landing(TARGET, name = "Bedtime")
+            val frame = mount()
+            val main = frame.find(".shell-main")
+            // Some browsers would hold the row themselves; not all do.
+            main.style.setProperty("overflow-anchor", "none")
+            awaitThat("the row to come up") { frame.litRow() == TARGET && main.scrollTop > 0.0 }
+            val port = frame.rect(main)
+            val scrolled = main.scrollTop
+            val tall = main.scrollHeight
+
+            lateBlock.value = true
+            awaitThat("the block to push the page down") { main.scrollHeight >= tall + LATE_BLOCK }
+            awaitThat("the row to be brought back") { main.scrollTop >= scrolled + LATE_BLOCK - 1 }
+
+            frame.litRow() shouldBe TARGET
+            (frame.rect(frame.find("[data-landing=$TARGET]")).top - port.top).shouldBeBetween(0.0, port.height / 3, 0.0)
         }
 
         test("the same landing does not light the row again when the row is drawn afresh") {
