@@ -30,16 +30,17 @@ import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 
 private const val USER = "u1"
 private const val BOOK = "book-1"
-private val EDMONTON = TimeZone.of("America/Edmonton")
+private val EDMONTON = TimeZoneContext.System.get("America/Edmonton")
 
 /** When the reader pressed "Mark as finished": Oct 3, noon, in Edmonton. */
-private val PRESSED_AT = LocalDateTime(2026, 10, 3, 12, 0).toInstant(EDMONTON).toEpochMilliseconds()
+private val PRESSED_AT = LocalDateTime(2026, 10, 3, 12, 0).toInstant(EDMONTON, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
 /** The day they said they finished: Sep 30, as the client sends it — local midnight in their zone. */
 private val SEP_30 = LocalDate(2026, 9, 30).atStartOfDayIn(EDMONTON).toEpochMilliseconds()

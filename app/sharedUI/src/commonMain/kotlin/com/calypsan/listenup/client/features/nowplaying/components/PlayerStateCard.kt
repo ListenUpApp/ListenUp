@@ -49,6 +49,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCardTone
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.home_how_was_it
 import listenup.composeapp.generated.resources.home_next_in_series
@@ -86,7 +87,7 @@ fun PlayerStateCard(
     onRate: (Int) -> Unit,
     modifier: Modifier = Modifier,
     nowMs: Long = Clock.System.now().toEpochMilliseconds(),
-    zone: TimeZone = TimeZone.currentSystemDefault(),
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     when (card) {
         is PlayerCard.Problem -> {

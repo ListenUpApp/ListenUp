@@ -14,7 +14,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase as ServerSqlDatabase
 
 /**
@@ -92,7 +92,7 @@ class HomeAndLeaderboardWeekParityTest :
         for (scenario in scenarios) {
             test("Home and the server count the same week: ${scenario.name}") {
                 val now = Instant.parse(scenario.now)
-                val tz = TimeZone.of(scenario.timeZone)
+                val tz = TimeZoneContext.System.get(scenario.timeZone)
 
                 val serverFile = Files.createTempFile("listenup-week-parity-", ".db").toFile().apply { deleteOnExit() }
                 val serverHandle = DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${serverFile.absolutePath}"))

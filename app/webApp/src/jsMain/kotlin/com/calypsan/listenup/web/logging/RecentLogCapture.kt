@@ -11,6 +11,7 @@ import io.github.oshai.kotlinlogging.KotlinLoggingConfiguration
 import kotlinx.browser.window
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import org.w3c.dom.ErrorEvent
@@ -108,7 +109,7 @@ internal fun downloadRecentLogs(
     now: Instant = Clock.System.now(),
 ) {
     saveToDisk(
-        filename = recentLogsFilename(now, TimeZone.currentSystemDefault()),
+        filename = recentLogsFilename(now, TimeZoneContext.System.currentTimeZone()),
         bytes = buffer.text().encodeToByteArray(),
         type = "text/plain",
     )

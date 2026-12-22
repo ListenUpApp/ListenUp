@@ -23,7 +23,6 @@ import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.usecase.contributor.UpdateContributorUseCase
-import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.returns

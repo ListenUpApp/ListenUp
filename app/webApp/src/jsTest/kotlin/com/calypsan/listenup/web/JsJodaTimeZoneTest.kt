@@ -4,8 +4,7 @@ import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Instant
 
 /**
@@ -17,7 +16,10 @@ class JsJodaTimeZoneTest :
         beforeSpec { loadTimeZoneDatabase() }
 
         test("named zones resolve in the browser") {
-            TimeZone.of("Asia/Tokyo").offsetAt(Instant.parse("2026-12-16T00:00:00Z")).totalSeconds shouldBe 9 * 3600
+            TimeZoneContext.System
+                .get("Asia/Tokyo")
+                .offsetAt(Instant.parse("2026-12-16T00:00:00Z"))
+                .totalSeconds shouldBe 9 * 3600
         }
 
         test("the picker lists every region/city zone") {

@@ -21,7 +21,7 @@ import io.kotest.matchers.shouldNotBe
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 private const val BOOK_ID = "book-test-1"
 private const val USER_ID = "user-test-1"
@@ -54,7 +54,7 @@ class ListeningEventRecorderTest :
                     span.startedAt shouldBe 1_000L
                     span.lastHeartbeatAt shouldBe 1_000L
                     span.playbackSpeed shouldBe SPEED
-                    span.tz shouldBe TimeZone.currentSystemDefault().id
+                    span.tz shouldBe TimeZoneContext.System.currentTimeZone().id
                     span.deviceLabel shouldBe DEVICE_LABEL
                 }
             }
@@ -108,7 +108,7 @@ class ListeningEventRecorderTest :
                     event.startedAt shouldBe 1_000L
                     event.endedAt shouldBe 61_000L
                     event.playbackSpeed shouldBe SPEED
-                    event.tz shouldBe TimeZone.currentSystemDefault().id
+                    event.tz shouldBe TimeZoneContext.System.currentTimeZone().id
                     event.deviceLabel shouldBe DEVICE_LABEL
 
                     // Pending op enqueued with correct fields
@@ -544,7 +544,7 @@ internal suspend fun withFixture(
                     object : Clock {
                         override fun now(): Instant = Instant.fromEpochMilliseconds(nowMillisProvider())
                     },
-                timeZone = { TimeZone.currentSystemDefault() },
+                timeZone = { TimeZoneContext.System.currentTimeZone() },
             )
 
         block(recorder, db, captured)

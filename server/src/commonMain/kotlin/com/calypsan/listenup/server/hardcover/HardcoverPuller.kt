@@ -6,6 +6,7 @@ import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.services.homeTimeZone
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atTime
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -174,7 +175,10 @@ private fun HardcoverFinishedRead.toPulled(
         log.info { "hardcover pull: read $id finishes on $date, after today ($today); skipped until then" }
         return null
     }
-    return PulledRead(id, date.atTime(PULLED_READ_HOUR, 0).toInstant(zone).toEpochMilliseconds())
+    return PulledRead(
+        id,
+        date.atTime(PULLED_READ_HOUR, 0).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
+    )
 }
 
 /**

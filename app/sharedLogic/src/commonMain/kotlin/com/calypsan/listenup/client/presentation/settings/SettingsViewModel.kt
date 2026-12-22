@@ -44,7 +44,7 @@ import com.calypsan.listenup.client.presentation.savePreference
 import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
 import com.calypsan.listenup.client.domain.stats.TimeZoneEntry
 import com.calypsan.listenup.domain.stats.StatsTimeZone
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 private val logger = KotlinLogging.logger {}
 
@@ -125,7 +125,7 @@ class SettingsViewModel(
     appVersion: String,
     private val errorBus: ErrorBus,
     private val appScope: CoroutineScope,
-    private val deviceZoneId: () -> String = { TimeZone.currentSystemDefault().id },
+    private val deviceZoneId: () -> String = { TimeZoneContext.System.currentTimeZone().id },
 ) : ViewModel() {
     // Internal mutable state for settings that aren't reactive StateFlows
     private val testNotificationEvents = Channel<SettingsEvent>(Channel.BUFFERED)

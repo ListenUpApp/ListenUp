@@ -26,6 +26,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 private const val MIDNIGHT_PULSE_DELAY_MS = 60_000L
@@ -70,7 +71,7 @@ internal class StatsRepositoryImpl(
     private val playbackPositionDao: PlaybackPositionDao,
     private val authSession: AuthSession,
     private val clock: Clock = Clock.System,
-    private val statsZone: Flow<() -> TimeZone> = flowOf { TimeZone.currentSystemDefault() },
+    private val statsZone: Flow<() -> TimeZone> = flowOf { TimeZoneContext.System.currentTimeZone() },
     private val ticker: Flow<Unit> = midnightPulse(),
 ) : StatsRepository {
     override fun observeWeeklyStats(): Flow<WeeklyStats> =

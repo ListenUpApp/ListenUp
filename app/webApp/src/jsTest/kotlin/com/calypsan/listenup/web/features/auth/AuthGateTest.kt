@@ -830,6 +830,17 @@ class AuthGateTest :
             graph.initializeCalls shouldBe 1
         }
 
+        test("the gate does not resolve auth state again when it is already resolved") {
+            // A first visit seeds the server URL from the page origin before the gate mounts, and
+            // seeding already probes the server. Resolving again sends the state back through
+            // CheckingServer, so the sign-in form flashes to "Checking your session…" and back.
+            val graph = FakeAuthGraph(AuthState.NeedsLogin())
+            mountGate(graph)
+            awaitFrame()
+
+            graph.initializeCalls shouldBe 0
+        }
+
         test("entering sign-in re-reads whether registration is open") {
             // The flag is cached in AuthState from whenever it was last read. An admin who turns
             // registration on should not have to wait for a reader to reload the tab before the

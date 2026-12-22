@@ -15,6 +15,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 class UserTimeZoneTest :
     FunSpec({
@@ -23,15 +24,15 @@ class UserTimeZoneTest :
                 sql.seedTestUser("u1")
                 sql.usersQueries.updateTimezone(timezone = "Europe/London", id = "u1")
                 runTest {
-                    sql.homeTimeZone("u1") shouldBe TimeZone.of("Europe/London")
+                    sql.homeTimeZone("u1") shouldBe TimeZoneContext.System.get("Europe/London")
                     val svc = userPreferencesServiceScopedTo(createUserPreferencesService(sql), memberPrincipal("u1"))
                     svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo")))
-                    sql.homeTimeZone("u1") shouldBe TimeZone.of("Asia/Tokyo")
+                    sql.homeTimeZone("u1") shouldBe TimeZoneContext.System.get("Asia/Tokyo")
                     // A later device report (login / live event) still writes users.timezone but doesn't win.
                     sql.usersQueries.updateTimezone(timezone = "America/New_York", id = "u1")
-                    sql.homeTimeZone("u1") shouldBe TimeZone.of("Asia/Tokyo")
+                    sql.homeTimeZone("u1") shouldBe TimeZoneContext.System.get("Asia/Tokyo")
                     svc.updateMyPreferences(UpdateUserPreferencesRequest(statsTimeZone = StatsTimeZone.Automatic))
-                    sql.homeTimeZone("u1") shouldBe TimeZone.of("America/New_York")
+                    sql.homeTimeZone("u1") shouldBe TimeZoneContext.System.get("America/New_York")
                 }
             }
         }
@@ -46,7 +47,7 @@ class UserTimeZoneTest :
                     svc.updateMyPreferences(UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.0f))
                     // Raw SQL: the zone is one validation would refuse today, so no write path can plant it.
                     driver.execute(null, "UPDATE user_settings SET stats_time_zone = 'Gone/Zone' WHERE user_id = 'u1'", 0)
-                    sql.homeTimeZone("u1") shouldBe TimeZone.of("Europe/London")
+                    sql.homeTimeZone("u1") shouldBe TimeZoneContext.System.get("Europe/London")
                 }
             }
         }

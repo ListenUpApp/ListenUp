@@ -4,8 +4,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
-private val edmonton = TimeZone.of("America/Edmonton")
+private val edmonton = TimeZoneContext.System.get("America/Edmonton")
 
 private fun ms(iso: String): Long = Instant.parse(iso).toEpochMilliseconds()
 

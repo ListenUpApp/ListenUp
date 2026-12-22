@@ -20,6 +20,7 @@ import com.calypsan.listenup.web.features.home.finishedDaysAgo
 import com.calypsan.listenup.web.features.home.nextBookLabel
 import com.calypsan.listenup.web.features.home.shortDayMonth
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -40,7 +41,7 @@ internal fun PlayerStateCard(
     onRate: (Int) -> Unit,
     bookId: String = "",
     nowMs: Long = Clock.System.now().toEpochMilliseconds(),
-    zone: TimeZone = TimeZone.currentSystemDefault(),
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     when (card) {
         is PlayerCard.Problem -> ProblemCard(card, onAction)

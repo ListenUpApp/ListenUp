@@ -4,13 +4,13 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 class LeaderboardPeriodTest :
     FunSpec({
         val now = Instant.parse("2026-05-23T15:30:00Z") // Saturday afternoon UTC
-        val london = TimeZone.of("Europe/London") // BST = UTC+1
-        val newYork = TimeZone.of("America/New_York") // EDT = UTC-4
+        val london = TimeZoneContext.System.get("Europe/London") // BST = UTC+1
+        val newYork = TimeZoneContext.System.get("America/New_York") // EDT = UTC-4
 
         test("Week.bounds covers 7 days ending now") {
             val [start, end] = LeaderboardPeriod.Week.bounds(now, london)

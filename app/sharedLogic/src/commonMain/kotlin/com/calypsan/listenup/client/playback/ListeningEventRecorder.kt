@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 private const val LOGGER_NAME = "com.calypsan.listenup.client.playback.ListeningEventRecorder"
 
@@ -95,7 +96,7 @@ internal const val MAX_FINALIZE_ATTEMPTS = 3
  *   span apart from an orphan left by a prior process. Injected for deterministic testing.
  * @property clock Injected for deterministic testing. Defaults to [Clock.System].
  * @property timeZone Injected for deterministic testing. Defaults to
- *   [TimeZone.currentSystemDefault].
+ *   [TimeZoneContext.System.currentTimeZone].
  */
 class ListeningEventRecorder internal constructor(
     private val listeningEventDao: ListeningEventDao,
@@ -109,7 +110,7 @@ class ListeningEventRecorder internal constructor(
     private val deviceInfo: DeviceInfoProvider,
     private val processId: String = Uuid.random().toString(),
     private val clock: Clock = Clock.System,
-    private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    private val timeZone: () -> TimeZone = { TimeZoneContext.System.currentTimeZone() },
 ) {
     /**
      * Holds each call for its whole read-then-write. The players report play, pause and ticks from separate

@@ -7,12 +7,13 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 class StatsZoneTest :
     FunSpec({
         val base = UserPreferences(1f, 0f, 30, 10, null)
-        val london = TimeZone.of("Europe/London")
-        val tokyo = TimeZone.of("Asia/Tokyo")
+        val london = TimeZoneContext.System.get("Europe/London")
+        val tokyo = TimeZoneContext.System.get("Asia/Tokyo")
 
         test("Automatic follows the device; Manual pins its zone; an unknown stored id falls back to the device") {
             val prefs = MutableStateFlow(base)

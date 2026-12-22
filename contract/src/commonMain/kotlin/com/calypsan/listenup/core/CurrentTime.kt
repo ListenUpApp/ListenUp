@@ -1,6 +1,6 @@
 package com.calypsan.listenup.core
 
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -15,6 +15,6 @@ fun currentEpochMilliseconds(): Long = Clock.System.now().toEpochMilliseconds()
  */
 fun currentHourOfDay(): Int {
     val now = Clock.System.now()
-    val tz = TimeZone.currentSystemDefault()
+    val tz = TimeZoneContext.System.currentTimeZone()
     return now.toLocalDateTime(tz).hour
 }

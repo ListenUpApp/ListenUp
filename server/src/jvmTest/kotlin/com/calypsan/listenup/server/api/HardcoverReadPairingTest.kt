@@ -4,11 +4,13 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 
 class HardcoverReadPairingTest :
     FunSpec({
-        fun noon(date: String): Long = LocalDateTime.parse("${date}T12:00").toInstant(TimeZone.UTC).toEpochMilliseconds()
+        fun noon(date: String): Long =
+            LocalDateTime.parse("${date}T12:00").toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
         test("the closest pair is taken first, whatever order the finishes arrive in") {
             val early = noon("2026-10-01")

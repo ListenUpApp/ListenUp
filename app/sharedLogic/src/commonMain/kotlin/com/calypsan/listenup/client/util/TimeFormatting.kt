@@ -1,7 +1,7 @@
 package com.calypsan.listenup.client.util
 
 import com.calypsan.listenup.core.Timestamp
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -44,7 +44,7 @@ fun String.toRelativeOrMonthYear(): String {
         }
 
         else -> {
-            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault())
+            val localDate = instant.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             val monthName =
                 when (localDate.month.name.lowercase()) {
                     "january" -> {

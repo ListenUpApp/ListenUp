@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /**
  * The time zone listening days are counted in on this client: the listener's manual stats zone when
@@ -20,7 +21,7 @@ import kotlinx.datetime.TimeZone
  */
 internal fun statsZone(
     preferences: Flow<UserPreferences>,
-    system: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    system: () -> TimeZone = { TimeZoneContext.System.currentTimeZone() },
 ): Flow<() -> TimeZone> =
     preferences
         .map { it.statsTimeZone }

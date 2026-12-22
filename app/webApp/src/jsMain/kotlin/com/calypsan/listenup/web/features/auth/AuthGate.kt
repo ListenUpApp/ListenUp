@@ -141,6 +141,11 @@ fun AuthGate(
         // seed in Main.kt: rendering is downstream of this, so an escaping exception is a white
         // page with a console stacktrace — the worst possible way to report "we could not work
         // out whether you are signed in", a condition a reload or a manual sign-in can fix.
+        //
+        // Only while nothing has resolved it yet. A first visit seeds the server URL from the page
+        // origin before this mounts, and seeding already probes the server; resolving again sends
+        // the state back through CheckingServer, flashing the sign-in form to the boot screen.
+        if (authGraph.authState.value != AuthState.Initializing) return@LaunchedEffect
         try {
             authGraph.initialize()
         } catch (e: CancellationException) {
