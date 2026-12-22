@@ -64,6 +64,7 @@ import com.calypsan.listenup.client.design.util.isLargeFontScale
  *   a polite live region, so TalkBack reads it when it appears.
  * @param enabled When false, the row's content is drawn at Material's disabled emphasis (38%) and an [onClick]
  *   row is announced as disabled and cannot be tapped — a value shown but governed by another setting.
+ * @param anchor What names this row as a place to land on ([LandingHost]), or null when nothing leads here.
  * @param trailing Optional trailing control (pill, switch, value text) — never a disclosure chevron.
  */
 @Composable
@@ -79,14 +80,79 @@ fun SettingRow(
     leading: @Composable (() -> Unit)? = null,
     error: String? = null,
     enabled: Boolean = true,
+    anchor: Any? = null,
     trailing: @Composable (() -> Unit)? = null,
+) {
+    SettingRowFrame(
+        modifier = modifier,
+        icon = icon,
+        accent = accent,
+        danger = danger,
+        onClick = onClick,
+        onClickLabel = onClickLabel,
+        leading = leading,
+        enabled = enabled,
+        anchor = anchor,
+        trailing = trailing,
+    ) {
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color =
+                    if (danger) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+            )
+            subtitle?.let { subtitleText ->
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = landingInk(anchor, resting = MaterialTheme.colorScheme.onSurfaceVariant),
+                )
+            }
+            error?.let { errorText ->
+                Text(
+                    text = errorText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * What every [SettingRow] is made of — the segment, the leading tile, the tap and the place of the trailing control —
+ * around words of the caller's own, for a row that says more than a title and a subtitle. See [SettingRow] for the
+ * parameters.
+ */
+@Composable
+internal fun SettingRowFrame(
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    danger: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    leading: @Composable (() -> Unit)? = null,
+    enabled: Boolean = true,
+    anchor: Any? = null,
+    trailing: @Composable (() -> Unit)? = null,
+    text: @Composable () -> Unit,
 ) {
     val haptics = LocalHaptics.current
     val rowModifier =
-        modifier
+        // Before the caller's own: a switch row's focus state would otherwise hide that the row was landed on.
+        Modifier
+            .landingSpot(anchor)
+            .then(modifier)
             .fillMaxWidth()
             .clip(SegmentShape)
-            .background(segmentColor)
+            .background(landingFill(anchor, resting = segmentColor))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button) {
@@ -119,35 +185,8 @@ fun SettingRow(
         trailingShare = if (isLargeFontScale()) LARGE_TEXT_TRAILING_SHARE else 1f,
         leading = leadingSlot,
         trailing = trailing,
-    ) {
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color =
-                    if (danger) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-            )
-            subtitle?.let { subtitleText ->
-                Text(
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            error?.let { errorText ->
-                Text(
-                    text = errorText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
-    }
+        text = text,
+    )
 }
 
 /** Material's emphasis for disabled content (m3.material.io/foundations/interaction/states). */
@@ -240,6 +279,7 @@ private fun SettingRowLayout(
  * @param subtitle Optional description of the destination.
  * @param icon Optional leading glyph, rendered in a [TonalIconTile].
  * @param accent Accent colour for the leading tile.
+ * @param anchor What names this row as a place to land on, as in [SettingRow].
  */
 @Composable
 fun SettingNavigationRow(
@@ -249,6 +289,7 @@ fun SettingNavigationRow(
     subtitle: String? = null,
     icon: ImageVector? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
+    anchor: Any? = null,
 ) {
     SettingRow(
         title = title,
@@ -257,6 +298,7 @@ fun SettingNavigationRow(
         accent = accent,
         onClick = onClick,
         modifier = modifier,
+        anchor = anchor,
     )
 }
 
@@ -275,6 +317,7 @@ fun SettingNavigationRow(
  * @param icon Optional leading glyph, rendered in a [TonalIconTile].
  * @param accent Accent colour for the leading tile.
  * @param enabled When false, the row is announced as disabled and cannot be toggled.
+ * @param anchor What names this row as a place to land on, as in [SettingRow].
  */
 @Composable
 fun SettingToggleRow(
@@ -286,6 +329,7 @@ fun SettingToggleRow(
     icon: ImageVector? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true,
+    anchor: Any? = null,
 ) {
     val haptics = LocalHaptics.current
     SettingRow(
@@ -293,6 +337,7 @@ fun SettingToggleRow(
         subtitle = subtitle,
         icon = icon,
         accent = accent,
+        anchor = anchor,
         modifier =
             modifier.switchRow(
                 checked = checked,

@@ -143,15 +143,24 @@ fun SegmentedGroup(
  * one set of segments.
  *
  * @param modifier Modifier for the segment.
+ * @param anchor What names this segment as a place to land on, as in [SettingRow].
+ * @param landingLabel What a screen reader says on landing here, when the segment's words sit in its controls.
  * @param content The segment's content.
  */
 @Composable
 fun SectionSegment(
     modifier: Modifier = Modifier,
+    anchor: Any? = null,
+    landingLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().clip(SegmentShape).background(segmentColor),
+        modifier =
+            modifier
+                .then(if (anchor != null) Modifier.landingSpot(anchor, landingLabel) else Modifier)
+                .fillMaxWidth()
+                .clip(SegmentShape)
+                .background(landingFill(anchor, resting = segmentColor)),
         content = content,
     )
 }
