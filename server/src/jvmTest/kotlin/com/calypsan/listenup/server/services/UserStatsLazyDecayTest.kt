@@ -1,15 +1,20 @@
 package com.calypsan.listenup.server.services
 
 import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
+import com.calypsan.listenup.api.sync.UserStatsSyncPayload
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.FixedClock
+import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.statsRecorder
 import com.calypsan.listenup.server.testing.withSqlDatabase
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
@@ -234,4 +239,48 @@ class UserStatsLazyDecayTest :
                 }
             }
         }
+
+        test("a correction that fails doesn't fail the sync, which serves the row as it was") {
+            withSqlDatabase {
+                runTest {
+                    val page = staleRowRepo { error("the history can't be read") }.pullSince(userId = "u1", cursor = 0L, limit = 50)
+
+                    page.items.single().totalSecondsAllTime shouldBe 3_600L
+                }
+            }
+        }
+
+        test("a sync cancelled during the correction stops there") {
+            withSqlDatabase {
+                runTest {
+                    val repo = staleRowRepo { throw CancellationException("the phone went away") }
+
+                    shouldThrow<CancellationException> { repo.pullSince(userId = "u1", cursor = 0L, limit = 50) }
+                }
+            }
+        }
     })
+
+/** A store holding one stats row for `u1`, two hours old and so due a correction, which it asks [healer] for. */
+private suspend fun SqlTestDatabases.staleRowRepo(healer: StaleStatsHealer): UserStatsRepository {
+    val now = Instant.parse("2026-05-22T12:00:00Z")
+    val writer = UserStatsRepository(sql, ChangeBus(), SyncRegistry(), FixedClock(now - 2.hours))
+    val row =
+        UserStatsSyncPayload(
+            id = "u1",
+            totalSecondsAllTime = 3_600L,
+            totalSecondsLast7Days = 0L,
+            totalSecondsLast30Days = 0L,
+            booksStarted = 1,
+            booksFinished = 0,
+            currentStreakDays = 0,
+            longestStreakDays = 1,
+            lastEventDate = null,
+            revision = 0L,
+            updatedAt = 0L,
+            createdAt = 0L,
+            deletedAt = null,
+        )
+    val _ = writer.upsert(row, clientOpId = null, userId = "u1")
+    return UserStatsRepository(sql, ChangeBus(), SyncRegistry(), FixedClock(now), staleStatsHealer = { healer })
+}
