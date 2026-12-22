@@ -12,11 +12,11 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LibraryPreferences
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.PendingOperationRepository
-import com.calypsan.listenup.client.domain.repository.PushRepository
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.download.DownloadFileManager
 import com.calypsan.listenup.client.download.DownloadService
@@ -41,9 +41,9 @@ import org.koin.test.verify.verify
  *  - [InstanceRepository] — owned by `connectionModule`.
  *  - [ServerConfig] — owned by `settingsModule`.
  *  - [LogoutUseCase] — owned by `authModule`.
- *  - [PushRepository] — owned by the push module.
  *  - [HardcoverRepository] — owned by `hardcoverClientModule` (the Settings row's state).
  *  - [PermissionsRepository] — owned by `socialModule` (who may open Categories).
+ *  - [UserRepository] — owned by `socialModule` (whether Search in Settings may find the server's settings).
  *  - [BookRepository] — owned by `bookModule` (names the Hardcover books that need a match).
  *  - [ErrorBus] — owned by `appCoreModule`.
  *  - [CoroutineScope] — the `appScope`, owned by `appCoreModule` (Find on Hardcover's Undo outlives the screen).
@@ -71,10 +71,10 @@ class SettingsPresentationModuleVerifyTest :
                         LibraryPreferences::class,
                         LocalPreferences::class,
                         UserPreferencesRepository::class,
+                        UserRepository::class,
                         InstanceRepository::class,
                         ServerConfig::class,
                         LogoutUseCase::class,
-                        PushRepository::class,
                         HardcoverRepository::class,
                         PermissionsRepository::class,
                         BookRepository::class,

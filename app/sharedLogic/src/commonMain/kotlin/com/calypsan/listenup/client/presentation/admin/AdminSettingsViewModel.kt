@@ -81,6 +81,7 @@ class AdminSettingsViewModel(
                 }
                 loadRatingSources()
                 loadHardcoverSource()
+                updateReady { it.copy(areSourcesSettled = true) }
             }
 
             is AppResult.Failure -> {
@@ -451,6 +452,9 @@ sealed interface AdminSettingsUiState {
      *   null until loaded, and the section is left out while it is.
      * @property hardcoverTokenSave whether a token is being checked, or why the last one was refused.
      * @property metadataRegion the library's Audible store token, saved on choice.
+     * @property areSourcesSettled whether [ratingSources] and [hardcoverSource] have both been asked for and
+     *   answered, or failed to: until then those sections may still appear, and nothing on the page can be counted
+     *   on to stay where it is. A load that is cancelled settles nothing. It stays true through a later refresh.
      */
     data class Ready(
         val serverName: String = "",
@@ -464,6 +468,7 @@ sealed interface AdminSettingsUiState {
         val isSaving: Boolean = false,
         val error: AppError? = null,
         val metadataRegion: String = MetadataLocale.DEFAULT.region,
+        val areSourcesSettled: Boolean = false,
     ) : AdminSettingsUiState
 
     /** Terminal state when the initial settings load fails. */

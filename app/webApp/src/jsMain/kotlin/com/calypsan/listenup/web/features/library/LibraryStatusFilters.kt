@@ -117,6 +117,7 @@ internal fun rememberingStatusFilter(open: () -> LibrarySession): OpenLibrary {
                 if (event is LibraryUiEvent.StatusFilterChanged) remembered = event.filter
                 session.onEvent(event)
             },
+            onShown = session.onShown,
             close = session.close,
             onShareBook = session.onShareBook,
         )

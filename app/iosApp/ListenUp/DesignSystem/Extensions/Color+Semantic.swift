@@ -75,6 +75,11 @@ extension Color {
     /// Inset-list / card surface (`--sys-bg-2`).
     static let luSurface2 = Color(.secondarySystemGroupedBackground)
 
+    /// The row a jump landed on, lit for a moment — the `RowHighlight` Color Set: the brand coral at 20% over the row
+    /// surface, `#F7D7D0` light, `#492C24` dark (`#EFD4CE` / `#503A35` under Increase Contrast). Opaque, so it looks
+    /// the same on every list. Row titles and `luDangerInk` hold 4.5:1 on it (`BrandColorContrastTests`).
+    static let luRowHighlight = Color(ColorResource.rowHighlight)
+
     /// Hairline separator (`--separator`). Every custom hairline and card outline uses this rather
     /// than a `primary.opacity(_)` wash: the system separator has its own Increase Contrast variant,
     /// an opacity never does (HIG, Color: "Separator — a separator between different sections of
@@ -106,6 +111,7 @@ extension Color {
         ("luOnWashSecondary", .luOnWashSecondary), ("luOnWashTertiary", .luOnWashTertiary),
         ("luPlayerPanel", .luPlayerPanel),
         ("luSurface", .luSurface), ("luSurface2", .luSurface2),
+        ("luRowHighlight", .luRowHighlight),
         ("luSeparator", .luSeparator), ("luFill", .luFill),
         ("luLabel3", .luLabel3)
     ]

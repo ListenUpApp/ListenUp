@@ -30,7 +30,7 @@ class ShortcutDestinationTest :
         }
 
         test("a Hardcover reconnect shortcut opens Settings, then Hardcover") {
-            ShortcutAction.NavigateToHardcoverSettings.screensAboveShell() shouldBe [HardcoverSettings]
+            ShortcutAction.NavigateToHardcoverSettings.screensAboveShell() shouldBe [HardcoverSettings()]
         }
 
         test("an unusable API token shortcut opens Admin on the Hardcover token") {

@@ -14,6 +14,7 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverSyncProblem
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverBookToMatch
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverSyncStatus
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsUiState
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.client.util.formatDateLong
 import com.calypsan.listenup.client.util.relativeLastActiveInSentence
 import com.calypsan.listenup.web.copyToClipboard
@@ -37,6 +38,7 @@ import com.calypsan.listenup.web.design.coverUrl
 import com.calypsan.listenup.web.design.focusAsLanding
 import com.calypsan.listenup.web.design.focusLanding
 import com.calypsan.listenup.web.design.isSafeHref
+import com.calypsan.listenup.web.features.settings.SettingRow
 import kotlinx.browser.document
 import org.w3c.dom.HTMLElement
 import org.jetbrains.compose.web.dom.B
@@ -226,7 +228,7 @@ private fun ShareModeChoice(
     isSaving: Boolean,
     onSetShareMode: (HardcoverShareMode) -> Unit,
 ) {
-    Div(attrs = { classes("hc-share-mode") }) {
+    SettingRow(SettingId.HARDCOVER_SHARE_MODE, "hc-share-mode") {
         Span(attrs = {
             classes("hc-label")
             attr(ARIA_HIDDEN, "true")
@@ -415,7 +417,11 @@ private fun ConnectedColumn(
         SyncBlock(lastSyncedAt = state.lastSyncedAt, sync = state.sync, nowMs = nowMs, onSyncNow = onSyncNow)
         val history = state.history
         if (history is HardcoverHistory.Available) EarlierBooksRow(books = history.bookCount, onSend = onSendHistory)
-        if (state.keptOffBookCount > 0) KeptOffRow(books = state.keptOffBookCount, onOpen = onOpenKeptOff)
+        if (state.keptOffBookCount > 0) {
+            SettingRow(SettingId.HARDCOVER_KEPT_OFF) {
+                KeptOffRow(books = state.keptOffBookCount, onOpen = onOpenKeptOff)
+            }
+        }
     }
     Div(attrs = {
         id(NEEDS_MATCH_ID)
@@ -464,12 +470,14 @@ private fun ShareColumn(
         }
     }
     Div(attrs = { classes("hc-actions") }) {
-        // Pressable rather than disabled while it disconnects: the dialog hands focus back here.
-        Button(
-            kind = ButtonKind.Secondary,
-            onClick = onAskDisconnect,
-            pressable = !state.isDisconnecting,
-        ) { Text("Disconnect") }
+        SettingRow(SettingId.HARDCOVER_DISCONNECT) {
+            // Pressable rather than disabled while it disconnects: the dialog hands focus back here.
+            Button(
+                kind = ButtonKind.Secondary,
+                onClick = onAskDisconnect,
+                pressable = !state.isDisconnecting,
+            ) { Text("Disconnect") }
+        }
     }
 }
 
@@ -499,27 +507,30 @@ private fun SyncBlock(
 ) {
     val stuck = (sync as? HardcoverSyncStatus.Problem)?.problem?.takeIf { it != HardcoverSyncProblem.SYNC_NOW_FAILED }
     if (stuck != null) {
-        Div(attrs = {
-            classes("hc-problem")
-            attr(ROLE, STATUS)
-        }) {
-            Span(attrs = {
-                classes("hc-problem-i")
-                attr(ARIA_HIDDEN, "true")
-            }) { Icon(WebIcon.Alert, size = ITEM_ICON) }
-            P { Text(stuck.words()) }
-        }
-        Div(attrs = { classes("hc-problem-act") }) {
-            Button(kind = ButtonKind.Secondary, onClick = onSyncNow, attrs = { focusLanding(priority = 2) }) {
-                Icon(WebIcon.Refresh, size = BUTTON_ICON)
-                Text("Try again")
+        // Try again is Sync now while a sync is stuck, so the same search leads to it.
+        SettingRow(SettingId.HARDCOVER_SYNC_NOW) {
+            Div(attrs = {
+                classes("hc-problem")
+                attr(ROLE, STATUS)
+            }) {
+                Span(attrs = {
+                    classes("hc-problem-i")
+                    attr(ARIA_HIDDEN, "true")
+                }) { Icon(WebIcon.Alert, size = ITEM_ICON) }
+                P { Text(stuck.words()) }
+            }
+            Div(attrs = { classes("hc-problem-act") }) {
+                Button(kind = ButtonKind.Secondary, onClick = onSyncNow, attrs = { focusLanding(priority = 2) }) {
+                    Icon(WebIcon.Refresh, size = BUTTON_ICON)
+                    Text("Try again")
+                }
             }
         }
         return
     }
 
     val syncing = sync == HardcoverSyncStatus.Syncing
-    Div(attrs = { classes("hc-sync") }) {
+    SettingRow(SettingId.HARDCOVER_SYNC_NOW, "hc-sync") {
         Span(attrs = {
             classes("hc-sync-i")
             attr(ARIA_HIDDEN, "true")

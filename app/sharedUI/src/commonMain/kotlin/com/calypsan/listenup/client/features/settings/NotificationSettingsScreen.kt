@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.design.components.landingInk
+import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.components.switchRow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -41,9 +44,11 @@ import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.features.notifications.notificationTypeNameRes
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.presentation.error.localized
 import com.calypsan.listenup.client.presentation.notifications.NotificationPrefsUiState
 import com.calypsan.listenup.client.presentation.notifications.NotificationPrefsViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_retry
 import listenup.composeapp.generated.resources.notifications_settings_in_app
@@ -60,6 +65,7 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * @param onNavigateBack Navigate back to Settings.
  * @param modifier Modifier for the screen scaffold.
+ * @param landing The setting to open at, from a search in Settings.
  * @param viewModel The preferences ViewModel, provided via Koin.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,56 +73,59 @@ import org.koin.compose.viewmodel.koinViewModel
 fun NotificationSettingsScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    landing: SettingLanding? = null,
     viewModel: NotificationPrefsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    ListenUpScaffold(
-        modifier = modifier,
-        topBar = {
-            ListenUpTopAppBar(
-                title = stringResource(Res.string.notifications_settings_row_title),
-                onBack = onNavigateBack,
-            )
-        },
-    ) { padding ->
-        when (val s = state) {
-            is NotificationPrefsUiState.Loading -> {
-                FullScreenLoadingIndicator(modifier = Modifier.padding(padding))
-            }
+    LandingHost(landing = landing, isLoaded = state is NotificationPrefsUiState.Data) {
+        ListenUpScaffold(
+            modifier = modifier,
+            topBar = {
+                ListenUpTopAppBar(
+                    title = stringResource(Res.string.notifications_settings_row_title),
+                    onBack = onNavigateBack,
+                )
+            },
+        ) { padding ->
+            when (val s = state) {
+                is NotificationPrefsUiState.Loading -> {
+                    FullScreenLoadingIndicator(modifier = Modifier.padding(padding))
+                }
 
-            is NotificationPrefsUiState.Error -> {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(padding)
-                            .padding(horizontal = Spacing.screenMargin),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                is NotificationPrefsUiState.Error -> {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(padding)
+                                .padding(horizontal = Spacing.screenMargin),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = s.error.localized(),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                        )
-                        Button(onClick = viewModel::refresh) {
-                            Text(stringResource(Res.string.common_retry))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Text(
+                                text = s.error.localized(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                            Button(onClick = viewModel::refresh) {
+                                Text(stringResource(Res.string.common_retry))
+                            }
                         }
                     }
                 }
-            }
 
-            is NotificationPrefsUiState.Data -> {
-                NotificationPrefsContent(
-                    prefs = s.prefs,
-                    onChange = viewModel::setPreference,
-                    modifier = Modifier.padding(padding),
-                )
+                is NotificationPrefsUiState.Data -> {
+                    NotificationPrefsContent(
+                        prefs = s.prefs,
+                        onChange = viewModel::setPreference,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
             }
         }
     }
@@ -141,12 +150,14 @@ internal fun NotificationPrefsContent(
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
             WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
         )
+    val scroll = rememberScrollState()
     if (isWide) {
         SectionColumns(
             modifier =
                 modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .landingViewport(scroll)
+                    .verticalScroll(scroll)
                     .padding(horizontal = Spacing.screenMargin, vertical = 16.dp),
         ) {
             knownPrefs.forEach { pref ->
@@ -158,7 +169,8 @@ internal fun NotificationPrefsContent(
             modifier =
                 modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .landingViewport(scroll)
+                    .verticalScroll(scroll)
                     .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
         ) {
             SectionGroup(
@@ -186,7 +198,7 @@ private fun NotificationPrefCard(
     SectionGroup(
         label = typeName,
     ) {
-        SectionSegment {
+        SectionSegment(anchor = notificationSetting(pref.type), landingLabel = typeName) {
             ChannelSwitches(
                 pref = pref,
                 typeName = typeName,
@@ -213,6 +225,7 @@ internal fun NotificationPrefRow(
     SettingRow(
         title = typeName,
         icon = notificationTypeIcon(pref.type),
+        anchor = notificationSetting(pref.type),
         modifier = modifier,
     ) {
         ChannelSwitches(pref = pref, typeName = typeName, onChange = onChange)
@@ -279,7 +292,7 @@ private fun LabeledSwitch(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
             // The visible label is already inside the description; don't read it twice.
             modifier = Modifier.clearAndSetSemantics {},
         )
@@ -292,11 +305,22 @@ private fun LabeledSwitch(
 }
 
 /** The leading tile glyph for a registry type key; mirrors the inbox's per-event icons. */
-private fun notificationTypeIcon(type: String): ImageVector =
+internal fun notificationTypeIcon(type: String): ImageVector =
     when (type) {
         "campfire_invite" -> ListenUpIcons.LocalFireDepartment
         "registration_decision" -> ListenUpIcons.HowToReg
         "registration_approval" -> ListenUpIcons.PersonAdd
         "hardcover_reconnect", "hardcover_api_token_unusable" -> ListenUpIcons.MenuBook
         else -> ListenUpIcons.Notifications
+    }
+
+/** The setting a registry type key is, or null for a type this version doesn't know. */
+internal fun notificationSetting(type: String): SettingId? =
+    when (type) {
+        "campfire_invite" -> SettingId.NOTIFY_CAMPFIRE_INVITES
+        "registration_decision" -> SettingId.NOTIFY_REGISTRATION_DECISIONS
+        "registration_approval" -> SettingId.NOTIFY_PENDING_REGISTRATIONS
+        "hardcover_reconnect" -> SettingId.NOTIFY_HARDCOVER_CONNECTION
+        "hardcover_api_token_unusable" -> SettingId.NOTIFY_HARDCOVER_API_TOKEN
+        else -> null
     }

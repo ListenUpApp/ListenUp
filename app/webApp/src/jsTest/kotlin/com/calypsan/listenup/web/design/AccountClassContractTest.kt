@@ -47,6 +47,7 @@ import com.calypsan.listenup.web.features.profile.ProfilePage
 import com.calypsan.listenup.web.features.profile.editing
 import com.calypsan.listenup.web.features.profile.readyProfile
 import com.calypsan.listenup.web.features.readers.reader
+import com.calypsan.listenup.web.features.settings.NO_SEARCH
 import com.calypsan.listenup.web.features.settings.SettingsPage
 import com.calypsan.listenup.web.shell.NavEntry
 import com.calypsan.listenup.web.shell.NavSection
@@ -79,6 +80,7 @@ private fun accountShapes1(): Map<String, @Composable () -> Unit> =
             // Loading and loaded: the skeleton's class lives only in the former.
             SettingsPage(
                 SettingsUiState(isLoading = true),
+                NO_SEARCH,
                 {},
                 {},
                 {},
@@ -87,6 +89,7 @@ private fun accountShapes1(): Map<String, @Composable () -> Unit> =
                 {},
                 {},
                 { _, _ -> },
+                {},
                 {},
                 {},
                 {},
@@ -106,6 +109,7 @@ private fun accountShapes1(): Map<String, @Composable () -> Unit> =
                     serverUrl = "https://listenup.example",
                     serverVersion = "0.9.1",
                 ),
+                NO_SEARCH,
                 {},
                 {},
                 {},
@@ -114,6 +118,7 @@ private fun accountShapes1(): Map<String, @Composable () -> Unit> =
                 {},
                 {},
                 { _, _ -> },
+                {},
                 {},
                 {},
                 {},

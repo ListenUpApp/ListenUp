@@ -44,6 +44,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
  * - `saveAll` happy path clears `isSaving` and resets `isDirty` for remote URL
  * - `saveAll` failure surfaces as transient `error` on Ready
  * - `clearError` clears the transient error on Ready
+ * - `areSourcesSettled` once the rating and Hardcover sources have both loaded or failed
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdminSettingsViewModelTest :
@@ -448,6 +449,84 @@ class AdminSettingsViewModelTest :
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
                 ready.hardcoverSource shouldBe savedToken
                 ready.hardcoverTokenSave shouldBe HardcoverTokenSave.Idle
+            }
+        }
+
+        // ========== When the late sections have settled ==========
+
+        fun AdminSettingsViewModel.areSourcesSettled(): Boolean =
+            state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>().areSourcesSettled
+
+        test("the sources settle only once both have answered, however late") {
+            runTest {
+                val ratingSources = CompletableDeferred<AppResult<List<RatingSourceStatus>>>()
+                val hardcoverSource = CompletableDeferred<AppResult<HardcoverSourceStatus>>()
+                val fixture = createFixture()
+                everySuspend { fixture.loadServerSettingsUseCase.ratingSources() } calls { ratingSources.await() }
+                everySuspend { fixture.loadServerSettingsUseCase.hardcoverSource() } calls { hardcoverSource.await() }
+
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+                viewModel.areSourcesSettled() shouldBe false
+
+                ratingSources.complete(AppResult.Success([]))
+                advanceUntilIdle()
+                viewModel.areSourcesSettled() shouldBe false
+
+                hardcoverSource.complete(AppResult.Success(savedToken))
+                advanceUntilIdle()
+                viewModel.areSourcesSettled() shouldBe true
+            }
+        }
+
+        test("sources that fail to load settle too") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.loadServerSettingsUseCase.ratingSources() } returns Failure(Exception("down"))
+                everySuspend { fixture.loadServerSettingsUseCase.hardcoverSource() } returns Failure(Exception("down"))
+
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+
+                viewModel.areSourcesSettled() shouldBe true
+            }
+        }
+
+        test("a cancelled load settles nothing, and the next one does") {
+            runTest {
+                val hardcoverSource = CompletableDeferred<AppResult<HardcoverSourceStatus>>()
+                val fixture = createFixture()
+                everySuspend { fixture.loadServerSettingsUseCase() } returns Failure(Exception("down"))
+                everySuspend { fixture.loadServerSettingsUseCase.hardcoverSource() } calls { hardcoverSource.await() }
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+                everySuspend { fixture.loadServerSettingsUseCase() } returns AppResult.Success(createServerSettings())
+
+                val refresh = launch { viewModel.refreshNow() }
+                advanceUntilIdle()
+                refresh.cancel()
+                advanceUntilIdle()
+                viewModel.areSourcesSettled() shouldBe false
+
+                hardcoverSource.complete(AppResult.Success(savedToken))
+                viewModel.loadSettings()
+                advanceUntilIdle()
+                viewModel.areSourcesSettled() shouldBe true
+            }
+        }
+
+        test("a refresh leaves the sources settled") {
+            runTest {
+                val fixture = createFixture()
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+                everySuspend { fixture.loadServerSettingsUseCase.hardcoverSource() } calls
+                    { CompletableDeferred<AppResult<HardcoverSourceStatus>>().await() }
+
+                val refresh = launch { viewModel.refreshNow() }
+                advanceUntilIdle()
+                viewModel.areSourcesSettled() shouldBe true
+                refresh.cancel()
             }
         }
 

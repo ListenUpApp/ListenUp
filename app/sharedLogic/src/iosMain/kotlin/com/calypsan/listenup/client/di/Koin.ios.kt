@@ -114,6 +114,7 @@ import com.calypsan.listenup.client.presentation.hardcover.HardcoverMatchViewMod
 import com.calypsan.listenup.client.presentation.hardcover.KeptOffBooksViewModel
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsViewModel
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingsSearchViewModel
 import com.calypsan.listenup.client.presentation.setup.LibrarySetupViewModel
 import com.calypsan.listenup.client.presentation.shelf.CreateEditShelfViewModel
 import com.calypsan.listenup.client.presentation.shelf.MyShelvesViewModel
@@ -367,6 +368,8 @@ object KoinHelper {
     fun getSeeAllSearchViewModel(): SeeAllSearchViewModel = resolve(SeeAllSearchViewModel::class)
 
     fun getSettingsViewModel(): SettingsViewModel = resolve(SettingsViewModel::class)
+
+    fun getSettingsSearchViewModel(): SettingsSearchViewModel = resolve(SettingsSearchViewModel::class)
 
     fun getDevicesViewModel(): DevicesViewModel = resolve(DevicesViewModel::class)
 

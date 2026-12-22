@@ -187,6 +187,8 @@ final class Dependencies: Sendable {
         KoinHelper.shared.getCreateEditShelfViewModel()
     }
     func createSettingsViewModel() -> SettingsViewModel { KoinHelper.shared.getSettingsViewModel() }
+    /// Search in Settings. One instance per visit: it holds what is typed.
+    func createSettingsSearchViewModel() -> SettingsSearchViewModel { KoinHelper.shared.getSettingsSearchViewModel() }
     func createDevicesViewModel() -> DevicesViewModel { KoinHelper.shared.getDevicesViewModel() }
     func createHardcoverSettingsViewModel() -> HardcoverSettingsViewModel {
         KoinHelper.shared.getHardcoverSettingsViewModel()

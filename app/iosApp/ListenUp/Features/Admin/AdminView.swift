@@ -23,6 +23,8 @@ struct AdminView: View {
     @Environment(\.dependencies) private var deps
 
     private let focus: AdminFocus?
+    /// The Settings search result that opened the screen, to land on its row.
+    private let arrival: SettingArrival?
 
     @State private var admin: AdminObserver?
     @State private var settings: AdminSettingsObserver?
@@ -36,8 +38,9 @@ struct AdminView: View {
     /// Set once the arrival has been decided, so the focus scrolls on arrival and never again.
     @State private var hasArrived = false
 
-    init(focus: AdminFocus? = nil) {
+    init(focus: AdminFocus? = nil, arrival: SettingArrival? = nil) {
         self.focus = focus
+        self.arrival = arrival
     }
 
     var body: some View {
@@ -48,6 +51,7 @@ struct AdminView: View {
                 LoadingStateView()
             }
         }
+        .landsOnSetting(arrival, content: settingContent)
         .background(Color.luSurface)
         .navigationTitle(String(localized: "common.administration"))
         .navigationBarTitleDisplayMode(.large)
@@ -83,6 +87,21 @@ struct AdminView: View {
         .haptic(.commit, trigger: copies)
     }
 
+    /// How much of the screen a search result can land on. Rating sources and Hardcover load after the other
+    /// server settings and push what is below them down, so a landing waits until both have loaded or failed.
+    private var settingContent: SettingPageContent {
+        guard let admin, let settings, case .ready = admin.phase else { return .loading }
+        return Self.settingContent(settings.phase)
+    }
+
+    static func settingContent(_ phase: AdminSettingsPhase) -> SettingPageContent {
+        switch phase {
+        case .loading: .loading
+        case .error: .ready
+        case .ready(let server): server.areSourcesSettled ? .ready : .loading
+        }
+    }
+
     // MARK: - Content
 
     @ViewBuilder
@@ -107,7 +126,7 @@ struct AdminView: View {
             isSettingsLoaded: settings.phase != .loading
         )
         ScrollViewReader { proxy in
-            form(admin: admin, settings: settings, ready: ready)
+            form(admin: admin, settings: settings, ready: ready, server: settingsModel(settings))
                 .onChange(of: arrival, initial: true) { _, arrival in
                     arrive(arrival, proxy: proxy)
                 }
@@ -127,16 +146,22 @@ struct AdminView: View {
     }
 
     @ViewBuilder
-    private func form(admin: AdminObserver, settings: AdminSettingsObserver, ready: AdminReadyModel) -> some View {
+    func form(
+        admin: AdminObserver,
+        settings: AdminSettingsObserver,
+        ready: AdminReadyModel,
+        server: AdminSettingsReadyModel?
+    ) -> some View {
         Form {
-            serverSection(settings: settings, admin: admin, ready: ready)
-            if let model = settingsModel(settings), !model.ratingSources.isEmpty {
-                ratingSourcesSection(model: model, settings: settings)
+            serverSection(settings: settings, admin: admin, ready: ready, model: server)
+            if let server, !server.ratingSources.isEmpty {
+                ratingSourcesSection(model: server, settings: settings)
+                    .settingAnchor(.ratingSources)
             }
-            if let model = settingsModel(settings) {
-                storeRegionSection(model: model, settings: settings)
+            if let server {
+                storeRegionSection(model: server, settings: settings)
             }
-            if let hardcover = settingsModel(settings)?.hardcover {
+            if let hardcover = server?.hardcover {
                 HardcoverSourceSection(
                     model: hardcover,
                     onSave: { settings.saveHardcoverApiToken($0) },
@@ -171,9 +196,9 @@ struct AdminView: View {
     private func serverSection(
         settings: AdminSettingsObserver,
         admin: AdminObserver,
-        ready: AdminReadyModel
+        ready: AdminReadyModel,
+        model: AdminSettingsReadyModel?
     ) -> some View {
-        let model = settingsModel(settings)
         Section {
             AppTextField(
                 placeholder: String(localized: "admin.server_name"),
@@ -182,6 +207,7 @@ struct AdminView: View {
                 label: String(localized: "admin.server_name"),
                 icon: "tag"
             )
+            .settingRow(.serverName)
             AppTextField(
                 placeholder: String(localized: "admin.remote_url_placeholder"),
                 text: remoteUrlBinding(settings: settings, model: model),
@@ -189,6 +215,7 @@ struct AdminView: View {
                 label: String(localized: "admin.remote_url"),
                 icon: "globe"
             )
+            .settingRow(.remoteUrl)
         } header: {
             Text(String(localized: "admin.server_settings"))
         } footer: {
@@ -203,18 +230,21 @@ struct AdminView: View {
                 isBusy: ready.isTogglingRegistrationPolicy,
                 onSelect: { admin.setRegistrationPolicy($0) }
             )
+            .settingRow(.registration)
             ToggleRow(
                 systemImage: "tray.and.arrow.down",
                 title: String(localized: "admin.inbox_setting_title"),
                 subtitle: String(localized: "admin.inbox_setting_subtitle"),
                 isOn: holdNewBooksForReviewBinding(settings: settings, model: model)
             )
+            .settingRow(.holdNewBooks)
             ToggleRow(
                 systemImage: "bell.badge",
                 title: String(localized: "admin.push_setting_title"),
                 subtitle: String(localized: "admin.push_setting_subtitle"),
                 isOn: pushNotificationsEnabledBinding(settings: settings, model: model)
             )
+            .settingRow(.serverPushNotifications)
         }
     }
 
@@ -238,9 +268,11 @@ struct AdminView: View {
                         set: { settings.setRatingSourceEnabled(row.source, $0) }
                     )
                 )
+                .settingHighlight(.ratingSources)
             }
         } header: {
             Text(String(localized: "admin.rating_sources_title"))
+                .settingFocus(.ratingSources)
         } footer: {
             Text(String(localized: "admin.rating_sources_hint"))
         }
@@ -263,6 +295,7 @@ struct AdminView: View {
                 }
             }
             .pickerStyle(.menu)
+            .settingRow(.storeRegion)
         } header: {
             Text(String(localized: "admin.store_region_title"))
         } footer: {
@@ -373,6 +406,7 @@ struct AdminView: View {
                     subtitle: String(localized: "admin.library_settings_subtitle")
                 )
             }
+            .settingRow(.librarySettings)
             NavigationLink(value: OrganizeSettingsDestination()) {
                 NavigationActionRow(
                     systemImage: "folder.badge.gearshape",
@@ -380,6 +414,7 @@ struct AdminView: View {
                     subtitle: String(localized: "admin.organize_subtitle")
                 )
             }
+            .settingRow(.fileOrganization)
             NavigationLink(value: UploadBooksDestination()) {
                 NavigationActionRow(
                     systemImage: "square.and.arrow.up.on.square.fill",

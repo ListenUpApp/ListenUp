@@ -45,6 +45,7 @@ import com.calypsan.listenup.client.presentation.hardcover.KeptOffBook
 import com.calypsan.listenup.client.presentation.hardcover.KeptOffBooksEvent
 import com.calypsan.listenup.client.presentation.hardcover.KeptOffBooksUiState
 import com.calypsan.listenup.client.presentation.hardcover.KeptOffBooksViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.hardcover_kept_off_intro
 import listenup.composeapp.generated.resources.hardcover_kept_off_row_detail
@@ -220,6 +221,7 @@ internal fun HardcoverKeptOffRow(
     SettingNavigationRow(
         title = stringResource(Res.string.hardcover_kept_off_title),
         onClick = onOpen,
+        anchor = SettingId.HARDCOVER_KEPT_OFF,
         subtitle =
             if (books == 1) {
                 stringResource(Res.string.hardcover_kept_off_row_detail_one)

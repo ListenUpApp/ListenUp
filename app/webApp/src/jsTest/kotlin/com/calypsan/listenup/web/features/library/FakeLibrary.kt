@@ -33,11 +33,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * routing, panes or auth does not need a database behind the Library route — which is the whole
  * reason [OpenLibrary] is a seam rather than a direct ViewModel lookup.
  */
-fun fakeLibrary(state: LibraryUiState = LibraryUiState.Loading): OpenLibrary =
+fun fakeLibrary(
+    state: LibraryUiState = LibraryUiState.Loading,
+    onShown: () -> Unit = {},
+): OpenLibrary =
     {
         LibrarySession(
             state = MutableStateFlow(state),
             onEvent = {},
+            onShown = onShown,
             close = {},
             onShareBook = { _, _ -> ShareOutcome.FAILED },
         )

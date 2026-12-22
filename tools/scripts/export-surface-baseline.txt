@@ -407,6 +407,7 @@ EditableMood
 EditableSeries
 EditableTag
 EditionFormat
+EmphasisRange
 EngineCommand
 EngineCommand_SealedType
 EngineLoad
@@ -1029,8 +1030,13 @@ ServerWithStatus
 SessionId
 SessionState
 SessionState_SealedType
-SettingsEvent
-SettingsEvent_SealedType
+SettingEntry
+SettingGroup
+SettingId
+SettingMatch
+SettingsSearchUiState
+SettingsSearchUiState_SealedType
+SettingsSearchViewModel
 SettingsUiState
 SettingsViewModel
 SetupErrorType

@@ -8,7 +8,8 @@ import com.calypsan.listenup.client.presentation.library.SortState
 /**
  * The Library's one sort control (board `Library-WebDesktop-Sort`): a dropdown whose trigger says the
  * sort in words ("Sort: Title, A–Z"), holding the categories, both directions and — for a title or
- * name sort — Ignore “A”, “An”, “The”, which used to live in Settings.
+ * name sort — Ignore “A”, “An”, “The”, the preference
+ * Settings offers too.
  *
  * The same control on all four Library pages (Books, Series, Authors, Narrators), so a reader learns
  * it once. Every choice rides a shared ViewModel event; the browser stores no sort of its own.

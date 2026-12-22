@@ -95,7 +95,6 @@ class AssistantAccessRowTest {
                     onNavigateToNotificationSettings = {},
                     onSignOutClick = {},
                     onShareLogs = {},
-                    onSendTestNotification = {},
                     hardcoverRow = HardcoverRowState.NotConnected,
                     assistantAccessEnabled = assistantAccessEnabled(),
                     onAssistantAccessChange = onChange,

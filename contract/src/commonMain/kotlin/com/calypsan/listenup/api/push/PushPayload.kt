@@ -23,7 +23,10 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 sealed interface PushPayload {
-    /** Proves the pipeline end-to-end; sent by the Settings test button. */
+    /**
+     * Proves the pipeline end-to-end. Sent when an older app's Settings test button asks for it; today's apps have no
+     * such button, and still show the notification.
+     */
     @Serializable
     @SerialName("test")
     data class TestNotification(

@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.presentation.profile.UserProfileViewModel
 import com.calypsan.listenup.client.presentation.settings.DevicesViewModel
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsViewModel
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingsSearchViewModel
 import com.calypsan.listenup.client.presentation.startup.AppStartupViewModel
 import com.calypsan.listenup.client.presentation.storage.StorageViewModel
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorViewModel
@@ -76,6 +77,10 @@ internal val notificationsPresentationModule =
             NotificationPrefsViewModel(
                 repo = get(),
                 errorBus = get(),
+                userRepository = get(),
+                permissionsRepository = get(),
+                userPreferencesRepository = get(),
+                hardcoverRepository = get(),
             )
         }
     }
@@ -93,13 +98,21 @@ internal val settingsPresentationModule =
                 instanceRepository = get(),
                 serverConfig = get(),
                 logoutUseCase = get<LogoutUseCase>(),
-                pushRepository = get(),
                 hardcoverRepository = get(),
                 permissionsRepository = get(),
                 assistantAccess = get(),
                 appVersion = get(named("clientVersion")),
                 errorBus = get(),
                 appScope = get(qualifier = named(APP_SCOPE)),
+            )
+        }
+        // Search in Settings: finds a setting by name, description or an everyday word for it.
+        factory {
+            SettingsSearchViewModel(
+                userRepository = get(),
+                permissionsRepository = get(),
+                hardcoverRepository = get(),
+                userPreferencesRepository = get(),
             )
         }
         // Settings → Account → Hardcover: connect, sync, the books that need a match, disconnect.

@@ -2,7 +2,6 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.PushService
-import com.calypsan.listenup.api.error.PushError
 import com.calypsan.listenup.api.push.PushPlatform
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcChannel
@@ -12,7 +11,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 
@@ -58,25 +56,6 @@ class PushRepositoryImplTest :
 
                 repo.registerRegistrationWatchToken("u1", "t", PushPlatform.ANDROID).shouldBeInstanceOf<AppResult.Success<Unit>>()
                 verifySuspend { publicService.registerRegistrationWatchToken("u1", "t", PushPlatform.ANDROID) }
-            }
-        }
-
-        test("sendTestNotification passes failures through untouched") {
-            runTest {
-                val failure = AppResult.Failure(PushError.PushDisabled())
-                val service =
-                    mock<PushService> {
-                        everySuspend { sendTestNotification() } returns failure
-                    }
-                val repo =
-                    PushRepositoryImpl(
-                        RpcChannel.forTest(service),
-                        RpcChannel.forTest(mock<AuthServicePublic>()),
-                    )
-
-                val result = repo.sendTestNotification()
-
-                result shouldBe failure
             }
         }
     })

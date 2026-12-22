@@ -186,6 +186,9 @@ internal class FakeNotificationRepository : NotificationRepository {
         return markReadResult
     }
 
+    /** When set, [updatePreference] waits on it before answering. */
+    var updatePreferenceGate: CompletableDeferred<Unit>? = null
+
     override suspend fun getPreferences(): AppResult<List<NotificationPreferenceDto>> = preferencesResult
 
     override suspend fun updatePreference(
@@ -193,6 +196,7 @@ internal class FakeNotificationRepository : NotificationRepository {
         preference: NotificationPreference,
     ): AppResult<Unit> {
         updatePreferenceCalls += type to preference
+        updatePreferenceGate?.await()
         return updatePreferenceResult
     }
 }

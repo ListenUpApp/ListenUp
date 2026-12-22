@@ -1,4 +1,5 @@
 import SwiftUI
+import Shared
 
 /// Admin → Hardcover (#1542): the write-only API token, where to get one, and the "Hardcover metadata"
 /// switch, as one Form section under Rating sources (HIG, Lists and tables). The token is typed into this
@@ -35,6 +36,7 @@ struct HardcoverSourceSection: View {
                 subtitle: model.metadataSubtitle,
                 isOn: Binding(get: { model.metadataEnabled }, set: { onMetadataEnabledChange($0) })
             )
+            .settingRow(.hardcoverMetadata)
         } header: {
             Text(String(localized: "rating.source_hardcover"))
         } footer: {
@@ -72,6 +74,7 @@ struct HardcoverSourceSection: View {
     private var tokenRows: some View {
         if let savedLine = model.savedLine, !isReplacing {
             LabeledContent(String(localized: "admin.hardcover_token_label"), value: savedLine)
+                .settingRow(.hardcoverApiToken)
             // Named for what they act on, so they make sense out of context (the rotor, Voice Control);
             // Voice Control still answers to the word on screen. HIG, Accessibility.
             Button(String(localized: "admin.hardcover_token_replace")) { isReplacing = true }
@@ -112,6 +115,7 @@ struct HardcoverSourceSection: View {
             .onChange(of: draft) {
                 if model.refusal != nil { onClearError() }
             }
+            .settingRow(.hardcoverApiToken)
             Button(
                 model.isBusy
                     ? String(localized: "admin.hardcover_token_checking")

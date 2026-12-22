@@ -7,6 +7,9 @@ import SwiftUI
 /// Backed by the shared `DevicesViewModel` (via `DevicesObserver`), rendered as a system
 /// inset-grouped `List`.
 struct DevicesView: View {
+    /// The search result that opened the page.
+    var arrival: SettingArrival?
+
     @State private var showSignOutAllConfirmation = false
     /// The device whose sign-out is waiting on confirmation — ending another device's session also
     /// removes its downloads, which it can't get back without signing in again.
@@ -17,6 +20,7 @@ struct DevicesView: View {
             DevicesObserver(viewModel: $0.createDevicesViewModel())
         } content: { observer in
             content(observer: observer)
+                .landsOnSetting(arrival, content: observer.phase.settingContent)
                 .background(Color.luSurface)
                 .navigationTitle(String(localized: "devices.title"))
                 .navigationBarTitleDisplayMode(.large)
@@ -68,7 +72,7 @@ struct DevicesView: View {
     /// Gestures ("Use shortcut gestures to supplement standard gestures, not replace them").
     /// On a wide iPad the list keeps a readable column (`readableListWidth`) rather than the old
     /// two-pane HStack, which went with the cards.
-    private func readyBody(
+    func readyBody(
         observer: DevicesObserver,
         devices: [DeviceRowModel],
         signingOut: Set<String>,
@@ -106,9 +110,11 @@ struct DevicesView: View {
                             }
                         } else {
                             Label(String(localized: "devices.sign_out_all_others"), systemImage: "iphone.slash")
+                                .destructiveInkWhileHighlighted()
                         }
                     }
                     .disabled(signingOutOthers)
+                    .settingRow(.signOutOtherDevices)
                 }
             } else if currentDevice != nil {
                 Section(String(localized: "devices.other_devices")) {

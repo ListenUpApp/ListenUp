@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.navigation
 import androidx.navigation3.runtime.NavKey
 import com.calypsan.listenup.client.domain.model.FacetKind
 import com.calypsan.listenup.client.features.admin.AdminFocus
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import kotlinx.serialization.Serializable
 
 /**
@@ -215,10 +216,12 @@ data class ContributorEdit(
  * Shows users list, pending invites, and invite action.
  * Only accessible to admin users (root or role=admin). [focus] is where it opens: the top, or the
  * pending registrations a "Someone wants to join" tap is about.
+ * @property landing The setting to open at, when it was chosen in Search in Settings.
  */
 @Serializable
 data class Admin(
     val focus: AdminFocus = AdminFocus.TOP,
+    val landing: SettingLanding? = null,
 ) : Route
 
 /**
@@ -401,15 +404,23 @@ data object Notifications : Route
 
 /**
  * Notification settings screen - per-type In-app/Push delivery preferences.
+ *
+ * @property landing The setting to open at, when it was chosen in Search in Settings.
  */
 @Serializable
-data object NotificationSettings : Route
+data class NotificationSettings(
+    val landing: SettingLanding? = null,
+) : Route
 
 /**
  * Hardcover settings screen - connect, watch, disconnect or reconnect a Hardcover account.
+ *
+ * @property landing The setting to open at, when it was chosen in Search in Settings.
  */
 @Serializable
-data object HardcoverSettings : Route
+data class HardcoverSettings(
+    val landing: SettingLanding? = null,
+) : Route
 
 /**
  * Find on Hardcover for [bookId] — search Hardcover's catalog, pick the right book, or remove the match.
@@ -433,15 +444,23 @@ data object Settings : Route
 
 /**
  * Devices screen - lists the caller's active sessions with per-device sign-out.
+ *
+ * @property landing The setting to open at, when it was chosen in Search in Settings.
  */
 @Serializable
-data object Devices : Route
+data class Devices(
+    val landing: SettingLanding? = null,
+) : Route
 
 /**
  * Settings → Listening stats → Time zone: whether listening days follow this device, and which zone they're counted in.
+ *
+ * @property landing The setting to open at, when it was chosen in Search in Settings.
  */
 @Serializable
-data object TimeZoneSettings : Route
+data class TimeZoneSettings(
+    val landing: SettingLanding? = null,
+) : Route
 
 /**
  * The zone list behind the Time zone screen, searchable by city, region or GMT offset.

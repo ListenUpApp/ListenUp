@@ -20,6 +20,24 @@
    ring, because the box ring alone cannot show WHICH control inside the box holds focus. */
 .luw .f-box .f-input:focus-visible { outline: none; }
 
+/* ---- a row a link can land on (Landing.kt) — the light sits behind the row and reaches past it, so nothing moves
+   when it comes and goes. `isolation` keeps it above the page and under the row's own words. Focus is on the row only
+   to say it aloud: it is not a control, and the light already shows where it is. */
+.land { position:relative; isolation:isolate; }
+.land-stack { display:flex; flex-direction:column; }
+.land-fit { width:fit-content; max-width:100%; }
+.luw .land[tabindex="-1"]:focus-visible { outline:none; }
+.land::before {
+  content:""; position:absolute; inset:-8px -12px; z-index:-1; border-radius:14px;
+  background:var(--landing); opacity:0; pointer-events:none;
+}
+.land-fit::before { inset:-8px; }
+/* A row that is a card of its own lights inside its edge: reaching out would touch the next card. */
+.land.nprefs-row::before { inset:0; border-radius:inherit; }
+.land.is-lit::before { opacity:1; }
+@media (prefers-reduced-motion: no-preference) { .land::before { transition:opacity var(--motion-move) var(--motion-ease); } }
+@media (forced-colors: active) { .land.is-lit { outline:2px solid Highlight; outline-offset:4px; } }
+
 /* keycap */
 .kbd { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 5px; font-family:var(--mono); font-size:var(--fs-caption); font-weight:600; color:var(--ink-2); background:var(--surface); border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; white-space:nowrap; }
 

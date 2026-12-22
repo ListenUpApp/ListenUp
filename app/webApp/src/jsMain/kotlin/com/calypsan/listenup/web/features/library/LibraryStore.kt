@@ -20,6 +20,11 @@ import org.koin.core.Koin
 class LibrarySession(
     val state: StateFlow<LibraryUiState>,
     val onEvent: (LibraryUiEvent) -> Unit,
+    /**
+     * The Library is on screen again. The shell keeps one session for as long as it lives, so what Settings changed
+     * in between (Ignore articles, single-book series) is read again here.
+     */
+    val onShown: () -> Unit,
     override val close: () -> Unit,
     /** Shares a book from its menu through the one share builder. */
     val onShareBook: suspend (bookId: String, title: String) -> ShareOutcome,
@@ -48,6 +53,7 @@ fun graphLibrary(koin: Koin): OpenLibrary =
         LibrarySession(
             state = viewModel.uiState,
             onEvent = viewModel::onEvent,
+            onShown = viewModel::onScreenVisible,
             close = store::clear,
             onShareBook = { bookId, title -> shareBook(koin, bookId, title) },
         )

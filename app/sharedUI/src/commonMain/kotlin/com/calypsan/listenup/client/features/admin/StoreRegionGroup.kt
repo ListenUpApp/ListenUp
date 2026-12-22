@@ -22,11 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.calypsan.listenup.api.metadata.MetadataLocale
+import com.calypsan.listenup.client.design.components.landingInk
 import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SectionSegment
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_store_region_hint
 import listenup.composeapp.generated.resources.admin_store_region_title
@@ -52,7 +54,7 @@ internal fun StoreRegionGroup(
     val title = stringResource(Res.string.admin_store_region_title)
 
     SectionGroup(label = title) {
-        SectionSegment {
+        SectionSegment(anchor = SettingId.STORE_REGION, landingLabel = title) {
             Column(
                 modifier = Modifier.padding(Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -97,7 +99,7 @@ internal fun StoreRegionGroup(
                 Text(
                     text = stringResource(Res.string.admin_store_region_hint),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
                 )
             }
         }

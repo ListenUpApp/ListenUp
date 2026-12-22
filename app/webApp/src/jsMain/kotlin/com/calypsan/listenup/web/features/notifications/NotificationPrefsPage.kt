@@ -17,6 +17,7 @@ import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import com.calypsan.listenup.web.design.SkeletonRegion
+import com.calypsan.listenup.web.features.settings.SettingRow
 
 /**
  * Which notifications reach you, and how — one row per type, two channels each.
@@ -111,7 +112,7 @@ private fun PrefRow(
     onSetPreference: (String, NotificationPreference) -> Unit,
 ) {
     val name = notificationTypeName(pref.type) ?: return
-    Div(attrs = { classes("nprefs-row") }) {
+    SettingRow(notificationSetting(pref.type), "nprefs-row") {
         Span(attrs = { classes("nprefs-name") }) { Text(name) }
         Div(attrs = { classes("nprefs-switches") }) {
             SwitchField(

@@ -27,15 +27,18 @@ struct BedtimeSettingRows: View {
             )
         }
         .haptic(bedtime.enabled ? .toggleOn : .toggleOff, trigger: bedtime.enabled)
+        .settingRow(.bedtime)
 
         if bedtime.enabled {
             DatePicker(selection: startBinding, displayedComponents: .hourAndMinute) {
-                Text(String(localized: "settings.bedtime_starts"))
+                Text(String(localized: "settings.bedtime_starts")).settingFocus(.bedtimeStarts)
             }
+            .settingHighlight(.bedtimeStarts)
+            .settingAnchor(.bedtimeStarts)
 
             DatePicker(selection: endBinding, displayedComponents: .hourAndMinute) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(String(localized: "settings.bedtime_ends"))
+                    Text(String(localized: "settings.bedtime_ends")).settingFocus(.bedtimeEnds)
                     if sameAsStart {
                         Text(String(localized: "settings.bedtime_same_time"))
                             .font(.caption)
@@ -47,6 +50,8 @@ struct BedtimeSettingRows: View {
                     }
                 }
             }
+            .settingHighlight(.bedtimeEnds)
+            .settingAnchor(.bedtimeEnds)
 
             Picker(selection: sleepAfterBinding) {
                 ForEach(SettingsFormat.sleepAfterChoices(including: bedtime.length), id: \.self) { length in
@@ -60,6 +65,7 @@ struct BedtimeSettingRows: View {
             .sheet(isPresented: $choosingCustom) {
                 CustomSleepAfterSheet(minutes: customMinutes) { observer.setBedtimeLength(.minutes($0)) }
             }
+            .settingRow(.bedtimeSleepAfter)
         }
     }
 

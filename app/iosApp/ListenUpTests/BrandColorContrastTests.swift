@@ -212,6 +212,18 @@ struct BrandColorContrastTests {
         }
     }
 
+    @Test("a row lit by a jump keeps its title and its destructive ink readable, in every appearance")
+    func rowHighlight() {
+        for traits in Traits.colorAppearances {
+            let lit = SRGBColor(UIColor(resource: .rowHighlight), resolvedFor: traits)
+            let style = traits.userInterfaceStyle.rawValue
+            for ink in [UIColor.label, UIColor(resource: .dangerInk)] {
+                let ratio = SRGBColor(ink, resolvedFor: traits).contrastRatio(against: lit)
+                #expect(ratio >= ContrastMinimum.text, "ink on a lit row \(ratio) in \(style)")
+            }
+        }
+    }
+
     @Test("the warning amber is visibly not the brand coral")
     func warningIsNotCoral() {
         func hue(_ color: UIColor) -> Double {

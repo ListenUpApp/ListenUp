@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.calypsan.listenup.client.design.components.SettingToggleRow
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.settings_assistant_access
 import listenup.composeapp.generated.resources.settings_assistant_access_subtitle
@@ -34,6 +35,7 @@ internal fun AssistantAccessRow(
         icon = ListenUpIcons.AutoAwesome,
         accent = MaterialTheme.colorScheme.primary,
         title = stringResource(Res.string.settings_assistant_access),
+        anchor = SettingId.ASSISTANT_ACCESS,
         subtitle = stringResource(Res.string.settings_assistant_access_subtitle),
         checked = checked,
         onCheckedChange = onCheckedChange,

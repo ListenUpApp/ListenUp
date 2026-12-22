@@ -157,6 +157,7 @@ struct HardcoverConnectedPhase: View {
                         value: model.keptOffBookCount.formatted()
                     )
                 }
+                .settingRow(.hardcoverKeptOff)
             }
             if case .available(let books) = model.history {
                 HardcoverEarlierBooksRow(books: books, onSend: onSendHistory)
@@ -192,6 +193,7 @@ struct HardcoverConnectedPhase: View {
                 .foregroundStyle(isEnabled ? Color.luTint : Color.secondary)
         }
         .disabled(!isEnabled)
+        .settingRow(.hardcoverSyncNow)
     }
 
     /// A push or pull that has stopped getting through. HIG, Progress indicators: "If a process stalls
@@ -218,6 +220,8 @@ struct HardcoverConnectedPhase: View {
                 .foregroundStyle(Color.luWarning)
         }
         .padding(.vertical, Spacing.xxs)
+        // Try Again is Sync Now by another name, so looking for Sync Now ends here while it stands in.
+        .settingRow(.hardcoverSyncNow)
     }
 
     // MARK: - Needs a match
@@ -284,6 +288,7 @@ struct HardcoverConnectedPhase: View {
             .pickerStyle(.menu)
             .disabled(model.isSavingShareMode)
             .haptic(.selectionTick, trigger: model.shareMode)
+            .settingRow(.hardcoverShareMode)
             ForEach(HardcoverSettingsObserver.sharedLines(for: model.shareMode)) { line in
                 HardcoverStatementRow(systemImage: line.systemImage, text: line.text, tint: Color.secondary)
                     .foregroundStyle(line.isQuiet ? Color.secondary : Color.primary)
@@ -302,11 +307,13 @@ struct HardcoverConnectedPhase: View {
                         ProgressView()
                     } else {
                         Text(String(localized: "hardcover.disconnect"))
+                            .destructiveInkWhileHighlighted()
                     }
                     Spacer()
                 }
             }
             .disabled(model.isDisconnecting)
+            .settingRow(.hardcoverDisconnect)
         }
     }
 }

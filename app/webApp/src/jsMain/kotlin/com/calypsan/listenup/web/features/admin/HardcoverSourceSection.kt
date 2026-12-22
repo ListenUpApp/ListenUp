@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
 import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.ButtonSize
@@ -22,6 +23,7 @@ import com.calypsan.listenup.web.design.SwitchField
 import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.focusAsLanding
 import com.calypsan.listenup.web.design.focusLanding
+import com.calypsan.listenup.web.features.settings.SettingRow
 import kotlinx.browser.document
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Div
@@ -90,25 +92,27 @@ internal fun HardcoverSourceSection(
         }
         // Save, Replace and Remove each replace the control they were pressed on: focus lands on the
         // saved line, or on the field, rather than falling to the top of the page.
-        FocusHold(key = token to replacing) {
-            if (token is HardcoverApiTokenStatus.Saved && !replacing) {
-                SavedToken(
-                    username = token.username,
-                    busy = busy,
-                    onReplace = { replacing = true },
-                    onRemove = { confirmingRemove = true },
-                )
-            } else {
-                TokenEntry(
-                    rejected = token as? HardcoverApiTokenStatus.Rejected,
-                    draft = draft,
-                    tokenSave = tokenSave,
-                    onDraft = {
-                        draft = it
-                        if (tokenSave is HardcoverTokenSave.Refused) onClearTokenError()
-                    },
-                    onSave = { onSaveToken(draft) },
-                )
+        SettingRow(SettingId.HARDCOVER_API_TOKEN, "edit-form") {
+            FocusHold(key = token to replacing) {
+                if (token is HardcoverApiTokenStatus.Saved && !replacing) {
+                    SavedToken(
+                        username = token.username,
+                        busy = busy,
+                        onReplace = { replacing = true },
+                        onRemove = { confirmingRemove = true },
+                    )
+                } else {
+                    TokenEntry(
+                        rejected = token as? HardcoverApiTokenStatus.Rejected,
+                        draft = draft,
+                        tokenSave = tokenSave,
+                        onDraft = {
+                            draft = it
+                            if (tokenSave is HardcoverTokenSave.Refused) onClearTokenError()
+                        },
+                        onSave = { onSaveToken(draft) },
+                    )
+                }
             }
         }
         // Checking, refused and saved, said where a screen reader is listening: one polite region,
@@ -126,7 +130,7 @@ internal fun HardcoverSourceSection(
             Span(attrs = { classes(SR_ONLY) }) { Text(" (opens in a new tab)") }
             Icon(WebIcon.External, size = LINK_ICON)
         }
-        Div(attrs = { classes("srv-toggle") }) {
+        SettingRow(SettingId.HARDCOVER_METADATA, "srv-toggle") {
             Span(attrs = {
                 classes("srv-toggle-d")
                 id(METADATA_NOTE_ID)

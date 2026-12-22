@@ -400,6 +400,12 @@ internal const val COMPARE_VIEW = "compare"
  */
 internal const val SECTION_QUERY_KEY = "section"
 
+/**
+ * `/settings?setting=bedtime`: a page of Settings or Admin, opened at one setting's row. The value is a
+ * [com.calypsan.listenup.client.presentation.settings.search.SettingId.anchor], and it leaves the address on arrival.
+ */
+internal const val SETTING_QUERY_KEY = "setting"
+
 /** The Library's one-visit sort: `/library?sort=added-desc`. */
 internal const val SORT_QUERY_KEY = "sort"
 

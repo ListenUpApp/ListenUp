@@ -34,6 +34,7 @@ class LibraryStatusFiltersTest :
                     LibrarySession(
                         state = MutableStateFlow<LibraryUiState>(LibraryUiState.Loading),
                         onEvent = { sent += it },
+                        onShown = {},
                         close = {},
                         onShareBook = { _, _ -> ShareOutcome.FAILED },
                     )
@@ -52,6 +53,7 @@ class LibraryStatusFiltersTest :
                 LibrarySession(
                     state = MutableStateFlow(LibraryUiState.Loading),
                     onEvent = { sent += it },
+                    onShown = {},
                     close = {},
                     onShareBook = { _, _ -> ShareOutcome.FAILED },
                 )

@@ -72,7 +72,6 @@ class ChoiceSemanticsTest {
                     onNavigateToNotificationSettings = null,
                     onSignOutClick = {},
                     onShareLogs = {},
-                    onSendTestNotification = {},
                 )
             }
         }

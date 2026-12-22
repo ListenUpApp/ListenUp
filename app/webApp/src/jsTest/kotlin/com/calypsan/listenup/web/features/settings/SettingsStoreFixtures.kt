@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Suppress("LongParameterList")
 internal fun testSettingsPage(
     state: SettingsUiState,
+    search: SettingsSearch = NO_SEARCH,
     onThemeMode: (ThemeMode) -> Unit = {},
     onDefaultSpeed: (Float) -> Unit = {},
     onDefaultBoost: (Float) -> Unit = {},
@@ -25,6 +26,7 @@ internal fun testSettingsPage(
     onStatsTimeZone: (StatsTimeZone) -> Unit = {},
     onStatsTimeZoneAutomatic: (Boolean) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
+    onIgnoreTitleArticles: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     onOpenDevices: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -37,6 +39,7 @@ internal fun testSettingsPage(
 ) {
     SettingsPage(
         state = state,
+        search = search,
         onThemeMode = onThemeMode,
         onDefaultSpeed = onDefaultSpeed,
         onDefaultBoost = onDefaultBoost,
@@ -49,6 +52,7 @@ internal fun testSettingsPage(
         onStatsTimeZone = onStatsTimeZone,
         onStatsTimeZoneAutomatic = onStatsTimeZoneAutomatic,
         onAutoRewind = onAutoRewind,
+        onIgnoreTitleArticles = onIgnoreTitleArticles,
         onHideSingleBookSeries = onHideSingleBookSeries,
         onOpenDevices = onOpenDevices,
         onOpenNotifications = onOpenNotifications,
@@ -76,9 +80,11 @@ fun fixedSettings(
     onStatsTimeZone: (StatsTimeZone) -> Unit = {},
     onStatsTimeZoneAutomatic: (Boolean) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
+    onIgnoreTitleArticles: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     hardcoverRow: HardcoverRowState? = null,
     canCurateLibrary: Boolean = false,
+    downloadLogs: (() -> Unit)? = null,
 ): OpenSettings =
     {
         SettingsSession(
@@ -97,7 +103,9 @@ fun fixedSettings(
             onStatsTimeZone = onStatsTimeZone,
             onStatsTimeZoneAutomatic = onStatsTimeZoneAutomatic,
             onAutoRewind = onAutoRewind,
+            onIgnoreTitleArticles = onIgnoreTitleArticles,
             onHideSingleBookSeries = onHideSingleBookSeries,
+            downloadLogs = downloadLogs,
             close = {},
         )
     }

@@ -31758,39 +31758,6 @@
         }
       }
     },
-    "settings.test_notification": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send a test notification"
-          }
-        }
-      }
-    },
-    "settings.test_notification_sent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test notification sent — check your notifications."
-          }
-        }
-      }
-    },
-    "settings.test_notification_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check that push notifications reach this device"
-          }
-        }
-      }
-    },
     "settings.theme_automatic": {
       "extractionState": "manual",
       "localizations": {
@@ -32062,6 +32029,666 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can re-download books anytime."
+          }
+        }
+      }
+    },
+    "settings_search.keywords_administration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "admin, manage users, invite people"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_app_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "build number, release"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_assistant_access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini, voice assistant, AI"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_auto_rewind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "auto-rewind, autorewind, resume"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_bedtime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sleep schedule, automatic sleep timer, fall asleep, night"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_bedtime_ends": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bedtime end, bedtime hours"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_bedtime_sleep_after": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bedtime length, bedtime timer"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_bedtime_starts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bedtime start, bedtime hours"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_categories": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "genres, merge genres, delete genres"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_default_sleep_timer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sleep timer, default timer, fall asleep, stop playing"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_default_speed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "playback speed, narration speed, faster, slower, rate, tempo"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_default_volume_boost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "louder, loudness, too quiet, amplify, gain"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sessions, signed in, logged in, phones, tablets"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_dynamic_colors": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Material You, wallpaper, accent color, colour"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_file_organization": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "organize files, organise files, organize library, organise library, rename files, move files, folder structure, file names"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_haptic_feedback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vibration, vibrate, haptics, buzz"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reading tracker, book tracking"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover_api_token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover token, API key, Hardcover API key, access token"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover_disconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "disconnect Hardcover, unlink Hardcover, remove Hardcover"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover_kept_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "excluded books, don't share, not shared"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover_metadata": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "moods, genres, book details"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover_share_mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "share progress, when to share"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hardcover_sync_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "refresh Hardcover, sync Hardcover"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hide_single_book_series": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "one-book series, single-book series"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_hold_new_books": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inbox, approve books, review new books"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_ignore_articles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "alphabetical order, sort order, title order"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_library_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "library folders, audiobook folders, add folder, scan library, rescan"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_licenses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "licences, credits, acknowledgements, legal"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_logs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "share logs, download logs, bug report, diagnostics, debug, error log"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_manage_storage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "free up space, delete downloads, clear downloads, disk space, offline books"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "alerts, push notifications"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_notify_campfire_invites": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "listen together, group listening"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_notify_hardcover_api_token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardcover alerts, Hardcover key"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_notify_hardcover_connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reconnect Hardcover, Hardcover alerts"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_notify_pending_registrations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "new sign-ups, waiting to join, approve accounts"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_notify_registration_decisions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "account approved, sign-up approved"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_rating_sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "scores, stars, Audible ratings, Hardcover ratings"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_registration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sign-ups, signup, register, who can join, new accounts, invite only"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_remote_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "external address, public address, access from outside, internet"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_server_address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "server address, server URL, hostname"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_server_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rename server"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_server_push_notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "push relay, notification relay"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_server_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "server release"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_sign_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "log out, logout, log off, switch account"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_sign_out_other_devices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "log out everywhere, sign out everywhere, log out other devices, lost phone"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_skip_backward": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rewind, skip backward, skip back, jump back, go back, skip button"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_skip_forward": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fast forward, jump ahead, skip button"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_store_region": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audible region, Audible country, marketplace"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_theme": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "theme, dark mode, light mode, night mode, dark theme, light theme, appearance"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_time_zone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "timezone, streaks, listening stats, midnight, GMT, UTC"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_time_zone_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "automatic timezone, automatic time zone, travel"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_wifi_only_downloads": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wifi, mobile data, cellular data, data usage"
+          }
+        }
+      }
+    },
+    "settings_search.matched_keyword": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matches “%1$@”"
+          }
+        }
+      }
+    },
+    "settings_search.no_matches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No settings match “%1$@”"
+          }
+        }
+      }
+    },
+    "settings_search.no_matches_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the spelling, or try a shorter word."
+          }
+        }
+      }
+    },
+    "settings_search.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search settings"
+          }
+        }
+      }
+    },
+    "settings_search.result_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d results"
+          }
+        }
+      }
+    },
+    "settings_search.result_count_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 result"
+          }
+        }
+      }
+    },
+    "settings_search.waiting_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some settings only show up once it answers."
+          }
+        }
+      }
+    },
+    "settings_search.waiting_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for your server"
           }
         }
       }

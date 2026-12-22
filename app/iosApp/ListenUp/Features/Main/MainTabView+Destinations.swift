@@ -59,17 +59,17 @@ extension View {
             .navigationDestination(for: StorageDestination.self) { _ in
                 StorageView()
             }
-            .navigationDestination(for: DevicesDestination.self) { _ in
-                DevicesView()
+            .navigationDestination(for: DevicesDestination.self) { destination in
+                DevicesView(arrival: destination.arrival)
             }
-            .navigationDestination(for: TimeZoneDestination.self) { _ in
-                TimeZoneView()
+            .navigationDestination(for: TimeZoneDestination.self) { destination in
+                TimeZoneView(arrival: destination.arrival)
             }
-            .navigationDestination(for: NotificationPrefsDestination.self) { _ in
-                NotificationPrefsView()
+            .navigationDestination(for: NotificationPrefsDestination.self) { destination in
+                NotificationPrefsView(arrival: destination.arrival)
             }
-            .navigationDestination(for: HardcoverDestination.self) { _ in
-                HardcoverSettingsView()
+            .navigationDestination(for: HardcoverDestination.self) { destination in
+                HardcoverSettingsView(arrival: destination.arrival)
             }
             .navigationDestination(for: HardcoverKeptOffDestination.self) { _ in
                 HardcoverKeptOffView()
@@ -111,7 +111,7 @@ extension View {
     func adminDestinations() -> some View {
         self
             .navigationDestination(for: AdminDestination.self) { destination in
-                AdminView(focus: destination.focus)
+                AdminView(focus: destination.focus, arrival: destination.arrival)
             }
             .navigationDestination(for: AdminInboxDestination.self) { _ in
                 AdminInboxView()

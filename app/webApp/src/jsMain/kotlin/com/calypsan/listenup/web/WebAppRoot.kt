@@ -198,7 +198,7 @@ fun WebAppRoot(
             // **478 ms** of "Loading…" every single time, for a list the reader had just been looking
             // at. A Room-backed flow costs almost nothing to keep subscribed, and keeping it is what
             // makes going back instant instead of merely fast.
-            val librarySession = libraryState(graph.openLibrary)
+            val librarySession = libraryState(graph.openLibrary, onScreen = active == LIBRARY_KEY)
             ScrollRestoration(morph.scrollRoute(route))
             // One per window: carries a selection to the bulk editor and back.
             val selectionHandOff = remember { SelectionHandOff() }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
+import org.w3c.dom.events.EventTarget
 
 /*
  * Where the reader was, per URL, so Back can return them there.
@@ -172,21 +173,37 @@ internal suspend fun restoreScroll(
     port: HTMLElement,
     target: Double,
 ) {
-    var readerScrolled = false
-    val readerMoved: (Event) -> Unit = { readerScrolled = true }
-    READER_SCROLL_EVENTS.forEach { port.addEventListener(it, readerMoved) }
-    try {
+    watchingReader(port) { readerMoved ->
         repeat(RESTORE_WAIT_FRAMES) {
-            if (readerScrolled) return
+            if (readerMoved()) return
             if ((port.scrollHeight - port.clientHeight).toDouble() >= target) {
                 port.scrollTop = target
                 return
             }
             awaitAnimationFrame()
         }
-        if (!readerScrolled) port.scrollTop = target
+        if (!readerMoved()) port.scrollTop = target
+    }
+}
+
+/**
+ * Runs [block], which can ask at any time whether the reader has taken [port] over since it began. Key presses are
+ * listened for on [keysFrom], the rest on [port].
+ */
+internal inline fun watchingReader(
+    port: HTMLElement,
+    keysFrom: EventTarget = port,
+    block: (readerMoved: () -> Boolean) -> Unit,
+) {
+    var moved = false
+    val onMove: (Event) -> Unit = { moved = true }
+    READER_SCROLL_EVENTS.forEach { port.addEventListener(it, onMove) }
+    keysFrom.addEventListener("keydown", onMove)
+    try {
+        block { moved }
     } finally {
-        READER_SCROLL_EVENTS.forEach { port.removeEventListener(it, readerMoved) }
+        READER_SCROLL_EVENTS.forEach { port.removeEventListener(it, onMove) }
+        keysFrom.removeEventListener("keydown", onMove)
     }
 }
 
@@ -204,8 +221,8 @@ private class ShownPath {
     var path: String? = null
 }
 
-/** The reader taking the wheel: any of these during a restoration cancels it. */
-private val READER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"]
+/** The reader taking the wheel: any of these, or a key press, cancels a scroll the app is making for them. */
+internal val READER_SCROLL_EVENTS = ["wheel", "touchstart", "pointerdown"]
 
 /** About a second at 60 fps — long enough for a local read and a list's first measurement. */
 private const val RESTORE_WAIT_FRAMES = 60

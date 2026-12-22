@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
+import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import com.calypsan.listenup.client.design.components.SectionColumns
@@ -22,12 +23,15 @@ import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SegmentedGroup
 import com.calypsan.listenup.client.design.components.SettingRow
 import com.calypsan.listenup.client.design.components.SettingToggleRow
+import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
 import com.calypsan.listenup.client.domain.stats.TimeZoneEntry
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.client.presentation.settings.SettingsViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.domain.stats.StatsTimeZone
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.settings_listening_stats
@@ -47,15 +51,34 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * @param onBack Back to Settings.
  * @param onOpenPicker Opens the zone list; only reachable while the switch is off.
+ * @param landing The setting to open at, from a search in Settings.
  * @param viewModel The Settings ViewModel, provided via Koin.
  */
 @Composable
 fun TimeZoneScreen(
     onBack: () -> Unit,
     onOpenPicker: () -> Unit,
+    landing: SettingLanding? = null,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LandingHost(landing = landing, isLoaded = true) {
+        TimeZonePage(
+            state = state,
+            onAutomaticChange = viewModel::setStatsTimeZoneAutomatic,
+            onOpenPicker = onOpenPicker,
+            onBack = onBack,
+        )
+    }
+}
+
+@Composable
+private fun TimeZonePage(
+    state: SettingsUiState,
+    onAutomaticChange: (Boolean) -> Unit,
+    onOpenPicker: () -> Unit,
+    onBack: () -> Unit,
+) {
     ListenUpScaffold(
         topBar = { ListenUpTopAppBar(title = stringResource(Res.string.settings_time_zone), onBack = onBack) },
     ) { padding ->
@@ -66,10 +89,11 @@ fun TimeZoneScreen(
         val settings: @Composable () -> Unit = {
             TimeZoneSettings(
                 state = state,
-                onAutomaticChange = viewModel::setStatsTimeZoneAutomatic,
+                onAutomaticChange = onAutomaticChange,
                 onOpenPicker = onOpenPicker,
             )
         }
+        val scroll = rememberScrollState()
         if (isWide) {
             // One card in the settings masonry, as wide as a Settings column rather than stretched across a tablet.
             SectionColumns(
@@ -77,7 +101,8 @@ fun TimeZoneScreen(
                     Modifier
                         .padding(padding)
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .landingViewport(scroll)
+                        .verticalScroll(scroll)
                         .padding(horizontal = Spacing.screenMargin, vertical = 16.dp),
             ) { section(settings) }
         } else {
@@ -86,7 +111,8 @@ fun TimeZoneScreen(
                     Modifier
                         .padding(padding)
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .landingViewport(scroll)
+                        .verticalScroll(scroll)
                         .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
             ) { settings() }
         }
@@ -120,6 +146,7 @@ internal fun TimeZoneSettings(
         SegmentedGroup {
             SettingToggleRow(
                 title = stringResource(Res.string.settings_time_zone_auto),
+                anchor = SettingId.TIME_ZONE_AUTOMATIC,
                 subtitle = stringResource(Res.string.settings_time_zone_auto_support),
                 checked = manual == null,
                 onCheckedChange = onAutomaticChange,
@@ -158,26 +185,30 @@ internal fun ListeningStatsSection(
     state: SettingsUiState,
     onOpenTimeZone: () -> Unit,
 ) {
-    val manual = state.statsTimeZone as? StatsTimeZone.Manual
-    val subtitle =
-        if (manual == null) {
-            state.deviceZone?.let { stringResource(Res.string.settings_time_zone_automatic_value, it.city) }
-        } else {
-            val city = rememberZoneEntry(manual.zoneId)?.city ?: cityOf(manual.zoneId)
-            stringResource(Res.string.settings_time_zone_manual_value, city)
-        }
+    val subtitle = timeZoneSummary(state)
     SectionGroup(
         label = stringResource(Res.string.settings_listening_stats),
         footer = stringResource(Res.string.settings_time_zone_group_footer),
     ) {
         SettingRow(
             title = stringResource(Res.string.settings_time_zone),
+            anchor = SettingId.TIME_ZONE,
             subtitle = subtitle,
             icon = ListenUpIcons.Language,
             accent = MaterialTheme.colorScheme.primary,
             onClick = onOpenTimeZone,
         )
     }
+}
+
+/** How the zone is chosen and which it is, "Automatic · London"; null while the device's own is unknown. */
+@Composable
+internal fun timeZoneSummary(state: SettingsUiState): String? {
+    val manual =
+        state.statsTimeZone as? StatsTimeZone.Manual
+            ?: return state.deviceZone?.let { stringResource(Res.string.settings_time_zone_automatic_value, it.city) }
+    val city = rememberZoneEntry(manual.zoneId)?.city ?: cityOf(manual.zoneId)
+    return stringResource(Res.string.settings_time_zone_manual_value, city)
 }
 
 /** The catalog's entry for [zoneId], with its offset as of now; null for no id or a zone this device doesn't know. */

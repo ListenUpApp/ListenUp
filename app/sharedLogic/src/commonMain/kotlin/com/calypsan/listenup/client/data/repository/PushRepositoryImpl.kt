@@ -30,8 +30,6 @@ internal class PushRepositoryImpl(
 
     override suspend fun unregisterToken(token: String): AppResult<Unit> = channel.call { it.unregisterToken(token) }
 
-    override suspend fun sendTestNotification(): AppResult<Unit> = channel.call { it.sendTestNotification() }
-
     override suspend fun registerRegistrationWatchToken(
         userId: String,
         token: String,

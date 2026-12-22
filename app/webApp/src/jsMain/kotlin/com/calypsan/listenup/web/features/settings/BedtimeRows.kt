@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.Field
@@ -15,7 +16,6 @@ import com.calypsan.listenup.web.design.SelectField
 import com.calypsan.listenup.web.design.SelectOption
 import com.calypsan.listenup.web.design.SwitchField
 import org.jetbrains.compose.web.attributes.InputType
-import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
@@ -38,7 +38,7 @@ internal fun BedtimeRows(
     onWindow: (startMinute: Int, endMinute: Int) -> Unit,
     onLength: (SleepTimerMode) -> Unit,
 ) {
-    Div(attrs = { classes("set-switch") }) {
+    SettingRow(SettingId.BEDTIME, "set-switch") {
         SwitchField(
             label = "Bedtime",
             checked = bedtime.enabled,
@@ -49,13 +49,7 @@ internal fun BedtimeRows(
             classes("set-switch-d")
             attr("id", BEDTIME_HINT_ID)
         }) {
-            Text(
-                if (bedtime.enabled) {
-                    "Starts a sleep timer when you press play"
-                } else {
-                    "Turn on to start a sleep timer automatically during the hours you choose."
-                },
-            )
+            Text(bedtimeHint(bedtime.enabled))
         }
     }
     if (!bedtime.enabled) return
@@ -66,22 +60,36 @@ internal fun BedtimeRows(
         sameAsStart = start == end
         if (!sameAsStart) onWindow(start, end)
     }
-    Field(
-        label = "Starts",
-        value = timeValue(window.startMinute),
-        type = InputType.Time,
-        onInput = { raw -> minuteOfDay(raw)?.let { start -> pick(start, window.endMinute) } },
-    )
-    Field(
-        label = "Ends",
-        value = timeValue(window.endMinute),
-        type = InputType.Time,
-        onInput = { raw -> minuteOfDay(raw)?.let { end -> pick(window.startMinute, end) } },
-        errorText = if (sameAsStart) "Can’t be the same as the start" else null,
-        hint = if (window.endMinute <= window.startMinute) "Next day" else null,
-    )
-    SleepAfter(length = bedtime.length, defaultSleepMinutes = defaultSleepMinutes, onLength = onLength)
+    SettingRow(SettingId.BEDTIME_STARTS) {
+        Field(
+            label = "Starts",
+            value = timeValue(window.startMinute),
+            type = InputType.Time,
+            onInput = { raw -> minuteOfDay(raw)?.let { start -> pick(start, window.endMinute) } },
+        )
+    }
+    SettingRow(SettingId.BEDTIME_ENDS) {
+        Field(
+            label = "Ends",
+            value = timeValue(window.endMinute),
+            type = InputType.Time,
+            onInput = { raw -> minuteOfDay(raw)?.let { end -> pick(window.startMinute, end) } },
+            errorText = if (sameAsStart) "Can’t be the same as the start" else null,
+            hint = if (window.endMinute <= window.startMinute) "Next day" else null,
+        )
+    }
+    SettingRow(SettingId.BEDTIME_SLEEP_AFTER, "set-fields") {
+        SleepAfter(length = bedtime.length, defaultSleepMinutes = defaultSleepMinutes, onLength = onLength)
+    }
 }
+
+/** What Bedtime says under its name: what it does while on, what turning it on would do while off. */
+internal fun bedtimeHint(enabled: Boolean): String =
+    if (enabled) {
+        "Starts a sleep timer when you press play"
+    } else {
+        "Turn on to start a sleep timer automatically during the hours you choose."
+    }
 
 /** Sleep after: End of chapter, the durations (with a saved custom length among them), and Custom. */
 @Composable

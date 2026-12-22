@@ -80,7 +80,7 @@ enum class AuthRateBucket(
     SETUP(3),
 
     /**
-     * `PushService.sendTestNotification` — the push-test send button. Authenticated, but cheap to
+     * `PushService.sendTestNotification` — the push-test button older apps have. Authenticated, but cheap to
      * loop: an unthrottled caller could drain the server's per-IP relay budget and the operator's
      * FCM/APNs quota. Keyed per-user (not per-IP, unlike every bucket above) since the caller is
      * always authenticated by the time this bucket is consulted.

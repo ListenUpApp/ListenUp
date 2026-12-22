@@ -46,6 +46,7 @@ import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.error.localized
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.runtime.LaunchedEffect
+import com.calypsan.listenup.client.features.admin.isSettled
 import com.calypsan.listenup.client.features.admin.unreportedError
 
 /** Admin navigation entries (main admin screens). */
@@ -61,6 +62,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
         AdminScreen(
             viewModel = viewModel,
             focus = route.focus,
+            landing = route.landing,
             onBackClick = {
                 backStack.popFrom(route)
             },
@@ -98,6 +100,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
             onServerNameChange = { name -> settingsViewModel.setServerName(name) },
             remoteUrl = readySettings?.remoteUrl.orEmpty(),
             serverSettingsLoaded = readySettings != null,
+            serverSettingsSettled = settingsState.isSettled(),
             onRemoteUrlChange = { url -> settingsViewModel.setRemoteUrl(url) },
             holdNewBooksForReview = readySettings?.holdNewBooksForReview == true,
             onHoldNewBooksForReviewChange = { hold -> settingsViewModel.setHoldNewBooksForReview(hold) },

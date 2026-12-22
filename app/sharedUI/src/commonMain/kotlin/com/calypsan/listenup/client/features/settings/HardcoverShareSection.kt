@@ -31,6 +31,7 @@ import com.calypsan.listenup.client.design.components.SettingRow
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.hardcover_comes_back_line
 import listenup.composeapp.generated.resources.hardcover_comes_back_never_listening
@@ -67,7 +68,7 @@ internal fun HardcoverWhatIsShared(
     onSetShareMode: (HardcoverShareMode) -> Unit,
 ) {
     SectionGroup(label = stringResource(Res.string.hardcover_what_is_shared)) {
-        SectionSegment {
+        SectionSegment(anchor = SettingId.HARDCOVER_SHARE_MODE) {
             ShareModeChoice(shareMode = shareMode, isSaving = isSavingShareMode, onSetShareMode = onSetShareMode)
         }
         when (shareMode) {

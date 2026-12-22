@@ -50,6 +50,8 @@ import com.calypsan.listenup.web.features.devices.fixedDevices
 import com.calypsan.listenup.web.features.hardcover.OpenHardcover
 import com.calypsan.listenup.web.features.hardcover.fixedHardcover
 import com.calypsan.listenup.web.features.settings.OpenSettings
+import com.calypsan.listenup.web.features.settings.FakeSettingsSearch
+import com.calypsan.listenup.web.features.settings.OpenSettingsSearch
 import com.calypsan.listenup.web.features.settings.fixedSettings
 import com.calypsan.listenup.web.features.shelf.OpenShelfDetail
 import com.calypsan.listenup.web.features.shelf.OpenShelfEdit
@@ -222,6 +224,7 @@ internal fun mountAt(
     openHome: OpenHome = fixedHome(HomeUiState.Loading),
     openLibrary: OpenLibrary = fakeLibrary(),
     openSettings: OpenSettings = fixedSettings(),
+    openSettingsSearch: OpenSettingsSearch = FakeSettingsSearch().open,
     openHardcover: OpenHardcover = fixedHardcover(),
     openLicences: OpenLicences = fixedLicences(LicencesUiState.Ready([])),
     openLibrarySettings: OpenLibrarySettings = fixedLibrarySettings(LibrarySettingsUiState.Loading),
@@ -306,6 +309,7 @@ internal fun mountAt(
                                 openDiscover = openDiscover,
                                 openActivityFeed = fixedActivityFeed(),
                                 openSettings = openSettings,
+                                openSettingsSearch = openSettingsSearch,
                                 openLicences = openLicences,
                                 openDevices = openDevices,
                                 openHardcover = openHardcover,

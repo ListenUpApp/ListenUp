@@ -262,6 +262,9 @@ kotlin {
                 implementation(libs.androidx.lifecycle.viewmodel.navigation3)
                 implementation(libs.koin.test)
 
+                // The wallpaper colour schemes Android makes at a raised contrast setting, for contrast tests.
+                implementation(libs.materialkolor.utilities)
+
                 // WorkManager test helpers — TestListenableWorkerBuilder provides valid
                 // WorkerParameters for worker-routing tests in ListenUpWorkerFactory.
                 implementation(libs.androidx.work.testing)
