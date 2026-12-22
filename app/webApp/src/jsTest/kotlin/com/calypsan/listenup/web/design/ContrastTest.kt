@@ -180,6 +180,17 @@ class ContrastTest :
                 }
             }
 
+            test("$theme: a landed-on row's words read at 4.5:1 while it is lit") {
+                val palette = palette(theme)
+                val lit = palette.token("--landing").over(palette.token("--paper"))
+
+                for (ink in ["--ink", "--ink-2"]) {
+                    withClue("$ink on the light: ${contrastRatio(palette.token(ink), lit)}") {
+                        contrastRatio(palette.token(ink), lit) shouldBeGreaterThanOrEqual AA_TEXT
+                    }
+                }
+            }
+
             test("$theme: Match details' You edited this flag reads at 4.5:1 as drawn") {
                 val palette = palette(theme)
                 val chip = palette.frame.find(".bmx-edited")
