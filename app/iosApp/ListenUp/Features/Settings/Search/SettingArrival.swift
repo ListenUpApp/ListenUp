@@ -68,6 +68,8 @@ private struct SettingLandingModifier: ViewModifier {
     @State private var strength = 0.0
     /// How much of the page shows at once; nil while all of it does, and there is nowhere to scroll.
     @State private var viewport: CGFloat?
+    /// The size of the page, behind its bars too; a turned phone or a resized window changes it.
+    @State private var pageSize = CGSize.zero
     /// Room kept free below the row as the page starts scrolling to it.
     @State private var room: CGFloat = 0
     /// Whether the listener has scrolled the page since it opened.
@@ -93,12 +95,14 @@ private struct SettingLandingModifier: ViewModifier {
                 } action: { _, viewport in
                     if room == 0 { self.viewport = viewport }
                 }
+                .onScrollGeometryChange(for: CGSize.self) { $0.containerSize } action: { _, size in pageSize = size }
                 .onScrollPhaseChange { _, phase in
                     guard phase == .interacting else { return }
                     hasListenerScrolled = true
                     arrival?.giveUp()
                 }
                 .task(id: Attempt(arrival: arrival, content: pageContent)) { await land(proxy) }
+                .task(id: pageSize) { await keepInView(proxy) }
         }
     }
 
@@ -114,6 +118,15 @@ private struct SettingLandingModifier: ViewModifier {
         light(0)
     }
 
+    /// Scrolls to the row again when the page changes size around it while it is lit: a list keeps its distance from
+    /// the top, which is another row once the page is wider or shorter.
+    private func keepInView(_ proxy: ScrollViewProxy) async {
+        guard let arrival, strength > 0 else { return }
+        try? await Task.sleep(for: SettingLanding.settling)
+        guard !Task.isCancelled, !hasListenerScrolled, let viewport else { return }
+        await scroll(to: arrival.setting, in: viewport, proxy)
+    }
+
     /// Scrolls the row to the upper third, aiming again on the way: a list only guesses how tall the rows it hasn't
     /// drawn yet are, and the first aim can stop short by that much.
     private func scroll(to setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
@@ -127,7 +140,7 @@ private struct SettingLandingModifier: ViewModifier {
     /// counts when the list works out where to go, and is gone before it gets there. Left any longer it would let a row
     /// near the end scroll too far and fall back.
     private func aim(at setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
-        room = viewport * SettingLanding.roomBelow(at: dynamicTypeSize)
+        room = SettingLanding.roomBelow(in: viewport, at: dynamicTypeSize)
         try? await Task.sleep(for: SettingLanding.beat)
         withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(setting, anchor: .center) }
         await Task.yield()
@@ -141,11 +154,14 @@ private struct SettingLandingModifier: ViewModifier {
 
 /// The measures of a landing.
 enum SettingLanding {
-    /// The share of the page kept free below the row. None at the accessibility sizes, where one row can fill most of
-    /// the page and would lose its top under the title: the middle of the page is where all of it fits.
-    static func roomBelow(at size: DynamicTypeSize) -> CGFloat {
-        size.isAccessibilitySize ? 0 : 0.5
+    /// The room kept free below the row: half of what shows. None at the accessibility sizes or on a phone on its side,
+    /// where one row can fill much of the page and would lose its top under the title: the middle of the page is where
+    /// all of it fits.
+    static func roomBelow(in viewport: CGFloat, at size: DynamicTypeSize) -> CGFloat {
+        size.isAccessibilitySize || viewport < shortPage ? 0 : viewport / 2
     }
+
+    private static let shortPage: CGFloat = 400
 
     /// Long enough for the page to take the room in before it scrolls.
     static let beat = Duration.milliseconds(50)

@@ -186,41 +186,89 @@ struct SettingsSearchScreenTests {
     @Test(arguments: Landing.allCases)
     func aLandingShowsTheWholeRow(_ landing: Landing) async throws {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let hosted = await HostedView(
+        let hosted = await settings(
+            landingOn: landing, size: isPad ? CGSize(width: 1_194, height: 834) : CGSize(width: 393, height: 852)
+        )
+        defer { hosted.close() }
+        #expect(await eventually { isLit(landing, in: hosted) }, "\(hosted.tree)")
+        try await Task.sleep(for: .milliseconds(500))
+        try expectInView(landing, in: hosted, when: "lit")
+        #expect(await eventually { !isLit(landing, in: hosted) })
+        try await Task.sleep(for: .milliseconds(600))
+        try expectInView(landing, in: hosted, when: "dark")
+    }
+
+    /// A phone turned on its side while the row is lit: the page is wider and less than half as tall, and the row ends
+    /// up whole on it.
+    @Test(arguments: [Landing.bedtime, .ignoreArticles, .signOut])
+    func turningThePhoneKeepsTheLitRowInView(_ landing: Landing) async throws {
+        let hosted = await settings(landingOn: landing, size: CGSize(width: 393, height: 852))
+        defer { hosted.close() }
+        #expect(await eventually { isLit(landing, in: hosted) }, "\(hosted.tree)")
+        hosted.window.frame = CGRect(x: 0, y: 0, width: 852, height: 393)
+        // Past the end of the glow and of any scroll the turn set off.
+        try await Task.sleep(for: .milliseconds(2_500))
+        try expectInView(landing, in: hosted, when: "turned", isTurned: true)
+        #expect(!isLit(landing, in: hosted))
+    }
+
+    @Test func aTurnLeavesAListenerWhoScrolledAlone() async throws {
+        let landing = Landing.signOut
+        let hosted = await settings(landingOn: landing, size: CGSize(width: 393, height: 852))
+        defer { hosted.close() }
+        #expect(await eventually { isLit(landing, in: hosted) }, "\(hosted.tree)")
+        let list = try #require(hosted.scrollViews.first { $0 is UICollectionView })
+        // Past the landing's own scroll, with the row still lit.
+        try await Task.sleep(for: .milliseconds(600))
+        list.delegate?.scrollViewWillBeginDragging?(list)
+        list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: false)
+        list.delegate?.scrollViewDidEndDragging?(list, willDecelerate: false)
+        #expect(isAtTop(list))
+        hosted.window.frame = CGRect(x: 0, y: 0, width: 852, height: 393)
+        try await Task.sleep(for: .milliseconds(1_500))
+        #expect(isAtTop(list), "\(list.contentOffset)")
+    }
+
+    /// Within a row of the top: the title above it grows and shrinks as the phone turns.
+    private func isAtTop(_ list: UIScrollView) -> Bool {
+        list.contentOffset.y + list.adjustedContentInset.top < 100
+    }
+
+    private func settings(landingOn landing: Landing, size: CGSize) async -> HostedView {
+        await HostedView(
             NavigationStack {
                 SettingsFixture.settings(SettingsFixture.settingsObserver())
                     .landsOnSetting(SettingArrival(landing.setting))
                     .readableListWidth(720)
                     .navigationTitle("Settings")
             },
-            size: isPad ? CGSize(width: 1_194, height: 834) : CGSize(width: 393, height: 852),
+            size: size,
             dynamicTypeSize: landing.text
         )
-        defer { hosted.close() }
-        func row() -> CGRect? {
-            let label = hosted.stops.first { $0.identifier == landing.setting.anchor }?.frame
-            return label.flatMap { label in
-                hosted.listRowFrames.first { $0.contains(CGPoint(x: label.midX, y: label.midY)) }
-            }
-        }
-        let lit = UIColor(Color.luRowHighlight).resolvedColor(with: hosted.window.traitCollection)
-        func isLit() -> Bool { row().map { isPainted(lit, at: $0, in: hosted) } ?? false }
-
-        #expect(await eventually(isLit), "\(hosted.tree)")
-        try await Task.sleep(for: .milliseconds(500))
-        try expectInView(#require(row()), landing, in: hosted, when: "lit")
-        #expect(await eventually { !isLit() })
-        try await Task.sleep(for: .milliseconds(600))
-        try expectInView(#require(row()), landing, in: hosted, when: "dark")
     }
 
-    private func expectInView(_ row: CGRect, _ landing: Landing, in hosted: HostedView, when: String) throws {
+    private func row(_ landing: Landing, in hosted: HostedView) -> CGRect? {
+        let label = hosted.stops.first { $0.identifier == landing.setting.anchor }?.frame
+        return label.flatMap { label in
+            hosted.listRowFrames.first { $0.contains(CGPoint(x: label.midX, y: label.midY)) }
+        }
+    }
+
+    private func isLit(_ landing: Landing, in hosted: HostedView) -> Bool {
+        let lit = UIColor(Color.luRowHighlight).resolvedColor(with: hosted.window.traitCollection)
+        return row(landing, in: hosted).map { isPainted(lit, at: $0, in: hosted) } ?? false
+    }
+
+    private func expectInView(
+        _ landing: Landing, in hosted: HostedView, when: String, isTurned: Bool = false
+    ) throws {
+        let row = try #require(self.row(landing, in: hosted), "\(when): \(hosted.tree)")
         let list = try #require(hosted.scrollViews.first { $0 is UICollectionView })
         let page = list.convert(list.bounds, to: nil).inset(by: list.adjustedContentInset)
         print("LANDING \(landing) \(when): row \(row.integral), page \(page.integral)")
         #expect(row.minY >= page.minY - 0.5, "\(when): \(row) under the bar, page \(page)")
         #expect(row.maxY <= page.maxY + 0.5, "\(when): \(row) past the end, page \(page)")
-        if landing.reachesTheUpperThird {
+        if landing.reachesTheUpperThird, !isTurned {
             #expect(row.midY < page.minY + page.height / 3, "\(when): \(row) too low, page \(page)")
         }
     }
