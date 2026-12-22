@@ -501,6 +501,13 @@ class StatsRecorder(
      * saved as a book starts makes today a streak day, so a [healStaleStats] during that listen stores the milestone
      * before the listen closes and can announce it. Listening on any other day of the run did not lengthen it.
      *
+     * The day check gives up catching up later. A milestone is never announced when
+     * - its day's listening was saved but its count failed, and the next day's listen counts both;
+     * - its day is first known from a place in another book, and its own listen arrives after the next day's;
+     * - a time zone change makes the run a day longer, so its day is already past at the next listen.
+     *
+     * All three are rare, and a missed milestone is better than an old one announced as news.
+     *
      * The stored base streak is not a record of what was announced: the decay heal drops it to 0 the
      * morning after a day with no *synced* listening, and when that day's listening arrives late the
      * re-derive jumps straight back — re-crossing every milestone the run already announced. So the
