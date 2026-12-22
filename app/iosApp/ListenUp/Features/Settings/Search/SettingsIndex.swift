@@ -79,6 +79,9 @@ enum SettingsIndex {
             + downloads + account + about(hasLogFiles: state.hasLogFiles)
     }
 
+    /// Whole groups on their page, each named by its own heading: their path leaves the page out.
+    private static let namedLikeTheirGroup: Set<SettingId> = [.ratingSources, .storeRegion]
+
     /// The items of one Settings section, as they are written below.
     private struct Section {
         let name: String
@@ -86,39 +89,30 @@ enum SettingsIndex {
         func row(
             _ id: SettingId, _ title: String, detail: String? = nil, _ systemImage: String, _ tint: Color
         ) -> SettingItem {
-            item(id, title, detail: detail, on: .settings, path: [], SettingLook(systemImage: systemImage, tint: tint))
+            row(id, title, detail: detail, SettingLook(systemImage: systemImage, tint: tint))
         }
 
         func row(_ id: SettingId, _ title: String, detail: String? = nil, _ look: SettingLook) -> SettingItem {
-            item(id, title, detail: detail, on: .settings, path: [], look)
+            SettingItem(
+                id: id, title: title, detail: detail, section: name, page: .settings, path: [], look: look
+            )
         }
 
-        /// A row on a deeper page. `isNamedLikeItsGroup` leaves the page out of the path, for a setting whose title is
-        /// already the heading it sits under there.
+        /// A row on a deeper page.
         func row(
-            _ id: SettingId, _ title: String, detail: String? = nil, _ look: SettingLook, on page: SettingPage,
-            isNamedLikeItsGroup: Bool = false
+            _ id: SettingId, _ title: String, detail: String? = nil, _ look: SettingLook, on page: SettingPage
         ) -> SettingItem {
-            let pages = isNamedLikeItsGroup ? [] : [page.title].compactMap { $0 }
-            return item(id, title, detail: detail, on: page, path: [name] + pages, look)
-        }
-
-        private func item(
-            _ id: SettingId, _ title: String, detail: String?, on page: SettingPage, path: [String], _ look: SettingLook
-        ) -> SettingItem {
-            SettingItem(id: id, title: title, detail: detail, section: name, page: page, path: path, look: look)
+            let pages = SettingsIndex.namedLikeTheirGroup.contains(id) ? [] : [page.title].compactMap { $0 }
+            return SettingItem(
+                id: id, title: title, detail: detail, section: name, page: page, path: [name] + pages, look: look
+            )
         }
     }
 
     private static var administration: [SettingItem] {
         let section = Section(name: String(localized: "common.administration"))
-        func server(
-            _ id: SettingId, _ title: String, detail: String? = nil, isNamedLikeItsGroup: Bool = false
-        ) -> SettingItem {
-            section.row(
-                id, title, detail: detail, .administration, on: .administration,
-                isNamedLikeItsGroup: isNamedLikeItsGroup
-            )
+        func server(_ id: SettingId, _ title: String, detail: String? = nil) -> SettingItem {
+            section.row(id, title, detail: detail, .administration, on: .administration)
         }
         return [
             section.row(
@@ -136,8 +130,8 @@ enum SettingsIndex {
                 .serverPushNotifications, String(localized: "admin.push_setting_title"),
                 detail: String(localized: "admin.push_setting_subtitle")
             ),
-            server(.ratingSources, String(localized: "admin.rating_sources_title"), isNamedLikeItsGroup: true),
-            server(.storeRegion, String(localized: "admin.store_region_title"), isNamedLikeItsGroup: true),
+            server(.ratingSources, String(localized: "admin.rating_sources_title")),
+            server(.storeRegion, String(localized: "admin.store_region_title")),
             server(.hardcoverApiToken, String(localized: "admin.hardcover_token_label")),
             server(
                 .hardcoverMetadata, String(localized: "admin.hardcover_metadata_title"),
@@ -168,7 +162,9 @@ enum SettingsIndex {
             ),
             section.row(.skipForward, String(localized: "settings.skip_forward"), "goforward.30", .pink),
             section.row(.skipBackward, String(localized: "settings.skip_backward"), "gobackward.10", .pink),
-            section.row(.autoRewind, String(localized: "settings.autorewind_on_resume"), "clock.arrow.circlepath", .pink)
+            section.row(
+                .autoRewind, String(localized: "settings.autorewind_on_resume"), "clock.arrow.circlepath", .pink
+            )
         ]
     }
 

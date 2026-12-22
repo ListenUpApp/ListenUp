@@ -118,20 +118,7 @@ struct SettingsForm: View {
     @ViewBuilder
     private func playbackSection(_ observer: SettingsObserver) -> some View {
         Section(String(localized: "settings.playback")) {
-            Picker(selection: speedBinding(observer)) {
-                let speeds = PlaybackPresets.shared.speedChoicesIncluding(current: observer.defaultPlaybackSpeed)
-                ForEach(speeds, id: \.self) { speed in
-                    Text(PlaybackPresets.shared.speedLabel(speed: speed)).tag(speed)
-                }
-            } label: {
-                SettingsLabel(
-                    title: String(localized: "settings.default_speed"),
-                    systemImage: "slider.horizontal.3",
-                    tint: .pink
-                )
-            }
-            .haptic(.selectionTick, trigger: observer.defaultPlaybackSpeed)
-            .settingRow(.defaultSpeed)
+            speedPicker(observer)
 
             Picker(selection: boostBinding(observer)) {
                 ForEach(PlaybackPresets.shared.BOOST_DB, id: \.self) { boost in
@@ -186,6 +173,23 @@ struct SettingsForm: View {
             .settingRow(.autoRewind)
 
         }
+    }
+
+    private func speedPicker(_ observer: SettingsObserver) -> some View {
+        Picker(selection: speedBinding(observer)) {
+            let speeds = PlaybackPresets.shared.speedChoicesIncluding(current: observer.defaultPlaybackSpeed)
+            ForEach(speeds, id: \.self) { speed in
+                Text(PlaybackPresets.shared.speedLabel(speed: speed)).tag(speed)
+            }
+        } label: {
+            SettingsLabel(
+                title: String(localized: "settings.default_speed"),
+                systemImage: "slider.horizontal.3",
+                tint: .pink
+            )
+        }
+        .haptic(.selectionTick, trigger: observer.defaultPlaybackSpeed)
+        .settingRow(.defaultSpeed)
     }
 
     // MARK: - Sleep Timer

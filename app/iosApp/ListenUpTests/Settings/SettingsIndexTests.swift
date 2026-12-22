@@ -1,5 +1,6 @@
 import Foundation
 import ListenupContract
+import SwiftUI
 import Testing
 import Shared
 @testable import ListenUp
