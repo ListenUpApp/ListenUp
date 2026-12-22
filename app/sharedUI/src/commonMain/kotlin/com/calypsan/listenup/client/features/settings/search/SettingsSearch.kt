@@ -179,7 +179,7 @@ internal fun SettingsSearchView(
         } else {
             FullScreenSearch(search = search, results = results, tiles = tiles, onChoose = onChoose)
         }
-        ResultCount(results)
+        Announcement(results)
     }
 }
 
@@ -391,7 +391,7 @@ private fun NoResults(
         modifier =
             modifier
                 .padding(horizontal = Spacing.xxl, vertical = Spacing.xl)
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -494,16 +494,13 @@ private fun ResultRow(
 /** The way to the row. A group that is one setting has that setting's name, which the result already shows. */
 private fun SettingMatch.shownPath(): List<String> = if (path.lastOrNull() == title) path.dropLast(1) else path
 
-/** Says how many settings match, as that changes: nothing else tells a screen reader that typing did something. */
+/**
+ * Says what the words found: nothing else tells a screen reader that typing did something. It is there, silent, from
+ * the moment the search opens, as Android speaks a live region when it changes and not when it appears.
+ */
 @Composable
-private fun ResultCount(results: SettingsSearchUiState) {
-    val count = (results as? SettingsSearchUiState.Results)?.count ?: return
-    val spoken =
-        if (count == 1) {
-            stringResource(Res.string.settings_search_result_count_one)
-        } else {
-            stringResource(Res.string.settings_search_result_count, count)
-        }
+private fun Announcement(results: SettingsSearchUiState) {
+    val spoken = results.spoken()
     Box(
         Modifier.size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
@@ -511,6 +508,30 @@ private fun ResultCount(results: SettingsSearchUiState) {
         },
     )
 }
+
+@Composable
+private fun SettingsSearchUiState.spoken(): String =
+    when (this) {
+        SettingsSearchUiState.Idle -> {
+            ""
+        }
+
+        is SettingsSearchUiState.NoMatches -> {
+            stringResource(Res.string.settings_search_no_matches, query)
+        }
+
+        SettingsSearchUiState.Waiting -> {
+            stringResource(Res.string.settings_search_waiting_title)
+        }
+
+        is SettingsSearchUiState.Results -> {
+            if (count == 1) {
+                stringResource(Res.string.settings_search_result_count_one)
+            } else {
+                stringResource(Res.string.settings_search_result_count, count)
+            }
+        }
+    }
 
 /** Material's search field height and docked width (m3.material.io/components/search/specs). */
 private val FieldHeight = 56.dp

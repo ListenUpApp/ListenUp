@@ -151,6 +151,26 @@ class SettingsSearchTest {
         composeRule.onNode(isLiveRegion() and hasContentDescription("1 result")).assertExists()
     }
 
+    /** Android speaks a live region when its words change, and says nothing of one that has only just appeared. */
+    @Test
+    fun `whatever the first words find is spoken by a region that was there before them`() {
+        openSettings(isAdmin = false, hardcoverAnswers = false)
+        composeRule.onNode(hasText("Search settings") and hasClickAction()).performClick()
+        val region = composeRule.onNode(isLiveRegion()).fetchSemanticsNode().id
+
+        for ([words, spoken] in [
+            "sle" to "3 results",
+            "podcast" to "No settings match “podcast”",
+            "reading tracker" to "Waiting for your server",
+        ]) {
+            composeRule.onNode(field).performTextReplacement(words)
+            composeRule
+                .onNode(isLiveRegion() and hasContentDescription(spoken, substring = true))
+                .fetchSemanticsNode()
+                .id shouldBe region
+        }
+    }
+
     @Test
     fun `while searching, the settings underneath are out of reach`() {
         openSettings()
@@ -167,8 +187,9 @@ class SettingsSearchTest {
         searchFor("podcast")
 
         composeRule
-            .onNode(isLiveRegion() and hasText("No settings match “podcast”"))
-            .assertIsDisplayed()
+            .onNode(isLiveRegion() and hasContentDescription("No settings match “podcast”", substring = true))
+            .assertExists()
+        composeRule.onNodeWithText("No settings match “podcast”").assertIsDisplayed()
         composeRule.onNodeWithText("Check the spelling, or try a shorter word.", substring = true).assertExists()
     }
 
@@ -178,7 +199,10 @@ class SettingsSearchTest {
 
         searchFor("hardcover")
 
-        composeRule.onNode(isLiveRegion() and hasText("Waiting for your server")).assertIsDisplayed()
+        composeRule
+            .onNode(isLiveRegion() and hasContentDescription("Waiting for your server", substring = true))
+            .assertExists()
+        composeRule.onNodeWithText("Waiting for your server").assertIsDisplayed()
         composeRule.onNodeWithText("Some settings only show up once it answers.", substring = true).assertExists()
         composeRule.onNodeWithText("No settings match", substring = true).assertDoesNotExist()
     }
