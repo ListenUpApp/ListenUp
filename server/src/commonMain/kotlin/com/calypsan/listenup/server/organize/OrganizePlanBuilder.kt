@@ -5,10 +5,12 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.sqlIoDispatcher
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.io.relativeTo
 import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.services.readBookPayloads
+import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
@@ -48,7 +50,7 @@ class OrganizePlanBuilder(
         libraryId: LibraryId,
         settings: OrganizerSettings,
     ): MovePlan {
-        val ownership = BookOwnership.read(sql)
+        val ownership = withContext(sqlIoDispatcher) { sql.readLibraryOwnership() }
         return suspendTransaction(sql) {
             val bookIds =
                 sql.booksQueries
@@ -96,26 +98,27 @@ class OrganizePlanBuilder(
     /**
      * Plans a single book's relocation — the metadata-edit hook's replan. Returns null when the
      * book is missing/tombstoned, or there is nothing to do for it. The rules are exactly [build]'s,
-     * so the two paths never disagree about what "organized" means.
+     * so the two paths never disagree about what "organized" means. This runs after every edit, so a
+     * book that turns out to be conformant costs no look at any other book or at the disk. The plan is
+     * made outside a transaction, because it can have to wait for the disk.
      */
     suspend fun buildForBook(
         bookId: BookId,
         settings: OrganizerSettings,
     ): MovePlanEntry? {
-        val ownership = BookOwnership.read(sql)
-        return suspendTransaction(sql) {
-            val book = sql.readBookPayloads([bookId.value]).firstOrNull() ?: return@suspendTransaction null
-            if (book.deletedAt != null) return@suspendTransaction null
-            val folderRoot =
-                sql.libraryFoldersQueries
-                    .selectById(book.folderId.value)
-                    .executeAsOneOrNull()
-                    ?.root_path ?: return@suspendTransaction null
+        val [book, folderRoot] =
+            suspendTransaction<Pair<BookSyncPayload, String>?>(sql) {
+                val book = sql.readBookPayloads([bookId.value]).firstOrNull { it.deletedAt == null }
+                val folder =
+                    book?.let { sql.libraryFoldersQueries.selectById(it.folderId.value).executeAsOneOrNull() }
+                if (book == null || folder == null) null else book to folder.root_path
+            } ?: return null
+        return withContext(sqlIoDispatcher) {
             planBook(
                 book = book,
                 folderRoot = folderRoot,
                 settings = settings,
-                ownership = ownership,
+                ownership = SingleBookOwnership(sql),
                 plannedTargets = [],
             )
         }
@@ -138,7 +141,7 @@ class OrganizePlanBuilder(
                 .first { candidate ->
                     val dir = Path(folderRoot, candidate)
                     candidate == book.rootRelPath ||
-                        (dir !in plannedTargets && !isOccupied(book, candidate) && !ownership.isTakenFrom(book.id, dir))
+                        (dir !in plannedTargets && !isOccupied(book, candidate) && !ownership.isTakenFrom(book, dir))
                 }
         return if (target == book.rootRelPath) {
             renameInPlace(book, folderRoot, ownership)
@@ -176,7 +179,7 @@ class OrganizePlanBuilder(
         val dir = Path(folderRoot, book.rootRelPath)
         val source = Path(dir, rename.from)
         // Not on disk, or not this book's: the DB must not be renamed to point at nothing.
-        if (source !in ownership.filesOf(book.id, dir)) return null
+        if (source !in ownership.filesOf(book, folderRoot)) return null
         return MovePlanEntry(
             bookId = book.id,
             fromDir = dir,
@@ -206,7 +209,7 @@ class OrganizePlanBuilder(
                     to = Path(toDir, rename?.to ?: audio.filename),
                 )
             }
-        val owned = ownership.filesOf(book.id, fromDir, arrivedAt = toDir)
+        val owned = ownership.filesOf(book, folderRoot, arrivedAt = toDir)
         val stranded =
             audioMoves.entries.firstOrNull { [audio, move] -> move.from !in owned && !move.hasLanded(audio.size) }
         if (owned.isEmpty() || stranded != null) {

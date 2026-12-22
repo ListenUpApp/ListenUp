@@ -148,6 +148,20 @@ WHERE folder_id = (SELECT moving.folder_id FROM books AS moving WHERE moving.id 
   AND root_rel_path > (:path || '/') AND root_rel_path < (:path || '0')
   AND deleted_at IS NULL;
 
+-- Live books at a path of one library folder, or nested beneath it. The range is selectLivePathsBeneath's.
+selectLivePlacesAtOrBeneath:
+SELECT id, folder_id, root_rel_path FROM books
+WHERE folder_id = :folder_id
+  AND (root_rel_path = :path OR (root_rel_path > (:path || '/') AND root_rel_path < (:path || '0')))
+  AND deleted_at IS NULL;
+
+-- The other live books that recorded an audio file of one of these exact sizes: the only ones whose
+-- recorded audio a file found on disk can be, whatever links their stored paths run through.
+selectLivePlacesWithAudioOfSize:
+SELECT DISTINCT books.id, books.folder_id, books.root_rel_path
+FROM book_audio_files JOIN books ON books.id = book_audio_files.book_id
+WHERE book_audio_files.size IN :sizes AND books.id != :id AND books.deleted_at IS NULL;
+
 -- Live book id at an exact (folder_id, root_rel_path) — softDeleteByPath's idempotent
 -- single-row lookup for incremental-scan Removed events. Folder-scoped so a Removed in one
 -- folder never tombstones a same-named book in another.

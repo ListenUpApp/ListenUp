@@ -23,17 +23,20 @@ internal data class LiveBookPlace(
  * looking alike.
  */
 internal suspend fun ListenUpDatabase.liveBookPlaces(): List<LiveBookPlace> =
-    suspendTransaction(this) {
-        val rootsByFolderId =
-            libraryFoldersQueries.selectLiveFolderRoots().executeAsList().associate { it.id to it.root_path }
-        booksQueries.selectLiveIdsTitlesAndPaths().executeAsList().mapNotNull { book ->
-            rootsByFolderId[book.folder_id]?.let { root ->
-                LiveBookPlace(
-                    bookId = book.id,
-                    title = book.title,
-                    rootRelPath = book.root_rel_path,
-                    path = Path(root, book.root_rel_path),
-                )
-            }
+    suspendTransaction(this) { readLiveBookPlaces() }
+
+/** [liveBookPlaces], for a caller already inside a transaction. */
+internal fun ListenUpDatabase.readLiveBookPlaces(): List<LiveBookPlace> {
+    val rootsByFolderId =
+        libraryFoldersQueries.selectLiveFolderRoots().executeAsList().associate { it.id to it.root_path }
+    return booksQueries.selectLiveIdsTitlesAndPaths().executeAsList().mapNotNull { book ->
+        rootsByFolderId[book.folder_id]?.let { root ->
+            LiveBookPlace(
+                bookId = book.id,
+                title = book.title,
+                rootRelPath = book.root_rel_path,
+                path = Path(root, book.root_rel_path),
+            )
         }
     }
+}
