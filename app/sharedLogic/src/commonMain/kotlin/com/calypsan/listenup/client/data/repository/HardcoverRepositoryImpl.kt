@@ -18,6 +18,7 @@ import com.calypsan.listenup.core.ServerUrl
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,8 +32,12 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -51,17 +56,24 @@ private const val MATCH_CHANGE_BUFFER = 16
  *
  * However many screens collect it, there is one watch. It lives in [scope], runs only while somebody collects, and
  * belongs to one sign-in on one server: nobody is ever given a value that was read for another.
+ *
+ * Sharing the watch shares its wait between attempts, so a screen that opens cuts that wait short, as does
+ * [connectionRegained]: the wait can have grown to a minute by the time the server is back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class HardcoverRepositoryImpl(
     private val channel: RpcChannel<HardcoverService>,
     authState: Flow<AuthState>,
     activeUrl: Flow<ServerUrl?>,
+    private val connectionRegained: Flow<Unit>,
     scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) : HardcoverRepository {
     // In memory on purpose: "just now" is this session's knowledge, and a restart rightly forgets it.
     private val linkTimes = MutableStateFlow<Map<BookId, Instant>>(emptyMap())
+
+    // Conflated: however many ask, there is one attempt to make.
+    private val attemptRequests = Channel<Unit>(Channel.CONFLATED)
 
     private val listener: Flow<Listener?> =
         combine(authState, activeUrl) { auth, url -> (auth as? AuthState.Authenticated)?.let { Listener(it, url) } }
@@ -147,12 +159,22 @@ internal class HardcoverRepositoryImpl(
 
     // Matched against the listener of this moment: just after a change, the shared watch still replays the last one's.
     override fun observeConnection(): Flow<HardcoverConnection> =
-        listener.flatMapLatest { current -> watch.filter { it.listener == current }.map { it.connection } }
+        listener.flatMapLatest { current ->
+            watch
+                .filter { it.listener == current }
+                .map { it.connection }
+                .onStart { attemptRequests.trySend(Unit) }
+        }
 
     private fun watchConnection(): Flow<HardcoverConnection> =
+        merge(connectionAttempts(), connectionRegained.transform { attemptRequests.trySend(Unit) })
+
+    private fun connectionAttempts(): Flow<HardcoverConnection> =
         flow {
             var backoffMs = INITIAL_RESUBSCRIBE_DELAY_MS
             while (true) {
+                // Whoever asked before now is answered by this attempt.
+                val _ = attemptRequests.tryReceive()
                 channel.stream { it.observeConnection() }.collect { event ->
                     when (event) {
                         is RpcEvent.Data -> {
@@ -171,10 +193,23 @@ internal class HardcoverRepositoryImpl(
                         is RpcEvent.Complete -> {}
                     }
                 }
-                delay(backoffMs)
-                backoffMs = (backoffMs * 2).coerceAtMost(MAX_RESUBSCRIBE_DELAY_MS)
+                backoffMs =
+                    if (attemptRequestedWithin(backoffMs)) {
+                        INITIAL_RESUBSCRIBE_DELAY_MS
+                    } else {
+                        (backoffMs * 2).coerceAtMost(MAX_RESUBSCRIBE_DELAY_MS)
+                    }
             }
         }
+
+    /**
+     * Waits [waitMs], or until somebody asks for an attempt, and says whether they did. The first
+     * [INITIAL_RESUBSCRIBE_DELAY_MS] are always waited out, so asking often never means trying more often than that.
+     */
+    private suspend fun attemptRequestedWithin(waitMs: Long): Boolean {
+        delay(INITIAL_RESUBSCRIBE_DELAY_MS)
+        return withTimeoutOrNull(waitMs - INITIAL_RESUBSCRIBE_DELAY_MS) { attemptRequests.receive() } != null
+    }
 
     // Not idempotent: starting again replaces the pending code, so a blind re-fire after a lost
     // response could invalidate the code the user is already entering.

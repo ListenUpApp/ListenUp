@@ -26,17 +26,22 @@ import com.calypsan.listenup.core.ServerUrl
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private val MAYA = AuthState.Authenticated(UserId("maya"), SessionId("s1"))
@@ -50,11 +55,13 @@ private fun TestScope.repositoryOver(
     channel: RpcChannel<HardcoverService>,
     authState: MutableStateFlow<AuthState> = MutableStateFlow(MAYA),
     activeUrl: MutableStateFlow<ServerUrl?> = MutableStateFlow(HOME),
+    connectionRegained: Flow<Unit> = emptyFlow(),
     clock: Clock = Clock.System,
 ) = HardcoverRepositoryImpl(
     channel = channel,
     authState = authState,
     activeUrl = activeUrl,
+    connectionRegained = connectionRegained,
     scope = backgroundScope,
     clock = clock,
 )
@@ -249,6 +256,69 @@ class HardcoverRepositoryImplTest :
                             awaitItem() shouldBe NOOR_CONNECTED
                         }
                         service.subscribeCount shouldBe 2
+                    }
+                }
+            }
+        }
+
+        context("while the watch waits to try again") {
+            // Attempts fail at 0, 1, 3, 7, 15 and 31 s; the next one is due at 63 s.
+            val longOutage = 33.seconds
+
+            test("a screen that opens is answered at once, not when the wait runs out") {
+                runTest {
+                    val service = FakeHardcoverService()
+                    val repository = repositoryOver(RpcChannel.forTest(service))
+                    repository.observeConnection().test {
+                        advanceTimeBy(longOutage)
+                        service.subscribeCount shouldBe 6
+                        service.answerWith(MutableStateFlow(MAYA_CONNECTED).asEvents())
+
+                        repository.observeConnection().test {
+                            runCurrent()
+                            expectMostRecentItem() shouldBe MAYA_CONNECTED
+                        }
+                        expectMostRecentItem() shouldBe MAYA_CONNECTED
+                    }
+                    service.subscribeCount shouldBe 7
+                }
+            }
+
+            test("a connection that comes back is tried at once") {
+                runTest {
+                    val regained = MutableSharedFlow<Unit>()
+                    val service = FakeHardcoverService()
+                    val repository = repositoryOver(RpcChannel.forTest(service), connectionRegained = regained)
+                    repository.observeConnection().test {
+                        advanceTimeBy(longOutage)
+                        service.answerWith(MutableStateFlow(MAYA_CONNECTED).asEvents())
+                        regained.emit(Unit)
+                        runCurrent()
+                        expectMostRecentItem() shouldBe MAYA_CONNECTED
+                    }
+                    service.subscribeCount shouldBe 7
+                }
+            }
+
+            test("many screens opening together make one attempt, and a failed one starts the short waits over") {
+                runTest {
+                    val service = FakeHardcoverService()
+                    val repository = repositoryOver(RpcChannel.forTest(service))
+                    repository.observeConnection().test {
+                        advanceTimeBy(longOutage)
+                        repeat(20) { backgroundScope.launch { repository.observeConnection().collect() } }
+                        runCurrent()
+                        service.subscribeCount shouldBe 7
+
+                        // Asked again and again, it still leaves a second between attempts.
+                        repeat(9) {
+                            backgroundScope.launch { repository.observeConnection().collect() }
+                            advanceTimeBy(100.milliseconds)
+                        }
+                        service.subscribeCount shouldBe 7
+                        advanceTimeBy(200.milliseconds)
+                        service.subscribeCount shouldBe 8
+                        expectNoEvents()
                     }
                 }
             }
@@ -473,6 +543,12 @@ private class FakeHardcoverService(
     private val remainingSubscriptions = subscriptions.toMutableList()
     var subscribeCount = 0
         private set
+
+    /** Scripts the next subscription, once the test is under way; an unscripted one ends at once. */
+    fun answerWith(answer: Flow<RpcEvent<HardcoverConnection>>) {
+        remainingSubscriptions += answer
+    }
+
     var disconnectCount = 0
         private set
 
