@@ -118,7 +118,7 @@ struct ReadingOrderDeleteQuestionTests {
         #expect(editor.question == nil)
     }
 
-    /// As a tap outside does, or Cancel.
+    /// As a tap outside does, or Cancel. iOS 26 may say so twice, and withdrawing it again changes nothing.
     @Test func closingItWithdrawsIt() async throws {
         let editor = try await Editor(Self.state(nil))
         defer { editor.close() }
@@ -128,7 +128,8 @@ struct ReadingOrderDeleteQuestionTests {
         let question = try #require(editor.question)
         question.dismiss(animated: false)
         try await wait { !editor.edits.calls.isEmpty }
-        #expect(editor.edits.calls == [.dismissDelete])
+        #expect(!editor.edits.calls.isEmpty)
+        #expect(editor.edits.calls.allSatisfy { $0 == .dismissDelete }, "\(editor.edits.calls)")
     }
 
     @Test func deletingClosesItAndFailingLeavesItClosed() async throws {
