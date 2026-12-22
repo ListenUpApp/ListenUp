@@ -95,7 +95,7 @@ class MoveManifestExecutor(
 
     private fun manifestFor(entry: MovePlanEntry): WriteManifest =
         WriteManifest(
-            opId = "organize-move-${entry.bookId}",
+            opId = "organize-owned-files-${entry.bookId}",
             ops =
                 buildList {
                     add(WriteOp.EnsureDir(entry.toDir))
@@ -106,6 +106,9 @@ class MoveManifestExecutor(
                     // that describe nothing. Bounded at the library folder root.
                     addAll(ancestorPruneOps(entry.fromDir, entry.fromRootRelPath))
                 },
+            // Only a crash is resumed at boot. A failure is reported, and the next run plans the rest
+            // from what is on disk then; replaying this list later could find other files at its paths.
+            resumeAfterReportedFailure = false,
         )
 }
 

@@ -6,10 +6,13 @@ import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.server.librarywrite.LibraryRootProvider
 import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
 import com.calypsan.listenup.server.librarywrite.SelfWriteRegistry
 import com.calypsan.listenup.server.librarywrite.SqlLibraryRootProvider
 import com.calypsan.listenup.server.librarywrite.WriteJournal
+import com.calypsan.listenup.server.librarywrite.WriteManifest
+import com.calypsan.listenup.server.librarywrite.WriteOp
 import com.calypsan.listenup.server.librarywrite.isPosix
 import com.calypsan.listenup.server.librarywrite.isRootUser
 import com.calypsan.listenup.server.librarywrite.makeReadOnly
@@ -20,6 +23,8 @@ import com.calypsan.listenup.server.scanner.audioLibrary
 import com.calypsan.listenup.server.scanner.scannedLibrary
 import com.calypsan.listenup.server.services.LibraryLayoutLock
 import com.calypsan.listenup.server.testing.shouldSucceed
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -27,6 +32,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.readText
+import kotlinx.coroutines.CancellationException
 import kotlinx.io.files.Path
 
 /**
@@ -256,6 +262,64 @@ class OrganizeOwnFilesTest :
             }
         }
 
+        test("a move saved by an earlier version for a book with another book inside it does nothing at boot") {
+            unattributedLibrary(parentWithChild()) {
+                val before = tree()
+
+                Organizer(this).recoverMoveFromEarlierVersion(bookAt("Parent"), to = "Unknown Author/Parent")
+
+                tree() shouldBe before
+            }
+        }
+
+        test("a move saved by an earlier version for a book at the library root does nothing at boot") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("CD1/01.mp3", "disc one")
+                    raw("CD2/01.mp3", "disc two")
+                    raw("Other/Other.m4b", "the other book")
+                    raw("Loose.m4b", "loose")
+                },
+            ) {
+                val before = tree()
+
+                Organizer(this).recoverMoveFromEarlierVersion(bookAt(""), to = "Unknown Author/Library")
+
+                tree() shouldBe before
+            }
+        }
+
+        test("a move this version was interrupted in is finished at boot") {
+            unattributedLibrary(audioLibrary { book("Book") { tracks(count = 3) { "0$it.mp3" } } }) {
+                val journalDir = tempJournalDir()
+                val interrupted = Organizer(this, journalDir, stopsAfter = 3)
+                shouldThrow<CancellationException> { interrupted.organize(onlyBook()) }
+                withClue("the interruption must fall inside the move, or this proves nothing") {
+                    tree().keys.map { it.substringBefore('/') }.toSet() shouldBe setOf("Book", "Unknown Author")
+                }
+
+                Organizer(this, journalDir).recoverAtBoot()
+
+                tree().keys shouldBe setOf("Unknown Author/Book/01.mp3", "Unknown Author/Book/02.mp3", "Unknown Author/Book/03.mp3")
+                WriteJournal(journalDir).listPending() shouldBe []
+            }
+        }
+
+        test("a move that failed and was reported is not carried out on whatever a later boot finds there") {
+            unattributedLibrary(audioLibrary { book("Book") { tracks(count = 2) { "0$it.mp3" } } }) {
+                val journalDir = tempJournalDir()
+                val blocker = fixture.raw("Unknown Author/Book/02.mp3", "in the way")
+                Organizer(this, journalDir).organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+                Files.delete(blocker)
+                Files.writeString(fixture.root.resolve("Book/02.mp3"), "another book by now")
+                val before = tree()
+
+                Organizer(this, journalDir).recoverAtBoot()
+
+                tree() shouldBe before
+            }
+        }
+
         test("a half-moved book whose one audio file was already renamed is finished with its new name") {
             unattributedLibrary(
                 audioLibrary {
@@ -320,14 +384,25 @@ private fun unattributedLibrary(
     block()
 }
 
-/** The real organizer over [library]. */
+/**
+ * The real organizer over [library]. With [stopsAfter] the server dies after that many file
+ * operations: the broker asks for the library roots before each one, so refusing to answer cancels
+ * the move exactly there, with its journal entry still on disk.
+ */
 private class Organizer(
     private val library: ScannedLibrary,
+    private val journalDir: Path = tempJournalDir(),
+    stopsAfter: Int = Int.MAX_VALUE,
 ) {
     private val sql = library.databases.sql
     private val builder = OrganizePlanBuilder(sql)
-    private val broker =
-        LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql))
+    private var operations = 0
+    private val roots =
+        LibraryRootProvider {
+            if (operations++ >= stopsAfter) throw CancellationException("the server stopped")
+            SqlLibraryRootProvider(sql).roots()
+        }
+    private val broker = LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(journalDir), roots)
     private val executor = MoveManifestExecutor(broker, library.repo, LibraryLayoutLock())
 
     suspend fun planFor(book: BookSyncPayload): MovePlanEntry? = builder.buildForBook(BookId(book.id), settings)
@@ -339,6 +414,45 @@ private class Organizer(
     suspend fun organize(book: BookSyncPayload): AppResult<Unit> = execute(planFor(book).shouldNotBeNull())
 
     suspend fun organizeLibrary(): List<AppResult<Unit>> = planLibrary().map { execute(it) }
+
+    suspend fun recoverAtBoot() = broker.recoverJournal()
+
+    /**
+     * Boots over the journal entry an earlier version would have left for moving [book]: everything
+     * beneath its folder, whoever owns it. The destination folders are created here because their
+     * absence was the only thing that ever stopped such an entry.
+     */
+    suspend fun recoverMoveFromEarlierVersion(
+        book: BookSyncPayload,
+        to: String,
+    ) {
+        val root = library.fixture.root
+        val from = root.resolve(book.rootRelPath)
+        val files =
+            root
+                .toFile()
+                .walk()
+                .filter { it.isFile && it.toPath().startsWith(from) }
+                .toList()
+        val moves =
+            files.map { file ->
+                val target = root.resolve(to).resolve(from.relativize(file.toPath()))
+                Files.createDirectories(target.parent)
+                WriteOp.MoveFile(Path(file.path), Path(target.toString()))
+            }
+        WriteJournal(journalDir).persist(
+            WriteManifest(
+                opId = "organize-move-${book.id}",
+                ops =
+                    buildList {
+                        add(WriteOp.EnsureDir(Path(root.resolve(to).toString())))
+                        addAll(moves)
+                        add(WriteOp.DeleteDirIfEmpty(Path(from.toString())))
+                    },
+            ),
+        )
+        recoverAtBoot()
+    }
 }
 
 /** Every regular file in the library, by path relative to its root, with its text. Links are left out. */
