@@ -25,6 +25,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withTimeout
 
 private val ROUND_TRIP = 30.seconds
@@ -48,6 +50,30 @@ class PlaybackPositionTwoDeviceE2ETest :
                 otherDeviceRecords(SIXTY_MINUTES_MS)
 
                 tracker.savePositionNow(BOOK, TEN_MINUTES_MS, DURATION_MS)
+
+                placeOnBothSides() shouldBe (SIXTY_MINUTES_MS to SIXTY_MINUTES_MS)
+            }
+        }
+
+        test("a place the listener moved a paused book to is saved, though the player never reported the move") {
+            withThisDevice {
+                pauseHereAt(TEN_MINUTES_MS)
+                timePasses()
+
+                tracker.savePositionNow(BOOK, ELEVEN_MINUTES_MS, DURATION_MS)
+
+                placeOnBothSides() shouldBe (ELEVEN_MINUTES_MS to ELEVEN_MINUTES_MS)
+            }
+        }
+
+        test("a pause reported again by a player that is already paused overwrites nothing") {
+            withThisDevice {
+                pauseHereAt(TEN_MINUTES_MS)
+                otherDeviceRecords(SIXTY_MINUTES_MS)
+
+                // Android's service reports the pause once more when it stops itself after idling.
+                tracker.onPlaybackPaused(BOOK, TEN_MINUTES_MS, speed = 1.0f, durationMs = DURATION_MS)
+                trackerHasSaved()
 
                 placeOnBothSides() shouldBe (SIXTY_MINUTES_MS to SIXTY_MINUTES_MS)
             }
@@ -129,7 +155,7 @@ private fun withThisDevice(block: suspend ThisDevice.() -> Unit) =
 /** The device under test, the server it syncs with, and the writes another device makes there. */
 private class ThisDevice(
     private val engineScope: ClientEngineScope,
-    trackerScope: CoroutineScope,
+    private val trackerScope: CoroutineScope,
 ) {
     /** The tracker's clock. It stands still until [timePasses], so what the tracker sees is dated by the test. */
     private var trackerNow = currentEpochMilliseconds()
@@ -148,6 +174,12 @@ private class ThisDevice(
     suspend fun here(): PlaybackPositionEntity = hereOrNull().shouldNotBeNull()
 
     suspend fun onServer(): PlaybackPositionSyncPayload? = engineScope.serverPlaybackPositionRepository.getPosition(USER, BOOK.value)
+
+    /** Every save the tracker has launched is done. */
+    suspend fun trackerHasSaved() =
+        trackerScope.coroutineContext.job.children
+            .toList()
+            .joinAll()
 
     /** Moves the tracker's clock past everything stored here so far. */
     suspend fun timePasses() {

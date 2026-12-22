@@ -186,6 +186,9 @@ open class ProgressTracker(
      * Called when playback pauses/stops. Saves the position immediately — or, when the listener
      * stopped inside the end credits ([FinishedPolicy.isFinished] on [positionMs] of [durationMs]),
      * finishes the book: the credits are not the story, and no end-of-book signal will ever come.
+     *
+     * A pause of a book that is already paused (Android's service reports one when it stops itself after idling) is
+     * not a new claim about where the listener is, so it is saved as the resting place it is.
      */
     open fun onPlaybackPaused(
         bookId: BookId,
@@ -203,7 +206,8 @@ open class ProgressTracker(
                     bookId = current.bookId,
                     playbackStartPositionMs = current.playbackStartPositionMs,
                     playbackStartedAt = current.playbackStartedAt,
-                    pausedAt = now,
+                    positionMs = positionMs,
+                    restingSince = now,
                     speed = current.speed,
                 )
             } else {
@@ -213,6 +217,11 @@ open class ProgressTracker(
 
         logPausedTransition(bookId, positionMs, priorState)
 
+        if (priorState is SessionState.Paused && priorState.bookId == bookId) {
+            val place = restingPlace(bookId, positionMs, durationMs)
+            scope.launch { saveRestingPlace(bookId, place) }
+            return
+        }
         if (isInEndCredits(positionMs, durationMs)) {
             markFinished(bookId, finalPositionMs = durationMs)
             return
@@ -305,7 +314,28 @@ open class ProgressTracker(
             markFinished(bookId, finalPositionMs = durationMs)
             return
         }
+        noteResting(bookId, positionMs)
         onPositionUpdate(bookId, positionMs, speed)
+    }
+
+    /**
+     * A paused [bookId] is at [positionMs]. When that is not where it was, the listener has moved it, and it has
+     * rested there only since now. Not every platform reports such a move as it happens: Android's player can be
+     * moved from a notification or a headset, so a save that finds it elsewhere is the first this hears of it.
+     */
+    private fun noteResting(
+        bookId: BookId,
+        positionMs: Long,
+    ) {
+        sessionState.update { current ->
+            if (current is SessionState.Paused && current.bookId == bookId &&
+                !isSamePlace(current.positionMs, positionMs)
+            ) {
+                current.copy(positionMs = positionMs, restingSince = nowMillis())
+            } else {
+                current
+            }
+        }
     }
 
     /** The session of [bookId] while it is playing; null when it is paused, or the session is another book's or none. */
@@ -555,8 +585,8 @@ open class ProgressTracker(
      * instead, and that write too has landed when this returns. An unknown duration (`<= 0`) only saves.
      *
      * None of those callers knows whether the book is playing, so this asks the session. A book that is playing is
-     * where the listener is now. A book that is not was saved when it stopped, and another device may have moved on
-     * since, so its place is only offered (see [PlaybackUpdate.RestingPlace]).
+     * where the listener is now. A book that is not has rested where it is for a while, and another device may have
+     * moved on since, so its place counts from when it came to rest (see [PlaybackUpdate.RestingPlace]).
      */
     suspend fun savePositionNow(
         bookId: BookId,
@@ -583,12 +613,13 @@ open class ProgressTracker(
         positionMs: Long,
         durationMs: Long,
     ): PlaybackUpdate.RestingPlace {
+        noteResting(bookId, positionMs)
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
         val inEndCredits = isInEndCredits(positionMs, durationMs)
-        val pause = (sessionState.value as? SessionState.Paused)?.takeIf { it.bookId == bookId }
+        val paused = (sessionState.value as? SessionState.Paused)?.takeIf { it.bookId == bookId }
         return PlaybackUpdate.RestingPlace(
             positionMs = if (inEndCredits) durationMs else placeMs,
-            observedAt = pause?.pausedAt,
+            observedAt = paused?.restingSince,
             finished = inEndCredits,
         )
     }
@@ -744,11 +775,16 @@ open class ProgressTracker(
 }
 
 /**
- * How far a reported position may sit from a rewound start and still be that start. Every caller reports at the
- * moment play begins, so the gap is only reporting jitter: a few ms on Android and iOS, and the web player
- * truncates to whole milliseconds. A deliberate move before Play (a skip, a chapter) lands seconds away.
+ * How far apart two reported positions of a player nobody moved can be. The gap is only reporting jitter: a few ms on
+ * Android and iOS, and the web player truncates to whole milliseconds. A deliberate move (a skip, a chapter) lands
+ * seconds away.
  */
-private const val START_MATCH_TOLERANCE_MS = 1_000L
+private const val SAME_PLACE_TOLERANCE_MS = 1_000L
+
+private fun isSamePlace(
+    positionMs: Long,
+    otherMs: Long,
+): Boolean = abs(positionMs - otherMs) <= SAME_PLACE_TOLERANCE_MS
 
 /** An auto-rewound start: playback begins at [startMs], backed up from the saved [resumedFromMs]. */
 private data class RewoundStart(
@@ -756,5 +792,5 @@ private data class RewoundStart(
     val resumedFromMs: Long,
 ) {
     /** Whether a player reporting [positionMs] still sits at this start. */
-    fun isAt(positionMs: Long): Boolean = abs(positionMs - startMs) <= START_MATCH_TOLERANCE_MS
+    fun isAt(positionMs: Long): Boolean = isSamePlace(positionMs, startMs)
 }
