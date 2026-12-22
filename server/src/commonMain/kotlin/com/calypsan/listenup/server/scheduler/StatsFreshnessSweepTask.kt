@@ -30,10 +30,12 @@ private val log = loggerFor<StatsFreshnessSweepTask>()
  * `public_profiles` leaderboard everyone else reads — would keep last week's numbers.
  *
  * Each tick heals the users whose local date (in their home timezone) has changed since the previous
- * completed tick; the first tick after startup heals everyone. Ticking every [interval] bounds how long
+ * tick; the first tick after startup heals everyone, which is also how totals stored under an older
+ * counting rule are corrected after an upgrade. Ticking every [interval] bounds how long
  * after a listener's midnight their week can stay stale, whatever their UTC offset. Healing is an
  * idempotent derive-and-compare that only writes rows that actually moved, so a repeated tick is a
- * no-op. A failed tick doesn't advance the mark, so the next tick retries the same users.
+ * no-op. One user's failure is logged and leaves the rest of the tick running; that user is tried again on
+ * every tick, [interval] apart, until a heal succeeds.
  *
  * O(users) timezone reads per tick, plus one derive per user crossing midnight — fine for the
  * self-hosted small-userbase scale this app targets. Runs on the supplied [CoroutineScope]; cancel the
@@ -46,8 +48,11 @@ internal class StatsFreshnessSweepTask(
     private val clock: Clock = Clock.System,
     internal val interval: Duration = 15.minutes,
 ) {
-    /** The moment the last tick completed; `null` until the first one does. */
+    /** The moment the last tick started; `null` until the first one completes. */
     private var lastSweptAt: Instant? = null
+
+    /** The users whose last heal failed. They are still owed one, whether or not their date has changed since. */
+    private var stillToHeal: Set<String> = emptySet()
 
     /** Start the sweep loop on [scope]. Returns the [Job] — cancel it to stop. */
     @IgnorableReturnValue
@@ -61,8 +66,8 @@ internal class StatsFreshnessSweepTask(
         }
 
     /**
-     * Heal every live user whose local date has changed since the previous completed tick (everyone,
-     * on the first). Returns the number of users whose stats or leaderboard row was healed.
+     * Heal every live user whose local date has changed since the previous tick (everyone, on the
+     * first), and every user whose last heal failed. Returns the number of users whose stats or leaderboard row was healed.
      */
     suspend fun runOnce(): Int {
         val userIds =
@@ -70,12 +75,19 @@ internal class StatsFreshnessSweepTask(
         val now = clock.now()
         val previous = lastSweptAt
         var healed = 0
+        val failed = mutableSetOf<String>()
         for (userId in userIds) {
-            if (previous != null && !crossedLocalMidnight(userId, previous, now)) continue
-            if (healer.healStaleStats(userId)) healed++
+            runCatchingCancellable {
+                val due = previous == null || userId in stillToHeal || crossedLocalMidnight(userId, previous, now)
+                if (due && healer.healStaleStats(userId)) healed++
+            }.onFailure {
+                failed += userId
+                log.warn(it) { "stats heal failed user=$userId; will retry next interval" }
+            }
         }
         lastSweptAt = now
-        if (healed > 0) log.info { "StatsFreshnessSweepTask rolled over $healed users' stats at local midnight" }
+        stillToHeal = failed
+        if (healed > 0) log.info { "StatsFreshnessSweepTask brought $healed users' stats up to date" }
         return healed
     }
 
