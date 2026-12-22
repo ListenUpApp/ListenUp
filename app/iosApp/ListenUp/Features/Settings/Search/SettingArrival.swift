@@ -75,10 +75,18 @@ private struct SettingLandingModifier: ViewModifier {
     /// Whether the listener has scrolled the page since it opened.
     @State private var hasListenerScrolled = false
 
-    /// Landing starts over when any of these change; what is used up stays used up.
+    /// Landing starts over when any of these change; what is used up stays used up. The text size is one of them
+    /// because a task keeps the environment it started with.
     private struct Attempt: Equatable {
         let arrival: SettingArrival?
         let content: SettingPageContent
+        let text: DynamicTypeSize
+    }
+
+    /// What moves a lit row away from where the page scrolled to.
+    private struct PageShape: Equatable {
+        let size: CGSize
+        let text: DynamicTypeSize
     }
 
     func body(content: Content) -> some View {
@@ -101,8 +109,8 @@ private struct SettingLandingModifier: ViewModifier {
                     hasListenerScrolled = true
                     arrival?.giveUp()
                 }
-                .task(id: Attempt(arrival: arrival, content: pageContent)) { await land(proxy) }
-                .task(id: pageSize) { await keepInView(proxy) }
+                .task(id: Attempt(arrival: arrival, content: pageContent, text: dynamicTypeSize)) { await land(proxy) }
+                .task(id: PageShape(size: pageSize, text: dynamicTypeSize)) { await keepInView(proxy) }
         }
     }
 
@@ -118,7 +126,7 @@ private struct SettingLandingModifier: ViewModifier {
         light(0)
     }
 
-    /// Scrolls to the row again when the page changes size around it while it is lit: a list keeps its distance from
+    /// Scrolls to the row again when the page or its text changes size while it is lit: a list keeps its distance from
     /// the top, which is another row once the page is wider or shorter.
     private func keepInView(_ proxy: ScrollViewProxy) async {
         guard let arrival, strength > 0 else { return }
