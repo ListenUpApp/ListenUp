@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Clock
@@ -111,7 +112,7 @@ internal class BookLocationManager(
         val walkedAt = walkedIdentityFiles[FolderScopedInode(folderId, inode)] ?: return false
         val folderRoot = folderRootPath(folderId) ?: return false
         return !SystemFileSystem.exists(Path(walkedAt)) &&
-            SystemFileSystem.exists(Path(folderRoot, rootRelPath, filename))
+            SystemFileSystem.exists(audioFilePath(folderRoot, rootRelPath, filename))
     }
 
     /**
