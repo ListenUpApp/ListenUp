@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.navigation
 
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
@@ -108,6 +110,7 @@ internal fun sampleRoutes(): List<Route> =
         // Settings / misc
         add(Settings)
         add(Devices())
+        add(Devices(landing = SettingLanding(SettingId.SIGN_OUT_OTHER_DEVICES, visit = "test-visit")))
         add(TimeZoneSettings())
         add(TimeZonePicker)
         add(Notifications)
