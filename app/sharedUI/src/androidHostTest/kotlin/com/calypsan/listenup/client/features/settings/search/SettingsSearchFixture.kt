@@ -4,22 +4,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
+import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
+import com.calypsan.listenup.api.dto.admin.RatingSourceStatus
 import com.calypsan.listenup.api.dto.auth.Permission
+import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
+import com.calypsan.listenup.client.features.admin.AdminContent
+import com.calypsan.listenup.client.features.admin.AdminFocus
+import com.calypsan.listenup.client.features.admin.HardcoverSourceActions
 import com.calypsan.listenup.client.features.settings.SettingsActions
 import com.calypsan.listenup.client.features.settings.SettingsContent
 import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.presentation.admin.AdminUiState
+import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.settings.DeviceRow
 import com.calypsan.listenup.client.presentation.settings.DevicesUiState
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.client.presentation.settings.search.SettingsSearchViewModel
-import com.calypsan.listenup.client.domain.stats.TimeZoneCatalog
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -197,3 +204,46 @@ internal val ThreeDevices =
             ),
         ],
     )
+
+/** The admin page under its bar, with what has loaded of it. */
+@Composable
+internal fun AdminPage(
+    ratingSources: List<RatingSourceStatus> = [],
+    hardcoverSource: HardcoverSourceStatus? = HardcoverSourceStatus(),
+) = AdminContent(
+    state = AdminUiState.Ready(),
+    focus = AdminFocus.TOP,
+    onRegistrationPolicyChange = {},
+    onApproveUserClick = {},
+    onDenyUserClick = {},
+    onDeleteUserClick = {},
+    onUserClick = {},
+    onCopyInviteClick = {},
+    onRevokeInviteClick = {},
+    onApprovePasswordResetClick = {},
+    onDenyPasswordResetClick = {},
+    onInviteClick = {},
+    onCollectionsClick = {},
+    onCategoriesClick = {},
+    onBackupClick = {},
+    onImportClick = {},
+    onUploadBooksClick = {},
+    onInboxClick = {},
+    onLibrarySettingsClick = {},
+    onOrganizeClick = {},
+    serverName = "Rig",
+    onServerNameChange = {},
+    remoteUrl = "",
+    onRemoteUrlChange = {},
+    holdNewBooksForReview = false,
+    onHoldNewBooksForReviewChange = {},
+    pushNotificationsEnabled = true,
+    onPushNotificationsEnabledChange = {},
+    ratingSources = ratingSources,
+    onRatingSourceEnabledChange = { _, _ -> },
+    metadataRegion = "us",
+    onMetadataRegionChange = {},
+    hardcoverSource = hardcoverSource,
+    hardcoverTokenSave = HardcoverTokenSave.Idle,
+    hardcoverActions = HardcoverSourceActions(),
+)

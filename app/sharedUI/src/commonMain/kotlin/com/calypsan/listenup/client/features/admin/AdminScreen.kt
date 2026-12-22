@@ -50,6 +50,7 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.domain.model.InviteInfo
 import com.calypsan.listenup.client.features.settings.search.SettingLanding
+import com.calypsan.listenup.client.presentation.admin.AdminSettingsUiState
 import com.calypsan.listenup.client.presentation.admin.AdminUiState
 import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.admin.AdminViewModel
@@ -71,7 +72,8 @@ import com.calypsan.listenup.client.design.components.rememberHeroScrollBehavior
  * [SectionGroup] cards composed of [SettingRow]s, and color-blocked [ActionTile]s for management.
  *
  * @param landing The setting to open at, from a search in Settings.
- * @param serverSettingsSettled Whether the server settings have loaded or failed to: until then rows are still coming.
+ * @param serverSettingsSettled Whether the server settings and what loads after them have loaded or failed to: until
+ *   then rows are still coming.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -351,8 +353,13 @@ internal fun AdminContent(
             state = listState,
             modifier =
                 modifier
-                    .landingViewport(listState) { adminItemOf(it, managementIndex = listState.lastItem) }
-                    .fillMaxSize()
+                    .landingViewport(listState) { setting ->
+                        adminItemOf(
+                            setting,
+                            managementIndex = listState.lastItem,
+                            hasHardcoverSource = hardcoverSource != null,
+                        )
+                    }.fillMaxSize()
                     .padding(horizontal = Spacing.screenMargin),
             verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap),
             contentPadding = PaddingValues(top = 24.dp),
@@ -470,8 +477,9 @@ private fun AdminTwoPaneContent(
             state = listState,
             modifier =
                 Modifier
-                    .landingViewport(listState) { adminItemOf(it, managementIndex = null) }
-                    .weight(1.1f),
+                    .landingViewport(listState) { setting ->
+                        adminItemOf(setting, managementIndex = null, hasHardcoverSource = hardcoverSource != null)
+                    }.weight(1.1f),
             verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap),
             contentPadding = PaddingValues(top = 24.dp),
         ) {
@@ -563,6 +571,14 @@ private object AdminItem {
     const val MANAGEMENT = "management"
 }
 
+/** Whether Admin's settings groups are all there, or are not coming: until then a row can't be counted on to stay put. */
+internal fun AdminSettingsUiState.isSettled(): Boolean =
+    when (this) {
+        AdminSettingsUiState.Loading -> false
+        is AdminSettingsUiState.Ready -> areSourcesSettled
+        is AdminSettingsUiState.Error -> true
+    }
+
 private val LazyListState.lastItem: Int
     get() = layoutInfo.totalItemsCount - 1
 
@@ -570,10 +586,12 @@ private val LazyListState.lastItem: Int
  * Which item of Admin's list holds [setting], or null when none here does.
  *
  * @param managementIndex Where the management tiles are in this list, or null when they have a list of their own.
+ * @param hasHardcoverSource Whether the Hardcover group is there; without it another group is in its place.
  */
 private fun adminItemOf(
     setting: Any,
     managementIndex: Int?,
+    hasHardcoverSource: Boolean,
 ): Int? =
     when (setting) {
         SettingId.SERVER_NAME,
@@ -587,7 +605,7 @@ private fun adminItemOf(
 
         SettingId.STORE_REGION -> 2
 
-        SettingId.HARDCOVER_API_TOKEN, SettingId.HARDCOVER_METADATA -> SETTINGS_GROUPS
+        SettingId.HARDCOVER_API_TOKEN, SettingId.HARDCOVER_METADATA -> SETTINGS_GROUPS.takeIf { hasHardcoverSource }
 
         SettingId.LIBRARY_SETTINGS, SettingId.FILE_ORGANIZATION -> managementIndex
 

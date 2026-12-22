@@ -9,22 +9,16 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.calypsan.listenup.api.dto.NotificationPreferenceDto
-import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.api.dto.hardcover.HardcoverSyncProblem
 import com.calypsan.listenup.api.notifications.NotificationPreference
 import com.calypsan.listenup.api.notifications.NotificationTypes
 import com.calypsan.listenup.client.design.components.LandingAnchorKey
 import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.components.Unanchored
-import com.calypsan.listenup.client.features.admin.AdminContent
-import com.calypsan.listenup.client.features.admin.AdminFocus
-import com.calypsan.listenup.client.features.admin.HardcoverSourceActions
 import com.calypsan.listenup.client.features.settings.DevicesBody
 import com.calypsan.listenup.client.features.settings.HardcoverSettingsContent
 import com.calypsan.listenup.client.features.settings.NotificationPrefsContent
 import com.calypsan.listenup.client.features.settings.TimeZoneSettings
-import com.calypsan.listenup.client.presentation.admin.AdminUiState
-import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsUiState
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverSyncStatus
 import com.calypsan.listenup.client.presentation.settings.search.SettingId
@@ -240,46 +234,6 @@ class SettingsSearchDriftTest {
                     )
                 },
             onChange = { _, _ -> },
-        )
-
-    @Composable
-    private fun AdminPage() =
-        AdminContent(
-            state = AdminUiState.Ready(),
-            focus = AdminFocus.TOP,
-            onRegistrationPolicyChange = {},
-            onApproveUserClick = {},
-            onDenyUserClick = {},
-            onDeleteUserClick = {},
-            onUserClick = {},
-            onCopyInviteClick = {},
-            onRevokeInviteClick = {},
-            onApprovePasswordResetClick = {},
-            onDenyPasswordResetClick = {},
-            onInviteClick = {},
-            onCollectionsClick = {},
-            onCategoriesClick = {},
-            onBackupClick = {},
-            onImportClick = {},
-            onUploadBooksClick = {},
-            onInboxClick = {},
-            onLibrarySettingsClick = {},
-            onOrganizeClick = {},
-            serverName = "Rig",
-            onServerNameChange = {},
-            remoteUrl = "",
-            onRemoteUrlChange = {},
-            holdNewBooksForReview = false,
-            onHoldNewBooksForReviewChange = {},
-            pushNotificationsEnabled = true,
-            onPushNotificationsEnabledChange = {},
-            ratingSources = [],
-            onRatingSourceEnabledChange = { _, _ -> },
-            metadataRegion = "us",
-            onMetadataRegionChange = {},
-            hardcoverSource = HardcoverSourceStatus(),
-            hardcoverTokenSave = HardcoverTokenSave.Idle,
-            hardcoverActions = HardcoverSourceActions(),
         )
 }
 
