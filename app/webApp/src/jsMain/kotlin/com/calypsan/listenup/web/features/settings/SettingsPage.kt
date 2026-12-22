@@ -26,11 +26,12 @@ import org.jetbrains.compose.web.dom.Text
 /**
  * Settings — the preferences a browser can actually keep.
  *
- * Eight controls, not twelve. Ignore “A”, “An”, “The” lives in the Library's own Sort menu, beside
- * the sort it changes (spec L5/L6), rather than here. Dynamic colours are Android's wallpaper palette, Wi-Fi-only downloads
- * need machinery web does not have, and haptics need hardware. Each is omitted rather than shown
- * disabled: a control that cannot keep its promise is the same lie as a screen that reports success
+ * Dynamic colours are Android's wallpaper palette, Wi-Fi-only downloads need machinery web does not
+ * have, and haptics need hardware. Each is omitted rather than shown disabled: a control that cannot keep its promise is the same lie as a screen that reports success
  * it did not have, and this app has spent a lot of effort not telling that one.
+ *
+ * Ignore articles when sorting is the Library Sort menu's Ignore “A”, “An”, “The”: one preference, offered in both
+ * places. The Library reads it again each time it is shown, so the two always agree.
  *
  * The default sleep timer is offered because the sleep sheet starts from it (see
  * [com.calypsan.listenup.web.features.nowplaying.SleepTimerPicker]). Bedtime sits beside it, in the Sleep timer
@@ -61,6 +62,7 @@ fun SettingsPage(
     onStatsTimeZone: (StatsTimeZone) -> Unit,
     onStatsTimeZoneAutomatic: (Boolean) -> Unit,
     onAutoRewind: (Boolean) -> Unit,
+    onIgnoreTitleArticles: (Boolean) -> Unit,
     onHideSingleBookSeries: (Boolean) -> Unit,
     onOpenDevices: () -> Unit,
     onOpenNotifications: () -> Unit,
@@ -164,6 +166,11 @@ fun SettingsPage(
                 null
             }
         Section("Library", "Kept on this browser.", lead = categories) {
+            CheckboxField(
+                label = "Ignore articles when sorting",
+                checked = state.ignoreTitleArticles,
+                onChange = onIgnoreTitleArticles,
+            )
             CheckboxField(
                 label = "Hide series that contain only one book",
                 checked = state.hideSingleBookSeries,

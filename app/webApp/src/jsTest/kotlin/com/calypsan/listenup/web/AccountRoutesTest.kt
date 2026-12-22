@@ -60,6 +60,7 @@ import com.calypsan.listenup.web.features.profile.fixedProfile
 import com.calypsan.listenup.web.features.profile.readyProfile
 import com.calypsan.listenup.web.features.settings.fixedSettings
 import com.calypsan.listenup.web.nav.Route
+import com.calypsan.listenup.web.nav.Routes
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -157,6 +158,28 @@ class AccountRoutesTest :
                 (host.querySelector(".set-link") as HTMLElement).click()
 
                 window.location.pathname shouldBe "/settings/hardcover"
+            } finally {
+                router.dispose()
+            }
+        }
+
+        // The shell keeps one Library session for as long as it lives, so a preference changed in Settings reaches the
+        // Library only if the Library reads it again when it is next on screen.
+        test("the Library reads its preferences again each time the reader comes back from Settings") {
+            var shown = 0
+            val [_, router] =
+                mountAt("/library", openLibrary = fakeLibrary(contractLibrary(), onShown = { shown++ }))
+
+            try {
+                awaitFrame()
+                shown shouldBe 1
+
+                router.navigate(Routes.settings)
+                awaitFrame()
+                router.navigate(Routes.library)
+                awaitFrame()
+
+                shown shouldBe 2
             } finally {
                 router.dispose()
             }

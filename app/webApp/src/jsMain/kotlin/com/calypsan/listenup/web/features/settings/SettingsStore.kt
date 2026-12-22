@@ -14,7 +14,7 @@ import com.calypsan.listenup.domain.stats.StatsTimeZone
 import org.koin.core.Koin
 
 /**
- * An open Settings session: the state, the eight things web can actually change, and the teardown.
+ * An open Settings session: the state, everything web can actually change, and the teardown.
  *
  * [canCurateLibrary] offers Categories in the Library section, to those who may curate the library.
  *
@@ -24,8 +24,8 @@ import org.koin.core.Koin
  * [downloadLogs] saves the browser's recent log (see
  * [com.calypsan.listenup.web.logging.RecentLogBuffer]) — null when this page has none to offer.
  *
- * Eight of the twelve `SettingsViewModel` offers; Ignore articles is the Library Sort menu's. The
- * other three — dynamic colours, Wi-Fi-only downloads, haptics — are omitted deliberately rather than disabled,
+ * Three that `SettingsViewModel` offers — dynamic colours, Wi-Fi-only downloads, haptics — are omitted
+ * deliberately rather than disabled,
  * because a control that silently does nothing is worse than one that was never offered. A
  * browser cannot honour any of the three. Each omission is named at its section in [SettingsPage].
  *
@@ -52,6 +52,7 @@ class SettingsSession(
     val onStatsTimeZone: (StatsTimeZone) -> Unit,
     val onStatsTimeZoneAutomatic: (Boolean) -> Unit,
     val onAutoRewind: (Boolean) -> Unit,
+    val onIgnoreTitleArticles: (Boolean) -> Unit,
     val onHideSingleBookSeries: (Boolean) -> Unit,
     override val close: () -> Unit,
     val downloadLogs: (() -> Unit)? = null,
@@ -81,6 +82,7 @@ fun graphSettings(koin: Koin): OpenSettings =
             onStatsTimeZone = viewModel::setStatsTimeZone,
             onStatsTimeZoneAutomatic = viewModel::setStatsTimeZoneAutomatic,
             onAutoRewind = viewModel::setAutoRewindEnabled,
+            onIgnoreTitleArticles = viewModel::setIgnoreTitleArticles,
             onHideSingleBookSeries = viewModel::setHideSingleBookSeries,
             close = store::clear,
             downloadLogs = koin.getOrNull<RecentLogBuffer>()?.let { buffer -> { downloadRecentLogs(buffer) } },

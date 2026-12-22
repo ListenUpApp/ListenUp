@@ -239,10 +239,6 @@ private val EXCUSED =
         //  - haptics: needs hardware a browser tab does not have.
         "SettingsViewModel.setWifiOnlyDownloads",
         "SettingsViewModel.setHapticFeedbackEnabled",
-        // Ignore "A", "An", "The" lives in web's Library Sort dropdown, beside the sort it changes
-        // (spec L5/L6), through `LibraryViewModel`'s ToggleIgnoreTitleArticles; Settings no longer
-        // offers it. The two write the same preference, so re-wiring it here would be a second switch.
-        "SettingsViewModel.setIgnoreTitleArticles",
         // Organize's error is an inline `role="alert"` line under the form (OrganizePage), and every
         // action the ViewModel takes clears it before it runs. A dismiss control would be a second,
         // redundant way to make the same message go away.

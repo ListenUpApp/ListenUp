@@ -114,6 +114,7 @@ private fun page(
     onStatsTimeZone: (StatsTimeZone) -> Unit = {},
     onStatsTimeZoneAutomatic: (Boolean) -> Unit = {},
     onAutoRewind: (Boolean) -> Unit = {},
+    onIgnoreTitleArticles: (Boolean) -> Unit = {},
     onHideSingleBookSeries: (Boolean) -> Unit = {},
     onOpenDevices: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
@@ -137,6 +138,7 @@ private fun page(
         onStatsTimeZone = onStatsTimeZone,
         onStatsTimeZoneAutomatic = onStatsTimeZoneAutomatic,
         onAutoRewind = onAutoRewind,
+        onIgnoreTitleArticles = onIgnoreTitleArticles,
         onHideSingleBookSeries = onHideSingleBookSeries,
         onOpenDevices = onOpenDevices,
         onOpenNotifications = onOpenNotifications,
@@ -206,12 +208,27 @@ class SettingsPageTest :
             text shouldNotContain "Haptic"
         }
 
-        test("Ignore articles lives in the Library's sort menu now, not in Settings") {
-            val host = mounts.mount { page() }
+        test("Ignore articles when sorting shows the preference and reports a change") {
+            val chosen = mutableListOf<Boolean>()
+            val host =
+                mounts.mount {
+                    page(
+                        SettingsUiState(isLoading = false, ignoreTitleArticles = true),
+                        onIgnoreTitleArticles = { chosen += it },
+                    )
+                }
+            val box =
+                host
+                    .querySelectorAll("label.f-check")
+                    .asList()
+                    .map { it as HTMLElement }
+                    .first { it.textContent == "Ignore articles when sorting" }
+                    .querySelector("input") as HTMLInputElement
 
-            val text = host.textContent.orEmpty()
-            text shouldNotContain "ignoring “A”"
-            text shouldContain "Hide series that contain only one book"
+            box.checked shouldBe true
+            box.click()
+
+            chosen shouldBe [false]
         }
 
         test("Listening stats: Automatic shows this browser's zone, not changeable, and the rule it sets") {

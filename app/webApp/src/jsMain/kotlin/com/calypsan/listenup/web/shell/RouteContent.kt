@@ -119,6 +119,8 @@ internal fun RouteContent(
     // `/book/{id}/edit` sets this too, and never reaches anything that looks at it.
     val editingProfile = route.segments.getOrNull(2) == EDIT_KEY
 
+    if (active == LIBRARY_KEY) LaunchedEffect(librarySession) { librarySession.onShown() }
+
     if (!route.isServed()) {
         NotFoundPage(onGoHome = { router.navigate(Routes.home) })
     } else if (bulkEditIds.isNotEmpty() || route.isHeldBulkEdit()) {

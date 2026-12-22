@@ -64,6 +64,7 @@ private fun SettingsRoute(
         onStatsTimeZone = session.onStatsTimeZone,
         onStatsTimeZoneAutomatic = session.onStatsTimeZoneAutomatic,
         onAutoRewind = session.onAutoRewind,
+        onIgnoreTitleArticles = session.onIgnoreTitleArticles,
         onHideSingleBookSeries = session.onHideSingleBookSeries,
         onOpenDevices = { router.navigate(Routes.settingsDevices) },
         onOpenNotifications = { router.navigate(Routes.settingsNotifications) },
