@@ -41,6 +41,7 @@ final class SettingsSearchObserver {
     func apply(_ state: any SettingsSearchUiState) {
         phase = switch state.sealedType() {
         case .idle: .idle
+        case .waiting: .waiting
         case .noMatches(let none): .noMatches(query: none.value.query)
         case .results(let results): .results(results.value.groups.map { group in
             SettingResultGroup(
@@ -57,6 +58,8 @@ final class SettingsSearchObserver {
 /// What Search in Settings shows, native, so a list never re-reads the bridged state.
 enum SettingsSearchPhase: Equatable {
     case idle
+    /// Only a Hardcover setting could match, and the server hasn't said whether this listener has it.
+    case waiting
     case noMatches(query: String)
     case results([SettingResultGroup])
 
@@ -65,6 +68,8 @@ enum SettingsSearchPhase: Equatable {
         switch self {
         case .idle:
             return nil
+        case .waiting:
+            return String(localized: "settings_search.waiting_title")
         case .noMatches(let query):
             return String(format: String(localized: "settings_search.no_matches"), query)
         case .results(let groups):

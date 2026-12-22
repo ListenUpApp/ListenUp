@@ -10,10 +10,14 @@ struct SettingsSearchResults: View {
         switch phase {
         case .idle:
             EmptyView()
+        case .waiting:
+            inPlaceOfResults(ContentUnavailableView(
+                String(localized: "settings_search.waiting_title"),
+                systemImage: "hourglass",
+                description: Text(String(localized: "settings_search.waiting_body"))
+            ))
         case .noMatches(let query):
-            ContentUnavailableView.search(text: query)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.luSurface)
+            inPlaceOfResults(ContentUnavailableView.search(text: query))
         case .results(let groups):
             List {
                 ForEach(groups) { group in
@@ -26,6 +30,12 @@ struct SettingsSearchResults: View {
             }
             .listStyle(.insetGrouped)
         }
+    }
+
+    private func inPlaceOfResults(_ message: some View) -> some View {
+        message
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.luSurface)
     }
 }
 

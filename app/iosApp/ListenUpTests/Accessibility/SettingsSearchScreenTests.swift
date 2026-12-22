@@ -131,6 +131,17 @@ struct SettingsSearchScreenTests {
         #expect(await eventually { !screen.hosted.stops(labelContaining: "podcast").isEmpty })
     }
 
+    /// The test host has no server, so the answer about Hardcover never comes: neither "no results" nor Settings.
+    @Test func anUnansweredHardcoverSearchSaysItIsWaiting() async {
+        let screen = await screen()
+        defer { screen.hosted.close() }
+        screen.search.query = "disconnect"
+        #expect(await eventually { screen.search.results == .waiting }, "\(screen.search.phase)")
+        let title = String(localized: "settings_search.waiting_title")
+        #expect(await eventually { !screen.hosted.stops(labelContaining: title).isEmpty }, "\(screen.hosted.tree)")
+        #expect(!screen.hosted.stops.contains { $0.identifier == SettingId.theme.anchor })
+    }
+
     // MARK: Landing on a deeper page
 
     private func devices(_ arrival: SettingArrival, others: Int, content: SettingPageContent = .ready) -> some View {

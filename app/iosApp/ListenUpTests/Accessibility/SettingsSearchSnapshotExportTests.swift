@@ -61,7 +61,7 @@ struct SettingsSearchSnapshotExportTests {
     @Test func searching() async throws {
         let queries = [
             ("1-idle", ""), ("2-typing-sle", "sle"), ("3-dark-mode", "dark mode"), ("4-nothing", "podcast"),
-            ("5-subpage", "sign out")
+            ("5-subpage", "sign out"), ("4-waiting", "disconnect")
         ]
         for look in [Look.phone, .dark, .largest, .pad] {
             for (name, query) in queries {

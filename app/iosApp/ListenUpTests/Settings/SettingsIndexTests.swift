@@ -199,6 +199,7 @@ struct SettingArrivalTests {
     @Test func theCountIsSpoken() {
         let row = SettingsFixture.result(.bedtime)
         #expect(SettingsSearchPhase.idle.announcement == nil)
+        #expect(SettingsSearchPhase.waiting.announcement == String(localized: "settings_search.waiting_title"))
         #expect(SettingsSearchPhase.noMatches(query: "podcast").announcement == "No settings match “podcast”")
         #expect(SettingsSearchPhase.results([.init(section: "A", rows: [row])]).announcement == "1 result")
         #expect(SettingsSearchPhase.results([
