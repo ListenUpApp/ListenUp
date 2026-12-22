@@ -138,6 +138,47 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
+        val savedPositionMs = openSession(bookId, positionMs, speed)
+        scope.launch {
+            recordStart(
+                bookId = bookId,
+                positionMs = positionMs,
+                savedPositionMs = savedPositionMs,
+                speed = speed,
+                durationMs = durationMs,
+            )
+        }
+    }
+
+    /**
+     * [onPlaybackStarted], suspending until the start is stored: for a teardown that finds a book playing whose start
+     * was never reported, where the process may not outlive a launched save.
+     */
+    suspend fun onPlaybackStartedNow(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+        durationMs: Long,
+    ) {
+        val savedPositionMs = openSession(bookId, positionMs, speed)
+        recordStart(
+            bookId = bookId,
+            positionMs = positionMs,
+            savedPositionMs = savedPositionMs,
+            speed = speed,
+            durationMs = durationMs,
+        )
+    }
+
+    /** Whether [bookId] is playing, as far as this has been told. */
+    fun isListeningTo(bookId: BookId): Boolean = listeningTo(bookId) != null
+
+    /** Makes [bookId] the book being listened to from [positionMs], and answers the position to save for that start. */
+    private fun openSession(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+    ): Long {
         val now = nowMillis()
         sessionState.value =
             SessionState.Active(
@@ -151,33 +192,41 @@ open class ProgressTracker(
         if (savedPositionMs != positionMs) {
             logger.info { "Start is an auto-rewind of $savedPositionMs: saving that, not the start" }
         }
+        return savedPositionMs
+    }
 
-        // Save position immediately so the book appears in Continue Listening right away
-        // This ensures even brief playback sessions are tracked.
-        // Uses PlaybackStarted (not PeriodicUpdate) so the handler can insert a new row
-        // when none exists (never-played book first-play).
-        scope.launch {
-            startRelistenIfPlayingAgain(bookId, positionMs, durationMs)
-            when (
-                val r =
-                    positionRepository.savePlaybackState(
-                        bookId = bookId,
-                        update = PlaybackUpdate.PlaybackStarted(positionMs = savedPositionMs, speed = speed),
-                    )
-            ) {
-                is AppResult.Success -> {
-                    consecutivePeriodicFailures.value = 0
-                    logger.debug { "Initial position recorded: book=${bookId.value}" }
-                }
+    /**
+     * Stores the start of [bookId], so the book appears in Continue Listening right away and even a brief session is
+     * tracked. Uses PlaybackStarted (not PeriodicUpdate) so the handler can insert a new row when none exists
+     * (never-played book first-play).
+     */
+    private suspend fun recordStart(
+        bookId: BookId,
+        positionMs: Long,
+        savedPositionMs: Long,
+        speed: Float,
+        durationMs: Long,
+    ) {
+        startRelistenIfPlayingAgain(bookId, positionMs, durationMs)
+        when (
+            val r =
+                positionRepository.savePlaybackState(
+                    bookId = bookId,
+                    update = PlaybackUpdate.PlaybackStarted(positionMs = savedPositionMs, speed = speed),
+                )
+        ) {
+            is AppResult.Success -> {
+                consecutivePeriodicFailures.value = 0
+                logger.debug { "Initial position recorded: book=${bookId.value}" }
+            }
 
-                is AppResult.Failure -> {
-                    logger.warn {
-                        "Failed to record initial position for ${bookId.value}: ${r.error.message}"
-                    }
-                    // Explicit, low-frequency event (one per play tap) — honest-over-silent surfaces
-                    // it immediately, unlike the gated periodic-tick path below.
-                    errorBus.emit(r.error)
+            is AppResult.Failure -> {
+                logger.warn {
+                    "Failed to record initial position for ${bookId.value}: ${r.error.message}"
                 }
+                // Explicit, low-frequency event (one per play tap) — honest-over-silent surfaces
+                // it immediately, unlike the gated periodic-tick path below.
+                errorBus.emit(r.error)
             }
         }
     }

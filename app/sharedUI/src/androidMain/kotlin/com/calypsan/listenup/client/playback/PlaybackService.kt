@@ -135,7 +135,7 @@ class PlaybackService :
             playbackManager = playbackManager,
             playbackStateWriter = playbackStateWriter,
             progressTracker = progressTracker,
-            listeningEventRecorder = listeningEventRecorder,
+            listeningSpans = listeningEventRecorder.asListeningSpans(),
             sleepTimerManager = sleepTimerManager,
             refusalNotifier = refusalNotifier,
         )
