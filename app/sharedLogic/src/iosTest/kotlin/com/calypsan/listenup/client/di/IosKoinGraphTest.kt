@@ -116,6 +116,7 @@ private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
             "ActivityFeed" to ::getActivityFeedViewModel,
             "SeeAllSearch" to ::getSeeAllSearchViewModel,
             "Settings" to ::getSettingsViewModel,
+            "SettingsSearch" to ::getSettingsSearchViewModel,
             "Devices" to ::getDevicesViewModel,
             "HardcoverSettings" to ::getHardcoverSettingsViewModel,
             "KeptOffBooks" to ::getKeptOffBooksViewModel,
