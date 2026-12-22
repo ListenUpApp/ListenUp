@@ -28,7 +28,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Files & audio: the sheet behind the Details row and the scan warning's Review. Each file (its path
- * below the book's folder, since discs repeat leaf names, then its length and size), then the format rows that left Details: Format, Bitrate, Sample rate, Channels.
+ * below the book's folder, since discs repeat leaf names, then its length and size), then the format
+ * rows that left Details: Format, Bitrate, Sample rate, Channels.
  */
 @Composable
 fun FilesAndAudioSheet(
