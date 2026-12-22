@@ -43,7 +43,8 @@ object LandingInk {
         dark: Boolean,
     ): Color {
         val fill = fill(scheme, dark).luminance()
-        return listOf(scheme.onPrimaryContainer, scheme.onSurface).maxBy { ink ->
+        val inks: List<Color> = [scheme.onPrimaryContainer, scheme.onSurface]
+        return inks.maxBy { ink ->
             val [darker, lighter] = [fill, ink.luminance()].sorted()
             (lighter + CONTRAST_FLARE) / (darker + CONTRAST_FLARE)
         }

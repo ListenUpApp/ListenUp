@@ -300,7 +300,7 @@ class LandingTest {
 
     @Test
     fun `a screen reader finds the whole row and its switch in the one that is focused`() {
-        for (mode in listOf(InputMode.Keyboard, InputMode.Touch)) assertWholeRowIsFocused(mode)
+        for (mode in [InputMode.Keyboard, InputMode.Touch]) assertWholeRowIsFocused(mode)
     }
 
     private var shownMode by mutableStateOf<InputMode?>(null)

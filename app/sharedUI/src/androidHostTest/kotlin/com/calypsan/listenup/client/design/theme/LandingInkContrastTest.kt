@@ -26,8 +26,8 @@ class LandingInkContrastTest {
     @Test
     fun `it clears AA in a wallpaper's colours too, at every contrast Android offers`() {
         for (hue in 0 until 360 step 15) {
-            for (dark in listOf(false, true)) {
-                for (contrast in listOf(0.0, 0.5, 1.0)) {
+            for (dark in [false, true]) {
+                for (contrast in [0.0, 0.5, 1.0]) {
                     withClue("hue $hue, dark $dark, contrast $contrast") {
                         assertReadable(wallpaperScheme(hue.toDouble(), dark, contrast), dark)
                     }
