@@ -35,7 +35,7 @@ private val ROUND_TRIP_TIMEOUT = 30.seconds
  * [withCollectionSyncEngineAgainstServer][com.calypsan.listenup.client.data.sync.testing.withCollectionSyncEngineAgainstServer]).
  *
  * The oracle is **access-filtered digest parity**: after the reconcile settles, the member's local
- * (tombstone-exclusive) `books` digest must EQUAL the server's `accessibleBookIdsSql`-filtered member
+ * (tombstone-exclusive) `books` digest must EQUAL the server's `bookRowFilter`-filtered member
  * digest at the same cursor — the exact comparison `SyncReconciler.reconcileOne` performs, so parity
  * means a follow-up reconcile is a stable no-op. Complements the unit-level coalesce/prune coverage in
  * [AccessChangedReconcileTest] by proving the whole stack — the server emits a correctly-scoped frame
@@ -152,12 +152,12 @@ private suspend fun awaitLiveBook(
 /**
  * Asserts the member's local `books` digest equals the server's access-filtered member digest — the
  * convergence oracle. The client digest is tombstone-exclusive (`bookDao.digestRows`); the server's
- * is filtered through `accessibleBookIdsSql`, which itself excludes tombstones.
+ * is filtered through `bookRowFilter`, which itself excludes tombstones.
  */
 private suspend fun assertBooksDigestsConverge(scope: CollectionSyncEngineScope) {
     val filter =
         scope.serverBookAccessPolicy
-            .accessibleBookIdsSql(COLLECTION_E2E_MEMBER_ID, UserRole.MEMBER)
+            .bookRowFilter(COLLECTION_E2E_MEMBER_ID, UserRole.MEMBER)
             .shouldNotBeNull()
     val serverDigest = scope.serverBookRepository.digest(COLLECTION_E2E_MEMBER_ID, Long.MAX_VALUE, filter)
     val clientRows =

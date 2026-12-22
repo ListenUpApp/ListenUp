@@ -40,13 +40,13 @@ class EntityAccessTest :
                     val filter = accessFilterFor("entities", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
                     repo
-                        .pullSince(userId = "viewer", cursor = 0L, limit = 50, extraWhere = filter)
+                        .pullSince(userId = "viewer", cursor = 0L, limit = 50, rowFilter = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("on-open", "on-mixed")
-                    repo.digest(userId = "viewer", cursor = Long.MAX_VALUE, extraWhere = filter).count shouldBe 2
+                    repo.digest(userId = "viewer", cursor = Long.MAX_VALUE, rowFilter = filter).count shouldBe 2
                     repo
-                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open", "hidden"], extraWhere = filter)
+                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open", "hidden"], rowFilter = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("on-open", "on-mixed")
@@ -67,7 +67,7 @@ class EntityAccessTest :
                     val filter = accessFilterFor("entities", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
                     repo
-                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open"], extraWhere = filter)
+                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open"], rowFilter = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe ids.toSet()
@@ -126,7 +126,7 @@ class EntityAccessTest :
                     repo.deleteEntity(EntityId("gone"), ACTOR)
                     val filter = accessFilterFor("entities", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
-                    val tombstone = repo.pullSince(userId = "viewer", cursor = 0L, limit = 50, extraWhere = filter).items.single()
+                    val tombstone = repo.pullSince(userId = "viewer", cursor = 0L, limit = 50, rowFilter = filter).items.single()
                     tombstone.deletedAt.shouldNotBeNull()
                     tombstone.name shouldBe ""
                     tombstone.kind shouldBe EntityKind.UNKNOWN

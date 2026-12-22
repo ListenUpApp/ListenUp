@@ -54,7 +54,7 @@ import kotlinx.io.files.Path
  * **Database handles.** [db] (the SQLDelight [ListenUpDatabase]) backs every book read/write,
  * the genre junction writes, and the cover collaborator [ManagedCoverFiles].
  * [driver] (the shared SQLDelight [SqlDriver] behind [db]) runs the access-filtered [pullSince]
- * / [digest] id reads engine-neutrally — the runtime-built [SqlFragment] access subquery carries
+ * / [digest] id reads engine-neutrally — the runtime-built [SqlFragment] access condition carries
  * plain raw args, so it splices over the driver inside the same `suspendTransaction(db)`.
  */
 class BookRepository(

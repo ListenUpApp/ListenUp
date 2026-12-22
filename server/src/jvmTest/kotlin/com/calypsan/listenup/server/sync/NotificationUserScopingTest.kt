@@ -37,11 +37,11 @@ class NotificationUserScopingTest :
                     repo.upsert(notificationPayload("n-a2"), userId = "uA").shouldSucceed()
                     repo.upsert(notificationPayload("n-b1"), userId = "uB").shouldSucceed()
 
-                    val aPage = repo.pullSince("uA", cursor = 0L, limit = 100, extraWhere = null)
+                    val aPage = repo.pullSince("uA", cursor = 0L, limit = 100, rowFilter = null)
                     aPage.items.map { it.id } shouldContainExactlyInAnyOrder ["n-a1", "n-a2"]
                     aPage.items.map { it.id } shouldNotContain "n-b1"
 
-                    val bPage = repo.pullSince("uB", cursor = 0L, limit = 100, extraWhere = null)
+                    val bPage = repo.pullSince("uB", cursor = 0L, limit = 100, rowFilter = null)
                     bPage.items.map { it.id } shouldContainExactlyInAnyOrder ["n-b1"]
                 }
             }
@@ -89,8 +89,8 @@ class NotificationUserScopingTest :
 
                     // High enough to cover every seeded revision.
                     val cursor = 100L
-                    val aDigest = repo.digest("uA", cursor, extraWhere = null)
-                    val bDigest = repo.digest("uB", cursor, extraWhere = null)
+                    val aDigest = repo.digest("uA", cursor, rowFilter = null)
+                    val bDigest = repo.digest("uB", cursor, rowFilter = null)
 
                     aDigest.count shouldBe 2
                     bDigest.count shouldBe 1
@@ -116,7 +116,7 @@ class NotificationUserScopingTest :
                             userId = "uA",
                             matchColumn = "id",
                             matchValues = ["n-b1", "n-a1"],
-                            extraWhere = null,
+                            rowFilter = null,
                         )
                     page.items.shouldBeEmpty()
                     page.hasMore shouldBe false
@@ -132,7 +132,7 @@ class NotificationUserScopingTest :
                     repo.upsert(notificationPayload("n-a2"), userId = "uA").shouldSucceed()
                     repo.softDelete("n-a1", userId = "uA").shouldSucceed()
 
-                    val page = repo.pullSince("uA", cursor = 0L, limit = 100, extraWhere = null)
+                    val page = repo.pullSince("uA", cursor = 0L, limit = 100, rowFilter = null)
                     val tombstone = page.items.first { it.id == "n-a1" }
                     tombstone.deletedAt shouldNotBe null
                     page.items.first { it.id == "n-a2" }.deletedAt shouldBe null

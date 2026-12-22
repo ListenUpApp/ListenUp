@@ -207,10 +207,10 @@ class UserStatsRepository(
         userId: String?,
         cursor: Long,
         limit: Int,
-        extraWhere: SqlFragment?,
+        rowFilter: SqlFragment?,
     ): Page<UserStatsSyncPayload> {
         if (userId != null) healStatsIfStale(userId)
-        return super.pullSince(userId = userId, cursor = cursor, limit = limit, extraWhere = extraWhere)
+        return super.pullSince(userId = userId, cursor = cursor, limit = limit, rowFilter = rowFilter)
     }
 
     /**

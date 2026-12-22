@@ -67,18 +67,18 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
 
     /**
      * The shared SQLDelight [SqlDriver] behind [db], used **only** for the access-filtered
-     * catch-up/digest path ([pullSince]/[digest] with a non-null `extraWhere`): that path
-     * splices a runtime-built access subquery as raw SQL, which the generated substrate queries
+     * catch-up/digest path ([pullSince]/[digest] with a non-null `rowFilter`): that path
+     * splices a runtime-built access condition as raw SQL, which the generated substrate queries
      * cannot express, so it runs engine-neutrally over the driver (see [selectIdRevAccessFiltered]).
      *
-     * Default `null` — an ungated domain (Tags, Moods, …) never receives an `extraWhere` and so
+     * Default `null` — an ungated domain (Tags, Moods, …) never receives a `rowFilter` and so
      * never touches the driver. An access-gated aggregate overrides this with its injected driver;
-     * a non-null `extraWhere` on a domain that failed to wire one fails loud via [accessDriver].
+     * a non-null `rowFilter` on a domain that failed to wire one fails loud via [accessDriver].
      */
     protected open val driver: SqlDriver? = null
 
     /**
-     * The root table the access-filtered read splices its `id IN (…)` predicate against — a
+     * The root table the access-filtered read selects from — a
      * closed, code-controlled name, never user input. Defaults to [domainName], correct for
      * every gated aggregate whose wire domain matches its storage table.
      *
@@ -90,7 +90,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
 
     /**
      * The [driver] required by the access-filtered read path, or a loud failure if the domain
-     * declared an access filter (`extraWhere != null`) without wiring a driver — a wiring bug,
+     * declared an access filter (`rowFilter != null`) without wiring a driver — a wiring bug,
      * never a runtime condition, so it fails fast rather than silently degrading.
      */
     private fun accessDriver(): SqlDriver =
@@ -575,8 +575,8 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
      * [SyncableSubstrateQueries.selectIdsAboveRevisionForUser] with a required non-null
      * [userId], so the page covers only that user's rows. Global domains ignore [userId].
      *
-     * When [extraWhere] is non-null the page is **access-filtered**: the id query splices the
-     * access subquery as `id IN (…)` and runs engine-neutrally over the [driver] (see
+     * When [rowFilter] is non-null the page is **access-filtered**: the id query adds the
+     * filter's condition on each row and runs engine-neutrally over the [driver] (see
      * [selectIdRevAccessFiltered]). This is the first-class path every access-gated aggregate
      * (books, activities, collections, collection grants/books, library folders, admin roster)
      * inherits — no per-domain override. An ungated domain always passes a null fragment and
@@ -586,16 +586,16 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
         userId: String?,
         cursor: Long,
         limit: Int,
-        extraWhere: SqlFragment?,
+        rowFilter: SqlFragment?,
     ): Page<T> =
         suspendTransaction(db) {
             val idsWithRev: List<IdRev> =
                 when {
-                    extraWhere != null -> {
+                    rowFilter != null -> {
                         accessDriver().selectIdRevAccessFiltered(
                             table = rootTableName,
-                            predicate = SqlFragment(sql = "revision > ?", args = [cursor]),
-                            extraWhere = extraWhere,
+                            predicate = SqlFragment(sql = "$GATED_ROW.revision > ?", args = [cursor]),
+                            rowFilter = rowFilter,
                             ascendingByRevision = true,
                             limit = limit,
                             // Catch-up must deliver deletions: a tombstone passes the access gate so a
@@ -644,7 +644,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
      * can converge. The page is un-paged — the caller (the sync route) caps the request size, so
      * `nextCursor` is null and `hasMore` is false.
      *
-     * When [extraWhere] is null but a [driver] is wired (an all-seeing role on a gated domain) the
+     * When [rowFilter] is null but a [driver] is wired (an all-seeing role on a gated domain) the
      * access clause is dropped and every matched row returns.
      *
      * A domain with **no wired [driver]** is ungated. A **global** ungated aggregate (the curation
@@ -662,7 +662,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
         userId: String?,
         matchColumn: String,
         matchValues: List<String>,
-        extraWhere: SqlFragment?,
+        rowFilter: SqlFragment?,
     ): Page<T> {
         if (matchValues.isEmpty()) return Page(items = [], nextCursor = null, hasMore = false)
         // No driver → an ungated domain (no per-user access filter). Serve a GLOBAL ungated domain
@@ -689,8 +689,8 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
             val idsWithRev =
                 accessFilterDriver.selectIdRevAccessFiltered(
                     table = rootTableName,
-                    predicate = SqlFragment(sql = "$matchColumn IN ($placeholders)", args = matchValues),
-                    extraWhere = extraWhere,
+                    predicate = SqlFragment(sql = "$GATED_ROW.$matchColumn IN ($placeholders)", args = matchValues),
+                    rowFilter = rowFilter,
                     ascendingByRevision = false,
                     limit = null,
                     includeTombstones = true,
@@ -710,7 +710,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
      * live firehose and the (now tombstone-ungated) filtered [pullSince] both deliver them.
      *
      * The `(id, revision)` slice — from the substrate (global or [userScoped]) or, when
-     * [extraWhere] is non-null, from the access-filtered driver read — is sorted by id and
+     * [rowFilter] is non-null, from the access-filtered driver read — is sorted by id and
      * folded into the digest by [accessFilteredDigest], the single implementation of the
      * permanent-wire-contract SHA-256 algorithm (lexicographic-by-id, `<id>|<revision>` joined
      * with `\n` and a trailing `\n`, `"sha256:<lowercase-hex>"`; empty → `count = 0, hash = ""`).
@@ -720,28 +720,26 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
      * [userId], so the digest covers only that user's rows. Global domains ignore
      * [userId].
      *
-     * When [extraWhere] is non-null the slice is **access-filtered** engine-neutrally over the
+     * When [rowFilter] is non-null the slice is **access-filtered** engine-neutrally over the
      * [driver], the first-class counterpart to the filtered [pullSince] path — every access-gated
      * aggregate inherits it, no per-domain override.
      */
     override suspend fun digest(
         userId: String?,
         cursor: Long,
-        extraWhere: SqlFragment?,
+        rowFilter: SqlFragment?,
     ): DomainDigest {
         val rows =
             suspendTransaction(db) {
                 when {
-                    extraWhere != null -> {
+                    rowFilter != null -> {
                         accessDriver().selectIdRevAccessFiltered(
                             table = rootTableName,
-                            predicate = SqlFragment(sql = "revision <= ?", args = [cursor]),
-                            extraWhere = extraWhere,
+                            predicate = SqlFragment(sql = "$GATED_ROW.revision <= ?", args = [cursor]),
+                            rowFilter = rowFilter,
                             ascendingByRevision = false,
                             limit = null,
-                            // The digest counts only LIVE accessible rows — the access subquery already
-                            // excludes tombstones (`deleted_at IS NULL`), symmetric with the client's
-                            // tombstone-excluding digest. Delivering tombstones here would break parity.
+                            // No blanket pass for tombstones here: the digest counts only what the filter admits.
                             includeTombstones = false,
                         )
                     }

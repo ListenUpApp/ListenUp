@@ -33,7 +33,7 @@ import kotlinx.coroutines.test.runTest
  *
  * For an access-gated domain the client digest is tombstone-INCLUSIVE while the server's
  * *member* digest is access-filtered and therefore tombstone-EXCLUSIVE (a deleted or
- * inaccessible row falls out of `accessibleBookIdsSql`, which requires `deleted_at IS NULL`).
+ * inaccessible row falls out of `bookRowFilter`, which requires `deleted_at IS NULL`).
  * After the client tombstones a row (via a delivered deletion, or the `AccessGate` prune on
  * revoke) the two digests can never converge, so `reconcileAll` re-derives the whole domain
  * (`repairDrift → catchUpTransient`) on EVERY reconcile edge, forever, for any member who ever
@@ -60,13 +60,13 @@ class AccessGatedDigestConvergenceE2ETest :
                     val role = UserRole.MEMBER
                     server.seedAccessibleBook(bookId = "b1", collectionId = "c1", ownerId = member)
 
-                    val filter = server.policy.accessibleBookIdsSql(member, role).shouldNotBeNull()
+                    val filter = server.policy.bookRowFilter(member, role).shouldNotBeNull()
                     val handler =
                         booksDomain(clientDb, BookEntityMapper(), stubImageStorage())
                             .toHandler(RoomTransactionRunner(clientDb), ClientSyncDomainRegistry())
 
                     // Member mirrors b1 (live) via the access-filtered catch-up.
-                    val page = server.bookRepo.pullSince(member, cursor = 0L, limit = 100, extraWhere = filter)
+                    val page = server.bookRepo.pullSince(member, cursor = 0L, limit = 100, rowFilter = filter)
                     page.items.forEach { handler.onCatchUpItem(it, isTombstone = it.deletedAt != null) }
                     clientDb.bookDao().getById(BookId("b1")).shouldNotBeNull()
 
@@ -102,12 +102,12 @@ class AccessGatedDigestConvergenceE2ETest :
                     val role = UserRole.MEMBER
                     server.seedAccessibleBook(bookId = "b1", collectionId = "c1", ownerId = member)
 
-                    val filterBefore = server.policy.accessibleBookIdsSql(member, role).shouldNotBeNull()
+                    val filterBefore = server.policy.bookRowFilter(member, role).shouldNotBeNull()
                     val handler =
                         booksDomain(clientDb, BookEntityMapper(), stubImageStorage())
                             .toHandler(RoomTransactionRunner(clientDb), ClientSyncDomainRegistry())
 
-                    val page = server.bookRepo.pullSince(member, cursor = 0L, limit = 100, extraWhere = filterBefore)
+                    val page = server.bookRepo.pullSince(member, cursor = 0L, limit = 100, rowFilter = filterBefore)
                     page.items.forEach { handler.onCatchUpItem(it, isTombstone = it.deletedAt != null) }
                     clientDb.bookDao().getById(BookId("b1")).shouldNotBeNull()
 
@@ -125,7 +125,7 @@ class AccessGatedDigestConvergenceE2ETest :
                         .deletedAt
                         .shouldNotBeNull()
 
-                    val filterAfter = server.policy.accessibleBookIdsSql(member, role).shouldNotBeNull()
+                    val filterAfter = server.policy.bookRowFilter(member, role).shouldNotBeNull()
                     val clientDigest =
                         DigestComputer.compute(Long.MAX_VALUE, handler.localDigestRows(Long.MAX_VALUE).shouldNotBeNull())
                     val serverMemberDigest = server.bookRepo.digest(member, Long.MAX_VALUE, filterAfter)
@@ -143,14 +143,14 @@ class AccessGatedDigestConvergenceE2ETest :
                     val role = UserRole.MEMBER
                     server.seedAccessibleBook(bookId = "b1", collectionId = "c1", ownerId = member)
 
-                    val filter = server.policy.accessibleBookIdsSql(member, role).shouldNotBeNull()
+                    val filter = server.policy.bookRowFilter(member, role).shouldNotBeNull()
                     val handler =
                         booksDomain(clientDb, BookEntityMapper(), stubImageStorage())
                             .toHandler(RoomTransactionRunner(clientDb), ClientSyncDomainRegistry())
 
                     // Member mirrors b1 live, then goes OFFLINE.
                     server.bookRepo
-                        .pullSince(member, cursor = 0L, limit = 100, extraWhere = filter)
+                        .pullSince(member, cursor = 0L, limit = 100, rowFilter = filter)
                         .items
                         .forEach { handler.onCatchUpItem(it, isTombstone = it.deletedAt != null) }
                     clientDb.bookDao().getById(BookId("b1")).shouldNotBeNull()
@@ -161,7 +161,7 @@ class AccessGatedDigestConvergenceE2ETest :
                     // Reconcile catch-up: a transient access-filtered pull from cursor 0. It MUST carry
                     // the b1 tombstone so the member can remove the row and converge — even though b1 is
                     // no longer "accessible" (a tombstone leaks no content, mirroring the firehose rule).
-                    val catchUp = server.bookRepo.pullSince(member, cursor = 0L, limit = 100, extraWhere = filter)
+                    val catchUp = server.bookRepo.pullSince(member, cursor = 0L, limit = 100, rowFilter = filter)
                     val tombstone = catchUp.items.firstOrNull { it.id == "b1" && it.deletedAt != null }
                     tombstone.shouldNotBeNull()
 
@@ -247,7 +247,7 @@ private class BooksServerHarness(
     /** The current server payload for [bookId], tombstone included — read via the unfiltered (admin) pull. */
     suspend fun tombstonePayloadOf(bookId: String): BookSyncPayload =
         bookRepo
-            .pullSince(userId = null, cursor = 0L, limit = 500, extraWhere = null)
+            .pullSince(userId = null, cursor = 0L, limit = 500, rowFilter = null)
             .items
             .first { it.id == bookId }
 }

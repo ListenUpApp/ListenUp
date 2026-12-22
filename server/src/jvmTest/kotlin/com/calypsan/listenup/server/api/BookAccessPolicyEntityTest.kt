@@ -54,13 +54,13 @@ class BookAccessPolicyEntityTest :
             }
         }
 
-        test("accessibleEntityIdsSql is unconstrained for admins") {
+        test("entityRowFilter is unconstrained for admins") {
             withSqlDatabase {
-                BookAccessPolicy(sql, driver).accessibleEntityIdsSql("a", UserRole.ADMIN) shouldBe null
+                BookAccessPolicy(sql, driver).entityRowFilter("a", UserRole.ADMIN) shouldBe null
             }
         }
 
-        test("accessibleEntityIdsSql's member branch: a book home follows its book, a series home any visible book") {
+        test("entityRowFilter's member branch: a book home follows its book, a series home any visible book") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 sql.seedTestUser("viewer")
@@ -75,10 +75,10 @@ class BookAccessPolicyEntityTest :
                     repo.upsertEntity(entityPayload("on-mixed", homeSeriesId = mixed.value), ACTOR)
                     repo.upsertEntity(entityPayload("on-closed", homeSeriesId = closed.value), ACTOR)
                     repo.upsertEntity(entityPayload("on-empty", homeSeriesId = empty.value), ACTOR)
-                    val memberFilter = BookAccessPolicy(sql, driver).accessibleEntityIdsSql("viewer", UserRole.MEMBER)
+                    val memberFilter = BookAccessPolicy(sql, driver).entityRowFilter("viewer", UserRole.MEMBER)
 
                     repo
-                        .pullSince(userId = "viewer", cursor = 0L, limit = 50, extraWhere = memberFilter.shouldNotBeNull())
+                        .pullSince(userId = "viewer", cursor = 0L, limit = 50, rowFilter = memberFilter.shouldNotBeNull())
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("on-open", "on-mixed")
@@ -104,7 +104,7 @@ class BookAccessPolicyEntityTest :
                             userId = "viewer",
                             cursor = 0L,
                             limit = 50,
-                            extraWhere = policy.accessibleEntityIdsSql("viewer", UserRole.MEMBER),
+                            rowFilter = policy.entityRowFilter("viewer", UserRole.MEMBER),
                         ).items
                         .shouldBeEmpty()
                 }

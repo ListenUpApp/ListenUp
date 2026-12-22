@@ -70,7 +70,7 @@ interface SyncableRepo<T : Any> {
         userId: String?,
         cursor: Long,
         limit: Int,
-        extraWhere: SqlFragment? = null,
+        rowFilter: SqlFragment? = null,
     ): Page<T>
 
     /**
@@ -85,7 +85,7 @@ interface SyncableRepo<T : Any> {
         userId: String?,
         matchColumn: String,
         matchValues: List<String>,
-        extraWhere: SqlFragment? = null,
+        rowFilter: SqlFragment? = null,
     ): Page<T>
 
     /**
@@ -95,6 +95,6 @@ interface SyncableRepo<T : Any> {
     suspend fun digest(
         userId: String?,
         cursor: Long,
-        extraWhere: SqlFragment? = null,
+        rowFilter: SqlFragment? = null,
     ): DomainDigest
 }

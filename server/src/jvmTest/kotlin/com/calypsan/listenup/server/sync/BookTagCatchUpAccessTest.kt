@@ -82,10 +82,10 @@ class BookTagCatchUpAccessTest :
                 runTest {
                     f.seed()
 
-                    val extra = f.policy.accessibleBookTagIdsSql("member", UserRole.MEMBER)
+                    val extra = f.policy.bookKeyedRowFilter("member", UserRole.MEMBER)
                     extra shouldNotBe null
 
-                    val page = f.bookTagRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val page = f.bookTagRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
                     val ids = page.items.map { it.id }
 
                     ids shouldContain "bt-public"
@@ -108,9 +108,9 @@ class BookTagCatchUpAccessTest :
                     f.seed()
 
                     // Null fragment == unfiltered. The ROOT/ADMIN bypass is structural.
-                    f.policy.accessibleBookTagIdsSql("admin", UserRole.ADMIN) shouldBe null
+                    f.policy.bookKeyedRowFilter("admin", UserRole.ADMIN) shouldBe null
 
-                    val page = f.bookTagRepo.pullSince("admin", cursor = 0L, limit = 100, extraWhere = null)
+                    val page = f.bookTagRepo.pullSince("admin", cursor = 0L, limit = 100, rowFilter = null)
                     val ids = page.items.map { it.id }
 
                     ids shouldContain "bt-public"
@@ -135,9 +135,9 @@ class BookTagCatchUpAccessTest :
                         f.bookTagRepo.digest(
                             "member",
                             cursor,
-                            extraWhere = f.policy.accessibleBookTagIdsSql("member", UserRole.MEMBER),
+                            rowFilter = f.policy.bookKeyedRowFilter("member", UserRole.MEMBER),
                         )
-                    val adminDigest = f.bookTagRepo.digest("admin", cursor, extraWhere = null)
+                    val adminDigest = f.bookTagRepo.digest("admin", cursor, rowFilter = null)
 
                     // The member's digest must count ONLY their visible junction. Anything else and
                     // they reconcile forever against rows the server will never send them.
