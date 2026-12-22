@@ -490,12 +490,16 @@ class StatsRecorder(
         }
 
     /**
-     * Announces each streak milestone passed between [base] and [derived] at most once per streak run, dated when
+     * Announces each streak milestone reached between [base] and [derived] at most once per streak run, dated when
      * it was earned.
      *
      * [earnedOn] is the day of the listen or finish being counted. A milestone the run reached on an earlier day was
      * not earned by it: that is history which arrived another way, such as an import still under way, and is left
      * unannounced. A late day that joins two runs does earn what the days after it now reach.
+     *
+     * A milestone [base] already stands on counts only for listening on the very day the run reached it. A place
+     * saved as a book starts makes today a streak day, so a [healStaleStats] during that listen stores the milestone
+     * before the listen closes and can announce it. Listening on any other day of the run did not lengthen it.
      *
      * The stored base streak is not a record of what was announced: the decay heal drops it to 0 the
      * morning after a day with no *synced* listening, and when that day's listening arrives late the
@@ -513,12 +517,17 @@ class StatsRecorder(
         earnedOn: LocalDate,
         tz: TimeZone,
     ) {
-        val passed = STREAK_MILESTONES.filter { it > base.currentStreakDays && it <= derived.currentStreakDays }
-        if (passed.isEmpty()) return
+        val reached = STREAK_MILESTONES.filter { it in base.currentStreakDays..derived.currentStreakDays }
+        if (reached.isEmpty()) return
         val run =
             currentStreakRun(sql = sql, userId = userId, currentStreakDays = derived.currentStreakDays, tz = tz)
                 ?: return
-        passed.filter { run.dayOfLength(it) >= earnedOn }.forEach { milestone ->
+        val earned =
+            reached.filter {
+                val reachedOn = run.dayOfLength(it)
+                if (it == base.currentStreakDays) reachedOn == earnedOn else reachedOn >= earnedOn
+            }
+        earned.forEach { milestone ->
             val alreadyAnnounced =
                 suspendTransaction(sql) {
                     sql.activitiesQueries
