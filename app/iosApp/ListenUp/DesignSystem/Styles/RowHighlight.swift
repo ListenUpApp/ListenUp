@@ -1,12 +1,19 @@
 import SwiftUI
 
 extension View {
-    /// Lights a `List`/`Form` row for as long as `isLit` is true, to show the eye where a jump landed. The colour fades
-    /// in and out, or simply comes and goes under Reduce Motion.
+    /// Lights a `List`/`Form` row to show the eye where a jump landed: `strength` runs from 0, the row as it is at rest,
+    /// to 1. Nil leaves the row its own background, which is the one that shows the system's press highlight.
+    ///
+    /// The strength has to come from above the row, animated there: a list reads a row's background from outside it, and
+    /// never sees state the row keeps for itself.
     ///
     /// Everything inside the row can read `\.isRowHighlighted`, for ink that needs a deeper shade on the highlight.
-    func rowHighlight(_ isLit: Bool) -> some View {
-        modifier(RowHighlightModifier(isLit: isLit))
+    func rowHighlight(_ strength: Double?) -> some View {
+        environment(\.isRowHighlighted, (strength ?? 0) > 0)
+            .listRowBackground(strength.map { strength in
+                // Over the row's own surface, so a fade ends on exactly what the row looks like at rest.
+                Color.luSurface2.overlay(Color.luRowHighlight.opacity(strength))
+            })
     }
 
     /// Destructive red that stays readable while its row is lit. System red is under 3:1 on the highlight, so the
@@ -19,48 +26,6 @@ extension View {
 extension EnvironmentValues {
     /// Whether the enclosing row is lit by `rowHighlight(_:)`.
     @Entry var isRowHighlighted = false
-}
-
-private struct RowHighlightModifier: ViewModifier {
-    let isLit: Bool
-
-    /// Whether the row's own background is swapped for the highlight's. Only from the moment it lights until it has
-    /// faded: a row with a background of its own no longer shows the system's press highlight.
-    @State private var isPainted = false
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.isRowHighlighted, isLit)
-            .listRowBackground(isPainted ? RowHighlightBackground(isLit: isLit) : nil)
-            .task(id: isLit) {
-                if isLit {
-                    isPainted = true
-                } else if isPainted {
-                    try? await Task.sleep(for: RowHighlightBackground.fade)
-                    if !Task.isCancelled { isPainted = false }
-                }
-            }
-    }
-}
-
-/// The highlight over the row's own surface, so the fade ends on exactly what the row looks like at rest.
-private struct RowHighlightBackground: View {
-    static let fade = Duration.milliseconds(350)
-
-    let isLit: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hasAppeared = false
-
-    var body: some View {
-        Color.luSurface2
-            .overlay {
-                Color.luRowHighlight
-                    .opacity(isLit && hasAppeared ? 1 : 0)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: isLit && hasAppeared)
-            }
-            .onAppear { hasAppeared = true }
-    }
 }
 
 private struct DestructiveInkModifier: ViewModifier {
@@ -77,8 +42,9 @@ private struct DestructiveInkModifier: ViewModifier {
 
 #Preview("RowHighlight") {
     @Previewable @State var isLit = false
+    let strength = isLit ? 1.0 : 0
     return Form {
-        Toggle("Bedtime", isOn: $isLit).rowHighlight(isLit)
-        Button("Sign out", role: .destructive) { isLit.toggle() }.rowHighlight(isLit)
+        Toggle("Bedtime", isOn: $isLit.animation()).rowHighlight(strength)
+        Button("Sign out", role: .destructive) { withAnimation { isLit.toggle() } }.rowHighlight(strength)
     }
 }

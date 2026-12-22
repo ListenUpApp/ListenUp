@@ -85,13 +85,14 @@ struct SearchableSettings: View {
         SettingsIndexState(isBedtimeOn: observer.bedtime.enabled, hasLogFiles: !logFiles.isEmpty)
     }
 
-    /// Under the title where the tab bar is, since search for books already lives down there; in the toolbar beside the
+    /// Under the title where the tab bar is, since search for books already lives down there, and always showing, or it
+    /// would open hidden above the page until pulled down; in the toolbar beside the
     /// title where the sidebar is, as the system does for a search field on iPad (HIG, Search fields).
     private var searchPlacement: SearchFieldPlacement {
         let isWide = MainShellModel.usesSidebar(
             horizontalSizeClass: horizontalSizeClass, verticalSizeClass: verticalSizeClass
         )
-        return isWide ? .toolbar : .navigationBarDrawer(displayMode: .automatic)
+        return isWide ? .toolbar : .navigationBarDrawer(displayMode: .always)
     }
 
     private func choose(_ row: SettingResultRow) {

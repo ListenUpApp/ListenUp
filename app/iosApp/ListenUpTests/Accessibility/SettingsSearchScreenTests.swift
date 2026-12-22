@@ -148,6 +148,44 @@ struct SettingsSearchScreenTests {
         #expect(!arrival.take())
     }
 
+    /// The row lands in the upper part of the page, lights up, and goes dark again where it is.
+    @Test func aLandingLightsTheRowThenLetsGo() async throws {
+        let hosted = await HostedView(NavigationStack {
+            SettingsFixture.settings(SettingsFixture.settingsObserver())
+                .landsOnSetting(SettingArrival(.ignoreArticles))
+                .navigationTitle("Settings")
+                .navigationBarTitleDisplayMode(.inline)
+        })
+        defer { hosted.close() }
+        func row() -> CGRect? { hosted.stops.first { $0.identifier == SettingId.ignoreArticles.anchor }?.frame }
+        let lit = UIColor(Color.luRowHighlight).resolvedColor(with: hosted.window.traitCollection)
+        #expect(await eventually { row().map { isPainted(lit, at: $0, in: hosted) } ?? false }, "\(hosted.tree)")
+        #expect(await eventually { row().map { !isPainted(lit, at: $0, in: hosted) } ?? false })
+        try await Task.sleep(for: .milliseconds(600))
+        let landed = try #require(row())
+        #expect(landed.minY > hosted.window.safeAreaInsets.top)
+        #expect(landed.midY < hosted.window.bounds.height * 0.4, "\(landed)")
+    }
+
+    /// Whether the row's leading margin, clear of its icon and words, is drawn in `colour`.
+    private func isPainted(_ colour: UIColor, at row: CGRect, in hosted: HostedView) -> Bool {
+        let pixel = CGRect(x: row.minX + 4, y: row.midY, width: 1, height: 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(bounds: pixel, format: format).image { _ in
+            hosted.window.drawHierarchy(in: hosted.window.bounds, afterScreenUpdates: false)
+        }
+        guard let data = image.cgImage?.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
+        let parts = colour.cgColor.converted(
+            to: CGColorSpaceCreateDeviceRGB(), intent: .defaultIntent, options: nil
+        )?.components ?? []
+        // The channel order is the renderer's own, so the three are compared as a set.
+        let drawn = [bytes[0], bytes[1], bytes[2], bytes[3]].map { Int($0) }.sorted().prefix(3)
+        let wanted = parts.prefix(3).map { Int(($0 * 255).rounded()) }.sorted()
+        return zip(drawn, wanted).allSatisfy { abs($0 - $1) <= 3 }
+    }
+
     /// Nobody else is signed in, so the row isn't there: the page stays as it opened.
     @Test func aMissingRowSettlesForThePage() async {
         let arrival = SettingArrival(.signOutOtherDevices)
