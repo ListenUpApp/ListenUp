@@ -87,8 +87,8 @@ struct AdminView: View {
         .haptic(.commit, trigger: copies)
     }
 
-    /// How much of the screen a search result can land on. Rating sources and Hardcover load by themselves after the
-    /// other server settings, and stay away when that fails.
+    /// How much of the screen a search result can land on. Rating sources and Hardcover load after the other
+    /// server settings and push what is below them down, so a landing waits until both have loaded or failed.
     private var settingContent: SettingPageContent {
         guard let admin, let settings, case .ready = admin.phase else { return .loading }
         return Self.settingContent(settings.phase)
@@ -98,7 +98,7 @@ struct AdminView: View {
         switch phase {
         case .loading: .loading
         case .error: .ready
-        case .ready(let server): server.ratingSources.isEmpty || server.hardcover == nil ? .partial : .ready
+        case .ready(let server): server.areSourcesSettled ? .ready : .loading
         }
     }
 

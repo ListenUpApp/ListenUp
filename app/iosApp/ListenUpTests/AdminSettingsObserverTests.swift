@@ -21,10 +21,12 @@ struct AdminSettingsObserverTests {
             isDirty: false,
             isSaving: false,
             error: nil,
-            metadataRegion: "us"
+            metadataRegion: "us",
+            areSourcesSettled: true
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.holdNewBooksForReview == true)
+        #expect(model.areSourcesSettled)
         #expect(model.pushNotificationsEnabled == true)
         #expect(model.serverName == "My Server")
         #expect(model.remoteUrl == "https://example.com")
@@ -43,7 +45,8 @@ struct AdminSettingsObserverTests {
             isDirty: true,
             isSaving: false,
             error: nil,
-            metadataRegion: "us"
+            metadataRegion: "us",
+            areSourcesSettled: true
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.holdNewBooksForReview == false)
@@ -64,7 +67,8 @@ struct AdminSettingsObserverTests {
             isDirty: true,
             isSaving: true,
             error: nil,
-            metadataRegion: "us"
+            metadataRegion: "us",
+            areSourcesSettled: true
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.isDirty == true)
@@ -89,7 +93,8 @@ struct AdminSettingsObserverTests {
             isDirty: false,
             isSaving: false,
             error: nil,
-            metadataRegion: "us"
+            metadataRegion: "us",
+            areSourcesSettled: true
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.ratingSources.count == 2)
@@ -204,7 +209,8 @@ struct AdminSettingsObserverTests {
             isDirty: false,
             isSaving: false,
             error: nil,
-            metadataRegion: "us"
+            metadataRegion: "us",
+            areSourcesSettled: true
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.hardcover?.token == .saved(username: "simon"))
@@ -223,7 +229,8 @@ struct AdminSettingsObserverTests {
             isDirty: false,
             isSaving: false,
             error: nil,
-            metadataRegion: "us"
+            metadataRegion: "us",
+            areSourcesSettled: true
         )
         #expect(AdminSettingsReadyModel.from(ready).hardcover == nil)
     }
@@ -242,7 +249,8 @@ struct AdminSettingsObserverTests {
             isDirty: false,
             isSaving: false,
             error: nil,
-            metadataRegion: "uk"
+            metadataRegion: "uk",
+            areSourcesSettled: true
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.metadataRegion == "uk")

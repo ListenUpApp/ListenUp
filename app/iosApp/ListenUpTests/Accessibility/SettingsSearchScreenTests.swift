@@ -267,6 +267,61 @@ struct SettingsSearchScreenTests {
         #expect(!hosted.stops(labelContaining: "iPhone 17").isEmpty, "\(hosted.tree)")
     }
 
+    /// The server's settings as Administration gets them: the first answer, then rating sources and Hardcover.
+    @Observable
+    final class ServerSettings {
+        var model = SettingsFixture.server(ratingSources: [], hardcover: nil, areSourcesSettled: false)
+    }
+
+    private struct Administration: View {
+        let server: ServerSettings
+        let arrival: SettingArrival
+
+        var body: some View {
+            NavigationStack {
+                SettingsFixture.administration(server.model)
+                    .landsOnSetting(arrival, content: AdminView.settingContent(.ready(server.model)))
+            }
+        }
+    }
+
+    /// The token, the metadata switch and the ratings come in late, well after three seconds here, and store region is
+    /// pushed down by the ratings: each is in view once the page has landed.
+    @Test(arguments: [SettingId.hardcoverApiToken, .hardcoverMetadata, .ratingSources, .storeRegion])
+    func administrationLandsOnceItsLateRowsAreIn(_ setting: SettingId) async throws {
+        let server = ServerSettings()
+        let arrival = SettingArrival(setting)
+        let hosted = await HostedView(Administration(server: server, arrival: arrival))
+        defer { hosted.close() }
+        try await Task.sleep(for: .seconds(4))
+        #expect(arrival.isPending)
+        server.model = SettingsFixture.server(hardcover: nil, areSourcesSettled: false)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(arrival.isPending)
+        server.model = SettingsFixture.server()
+        #expect(await eventually { !arrival.isPending })
+        let list = try #require(hosted.scrollViews.first { $0 is UICollectionView })
+        let page = list.convert(list.bounds, to: nil).inset(by: list.adjustedContentInset)
+        #expect(await eventually {
+            hosted.stops.contains { $0.identifier == setting.anchor && page.contains($0.frame) }
+        }, "\(hosted.tree)")
+    }
+
+    /// Hardcover never answered, so its row isn't coming: the page stays as it opened.
+    @Test func administrationSettlesWhenItsLateRowsFail() async throws {
+        let server = ServerSettings()
+        let arrival = SettingArrival(.hardcoverMetadata)
+        let hosted = await HostedView(Administration(server: server, arrival: arrival))
+        defer { hosted.close() }
+        let list = try #require(hosted.scrollViews.first { $0 is UICollectionView })
+        let start = list.contentOffset
+        server.model = SettingsFixture.server(ratingSources: [], hardcover: nil)
+        #expect(await eventually { !arrival.isPending })
+        await hosted.settle()
+        #expect(list.contentOffset == start)
+        #expect(hosted.stops.contains { $0.identifier == SettingId.serverName.anchor }, "\(hosted.tree)")
+    }
+
     /// A listener who is already scrolling the page is not pulled away from where they went.
     @Test func scrollingFirstCallsTheLandingOff() async throws {
         let arrival = SettingArrival(.signOut)

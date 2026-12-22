@@ -92,6 +92,8 @@ struct AdminSettingsReadyModel: Equatable {
     let ratingSources: [RatingSourceRowModel]
     /// Admin → Hardcover (#1542); nil until it loads, and the section is left out meanwhile.
     let hardcover: HardcoverSourceModel?
+    /// Whether `ratingSources` and `hardcover` have finished loading, a failure included.
+    let areSourcesSettled: Bool
     let isDirty: Bool
     let isSaving: Bool
     /// Transient save/load failure message (nil when none), surfaced as an inline banner.
@@ -107,6 +109,7 @@ struct AdminSettingsReadyModel: Equatable {
             metadataRegion: ready.metadataRegion,
             ratingSources: ready.ratingSources.map { RatingSourceRowModel.from($0) },
             hardcover: ready.hardcoverSource.map { HardcoverSourceModel.from($0, save: ready.hardcoverTokenSave) },
+            areSourcesSettled: ready.areSourcesSettled,
             isDirty: ready.isDirty,
             isSaving: ready.isSaving,
             error: ready.error?.message

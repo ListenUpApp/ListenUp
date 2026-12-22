@@ -22,12 +22,13 @@ enum SettingsFixture {
 
     static func server(
         ratingSources: [RatingSourceRowModel] = [ratingSource],
-        hardcover: HardcoverSourceModel? = hardcoverSource
+        hardcover: HardcoverSourceModel? = hardcoverSource,
+        areSourcesSettled: Bool = true
     ) -> AdminSettingsReadyModel {
         AdminSettingsReadyModel(
             serverName: "Home", remoteUrl: "https://books.example", holdNewBooksForReview: false,
             pushNotificationsEnabled: true, metadataRegion: "us", ratingSources: ratingSources, hardcover: hardcover,
-            isDirty: false, isSaving: false, error: nil
+            areSourcesSettled: areSourcesSettled, isDirty: false, isSaving: false, error: nil
         )
     }
 
@@ -100,7 +101,7 @@ enum SettingsFixture {
         )
     }
 
-    static func administration() -> some View {
+    static func administration(_ server: AdminSettingsReadyModel = server()) -> some View {
         AdminView().form(
             admin: AdminObserver(viewModel: Dependencies.shared.createAdminViewModel()),
             settings: AdminSettingsObserver(viewModel: Dependencies.shared.createAdminSettingsViewModel()),
@@ -110,7 +111,7 @@ enum SettingsFixture {
                 denyingUserId: nil, decidingPasswordResetId: nil, isTogglingRegistrationPolicy: false,
                 resetCodeToConvey: nil, resetCodeRecipientName: nil, error: nil
             )),
-            server: server()
+            server: server
         )
     }
 

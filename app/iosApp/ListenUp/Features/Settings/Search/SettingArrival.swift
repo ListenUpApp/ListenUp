@@ -30,11 +30,9 @@ final class SettingArrival: Hashable {
 
 /// How much of a page is there to land on.
 enum SettingPageContent: Equatable {
-    /// Nothing yet: landing waits.
+    /// Rows are still to come, which could be the one to land on or push it down: landing waits.
     case loading
-    /// The page is up, but sections that load by themselves are still to come, or never will. Landing gives them a
-    /// moment, then settles for what is there.
-    case partial
+    /// Every row the page will have is in, less any that failed to load.
     case ready
 }
 
@@ -108,7 +106,7 @@ private struct SettingLandingModifier: ViewModifier {
         guard let arrival, pageContent != .loading else { return }
         // The list has to lay its rows out, and the push or the closing search field to settle, before a scroll lands
         // where it aims.
-        try? await Task.sleep(for: pageContent == .partial ? SettingLanding.patience : SettingLanding.settling)
+        try? await Task.sleep(for: SettingLanding.settling)
         guard !Task.isCancelled, arrival.take() else { return }
         light(1)
         if let viewport { await scroll(to: arrival.setting, in: viewport, proxy) }
@@ -154,7 +152,6 @@ enum SettingLanding {
     static let settling = Duration.milliseconds(350)
     /// The pause after each aim: the later ones fall inside the scroll, so they read as one movement.
     static let aims = [Duration.milliseconds(100), .milliseconds(150), .zero]
-    static let patience = Duration.seconds(3)
     static let glow = Duration.milliseconds(1_500)
 }
 

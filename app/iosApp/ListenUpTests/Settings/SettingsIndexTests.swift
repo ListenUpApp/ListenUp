@@ -170,19 +170,17 @@ struct SettingArrivalTests {
 
     // MARK: Waiting for the page
 
-    private func server(
-        ratingSources: [RatingSourceRowModel] = [SettingsFixture.ratingSource],
-        hardcover: HardcoverSourceModel? = SettingsFixture.hardcoverSource
-    ) -> AdminSettingsPhase {
-        .ready(SettingsFixture.server(ratingSources: ratingSources, hardcover: hardcover))
-    }
-
-    /// Rating sources and Hardcover come in after the other server settings, and push what is below them down.
+    /// Rating sources and Hardcover come in after the other server settings, and push what is below them down. When
+    /// they fail to load, the page is as ready as it will get.
     @Test func administrationIsReadyOnceEverySectionIsIn() {
         #expect(AdminView.settingContent(.loading) == .loading)
-        #expect(AdminView.settingContent(server(ratingSources: [])) == .partial)
-        #expect(AdminView.settingContent(server(hardcover: nil)) == .partial)
-        #expect(AdminView.settingContent(server()) == .ready)
+        let waiting = SettingsFixture.server(ratingSources: [], hardcover: nil, areSourcesSettled: false)
+        #expect(AdminView.settingContent(.ready(waiting)) == .loading)
+        let halfway = SettingsFixture.server(hardcover: nil, areSourcesSettled: false)
+        #expect(AdminView.settingContent(.ready(halfway)) == .loading)
+        #expect(AdminView.settingContent(.ready(SettingsFixture.server())) == .ready)
+        let failed = SettingsFixture.server(ratingSources: [], hardcover: nil)
+        #expect(AdminView.settingContent(.ready(failed)) == .ready)
         #expect(AdminView.settingContent(.error(message: "No answer.")) == .ready)
     }
 
