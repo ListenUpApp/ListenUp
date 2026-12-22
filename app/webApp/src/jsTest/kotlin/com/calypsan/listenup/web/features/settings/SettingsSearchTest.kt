@@ -19,6 +19,7 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import org.w3c.dom.HTMLElement
@@ -173,6 +174,25 @@ class SettingsSearchTest :
             frame.field().value shouldBe "sign out"
             frame.litRow() shouldBe null
             search.opened shouldBe 1
+        }
+
+        // In the runner's own document: the shell's focus on a new page's heading reads that document, not a frame's.
+        test("on a deeper page focus stays on the row, not on the page's heading") {
+            val host = document.createElement("div") as HTMLElement
+            document.body!!.appendChild(host)
+            try {
+                val page = ViewportFrame(host, window, window.innerWidth, window.innerHeight)
+                open = openSettingsApp("/settings", page)
+                page.type("sign out")
+                page.choose("Sign out all other devices")
+                awaitThat("the button's row to light") { page.litRow() == "sign-out-other-devices" }
+                // Longer than the heading is watched for.
+                delay(800)
+
+                page.focused()?.getAttribute("aria-label") shouldBe "Sign out all other devices"
+            } finally {
+                host.remove()
+            }
         }
 
         test("going forward to a landed page, or opening it again, does not light the row again") {
