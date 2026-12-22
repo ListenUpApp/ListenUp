@@ -95,18 +95,23 @@ class AppMessagesTest {
     }
 
     @Test
-    fun `an error while the list of books is open waits for it to close, and is shown then`() {
+    fun `an error while the list of books is open is said in the list, and not again once it closes`() {
         showEditorOnTop()
         composeRule.onNodeWithText("Add books").performClick()
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
 
         errors.emit(offline)
-        composeRule.waitForIdle()
+        awaitText(offlineMessage)
         snackbars.currentSnackbarData.shouldBeNull()
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+        composeRule.mainClock.advanceTimeBy(2_000) // Time to read it.
 
         composeRule.onNodeWithText("Cancel").performClick()
-        awaitText(offlineMessage)
+        repeat(20) {
+            composeRule.mainClock.advanceTimeBy(250)
+            composeRule.waitForIdle()
+            snackbars.currentSnackbarData.shouldBeNull()
+        }
     }
 
     @Test

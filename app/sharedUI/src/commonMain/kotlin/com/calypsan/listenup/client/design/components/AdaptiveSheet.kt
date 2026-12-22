@@ -74,6 +74,7 @@ enum class SheetPresentation {
  * @param onDismiss Invoked when the sheet/dialog is dismissed (scrim tap, back, drag-down, close).
  * @param dialogWidth Max width of the expanded dialog (520.dp default; 560.dp for Chapters).
  * @param scrollable Whether the scaffold scrolls [content]; false only for content with its own lazy list.
+ * @param errors For a sheet that stays open when its request fails: said under the title, clear of the scrolling.
  * @param content Panel body, laid out in a [ColumnScope]; told the [SheetPresentation] it is in, for a body that lays
  *   out differently as a dialog.
  */
@@ -85,9 +86,10 @@ fun AdaptiveSheet(
     subtitle: String? = null,
     dialogWidth: Dp = 520.dp,
     scrollable: Boolean = true,
+    errors: OverlayErrors? = null,
     content: @Composable ColumnScope.(SheetPresentation) -> Unit,
 ) {
-    CountAsOpenOverlay()
+    CountAsOpenOverlay(errors)
     val expanded =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
             WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND,
@@ -99,6 +101,7 @@ fun AdaptiveSheet(
             onDismiss = onDismiss,
             dialogWidth = dialogWidth,
             scrollable = scrollable,
+            errors = errors,
             modifier = modifier,
             content = content,
         )
@@ -108,6 +111,7 @@ fun AdaptiveSheet(
             subtitle = subtitle,
             onDismiss = onDismiss,
             scrollable = scrollable,
+            errors = errors,
             modifier = modifier,
             content = content,
         )
@@ -121,6 +125,7 @@ private fun AdaptiveBottomSheet(
     subtitle: String?,
     onDismiss: () -> Unit,
     scrollable: Boolean,
+    errors: OverlayErrors?,
     modifier: Modifier,
     content: @Composable ColumnScope.(SheetPresentation) -> Unit,
 ) {
@@ -144,6 +149,7 @@ private fun AdaptiveBottomSheet(
                 ),
         ) {
             PanelTitle(title, subtitle)
+            errors?.let { OverlayErrorText(it, modifier = Modifier.padding(vertical = Spacing.sm)) }
             PanelBody(scrollable = scrollable) {
                 content(SheetPresentation.BottomSheet)
                 Spacer(Modifier.height(16.dp))
@@ -160,6 +166,7 @@ private fun AdaptiveDialog(
     onDismiss: () -> Unit,
     dialogWidth: Dp,
     scrollable: Boolean,
+    errors: OverlayErrors?,
     modifier: Modifier,
     content: @Composable ColumnScope.(SheetPresentation) -> Unit,
 ) {
@@ -200,6 +207,7 @@ private fun AdaptiveDialog(
                         )
                     }
                 }
+                errors?.let { OverlayErrorText(it, modifier = Modifier.padding(bottom = Spacing.sm)) }
                 PanelBody(scrollable = scrollable) { content(SheetPresentation.Dialog) }
             }
         }

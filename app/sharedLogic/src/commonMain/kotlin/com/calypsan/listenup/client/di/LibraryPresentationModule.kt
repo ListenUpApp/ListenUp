@@ -58,14 +58,12 @@ internal val libraryPresentationModule =
         factory {
             SearchViewModel(
                 searchRepository = get(),
-                errorBus = get(),
             )
         }
 
         factory {
             SeeAllSearchViewModel(
                 searchRepository = get(),
-                errorBus = get(),
             )
         }
     }

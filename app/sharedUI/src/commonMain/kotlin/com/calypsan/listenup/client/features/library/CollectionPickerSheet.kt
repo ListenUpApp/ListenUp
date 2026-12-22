@@ -55,6 +55,8 @@ import listenup.composeapp.generated.resources.library_create_new_collection
 import listenup.composeapp.generated.resources.common_no_items_yet
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
+import com.calypsan.listenup.client.design.components.OverlayErrors
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 /**
  * Bottom sheet for selecting a collection to add books to.
@@ -82,6 +84,7 @@ fun CollectionPickerSheet(
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
     canCreate: Boolean = false,
+    errors: OverlayErrors = rememberOverlayErrors(),
 ) {
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -95,6 +98,7 @@ fun CollectionPickerSheet(
             },
         onDismiss = onDismiss,
         scrollable = false,
+        errors = errors,
     ) { _ ->
         HorizontalDivider(modifier = Modifier.padding(top = Spacing.sm))
 
@@ -103,7 +107,10 @@ fun CollectionPickerSheet(
             collections = collections,
             isLoading = isLoading,
             canCreate = canCreate,
-            onCollectionSelected = onCollectionSelected,
+            onCollectionSelected = { collectionId ->
+                errors.clear()
+                onCollectionSelected(collectionId)
+            },
             onCreateClick = { showCreateDialog = true },
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -115,6 +122,7 @@ fun CollectionPickerSheet(
             onDismiss = { showCreateDialog = false },
             onCreate = { name ->
                 showCreateDialog = false
+                errors.clear()
                 onCreateAndAddToCollection(name)
             },
         )

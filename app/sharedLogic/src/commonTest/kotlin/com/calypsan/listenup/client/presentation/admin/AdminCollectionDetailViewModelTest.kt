@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.admin
 
 import com.calypsan.listenup.api.dto.SharePermission
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.client.data.local.db.BookContributorCrossRef
 import com.calypsan.listenup.client.data.local.db.BookDao
@@ -23,6 +24,7 @@ import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.error.ErrorBus
+import app.cash.turbine.test
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -31,8 +33,10 @@ import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -41,6 +45,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import com.calypsan.listenup.client.test.SimulatedFailure
 import dev.mokkery.answering.calls
 
@@ -122,6 +127,7 @@ class AdminCollectionDetailViewModelTest :
             val userProfileRepo: UserProfileRepository = mock()
             val bookDao: BookDao = mock()
             val searchRepo: SearchRepository = mock()
+            val errorBus = ErrorBus()
             val imageStorage: ImageStorage = mock()
             val collectionsFlow = MutableStateFlow([collection()])
             val booksFlow = MutableStateFlow<List<String>>([])
@@ -149,7 +155,7 @@ class AdminCollectionDetailViewModelTest :
                     bookDao,
                     searchRepo,
                     imageStorage,
-                    ErrorBus(),
+                    errorBus,
                 )
             }
         }
@@ -336,6 +342,84 @@ class AdminCollectionDetailViewModelTest :
                 val ready = vm.state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
                 ready.isSharing shouldBe false
                 ready.showAddMemberSheet shouldBe false
+            }
+        }
+
+        fun AdminCollectionDetailViewModel.ready() = state.value.shouldBeInstanceOf<AdminCollectionDetailUiState.Ready>()
+
+        val offline = AppResult.Failure(TransportError.NetworkUnavailable())
+
+        test("people who couldn't be loaded are told apart from nobody to add, and said once") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                everySuspend { f.adminRepo.getUsers() } returns offline
+                everySuspend { f.userRepo.getCurrentUser() } returns null
+                val vm = f.build()
+                advanceUntilIdle()
+
+                f.errorBus.errors.test {
+                    vm.showAddMemberSheet()
+                    advanceUntilIdle()
+                    awaitItem() shouldBe offline.error
+                    expectNoEvents()
+                }
+                vm.ready().userLoadFailed shouldBe true
+                // The bus has said it: a page that shows its state's error would say it again.
+                vm.ready().error shouldBe null
+
+                everySuspend { f.adminRepo.getUsers() } returns AppResult.Success([])
+                vm.loadUsersForSharing()
+                vm.ready().userLoadFailed shouldBe false
+                advanceUntilIdle()
+                vm.ready().userLoadFailed shouldBe false
+            }
+        }
+
+        test("another action's failure doesn't say the people couldn't be loaded") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                everySuspend { f.adminRepo.getUsers() } returns AppResult.Success([])
+                everySuspend { f.userRepo.getCurrentUser() } returns null
+                everySuspend { f.repo.removeBook("c1", "b1") } returns offline
+                val vm = f.build()
+                advanceUntilIdle()
+
+                vm.showAddMemberSheet()
+                vm.removeBook("b1")
+                advanceUntilIdle()
+
+                vm.ready().error shouldBe offline.error.message
+                vm.ready().userLoadFailed shouldBe false
+            }
+        }
+
+        test("a slow failure from an earlier load of the people leaves the newer one alone") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                val slowLoad = CompletableDeferred<Unit>()
+                everySuspend { f.adminRepo.getUsers() } calls
+                    {
+                        // Deaf to cancellation, like a call that has already left for the server.
+                        withContext(NonCancellable) { slowLoad.await() }
+                        offline
+                    }
+                everySuspend { f.userRepo.getCurrentUser() } returns null
+                val vm = f.build()
+                advanceUntilIdle()
+
+                f.errorBus.errors.test {
+                    vm.loadUsersForSharing()
+                    advanceUntilIdle()
+                    everySuspend { f.adminRepo.getUsers() } returns AppResult.Success([])
+                    vm.loadUsersForSharing()
+                    advanceUntilIdle()
+                    slowLoad.complete(Unit)
+                    advanceUntilIdle()
+
+                    expectNoEvents()
+                }
+                vm.ready().userLoadFailed shouldBe false
+                vm.ready().isLoadingUsers shouldBe false
             }
         }
 

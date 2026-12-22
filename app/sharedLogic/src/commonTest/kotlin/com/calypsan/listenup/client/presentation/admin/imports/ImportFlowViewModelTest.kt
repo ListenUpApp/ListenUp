@@ -32,6 +32,8 @@ import com.calypsan.listenup.client.domain.model.ServerSettings
 import com.calypsan.listenup.client.domain.model.SyncState
 import com.calypsan.listenup.client.domain.model.UserPermissions
 import com.calypsan.listenup.client.data.remote.BrowseFilesystemResponse
+import com.calypsan.listenup.client.data.repository.searchRepositoryOver
+import com.calypsan.listenup.client.data.repository.unreadableIndex
 import com.calypsan.listenup.client.domain.repository.AdminRepository
 import com.calypsan.listenup.client.domain.repository.ImportRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
@@ -59,6 +61,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -778,6 +781,28 @@ class ImportFlowViewModelTest :
             }
         }
 
+        test("a book search over an index that cannot be read stops searching, and the review carries on") {
+            runTest(testDispatcher) {
+                val repo =
+                    FakeImportRepository(
+                        uploadResult = AppResult.Success(importSummary()),
+                        analyzeResult = AppResult.Success(importAnalysis()),
+                    )
+                val search = searchRepositoryOver(unreadableIndex())
+                val vm = ImportFlowViewModel(repo, ErrorBus(), FakeSyncRepository(), FakeAdminRepository(), search)
+                driveToReview(vm, repo, testScheduler)
+                vm.openBookSearch(AbsItemId("abs-item-99"))
+
+                vm.updateBookSearchQuery("dune")
+                advanceTimeBy(301)
+
+                val answered = vm.uiState.first { (it as? ImportFlowUiState.Review)?.bookSearch?.isSearching == false }
+                val bookSearch = (answered as ImportFlowUiState.Review).bookSearch.shouldNotBeNull()
+                bookSearch.query shouldBe "dune"
+                bookSearch.results.shouldBeEmpty()
+            }
+        }
+
         test("updateBookSearchQuery with blank query clears results without searching") {
             runTest(testDispatcher) {
                 val searchRepo =
@@ -1227,13 +1252,15 @@ private class FakeSearchRepository(
         genres: List<String>?,
         genrePath: String?,
         limit: Int,
-    ): SearchResult {
+    ): AppResult<SearchResult> {
         searchCallCount++
-        return SearchResult(
-            query = query,
-            total = results.size,
-            tookMs = 1L,
-            hits = results,
+        return AppResult.Success(
+            SearchResult(
+                query = query,
+                total = results.size,
+                tookMs = 1L,
+                hits = results,
+            ),
         )
     }
 

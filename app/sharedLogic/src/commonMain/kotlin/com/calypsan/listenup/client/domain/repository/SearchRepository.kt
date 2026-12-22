@@ -1,5 +1,8 @@
+@file:MustUseReturnValues
+
 package com.calypsan.listenup.client.domain.repository
 
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
@@ -22,7 +25,8 @@ interface SearchRepository {
      * @param genres Genre slugs to filter by
      * @param genrePath Genre path prefix for hierarchical filtering
      * @param limit Max results per type
-     * @return SearchResult with hits and metadata
+     * @return the hits of every type that could be read, or a failure when none of the requested types could be: an
+     *   empty result always means that nothing matched where it looked
      */
     suspend fun search(
         query: String,
@@ -30,7 +34,7 @@ interface SearchRepository {
         genres: List<String>? = null,
         genrePath: String? = null,
         limit: Int = 20,
-    ): SearchResult
+    ): AppResult<SearchResult>
 
     /**
      * Search the books a listener can play: [search]'s book hits without the books held for review.

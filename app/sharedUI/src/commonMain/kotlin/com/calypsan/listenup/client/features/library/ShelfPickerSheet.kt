@@ -57,6 +57,8 @@ import listenup.composeapp.generated.resources.library_shelf_name
 import listenup.composeapp.generated.resources.library_you_dont_have_any_shelves
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
+import com.calypsan.listenup.client.design.components.OverlayErrors
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 /**
  * Bottom sheet for selecting a shelf to add books to.
@@ -82,6 +84,7 @@ fun ShelfPickerSheet(
     onDismiss: () -> Unit,
     isLoading: Boolean = false,
     shelvesContainingBook: List<Shelf> = [],
+    errors: OverlayErrors = rememberOverlayErrors(),
 ) {
     val haptics = LocalHaptics.current
     val holdingIds = remember(shelvesContainingBook) { shelvesContainingBook.mapTo(HashSet()) { it.id } }
@@ -97,6 +100,7 @@ fun ShelfPickerSheet(
             },
         onDismiss = onDismiss,
         scrollable = false,
+        errors = errors,
     ) { _ ->
         HorizontalDivider(modifier = Modifier.padding(top = Spacing.sm))
 
@@ -139,6 +143,7 @@ fun ShelfPickerSheet(
                             holdsBook = shelf.id in holdingIds,
                             onClick = {
                                 haptics.commit()
+                                errors.clear()
                                 onShelfSelected(shelf.id.value)
                             },
                             enabled = !isLoading,
@@ -170,6 +175,7 @@ fun ShelfPickerSheet(
             // No haptic here: CreateShelfDialog's confirm button already commits.
             onCreate = { name ->
                 showCreateDialog = false
+                errors.clear()
                 onCreateAndAddToShelf(name)
             },
         )

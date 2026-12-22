@@ -1,15 +1,17 @@
 package com.calypsan.listenup.client.presentation.search
 
 import app.cash.turbine.test
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.repository.searchRepositoryOver
+import com.calypsan.listenup.client.data.repository.unreadableIndex
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
 import com.calypsan.listenup.client.domain.repository.SearchRepository
-import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -20,6 +22,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -42,7 +45,7 @@ class SeeAllSearchViewModelTest :
         class TestFixture {
             val searchRepository: SearchRepository = mock()
 
-            fun build(): SeeAllSearchViewModel = SeeAllSearchViewModel(searchRepository = searchRepository, errorBus = ErrorBus())
+            fun build(): SeeAllSearchViewModel = SeeAllSearchViewModel(searchRepository = searchRepository)
         }
 
         fun TestScope.createFixture(): TestFixture = TestFixture()
@@ -61,7 +64,8 @@ class SeeAllSearchViewModelTest :
             name: String = "Series $id",
         ): SearchHit = SearchHit(id = id, type = SearchHitType.SERIES, name = name)
 
-        fun searchResult(hits: List<SearchHit>): SearchResult = SearchResult(query = "test", total = hits.size, tookMs = 5L, hits = hits)
+        fun searchResult(hits: List<SearchHit>): AppResult<SearchResult> =
+            AppResult.Success(SearchResult(query = "test", total = hits.size, tookMs = 5L, hits = hits))
 
         beforeTest {
             Dispatchers.setMain(testDispatcher)
@@ -175,7 +179,7 @@ class SeeAllSearchViewModelTest :
                 everySuspend {
                     fixture.searchRepository.search(any(), any(), any(), any(), any())
                 } calls {
-                    if (reachable) searchResult([bookHit("b1")]) else error("offline")
+                    if (reachable) searchResult([bookHit("b1")]) else AppResult.Failure(TransportError.NetworkUnavailable())
                 }
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
@@ -199,7 +203,7 @@ class SeeAllSearchViewModelTest :
                 val fixture = createFixture()
                 everySuspend {
                     fixture.searchRepository.search(any(), any(), any(), any(), any())
-                } throws Exception("Network error")
+                } returns AppResult.Failure(TransportError.NetworkUnavailable())
                 val viewModel = fixture.build()
                 keepStateHot(viewModel)
 
@@ -208,6 +212,18 @@ class SeeAllSearchViewModelTest :
 
                 val state = viewModel.state.value.shouldBeInstanceOf<SeeAllSearchUiState.Error>()
                 state.message shouldBe "Search unavailable. Please try again."
+            }
+        }
+
+        test("an index that can't be read is a failed search, not one that found nothing") {
+            runTest {
+                val viewModel = SeeAllSearchViewModel(searchRepository = searchRepositoryOver(unreadableIndex()))
+                keepStateHot(viewModel)
+
+                viewModel.load(query = "dune", type = SearchHitType.BOOK)
+
+                viewModel.state.first { it is SeeAllSearchUiState.Results || it is SeeAllSearchUiState.Error } shouldBe
+                    SeeAllSearchUiState.Error("Search unavailable. Please try again.")
             }
         }
 

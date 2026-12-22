@@ -46,6 +46,8 @@ import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
+import com.calypsan.listenup.client.design.components.OverlayErrors
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 /**
  * The confirmation Book Detail is asking for, if any. Only one can be open.
@@ -426,6 +428,9 @@ private fun BookDetailPickers(
         val myShelves by viewModel.myShelves.collectAsStateWithLifecycle()
         val shelvesContainingBook by viewModel.shelvesContainingBook.collectAsStateWithLifecycle()
 
+        val errors = rememberOverlayErrors()
+        ShownInSheet(state.shelfError, errors, onTaken = viewModel::clearShelfError)
+
         ShelfPickerSheet(
             shelves = myShelves,
             selectedBookCount = 1,
@@ -434,13 +439,18 @@ private fun BookDetailPickers(
             onDismiss = { viewModel.hideShelfPicker() },
             isLoading = state.isAddingToShelf,
             shelvesContainingBook = shelvesContainingBook,
+            errors = errors,
         )
+    } else {
+        ShownInSnackbar(state.shelfError, snackbarHostState, onShown = viewModel::clearShelfError)
     }
 
     // Collections are admin-managed — gate the picker presentation on isAdmin as
     // defense-in-depth, so it can't render for a non-admin even if showCollectionPicker leaks true.
     if (state.showCollectionPicker && state.isAdmin) {
         val collections by viewModel.collections.collectAsStateWithLifecycle()
+        val errors = rememberOverlayErrors()
+        ShownInSheet(state.collectionError, errors, onTaken = viewModel::clearCollectionError)
 
         CollectionPickerSheet(
             collections = collections,
@@ -450,20 +460,39 @@ private fun BookDetailPickers(
             onDismiss = { viewModel.hideCollectionPicker() },
             isLoading = state.isAddingToCollection,
             canCreate = state.isAdmin,
+            errors = errors,
         )
+    } else {
+        ShownInSnackbar(state.collectionError, snackbarHostState, onShown = viewModel::clearCollectionError)
     }
+}
 
-    state.shelfError?.let { error ->
-        LaunchedEffect(error) {
-            snackbarHostState.showSnackbar(error)
-            viewModel.clearShelfError()
+/** A picker stays open when adding fails, over the page's snackbar: [error] is said in it instead. */
+@Composable
+private fun ShownInSheet(
+    error: String?,
+    errors: OverlayErrors,
+    onTaken: () -> Unit,
+) {
+    LaunchedEffect(error) {
+        if (error != null) {
+            errors.show(error)
+            onTaken()
         }
     }
+}
 
-    state.collectionError?.let { error ->
-        LaunchedEffect(error) {
+/** The picker was closed before adding failed, so [error] is said on the page. */
+@Composable
+private fun ShownInSnackbar(
+    error: String?,
+    snackbarHostState: SnackbarHostState,
+    onShown: () -> Unit,
+) {
+    LaunchedEffect(error) {
+        if (error != null) {
             snackbarHostState.showSnackbar(error)
-            viewModel.clearCollectionError()
+            onShown()
         }
     }
 }

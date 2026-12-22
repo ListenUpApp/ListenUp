@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.DialogProperties
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import com.calypsan.listenup.client.design.theme.Spacing
 
 /**
  * ListenUp styled alert dialog with consistent Material 3 Expressive styling.
@@ -85,6 +88,7 @@ fun ListenUpAlertDialog(
  * @param dismissIcon Optional leading icon for the dismiss button.
  * @param properties Platform dialog behaviour, e.g. refusing back-press and outside-tap dismissal.
  * @param focusDismissFirst Start focus on the dismiss button (spec §5.2: a destructive confirm opens on Cancel).
+ * @param errors For a dialog that stays open when its request fails: said under [content], and not again by the app.
  * @param content The dialog body.
  */
 @Composable
@@ -103,9 +107,10 @@ fun ListenUpAlertDialog(
     dismissIcon: ImageVector? = null,
     properties: DialogProperties = DialogProperties(),
     focusDismissFirst: Boolean = false,
+    errors: OverlayErrors? = null,
     content: @Composable () -> Unit,
 ) {
-    CountAsOpenOverlay()
+    CountAsOpenOverlay(errors)
     val haptics = LocalHaptics.current
     val dismissFocus = remember { FocusRequester() }
     if (focusDismissFirst) LaunchedEffect(Unit) { dismissFocus.requestFocus() }
@@ -116,7 +121,16 @@ fun ListenUpAlertDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         icon = icon?.let { { Icon(it, contentDescription = null) } },
         title = { Text(title) },
-        text = content,
+        text = {
+            if (errors == null) {
+                content()
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    content()
+                    OverlayErrorText(errors)
+                }
+            }
+        },
         confirmButton = {
             if (confirmText != null) {
                 TextButton(

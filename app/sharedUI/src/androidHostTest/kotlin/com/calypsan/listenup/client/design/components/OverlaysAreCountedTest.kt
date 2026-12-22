@@ -61,7 +61,7 @@ class OverlaysAreCountedTest {
         val opening = sources.filter { file -> file.readLines().any(RAW_WINDOW::matches) }
 
         opening.filterNot { "/client/design/components/" in it.path }.map { it.path }.shouldBeEmpty()
-        opening.filterNot { "CountAsOpenOverlay()" in it.readText() }.map { it.path }.shouldBeEmpty()
+        opening.filterNot { "CountAsOpenOverlay(" in it.readText() }.map { it.path }.shouldBeEmpty()
     }
 
     private companion object {

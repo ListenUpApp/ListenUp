@@ -2,12 +2,11 @@ package com.calypsan.listenup.client.presentation.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.calypsan.listenup.client.core.error.ErrorMapper
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.repository.SearchRepository
-import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -68,7 +67,6 @@ sealed interface SeeAllSearchUiState {
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeeAllSearchViewModel(
     private val searchRepository: SearchRepository,
-    private val errorBus: ErrorBus,
 ) : ViewModel() {
     private val request = MutableStateFlow<Request?>(null)
 
@@ -96,24 +94,21 @@ class SeeAllSearchViewModel(
         type: SearchHitType,
     ) {
         emit(SeeAllSearchUiState.Loading)
-        try {
-            val result =
-                searchRepository.search(
-                    query = query,
-                    types = [type],
-                    limit = SEE_ALL_LIMIT,
-                )
-            val hits = result.hits.filter { it.type == type }.distinctBy { it.id }
-            logger.info { "See-all search completed: ${hits.size} $type hits for '$query'" }
-            emit(SeeAllSearchUiState.Results(type = type, query = query, hits = hits))
-        } catch (cancel: kotlin.coroutines.cancellation.CancellationException) {
-            throw cancel
-        } catch (
-            @Suppress("TooGenericExceptionCaught") e: Exception,
-        ) {
-            logger.error { "See-all search failed for '$query' ($type)" }
-            errorBus.emit(ErrorMapper.map(e))
-            emit(SeeAllSearchUiState.Error("Search unavailable. Please try again."))
+        when (val result = searchRepository.search(query = query, types = [type], limit = SEE_ALL_LIMIT)) {
+            is AppResult.Success -> {
+                val hits =
+                    result.data.hits
+                        .filter { it.type == type }
+                        .distinctBy { it.id }
+                logger.info { "See-all search completed: ${hits.size} $type hits for '$query'" }
+                emit(SeeAllSearchUiState.Results(type = type, query = query, hits = hits))
+            }
+
+            // Not on the error bus: the page says it in place of the results, with a way to try again.
+            is AppResult.Failure -> {
+                logger.error { "See-all search failed for '$query' ($type) — ${result.error}" }
+                emit(SeeAllSearchUiState.Error("Search unavailable. Please try again."))
+            }
         }
     }
 

@@ -40,6 +40,7 @@ import listenup.composeapp.generated.resources.book_detail_rating_updated_yester
 import listenup.composeapp.generated.resources.rating_source_listeners
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import com.calypsan.listenup.client.design.components.rememberOverlayErrors
 
 private const val PERCENT = 100
 
@@ -70,6 +71,7 @@ fun RatingBreakdownSheet(
     onDismiss: () -> Unit,
     nowMs: Long,
 ) {
+    val errors = rememberOverlayErrors()
     AdaptiveSheet(
         title = stringResource(Res.string.book_detail_rating_sources_title),
         subtitle =
@@ -77,6 +79,7 @@ fun RatingBreakdownSheet(
                 stringResource(Res.string.book_detail_rating_combined_from, score.sourceCount.toString())
             },
         onDismiss = onDismiss,
+        errors = errors,
     ) { _ ->
         Column(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
@@ -105,7 +108,10 @@ fun RatingBreakdownSheet(
             }
             if (canRefresh) {
                 TextButton(
-                    onClick = onRefresh,
+                    onClick = {
+                        errors.clear()
+                        onRefresh()
+                    },
                     enabled = !isRefreshingExternal,
                     modifier = Modifier.testTag("refreshRatingsButton"),
                 ) {

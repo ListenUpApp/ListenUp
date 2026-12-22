@@ -1,6 +1,9 @@
 
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.getOrDefault
+import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.client.data.local.db.BookSearchResult
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
@@ -51,6 +54,7 @@ internal class SearchRepositoryImpl(
      * @param genres Unused locally (server-only genre faceting); accepted for interface parity
      * @param genrePath Unused locally; accepted for interface parity
      * @param limit Max results per type
+     * @return the hits of every type that could be read; a failure when none of the requested types could be
      */
     override suspend fun search(
         query: String,
@@ -58,14 +62,16 @@ internal class SearchRepositoryImpl(
         genres: List<String>?,
         genrePath: String?,
         limit: Int,
-    ): SearchResult {
+    ): AppResult<SearchResult> {
         val sanitizedQuery = QueryUtils.sanitize(query)
         if (sanitizedQuery.isBlank()) {
-            return SearchResult(
-                query = query,
-                total = 0,
-                tookMs = 0,
-                hits = [],
+            return AppResult.Success(
+                SearchResult(
+                    query = query,
+                    total = 0,
+                    tookMs = 0,
+                    hits = [],
+                ),
             )
         }
         return searchLocal(sanitizedQuery, types, limit)
@@ -73,7 +79,7 @@ internal class SearchRepositoryImpl(
 
     /**
      * Book-only local FTS5 search that leaves out held books in SQL, before [limit]
-     * ([SearchDao.searchUnheldBooks]). A failing index read yields an empty list, as in [search].
+     * ([SearchDao.searchUnheldBooks]). A failing index read yields an empty list.
      */
     override suspend fun searchPlayableBooks(
         query: String,
@@ -86,7 +92,7 @@ internal class SearchRepositoryImpl(
                 searchDao
                     .searchUnheldBooks(QueryUtils.toFtsQuery(sanitizedQuery), limit)
                     .map { it.toSearchHit(imageStorage) }
-            }
+            }.getOrDefault { [] }
         }
     }
 
@@ -97,64 +103,68 @@ internal class SearchRepositoryImpl(
         query: String,
         types: List<SearchHitType>?,
         limit: Int,
-    ): SearchResult =
+    ): AppResult<SearchResult> =
         withContext(IODispatcher) {
-            val [result, duration] =
+            val [perType, duration] =
                 measureTimedValue {
                     val ftsQuery = QueryUtils.toFtsQuery(query)
-                    val searchTypes = types ?: SearchHitType.entries
-
-                    buildList {
-                        // Search each type
-                        if (SearchHitType.BOOK in searchTypes) {
-                            addAll(
-                                safeSearch("Book FTS") {
-                                    searchDao.searchBooks(ftsQuery, limit).map { it.toSearchHit(imageStorage) }
-                                },
-                            )
-                        }
-
-                        if (SearchHitType.CONTRIBUTOR in searchTypes) {
-                            addAll(
-                                safeSearch("Contributor FTS") {
-                                    searchDao.searchContributors(ftsQuery, limit / 2).map { it.toSearchHit() }
-                                },
-                            )
-                        }
-
-                        if (SearchHitType.SERIES in searchTypes) {
-                            addAll(
-                                safeSearch("Series FTS") {
-                                    val matches = searchDao.searchSeries(ftsQuery, limit / 2)
-                                    val hierarchy =
-                                        if (matches.isEmpty()) {
-                                            SeriesHierarchy.Empty
-                                        } else {
-                                            hierarchyOf(seriesDao.getAll(), seriesDao.getVisibleMemberships())
-                                        }
-                                    matches.map { it.toSearchHit(hierarchy) }
-                                },
-                            )
-                        }
-
-                        if (SearchHitType.TAG in searchTypes) {
-                            // Tags use simple LIKE query, not FTS - use original query without *
-                            addAll(
-                                safeSearch("Tag") {
-                                    searchDao.searchTags(query, limit / 2).map { it.toSearchHit() }
-                                },
-                            )
-                        }
-                    }
+                    SearchHitType.entries
+                        .filter { types == null || it in types }
+                        .map { type -> searchType(type = type, query = query, ftsQuery = ftsQuery, limit = limit) }
                 }
+            val failures = perType.filterIsInstance<AppResult.Failure>()
+            if (failures.isNotEmpty() && failures.size == perType.size) return@withContext failures.first()
 
-            SearchResult(
-                query = query,
-                total = result.size,
-                tookMs = duration.inWholeMilliseconds,
-                hits = result,
-                facets = SearchFacets(), // No facets in local search
+            val hits = perType.flatMap { it.getOrDefault { [] } }
+            AppResult.Success(
+                SearchResult(
+                    query = query,
+                    total = hits.size,
+                    tookMs = duration.inWholeMilliseconds,
+                    hits = hits,
+                    facets = SearchFacets(), // No facets in local search
+                ),
             )
+        }
+
+    private suspend fun searchType(
+        type: SearchHitType,
+        query: String,
+        ftsQuery: String,
+        limit: Int,
+    ): AppResult<List<SearchHit>> =
+        when (type) {
+            SearchHitType.BOOK -> {
+                safeSearch("Book FTS") {
+                    searchDao.searchBooks(ftsQuery, limit).map { it.toSearchHit(imageStorage) }
+                }
+            }
+
+            SearchHitType.CONTRIBUTOR -> {
+                safeSearch("Contributor FTS") {
+                    searchDao.searchContributors(ftsQuery, limit / 2).map { it.toSearchHit() }
+                }
+            }
+
+            SearchHitType.SERIES -> {
+                safeSearch("Series FTS") {
+                    val matches = searchDao.searchSeries(ftsQuery, limit / 2)
+                    val hierarchy =
+                        if (matches.isEmpty()) {
+                            SeriesHierarchy.Empty
+                        } else {
+                            hierarchyOf(seriesDao.getAll(), seriesDao.getVisibleMemberships())
+                        }
+                    matches.map { it.toSearchHit(hierarchy) }
+                }
+            }
+
+            SearchHitType.TAG -> {
+                // Tags use simple LIKE query, not FTS - use original query without *
+                safeSearch("Tag") {
+                    searchDao.searchTags(query, limit / 2).map { it.toSearchHit() }
+                }
+            }
         }
 
     /**
@@ -165,14 +175,14 @@ internal class SearchRepositoryImpl(
     private inline fun safeSearch(
         label: String,
         fetch: () -> List<SearchHit>,
-    ): List<SearchHit> =
+    ): AppResult<List<SearchHit>> =
         try {
-            fetch()
+            AppResult.Success(fetch())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "$label search failed" }
-            []
+            Failure(e)
         }
 }
 

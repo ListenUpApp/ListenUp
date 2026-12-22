@@ -34,6 +34,7 @@ final class AdminCollectionDetailObserver {
     func removeBook(bookId: String) { viewModel.removeBook(bookId: bookId) }
     func shareWithUser(userId: String) { viewModel.shareWithUser(userId: userId) }
     func revokeShare(userId: String) { viewModel.revokeShare(userId: userId) }
+    /// Opens the sheet, which loads the people too.
     func showAddMemberSheet() { viewModel.showAddMemberSheet() }
     func hideAddMemberSheet() { viewModel.hideAddMemberSheet() }
     func loadUsersForSharing() { viewModel.loadUsersForSharing() }
@@ -48,7 +49,7 @@ final class AdminCollectionDetailObserver {
 
     // MARK: - State mapping
 
-    private func apply(_ state: AdminCollectionDetailUiState) {
+    func apply(_ state: AdminCollectionDetailUiState) {
         switch state.sealedType() {
         case .loading:
             phase = .loading
@@ -91,10 +92,12 @@ struct AdminCollectionDetailReadyModel {
     let removingShareUserId: String?
     let isLoadingUsers: Bool
     let availableUsers: [AvailableUserModel]
+    let userLoadFailed: Bool
     let showAddBooks: Bool
     let bookQuery: String
     let bookResults: [BookSearchResultModel]
     let isSearchingBooks: Bool
+    let bookSearchFailed: Bool
     let error: String?
 
     init(from ready: AdminCollectionDetailUiStateReady) {
@@ -113,10 +116,12 @@ struct AdminCollectionDetailReadyModel {
         self.removingShareUserId = ready.removingShareUserId
         self.isLoadingUsers = ready.isLoadingUsers
         self.availableUsers = Array(ready.availableUsers).map(AvailableUserModel.init(from:))
+        self.userLoadFailed = ready.userLoadFailed
         self.showAddBooks = ready.showAddBooks
         self.bookQuery = ready.bookQuery
         self.bookResults = Array(ready.bookResults).map(BookSearchResultModel.init(from:))
         self.isSearchingBooks = ready.isSearchingBooks
+        self.bookSearchFailed = ready.bookSearchFailed
         self.error = ready.error
     }
 }

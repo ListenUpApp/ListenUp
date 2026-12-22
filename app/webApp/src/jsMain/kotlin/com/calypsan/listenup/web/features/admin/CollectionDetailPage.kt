@@ -9,9 +9,7 @@ import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.domain.model.CollectionBookItem
-import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.presentation.admin.AdminCollectionDetailUiState
 import com.calypsan.listenup.client.presentation.admin.CollectionShareItem
 import com.calypsan.listenup.web.design.EmptyLook
@@ -231,9 +229,7 @@ private fun ReadyContent(
 
     if (state.showAddBooks) {
         AddBooksDialog(
-            query = state.bookQuery,
-            results = state.bookResults,
-            isSearching = state.isSearchingBooks,
+            state = state,
             onQuery = onBookQuery,
             onAdd = onAddBook,
             onDismiss = onCloseAddBooks,
@@ -242,9 +238,8 @@ private fun ReadyContent(
 
     if (state.showAddMemberSheet) {
         AddMemberDialog(
-            users = state.availableUsers,
-            shares = state.shares,
-            isLoading = state.isLoadingUsers,
+            state = state,
+            onRetry = onShowAddMember,
             onShare = onShare,
             onDismiss = onHideAddMember,
         )
@@ -320,9 +315,7 @@ private fun ShareRow(
  */
 @Composable
 private fun AddBooksDialog(
-    query: String,
-    results: List<SearchHit>,
-    isSearching: Boolean,
+    state: AdminCollectionDetailUiState.Ready,
     onQuery: (String) -> Unit,
     onAdd: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -330,28 +323,32 @@ private fun AddBooksDialog(
     ModalDialog(open = true, title = "Add books", onDismiss = onDismiss) {
         Field(
             label = "Search the library",
-            value = query,
+            value = state.bookQuery,
             onInput = onQuery,
             id = "cdet-book-query",
         )
         Div(attrs = { classes("cdet-results") }) {
             when {
-                isSearching -> {
+                state.isSearchingBooks -> {
                     Nothing("Searching…")
                 }
 
                 // Two different nothings: nothing typed yet, and nothing found. A reader who has
                 // typed a title needs to know the search ran and came back empty.
-                query.isBlank() -> {
+                state.bookQuery.isBlank() -> {
                     Nothing("Type a title or an author.")
                 }
 
-                results.isEmpty() -> {
-                    Nothing("Nothing matched \"$query\".")
+                state.bookSearchFailed -> {
+                    LoadFailed("The search didn't finish.", onRetry = { onQuery(state.bookQuery) })
+                }
+
+                state.bookResults.isEmpty() -> {
+                    Nothing("Nothing matched \"${state.bookQuery}\".")
                 }
 
                 else -> {
-                    results.forEach { hit ->
+                    state.bookResults.forEach { hit ->
                         key(hit.id) {
                             Button(attrs = {
                                 classes("cdet-result")
@@ -377,24 +374,28 @@ private fun AddBooksDialog(
 /** Who else can see this collection. Anyone already shared with is not offered twice. */
 @Composable
 private fun AddMemberDialog(
-    users: List<AdminUserInfo>,
-    shares: List<CollectionShareItem>,
-    isLoading: Boolean,
+    state: AdminCollectionDetailUiState.Ready,
+    onRetry: () -> Unit,
     onShare: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val alreadyShared = shares.map { it.userId }.toSet()
-    val offerable = users.filterNot { it.id in alreadyShared }
+    val alreadyShared = state.shares.map { it.userId }.toSet()
+    val offerable = state.availableUsers.filterNot { it.id in alreadyShared }
 
     ModalDialog(open = true, title = "Share with someone", onDismiss = onDismiss) {
         when {
-            isLoading -> {
+            state.isLoadingUsers -> {
                 DialogText("Loading people…")
+            }
+
+            state.userLoadFailed && offerable.isEmpty() -> {
+                LoadFailed("The list of people didn't load.", onRetry)
             }
 
             offerable.isEmpty() -> {
                 DialogText(
-                    if (users.isEmpty()) {
+                    // The people offered leave out those who already have it, so none left can mean either.
+                    if (state.availableUsers.isEmpty() && state.shares.isEmpty()) {
                         "There is nobody else on this server yet."
                     } else {
                         "Everyone on this server already has this collection."
@@ -421,6 +422,24 @@ private fun AddMemberDialog(
         }
         DialogActions(confirmLabel = "Done", onConfirm = onDismiss, onDismiss = onDismiss)
     }
+}
+
+/**
+ * What an open dialog shows in place of a list it couldn't get: which one, and the way to ask again. The reason is
+ * the toast's to give, inside this same dialog.
+ */
+@Composable
+private fun LoadFailed(
+    text: String,
+    onRetry: () -> Unit,
+) {
+    DialogText(text)
+    Button(
+        kind = ButtonKind.Secondary,
+        size = ButtonSize.Sm,
+        onClick = onRetry,
+        attrs = { classes("cdet-retry") },
+    ) { Text("Try again") }
 }
 
 /** A line saying there is nothing here — which of the several nothings is the caller's to say. */

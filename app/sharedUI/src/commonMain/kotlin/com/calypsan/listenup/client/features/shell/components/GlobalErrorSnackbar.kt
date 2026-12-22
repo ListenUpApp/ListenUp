@@ -31,6 +31,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.calypsan.listenup.api.error.SyncError
+import com.calypsan.listenup.client.design.components.OpenOverlays
+import com.calypsan.listenup.client.design.components.OverlayErrors
+import androidx.compose.runtime.withFrameNanos
 
 private val logger = KotlinLogging.logger {}
 
@@ -59,71 +63,128 @@ fun GlobalErrorSnackbar(
 ) {
     val pending = viewModel { PendingErrors() }
     val isRotating = rememberIsChangingConfigurations()
-    DisposableEffect(pending, errorBus) {
-        pending.listenTo(errorBus)
+    val overlays = LocalOpenOverlays.current
+    DisposableEffect(pending, errorBus, overlays) {
+        pending.listenTo(errorBus, overlays)
         onDispose { if (!isRotating()) pending.stopListening() }
     }
-    val overlays = LocalOpenOverlays.current
     val currentOnRetry by rememberUpdatedState(onRetry)
     val currentCanRetry by rememberUpdatedState(canRetry)
-    LaunchedEffect(pending) {
+    LaunchedEffect(pending, overlays) {
         while (true) {
-            val error = pending.awaitNext()
+            val reported = pending.awaitReported()
+            // A sheet opened or closed by the tap that failed is up or gone only from the next frame.
+            repeat(2) { withFrameNanos {} }
+            val inOverlay = reported.error?.let(overlays::errorsFor)
+            pending.settled(reported, inOverlay)
+        }
+    }
+    LaunchedEffect(pending, overlays) {
+        while (true) {
+            val [error, message] = pending.awaitNext()
             // Drawn beneath any sheet or dialog, it would be gone before it could be seen: it waits for them to close.
+            // One opened since says only its own errors, so this is never its to say.
             snapshotFlow { overlays.isAnyOpen }.first { !it }
 
-            val retry = currentOnRetry?.takeIf { currentCanRetry(error) }
+            val retry = currentOnRetry?.takeIf { error != null && currentCanRetry(error) }
             val result =
                 snackbarHostState.showSnackbar(
                     ErrorSnackbarVisuals(
-                        message = error.snackbarMessage(),
+                        message = message,
                         actionLabel = retry?.let { getString(Res.string.common_retry) },
                         duration = if (retry != null) SnackbarDuration.Long else SnackbarDuration.Short,
                     ),
                 )
             pending.shown()
 
-            if (result == SnackbarResult.ActionPerformed) retry?.invoke(error)
+            if (result == SnackbarResult.ActionPerformed) error?.let { retry?.invoke(it) }
         }
     }
 }
 
+/** The words the reader will see, and the error they are for; null for words a sheet or dialog handed back. */
+private data class PendingError(
+    val error: AppError?,
+    val message: String,
+)
+
+/** Past this many the oldest still waiting goes, since the newest is about what the reader just did. */
+private const val MAX_PENDING = 4
+
 /**
  * The errors the reader has yet to see, oldest first. It outlives the activity, as turning the device recreates it: an
  * error waiting for a sheet to close, on screen at the time, or reported in between is still shown afterwards.
+ *
+ * Each is first only [reported], until it is clear which sheets and dialogs are up. An open one that says errors itself
+ * takes it then; if none does it is [waiting] for the snackbar.
  */
 private class PendingErrors : ViewModel() {
-    private val waiting = MutableStateFlow<List<AppError>>([])
+    private val reported = MutableStateFlow<List<PendingError>>([])
+    private val waiting = MutableStateFlow<List<PendingError>>([])
     private var listening: Job? = null
 
-    fun listenTo(errorBus: ErrorBus) {
+    fun listenTo(
+        errorBus: ErrorBus,
+        overlays: OpenOverlays,
+    ) {
         if (listening?.isActive == true) return
         listening =
             viewModelScope.launch {
+                launch { overlays.unread.collect { waiting.add(PendingError(error = null, message = it)) } }
                 errorBus.errors.collect { error ->
                     // WARN, debugInfo included: DEBUG never reaches the on-device log a user shares, and the
                     // per-instance detail is the only part of the line that says why.
                     logger.warn { error.surfacedLogLine() }
-                    if (!error.isShownByItsScreen) waiting.update { it + error }
+                    if (!error.isShownByItsScreen) reported.add(PendingError(error, error.snackbarMessage()))
                 }
             }
     }
+
+    /** The first in line may be on screen, and [shown] takes it off, so it is never the one to go. */
+    private fun MutableStateFlow<List<PendingError>>.add(next: PendingError) =
+        update { pending ->
+            when {
+                pending.any { it.message == next.message } -> pending
+                pending.size < MAX_PENDING -> pending + next
+                else -> pending.take(1) + pending.drop(2) + next
+            }
+        }
 
     /** The app's messages are gone for good, as signing out takes them: nothing left over greets the next reader. */
     fun stopListening() {
         listening?.cancel()
         listening = null
+        reported.value = []
         waiting.value = []
     }
 
+    /** The oldest error whose place isn't settled. It stays first in line until [settled]. */
+    suspend fun awaitReported(): PendingError = reported.first { it.isNotEmpty() }.first()
+
+    /** [next] is said in the sheet or dialog that has [inOverlay], or waits for the snackbar where there is none. */
+    fun settled(
+        next: PendingError,
+        inOverlay: OverlayErrors?,
+    ) {
+        if (inOverlay != null) inOverlay.show(next.message) else waiting.add(next)
+        reported.update { it.drop(1) }
+    }
+
     /** The oldest error waiting. It stays first in line until [shown]. */
-    suspend fun awaitNext(): AppError = waiting.first { it.isNotEmpty() }.first()
+    suspend fun awaitNext(): PendingError = waiting.first { it.isNotEmpty() }.first()
 
     fun shown() = waiting.update { it.drop(1) }
 }
 
 /** Errors the screen that caused them explains itself, naming what is in the way: Book Detail's delete dialog. */
 private val AppError.isShownByItsScreen: Boolean get() = this is BookError.FolderNotExclusive
+
+/**
+ * The open sheet or dialog that says [error] itself, if any. The live connection dropping is no answer to what a sheet
+ * asked, and the app offers to reconnect, so that one is never a sheet's to say.
+ */
+private fun OpenOverlays.errorsFor(error: AppError): OverlayErrors? =
+    errors.takeUnless { error is SyncError.RealtimeDisconnected }
 
 /**
  * The user-facing snackbar text for [this] error. For [AuthError.RateLimited] it surfaces the

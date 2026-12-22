@@ -13,6 +13,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import kotlinx.browser.document
 import org.jetbrains.compose.web.renderComposable
 import org.w3c.dom.HTMLElement
@@ -60,11 +61,13 @@ internal fun readyDetail(
     shares: List<CollectionShareItem> = [],
     showAddMemberSheet: Boolean = false,
     availableUsers: List<AdminUserInfo> = [],
+    userLoadFailed: Boolean = false,
     isLoadingUsers: Boolean = false,
     showAddBooks: Boolean = false,
     bookQuery: String = "",
     bookResults: List<SearchHit> = [],
     isSearchingBooks: Boolean = false,
+    bookSearchFailed: Boolean = false,
 ): AdminCollectionDetailUiState.Ready =
     AdminCollectionDetailUiState.Ready(
         collection = collection(name = name, isSystem = isSystem),
@@ -77,10 +80,12 @@ internal fun readyDetail(
         showAddMemberSheet = showAddMemberSheet,
         isLoadingUsers = isLoadingUsers,
         availableUsers = availableUsers,
+        userLoadFailed = userLoadFailed,
         showAddBooks = showAddBooks,
         bookQuery = bookQuery,
         bookResults = bookResults,
         isSearchingBooks = isSearchingBooks,
+        bookSearchFailed = bookSearchFailed,
     )
 
 @Suppress("LongParameterList")
@@ -135,6 +140,15 @@ private fun labelled(
     .asList()
     .filterIsInstance<HTMLElement>()
     .firstOrNull { it.getAttribute("aria-label") == label }
+
+private fun dialogButton(
+    host: HTMLElement,
+    label: String,
+) = host
+    .querySelectorAll("dialog.dlg button")
+    .asList()
+    .filterIsInstance<HTMLElement>()
+    .firstOrNull { it.textContent == label }
 
 private fun text(
     host: HTMLElement,
@@ -314,6 +328,21 @@ class CollectionDetailPageTest :
             busy.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "Searching…"
         }
 
+        test("a book search that failed offers another go instead of claiming nothing matched") {
+            val asked = mutableListOf<String>()
+            val host =
+                page(
+                    readyDetail(showAddBooks = true, bookQuery = "dune", bookSearchFailed = true),
+                    onBookQuery = { asked += it },
+                )
+
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldNotContain "Nothing matched"
+            dialogButton(host, "Try again").shouldNotBeNull().click()
+            awaitFrame()
+
+            asked shouldContainExactly ["dune"]
+        }
+
         test("typing in the search panel reports the query") {
             val seen = mutableListOf<String>()
             val host = page(readyDetail(showAddBooks = true), onBookQuery = { seen += it })
@@ -405,6 +434,50 @@ class CollectionDetailPageTest :
 
             nobody.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "nobody else on this server"
             allShared.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "already has this collection"
+        }
+
+        // The ViewModel leaves out the people who already have it, so an empty list alone can't say which.
+        test("nobody left to share with is not the same as nobody else on the server") {
+            val host = page(readyDetail(showAddMemberSheet = true, shares = [shareFixture(userId = "u2")]))
+
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "already has this collection"
+        }
+
+        test("people who couldn't be loaded are not reported as nobody, and can be asked for again") {
+            var loads = 0
+            val host =
+                page(
+                    readyDetail(showAddMemberSheet = true, userLoadFailed = true),
+                    onShowAddMember = { loads++ },
+                )
+
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldNotContain "nobody else"
+            dialogButton(host, "Try again").shouldNotBeNull().click()
+            awaitFrame()
+
+            loads shouldBe 1
+        }
+
+        test("an older failure on the page doesn't pass for the picker's") {
+            val host = page(readyDetail(showAddMemberSheet = true, error = "Could not remove the book"))
+
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldContain "nobody else"
+            dialogButton(host, "Try again").shouldBeNull()
+        }
+
+        test("people offered before all have it now, but a failed load can't say that is everyone") {
+            val host =
+                page(
+                    readyDetail(
+                        showAddMemberSheet = true,
+                        availableUsers = [personFixture(id = "u2")],
+                        shares = [shareFixture(userId = "u2")],
+                        userLoadFailed = true,
+                    ),
+                )
+
+            host.querySelector("dialog.dlg")?.textContent.orEmpty() shouldNotContain "Everyone on this server"
+            dialogButton(host, "Try again").shouldNotBeNull()
         }
 
         test("picking a person shares with them") {

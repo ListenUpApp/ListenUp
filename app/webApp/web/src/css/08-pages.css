@@ -839,6 +839,7 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
 .luw .cdet-x { flex: none; }
 /* Capped and scrollable: a library search can return far more rows than a dialog can hold. */
 .luw .cdet-results, .luw .cdet-people { display: flex; flex-direction: column; gap: 2px; max-height: 15rem; overflow-y: auto; margin: var(--sp-12) 0; }
+.luw .cdet-retry { align-self: flex-start; margin-top: var(--sp-8); }
 .luw .cdet-result, .luw .cdet-person { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.5rem 0.6rem; border: none; border-radius: 10px; background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; }
 @media (hover: hover) { .luw .cdet-result:hover, .luw .cdet-person:hover { background: var(--surface-3); } }
 .luw .cdet-result-t, .luw .cdet-person-n { flex: 1; min-width: 0; font-size: var(--fs-ui); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

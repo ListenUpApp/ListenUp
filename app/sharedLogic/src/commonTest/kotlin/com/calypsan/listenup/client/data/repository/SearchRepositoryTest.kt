@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.dto.image.ImageFraming
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.FolderId
@@ -28,6 +29,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -109,7 +111,7 @@ class SearchRepositoryTest :
 
         test("blank query short-circuits to an empty result without touching the index") {
             runTest {
-                val result = repository { }.search("   ")
+                val result = repository { }.search("   ").shouldSucceed()
                 result.total shouldBe 0
                 result.hits.shouldBeEmpty()
             }
@@ -144,7 +146,7 @@ class SearchRepositoryTest :
                         everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val result = repo.search("brandon")
+                val result = repo.search("brandon").shouldSucceed()
 
                 result.hits.map { it.type } shouldContainExactlyInAnyOrder
                     [SearchHitType.BOOK, SearchHitType.CONTRIBUTOR, SearchHitType.SERIES]
@@ -171,7 +173,12 @@ class SearchRepositoryTest :
                         everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val hits = repo.search("le guin").hits.filter { it.type == SearchHitType.CONTRIBUTOR }
+                val hits =
+                    repo
+                        .search("le guin")
+                        .shouldSucceed()
+                        .hits
+                        .filter { it.type == SearchHitType.CONTRIBUTOR }
 
                 val framed = hits.first { it.id == "framed" }
                 framed.imagePath shouldBe "contributors/abc.jpg"
@@ -205,7 +212,12 @@ class SearchRepositoryTest :
                         everySuspend { searchSeries(any(), any()) } returns [era1]
                     }
 
-                val hit = repo.search("era", types = [SearchHitType.SERIES]).hits.single()
+                val hit =
+                    repo
+                        .search("era", types = [SearchHitType.SERIES])
+                        .shouldSucceed()
+                        .hits
+                        .single()
 
                 hit.seriesPath shouldBe ["Cosmere", "Mistborn"]
                 hit.bookCount shouldBe 2
@@ -223,7 +235,7 @@ class SearchRepositoryTest :
                         everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val result = repo.search("brandon", types = [SearchHitType.BOOK])
+                val result = repo.search("brandon", types = [SearchHitType.BOOK]).shouldSucceed()
 
                 result.hits.first { it.type == SearchHitType.BOOK }.coverHash shouldBe "abc123"
             }
@@ -240,7 +252,7 @@ class SearchRepositoryTest :
                         everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val hits = repo.search("mist", types = [SearchHitType.BOOK]).hits
+                val hits = repo.search("mist", types = [SearchHitType.BOOK]).shouldSucceed().hits
 
                 hits.associate { it.id to it.isHeld } shouldBe mapOf("held" to true, "visible" to false)
             }
@@ -256,9 +268,20 @@ class SearchRepositoryTest :
                         everySuspend { searchTags(any(), any()) } returns []
                     }
 
-                val result = repo.search("test", types = [SearchHitType.BOOK, SearchHitType.CONTRIBUTOR])
+                val result = repo.search("test", types = [SearchHitType.BOOK, SearchHitType.CONTRIBUTOR]).shouldSucceed()
 
                 result.hits.map { it.name } shouldBe ["Survivor"]
             }
         }
+
+        test("a search none of whose types could be read has failed, and found nothing out") {
+            runTest {
+                val repo = searchRepositoryOver(unreadableIndex())
+
+                repo.search("test").shouldBeInstanceOf<AppResult.Failure>()
+                repo.search("test", types = [SearchHitType.BOOK]).shouldBeInstanceOf<AppResult.Failure>()
+            }
+        }
     })
+
+private fun <T> AppResult<T>.shouldSucceed(): T = shouldBeInstanceOf<AppResult.Success<T>>().data

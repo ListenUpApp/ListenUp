@@ -513,7 +513,7 @@ private class FakeSearch : SearchRepository {
         genres: List<String>?,
         genrePath: String?,
         limit: Int,
-    ): SearchResult = error("the assistant searches only playable books")
+    ): AppResult<SearchResult> = error("the assistant searches only playable books")
 
     override suspend fun searchPlayableBooks(
         query: String,
