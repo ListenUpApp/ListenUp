@@ -133,10 +133,10 @@ private struct SettingLandingModifier: ViewModifier {
 
 /// The measures of a landing.
 enum SettingLanding {
-    /// The share of the page kept free below the row. Less of it at the accessibility sizes, where one row can fill
-    /// half the page and would lose its top under the title.
+    /// The share of the page kept free below the row. None at the accessibility sizes, where one row can fill most of
+    /// the page and would lose its top under the title: the middle of the page is where all of it fits.
     static func roomBelow(at size: DynamicTypeSize) -> CGFloat {
-        size.isAccessibilitySize ? 0.25 : 0.5
+        size.isAccessibilitySize ? 0 : 0.5
     }
 
     /// Long enough for the page to take the room in before it scrolls.

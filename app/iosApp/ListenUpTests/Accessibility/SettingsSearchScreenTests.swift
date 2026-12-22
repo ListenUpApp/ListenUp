@@ -149,18 +149,21 @@ struct SettingsSearchScreenTests {
     }
 
     nonisolated enum Landing: CaseIterable {
-        case bedtime, ignoreArticles, signOut, bedtimeLargest, signOutLargest
+        case bedtime, ignoreArticles, signOut, bedtimeLargest, ignoreArticlesLargest, signOutLargest
 
         @MainActor var setting: SettingId {
             switch self {
             case .bedtime, .bedtimeLargest: .bedtime
-            case .ignoreArticles: .ignoreArticles
+            case .ignoreArticles, .ignoreArticlesLargest: .ignoreArticles
             case .signOut, .signOutLargest: .signOut
             }
         }
 
         @MainActor var text: DynamicTypeSize {
-            self == .bedtimeLargest || self == .signOutLargest ? .accessibility5 : .large
+            switch self {
+            case .bedtime, .ignoreArticles, .signOut: .large
+            case .bedtimeLargest, .ignoreArticlesLargest, .signOutLargest: .accessibility5
+            }
         }
 
         /// The last row has no page below it to bring it up, and at the largest text one row fills half the page.
