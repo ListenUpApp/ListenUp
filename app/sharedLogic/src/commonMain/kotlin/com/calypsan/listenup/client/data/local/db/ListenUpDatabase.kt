@@ -191,6 +191,9 @@ internal abstract class ListenUpDatabase : RoomDatabase() {
 
     abstract fun listeningEventDao(): ListeningEventDao
 
+    /** Access to a listener's history with the books and chapters that name it. */
+    abstract fun listeningHistoryDao(): ListeningHistoryDao
+
     abstract fun activityDao(): ActivityDao
 
     abstract fun userStatsDao(): UserStatsDao

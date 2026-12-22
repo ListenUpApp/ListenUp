@@ -1,11 +1,13 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.repository.ListeningHistoryRepositoryImpl
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.StatsRepositoryImpl
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
@@ -37,6 +39,18 @@ internal val listeningModule: Module =
                 genreDao = get(),
                 playbackPositionDao = get(),
                 authSession = get(),
+                statsZone = statsZone(get<UserPreferencesRepository>().observePreferences()),
+            )
+        }
+
+        // The listener's history by day, from the same local events
+        single<ListeningHistoryRepository> {
+            ListeningHistoryRepositoryImpl(
+                dao = get(),
+                chapterDao = get(),
+                authSession = get(),
+                imageStorage = get(),
+                deviceInfo = get(),
                 statsZone = statsZone(get<UserPreferencesRepository>().observePreferences()),
             )
         }

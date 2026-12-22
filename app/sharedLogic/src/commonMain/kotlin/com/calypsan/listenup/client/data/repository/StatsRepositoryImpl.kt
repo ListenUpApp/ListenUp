@@ -185,7 +185,7 @@ private fun computeStreaks(
  * causes the window bounds to be recomputed each minute so the active day
  * bucket rolls over at local midnight without any manual refresh.
  */
-private fun midnightPulse(): Flow<Unit> =
+internal fun midnightPulse(): Flow<Unit> =
     flow {
         emit(Unit)
         while (true) {
