@@ -91,11 +91,10 @@ class StatsRecorderIsSoleStatsWriterRule :
     companion object {
         /**
          * Holders of [com.calypsan.listenup.server.services.UserStatsRepository] allowed to call
-         * `.upsert(`: the ordered choke-point itself, the idempotent full-rebuild it calls for
-         * [com.calypsan.listenup.server.services.StatsEvent.BulkRecompute], and the lazy window-decay
-         * self-heal `UserStatsRepository.pullSince` triggers (also an idempotent re-derive).
+         * `.upsert(`: the ordered choke-point itself, and the idempotent full-rebuild it calls for
+         * [com.calypsan.listenup.server.services.StatsEvent.BulkRecompute].
          */
-        val USER_STATS_WRITE_ALLOWLIST = setOf("StatsRecorder", "UserStatsBackfillService", "UserStatsUpdater")
+        val USER_STATS_WRITE_ALLOWLIST = setOf("StatsRecorder", "UserStatsBackfillService")
 
         /**
          * Holders of [com.calypsan.listenup.server.services.BookReadsRepository] allowed to call its

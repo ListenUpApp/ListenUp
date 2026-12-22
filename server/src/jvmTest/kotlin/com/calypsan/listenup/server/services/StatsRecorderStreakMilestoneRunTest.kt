@@ -73,7 +73,6 @@ class StatsRecorderStreakMilestoneRunTest :
             val activities: ActivityRepository,
             val recorder: StatsRecorder,
             val activityRecorder: ActivityRecorder,
-            val updater: UserStatsUpdater,
         ) {
             /** Commits [event] and runs its cascade as the server would on arrival at [clock]'s now. */
             suspend fun arrive(event: ListeningEventSyncPayload) {
@@ -116,7 +115,6 @@ class StatsRecorderStreakMilestoneRunTest :
                         clock = clock,
                     ),
                 activityRecorder = activityRecorder,
-                updater = UserStatsUpdater(sql = sql, userStatsRepo = userStatsRepo),
             )
         }
 
@@ -138,7 +136,7 @@ class StatsRecorderStreakMilestoneRunTest :
                     // streak broken — Oct 2's listening is still sitting on the phone.
                     val syncedAt = at(LocalDate(2026, 10, 3), 7)
                     rig.clock.instant = syncedAt
-                    rig.updater.healStaleStats(userId, asOfMs = syncedAt.toEpochMilliseconds()) shouldBe true
+                    rig.recorder.healStaleStats(userId) shouldBe true
                     rig.userStatsRepo
                         .getForUser(userId)
                         .shouldNotBeNull()

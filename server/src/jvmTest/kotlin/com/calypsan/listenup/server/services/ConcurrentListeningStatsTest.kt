@@ -1,8 +1,13 @@
 package com.calypsan.listenup.server.services
 
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
 import com.calypsan.listenup.api.dto.activity.ActivityType
 import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.api.sync.UserStatsSyncPayload
+import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.scheduler.StatsFreshnessSweepTask
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.PublicProfileRepository
@@ -20,8 +25,18 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Time two devices played at once is one stretch of the listener's time, in every number the server keeps:
@@ -107,15 +122,64 @@ class ConcurrentListeningStatsTest :
                     f.hoursMilestones() shouldBe [10]
 
                     // The stored total falls below the milestone, as it does for someone whose overlap is no longer doubled.
-                    val _ =
-                        f.userStats.upsert(
-                            f.stats().copy(totalSecondsAllTime = 9 * 3_600L),
-                            clientOpId = null,
-                            userId = USER,
-                        )
+                    f.storeTotalSeconds(9 * 3_600L)
                     f.listen(span("next", "b1", fromMin = 0, toMin = 10))
 
                     f.hoursMilestones() shouldBe [10]
+                }
+            }
+        }
+
+        test("a sweep landing right after a listen is saved neither swallows its milestone nor announces it twice") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.listen(span("nine-hours", "b1", fromMin = -20 * 60, toMin = -20 * 60 + 9 * 60))
+
+                    f.duringNextCommit { f.heal() }
+                    f.listen(span("two-more", "b1", fromMin = 0, toMin = 2 * 60))
+                    f.hoursMilestones() shouldBe [10]
+
+                    f.sweep().runOnce() shouldBe 0
+                    f.hoursMilestones() shouldBe [10]
+                }
+            }
+        }
+
+        test("a listen saved while a sweep is working is not overwritten by the sweep's older answer") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.listen(span("first", "b1", fromMin = 0, toMin = 60))
+                    f.storeTotalSeconds(1L)
+
+                    val listen = f.afterNextSpanRead { f.listen(span("second", "b1", fromMin = 60, toMin = 90)) }
+                    f.heal() shouldBe true
+                    listen.await()
+
+                    f.stats().totalSecondsAllTime shouldBe 90 * 60L
+                    f.profiles
+                        .getById(USER)
+                        .shouldNotBeNull()
+                        .totalSecondsAllTime shouldBe 90 * 60L
+                }
+            }
+        }
+
+        test("a sweep that finds imported history the stored total lacks corrects it without announcing old milestones") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.listen(span("live", "b1", fromMin = 0, toMin = 10))
+                    // An import saves its sessions first and recomputes last; a sweep can land in between.
+                    f.persist(span("abs:1", "b1", fromMin = -100 * 60, toMin = -88 * 60))
+
+                    f.sweep().runOnce() shouldBe 1
+                    f.stats().totalSecondsAllTime shouldBe (12 * 60 + 10) * 60L
+                    f.recorder.record(StatsEvent.BulkRecompute(USER))
+                    f.listen(span("next", "b1", fromMin = 20, toMin = 30))
+
+                    f.hoursMilestones().shouldBeEmpty()
                 }
             }
         }
@@ -179,7 +243,7 @@ private fun spanMs(
 
 private fun UserStatsSyncPayload.withoutSubstrate() = copy(revision = 0L, updatedAt = 0L, createdAt = 0L)
 
-/** The live stats path over one database: every write goes through the real recorder and projection. */
+/** The live stats path over one database: every write goes through the real event store, recorder and projection. */
 private class ConcurrentListeningFixture(
     private val dbs: SqlTestDatabases,
 ) {
@@ -187,13 +251,17 @@ private class ConcurrentListeningFixture(
     private val bus = ChangeBus()
     private val registry = SyncRegistry()
     private val activities = ActivityRepository(db = dbs.sql)
-    private val events = ListeningEventRepository(db = dbs.sql, bus = ChangeBus(), registry = SyncRegistry())
+
+    // Its own bus, so work run from inside a commit's announcement never waits on that same announcement.
+    private val eventBus = ChangeBus()
+    private val recorderDriver = AfterSpanReadDriver(dbs.driver)
+    private val recorderSql = ListenUpDatabase(recorderDriver)
     val userStats = UserStatsRepository(db = dbs.sql, bus = bus, registry = registry, clock = clock)
     val profiles = PublicProfileRepository(db = dbs.sql, bus = bus, registry = registry)
     val maintainer = PublicProfileMaintainer(sql = dbs.sql, publicProfileRepo = profiles, clock = clock)
     val recorder =
         StatsRecorder(
-            sql = dbs.sql,
+            sql = recorderSql,
             userStatsRepo = userStats,
             bookReadsRepository = BookReadsRepository(db = dbs.sql),
             publicProfileMaintainer = maintainer,
@@ -201,6 +269,9 @@ private class ConcurrentListeningFixture(
             statsBackfill = UserStatsBackfillService(sql = dbs.sql, userStatsRepo = userStats, clock = clock),
             clock = clock,
         )
+    private val events =
+        ListeningEventRepository(db = dbs.sql, bus = eventBus, registry = SyncRegistry(), statsRecorder = recorder)
+    private val eventsOnly = ListeningEventRepository(db = dbs.sql, bus = ChangeBus(), registry = SyncRegistry())
 
     init {
         dbs.sql.seedTestUser(USER)
@@ -210,20 +281,54 @@ private class ConcurrentListeningFixture(
     }
 
     /** A new sweep, as after a restart: its first tick visits everyone. */
-    fun sweep() =
-        StatsFreshnessSweepTask(
-            sql = dbs.sql,
-            updater = UserStatsUpdater(dbs.sql, userStats, maintainer),
-            clock = clock,
-        )
+    fun sweep() = StatsFreshnessSweepTask(sql = dbs.sql, healer = recorder, clock = clock)
 
+    suspend fun heal(): Boolean = recorder.healStaleStats(USER)
+
+    /**
+     * Runs [work] between the next span's commit and anything that follows it, giving it [INTERLEAVE_WAIT] to
+     * finish. Work that must wait for the listen to be counted is still waiting then, and is dropped.
+     */
+    suspend fun duringNextCommit(work: suspend () -> Unit) {
+        val seen = eventBus.subscribe().replayCache.size
+        val _ =
+            interleaved.launch(Dispatchers.Unconfined) {
+                val _ = eventBus.subscribe().drop(seen).first()
+                runBlocking { val _ = withTimeoutOrNull(INTERLEAVE_WAIT) { work() } }
+            }
+    }
+
+    /**
+     * Starts [work] once the recorder has next read the spans and not yet written their total, and holds the
+     * recorder there until [work] is done or has shown for [INTERLEAVE_WAIT] that it is waiting its turn.
+     */
+    fun afterNextSpanRead(work: suspend () -> Unit): Deferred<Unit> {
+        val done = CompletableDeferred<Unit>()
+        recorderDriver.afterNextSpanRead = {
+            val _ =
+                interleaved.launch {
+                    work()
+                    val _ = done.complete(Unit)
+                }
+            runBlocking { val _ = withTimeoutOrNull(INTERLEAVE_WAIT) { done.await() } }
+        }
+        return done
+    }
+
+    private val interleaved = CoroutineScope(Dispatchers.Default)
+
+    /** Saves [span] without counting it, as an import does until its final recompute. */
     suspend fun persist(span: ListeningEventSyncPayload) {
-        val _ = events.upsert(span, clientOpId = null, userId = USER)
+        val _ = eventsOnly.upsert(span, clientOpId = null, userId = USER)
     }
 
     suspend fun listen(span: ListeningEventSyncPayload) {
-        persist(span)
-        recorder.record(StatsEvent.ListeningSessionClosed(userId = USER, span = span))
+        val _ = events.upsert(span, clientOpId = null, userId = USER)
+    }
+
+    /** Overwrites the stored all-time total, as an older server or an older counting rule left it. */
+    suspend fun storeTotalSeconds(seconds: Long) {
+        val _ = userStats.upsert(stats().copy(totalSecondsAllTime = seconds), clientOpId = null, userId = USER)
     }
 
     suspend fun stats(): UserStatsSyncPayload = userStats.getForUser(USER).shouldNotBeNull()
@@ -235,4 +340,30 @@ private class ConcurrentListeningFixture(
             .map { it.milestoneValue }
 
     suspend fun startedBooks() = activities.page(before = null, limit = 100).filter { it.type == ActivityType.STARTED_BOOK }
+}
+
+/** How long interleaved work gets to finish; work held back by a lock can never finish in it, however fast the machine. */
+private val INTERLEAVE_WAIT = 1.seconds
+
+/** Runs [afterNextSpanRead] once, just before the query that follows a user's spans in the stats derivation. */
+private class AfterSpanReadDriver(
+    private val delegate: SqlDriver,
+) : SqlDriver by delegate {
+    @Volatile
+    var afterNextSpanRead: (() -> Unit)? = null
+
+    override fun <R> executeQuery(
+        identifier: Int?,
+        sql: String,
+        mapper: (SqlCursor) -> QueryResult<R>,
+        parameters: Int,
+        binders: (SqlPreparedStatement.() -> Unit)?,
+    ): QueryResult<R> {
+        if ("COUNT(*)" in sql && "book_reads" in sql) {
+            val action = afterNextSpanRead
+            afterNextSpanRead = null
+            action?.invoke()
+        }
+        return delegate.executeQuery(identifier, sql, mapper, parameters, binders)
+    }
 }

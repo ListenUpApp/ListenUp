@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 /**
  * Wire DTO for one user's materialized listening stats — the lean fixed-shape
  * row that powers stats screens with a single row read. Maintained server-side
- * by `UserStatsUpdater` as listening events arrive and as playback positions
+ * by `StatsRecorder` as listening events arrive and as playback positions
  * flip `finished`. The window totals (`totalSecondsLast7Days` /
  * `totalSecondsLast30Days`) cover the shared
  * [com.calypsan.listenup.domain.stats.StatsWindow]s in the user's home timezone and

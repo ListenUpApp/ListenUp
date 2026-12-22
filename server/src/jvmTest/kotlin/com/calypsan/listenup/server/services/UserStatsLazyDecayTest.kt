@@ -4,18 +4,19 @@ import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.FixedClock
+import com.calypsan.listenup.server.testing.statsRecorder
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.longs.shouldBeGreaterThan
-import io.kotest.matchers.shouldBe
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
 /**
  * Verifies the lazy window-decay logic on [UserStatsRepository.pullSince]:
  *
- *  - A stale stats row (updatedAt > 1 hour ago) triggers [UserStatsUpdater.healStaleStats]
+ *  - A stale stats row (updatedAt > 1 hour ago) triggers [StaleStatsHealer.healStaleStats]
  *    before the page is returned, so the returned row reflects current windows.
  *  - A fresh stats row (updatedAt within the last hour) is returned unchanged —
  *    no recompute is fired.
@@ -94,19 +95,15 @@ class UserStatsLazyDecayTest :
 
                     val revisionAfterSeed = statsRepoThen.getForUser("u1").shouldNotBeNull().revision
 
-                    // Now create a repo with the current clock and a lazy-decay updater.
-                    val updaterWithNowClock =
-                        UserStatsUpdater(
-                            sql = sql,
-                            userStatsRepo = statsRepoThen,
-                        )
+                    // Now create a repo with the current clock and a lazy-decay healer.
+                    val healer = statsRecorder(statsRepoThen, clock = nowClock)
                     val statsRepoWithDecay =
                         UserStatsRepository(
                             db = sql,
                             bus = bus,
                             registry = SyncRegistry(),
                             clock = nowClock,
-                            userStatsUpdaterProvider = { updaterWithNowClock },
+                            staleStatsHealer = { healer },
                         )
 
                     val page = statsRepoWithDecay.pullSince(userId = "u1", cursor = 0L, limit = 50)
@@ -156,18 +153,14 @@ class UserStatsLazyDecayTest :
 
                     val revisionAfterSeed = statsRepoThen.getForUser("u1").shouldNotBeNull().revision
 
-                    val updaterWithNowClock =
-                        UserStatsUpdater(
-                            sql = sql,
-                            userStatsRepo = statsRepoThen,
-                        )
+                    val healer = statsRecorder(statsRepoThen, clock = nowClock)
                     val statsRepoWithDecay =
                         UserStatsRepository(
                             db = sql,
                             bus = bus,
                             registry = SyncRegistry(),
                             clock = nowClock,
-                            userStatsUpdaterProvider = { updaterWithNowClock },
+                            staleStatsHealer = { healer },
                         )
 
                     val page = statsRepoWithDecay.pullSince(userId = "u1", cursor = 0L, limit = 50)
@@ -182,7 +175,7 @@ class UserStatsLazyDecayTest :
         }
 
         test("production-like wiring (lazy provider) fires recompute when stale") {
-            // Mirrors the Koin binding shape: `userStatsUpdaterProvider = { get<UserStatsUpdater>() }`.
+            // Mirrors the Koin binding shape: `staleStatsHealer = { get<StatsRecorder>() }`.
             // Both repos are constructed before the provider is ever invoked — no cycle at start-up.
             // The provider is only called on first pullSince(), by which time both are live.
             withSqlDatabase {
@@ -193,23 +186,19 @@ class UserStatsLazyDecayTest :
 
                 // statsRepoThen seeds the stale row.
                 val statsRepoThen = UserStatsRepository(db = sql, bus = bus, registry = SyncRegistry(), clock = thenClock)
-                // Production-like repo: provider returns the updater, but the updater is not
+                // Production-like repo: provider returns the recorder, but the recorder is not
                 // yet constructed when statsRepoWithDecay is constructed — same as Koin.
-                lateinit var updater: UserStatsUpdater
+                lateinit var recorder: StatsRecorder
                 val statsRepoWithDecay =
                     UserStatsRepository(
                         db = sql,
                         bus = bus,
                         registry = SyncRegistry(),
                         clock = nowClock,
-                        userStatsUpdaterProvider = { updater },
+                        staleStatsHealer = { recorder },
                     )
-                // Construct the updater after the repo — mirroring Koin's resolution order.
-                updater =
-                    UserStatsUpdater(
-                        sql = sql,
-                        userStatsRepo = statsRepoThen,
-                    )
+                // Construct the recorder after the repo — mirroring Koin's resolution order.
+                recorder = statsRecorder(statsRepoThen, clock = nowClock)
 
                 val eventRepo = ListeningEventRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
 

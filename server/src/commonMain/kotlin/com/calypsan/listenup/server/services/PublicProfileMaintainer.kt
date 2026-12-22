@@ -17,7 +17,7 @@ private val logger = loggerFor<PublicProfileMaintainer>()
 
 /**
  * Rebuilds the global `public_profiles` projection from the authoritative `users`
- * and `user_stats` tables. Called whenever a user's stats change (via [UserStatsUpdater]),
+ * and `user_stats` tables. Called whenever a user's stats change (via [StatsRecorder]),
  * their identity changes (via `ProfileServiceImpl`), or they are created/deleted.
  * Idempotent: [refresh] always rewrites the full row from source.
  *
@@ -176,15 +176,6 @@ class PublicProfileMaintainer(
                 ) { "public_profiles refresh failed for $userId; projection will self-heal on next backfill" }
             }
     }
-
-    /** Best-effort [refreshIfChanged]; see [refreshBestEffort]. Returns `false` when the refresh failed. */
-    suspend fun refreshIfChangedBestEffort(userId: String): Boolean =
-        runCatchingCancellable { refreshIfChanged(userId) }
-            .onFailure { failure ->
-                logger.warn(
-                    failure,
-                ) { "public_profiles refresh failed for $userId; projection will self-heal on next backfill" }
-            }.getOrDefault(false)
 
     /** Best-effort [tombstone]; see [refreshBestEffort]. */
     suspend fun tombstoneBestEffort(userId: String) {

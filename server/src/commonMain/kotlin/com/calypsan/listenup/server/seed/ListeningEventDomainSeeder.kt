@@ -23,7 +23,7 @@ private const val ONE_DAY_MS = 86_400_000L
 /**
  * Seeds demo listening events for the [UserDomainSeeder.DEMO_EMAIL] account,
  * distributed across the last 7 days so the materialized `user_stats` row
- * (populated by `UserStatsUpdater` inside each [ListeningEventRepository.upsert]
+ * (populated by `StatsRecorder` inside each [ListeningEventRepository.upsert]
  * call) reflects a non-trivial recent listening pattern:
  * - `totalSecondsLast7Days` becomes non-zero
  * - `currentStreakDays` shows realistic multi-day progression

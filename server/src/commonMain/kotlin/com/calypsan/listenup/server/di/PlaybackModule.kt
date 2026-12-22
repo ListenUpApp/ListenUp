@@ -38,7 +38,6 @@ import com.calypsan.listenup.server.services.SittingsBackfill
 import com.calypsan.listenup.server.services.StatsRecorder
 import com.calypsan.listenup.server.services.UserStatsBackfillService
 import com.calypsan.listenup.server.services.UserStatsRepository
-import com.calypsan.listenup.server.services.UserStatsUpdater
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -53,18 +52,16 @@ import org.koin.dsl.module
  *  - [StatsRecorder] — the single write choke-point for every stats-affecting trigger; dispatches each
  *    `StatsEvent` through a fixed ordering (durable source rows → `user_stats` →
  *    `public_profiles.refresh()` → activity emission). Injected into [PlaybackPositionRepository] and
- *    [ListeningEventRepository] in place of the direct [UserStatsUpdater]/[BookReadsRepository]/
- *    [ActivityRecorder] wiring they used before.
+ *    [ListeningEventRepository] in place of the direct [BookReadsRepository]/[ActivityRecorder] wiring they
+ *    used before. Also the [StaleStatsHealer] the pull path and the freshness sweep correct old rows through.
  *  - [PlaybackPositionRepository] — per-user `(userId, bookId)` resume positions; `createdAtStart = true`
  *    so its `init` block registers `"playback_positions"` with [com.calypsan.listenup.server.sync.SyncRegistry]
  *    at bootstrap. Receives [ActiveSessionRepository] for the completion cascade and [StatsRecorder] to
  *    route the finish-flip / start-and-re-read cascade.
- *  - [UserStatsUpdater] — the lazy window-decay self-heal [UserStatsRepository.pullSince] depends on; the
- *    event-driven write cascade it used to own now lives in [StatsRecorder].
  *  - [UserStatsRepository] — materialized per-user stats; `createdAtStart = true`; receives
- *    [UserStatsUpdater] via a **lazy provider** (`userStatsUpdaterProvider = { get<UserStatsUpdater>() }`)
- *    to break the construction-time mutual reference: [UserStatsRepository] needs [UserStatsUpdater]
- *    for lazy window-decay, and [UserStatsUpdater] needs [UserStatsRepository] to write recomputed rows.
+ *    [StatsRecorder] via a **lazy provider** (`staleStatsHealer = { get<StatsRecorder>() }`)
+ *    to break the construction-time mutual reference: [UserStatsRepository] needs [StatsRecorder]
+ *    for lazy window-decay, and [StatsRecorder] needs [UserStatsRepository] to write recomputed rows.
  *    The provider is only invoked at runtime inside `pullSince`, by which time both singletons resolve.
  *  - [ListeningEventRepository] — per-user listening spans; `createdAtStart = true`; fires
  *    `statsRecorder.record(StatsEvent.ListeningSessionClosed(...))` atomically on every upsert.
@@ -138,24 +135,17 @@ fun playbackModule(
                 activeSessionRepo = get(),
             )
         }
-        // UserStatsRepository references UserStatsUpdater (for lazy window decay), while
-        // UserStatsUpdater references UserStatsRepository (to write recomputed rows). The lazy
-        // provider `{ get<UserStatsUpdater>() }` breaks the construction-time cycle: Koin resolves
-        // UserStatsRepository first, then UserStatsUpdater. The provider is only invoked at
+        // UserStatsRepository references StatsRecorder (for lazy window decay), while
+        // StatsRecorder references UserStatsRepository (to write recomputed rows). The lazy
+        // provider `{ get<StatsRecorder>() }` breaks the construction-time cycle: Koin resolves
+        // UserStatsRepository first, then StatsRecorder. The provider is only invoked at
         // runtime inside pullSince(), by which time both singletons are fully resolved.
         single(createdAtStart = true) {
             UserStatsRepository(
                 db = get<ListenUpDatabase>(),
                 bus = get(),
                 registry = get(),
-                userStatsUpdaterProvider = { get<UserStatsUpdater>() },
-            )
-        }
-        single {
-            UserStatsUpdater(
-                sql = get<ListenUpDatabase>(),
-                userStatsRepo = get(),
-                publicProfileMaintainer = get(),
+                staleStatsHealer = { get<StatsRecorder>() },
             )
         }
         single(createdAtStart = true) {
@@ -168,7 +158,7 @@ fun playbackModule(
         }
         single { UserStatsBackfillService(sql = get<ListenUpDatabase>(), userStatsRepo = get()) }
         single { ActiveSessionCleanupTask(sql = get(), bus = get()) }
-        single { StatsFreshnessSweepTask(sql = get(), updater = get()) }
+        single { StatsFreshnessSweepTask(sql = get(), healer = get<StatsRecorder>()) }
         single<PlaybackService> {
             PlaybackServiceImpl(
                 bookRepository = get<BookRepository>(),

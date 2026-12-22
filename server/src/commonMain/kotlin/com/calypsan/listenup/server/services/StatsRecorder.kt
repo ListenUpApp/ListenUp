@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.services
 import com.calypsan.listenup.api.dto.activity.ActivityType
 import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.api.dto.activity.RealListen
+import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.api.sync.UserStatsSyncPayload
 import com.calypsan.listenup.domain.stats.countedOnce
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
@@ -42,9 +43,8 @@ private val log = loggerFor<StatsRecorder>()
  * the user's sittings once.
  *
  * `UserStatsRepository.upsert` and `BookReadsRepository.recordRead` are restricted to this class
- * (plus [UserStatsBackfillService], which this class calls for [StatsEvent.BulkRecompute], and
- * [UserStatsUpdater], whose surviving lazy window-decay self-heal is a separate idempotent
- * re-derive) by [com.calypsan.listenup.server.konsist.StatsRecorderIsSoleStatsWriterRule].
+ * (plus [UserStatsBackfillService], which this class calls for [StatsEvent.BulkRecompute])
+ * by [com.calypsan.listenup.server.konsist.StatsRecorderIsSoleStatsWriterRule].
  */
 class StatsRecorder(
     private val sql: ListenUpDatabase,
@@ -56,27 +56,74 @@ class StatsRecorder(
     private val clock: Clock = Clock.System,
     private val hardcoverPush: HardcoverPushHook = HardcoverPushHook.None,
     private val sittings: SittingsHook = SittingsHook.None,
-) {
+) : StaleStatsHealer {
     /**
-     * Serializes [record] per user id: without this, two concurrent cascades for the same user
+     * Serializes every stats write per user id: without this, two concurrent cascades for the same user
      * (two devices closing sessions, or a retried outbox op racing a live one) could both read the
-     * same base `user_stats` row and both emit the same milestone crossing. See the class KDoc for
+     * same base `user_stats` row and both emit the same milestone crossing, and a [healStaleStats] could
+     * write an answer it worked out before the latest listen. See the class KDoc for
      * the read-base → re-derive → upsert → emit sequence this protects.
      */
     private val userLock = KeyedMutex()
 
     /** Routes [event] through its fixed ordering. See the class KDoc for the contract. */
-    suspend fun record(event: StatsEvent) {
-        userLock.withLock(event.userId) {
-            when (event) {
-                is StatsEvent.BookCompleted -> recordBookCompleted(event)
-                is StatsEvent.BookRestarted -> recordBookRestarted(event)
-                is StatsEvent.ListeningSessionClosed -> recordListeningSessionClosed(event)
-                is StatsEvent.BulkRecompute -> recordBulkRecompute(event)
-                is StatsEvent.HomeZoneChanged -> recordHomeZoneChanged(event)
-            }
+    suspend fun record(event: StatsEvent) = userLock.withLock(event.userId) { recordLocked(event) }
+
+    /**
+     * Saves one closed span through [commit] and records what it returns, with no other stats write for
+     * [userId] in between.
+     *
+     * The stored total must not take in a span before its own cascade reads it as the base: a
+     * [healStaleStats] landing between the two would, and the milestone that span crossed would then look
+     * already passed and never be announced. [commit] returns its result and the span to count, or `null`
+     * when there is nothing new to count. It must not call back into this recorder: the lock is not reentrant.
+     */
+    suspend fun <T> recordSession(
+        userId: String,
+        commit: suspend () -> Pair<T, ListeningEventSyncPayload?>,
+    ): T =
+        userLock.withLock(userId) {
+            val [result, newSpan] = commit()
+            if (newSpan != null) recordLocked(StatsEvent.ListeningSessionClosed(userId = userId, span = newSpan))
+            result
+        }
+
+    private suspend fun recordLocked(event: StatsEvent) {
+        when (event) {
+            is StatsEvent.BookCompleted -> recordBookCompleted(event)
+            is StatsEvent.BookRestarted -> recordBookRestarted(event)
+            is StatsEvent.ListeningSessionClosed -> recordListeningSessionClosed(event)
+            is StatsEvent.BulkRecompute -> recordBulkRecompute(event)
+            is StatsEvent.HomeZoneChanged -> recordHomeZoneChanged(event)
         }
     }
+
+    /**
+     * Re-derives [userId]'s stats as of now, with the same [deriveUserStats] the cascade uses, and writes the
+     * row only if it differs. Then refreshes the projection if *its* row moved — its windowed books and streak
+     * columns roll over at midnight even when `user_stats` doesn't.
+     *
+     * Every derived field is compared, not only the ones the clock moves, so a row written under an older
+     * counting rule (time on two devices at once used to count twice) is corrected too.
+     *
+     * Announces no milestone. Live listening is always counted by its own cascade ([recordSession]), so a total
+     * found too low here is history that arrived another way: an import whose recompute has yet to run or never
+     * did, or a listen whose cascade a crash cut off. Those can't be told apart, and an old milestone announced
+     * as news is worse than a missed one.
+     */
+    override suspend fun healStaleStats(userId: String): Boolean =
+        userLock.withLock(userId) {
+            val existing = userStatsRepo.getForUser(userId) ?: return@withLock false
+            val tz = sql.homeTimeZone(userId)
+            val derived =
+                deriveUserStats(sql = sql, userId = userId, nowMs = clock.now().toEpochMilliseconds(), tz = tz)
+            val drifted = derived != existing.copy(revision = 0L, updatedAt = 0L, createdAt = 0L)
+            if (drifted) {
+                val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
+            }
+            val projectionHealed = publicProfileMaintainer.refreshIfChanged(userId, tz)
+            drifted || projectionHealed
+        }
 
     /**
      * `book_reads` (via the coverage rule — append a new read or merge a below-threshold replay) →
@@ -463,7 +510,7 @@ class StatsRecorder(
         private val LISTENING_MILESTONES = [10, 50, 100, 250, 500, 1000]
     }
 
-    /** A zero-valued `user_stats` payload for a user with no prior row — moved from [UserStatsUpdater]. */
+    /** A zero-valued `user_stats` payload for a user with no prior row. */
     private fun emptyStatsFor(userId: String): UserStatsSyncPayload =
         UserStatsSyncPayload(
             id = userId,

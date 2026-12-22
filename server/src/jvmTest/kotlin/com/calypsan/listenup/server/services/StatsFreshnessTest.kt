@@ -9,6 +9,7 @@ import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.FixedClock
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.shouldSucceed
+import com.calypsan.listenup.server.testing.statsRecorder
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -98,15 +99,14 @@ class StatsFreshnessTest :
                         .single { it.id == "u1" }
                         .currentStreakDays shouldBe 5
 
-                    val updater =
-                        UserStatsUpdater(sql = sql, userStatsRepo = statsRepoThen, publicProfileMaintainer = maintainer)
+                    val healer = statsRecorder(statsRepoThen, maintainer, nowClock)
                     val statsRepoDecay =
                         UserStatsRepository(
                             db = sql,
                             bus = bus,
                             registry = SyncRegistry(),
                             clock = nowClock,
-                            userStatsUpdaterProvider = { updater },
+                            staleStatsHealer = { healer },
                         )
 
                     statsRepoDecay.pullSince(userId = "u1", cursor = 0L, limit = 50)
@@ -135,10 +135,9 @@ class StatsFreshnessTest :
                     seedLapsedUser(statsRepo, eventRepo)
                     maintainer.refresh("u1")
 
-                    val updater =
-                        UserStatsUpdater(sql = sql, userStatsRepo = statsRepo, publicProfileMaintainer = maintainer)
+                    val healer = statsRecorder(statsRepo, maintainer, nowClock)
                     val healed =
-                        StatsFreshnessSweepTask(sql = sql, updater = updater, clock = nowClock).runOnce()
+                        StatsFreshnessSweepTask(sql = sql, healer = healer, clock = nowClock).runOnce()
 
                     healed shouldBe 1
                     statsRepo.getForUser("u1").shouldNotBeNull().currentStreakDays shouldBe 0

@@ -14,7 +14,7 @@ import kotlinx.coroutines.withTimeout
 private const val ROUND_TRIP_TIMEOUT_SECONDS = 30
 
 /**
- * Tier 3 e2e: one listening event on the server triggers [UserStatsUpdater] which calls
+ * Tier 3 e2e: one listening event on the server triggers [StatsRecorder] which calls
  * [com.calypsan.listenup.server.services.PublicProfileMaintainer.refresh], which publishes a
  * `public_profiles` SSE event. The client's [com.calypsan.listenup.client.data.sync.domains.publicProfilesDomain]
  * handler applies it into
@@ -47,7 +47,7 @@ class PublicProfileSyncE2ETest :
 
                 engine.start(currentUserId = "u1")
 
-                // Trigger a listening event server-side: UserStatsUpdater fires and calls
+                // Trigger a listening event server-side: StatsRecorder fires and calls
                 // PublicProfileMaintainer.refresh("u1"), which publishes a public_profiles SSE.
                 serverListeningEventRepository.upsert(
                     ListeningEventSyncPayload(
@@ -110,7 +110,7 @@ class PublicProfileSyncE2ETest :
 
                 engine.start(currentUserId = "u1")
 
-                // Phase 1: fire a listening event so UserStatsUpdater calls
+                // Phase 1: fire a listening event so StatsRecorder calls
                 // PublicProfileMaintainer.refresh("u1"), publishing the initial row.
                 serverListeningEventRepository.upsert(
                     ListeningEventSyncPayload(
@@ -149,7 +149,7 @@ class PublicProfileSyncE2ETest :
                 )
 
                 // Phase 2: fire a second listening event (distinct id) to re-trigger
-                // UserStatsUpdater → PublicProfileMaintainer.refresh("u1"). The maintainer
+                // StatsRecorder → PublicProfileMaintainer.refresh("u1"). The maintainer
                 // re-reads display_name + tagline from the now-updated users row and publishes
                 // a fresh public_profiles SSE event that the client applies into Room.
                 serverListeningEventRepository.upsert(

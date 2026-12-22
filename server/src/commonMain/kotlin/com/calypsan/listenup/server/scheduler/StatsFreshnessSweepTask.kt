@@ -3,7 +3,7 @@ package com.calypsan.listenup.server.scheduler
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.logging.loggerFor
-import com.calypsan.listenup.server.services.UserStatsUpdater
+import com.calypsan.listenup.server.services.StaleStatsHealer
 import com.calypsan.listenup.server.services.homeTimeZone
 import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlin.time.Clock
@@ -42,7 +42,7 @@ private val log = loggerFor<StatsFreshnessSweepTask>()
  */
 internal class StatsFreshnessSweepTask(
     private val sql: ListenUpDatabase,
-    private val updater: UserStatsUpdater,
+    private val healer: StaleStatsHealer,
     private val clock: Clock = Clock.System,
     internal val interval: Duration = 15.minutes,
 ) {
@@ -72,7 +72,7 @@ internal class StatsFreshnessSweepTask(
         var healed = 0
         for (userId in userIds) {
             if (previous != null && !crossedLocalMidnight(userId, previous, now)) continue
-            if (updater.healStaleStats(userId, asOfMs = now.toEpochMilliseconds())) healed++
+            if (healer.healStaleStats(userId)) healed++
         }
         lastSweptAt = now
         if (healed > 0) log.info { "StatsFreshnessSweepTask rolled over $healed users' stats at local midnight" }

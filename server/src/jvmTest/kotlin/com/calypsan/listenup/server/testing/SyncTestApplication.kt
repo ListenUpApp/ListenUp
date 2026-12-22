@@ -28,7 +28,6 @@ import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.services.StatsRecorder
 import com.calypsan.listenup.server.services.UserStatsBackfillService
 import com.calypsan.listenup.server.services.UserStatsRepository
-import com.calypsan.listenup.server.services.UserStatsUpdater
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.PublicProfileRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
@@ -145,7 +144,7 @@ internal data class SyncTestScope(
  *   (domain `playback_positions`) and exposes it as [SyncTestScope.playbackPositionRepo].
  *   The table is created by the migrations, so no manual schema creation is needed.
  * @param playbackEvents when true, also wires [ListeningEventRepository], [UserStatsRepository],
- *   [UserStatsUpdater], and exposes [SyncTestScope.listeningEventRepo] and
+ *   [StatsRecorder], and exposes [SyncTestScope.listeningEventRepo] and
  *   [SyncTestScope.userStatsRepo]. Enables end-to-end tests of the
  *   record-event → stats materialization → sync catch-up path.
  * @param roleResolver maps an authenticated user id to its [UserRole]; the default grants
@@ -175,28 +174,21 @@ internal fun withTestApplication(
             if (playbackPositions) PlaybackPositionRepository(sqlDb, bus, registry) else null
 
         // Playback P2: events + stats. The lazy provider breaks the UserStatsRepository ↔
-        // UserStatsUpdater mutual reference — same pattern as the production Koin binding.
+        // StatsRecorder mutual reference — same pattern as the production Koin binding.
         val listeningEventRepo: ListeningEventRepository?
         val userStatsRepo: UserStatsRepository?
         var bookRepoForScope: BookRepository? = null
         if (playbackEvents) {
-            lateinit var updater: UserStatsUpdater
+            lateinit var statsRecorder: StatsRecorder
             val statsRepo =
                 UserStatsRepository(
                     db = sqlDb,
                     bus = bus,
                     registry = registry,
-                    userStatsUpdaterProvider = { updater },
+                    staleStatsHealer = { statsRecorder },
                 )
             val publicProfileMaintainer = buildPublicProfileMaintainer(sqlDb, bus, registry)
-            // Still constructed for UserStatsRepository's lazy window-decay provider above —
-            // the event-driven write cascade now lives entirely in StatsRecorder below.
-            updater =
-                UserStatsUpdater(
-                    sql = sqlDb,
-                    userStatsRepo = statsRepo,
-                )
-            val statsRecorder = buildStatsRecorder(sqlDb, driver, bus, registry, statsRepo, publicProfileMaintainer)
+            statsRecorder = buildStatsRecorder(sqlDb, driver, bus, registry, statsRepo, publicProfileMaintainer)
             val eventRepo =
                 ListeningEventRepository(
                     db = sqlDb,
