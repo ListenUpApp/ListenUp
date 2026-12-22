@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.data.repository
 
 import app.cash.turbine.test
 import com.calypsan.listenup.api.HardcoverService
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBookCandidate
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBookMatch
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
@@ -18,16 +20,46 @@ import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.RpcDispatch
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ServerUrl
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
+
+private val MAYA = AuthState.Authenticated(UserId("maya"), SessionId("s1"))
+private val NOOR = AuthState.Authenticated(UserId("noor"), SessionId("s2"))
+private val MAYA_CONNECTED = HardcoverConnection.Connected("maya", since = 1L)
+private val NOOR_CONNECTED = HardcoverConnection.Connected("noor", since = 2L)
+private val HOME = ServerUrl("http://home.example:8080")
+private val WORK = ServerUrl("http://work.example:8080")
+
+private fun TestScope.repositoryOver(
+    channel: RpcChannel<HardcoverService>,
+    authState: MutableStateFlow<AuthState> = MutableStateFlow(MAYA),
+    activeUrl: MutableStateFlow<ServerUrl?> = MutableStateFlow(HOME),
+    clock: Clock = Clock.System,
+) = HardcoverRepositoryImpl(
+    channel = channel,
+    authState = authState,
+    activeUrl = activeUrl,
+    scope = backgroundScope,
+    clock = clock,
+)
+
+private fun Flow<HardcoverConnection>.asEvents(): Flow<RpcEvent<HardcoverConnection>> = map { RpcEvent.Data(it) }
 
 /**
  * [HardcoverRepositoryImpl] over the real [RpcChannel] fold, driven by an in-memory
@@ -35,6 +67,7 @@ import kotlin.time.Instant
  * collects it for as long as it shows — so a server error or completion must resubscribe, and the
  * fresh subscription's current-value emit is what heals whatever was missed.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HardcoverRepositoryImplTest :
     FunSpec({
 
@@ -59,7 +92,7 @@ class HardcoverRepositoryImplTest :
                                 ),
                             ],
                     )
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 repository.observeConnection().test {
                     awaitItem() shouldBe HardcoverConnection.NotConnected()
@@ -84,7 +117,7 @@ class HardcoverRepositoryImplTest :
                                 flowOf(RpcEvent.Data(HardcoverConnection.Broken(HardcoverBrokenReason.REVOKED))),
                             ],
                     )
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 // Virtual time skips the backoff delay; a stream that died instead would time out.
                 repository.observeConnection().test {
@@ -106,7 +139,7 @@ class HardcoverRepositoryImplTest :
                                 flowOf(RpcEvent.Data(HardcoverConnection.NotOffered)),
                             ],
                     )
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 repository.observeConnection().test {
                     awaitItem() shouldBe HardcoverConnection.NotConnected(HardcoverLinkFailure.EXPIRED)
@@ -116,10 +149,115 @@ class HardcoverRepositoryImplTest :
             }
         }
 
+        test("everyone watching shares one watch, and a later one gets the current value at once") {
+            runTest {
+                val watch = MutableStateFlow<HardcoverConnection>(HardcoverConnection.NotConnected())
+                val service = FakeHardcoverService(subscriptions = [watch.asEvents()])
+                val repository = repositoryOver(RpcChannel.forTest(service))
+
+                repository.observeConnection().test {
+                    awaitItem() shouldBe HardcoverConnection.NotConnected()
+                    watch.value = MAYA_CONNECTED
+                    awaitItem() shouldBe MAYA_CONNECTED
+
+                    repository.observeConnection().test {
+                        awaitItem() shouldBe MAYA_CONNECTED
+                        watch.value = HardcoverConnection.NotOffered
+                        awaitItem() shouldBe HardcoverConnection.NotOffered
+                    }
+                    awaitItem() shouldBe HardcoverConnection.NotOffered
+                }
+                service.subscribeCount shouldBe 1
+            }
+        }
+
+        test("the watch stops with the last one watching, and the next one waits for a fresh answer") {
+            runTest {
+                val first = MutableStateFlow<HardcoverConnection>(HardcoverConnection.NotConnected())
+                val second = MutableSharedFlow<HardcoverConnection>()
+                val service = FakeHardcoverService(subscriptions = [first.asEvents(), second.asEvents()])
+                val repository = repositoryOver(RpcChannel.forTest(service))
+
+                repository.observeConnection().test { awaitItem() shouldBe HardcoverConnection.NotConnected() }
+                runCurrent()
+                first.subscriptionCount.value shouldBe 0
+
+                repository.observeConnection().test {
+                    runCurrent()
+                    expectNoEvents()
+                    second.emit(HardcoverConnection.NotOffered)
+                    awaitItem() shouldBe HardcoverConnection.NotOffered
+                }
+                service.subscribeCount shouldBe 2
+            }
+        }
+
+        test("signing out ends the watch, and nobody is shown the account that left") {
+            runTest {
+                val authState = MutableStateFlow<AuthState>(MAYA)
+                val watch = MutableStateFlow<HardcoverConnection>(MAYA_CONNECTED)
+                val service = FakeHardcoverService(subscriptions = [watch.asEvents()])
+                val repository = repositoryOver(RpcChannel.forTest(service), authState = authState)
+
+                repository.observeConnection().test {
+                    awaitItem() shouldBe MAYA_CONNECTED
+                    authState.value = AuthState.NeedsLogin()
+
+                    repository.observeConnection().test {
+                        runCurrent()
+                        expectNoEvents()
+                    }
+                    watch.subscriptionCount.value shouldBe 0
+                    expectNoEvents()
+                }
+                service.subscribeCount shouldBe 1
+            }
+        }
+
+        context("the connection from before is never shown again once") {
+            mapOf<String, (MutableStateFlow<AuthState>, MutableStateFlow<ServerUrl?>) -> Unit>(
+                "another account signs in" to { authState, _ -> authState.value = NOOR },
+                "the server changes" to { _, activeUrl -> activeUrl.value = WORK },
+            ).forEach { [change, apply] ->
+                test(change) {
+                    runTest {
+                        val authState = MutableStateFlow<AuthState>(MAYA)
+                        val activeUrl = MutableStateFlow<ServerUrl?>(HOME)
+                        val before = MutableStateFlow<HardcoverConnection>(MAYA_CONNECTED)
+                        val after = MutableSharedFlow<HardcoverConnection>()
+                        val service = FakeHardcoverService(subscriptions = [before.asEvents(), after.asEvents()])
+                        val repository =
+                            repositoryOver(
+                                channel = RpcChannel.forTest(service),
+                                authState = authState,
+                                activeUrl = activeUrl,
+                            )
+
+                        repository.observeConnection().test {
+                            awaitItem() shouldBe MAYA_CONNECTED
+                            apply(authState, activeUrl)
+
+                            // Joins before the watch has heard of the change, while it still holds the old value.
+                            repository.observeConnection().test {
+                                runCurrent()
+                                expectNoEvents()
+                                before.subscriptionCount.value shouldBe 0
+
+                                after.emit(NOOR_CONNECTED)
+                                awaitItem() shouldBe NOOR_CONNECTED
+                            }
+                            awaitItem() shouldBe NOOR_CONNECTED
+                        }
+                        service.subscribeCount shouldBe 2
+                    }
+                }
+            }
+        }
+
         test("startLink passes a Success through") {
             runTest {
                 val service = FakeHardcoverService(startLinkResult = AppResult.Success(prompt))
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 repository.startLink() shouldBe AppResult.Success(prompt)
             }
@@ -129,7 +267,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val failure = AppResult.Failure(HardcoverError.AlreadyConnected())
                 val service = FakeHardcoverService(startLinkResult = failure)
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 repository.startLink() shouldBe failure
             }
@@ -138,7 +276,7 @@ class HardcoverRepositoryImplTest :
         test("disconnect passes a Success through") {
             runTest {
                 val service = FakeHardcoverService(disconnectResult = AppResult.Success(Unit))
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 repository.disconnect() shouldBe AppResult.Success(Unit)
                 service.disconnectCount shouldBe 1
@@ -149,7 +287,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val failure = AppResult.Failure(HardcoverError.Unavailable())
                 val service = FakeHardcoverService(disconnectResult = failure)
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
 
                 repository.disconnect() shouldBe failure
             }
@@ -158,7 +296,7 @@ class HardcoverRepositoryImplTest :
         test("startLink is never re-fired on a lost response; disconnect may be") {
             runTest {
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(FakeHardcoverService())
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 // A re-fired startLink would replace the code the user is already typing in.
                 repository.startLink()
@@ -174,7 +312,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 repository.syncIfStale() shouldBe AppResult.Success(Unit)
 
@@ -186,7 +324,7 @@ class HardcoverRepositoryImplTest :
         test("a link that lands announces the book; one that fails doesn't") {
             runTest {
                 val service = FakeHardcoverService()
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service))
+                val repository = repositoryOver(RpcChannel.forTest(service))
                 repository.matchChanges.test {
                     repository.linkBook(BookId("b1"), 427_578L, 9_001L) shouldBe AppResult.Success(Unit)
                     awaitItem() shouldBe BookId("b1")
@@ -204,7 +342,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val clock = MutableClock(Instant.fromEpochMilliseconds(1_000L))
-                val repository = HardcoverRepositoryImpl(RpcChannel.forTest(service), clock)
+                val repository = repositoryOver(RpcChannel.forTest(service), clock = clock)
                 repository.linkedAt(BookId("b1")) shouldBe null
                 repository.linkBook(BookId("b1"), 427_578L, 9_001L) shouldBe AppResult.Success(Unit)
                 repository.linkedAt(BookId("b1")) shouldBe Instant.fromEpochMilliseconds(1_000L)
@@ -221,7 +359,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
                 repository.linkBook(BookId("b1"), 1L, null)
                 repository.matchChanges.test {
                     repository.restoreMatch(BookId("b1"), 427_578L, 9_001L, HardcoverMatchMethod.ASIN) shouldBe
@@ -242,7 +380,7 @@ class HardcoverRepositoryImplTest :
                         bookMatchResult = AppResult.Success(HardcoverBookMatch.NeedsMatch)
                     }
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 repository.booksNeedingMatch() shouldBe AppResult.Success([BookId("b1")])
                 dispatch.lastIdempotent shouldBe true
@@ -262,7 +400,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 repository.setShareMode(HardcoverShareMode.FINISHED_ONLY) shouldBe AppResult.Success(Unit)
 
@@ -275,7 +413,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 repository.sendHistory() shouldBe AppResult.Success(Unit)
 
@@ -288,7 +426,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 repository.dismissHistory() shouldBe AppResult.Success(Unit)
 
@@ -301,7 +439,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService()
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
                 repository.matchChanges.test {
                     repository.setBookSynced(BookId("b1"), synced = false) shouldBe AppResult.Success(Unit)
                     awaitItem() shouldBe BookId("b1")
@@ -318,7 +456,7 @@ class HardcoverRepositoryImplTest :
             runTest {
                 val service = FakeHardcoverService().apply { keptOffBooksResult = AppResult.Success([BookId("b1")]) }
                 val dispatch = IdempotenceRecordingDispatch<HardcoverService>(service)
-                val repository = HardcoverRepositoryImpl(RpcChannel(dispatch, RpcPolicy.Authed))
+                val repository = repositoryOver(RpcChannel(dispatch, RpcPolicy.Authed))
 
                 repository.keptOffBooks() shouldBe AppResult.Success([BookId("b1")])
                 dispatch.lastIdempotent shouldBe true

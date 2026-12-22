@@ -11,14 +11,27 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.api.streaming.RpcEvent
 import com.calypsan.listenup.client.data.remote.RpcChannel
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ServerUrl
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -35,13 +48,35 @@ private const val MATCH_CHANGE_BUFFER = 16
  * termination, the loop backs off (capped, reset by any live emission) and resubscribes, and the
  * fresh subscription's current-value emit recovers whatever changed while disconnected — including
  * a device sign-in the server finished while the socket was down.
+ *
+ * However many screens collect it, there is one watch. It lives in [scope], runs only while somebody collects, and
+ * belongs to one sign-in on one server: nobody is ever given a value that was read for another.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class HardcoverRepositoryImpl(
     private val channel: RpcChannel<HardcoverService>,
+    authState: Flow<AuthState>,
+    activeUrl: Flow<ServerUrl?>,
+    scope: CoroutineScope,
     private val clock: Clock = Clock.System,
 ) : HardcoverRepository {
     // In memory on purpose: "just now" is this session's knowledge, and a restart rightly forgets it.
     private val linkTimes = MutableStateFlow<Map<BookId, Instant>>(emptyMap())
+
+    private val listener: Flow<Listener?> =
+        combine(authState, activeUrl) { auth, url -> (auth as? AuthState.Authenticated)?.let { Listener(it, url) } }
+            .distinctUntilChanged()
+
+    private val watch: SharedFlow<Watched> =
+        listener
+            .flatMapLatest { current ->
+                if (current == null) emptyFlow() else watchConnection().map { Watched(current, it) }
+            }.shareIn(
+                scope = scope,
+                // Nothing is kept once nobody watches: the next one to ask must not see how things were back then.
+                started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+                replay = 1,
+            )
 
     override fun linkedAt(bookId: BookId): Instant? = linkTimes.value[bookId]
 
@@ -110,7 +145,11 @@ internal class HardcoverRepositoryImpl(
 
     override suspend fun keptOffBooks(): AppResult<List<BookId>> = channel.call(idempotent = true) { it.keptOffBooks() }
 
+    // Matched against the listener of this moment: just after a change, the shared watch still replays the last one's.
     override fun observeConnection(): Flow<HardcoverConnection> =
+        listener.flatMapLatest { current -> watch.filter { it.listener == current }.map { it.connection } }
+
+    private fun watchConnection(): Flow<HardcoverConnection> =
         flow {
             var backoffMs = INITIAL_RESUBSCRIBE_DELAY_MS
             while (true) {
@@ -156,4 +195,16 @@ internal class HardcoverRepositoryImpl(
 
     // Idempotent server-side (a stale check), so a blind retry is safe.
     override suspend fun syncIfStale(): AppResult<Unit> = channel.call(idempotent = true) { it.syncIfStale() }
+
+    /** Whose connection is watched: one sign-in, on the server at [url]. */
+    private data class Listener(
+        val signIn: AuthState.Authenticated,
+        val url: ServerUrl?,
+    )
+
+    /** A [connection] and the [listener] it was read for. */
+    private data class Watched(
+        val listener: Listener,
+        val connection: HardcoverConnection,
+    )
 }
