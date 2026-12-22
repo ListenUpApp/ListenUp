@@ -16,6 +16,9 @@ import com.calypsan.listenup.client.features.settings.NotificationSettingsScreen
 import com.calypsan.listenup.client.features.settings.SettingsScreen
 import com.calypsan.listenup.client.features.settings.TimeZonePickerScreen
 import com.calypsan.listenup.client.features.settings.TimeZoneScreen
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
+import com.calypsan.listenup.client.features.settings.search.SettingPage
+import com.calypsan.listenup.client.navigation.Admin
 import com.calypsan.listenup.client.navigation.popFrom
 import com.calypsan.listenup.client.navigation.AdminCategories
 import com.calypsan.listenup.client.navigation.Devices
@@ -46,11 +49,12 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             onNavigateBack = {
                 backStack.popFrom(Settings)
             },
+            onOpenSetting = { page, landing -> page.routeTo(landing)?.let(backStack::add) },
             onNavigateToDevices = {
-                backStack.add(Devices)
+                backStack.add(Devices())
             },
             onNavigateToTimeZone = {
-                backStack.add(TimeZoneSettings)
+                backStack.add(TimeZoneSettings())
             },
             onNavigateToStorage = {
                 backStack.add(Storage)
@@ -59,17 +63,18 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
                 backStack.add(Licenses)
             },
             onNavigateToNotificationSettings = {
-                backStack.add(NotificationSettings)
+                backStack.add(NotificationSettings())
             },
             onNavigateToHardcover = {
-                backStack.add(HardcoverSettings)
+                backStack.add(HardcoverSettings())
             },
         )
     }
-    entry<HardcoverSettings> {
+    entry<HardcoverSettings> { route ->
         HardcoverSettingsScreen(
+            landing = route.landing,
             onNavigateBack = {
-                backStack.popFrom(HardcoverSettings)
+                backStack.popFrom(route)
             },
             onFindMatch = { bookId -> backStack.add(HardcoverMatch(bookId)) },
             onOpenKeptOff = { backStack.add(HardcoverKeptOff) },
@@ -108,10 +113,11 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             },
         )
     }
-    entry<NotificationSettings> {
+    entry<NotificationSettings> { route ->
         NotificationSettingsScreen(
+            landing = route.landing,
             onNavigateBack = {
-                backStack.popFrom(NotificationSettings)
+                backStack.popFrom(route)
             },
         )
     }
@@ -134,16 +140,18 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             },
         )
     }
-    entry<Devices> {
+    entry<Devices> { route ->
         com.calypsan.listenup.client.features.settings.DevicesScreen(
+            landing = route.landing,
             onBack = {
-                backStack.popFrom(Devices)
+                backStack.popFrom(route)
             },
         )
     }
-    entry<TimeZoneSettings> {
+    entry<TimeZoneSettings> { route ->
         TimeZoneScreen(
-            onBack = { backStack.popFrom(TimeZoneSettings) },
+            landing = route.landing,
+            onBack = { backStack.popFrom(route) },
             onOpenPicker = { backStack.add(TimeZonePicker) },
         )
     }
@@ -154,3 +162,14 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
         )
     }
 }
+
+/** The page to open for a setting on it, or null when the setting is on Settings itself. */
+internal fun SettingPage.routeTo(landing: SettingLanding): NavKey? =
+    when (this) {
+        SettingPage.SETTINGS -> null
+        SettingPage.TIME_ZONE -> TimeZoneSettings(landing)
+        SettingPage.DEVICES -> Devices(landing)
+        SettingPage.HARDCOVER -> HardcoverSettings(landing)
+        SettingPage.NOTIFICATIONS -> NotificationSettings(landing)
+        SettingPage.ADMIN -> Admin(landing = landing)
+    }

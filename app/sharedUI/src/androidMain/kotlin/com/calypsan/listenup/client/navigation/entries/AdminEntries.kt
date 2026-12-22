@@ -61,6 +61,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
         AdminScreen(
             viewModel = viewModel,
             focus = route.focus,
+            landing = route.landing,
             onBackClick = {
                 backStack.popFrom(route)
             },
@@ -98,6 +99,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
             onServerNameChange = { name -> settingsViewModel.setServerName(name) },
             remoteUrl = readySettings?.remoteUrl.orEmpty(),
             serverSettingsLoaded = readySettings != null,
+            serverSettingsSettled = settingsState != AdminSettingsUiState.Loading,
             onRemoteUrlChange = { url -> settingsViewModel.setRemoteUrl(url) },
             holdNewBooksForReview = readySettings?.holdNewBooksForReview == true,
             onHoldNewBooksForReviewChange = { hold -> settingsViewModel.setHoldNewBooksForReview(hold) },

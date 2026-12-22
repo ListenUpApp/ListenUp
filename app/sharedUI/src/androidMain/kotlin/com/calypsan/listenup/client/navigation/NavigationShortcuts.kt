@@ -214,7 +214,7 @@ internal fun ShortcutAction.screensAboveShell(): List<Route> =
 
         is ShortcutAction.NavigateToUserProfile -> [UserProfile(userId)]
 
-        is ShortcutAction.NavigateToHardcoverSettings -> [HardcoverSettings]
+        is ShortcutAction.NavigateToHardcoverSettings -> [HardcoverSettings()]
 
         // An unusable API token is replaced in the Hardcover group of Admin, so Admin opens there.
         is ShortcutAction.NavigateToAdminHardcoverToken -> [Admin(focus = AdminFocus.HARDCOVER_TOKEN)]

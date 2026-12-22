@@ -107,15 +107,15 @@ internal fun sampleRoutes(): List<Route> =
 
         // Settings / misc
         add(Settings)
-        add(Devices)
-        add(TimeZoneSettings)
+        add(Devices())
+        add(TimeZoneSettings())
         add(TimeZonePicker)
         add(Notifications)
-        add(NotificationSettings)
+        add(NotificationSettings())
         add(Licenses)
         add(LicenseDetail(uniqueId = "test-license-id"))
         add(Storage)
-        add(HardcoverSettings)
+        add(HardcoverSettings())
         add(HardcoverMatch(bookId = "test-book-id"))
         add(HardcoverKeptOff)
 

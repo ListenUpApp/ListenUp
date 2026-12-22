@@ -4,9 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 
 /**
  * Emphasise the first case-insensitive occurrence of [query] inside [text] in the accent colour —
@@ -21,14 +19,20 @@ fun highlightMatch(
     text: String,
     query: String,
 ): AnnotatedString {
-    val accent = MaterialTheme.colorScheme.primary
     val index = text.indexOf(query, ignoreCase = true)
     if (query.isBlank() || index < 0) return AnnotatedString(text)
-    return buildAnnotatedString {
-        append(text.substring(0, index))
-        withStyle(SpanStyle(color = accent, fontWeight = FontWeight.ExtraBold)) {
-            append(text.substring(index, index + query.length))
-        }
-        append(text.substring(index + query.length))
-    }
+    return emphasise(text, [index until index + query.length])
+}
+
+/**
+ * Emphasise [ranges] of [text] as [highlightMatch] does, by weight as well as colour, for a search that says itself
+ * which parts matched.
+ */
+@Composable
+internal fun emphasise(
+    text: String,
+    ranges: List<IntRange>,
+): AnnotatedString {
+    val style = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+    return AnnotatedString(text, ranges.map { AnnotatedString.Range(style, it.first, it.last + 1) })
 }
