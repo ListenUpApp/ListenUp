@@ -285,10 +285,25 @@ struct SettingsSearchScreenTests {
         }
     }
 
+    /// A setting the late answers bring in or move: the bridged `SettingId` isn't `Sendable`, so no test argument.
+    nonisolated enum LateRow: CaseIterable {
+        case hardcoverApiToken, hardcoverMetadata, ratingSources, storeRegion
+
+        @MainActor var setting: SettingId {
+            switch self {
+            case .hardcoverApiToken: .hardcoverApiToken
+            case .hardcoverMetadata: .hardcoverMetadata
+            case .ratingSources: .ratingSources
+            case .storeRegion: .storeRegion
+            }
+        }
+    }
+
     /// The token, the metadata switch and the ratings come in late, well after three seconds here, and store region is
     /// pushed down by the ratings: each is in view once the page has landed.
-    @Test(arguments: [SettingId.hardcoverApiToken, .hardcoverMetadata, .ratingSources, .storeRegion])
-    func administrationLandsOnceItsLateRowsAreIn(_ setting: SettingId) async throws {
+    @Test(arguments: LateRow.allCases)
+    func administrationLandsOnceItsLateRowsAreIn(_ row: LateRow) async throws {
+        let setting = row.setting
         let server = ServerSettings()
         let arrival = SettingArrival(setting)
         let hosted = await HostedView(Administration(server: server, arrival: arrival))
