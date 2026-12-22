@@ -2,7 +2,6 @@ package com.calypsan.listenup.client.presentation.settings.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -42,21 +41,16 @@ class SettingsSearchViewModel(
     private val hardcover: StateFlow<HardcoverConnection?> =
         hardcoverRepository.observeConnection().stateIn(viewModelScope, WhileSubscribedForUi, null)
 
+    private val access =
+        observeSettingAccess(
+            userRepository = userRepository,
+            permissionsRepository = permissionsRepository,
+            userPreferencesRepository = userPreferencesRepository,
+            hardcover = hardcover,
+        )
+
     private val searchable =
-        combine(
-            flow = entries,
-            flow2 = userRepository.observeIsAdmin(),
-            flow3 = permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
-            flow4 = userPreferencesRepository.observePreferences(),
-            flow5 = hardcover,
-        ) { entries, isAdmin, canCurateLibrary, preferences, hardcover ->
-            val access =
-                SettingAccess(
-                    isAdmin = isAdmin,
-                    canCurateLibrary = canCurateLibrary,
-                    isBedtimeOn = preferences.bedtime.enabled,
-                    hardcover = hardcover,
-                )
+        combine(entries, access) { entries, access ->
             Searchable(findable = entries.findableWith(access), undecided = entries.awaitingHardcover(access))
         }
 

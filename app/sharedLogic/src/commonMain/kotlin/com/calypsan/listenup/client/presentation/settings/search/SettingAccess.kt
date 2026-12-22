@@ -1,6 +1,10 @@
 package com.calypsan.listenup.client.presentation.settings.search
 
+import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
+import com.calypsan.listenup.client.domain.repository.PermissionsRepository
+import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.ADMIN
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.BEDTIME_ON
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.CURATE_LIBRARY
@@ -8,6 +12,8 @@ import com.calypsan.listenup.client.presentation.settings.search.SettingRequirem
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.HARDCOVER_KEEPS_BOOKS_OFF
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.HARDCOVER_OFFERED
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.NONE
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /** What must be true before a listener can find a setting. */
 internal enum class SettingRequirement {
@@ -131,6 +137,41 @@ internal data class SettingAccess(
             HARDCOVER_KEEPS_BOOKS_OFF -> hardcover is HardcoverConnection.Connected && hardcover.keptOffBookCount > 0
         }
 }
+
+/**
+ * What this listener can find, kept up to date. [hardcover] is null until the server has answered, so that the rest
+ * needn't wait for it.
+ */
+internal fun observeSettingAccess(
+    userRepository: UserRepository,
+    permissionsRepository: PermissionsRepository,
+    userPreferencesRepository: UserPreferencesRepository,
+    hardcover: Flow<HardcoverConnection?>,
+): Flow<SettingAccess> =
+    combine(
+        flow = userRepository.observeIsAdmin(),
+        flow2 = permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
+        flow3 = userPreferencesRepository.observePreferences(),
+        flow4 = hardcover,
+    ) { isAdmin, canCurateLibrary, preferences, connection ->
+        SettingAccess(
+            isAdmin = isAdmin,
+            canCurateLibrary = canCurateLibrary,
+            isBedtimeOn = preferences.bedtime.enabled,
+            hardcover = connection,
+        )
+    }
+
+/** The setting that turns notifications of the wire type [type] on or off, or null for a type this app doesn't know. */
+internal fun notificationSetting(type: String): SettingId? =
+    when (type) {
+        "campfire_invite" -> SettingId.NOTIFY_CAMPFIRE_INVITES
+        "registration_decision" -> SettingId.NOTIFY_REGISTRATION_DECISIONS
+        "registration_approval" -> SettingId.NOTIFY_PENDING_REGISTRATIONS
+        "hardcover_reconnect" -> SettingId.NOTIFY_HARDCOVER_CONNECTION
+        "hardcover_api_token_unusable" -> SettingId.NOTIFY_HARDCOVER_API_TOKEN
+        else -> null
+    }
 
 /**
  * The entries a listener with [access] can find, in their own order. While Bedtime is off its hours have no rows, so

@@ -2,9 +2,11 @@ package com.calypsan.listenup.client.presentation.settings.search
 
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
+import com.calypsan.listenup.api.notifications.NotificationTypes
 import com.calypsan.listenup.client.presentation.settings.FakeHardcoverRepository.Companion.SAMPLE_PROMPT
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 
 private val MEMBER = SettingAccess(isAdmin = false, canCurateLibrary = false, isBedtimeOn = false, hardcover = null)
@@ -103,6 +105,11 @@ class SettingAccessTest :
                         SettingId.BEDTIME_SLEEP_AFTER to ["bedtime length"],
                     ]
             }
+        }
+
+        test("every notification type has a setting of its own") {
+            NotificationTypes.all.keys.map { notificationSetting(it) } shouldContainExactlyInAnyOrder
+                SettingId.entries.filter { it.name.startsWith("NOTIFY_") }
         }
 
         test("an address names a setting, and an unknown one names none") {

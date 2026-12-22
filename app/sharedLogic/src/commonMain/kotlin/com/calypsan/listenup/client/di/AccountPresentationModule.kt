@@ -77,6 +77,10 @@ internal val notificationsPresentationModule =
             NotificationPrefsViewModel(
                 repo = get(),
                 errorBus = get(),
+                userRepository = get(),
+                permissionsRepository = get(),
+                userPreferencesRepository = get(),
+                hardcoverRepository = get(),
             )
         }
     }
