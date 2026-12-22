@@ -97,6 +97,10 @@ class SettingsSearchSnapshotExportTest {
     fun wideLanded() = export("8-wide-landed-bedtime", words = "bedtime", choose = "Bedtime")
 
     @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun phoneOnItsSide() = export("8-phone-on-its-side-sle", words = "sle")
+
+    @Test
     fun largeText() = export("9-large-text-sle", fontScale = 2f, words = "sle")
 
     @Test

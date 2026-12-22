@@ -1,7 +1,10 @@
 package com.calypsan.listenup.client.features.settings.search
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -10,22 +13,31 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.calypsan.listenup.client.design.components.LandingAnchorKey
 import com.calypsan.listenup.client.design.components.LandingHost
+import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.features.settings.DevicesBody
 import com.calypsan.listenup.client.navigation.Devices
 import com.calypsan.listenup.client.navigation.Settings
@@ -65,11 +77,12 @@ class SettingsSearchTest {
     private fun openSettings(
         isAdmin: Boolean = true,
         hardcoverAnswers: Boolean = true,
+        shown: SettingsShown = EverythingOn,
     ) = harness.composeBackStack(
         initialKey = Settings,
         koinModule = module { viewModel { searchViewModel(isAdmin, hardcoverAnswers) } },
     ) {
-        entry<Settings> { MaterialTheme { SettingsPage(search = koinViewModel(), calls = calls) } }
+        entry<Settings> { MaterialTheme { SettingsPage(search = koinViewModel(), calls = calls, shown = shown) } }
         entry<Devices> { route ->
             MaterialTheme {
                 LandingHost(landing = route.landing, isLoaded = true) {
@@ -214,6 +227,17 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `a result on Settings doesn't wait for the settings kept on the server`() {
+        openSettings(shown = EverythingOn.copy(state = EverythingOn.state.copy(isLoading = true)))
+        searchFor("bedtime")
+
+        result("Bedtime").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(anchoredTo(SettingId.BEDTIME)).assertIsDisplayed().assertIsFocused()
+    }
+
+    @Test
     fun `finding Sign out doesn't sign out`() {
         openSettings()
         searchFor("log out")
@@ -324,6 +348,53 @@ class SettingsSearchTest {
 
         assertSearchClosed()
         composeRule.onNode(anchoredTo(SettingId.BEDTIME)).assertIsDisplayed().assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = Windows.TABLET)
+    fun `on a tablet only a tap beside the results ends the search`() {
+        openSettings()
+        searchFor("sle")
+
+        composeRule.onNode(hasText("Sleep timer") and isHeading()).performTouchInput { click(centerLeft) }
+        composeRule.onNode(field).performTouchInput { click(bottomCenter + Offset(0f, -1f)) }
+        composeRule.waitForIdle()
+        composeRule.onNode(field).assertExists()
+
+        // The first root is the page: the field has just opened its cursor handle in a window of its own.
+        composeRule.onAllNodes(isRoot())[0].performTouchInput { click(bottomLeft + Offset(20f, -20f)) }
+        composeRule.waitForIdle()
+        assertSearchClosed()
+    }
+
+    @Test
+    @Config(qualifiers = Windows.TABLET)
+    fun `on a tablet the last result can be scrolled clear of the player`() {
+        harness.composeBackStack(
+            initialKey = Settings,
+            koinModule = module { viewModel { searchViewModel() } },
+        ) {
+            entry<Settings> {
+                CompositionLocalProvider(LocalNowPlayingInsets provides WindowInsets(bottom = 120.dp)) {
+                    MaterialTheme { SettingsPage(search = koinViewModel(), calls = calls) }
+                }
+            }
+        }
+        searchFor("s")
+
+        val results = composeRule.onNode(hasScrollToIndexAction())
+        val window = composeRule.onRoot().getUnclippedBoundsInRoot()
+        (window.bottom - results.getUnclippedBoundsInRoot().bottom >= 120.dp) shouldBe true
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun `a phone on its side gives the results the whole screen`() {
+        openSettings()
+        searchFor("sle")
+
+        (composeRule.onNode(field).getUnclippedBoundsInRoot().top < 24.dp) shouldBe true
+        result("Default timer").assertIsDisplayed()
     }
 
     @Test

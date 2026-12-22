@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
+import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SettingRowFrame
 import com.calypsan.listenup.client.design.components.emphasise
@@ -153,9 +155,11 @@ internal fun SettingsSearchView(
     onChoose: (SettingId) -> Unit,
 ) {
     PlatformBackHandler(enabled = true, onBack = search::close)
-    val isWide =
-        currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
-            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+    // A phone on its side is wide, but docked there the keyboard would leave the results no height at all.
+    val isDocked =
+        currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(
+            widthDpBreakpoint = WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+            heightDpBreakpoint = WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND,
         )
     val closeOnEscape =
         Modifier.onPreviewKeyEvent { event ->
@@ -164,7 +168,7 @@ internal fun SettingsSearchView(
             isEscape
         }
     Box(closeOnEscape) {
-        if (isWide) {
+        if (isDocked) {
             DockedSearch(
                 search = search,
                 results = results,
@@ -223,20 +227,21 @@ private fun DockedSearch(
     top: Dp,
     onChoose: (SettingId) -> Unit,
 ) {
-    Box(
-        modifier =
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // Beside the results and not around them: a tap on a heading or a gap among them isn't a tap on the scrim.
+        Box(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
                 .pointerInput(search) { detectTapGestures { search.close() } },
-        contentAlignment = Alignment.TopCenter,
-    ) {
+        )
         Column(
             modifier =
                 Modifier
                     .padding(start = Spacing.screenMargin, end = Spacing.screenMargin, top = top)
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                    .imePadding()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.union(LocalNowPlayingInsets.current).only(WindowInsetsSides.Bottom),
+                    ).imePadding()
                     .padding(bottom = Spacing.lg)
                     .widthIn(max = DockedWidth),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),

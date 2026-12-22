@@ -47,7 +47,8 @@ internal fun SearchableSettings(
     val search = rememberSettingsSearchState()
     var barHeight by remember { mutableStateOf(0.dp) }
     Box {
-        LandingHost(landing = search.landing, isLoaded = !shown.state.isLoading, animateScroll = true) {
+        // Every row is there from the start, also while the settings kept on the server are still being fetched.
+        LandingHost(landing = search.landing, isLoaded = true, animateScroll = true) {
             ListenUpScaffold(
                 modifier = Modifier.behindSearch(search.isOpen),
                 topBar = { ListenUpTopAppBar(title = stringResource(Res.string.common_settings), onBack = onBack) },
