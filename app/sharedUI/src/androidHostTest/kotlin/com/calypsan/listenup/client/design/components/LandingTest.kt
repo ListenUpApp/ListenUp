@@ -11,17 +11,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeUp
 import com.calypsan.listenup.client.design.motion.LocalReduceMotion
 import io.kotest.matchers.floats.shouldBeBetween
 import io.kotest.matchers.shouldBe
@@ -52,10 +66,11 @@ class LandingTest {
         isLoaded: Boolean = true,
         reduceMotion: Boolean = false,
         rows: Int = 30,
+        animateScroll: Boolean = false,
     ) {
         MaterialTheme {
             CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
-                LandingHost(landing = to, isLoaded = isLoaded) {
+                LandingHost(landing = to, isLoaded = isLoaded, animateScroll = animateScroll) {
                     landing = checkNotNull(LocalLanding.current)
                     scroll = rememberScrollState()
                     Column(Modifier.fillMaxSize().landingViewport(scroll).verticalScroll(scroll)) {
@@ -189,5 +204,117 @@ class LandingTest {
 
         topOf("Row 40").shouldBeBetween(0.2f, 0.34f, 0f)
         composeRule.onNodeWithText("Row 40").assertIsFocused()
+    }
+
+    @Test
+    fun `a listener who scrolled before the page had loaded is left where they are, also after a rebuild`() {
+        var isLoaded by mutableStateOf(false)
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Page(to = To(25), isLoaded = isLoaded) }
+        composeRule.onRoot().performTouchInput { swipeUp(startY = 700f, endY = 500f) }
+        val place = composeRule.runOnIdle { scroll.value }
+
+        isLoaded = true
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { scroll.value } shouldBe place
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnIdle { scroll.value } shouldBe place
+        composeRule.onAllNodes(isFocused()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a landing stopped by the listener's finger isn't taken up again`() {
+        composeRule.mainClock.autoAdvance = false
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent { Page(to = To(29), animateScroll = true) }
+        advance(100)
+        composeRule.onRoot().performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 60f))
+            moveBy(Offset(0f, 60f))
+        }
+        advance(2_000)
+        (scroll.value in 1..<scroll.maxValue) shouldBe true
+        landing.glowOn(29) shouldBe 0f
+        composeRule.onRoot().performTouchInput { up() }
+        composeRule.mainClock.autoAdvance = true
+        val rest = composeRule.runOnIdle { scroll.value }
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.runOnIdle { scroll.value } shouldBe rest
+        composeRule.onAllNodes(isFocused()).assertCountEquals(0)
+    }
+
+    /** A page landing on a switch row between two others, reached by [mode]. */
+    @Composable
+    private fun SwitchPage(
+        mode: InputMode,
+        onChange: (Boolean) -> Unit,
+    ) {
+        val inputMode =
+            object : InputModeManager {
+                override val inputMode = mode
+
+                override fun requestInputMode(inputMode: InputMode) = false
+            }
+        MaterialTheme {
+            CompositionLocalProvider(LocalInputModeManager provides inputMode) {
+                LandingHost(landing = To("switch"), isLoaded = true) {
+                    Column {
+                        SettingRow(title = "Above", anchor = "above", onClick = {})
+                        SettingToggleRow(
+                            title = "Bedtime",
+                            subtitle = "Starts a sleep timer",
+                            anchor = "switch",
+                            checked = false,
+                            onCheckedChange = onChange,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `with a keyboard, Enter works on the row at once, and landing alone changes nothing`() {
+        val changes = mutableListOf<Boolean>()
+        composeRule.setContent { SwitchPage(InputMode.Keyboard) { changes += it } }
+        composeRule.waitForIdle()
+        changes shouldBe []
+
+        composeRule.onNodeWithText("Bedtime").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+
+        changes shouldBe [true]
+    }
+
+    @Test
+    fun `by touch too the row is focused, and nothing is changed`() {
+        val changes = mutableListOf<Boolean>()
+        composeRule.setContent { SwitchPage(InputMode.Touch) { changes += it } }
+
+        composeRule.onNodeWithText("Bedtime").assertIsFocused()
+        changes shouldBe []
+    }
+
+    @Test
+    fun `a screen reader finds the whole row and its switch in the one that is focused`() {
+        for (mode in listOf(InputMode.Keyboard, InputMode.Touch)) assertWholeRowIsFocused(mode)
+    }
+
+    private var shownMode by mutableStateOf<InputMode?>(null)
+
+    private fun assertWholeRowIsFocused(mode: InputMode) {
+        if (shownMode == null) {
+            composeRule.setContent { shownMode?.let { key(it) { SwitchPage(it) {} } } }
+        }
+        shownMode = mode
+        composeRule.waitForIdle()
+
+        composeRule
+            .onNode(isFocused())
+            .assert(hasText("Bedtime") and hasText("Starts a sleep timer") and isToggleable() and isOff())
+        composeRule.onAllNodes(isFocused(), useUnmergedTree = true).assertCountEquals(1)
     }
 }

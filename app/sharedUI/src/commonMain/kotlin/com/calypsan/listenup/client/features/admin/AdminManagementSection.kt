@@ -161,7 +161,9 @@ internal fun ManagementSection(
             subtitle = stringResource(Res.string.admin_library_settings_subtitle),
             icon = ListenUpIcons.FolderOpen,
             onClick = onLibrarySettingsClick,
-            modifier = Modifier.landingHalo(SettingId.LIBRARY_SETTINGS, shape = MaterialTheme.shapes.large),
+            modifier =
+                Modifier
+                    .landingHalo(SettingId.LIBRARY_SETTINGS, shape = MaterialTheme.shapes.large, isControl = true),
             containerColor = colors.secondaryContainer,
             badgeColor = colors.secondary,
             badgeContentColor = colors.onSecondary,
@@ -180,7 +182,9 @@ internal fun ManagementSection(
             subtitle = stringResource(Res.string.admin_organize_subtitle),
             icon = ListenUpIcons.DriveFileMove,
             onClick = onOrganizeClick,
-            modifier = Modifier.landingHalo(SettingId.FILE_ORGANIZATION, shape = MaterialTheme.shapes.large),
+            modifier =
+                Modifier
+                    .landingHalo(SettingId.FILE_ORGANIZATION, shape = MaterialTheme.shapes.large, isControl = true),
             containerColor = colors.secondaryContainer,
             badgeColor = colors.secondary,
             badgeContentColor = colors.onSecondary,

@@ -95,32 +95,39 @@ fun SettingRow(
         anchor = anchor,
         trailing = trailing,
     ) {
-        Column {
+        SettingRowText(title = title, subtitle = subtitle, danger = danger, error = error)
+    }
+}
+
+/** The words of a [SettingRow]. */
+@Composable
+private fun SettingRowText(
+    title: String,
+    subtitle: String?,
+    danger: Boolean = false,
+    error: String? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = landingInk(resting = if (danger) colors.error else colors.onSurface),
+        )
+        subtitle?.let { subtitleText ->
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color =
-                    if (danger) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                text = subtitleText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = landingInk(resting = colors.onSurfaceVariant),
             )
-            subtitle?.let { subtitleText ->
-                Text(
-                    text = subtitleText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = landingInk(anchor, resting = MaterialTheme.colorScheme.onSurfaceVariant),
-                )
-            }
-            error?.let { errorText ->
-                Text(
-                    text = errorText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+        }
+        error?.let { errorText ->
+            Text(
+                text = errorText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = landingInk(resting = colors.error),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }
@@ -129,6 +136,8 @@ fun SettingRow(
  * What every [SettingRow] is made of — the segment, the leading tile, the tap and the place of the trailing control —
  * around words of the caller's own, for a row that says more than a title and a subtitle. See [SettingRow] for the
  * parameters.
+ *
+ * @param isControl Whether the whole row is one control that can be used now: a button, or the switch in [modifier].
  */
 @Composable
 internal fun SettingRowFrame(
@@ -141,6 +150,7 @@ internal fun SettingRowFrame(
     leading: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
     anchor: Any? = null,
+    isControl: Boolean = onClick != null && enabled,
     trailing: @Composable (() -> Unit)? = null,
     text: @Composable () -> Unit,
 ) {
@@ -148,7 +158,7 @@ internal fun SettingRowFrame(
     val rowModifier =
         // Before the caller's own: a switch row's focus state would otherwise hide that the row was landed on.
         Modifier
-            .landingSpot(anchor)
+            .landingSpot(anchor, isControl = isControl)
             .then(modifier)
             .fillMaxWidth()
             .clip(SegmentShape)
@@ -177,16 +187,18 @@ internal fun SettingRowFrame(
                 null
             }
         }
-    SettingRowLayout(
-        modifier =
-            rowModifier
-                .padding(horizontal = Spacing.lg, vertical = 14.dp)
-                .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA),
-        trailingShare = if (isLargeFontScale()) LARGE_TEXT_TRAILING_SHARE else 1f,
-        leading = leadingSlot,
-        trailing = trailing,
-        text = text,
-    )
+    LandingInkScope(anchor) {
+        SettingRowLayout(
+            modifier =
+                rowModifier
+                    .padding(horizontal = Spacing.lg, vertical = 14.dp)
+                    .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA),
+            trailingShare = if (isLargeFontScale()) LARGE_TEXT_TRAILING_SHARE else 1f,
+            leading = leadingSlot,
+            trailing = trailing,
+            text = text,
+        )
+    }
 }
 
 /** Material's emphasis for disabled content (m3.material.io/foundations/interaction/states). */
@@ -332,12 +344,11 @@ fun SettingToggleRow(
     anchor: Any? = null,
 ) {
     val haptics = LocalHaptics.current
-    SettingRow(
-        title = title,
-        subtitle = subtitle,
+    SettingRowFrame(
         icon = icon,
         accent = accent,
         anchor = anchor,
+        isControl = enabled,
         modifier =
             modifier.switchRow(
                 checked = checked,
@@ -345,8 +356,9 @@ fun SettingToggleRow(
                 enabled = enabled,
                 onCheckedChange = onCheckedChange,
             ),
+        trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
     ) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        SettingRowText(title = title, subtitle = subtitle)
     }
 }
 

@@ -219,7 +219,9 @@ private fun StalledCard(
                     text = stringResource(Res.string.hardcover_try_again),
                     onClick = onTryAgain,
                     // Where Sync now was: the same thing under another name, until a sync gets through.
-                    modifier = Modifier.landingHalo(SettingId.HARDCOVER_SYNC_NOW, shape = CircleShape),
+                    modifier =
+                        Modifier
+                            .landingHalo(SettingId.HARDCOVER_SYNC_NOW, shape = CircleShape, isControl = true),
                     containerColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = TINT_ALPHA),
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 )

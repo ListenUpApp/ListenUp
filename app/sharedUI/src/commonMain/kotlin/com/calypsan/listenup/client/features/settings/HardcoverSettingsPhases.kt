@@ -187,7 +187,12 @@ internal fun hardcoverPhase(
                         isLoading = state.isDisconnecting,
                         filled = false,
                         danger = true,
-                        modifier = Modifier.landingHalo(SettingId.HARDCOVER_DISCONNECT, shape = CircleShape),
+                        modifier =
+                            Modifier.landingHalo(
+                                SettingId.HARDCOVER_DISCONNECT,
+                                shape = CircleShape,
+                                isControl = !state.isDisconnecting,
+                            ),
                     )
                 },
                 leadIsBleedingHero = !isWide,

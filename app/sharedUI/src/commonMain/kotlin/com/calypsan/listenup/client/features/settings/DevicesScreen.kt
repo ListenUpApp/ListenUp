@@ -758,7 +758,7 @@ private fun SignOutAllOthersButton(
     Button(
         onClick = onClick,
         enabled = !isBusy,
-        modifier = modifier.landingHalo(SettingId.SIGN_OUT_OTHER_DEVICES, shape = CircleShape),
+        modifier = modifier.landingHalo(SettingId.SIGN_OUT_OTHER_DEVICES, shape = CircleShape, isControl = !isBusy),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,

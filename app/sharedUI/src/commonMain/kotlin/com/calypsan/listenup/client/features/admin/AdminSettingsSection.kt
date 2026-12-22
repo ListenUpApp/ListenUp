@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.admin
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import com.calypsan.listenup.client.design.components.landingInk
 import com.calypsan.listenup.client.design.components.ForwardEdits
 import androidx.compose.foundation.text.input.TextFieldState
 import com.calypsan.listenup.client.design.components.SettingToggleRow
@@ -204,7 +205,7 @@ private fun RegistrationPolicyControl(
                 Text(
                     text = stringResource(registrationPolicyDescription(policy)),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
                 )
             }
             if (isToggling) {
@@ -270,7 +271,7 @@ internal fun RatingSourcesGroup(
             Text(
                 text = stringResource(Res.string.admin_rating_sources_hint),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
                 modifier = Modifier.padding(Spacing.lg),
             )
         }

@@ -161,6 +161,7 @@ fun SectionSegment(
                 .fillMaxWidth()
                 .clip(SegmentShape)
                 .background(landingFill(anchor, resting = segmentColor)),
-        content = content,
-    )
+    ) {
+        LandingInkScope(anchor) { content() }
+    }
 }

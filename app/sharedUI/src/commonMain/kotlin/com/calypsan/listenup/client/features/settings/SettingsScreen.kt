@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
+import com.calypsan.listenup.client.design.components.landingInk
 import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -865,7 +866,7 @@ private fun InfoRow(
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
         )
     }
 }
@@ -877,7 +878,7 @@ private fun SignOutTile(onClick: () -> Unit) {
         onClick = onClick,
         modifier =
             Modifier
-                .landingHalo(SettingId.SIGN_OUT, shape = MaterialTheme.shapes.extraLarge)
+                .landingHalo(SettingId.SIGN_OUT, shape = MaterialTheme.shapes.extraLarge, isControl = true)
                 .fillMaxWidth()
                 .semantics { role = Role.Button },
         shape = MaterialTheme.shapes.extraLarge,

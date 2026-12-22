@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.design.components.landingInk
 import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import androidx.compose.foundation.layout.Arrangement
@@ -291,7 +292,7 @@ private fun LabeledSwitch(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
             // The visible label is already inside the description; don't read it twice.
             modifier = Modifier.clearAndSetSemantics {},
         )

@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +25,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -32,13 +35,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.motion.LocalReduceMotion
@@ -63,7 +72,8 @@ interface Landing {
 /**
  * A page a listener can be taken to a place on. Once the page [isLoaded] it brings [landing]'s anchor into its upper
  * third and lights it for a moment, once per visit. If the anchor isn't there by then, the page is all they get:
- * a row that turns up later must not pull the page from under their finger.
+ * a row that turns up later must not pull the page from under their finger. Nor is a listener taken anywhere once they
+ * have scrolled the page themselves.
  *
  * @param landing Where to land, or null for an ordinary visit.
  * @param isLoaded Whether the page shows what it is going to show.
@@ -81,11 +91,15 @@ fun LandingHost(
     val state = remember(landing) { LandingState(landing?.takeIf { it.visit != settledVisit }?.anchor) }
     val loaded by rememberUpdatedState(isLoaded)
     val reduceMotion by rememberUpdatedState(LocalReduceMotion.current)
+    val inputMode = LocalInputModeManager.current
     LaunchedEffect(state) {
         if (state.target == null) return@LaunchedEffect
-        snapshotFlow { loaded }.first { it }
-        val found = state.reachTarget(animateScroll && !reduceMotion)
+        snapshotFlow { loaded || state.isScrolledByListener }.first { it }
+        // Settled before the scroll: a finger that stops it ends this here, and it must not be taken up again later.
         settledVisit = landing?.visit
+        if (state.isScrolledByListener) return@LaunchedEffect
+        val found =
+            state.reachTarget(animateScroll && !reduceMotion, isTouched = inputMode.inputMode == InputMode.Touch)
         if (found) state.lightUp(reduceMotion)
     }
     CompositionLocalProvider(LocalLanding provides state, content = content)
@@ -104,6 +118,26 @@ internal class LandingState(
     private var glow by mutableFloatStateOf(0f)
 
     val focus = FocusRequester()
+
+    /** Whether the listener has moved the page on their own since they arrived. */
+    var isScrolledByListener by mutableStateOf(false)
+        private set
+
+    /** Whether the listener got here by touch, where a control can't hold the focus and its row does so for it. */
+    var isTouched by mutableStateOf(true)
+        private set
+
+    /** Hears the listener's own scrolling of a page this is on, and leaves it alone. A landing's scroll isn't heard. */
+    val listenerScroll =
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) isScrolledByListener = true
+                return Offset.Zero
+            }
+        }
 
     /** How brightly [anchor] is lit, from 0 to 1. */
     fun glowOn(anchor: Any?): Float = if (anchor != null && anchor == target) glow else 0f
@@ -125,7 +159,10 @@ internal class LandingState(
     }
 
     /** Scrolls to the target and moves the focus there. False when the page doesn't have it. */
-    suspend fun reachTarget(animateScroll: Boolean): Boolean {
+    suspend fun reachTarget(
+        animateScroll: Boolean,
+        isTouched: Boolean,
+    ): Boolean {
         // What has just loaded is composed and laid out in the next frame.
         repeat(LAYOUT_FRAMES) { withFrameNanos {} }
         val anchor = target ?: return false
@@ -136,6 +173,7 @@ internal class LandingState(
         }
         val spot = spots[anchor] ?: return false
         spot.scrollIntoUpperThird(animateScroll)
+        this.isTouched = isTouched
         focus.requestFocus()
         return true
     }
@@ -175,34 +213,71 @@ internal data object Unanchored
 internal fun landingFill(
     anchor: Any?,
     resting: Color,
-): Color = lerp(resting, LandingInk.fill(), LocalLanding.current?.glowOn(anchor) ?: 0f)
+): Color = resting.litTo(LandingInk.fill(), anchor)
 
-/** [resting] text, turning to the lit fill's text colour while [anchor] is where the listener has just landed. */
+/** The anchor of the row or segment this is in, which it is lit with. */
+private val LocalLitAnchor = staticCompositionLocalOf<Any?> { null }
+
+/** [resting] text, turning to the lit fill's text colour while the [LandingInkScope] it is in is lit. */
 @Composable
-internal fun landingInk(
+internal fun landingInk(resting: Color): Color = resting.litTo(LandingInk.onFill(), LocalLitAnchor.current)
+
+@Composable
+private fun Color.litTo(
+    lit: Color,
     anchor: Any?,
-    resting: Color,
-): Color = lerp(resting, LandingInk.onFill(), LocalLanding.current?.glowOn(anchor) ?: 0f)
+): Color {
+    val glow = LocalLanding.current?.glowOn(anchor) ?: 0f
+    return if (glow == 0f) this else lerp(this, lit, glow)
+}
+
+/**
+ * The content of a row or segment with a [landingFill] for [anchor]: text without a colour of its own turns with the
+ * fill, and [landingInk] says how the rest does.
+ */
+@Composable
+internal fun LandingInkScope(
+    anchor: Any?,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalLitAnchor provides anchor) {
+        CompositionLocalProvider(
+            LocalContentColor provides landingInk(LocalContentColor.current),
+            content = content,
+        )
+    }
+}
 
 /**
  * Makes this the place [anchor] names. Only while it is the target does it take the focus and read as one: a row that
  * is no button of its own is otherwise several stops, and has nothing for a screen reader to rest on.
  *
+ * It never presses anything: a focused control waits for the listener.
+ *
  * @param label What a screen reader says here, for a place whose own words sit in controls inside it.
+ * @param isControl Whether what follows this modifier is one control that can be used. With a keyboard, that control
+ *   takes the focus itself, so Enter works on it at once.
  */
 @Composable
 internal fun Modifier.landingSpot(
     anchor: Any?,
     label: String? = null,
+    isControl: Boolean = false,
 ): Modifier {
     val landing = LocalLanding.current ?: return this
     val marked = semantics { this[LandingAnchorKey] = anchor ?: Unanchored }
     if (anchor == null) return marked
     val spot = marked then LandingSpotElement(landing, anchor)
     if (landing.target != anchor) return spot
+    var hasFocus by remember { mutableStateOf(false) }
     return spot
+        .onFocusChanged { hasFocus = it.hasFocus }
         .focusRequester(landing.focus)
-        .semantics(mergeDescendants = true) { label?.let { contentDescription = it } }
+        .semantics(mergeDescendants = true) {
+            label?.let { contentDescription = it }
+            // The row and its control are one to a screen reader, whichever of the two holds the focus.
+            if (isControl) focused = hasFocus
+        }.focusProperties { canFocus = !isControl || landing.isTouched }
         .focusable()
 }
 
@@ -215,10 +290,11 @@ internal fun Modifier.landingHalo(
     anchor: Any?,
     shape: Shape,
     label: String? = null,
+    isControl: Boolean = false,
 ): Modifier {
     val landing = LocalLanding.current ?: return this
     val halo = LandingInk.halo()
-    return landingSpot(anchor, label).drawWithCache {
+    return landingSpot(anchor, label, isControl).drawWithCache {
         val reach = HaloWidth.toPx()
         val outline =
             shape.createOutline(Size(size.width + 2 * reach, size.height + 2 * reach), layoutDirection, this)
@@ -236,7 +312,7 @@ private val HaloWidth = 10.dp
 @Composable
 internal fun Modifier.landingViewport(scrollable: ScrollableState): Modifier {
     val landing = LocalLanding.current ?: return this
-    return this then LandingViewportElement(landing, scrollable, showItemOf = NoItems)
+    return nestedScroll(landing.listenerScroll) then LandingViewportElement(landing, scrollable, showItemOf = NoItems)
 }
 
 private val NoItems: suspend (Any) -> Unit = {}
@@ -254,7 +330,7 @@ internal fun Modifier.landingViewport(
     val latestItemOf by rememberUpdatedState(itemOf)
     val showItemOf: suspend (Any) -> Unit =
         remember(list) { { anchor -> latestItemOf(anchor)?.let { list.scrollToItem(it) } } }
-    return this then LandingViewportElement(landing, list, showItemOf)
+    return nestedScroll(landing.listenerScroll) then LandingViewportElement(landing, list, showItemOf)
 }
 
 private data class LandingSpotElement(

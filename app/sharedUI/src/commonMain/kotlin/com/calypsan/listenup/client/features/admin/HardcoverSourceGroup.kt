@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.admin
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
+import com.calypsan.listenup.client.design.components.landingInk
 import com.calypsan.listenup.client.design.components.ForwardEdits
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.layout.Arrangement
@@ -204,7 +205,7 @@ private fun RejectedTokenNotice(unreadable: Boolean) {
                 if (unreadable) Res.string.admin_hardcover_token_unreadable else Res.string.admin_hardcover_token_rejected,
             ),
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
+        color = landingInk(resting = MaterialTheme.colorScheme.error),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
@@ -256,7 +257,7 @@ private fun TokenEntry(
                 Text(
                     text = stringResource(Res.string.admin_hardcover_token_checking),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = landingInk(resting = MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
