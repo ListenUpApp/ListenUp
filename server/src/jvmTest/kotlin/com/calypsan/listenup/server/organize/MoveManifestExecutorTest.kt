@@ -426,7 +426,7 @@ class MoveManifestExecutorTest :
         }
 
         test("identity invariant: a real rescan of the new location resolves to the SAME bookId, not a new one") {
-            audioLibrary { book("messy") { tracks(count = 2) } }.use { fixture ->
+            audioLibrary { book("messy") { tracks(count = 2) { "0$it.m4b" } } }.use { fixture ->
                 withSqlDatabase {
                     sql.seedTestLibraryAndFolder(folderPath = fixture.root.toString())
                     seedCatalog(sql)

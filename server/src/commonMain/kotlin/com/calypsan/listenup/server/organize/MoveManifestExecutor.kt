@@ -1,16 +1,25 @@
 package com.calypsan.listenup.server.organize
 
+import com.calypsan.listenup.api.error.LibraryWriteError
+import com.calypsan.listenup.api.error.surfacedLogLine
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.server.io.isUnder
 import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
 import com.calypsan.listenup.server.librarywrite.WriteManifest
 import com.calypsan.listenup.server.librarywrite.WriteOp
 import com.calypsan.listenup.server.librarywrite.ancestorPruneOps
+import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.LibraryLayoutLock
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+
+private val logger = loggerFor<MoveManifestExecutor>()
 
 /**
- * Executes one [MovePlanEntry]: moves every file in [MovePlanEntry.files] via
+ * Executes one [MovePlanEntry], whose files are the book's own (see [BookOwnership]) and are checked
+ * once more to still be before anything moves: moves every file in [MovePlanEntry.files] via
  * [LibraryWriteBroker] (journaled, watcher-suppressed, crash-resumable), deletes the now-empty
  * source folder and every ancestor the move left empty below the library folder root
  * ([ancestorPruneOps], shared with Delete Book), and — only once the broker reports the manifest fully applied — rewrites the
@@ -48,8 +57,16 @@ class MoveManifestExecutor(
     /** Moves [entry]'s files on disk, then rewrites the book's stored path. See the class KDoc for the ordering guarantee. */
     suspend fun execute(entry: MovePlanEntry): AppResult<Unit> =
         layoutLock.withLock {
+            refuseIfNowAnotherBooks(entry)?.let { return@withLock it }
             val moveResult = broker.executeManifest(manifestFor(entry))
-            if (moveResult is AppResult.Failure) return@withLock moveResult
+            if (moveResult is AppResult.Failure) {
+                if (!entry.files.all { it.hasArrived() }) return@withLock moveResult
+                // Only the tidying of the old folder is left undone, and the database has to say where
+                // the files are.
+                logger.warn {
+                    "moved book ${entry.bookId}, but not every old folder went: ${moveResult.error.surfacedLogLine()}"
+                }
+            }
 
             bookRepository.moveRootRelPath(
                 BookId(entry.bookId),
@@ -57,6 +74,24 @@ class MoveManifestExecutor(
                 renamedAudioFilename = entry.audioRename?.to,
             )
         }
+
+    /**
+     * The refusal of an [entry] that would take a file which has become another book's since the
+     * plan was made, or null. A pass over a large library runs for a long time after it was planned,
+     * and a scan may catalogue a new book inside a waiting one's folder meanwhile. The layout lock is
+     * held, so no scan can do that between this check and the move.
+     */
+    private suspend fun refuseIfNowAnotherBooks(entry: MovePlanEntry): AppResult.Failure? {
+        val nestedBooks =
+            bookRepository
+                .livePathsBeneath(BookId(entry.bookId), entry.fromRootRelPath)
+                .map { Path(entry.fromDir, it.removePrefix("${entry.fromRootRelPath}/")) }
+        val taken = entry.files.firstOrNull { move -> nestedBooks.any { move.from.isUnder(it) } } ?: return null
+        return AppResult.Failure(
+            LibraryWriteError
+                .Unavailable(debugInfo = "${taken.from} belongs to another book since this move was planned"),
+        )
+    }
 
     private fun manifestFor(entry: MovePlanEntry): WriteManifest =
         WriteManifest(
@@ -73,3 +108,6 @@ class MoveManifestExecutor(
                 },
         )
 }
+
+/** True when nothing is left at the source and the file is at its destination. */
+private fun FileMove.hasArrived(): Boolean = !SystemFileSystem.exists(from) && SystemFileSystem.exists(to)

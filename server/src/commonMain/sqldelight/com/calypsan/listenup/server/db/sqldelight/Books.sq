@@ -139,6 +139,15 @@ SELECT id, folder_id, root_rel_path FROM books WHERE library_id = :library_id AN
 selectLiveIdsTitlesAndPaths:
 SELECT id, title, folder_id, root_rel_path FROM books WHERE deleted_at IS NULL;
 
+-- Paths of the live books nested beneath a path, in the library folder of the book :id. Asked once per
+-- book moved, so it is a range over the natural-key index rather than a LIKE scan: '0' is the character
+-- after '/', which makes the range exactly the strings that start with ":path/".
+selectLivePathsBeneath:
+SELECT root_rel_path FROM books
+WHERE folder_id = (SELECT moving.folder_id FROM books AS moving WHERE moving.id = :id)
+  AND root_rel_path > (:path || '/') AND root_rel_path < (:path || '0')
+  AND deleted_at IS NULL;
+
 -- Live book id at an exact (folder_id, root_rel_path) — softDeleteByPath's idempotent
 -- single-row lookup for incremental-scan Removed events. Folder-scoped so a Removed in one
 -- folder never tombstones a same-named book in another.

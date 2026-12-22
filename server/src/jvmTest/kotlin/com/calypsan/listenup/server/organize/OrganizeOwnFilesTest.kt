@@ -1,0 +1,368 @@
+package com.calypsan.listenup.server.organize
+
+import com.calypsan.listenup.api.error.LibraryWriteError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
+import com.calypsan.listenup.server.librarywrite.SelfWriteRegistry
+import com.calypsan.listenup.server.librarywrite.SqlLibraryRootProvider
+import com.calypsan.listenup.server.librarywrite.WriteJournal
+import com.calypsan.listenup.server.librarywrite.isPosix
+import com.calypsan.listenup.server.librarywrite.isRootUser
+import com.calypsan.listenup.server.librarywrite.makeReadOnly
+import com.calypsan.listenup.server.librarywrite.tempJournalDir
+import com.calypsan.listenup.server.scanner.ScannedLibrary
+import com.calypsan.listenup.server.scanner.AudioLibraryFixture
+import com.calypsan.listenup.server.scanner.audioLibrary
+import com.calypsan.listenup.server.scanner.scannedLibrary
+import com.calypsan.listenup.server.services.LibraryLayoutLock
+import com.calypsan.listenup.server.testing.shouldSucceed
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import kotlin.io.path.readText
+import kotlinx.io.files.Path
+
+/**
+ * Whose files an organize move takes, over real files: a real scan catalogues a temp library, and the
+ * real builder, executor, broker and journal organize it. Every file carries its own text, so a tree
+ * comparison catches a file that moved, vanished or was overwritten.
+ */
+class OrganizeOwnFilesTest :
+    FunSpec({
+        fun parentWithChild() =
+            audioLibrary {
+                raw("Parent/Parent.m4b", "parent")
+                raw("Parent/notes.txt", "parent's notes")
+                raw("Parent/Child/Child.m4b", "the child")
+                raw("Parent/Child/cover.jpg", "the child's cover")
+            }
+
+        test("organizing a book leaves the book nested in its folder alone, and that one can be organized after it") {
+            unattributedLibrary(parentWithChild()) {
+                val organizer = Organizer(this)
+                val parent = bookAt("Parent")
+                val child = bookAt("Parent/Child")
+
+                organizer.organize(parent) shouldBe AppResult.Success(Unit)
+
+                tree() shouldBe
+                    mapOf(
+                        "Unknown Author/Parent/Parent.m4b" to "parent",
+                        "Unknown Author/Parent/notes.txt" to "parent's notes",
+                        "Parent/Child/Child.m4b" to "the child",
+                        "Parent/Child/cover.jpg" to "the child's cover",
+                    )
+                bookAt("Parent/Child") shouldBe child
+                locatedFiles(child) shouldBe ["Parent/Child/Child.m4b"]
+                locatedFiles(bookAt("Unknown Author/Parent")) shouldBe ["Unknown Author/Parent/Parent.m4b"]
+
+                organizer.organize(child) shouldBe AppResult.Success(Unit)
+
+                locatedFiles(bookAt("Unknown Author/Child")) shouldBe ["Unknown Author/Child/Child.m4b"]
+                Files.exists(fixture.root.resolve("Parent")) shouldBe false
+            }
+        }
+
+        test("a whole-library pass moves a book and the book nested in it each with its own files") {
+            unattributedLibrary(parentWithChild()) {
+                Organizer(this).organizeLibrary().forEach { it shouldBe AppResult.Success(Unit) }
+
+                tree() shouldBe
+                    mapOf(
+                        "Unknown Author/Parent/Parent.m4b" to "parent",
+                        "Unknown Author/Parent/notes.txt" to "parent's notes",
+                        "Unknown Author/Child/Child.m4b" to "the child",
+                        "Unknown Author/Child/cover.jpg" to "the child's cover",
+                    )
+            }
+        }
+
+        test("a book whose folder is the library root is never moved") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("CD1/01.mp3", "disc one")
+                    raw("CD2/01.mp3", "disc two")
+                    raw("Other/Other.m4b", "the other book")
+                },
+            ) {
+                val organizer = Organizer(this)
+                val before = tree()
+                val rootBook = bookAt("")
+
+                organizer.planFor(rootBook) shouldBe null
+                organizer.planLibrary().map { it.fromRootRelPath } shouldBe ["Other"]
+                tree() shouldBe before
+            }
+        }
+
+        test("a loose file moves into its own folder, leaving the root and the other loose book as they were") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("Loose.m4b", "loose")
+                    raw("Second.m4b", "the second book")
+                    raw("cover.jpg", "shared cover")
+                },
+            ) {
+                repo.upsert(bookAt("Loose.m4b").copy(title = "Loose")).shouldSucceed()
+
+                Organizer(this).organize(bookAt("Loose.m4b")) shouldBe AppResult.Success(Unit)
+
+                tree() shouldBe
+                    mapOf(
+                        "Unknown Author/Loose/Loose.m4b" to "loose",
+                        "Second.m4b" to "the second book",
+                        "cover.jpg" to "shared cover",
+                    )
+                locatedFiles(bookAt("Unknown Author/Loose")) shouldBe ["Unknown Author/Loose/Loose.m4b"]
+                locatedFiles(bookAt("Second.m4b")) shouldBe ["Second.m4b"]
+            }
+        }
+
+        test("a book in an overlapping library folder keeps its files, and so does that folder") {
+            unattributedLibrary(audioLibrary { raw("Outer/Outer.m4b", "outer") }) {
+                fixture.raw("Outer/Shelf/Inner/Inner.m4b", "the inner book")
+                fixture.raw("Outer/Shelf/arriving.m4b", "not scanned yet")
+                addLibraryFolder("shelf", "Outer/Shelf")
+                val outer = bookAt("Outer")
+                val inner =
+                    outer.copy(
+                        id = "inner",
+                        folderId = FolderId("shelf"),
+                        title = "Inner",
+                        rootRelPath = "Inner",
+                        audioFiles = outer.audioFiles.map { it.copy(id = "inner-1", filename = "Inner.m4b") },
+                    )
+                repo.upsert(inner).shouldSucceed()
+
+                Organizer(this).organize(outer) shouldBe AppResult.Success(Unit)
+
+                tree() shouldBe
+                    mapOf(
+                        "Unknown Author/Outer/Outer.m4b" to "outer",
+                        "Outer/Shelf/Inner/Inner.m4b" to "the inner book",
+                        "Outer/Shelf/arriving.m4b" to "not scanned yet",
+                    )
+            }
+        }
+
+        test("two library folders that name one directory leave its files where they are") {
+            unattributedLibrary(audioLibrary { raw("Shelf/Book/Book.m4b", "book") }) {
+                addLibraryFolder("shelf", "Shelf")
+                val seenFromRoot = bookAt("Shelf/Book")
+                repo
+                    .upsert(seenFromRoot.copy(id = "twin", folderId = FolderId("shelf"), rootRelPath = "Book", audioFiles = []))
+                    .shouldSucceed()
+
+                Organizer(this).planLibrary() shouldBe []
+            }
+        }
+
+        test("a folder that only shares the start of its name with another book's is not inside it") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("Dune/Dune.m4b", "dune")
+                    raw("Dune Messiah/Dune Messiah.m4b", "messiah")
+                },
+            ) {
+                Organizer(this).planLibrary().associate { it.fromRootRelPath to it.files.map { move -> move.from.name } } shouldBe
+                    mapOf("Dune" to ["Dune.m4b"], "Dune Messiah" to ["Dune Messiah.m4b"])
+            }
+        }
+
+        test("another book's folder reached through a link is not moved") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("Book/Book.m4b", "book")
+                    raw("Neighbour/Neighbour.m4b", "neighbour")
+                },
+            ) {
+                Files.createSymbolicLink(fixture.root.resolve("Book/link"), fixture.root.resolve("Neighbour"))
+
+                Organizer(this).organize(bookAt("Book")) shouldBe AppResult.Success(Unit)
+
+                fixture.root.resolve("Neighbour/Neighbour.m4b").readText() shouldBe "neighbour"
+                locatedFiles(bookAt("Unknown Author/Book")) shouldBe ["Unknown Author/Book/Book.m4b"]
+            }
+        }
+
+        test("a book catalogued inside another after the plan was made stops that plan's move") {
+            unattributedLibrary(audioLibrary { raw("Parent/Parent.m4b", "parent") }) {
+                fixture.raw("Parent/Late/Late.m4b", "arrived late")
+                val organizer = Organizer(this)
+                val stalePlan = organizer.planFor(bookAt("Parent")).shouldNotBeNull()
+                scan()
+                val before = tree()
+
+                organizer
+                    .execute(stalePlan)
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<LibraryWriteError.Unavailable>()
+
+                tree() shouldBe before
+                locatedFiles(bookAt("Parent/Late")) shouldBe ["Parent/Late/Late.m4b"]
+            }
+        }
+
+        test("a book is not planned while one of its audio files is missing") {
+            unattributedLibrary(audioLibrary { book("Book") { tracks(count = 2) { "0$it.mp3" } } }) {
+                Files.delete(fixture.root.resolve("Book/02.mp3"))
+
+                Organizer(this).planLibrary() shouldBe []
+            }
+        }
+
+        test("a book does not move into a folder another book is still in, even one about to leave it") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("Unknown Author/One/One.m4b", "first")
+                    raw("Unknown Author/Two/Two.m4b", "second")
+                },
+            ) {
+                val first = bookAt("Unknown Author/One")
+                val second = bookAt("Unknown Author/Two")
+                repo.upsert(first.copy(title = "Two")).shouldSucceed()
+                repo.upsert(second.copy(title = "Three")).shouldSucceed()
+
+                Organizer(this).organizeLibrary().forEach { it shouldBe AppResult.Success(Unit) }
+
+                tree() shouldBe
+                    mapOf(
+                        "Unknown Author/Two (2)/Two (2).m4b" to "first",
+                        "Unknown Author/Three/Three.m4b" to "second",
+                    )
+            }
+        }
+
+        test("a book settled at a numbered path is left there by the next pass") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("a/Same.m4b", "one")
+                    raw("b/Same.m4b", "two")
+                },
+            ) {
+                books().forEach { repo.upsert(it.copy(title = "Same")).shouldSucceed() }
+                val organizer = Organizer(this)
+                organizer.organizeLibrary().forEach { it shouldBe AppResult.Success(Unit) }
+
+                organizer.planLibrary() shouldBe []
+            }
+        }
+
+        test("a half-moved book whose one audio file was already renamed is finished with its new name") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("rip/audio.m4b", "book")
+                    raw("rip/zz.txt", "notes")
+                },
+            ) {
+                repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
+                val organizer = Organizer(this)
+                val blocker = fixture.raw("Unknown Author/Book/zz.txt", "in the way")
+                organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+                Files.delete(blocker)
+
+                organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
+
+                locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/Book.m4b"]
+            }
+        }
+
+        test("a move into a subfolder of the book's own folder is finished without moving what already arrived") {
+            unattributedLibrary(audioLibrary { book("Unknown Author") { tracks(count = 2) { "0$it.mp3" } } }) {
+                repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
+                val organizer = Organizer(this)
+                val blocker = fixture.raw("Unknown Author/Book/02.mp3", "in the way")
+                organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+                Files.delete(blocker)
+
+                organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
+
+                tree().keys shouldBe setOf("Unknown Author/Book/01.mp3", "Unknown Author/Book/02.mp3")
+            }
+        }
+
+        test("a book whose files all arrived is stored at its new path even when tidying the old folder failed")
+            .config(enabled = isPosix() && !isRootUser()) {
+                unattributedLibrary(audioLibrary { raw("Shelf/Book/Book.m4b", "book") }) {
+                    val shelf = fixture.root.resolve("Shelf")
+                    makeReadOnly(Path(shelf.toString()))
+                    try {
+                        Organizer(this).organize(onlyBook()) shouldBe AppResult.Success(Unit)
+                    } finally {
+                        Files.setPosixFilePermissions(shelf, PosixFilePermissions.fromString("rwx------"))
+                    }
+
+                    locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/Book.m4b"]
+                }
+            }
+    })
+
+private val settings = OrganizerSettings(preset = StructurePreset.AUTHOR_TITLE)
+
+/**
+ * A scanned library whose books have no author, so each one's canonical folder is
+ * `Unknown Author/<title>` and never the folder it is already in: the scanner reads an author out of
+ * the folder above a book.
+ */
+private fun unattributedLibrary(
+    fixture: AudioLibraryFixture,
+    block: suspend ScannedLibrary.() -> Unit,
+) = scannedLibrary(fixture) {
+    books().forEach { repo.upsert(it.copy(contributors = [])).shouldSucceed() }
+    block()
+}
+
+/** The real organizer over [library]. */
+private class Organizer(
+    private val library: ScannedLibrary,
+) {
+    private val sql = library.databases.sql
+    private val builder = OrganizePlanBuilder(sql)
+    private val broker =
+        LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql))
+    private val executor = MoveManifestExecutor(broker, library.repo, LibraryLayoutLock())
+
+    suspend fun planFor(book: BookSyncPayload): MovePlanEntry? = builder.buildForBook(BookId(book.id), settings)
+
+    suspend fun planLibrary(): List<MovePlanEntry> = builder.build(LibraryId("test-library"), settings).entries
+
+    suspend fun execute(entry: MovePlanEntry): AppResult<Unit> = executor.execute(entry)
+
+    suspend fun organize(book: BookSyncPayload): AppResult<Unit> = execute(planFor(book).shouldNotBeNull())
+
+    suspend fun organizeLibrary(): List<AppResult<Unit>> = planLibrary().map { execute(it) }
+}
+
+/** Every regular file in the library, by path relative to its root, with its text. Links are left out. */
+private fun ScannedLibrary.tree(): Map<String, String> =
+    Files.walk(fixture.root).use { paths ->
+        paths
+            .filter { Files.isRegularFile(it) }
+            .toList()
+            .associate { fixture.root.relativize(it).toString() to it.readText() }
+    }
+
+private fun ScannedLibrary.addLibraryFolder(
+    id: String,
+    relPath: String,
+) {
+    val _ =
+        databases.sql.libraryFoldersQueries.insert(
+            id = id,
+            library_id = "test-library",
+            root_path = fixture.root.resolve(relPath).toString(),
+            created_at = 0L,
+            revision = 0L,
+            updated_at = 0L,
+            deleted_at = null,
+            client_op_id = null,
+        )
+}

@@ -164,6 +164,15 @@ internal class BookLocationManager(
         }
     }
 
+    /** The paths of the live books nested beneath [rootRelPath] in [id]'s library folder. */
+    suspend fun livePathsBeneath(
+        id: BookId,
+        rootRelPath: String,
+    ): List<String> =
+        suspendTransaction(db) {
+            db.booksQueries.selectLivePathsBeneath(id = id.value, path = rootRelPath).executeAsList()
+        }
+
     private fun isDirectoryOnDisk(
         folderRoot: String,
         rootRelPath: String,
