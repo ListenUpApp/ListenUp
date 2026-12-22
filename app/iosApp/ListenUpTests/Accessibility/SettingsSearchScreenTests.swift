@@ -183,20 +183,21 @@ struct SettingsSearchScreenTests {
             dynamicTypeSize: landing.text
         )
         defer { hosted.close() }
-        func row() throws -> CGRect {
-            let label = try #require(hosted.stops.first { $0.identifier == landing.setting.anchor }?.frame)
-            let middle = CGPoint(x: label.midX, y: label.midY)
-            return try #require(hosted.listRowFrames.first { $0.contains(middle) })
+        func row() -> CGRect? {
+            let label = hosted.stops.first { $0.identifier == landing.setting.anchor }?.frame
+            return label.flatMap { label in
+                hosted.listRowFrames.first { $0.contains(CGPoint(x: label.midX, y: label.midY)) }
+            }
         }
         let lit = UIColor(Color.luRowHighlight).resolvedColor(with: hosted.window.traitCollection)
-        func isLit() -> Bool { (try? row()).map { isPainted(lit, at: $0, in: hosted) } ?? false }
+        func isLit() -> Bool { row().map { isPainted(lit, at: $0, in: hosted) } ?? false }
 
         #expect(await eventually(isLit), "\(hosted.tree)")
         try await Task.sleep(for: .milliseconds(500))
-        try expectInView(row(), landing, in: hosted, when: "lit")
+        try expectInView(#require(row()), landing, in: hosted, when: "lit")
         #expect(await eventually { !isLit() })
         try await Task.sleep(for: .milliseconds(600))
-        try expectInView(row(), landing, in: hosted, when: "dark")
+        try expectInView(#require(row()), landing, in: hosted, when: "dark")
     }
 
     private func expectInView(_ row: CGRect, _ landing: Landing, in hosted: HostedView, when: String) throws {

@@ -106,10 +106,19 @@ private struct SettingLandingModifier: ViewModifier {
         light(0)
     }
 
-    /// Scrolls the row to the upper third. A list takes a row to its top or its middle and nowhere between, so the
-    /// middle is moved up: the room below counts when the list works out where to go, and is gone before it gets there.
-    /// Left any longer it would let a row near the end scroll too far and fall back.
+    /// Scrolls the row to the upper third, aiming again on the way: a list only guesses how tall the rows it hasn't
+    /// drawn yet are, and the first aim can stop short by that much.
     private func scroll(to setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
+        for pause in SettingLanding.aims {
+            await aim(at: setting, in: viewport, proxy)
+            try? await Task.sleep(for: pause)
+        }
+    }
+
+    /// A list takes a row to its top or its middle and nowhere between, so the middle is moved up: the room below
+    /// counts when the list works out where to go, and is gone before it gets there. Left any longer it would let a row
+    /// near the end scroll too far and fall back.
+    private func aim(at setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
         room = viewport * SettingLanding.roomBelow(at: dynamicTypeSize)
         try? await Task.sleep(for: SettingLanding.beat)
         withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(setting, anchor: .center) }
@@ -133,6 +142,8 @@ enum SettingLanding {
     /// Long enough for the page to take the room in before it scrolls.
     static let beat = Duration.milliseconds(50)
     static let settling = Duration.milliseconds(350)
+    /// The pause after each aim: the later ones fall inside the scroll, so they read as one movement.
+    static let aims = [Duration.milliseconds(100), .milliseconds(150), .zero]
     static let patience = Duration.seconds(3)
     static let glow = Duration.milliseconds(1_500)
 }

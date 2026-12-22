@@ -27,8 +27,12 @@ struct SettingsIndexRowsTests {
     private func settingsWithEverything() async -> HostedView {
         let observer = SettingsFixture.settingsObserver()
         let hosted = await hosted(SettingsFixture.settings(observer))
-        observer.apply(SettingsFixture.bedtimeOn)
-        await hosted.settle()
+        // The real ViewModel is still loading its own settings, and may answer after the fixture does.
+        for _ in 0..<20 {
+            observer.apply(SettingsFixture.bedtimeOn)
+            await hosted.settle()
+            if observer.bedtime.enabled, anchors(hosted).contains(SettingId.bedtimeStarts.anchor) { break }
+        }
         return hosted
     }
 
