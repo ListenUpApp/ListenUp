@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.runTest
 /**
  * Verifies the lazy window-decay logic on [UserStatsRepository.pullSince]:
  *
- *  - A stale stats row (updatedAt > 1 hour ago) triggers [UserStatsUpdater.recomputeWindowsOnly]
+ *  - A stale stats row (updatedAt > 1 hour ago) triggers [UserStatsUpdater.healStaleStats]
  *    before the page is returned, so the returned row reflects current windows.
  *  - A fresh stats row (updatedAt within the last hour) is returned unchanged —
  *    no recompute is fired.

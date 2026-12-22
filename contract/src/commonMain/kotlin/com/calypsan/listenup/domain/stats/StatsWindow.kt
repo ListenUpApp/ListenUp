@@ -19,8 +19,9 @@ import kotlinx.datetime.toLocalDateTime
  * transitions, and it only moves at local midnight: absent new listening, a total changes once a day.
  *
  * A listening span counts **whole** toward the window when it ends inside it, even if it began before
- * the window opened — see [secondsCounted]. That matches Home's per-day bars, which attribute each
- * session to the day it ended, so the bars always sum to the total.
+ * the window opened — see [secondsSince]. That matches Home's per-day bars, which attribute each
+ * session to the day it ended, so the bars always sum to the total. Time two devices played at once counts
+ * once ([countedOnce]).
  *
  * @property days How many calendar days the window covers, today included.
  */
@@ -46,20 +47,5 @@ enum class StatsWindow(
     ): Long {
         val today = now.toLocalDateTime(timeZone).date
         return today.minus(DatePeriod(days = days - 1)).atStartOfDayIn(timeZone).toEpochMilliseconds()
-    }
-
-    /** The counting rule every window shares. */
-    companion object {
-        private const val MILLIS_PER_SECOND = 1_000L
-
-        /**
-         * Wall-clock seconds a span from [startedAtMs] to [endedAtMs] contributes to a window that
-         * starts at [windowStartMs]: the whole span when it ended at or after the start, else nothing.
-         */
-        fun secondsCounted(
-            startedAtMs: Long,
-            endedAtMs: Long,
-            windowStartMs: Long,
-        ): Long = if (endedAtMs >= windowStartMs) (endedAtMs - startedAtMs) / MILLIS_PER_SECOND else 0L
     }
 }

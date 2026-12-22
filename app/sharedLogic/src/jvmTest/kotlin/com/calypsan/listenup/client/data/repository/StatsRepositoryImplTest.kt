@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -489,6 +490,83 @@ class StatsRepositoryImplTest :
                         afterTravel.dailyBuckets[0].totalSeconds shouldBe 600L
                         cancelAndIgnoreRemainingEvents()
                     }
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("a span that ends after the minute's tick is in the week at once, not at the next tick") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    var now = nowInstant
+                    val movingClock =
+                        object : Clock {
+                            override fun now(): Instant = now
+                        }
+                    val repo =
+                        StatsRepositoryImpl(
+                            listeningEventDao = db.listeningEventDao(),
+                            genreDao = db.genreDao(),
+                            playbackPositionDao = db.playbackPositionDao(),
+                            authSession = FakeAuthSession(signedIn()),
+                            clock = movingClock,
+                            statsZone = flowOf { utc },
+                            ticker = flowOf(Unit),
+                        )
+
+                    repo.observeWeeklyStats().test {
+                        awaitItem().totalSecondsThisWeek shouldBe 0L
+
+                        now = nowInstant + 30.seconds
+                        db.listeningEventDao().upsert(
+                            makeEvent("e1", startedAt = nowMs - 600_000L, endedAt = nowMs + 20_000L),
+                        )
+
+                        // The span reaches the streak days and the week as two reads, so an in-between value may come first.
+                        var week = awaitItem()
+                        while (week.totalSecondsThisWeek == 0L) week = awaitItem()
+                        week.totalSecondsThisWeek shouldBe 620L
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("two books at once share an hour in the total, and each genre keeps the time its own books played") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    for (id in ["scifi-1", "scifi-2", "history"]) db.bookDao().upsert(seedBook(id))
+                    db.genreDao().upsert(GenreEntity(id = "g-scifi", name = "scifi", slug = "scifi", path = "/scifi"))
+                    db.genreDao().upsert(GenreEntity(id = "g-history", name = "history", slug = "history", path = "/history"))
+                    db.genreDao().insertAllBookGenres(
+                        [
+                            BookGenreCrossRef(BookId("scifi-1"), "g-scifi"),
+                            BookGenreCrossRef(BookId("scifi-2"), "g-scifi"),
+                            BookGenreCrossRef(BookId("history"), "g-history"),
+                        ],
+                    )
+                    val from = nowMs - 7_200_000L
+                    db.listeningEventDao().upsert(
+                        makeEvent("phone", bookId = "scifi-1", startedAt = from, endedAt = from + 3_600_000L),
+                    )
+                    db.listeningEventDao().upsert(
+                        makeEvent("tablet", bookId = "scifi-2", startedAt = from, endedAt = from + 3_600_000L),
+                    )
+                    db.listeningEventDao().upsert(
+                        makeEvent("web", bookId = "history", startedAt = from, endedAt = from + 1_800_000L),
+                    )
+
+                    val stats = buildRepo(db, signedIn()).observeWeeklyStats().first()
+
+                    stats.totalSecondsThisWeek shouldBe 3_600L
+                    stats.dailyBuckets[0].totalSeconds shouldBe 3_600L
+                    stats.topGenres.associate { it.genreName to it.totalSeconds } shouldBe
+                        mapOf("scifi" to 3_600L, "history" to 1_800L)
                 }
             } finally {
                 db.close()

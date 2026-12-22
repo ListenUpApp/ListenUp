@@ -3,6 +3,8 @@ package com.calypsan.listenup.server.services
 import com.calypsan.listenup.api.dto.image.ImageFraming
 import com.calypsan.listenup.api.sync.PublicProfileSyncPayload
 import com.calypsan.listenup.domain.stats.StatsWindow
+import com.calypsan.listenup.domain.stats.countedOnce
+import com.calypsan.listenup.domain.stats.secondsSince
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.sync.PublicProfileRepository
@@ -103,10 +105,13 @@ class PublicProfileMaintainer(
             val stats = sql.userStatsQueries.selectLiveForUser(userId).executeAsOneOrNull()
             val yearWindowSeconds =
                 sql.listeningEventsQueries
-                    .sumWallSecondsEndedSince(
+                    .selectSpansForWindow(
                         userId = userId,
                         windowStartMs = yearStart,
-                    ).executeAsOne()
+                        mapper = listenSpanOf(userId),
+                    ).executeAsList()
+                    .countedOnce()
+                    .secondsSince(yearStart)
 
             // Windowed books: distinct books finished within each calendar window.
             val books = sql.bookReadsQueries
@@ -195,7 +200,7 @@ class PublicProfileMaintainer(
      * One-time backfill: refresh the projection for every non-deleted user. Idempotent;
      * invoked at startup after migrations to populate the table for pre-existing users.
      *
-     * Cost is O(users) transactions (one [refresh] each, including a window SUM); fine for
+     * Cost is O(users) transactions (one [refresh] each, including a year of spans); fine for
      * the self-hosted small-userbase scale this app targets — not designed for large fleets.
      */
     suspend fun backfillAll() {

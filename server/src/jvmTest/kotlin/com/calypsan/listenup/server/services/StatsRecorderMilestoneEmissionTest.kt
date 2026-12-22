@@ -230,10 +230,10 @@ class StatsRecorderMilestoneEmissionTest :
                         .page(before = null, limit = 100)
                         .filter { it.type == ActivityType.LISTENING_MILESTONE } shouldHaveSize 0
 
-                    // Two more events (30 min each) push the total across the 10h line. Commit both
+                    // Two more events (30 min each, one after the other) push the total across the 10h line. Commit both
                     // event rows before racing the cascades, so both derives see the full total.
-                    val eA = eventAt("eA", "b1", endedAtMs = day0Ms + 1, wallSeconds = 1_800L)
-                    val eB = eventAt("eB", "b1", endedAtMs = day0Ms + 2, wallSeconds = 1_800L)
+                    val eA = eventAt("eA", "b1", endedAtMs = day0Ms + 1_800_000L, wallSeconds = 1_800L)
+                    val eB = eventAt("eB", "b1", endedAtMs = day0Ms + 3_600_000L, wallSeconds = 1_800L)
                     eventRepo.upsert(eA, clientOpId = null, userId = "u1")
                     eventRepo.upsert(eB, clientOpId = null, userId = "u1")
 
@@ -266,8 +266,8 @@ class StatsRecorderMilestoneEmissionTest :
                     eventRepo.upsert(e0, clientOpId = null, userId = "u1")
                     recorder.record(StatsEvent.ListeningSessionClosed(userId = "u1", span = e0))
 
-                    val eA = eventAt("eA", "b1", endedAtMs = day0Ms + 1, wallSeconds = 1_800L)
-                    val eB = eventAt("eB", "b1", endedAtMs = day0Ms + 2, wallSeconds = 1_800L)
+                    val eA = eventAt("eA", "b1", endedAtMs = day0Ms + 1_800_000L, wallSeconds = 1_800L)
+                    val eB = eventAt("eB", "b1", endedAtMs = day0Ms + 3_600_000L, wallSeconds = 1_800L)
                     eventRepo.upsert(eA, clientOpId = null, userId = "u1")
                     eventRepo.upsert(eB, clientOpId = null, userId = "u1")
 

@@ -3,12 +3,16 @@ package com.calypsan.listenup.server.services
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 
 /**
- * Stale-stats self-heal for the clock-relative reads that drift on inactivity: the calendar
- * week/month window totals (which move at the listener's local midnight) AND the current streak (a
- * lapsed user's streak must fall to 0 once their last listening day is older than yesterday). Both are
- * pure functions of the committed primitives, so
+ * Self-heal for stored stats that no longer match their derivation. Mostly that is the clock-relative
+ * reads that drift on inactivity: the calendar week/month window totals (which move at the listener's
+ * local midnight) AND the current streak (a lapsed user's streak must fall to 0 once their last
+ * listening day is older than yesterday). Both are pure functions of the committed primitives, so
  * healing is a full [deriveUserStats] re-run against the current clock — the same derivation the event
  * cascade and the bulk rebuild use, so a healed row can't diverge from a freshly-written one.
+ *
+ * Every derived field is compared, not only the decaying ones, so a row written under an older counting rule
+ * (time on two devices at once used to count twice) is corrected too: the sweep's first tick after an upgrade
+ * visits everyone, writes the rows that differ, and finds nothing to write the next time.
  *
  * Two callers drive it: [UserStatsRepository.pullSince]'s lazy path (heal a stale row before returning
  * it to a syncing client) and the periodic [com.calypsan.listenup.server.scheduler.StatsFreshnessSweepTask]
@@ -28,11 +32,10 @@ class UserStatsUpdater(
     private val publicProfileMaintainer: PublicProfileMaintainer? = null,
 ) {
     /**
-     * Re-derive [userId]'s stats as of [asOfMs] and, if the decay-sensitive fields (window totals or
-     * current streak) changed, write the row. Then refresh the projection if *its* row moved — its
-     * windowed books and streak columns roll over at midnight even when `user_stats` doesn't. A no-op —
-     * returning `false` without writing — when the user has no stats row or nothing drifted, so it's
-     * safe to call on every pull and on every sweep tick.
+     * Re-derive [userId]'s stats as of [asOfMs] and, if any of them changed, write the row. Then refresh
+     * the projection if *its* row moved — its windowed books and streak columns roll over at midnight even
+     * when `user_stats` doesn't. A no-op — returning `false` without writing — when the user has no stats
+     * row or nothing drifted, so it's safe to call on every pull and on every sweep tick.
      *
      * @return `true` if the stats row or the projection row was healed, `false` otherwise.
      */
@@ -42,10 +45,7 @@ class UserStatsUpdater(
     ): Boolean {
         val existing = userStatsRepo.getForUser(userId) ?: return false
         val derived = deriveUserStats(sql, userId, asOfMs)
-        val drifted =
-            derived.totalSecondsLast7Days != existing.totalSecondsLast7Days ||
-                derived.totalSecondsLast30Days != existing.totalSecondsLast30Days ||
-                derived.currentStreakDays != existing.currentStreakDays
+        val drifted = derived != existing.copy(revision = 0L, updatedAt = 0L, createdAt = 0L)
         if (drifted) {
             val _ = userStatsRepo.upsert(derived, clientOpId = null, userId = userId)
         }

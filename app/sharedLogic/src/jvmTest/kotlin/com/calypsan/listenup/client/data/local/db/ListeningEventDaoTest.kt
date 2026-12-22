@@ -8,31 +8,27 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 
 /**
- * Tests for [ListeningEventDao.observeWithinWindow].
+ * Tests for [ListeningEventDao.observeForWindow].
  *
- * Verifies user-scoping, tombstone exclusion, window boundary semantics,
+ * Verifies user-scoping, tombstone exclusion, what belongs to a window,
  * and reactive re-emission on insert.
  */
 class ListeningEventDaoTest :
     FunSpec({
 
-        test("observeWithinWindow returns only matching user events inside the window") {
+        test("observeForWindow returns the user's spans that ended in the window, however late they end") {
             val db = createInMemoryTestDatabase()
             try {
                 runTest {
                     val dao = db.listeningEventDao()
 
-                    // u1: events at endedAt = 100, 500, 1000
-                    dao.upsert(makeEvent("e1", userId = "u1", startedAt = 90, endedAt = 100))
-                    dao.upsert(makeEvent("e2", userId = "u1", startedAt = 490, endedAt = 500))
-                    dao.upsert(makeEvent("e3", userId = "u1", startedAt = 990, endedAt = 1000))
-                    // u2: event at endedAt = 500 (same window, different user)
-                    dao.upsert(makeEvent("e4", userId = "u2", startedAt = 490, endedAt = 500))
+                    dao.upsert(makeEvent("before", userId = "u1", startedAt = 90, endedAt = 100))
+                    dao.upsert(makeEvent("first", userId = "u1", startedAt = 200, endedAt = 200))
+                    dao.upsert(makeEvent("later", userId = "u1", startedAt = 990, endedAt = 1000))
+                    dao.upsert(makeEvent("theirs", userId = "u2", startedAt = 90, endedAt = 500))
 
-                    // Window [200, 800) for u1 should include only e2 (endedAt = 500)
-                    dao.observeWithinWindow(userId = "u1", startMs = 200, endMs = 800).test {
-                        val items = awaitItem()
-                        items.map { it.id } shouldContainExactly ["e2"]
+                    dao.observeForWindow(userId = "u1", startMs = 200).test {
+                        awaitItem().map { it.id } shouldContainExactly ["later", "first"]
                         cancelAndIgnoreRemainingEvents()
                     }
                 }
@@ -41,7 +37,27 @@ class ListeningEventDaoTest :
             }
         }
 
-        test("observeWithinWindow excludes tombstoned events") {
+        test("observeForWindow brings the earlier spans that overlap one in the window, and no others") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    val dao = db.listeningEventDao()
+
+                    dao.upsert(makeEvent("apart", userId = "u1", startedAt = 50, endedAt = 100))
+                    dao.upsert(makeEvent("overlaps", userId = "u1", startedAt = 120, endedAt = 180))
+                    dao.upsert(makeEvent("inside", userId = "u1", startedAt = 150, endedAt = 300))
+
+                    dao.observeForWindow(userId = "u1", startMs = 200).test {
+                        awaitItem().map { it.id } shouldContainExactly ["inside", "overlaps"]
+                        cancelAndIgnoreRemainingEvents()
+                    }
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        test("observeForWindow excludes tombstoned events") {
             val db = createInMemoryTestDatabase()
             try {
                 runTest {
@@ -58,7 +74,7 @@ class ListeningEventDaoTest :
                         ),
                     )
 
-                    dao.observeWithinWindow(userId = "u1", startMs = 0, endMs = 10_000).test {
+                    dao.observeForWindow(userId = "u1", startMs = 0).test {
                         val items = awaitItem()
                         items.map { it.id } shouldContainExactly ["live"]
                         cancelAndIgnoreRemainingEvents()
@@ -69,7 +85,7 @@ class ListeningEventDaoTest :
             }
         }
 
-        test("observeWithinWindow re-emits when a new event is inserted into the window") {
+        test("observeForWindow re-emits when a new event is inserted into the window") {
             val db = createInMemoryTestDatabase()
             try {
                 runTest {
@@ -77,7 +93,7 @@ class ListeningEventDaoTest :
 
                     dao.upsert(makeEvent("e1", userId = "u1", startedAt = 490, endedAt = 500))
 
-                    dao.observeWithinWindow(userId = "u1", startMs = 0, endMs = 10_000).test {
+                    dao.observeForWindow(userId = "u1", startMs = 0).test {
                         awaitItem().map { it.id } shouldBe ["e1"]
 
                         // Insert a second event inside the window

@@ -1,6 +1,8 @@
 package com.calypsan.listenup.server.services
 
 import com.calypsan.listenup.domain.stats.StatsWindow
+import com.calypsan.listenup.domain.stats.countedOnce
+import com.calypsan.listenup.domain.stats.secondsSince
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
@@ -18,7 +20,7 @@ import kotlinx.datetime.TimeZone
  * Pins the two invariants the window sum must hold so windowed totals can never disagree with the
  * all-time / streak reads that derive from the same `listening_events` primitive, nor with Home:
  *
- * 1. **Soft-deleted events contribute nothing.** `sumWallSecondsEndedSince` must filter `deleted_at IS
+ * 1. **Soft-deleted events contribute nothing.** `selectSpansForWindow` must filter `deleted_at IS
  *    NULL` like its sibling queries; otherwise a client-deleted event still inflates the leaderboard
  *    windows while the deleted-filtered backfill excludes it.
  * 2. **A span that ends inside the window counts whole** — the shared `StatsWindow` rule Home applies.
@@ -28,7 +30,7 @@ import kotlinx.datetime.TimeZone
 class WindowSumCountingRuleTest :
     FunSpec({
 
-        test("sumWallSecondsEndedSince excludes soft-deleted events") {
+        test("a window excludes soft-deleted events") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
                 // Live 60s span, ended after the window start.
@@ -36,23 +38,35 @@ class WindowSumCountingRuleTest :
                 // Soft-deleted 120s span, also ended after the window start — must NOT count.
                 sql.insertEvent(id = "gone", userId = "u1", startedAt = 1_000L, endedAt = 121_000L, deletedAt = 500_000L)
 
-                sql.listeningEventsQueries.sumWallSecondsEndedSince(userId = "u1", windowStartMs = 0L).executeAsOne() shouldBe 60L
+                sql.secondsInWindow("u1", 0L) shouldBe 60L
             }
         }
 
-        test("sumWallSecondsEndedSince counts a span that straddles the window start whole") {
+        test("a window counts a span that straddles the window start whole") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
                 // Wall span 120s (40_000..160_000), window opens at 100_000 — it ended inside, so all 120s count.
                 sql.insertEvent(id = "straddle", userId = "u1", startedAt = 40_000L, endedAt = 160_000L)
                 // Ended before the window opened — nothing.
-                sql.insertEvent(id = "before", userId = "u1", startedAt = 10_000L, endedAt = 99_999L)
+                sql.insertEvent(id = "before", userId = "u1", startedAt = 10_000L, endedAt = 39_999L)
 
-                sql.listeningEventsQueries.sumWallSecondsEndedSince(userId = "u1", windowStartMs = 100_000L).executeAsOne() shouldBe 120L
+                sql.secondsInWindow("u1", 100_000L) shouldBe 120L
             }
         }
 
-        test("backfill window totals equal the SQL sum on the same straddling fixture") {
+        test("a window leaves out time an overlapping span that ended before it already counted") {
+            withSqlDatabase {
+                sql.seedTestUser("u1")
+                // 60s heard before the window opens at 100_000, on another device than the span that carries on past it.
+                sql.insertEvent(id = "phone", userId = "u1", startedAt = 30_000L, endedAt = 90_000L)
+                sql.insertEvent(id = "tablet", userId = "u1", startedAt = 60_000L, endedAt = 160_000L)
+
+                sql.secondsInWindow("u1", 100_000L) shouldBe 70L
+                sql.secondsInWindow("u1", 0L) shouldBe 130L
+            }
+        }
+
+        test("backfill window totals equal the windowed read on the same straddling fixture") {
             withSqlDatabase {
                 sql.seedTestUser("u1")
                 val nowMs = 1_779_451_200_000L // 2026-05-22 12:00 UTC
@@ -69,11 +83,9 @@ class WindowSumCountingRuleTest :
                 runTest {
                     backfill.backfillFor("u1")
                     val stats = statsRepo.getForUser("u1").shouldNotBeNull()
-                    val sqlSum =
-                        sql.listeningEventsQueries.sumWallSecondsEndedSince(userId = "u1", windowStartMs = weekStart).executeAsOne()
 
-                    // The in-memory derivation and the SQL query must agree …
-                    stats.totalSecondsLast7Days shouldBe sqlSum
+                    // The full derivation and the windowed read must agree …
+                    stats.totalSecondsLast7Days shouldBe sql.secondsInWindow("u1", weekStart)
                     // … and both count the whole span.
                     stats.totalSecondsLast7Days shouldBe 60L
                     stats.totalSecondsAllTime shouldBe 60L
@@ -81,6 +93,17 @@ class WindowSumCountingRuleTest :
             }
         }
     })
+
+/** The window total as the leaderboard's Year reads it. */
+private fun ListenUpDatabase.secondsInWindow(
+    userId: String,
+    windowStartMs: Long,
+): Long =
+    listeningEventsQueries
+        .selectSpansForWindow(userId, windowStartMs, listenSpanOf(userId))
+        .executeAsList()
+        .countedOnce()
+        .secondsSince(windowStartMs)
 
 private fun ListenUpDatabase.insertEvent(
     id: String,

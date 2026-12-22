@@ -1,8 +1,10 @@
 package com.calypsan.listenup.server.services
 
 import com.calypsan.listenup.api.dto.activity.ActivityType
+import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.api.dto.activity.RealListen
 import com.calypsan.listenup.api.sync.UserStatsSyncPayload
+import com.calypsan.listenup.domain.stats.countedOnce
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.SelectAwaitingRealStart
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
@@ -257,7 +259,7 @@ class StatsRecorder(
 
     /**
      * Raises `STARTED_BOOK` the first time the user's current listen-through of [bookId] holds a real
-     * listen ([RealListen.THRESHOLD_MS] of wall-clock listening since it began), dated at the
+     * listen ([RealListen.THRESHOLD_MS] of listening since it began, two devices at once counted once), dated at the
      * listen-through's start — when they actually started, not when the minute ran out.
      *
      * Announces at most once per listen-through: `markRealStarted` only updates a row still awaiting
@@ -348,8 +350,15 @@ class StatsRecorder(
                 ?: return null
         val listenedMs =
             sql.listeningEventsQueries
-                .sumWallMsForBookEndedAfter(userId = userId, bookId = bookId, sinceMs = awaiting.started_at)
-                .executeAsOne()
+                .selectSpansForBookEndedAfter(
+                    userId = userId,
+                    bookId = bookId,
+                    sinceMs = awaiting.started_at,
+                ) { startedAt, endedAt ->
+                    ListenSpan(userId = userId, bookId = bookId, startedAtMs = startedAt, endedAtMs = endedAt)
+                }.executeAsList()
+                .countedOnce()
+                .sumOf { it.countedMs }
         if (listenedMs < RealListen.THRESHOLD_MS) return null
         val claimed =
             sql.listenThroughsQueries
@@ -367,7 +376,8 @@ class StatsRecorder(
      * over several thresholds emits each one; a decrease (a delete/heal re-derive lowering a value)
      * emits nothing. Both milestone lists are small constants, so the filter is bounded.
      *
-     * A streak crossing is only a candidate: [emitStreakMilestones] announces it once per streak run.
+     * A crossing is only a candidate, because a corrected total can fall and climb past the same value again:
+     * hours are announced once ever, and [emitStreakMilestones] announces a streak once per run.
      */
     private suspend fun emitMilestoneCrossings(
         userId: String,
@@ -384,6 +394,7 @@ class StatsRecorder(
         val newHours = (derived.totalSecondsAllTime / 3600L).toInt()
         LISTENING_MILESTONES
             .filter { prevHours < it && newHours >= it }
+            .filterNot { hasAnnouncedHours(userId, it) }
             .forEach { milestone ->
                 activityRecorder.record(
                     userId = userId,
@@ -393,6 +404,16 @@ class StatsRecorder(
                 )
             }
     }
+
+    private suspend fun hasAnnouncedHours(
+        userId: String,
+        hours: Int,
+    ): Boolean =
+        suspendTransaction(sql) {
+            sql.activitiesQueries
+                .hasListeningMilestone(user_id = userId, milestone_value = hours.toLong())
+                .executeAsOne()
+        }
 
     /**
      * Announces each crossed streak milestone at most once per streak run, dated when it was earned.
