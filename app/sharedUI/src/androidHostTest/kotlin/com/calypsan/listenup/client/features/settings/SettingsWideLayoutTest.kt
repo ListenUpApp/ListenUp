@@ -62,7 +62,6 @@ class SettingsWideLayoutTest {
                     onNavigateToNotificationSettings = {},
                     onSignOutClick = {},
                     onShareLogs = {},
-                    onSendTestNotification = {},
                 )
             }
         }

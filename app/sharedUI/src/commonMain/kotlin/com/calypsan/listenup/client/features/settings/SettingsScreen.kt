@@ -6,10 +6,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
-import com.calypsan.listenup.client.presentation.settings.SettingsEvent
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,9 +98,6 @@ import listenup.composeapp.generated.resources.settings_open_source_licenses
 import listenup.composeapp.generated.resources.settings_rewind_a_few_seconds_when
 import listenup.composeapp.generated.resources.settings_server_version
 import listenup.composeapp.generated.resources.settings_share_logs
-import listenup.composeapp.generated.resources.settings_test_notification
-import listenup.composeapp.generated.resources.settings_test_notification_sent
-import listenup.composeapp.generated.resources.settings_test_notification_subtitle
 import listenup.composeapp.generated.resources.settings_share_logs_subtitle
 import listenup.composeapp.generated.resources.settings_skip_backward
 import listenup.composeapp.generated.resources.settings_skip_forward
@@ -192,19 +185,6 @@ fun SettingsScreen(
         )
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
-    val testNotificationSentMessage = stringResource(Res.string.settings_test_notification_sent)
-    LaunchedEffect(Unit) {
-        // One-shot events, consumed exactly once — a StateFlow here would replay the confirmation
-        // on every recomposition. Failures already reach the global snackbar via the ErrorBus, so
-        // only the success needs saying locally.
-        viewModel.events.collect { event ->
-            if (event is SettingsEvent.TestNotificationSent) {
-                snackbarHostState.showSnackbar(testNotificationSentMessage)
-            }
-        }
-    }
-
     val actions =
         remember(viewModel) {
             SettingsActions(
@@ -227,7 +207,6 @@ fun SettingsScreen(
         }
 
     ListenUpScaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             ListenUpTopAppBar(
                 title = stringResource(Res.string.common_settings),
@@ -246,7 +225,6 @@ fun SettingsScreen(
             onNavigateToNotificationSettings = onNavigateToNotificationSettings,
             onSignOutClick = { showSignOutDialog = true },
             onShareLogs = platformActions::shareLogs,
-            onSendTestNotification = viewModel::sendTestNotification,
             hardcoverRow = hardcoverRow.takeIf { onNavigateToHardcover != null },
             onNavigateToHardcover = { onNavigateToHardcover?.invoke() },
             onNavigateToCategories = onNavigateToCategories.takeIf { canCurateLibrary },
@@ -297,7 +275,6 @@ internal fun SettingsContent(
     onNavigateToNotificationSettings: (() -> Unit)?,
     onSignOutClick: () -> Unit,
     onShareLogs: () -> Unit,
-    onSendTestNotification: () -> Unit,
     modifier: Modifier = Modifier,
     hardcoverRow: HardcoverRowState? = null,
     onNavigateToHardcover: () -> Unit = {},
@@ -336,7 +313,6 @@ internal fun SettingsContent(
             state = state,
             onNavigateToLicenses = onNavigateToLicenses,
             onShareLogs = onShareLogs,
-            onSendTestNotification = onSendTestNotification,
             onNavigateToNotificationSettings = onNavigateToNotificationSettings,
         )
     }
@@ -721,7 +697,6 @@ private fun AboutSection(
     state: SettingsUiState,
     onNavigateToLicenses: (() -> Unit)?,
     onShareLogs: () -> Unit,
-    onSendTestNotification: () -> Unit,
     onNavigateToNotificationSettings: (() -> Unit)?,
 ) {
     val accent = MaterialTheme.colorScheme.onSurfaceVariant
@@ -767,15 +742,6 @@ private fun AboutSection(
                 onClick = onNavigateToNotificationSettings,
             )
         }
-        // Beside Share logs deliberately: both answer "is this thing actually working?", which is
-        // the only question a user has when a notification never arrived.
-        SettingRow(
-            icon = ListenUpIcons.NotificationsActiveFilled,
-            accent = accent,
-            title = stringResource(Res.string.settings_test_notification),
-            subtitle = stringResource(Res.string.settings_test_notification_subtitle),
-            onClick = onSendTestNotification,
-        )
     }
 }
 
