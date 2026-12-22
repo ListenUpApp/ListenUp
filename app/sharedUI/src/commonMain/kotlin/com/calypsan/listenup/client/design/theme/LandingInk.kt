@@ -5,28 +5,46 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 
 /**
  * The colours of the row or button a listener was just taken to, while it is lit. Drawn from the scheme's own coral
  * roles, so they follow a dynamic scheme, with a quieter fill in the dark, where a full coral block would glare.
  */
 object LandingInk {
-    private const val DARK_FILL_ALPHA = 0.55f
+    private const val LIGHT_STRENGTH = 1f
+    private const val DARK_STRENGTH = 0.55f
+    private const val LEAST_STRENGTH = 0.1f
+    private const val STRENGTH_STEP = 0.05f
+
+    /**
+     * What a lit row leaves the ink of everything in it that keeps its resting colour, such as a field's label or an
+     * icon. A little under WCAG's 4.5:1, for the second and a half it lasts, as our own light scheme is at 4.2:1.
+     */
+    private const val RESTING_INK_CONTRAST = 4.0
+
     private const val HALO_ALPHA = 0.26f
 
-    /** Added to both luminances in a contrast ratio (WCAG 2.2, "contrast ratio"). */
-    private const val CONTRAST_FLARE = 0.05f
-
-    /** The fill of a lit row, over [ColorScheme.surfaceContainer]. */
+    /**
+     * The fill of a lit row, over [ColorScheme.surfaceContainer]: as strong as [RESTING_INK_CONTRAST] allows. The
+     * colours Android takes from a wallpaper have a mid-tone container, on which a resting label would drown.
+     */
     fun fill(
         scheme: ColorScheme,
         dark: Boolean,
     ): Color =
-        if (dark) {
-            scheme.primaryContainer.copy(alpha = DARK_FILL_ALPHA).compositeOver(scheme.surfaceContainer)
+        generateSequence(if (dark) DARK_STRENGTH else LIGHT_STRENGTH) { it - STRENGTH_STEP }
+            .takeWhile { it > LEAST_STRENGTH }
+            .map { scheme.litAt(it) }
+            .firstOrNull { contrastRatio(scheme.onSurfaceVariant, it) >= RESTING_INK_CONTRAST }
+            ?: scheme.litAt(LEAST_STRENGTH)
+
+    private fun ColorScheme.litAt(strength: Float): Color =
+        if (strength ==
+            1f
+        ) {
+            primaryContainer
         } else {
-            scheme.primaryContainer
+            primaryContainer.copy(alpha = strength).compositeOver(surfaceContainer)
         }
 
     /** The fill of a lit row in the current theme. */
@@ -42,12 +60,9 @@ object LandingInk {
         scheme: ColorScheme,
         dark: Boolean,
     ): Color {
-        val fill = fill(scheme, dark).luminance()
+        val fill = fill(scheme, dark)
         val inks: List<Color> = [scheme.onPrimaryContainer, scheme.onSurface]
-        return inks.maxBy { ink ->
-            val [darker, lighter] = [fill, ink.luminance()].sorted()
-            (lighter + CONTRAST_FLARE) / (darker + CONTRAST_FLARE)
-        }
+        return inks.maxBy { contrastRatio(it, fill) }
     }
 
     /** All text on [fill] in the current theme. */

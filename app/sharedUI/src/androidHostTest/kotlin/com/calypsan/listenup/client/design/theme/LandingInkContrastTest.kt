@@ -2,10 +2,12 @@ package com.calypsan.listenup.client.design.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import com.materialkolor.hct.Hct
 import com.materialkolor.scheme.SchemeTonalSpot
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.shouldBe
 import org.junit.Test
 
 /** The words of a row are as readable while it is lit as they are at rest. */
@@ -34,6 +36,58 @@ class LandingInkContrastTest {
                 }
             }
         }
+    }
+
+    /**
+     * A light and a dark scheme as Android 15 itself gives them, whose primary container is a strong mid-tone in both
+     * and not the pale one the tests above make.
+     */
+    private val systemLight =
+        LightColorScheme.copy(
+            primaryContainer = Color(0xFF5E73A9),
+            onPrimaryContainer = Color.White,
+            surfaceContainer = Color(0xFFEEEDF4),
+            onSurface = Color(0xFF1A1B20),
+            onSurfaceVariant = Color(0xFF40434B),
+        )
+    private val systemDark =
+        DarkColorScheme.copy(
+            primaryContainer = Color(0xFF7A90C8),
+            onPrimaryContainer = Color.Black,
+            surfaceContainer = Color(0xFF1E1F25),
+            onSurface = Color(0xFFFCFAFF),
+            onSurfaceVariant = Color(0xFFC9CAD4),
+        )
+
+    @Test
+    fun `it clears AA in the colours Android 15 gives an app`() {
+        assertReadable(systemLight, dark = false)
+        assertReadable(systemDark, dark = true)
+    }
+
+    @Test
+    fun `what keeps its resting colour, like the label of a field, stays readable on a lit row`() {
+        for ([scheme, dark] in [
+            LightColorScheme to false,
+            DarkColorScheme to true,
+            systemLight to false,
+            systemDark to true,
+        ]) {
+            contrastRatio(scheme.onSurfaceVariant, LandingInk.fill(scheme, dark)) shouldBeGreaterThanOrEqual 4.0
+        }
+    }
+
+    @Test
+    fun `our own colours are lit as they were drawn`() {
+        LandingInk.fill(LightColorScheme, dark = false) shouldBe LightColorScheme.primaryContainer
+        LandingInk.fill(DarkColorScheme, dark = true) shouldBe
+            DarkColorScheme.primaryContainer.copy(alpha = 0.55f).compositeOver(DarkColorScheme.surfaceContainer)
+    }
+
+    @Test
+    fun `a lit row still stands out in the system's colours`() {
+        contrastRatio(LandingInk.fill(systemLight, dark = false), systemLight.surfaceContainer) shouldBeGreaterThanOrEqual 1.5
+        contrastRatio(LandingInk.fill(systemDark, dark = true), systemDark.surfaceContainer) shouldBeGreaterThanOrEqual 1.5
     }
 
     /** The roles a lit row uses, as Android 14 and later make them from a wallpaper and its contrast setting. */
