@@ -8,11 +8,14 @@ import org.koin.test.verify.verify
 
 /**
  * Leaf verify for [hardcoverClientModule]. Per the architecture rubric every leaf Koin module is
- * covered by a `module.verify()` test. The whitelist enumerates dependencies the Hardcover bindings
- * pull in but other modules own:
+ * covered by a `module.verify()` test. The whitelist enumerates dependencies the RPC channel
+ * pulls in but other modules own:
  *
  *  - [ApiClientFactory] — owned by `networkModule`.
  *  - [ServerConfig] — owned by `settingsModule`.
+ *
+ * `verify()` reads constructors, and the repository is bound as an interface, which has none. So it does not check what
+ * the repository itself is given; [hardcoverClientModule] lists that.
  */
 @OptIn(KoinExperimentalAPI::class)
 class HardcoverClientModuleVerifyTest :
