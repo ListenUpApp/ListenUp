@@ -267,6 +267,29 @@ struct SettingsSearchScreenTests {
         #expect(!hosted.stops(labelContaining: "iPhone 17").isEmpty, "\(hosted.tree)")
     }
 
+    /// A listener who is already scrolling the page is not pulled away from where they went.
+    @Test func scrollingFirstCallsTheLandingOff() async throws {
+        let arrival = SettingArrival(.signOut)
+        let settings = SettingsFixture.settings(SettingsFixture.settingsObserver())
+        let hosted = await HostedView(NavigationStack { settings.landsOnSetting(arrival, content: .loading) })
+        defer { hosted.close() }
+        let list = try #require(hosted.scrollViews.first { $0 is UICollectionView })
+        list.delegate?.scrollViewWillBeginDragging?(list)
+        #expect(await eventually { !arrival.isPending })
+    }
+
+    /// The rows are there from the start; only their values wait for the server.
+    @Test func settingsLandsWhileItsValuesAreStillLoading() async {
+        let observer = SettingsFixture.settingsObserver()
+        observer.apply(SettingsFixture.saved(isLoading: true))
+        let arrival = SettingArrival(.signOut)
+        let hosted = await HostedView(NavigationStack { SettingsFixture.settings(observer).landsOnSetting(arrival) })
+        defer { hosted.close() }
+        #expect(await eventually {
+            !arrival.isPending && hosted.stops.contains { $0.identifier == SettingId.signOut.anchor }
+        }, "\(hosted.tree)")
+    }
+
     @Test func aLoadingPageKeepsTheArrivalForLater() async {
         let arrival = SettingArrival(.signOutOtherDevices)
         let hosted = await HostedView(devices(arrival, others: 1, content: .loading))

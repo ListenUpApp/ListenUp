@@ -36,17 +36,22 @@ enum SettingsFixture {
     }
 
     /// Settings as saved, with Bedtime on.
-    static let bedtimeOn = SettingsUiState(
-        isLoading: false, isSyncing: false, syncError: nil, defaultPlaybackSpeed: 1, defaultVolumeBoostDb: 0,
-        defaultSkipForwardSec: 30, defaultSkipBackwardSec: 10, defaultSleepTimerMin: 30,
-        bedtime: BedtimeSettings(
-            enabled: true, window: BedtimeWindow(startMinute: 1_320, endMinute: 420),
-            length: SleepTimerModeDuration(minutes: 30)
-        ),
-        statsTimeZone: StatsTimeZoneAutomatic.shared, deviceZone: nil, themeMode: .system, dynamicColorsEnabled: false,
-        autoRewindEnabled: true, wifiOnlyDownloads: true, hapticFeedbackEnabled: true, ignoreTitleArticles: true,
-        hideSingleBookSeries: false, serverUrl: "https://books.example", serverVersion: "0.9.21", appVersion: "0.9.21"
-    )
+    static let bedtimeOn = saved(isLoading: false)
+
+    static func saved(isLoading: Bool) -> SettingsUiState {
+        SettingsUiState(
+            isLoading: isLoading, isSyncing: false, syncError: nil, defaultPlaybackSpeed: 1, defaultVolumeBoostDb: 0,
+            defaultSkipForwardSec: 30, defaultSkipBackwardSec: 10, defaultSleepTimerMin: 30,
+            bedtime: BedtimeSettings(
+                enabled: true, window: BedtimeWindow(startMinute: 1_320, endMinute: 420),
+                length: SleepTimerModeDuration(minutes: 30)
+            ),
+            statsTimeZone: StatsTimeZoneAutomatic.shared, deviceZone: nil, themeMode: .system,
+            dynamicColorsEnabled: false, autoRewindEnabled: true, wifiOnlyDownloads: true, hapticFeedbackEnabled: true,
+            ignoreTitleArticles: true, hideSingleBookSeries: false, serverUrl: "https://books.example",
+            serverVersion: "0.9.21", appVersion: "0.9.21"
+        )
+    }
 
     // MARK: Pages
 

@@ -20,6 +20,9 @@ final class SettingArrival: Hashable {
         return isPending
     }
 
+    /// The listener went elsewhere on the page first, and stays there.
+    func giveUp() { isPending = false }
+
     nonisolated static func == (lhs: SettingArrival, rhs: SettingArrival) -> Bool { lhs === rhs }
 
     nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
@@ -69,6 +72,8 @@ private struct SettingLandingModifier: ViewModifier {
     @State private var viewport: CGFloat?
     /// Room kept free below the row as the page starts scrolling to it.
     @State private var room: CGFloat = 0
+    /// Whether the listener has scrolled the page since it opened.
+    @State private var hasListenerScrolled = false
 
     /// Landing starts over when any of these change; what is used up stays used up.
     private struct Attempt: Equatable {
@@ -90,6 +95,11 @@ private struct SettingLandingModifier: ViewModifier {
                 } action: { _, viewport in
                     if room == 0 { self.viewport = viewport }
                 }
+                .onScrollPhaseChange { _, phase in
+                    guard phase == .interacting else { return }
+                    hasListenerScrolled = true
+                    arrival?.giveUp()
+                }
                 .task(id: Attempt(arrival: arrival, content: pageContent)) { await land(proxy) }
         }
     }
@@ -109,7 +119,7 @@ private struct SettingLandingModifier: ViewModifier {
     /// Scrolls the row to the upper third, aiming again on the way: a list only guesses how tall the rows it hasn't
     /// drawn yet are, and the first aim can stop short by that much.
     private func scroll(to setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
-        for pause in SettingLanding.aims {
+        for pause in SettingLanding.aims where !hasListenerScrolled {
             await aim(at: setting, in: viewport, proxy)
             try? await Task.sleep(for: pause)
         }
