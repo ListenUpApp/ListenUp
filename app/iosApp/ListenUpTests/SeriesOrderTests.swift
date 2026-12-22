@@ -226,13 +226,17 @@ struct SeriesOrderMenuTests {
     }
 
     @Test func theOrderShowingAndTheOneYouFollowAreBothInTheMenu() {
-        let look = JustLookingUi(followed: SeriesOrderChoiceUiUserMade(orderId: "o8"), followedName: "Order 8")
+        let look = JustLookingUi(
+            followed: SeriesOrderChoiceUiUserMade(orderId: "o8"), followedName: "Order 8", followedInheritedFrom: nil
+        )
         let page = page(orders: 8, selected: "o7", look: look)
         #expect(picks(page.menuGroups) == [.series, .publication] + [1, 2, 3, 7, 8].map { .userMade("o\($0)") })
     }
 
     @Test func theOrderYouFollowIsInTheMenuWhileYouLookAtAnother() {
-        let look = JustLookingUi(followed: SeriesOrderChoiceUiUserMade(orderId: "o8"), followedName: "Order 8")
+        let look = JustLookingUi(
+            followed: SeriesOrderChoiceUiUserMade(orderId: "o8"), followedName: "Order 8", followedInheritedFrom: nil
+        )
         let page = page(orders: 8, selected: "o2", look: look)
         #expect(page.followed == .userMade("o8"))
         #expect(picks(page.menuGroups).contains(.userMade("o8")))

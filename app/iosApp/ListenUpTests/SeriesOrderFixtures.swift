@@ -82,7 +82,7 @@ enum SeriesOrderFixture {
         let order = following()
         return SeriesOrderUi(
             selected: order.selected, inheritedFrom: nil, groups: order.groups, list: order.list,
-            justLooking: JustLookingUi(followed: followed, followedName: name)
+            justLooking: JustLookingUi(followed: followed, followedName: name, followedInheritedFrom: nil)
         )
     }
 
