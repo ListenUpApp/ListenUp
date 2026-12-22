@@ -45,6 +45,7 @@ import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.focused
@@ -63,8 +64,8 @@ interface Landing {
     val anchor: Any
 
     /**
-     * This request alone, so asking for the same place again lands again, while a page that is only rebuilt, by a
-     * rotation or on the way back to it, doesn't.
+     * This request alone, so asking for the same place again lands again, while a page that is only rebuilt later, by
+     * a rotation or on the way back to it, doesn't.
      */
     val visit: String
 }
@@ -73,7 +74,8 @@ interface Landing {
  * A page a listener can be taken to a place on. Once the page [isLoaded] it brings [landing]'s anchor into its upper
  * third and lights it for a moment, once per visit. If the anchor isn't there by then, the page is all they get:
  * a row that turns up later must not pull the page from under their finger. Nor is a listener taken anywhere once they
- * have scrolled the page themselves.
+ * have scrolled the page themselves. When the window changes while the place is still lit, as a turned
+ * phone's does, the page lands on it once more: in its new shape the place may be somewhere else.
  *
  * @param landing Where to land, or null for an ordinary visit.
  * @param isLoaded Whether the page shows what it is going to show.
@@ -92,15 +94,19 @@ fun LandingHost(
     val loaded by rememberUpdatedState(isLoaded)
     val reduceMotion by rememberUpdatedState(LocalReduceMotion.current)
     val inputMode = LocalInputModeManager.current
-    LaunchedEffect(state) {
-        if (state.target == null) return@LaunchedEffect
+    LaunchedEffect(state, LocalWindowInfo.current.containerSize) {
+        if (state.target == null || settledVisit == landing?.visit) return@LaunchedEffect
         snapshotFlow { loaded || state.isScrolledByListener }.first { it }
-        // Settled before the scroll: a finger that stops it ends this here, and it must not be taken up again later.
-        settledVisit = landing?.visit
         if (state.isScrolledByListener) return@LaunchedEffect
         val found =
             state.reachTarget(animateScroll && !reduceMotion, isTouched = inputMode.inputMode == InputMode.Touch)
         if (found) state.lightUp(reduceMotion)
+        settledVisit = landing?.visit
+    }
+    // On its own: a finger that stops the scroll ends the landing above, and it must not be taken up again later.
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrolledByListener }.first { it }
+        settledVisit = landing?.visit
     }
     CompositionLocalProvider(LocalLanding provides state, content = content)
 }
@@ -134,7 +140,8 @@ internal class LandingState(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                if (source == NestedScrollSource.UserInput) isScrolledByListener = true
+                // Moving the focus, as a landing does, asks for a scroll too: of nothing, when the place is in view.
+                if (source == NestedScrollSource.UserInput && available.getDistance() > 0f) isScrolledByListener = true
                 return Offset.Zero
             }
         }

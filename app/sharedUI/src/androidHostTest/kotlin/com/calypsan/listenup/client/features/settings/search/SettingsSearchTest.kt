@@ -313,6 +313,23 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `Settings rebuilt while a row is lit, as by turning the phone, lands on it again, and only then`() {
+        openSettings()
+        searchFor("bedtime")
+        result("Bedtime").performClick()
+        composeRule.waitForIdle()
+
+        harness.simulateProcessDeath()
+        composeRule.waitForIdle()
+        composeRule.onNode(anchoredTo(SettingId.BEDTIME)).assertIsDisplayed().assertIsFocused()
+
+        composeRule.mainClock.advanceTimeBy(2_000)
+        harness.simulateProcessDeath()
+        composeRule.waitForIdle()
+        composeRule.onNode(anchoredTo(SettingId.BEDTIME)).assertIsNotFocused()
+    }
+
+    @Test
     fun `Back ends the search before it leaves Settings`() {
         openSettings()
         searchFor("sle")

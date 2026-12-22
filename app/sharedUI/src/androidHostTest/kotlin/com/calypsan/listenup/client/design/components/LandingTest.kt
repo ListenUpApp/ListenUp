@@ -2,7 +2,9 @@ package com.calypsan.listenup.client.design.components
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -13,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +23,8 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
@@ -36,6 +41,9 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.motion.LocalReduceMotion
 import io.kotest.matchers.floats.shouldBeBetween
 import io.kotest.matchers.shouldBe
@@ -67,6 +75,7 @@ class LandingTest {
         reduceMotion: Boolean = false,
         rows: Int = 30,
         animateScroll: Boolean = false,
+        above: Dp = 0.dp,
     ) {
         MaterialTheme {
             CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
@@ -74,6 +83,7 @@ class LandingTest {
                     landing = checkNotNull(LocalLanding.current)
                     scroll = rememberScrollState()
                     Column(Modifier.fillMaxSize().landingViewport(scroll).verticalScroll(scroll)) {
+                        Spacer(Modifier.height(above))
                         repeat(rows) { SettingRow(title = "Row $it", anchor = it) }
                     }
                 }
@@ -140,6 +150,7 @@ class LandingTest {
     fun `a page rebuilt after landing stays where it was and doesn't light up again`() {
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent { Page(to = To(15)) }
+        advance(2_000)
         composeRule.waitForIdle()
         composeRule.runOnIdle { scroll.dispatchRawDelta(-400f) }
         val place = composeRule.runOnIdle { scroll.value }
@@ -148,6 +159,70 @@ class LandingTest {
 
         composeRule.runOnIdle { scroll.value } shouldBe place
         landing.target shouldBe null
+    }
+
+    @Test
+    fun `a page rebuilt while the row is lit lands on it again, in its new shape`() {
+        composeRule.mainClock.autoAdvance = false
+        var above by mutableStateOf(0.dp)
+        var isShown by mutableStateOf(true)
+        composeRule.setContent {
+            val saved = rememberSaveableStateHolder()
+            if (isShown) saved.SaveableStateProvider("page") { Page(to = To(15), above = above) }
+        }
+        advance(500)
+        landing.glowOn(15) shouldBe 1f
+        val first = landing
+
+        isShown = false
+        composeRule.waitForIdle()
+        advance(50)
+        above = 900.dp
+        isShown = true
+        composeRule.waitForIdle()
+        advance(500)
+
+        (landing === first) shouldBe false
+        assertLitInItsPlace()
+    }
+
+    /** Android lets the activity keep its page through a turn, so the page may only be laid out anew. */
+    @Test
+    fun `a page whose window changes while the row is lit lands on it again, in its new shape`() {
+        composeRule.mainClock.autoAdvance = false
+        var window by mutableStateOf(IntSize(400, 800))
+        composeRule.setContent {
+            val info =
+                object : WindowInfo {
+                    override val isWindowFocused = true
+                    override val containerSize = window
+                }
+            CompositionLocalProvider(LocalWindowInfo provides info) {
+                Page(to = To(15), above = if (window.width > window.height) 900.dp else 0.dp)
+            }
+        }
+        advance(500)
+        landing.glowOn(15) shouldBe 1f
+
+        window = IntSize(800, 400)
+        composeRule.waitForIdle()
+        advance(500)
+        assertLitInItsPlace()
+
+        advance(2_000)
+        composeRule.runOnIdle { scroll.dispatchRawDelta(-400f) }
+        val place = scroll.value
+        window = IntSize(400, 800)
+        composeRule.waitForIdle()
+        advance(500)
+        landing.glowOn(15) shouldBe 0f
+        (scroll.value <= place) shouldBe true
+    }
+
+    private fun assertLitInItsPlace() {
+        topOf("Row 15").shouldBeBetween(0.2f, 0.34f, 0f)
+        landing.glowOn(15) shouldBe 1f
+        composeRule.onNodeWithText("Row 15").assertIsFocused()
     }
 
     @Test
