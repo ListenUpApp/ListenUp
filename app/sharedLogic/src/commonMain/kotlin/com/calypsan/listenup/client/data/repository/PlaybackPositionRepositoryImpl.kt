@@ -225,7 +225,7 @@ internal class PlaybackPositionRepositoryImpl(
 
     /**
      * Builds the [RecordPositionRequest] for [update], or `null` for the variants that
-     * have nothing to push (a reset on a book with no row).
+     * have nothing to push (a reset on a book with no row, a preference on a book never played).
      *
      * Non-terminal variants carry the row's `isFinished` onto the wire — a periodic/seek
      * write must never un-finish a finished book on the server. Unfinishing is explicit:
@@ -249,61 +249,21 @@ internal class PlaybackPositionRepositoryImpl(
                 )
             }
 
-            // The four flag-changing variants state the flag explicitly rather than inheriting it
-            // from the entity: the flag IS what the update is about, so it must reach the server
-            // even if the row snapshot were read before the handler's write landed.
-            is PlaybackUpdate.Speed -> {
-                snapshotRequest(
-                    bookId = bookId,
-                    entity = entity,
-                    positionMs = update.positionMs,
-                    lastPlayedAt = now,
-                    playbackSpeed = update.speed,
-                    hasCustomSpeed = update.custom,
-                )
-            }
-
-            is PlaybackUpdate.SpeedReset -> {
-                snapshotRequest(
-                    bookId = bookId,
-                    entity = entity,
-                    positionMs = update.positionMs,
-                    lastPlayedAt = now,
-                    playbackSpeed = update.defaultSpeed,
-                    hasCustomSpeed = false,
-                )
-            }
-
-            is PlaybackUpdate.VolumeBoost -> {
-                snapshotRequest(
-                    bookId = bookId,
-                    entity = entity,
-                    positionMs = update.positionMs,
-                    lastPlayedAt = now,
-                    volumeBoostDb = update.boostDb,
-                    hasCustomBoost = update.custom,
-                )
-            }
-
-            is PlaybackUpdate.BoostReset -> {
-                snapshotRequest(
-                    bookId = bookId,
-                    entity = entity,
-                    positionMs = update.positionMs,
-                    lastPlayedAt = now,
-                    volumeBoostDb = update.defaultBoostDb,
-                    hasCustomBoost = false,
-                )
-            }
-
-            is PlaybackUpdate.MeasuredGain -> {
-                snapshotRequest(
-                    bookId = bookId,
-                    entity = entity,
-                    positionMs = update.positionMs,
-                    lastPlayedAt = now,
-                    measuredGainDb = update.gainDb,
-                )
+            // The handler has just written the preference and the place it goes with, so the row is the
+            // request. `now`, because the server drops an older stamp and the preference with it. A row
+            // nobody has listened to yet has no place to claim that for: the first listening write
+            // carries the whole row, preference included.
+            is PlaybackUpdate.Speed,
+            is PlaybackUpdate.SpeedReset,
+            is PlaybackUpdate.VolumeBoost,
+            is PlaybackUpdate.BoostReset,
+            is PlaybackUpdate.MeasuredGain,
+            -> {
+                entity
+                    ?.takeIf { it.lastPlayedAt != null }
+                    ?.let { row ->
+                        snapshotRequest(bookId = bookId, entity = row, positionMs = row.positionMs, lastPlayedAt = now)
+                    }
             }
 
             is PlaybackUpdate.PlaybackStarted -> {
@@ -470,100 +430,35 @@ internal class PlaybackPositionRepositoryImpl(
     }
 
     // The five preference handlers below (speed, speed reset, boost, boost reset, measured gain)
-    // all preserve `existing.lastPlayedAt` rather than stamping `now`, for exactly the reason
-    // spelled out in [handlePlaybackStarted]: lastPlayedAt is the NewerWins conflict key, and a
-    // preference change is not a claim about where the listener is. A brand-new row (the `blank`
-    // fallback) legitimately gets `now`.
-    //
-    // Note this is the LOCAL row only — [requestFor] still sends `lastPlayedAt = now` on the wire
-    // for these variants, deliberately (the server short-circuits an older stamp). Whether
-    // speed/boost should sync per book at all is plan 018's decision.
+    // change only their own columns of [preferenceRow]: a preference is not a claim about where the
+    // listener is. [requestFor] still sends them with `lastPlayedAt = now`, deliberately (the server
+    // short-circuits an older stamp).
     private suspend fun handleSpeed(
         bookId: BookId,
         u: PlaybackUpdate.Speed,
     ) {
-        val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
-        val merged =
-            existing?.copy(
-                positionMs = u.positionMs,
-                playbackSpeed = u.speed,
-                hasCustomSpeed = u.custom,
-                updatedAt = now,
-                lastPlayedAt = existing.lastPlayedAt,
-                syncedAt = null,
-            ) ?: blank(bookId, now).copy(
-                positionMs = u.positionMs,
-                playbackSpeed = u.speed,
-                hasCustomSpeed = u.custom,
-            )
-        dao.save(merged)
+        dao.save(preferenceRow(bookId, u.positionMs).copy(playbackSpeed = u.speed, hasCustomSpeed = u.custom))
     }
 
     private suspend fun handleSpeedReset(
         bookId: BookId,
         u: PlaybackUpdate.SpeedReset,
     ) {
-        val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
-        val merged =
-            existing?.copy(
-                positionMs = u.positionMs,
-                playbackSpeed = u.defaultSpeed,
-                hasCustomSpeed = false,
-                updatedAt = now,
-                lastPlayedAt = existing.lastPlayedAt,
-                syncedAt = null,
-            ) ?: blank(bookId, now).copy(
-                positionMs = u.positionMs,
-                playbackSpeed = u.defaultSpeed,
-                hasCustomSpeed = false,
-            )
-        dao.save(merged)
+        dao.save(preferenceRow(bookId, u.positionMs).copy(playbackSpeed = u.defaultSpeed, hasCustomSpeed = false))
     }
 
     private suspend fun handleVolumeBoost(
         bookId: BookId,
         u: PlaybackUpdate.VolumeBoost,
     ) {
-        val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
-        val merged =
-            existing?.copy(
-                positionMs = u.positionMs,
-                volumeBoostDb = u.boostDb,
-                hasCustomBoost = u.custom,
-                updatedAt = now,
-                lastPlayedAt = existing.lastPlayedAt,
-                syncedAt = null,
-            ) ?: blank(bookId, now).copy(
-                positionMs = u.positionMs,
-                volumeBoostDb = u.boostDb,
-                hasCustomBoost = u.custom,
-            )
-        dao.save(merged)
+        dao.save(preferenceRow(bookId, u.positionMs).copy(volumeBoostDb = u.boostDb, hasCustomBoost = u.custom))
     }
 
     private suspend fun handleBoostReset(
         bookId: BookId,
         u: PlaybackUpdate.BoostReset,
     ) {
-        val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
-        val merged =
-            existing?.copy(
-                positionMs = u.positionMs,
-                volumeBoostDb = u.defaultBoostDb,
-                hasCustomBoost = false,
-                updatedAt = now,
-                lastPlayedAt = existing.lastPlayedAt,
-                syncedAt = null,
-            ) ?: blank(bookId, now).copy(
-                positionMs = u.positionMs,
-                volumeBoostDb = u.defaultBoostDb,
-                hasCustomBoost = false,
-            )
-        dao.save(merged)
+        dao.save(preferenceRow(bookId, u.positionMs).copy(volumeBoostDb = u.defaultBoostDb, hasCustomBoost = false))
     }
 
     // Sets ONLY measuredGainDb among the boost columns — a measurement arriving is not a
@@ -572,20 +467,24 @@ internal class PlaybackPositionRepositoryImpl(
         bookId: BookId,
         u: PlaybackUpdate.MeasuredGain,
     ) {
-        val existing = dao.get(bookId)
+        dao.save(preferenceRow(bookId, u.positionMs).copy(measuredGainDb = u.gainDb))
+    }
+
+    /**
+     * The row a preference is about to change: at [playingAtMs] when the listener is playing the book, else at the
+     * place it already has. It keeps its `lastPlayedAt`, the NewerWins conflict key, for the reason spelled out in
+     * [handlePlaybackStarted].
+     *
+     * A book with neither a row nor a playing position gets a row that records no listening (a null `lastPlayedAt`),
+     * so the place the server may still have for it wins when it syncs in.
+     */
+    private suspend fun preferenceRow(
+        bookId: BookId,
+        playingAtMs: Long?,
+    ): PlaybackPositionEntity {
         val now = currentEpochMilliseconds()
-        val merged =
-            existing?.copy(
-                positionMs = u.positionMs,
-                measuredGainDb = u.gainDb,
-                updatedAt = now,
-                lastPlayedAt = existing.lastPlayedAt,
-                syncedAt = null,
-            ) ?: blank(bookId, now).copy(
-                positionMs = u.positionMs,
-                measuredGainDb = u.gainDb,
-            )
-        dao.save(merged)
+        val row = dao.get(bookId) ?: blank(bookId, now).copy(lastPlayedAt = playingAtMs?.let { now })
+        return row.copy(positionMs = playingAtMs ?: row.positionMs, updatedAt = now, syncedAt = null)
     }
 
     private suspend fun handlePlaybackStarted(

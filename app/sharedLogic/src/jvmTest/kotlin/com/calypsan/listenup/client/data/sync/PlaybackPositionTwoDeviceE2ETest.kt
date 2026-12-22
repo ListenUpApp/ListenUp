@@ -53,6 +53,44 @@ class PlaybackPositionTwoDeviceE2ETest :
             }
         }
 
+        test("a preference changed while paused is stored on both sides and leaves the newer place alone") {
+            withThisDevice {
+                pauseHereAt(TEN_MINUTES_MS)
+                otherDeviceRecords(SIXTY_MINUTES_MS)
+
+                changePreference(
+                    name = "speed",
+                    change = { onSpeedChanged(BOOK, TEN_MINUTES_MS, newSpeed = 1.5f) },
+                    storedHere = { it.playbackSpeed == 1.5f && it.hasCustomSpeed },
+                    storedOnServer = { it.playbackSpeed == 1.5f && it.hasCustomSpeed },
+                )
+                changePreference(
+                    name = "speed reset",
+                    change = { onSpeedReset(BOOK, TEN_MINUTES_MS, defaultSpeed = 1.25f) },
+                    storedHere = { it.playbackSpeed == 1.25f && !it.hasCustomSpeed },
+                    storedOnServer = { it.playbackSpeed == 1.25f && !it.hasCustomSpeed },
+                )
+                changePreference(
+                    name = "boost",
+                    change = { onVolumeBoostChanged(BOOK, TEN_MINUTES_MS, newBoostDb = 6f) },
+                    storedHere = { it.volumeBoostDb == 6f && it.hasCustomBoost },
+                    storedOnServer = { it.volumeBoostDb == 6f && it.hasCustomBoost },
+                )
+                changePreference(
+                    name = "boost reset",
+                    change = { onBoostReset(BOOK, TEN_MINUTES_MS, defaultBoostDb = 3f) },
+                    storedHere = { it.volumeBoostDb == 3f && !it.hasCustomBoost },
+                    storedOnServer = { it.volumeBoostDb == 3f && !it.hasCustomBoost },
+                )
+                changePreference(
+                    name = "measured gain",
+                    change = { onMeasuredGain(BOOK, TEN_MINUTES_MS, gainDb = -2.5f) },
+                    storedHere = { it.measuredGainDb == -2.5f },
+                    storedOnServer = { it.measuredGainDb == -2.5f },
+                )
+            }
+        }
+
         test("saving a place in the end credits does not finish a book another device has restarted") {
             withThisDevice {
                 startHereAt(TEN_MINUTES_MS)
@@ -93,7 +131,7 @@ private class ThisDevice(
     private val engineScope: ClientEngineScope,
     trackerScope: CoroutineScope,
 ) {
-    /** The tracker's clock. It stands still until [pauseHereAt] moves it, so a pause is dated by the test. */
+    /** The tracker's clock. It stands still until [timePasses], so what the tracker sees is dated by the test. */
     private var trackerNow = currentEpochMilliseconds()
 
     val positions =
@@ -111,6 +149,13 @@ private class ThisDevice(
 
     suspend fun onServer(): PlaybackPositionSyncPayload? = engineScope.serverPlaybackPositionRepository.getPosition(USER, BOOK.value)
 
+    /** Moves the tracker's clock past everything stored here so far. */
+    suspend fun timePasses() {
+        val storedUntil = hereOrNull()?.lastPlayedAt ?: 0L
+        until("the clock moves on") { currentEpochMilliseconds() > storedUntil }
+        trackerNow = currentEpochMilliseconds()
+    }
+
     suspend fun startHereAt(positionMs: Long) {
         tracker.onPlaybackStarted(BOOK, positionMs, speed = 1.0f, durationMs = DURATION_MS)
         until("the start is saved") { hereOrNull()?.positionMs == positionMs }
@@ -119,7 +164,7 @@ private class ThisDevice(
 
     suspend fun pauseHereAt(positionMs: Long) {
         startHereAt(positionMs = 0L)
-        trackerNow = currentEpochMilliseconds()
+        timePasses()
         tracker.onPlaybackPaused(BOOK, positionMs, speed = 1.0f, durationMs = DURATION_MS)
         until("the pause reaches the server") { onServer()?.positionMs == positionMs }
     }
@@ -139,8 +184,21 @@ private class ThisDevice(
                 currentChapterId = null,
             ).shouldBeInstanceOf<AppResult.Success<*>>()
         until("the other device's place syncs in") { hereOrNull()?.lastPlayedAt == playedAt }
-        // Whatever this device writes next is later than what the other one did.
-        until("the clock moves on") { currentEpochMilliseconds() > playedAt }
+        // Whatever this device does next is later than what the other one did.
+        timePasses()
+    }
+
+    /** Makes one preference [change] and checks it is stored on both sides, with the other device's place intact. */
+    suspend fun changePreference(
+        name: String,
+        change: ProgressTracker.() -> Unit,
+        storedHere: (PlaybackPositionEntity) -> Boolean,
+        storedOnServer: (PlaybackPositionSyncPayload) -> Boolean,
+    ) = withClue(name) {
+        tracker.change()
+        until("$name is stored on the server") { onServer()?.let(storedOnServer) == true }
+        until("$name is stored here") { storedHere(here()) }
+        placeOnBothSides() shouldBe (SIXTY_MINUTES_MS to SIXTY_MINUTES_MS)
     }
 
     /** The place stored here and on the server, once this device has nothing left to send. */

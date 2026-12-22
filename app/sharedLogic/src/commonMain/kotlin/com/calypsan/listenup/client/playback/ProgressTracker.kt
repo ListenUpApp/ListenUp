@@ -313,6 +313,15 @@ open class ProgressTracker(
         (sessionState.value as? SessionState.Active)?.takeIf { it.bookId == bookId }
 
     /**
+     * The player's [positionMs] while [bookId] is playing, else null. A preference can change while the book rests,
+     * and the player's place may then be behind another device, so it must not travel with the change.
+     */
+    private fun placeIfListening(
+        bookId: BookId,
+        positionMs: Long,
+    ): Long? = positionMs.takeIf { listeningTo(bookId) != null }
+
+    /**
      * Whether a resting place of [positionMs] in a book of [durationMs] is inside its end credits. Every path that
      * persists a place the listener left the book at (a pause, a seek while paused, a save-now) asks this, so a
      * book left in its credits is finished however it was left: the credits are not the story, and no end-of-book
@@ -385,12 +394,13 @@ open class ProgressTracker(
             }
         }
 
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch {
             when (
                 val r =
                     positionRepository.savePlaybackState(
                         bookId = bookId,
-                        update = PlaybackUpdate.Speed(positionMs = positionMs, speed = newSpeed, custom = true),
+                        update = PlaybackUpdate.Speed(positionMs = playingAtMs, speed = newSpeed, custom = true),
                     )
             ) {
                 is AppResult.Success -> {
@@ -424,12 +434,13 @@ open class ProgressTracker(
             }
         }
 
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch {
             when (
                 val r =
                     positionRepository.savePlaybackState(
                         bookId = bookId,
-                        update = PlaybackUpdate.SpeedReset(positionMs = positionMs, defaultSpeed = defaultSpeed),
+                        update = PlaybackUpdate.SpeedReset(positionMs = playingAtMs, defaultSpeed = defaultSpeed),
                     )
             ) {
                 is AppResult.Success -> {
@@ -454,6 +465,7 @@ open class ProgressTracker(
         positionMs: Long,
         newBoostDb: Float,
     ) {
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch {
             when (
                 val r =
@@ -463,7 +475,7 @@ open class ProgressTracker(
                             PlaybackUpdate.VolumeBoost(
                                 boostDb = newBoostDb,
                                 custom = true,
-                                positionMs = positionMs,
+                                positionMs = playingAtMs,
                             ),
                     )
             ) {
@@ -491,12 +503,13 @@ open class ProgressTracker(
         positionMs: Long,
         defaultBoostDb: Float,
     ) {
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch {
             when (
                 val r =
                     positionRepository.savePlaybackState(
                         bookId = bookId,
-                        update = PlaybackUpdate.BoostReset(defaultBoostDb = defaultBoostDb, positionMs = positionMs),
+                        update = PlaybackUpdate.BoostReset(defaultBoostDb = defaultBoostDb, positionMs = playingAtMs),
                     )
             ) {
                 is AppResult.Success -> logger.debug { "Boost reset: book=${bookId.value}, boostDb=$defaultBoostDb" }
@@ -514,12 +527,13 @@ open class ProgressTracker(
         positionMs: Long,
         gainDb: Float,
     ) {
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch {
             when (
                 val r =
                     positionRepository.savePlaybackState(
                         bookId = bookId,
-                        update = PlaybackUpdate.MeasuredGain(gainDb = gainDb, positionMs = positionMs),
+                        update = PlaybackUpdate.MeasuredGain(gainDb = gainDb, positionMs = playingAtMs),
                     )
             ) {
                 is AppResult.Success -> {

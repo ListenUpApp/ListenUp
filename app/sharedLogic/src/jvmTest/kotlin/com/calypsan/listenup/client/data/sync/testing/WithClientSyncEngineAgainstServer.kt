@@ -1105,7 +1105,11 @@ internal class DirectPlaybackPositionSender(
                 finished = request.finished,
                 playbackSpeed = request.playbackSpeed,
                 currentChapterId = request.currentChapterId,
+                volumeBoostDb = request.volumeBoostDb,
+                measuredGainDb = request.measuredGainDb,
                 finishedAt = request.finishedAt,
+                hasCustomSpeed = request.hasCustomSpeed,
+                hasCustomBoost = request.hasCustomBoost,
                 finishedCardDismissedAt = request.finishedCardDismissedAt,
             )
         return when (wireResult) {
