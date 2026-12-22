@@ -114,7 +114,7 @@ private val INTERLEAVE_WAIT = 1.seconds
 
 /** The live path of a saved place over one database, with the real stats recorder and the real Hardcover queue. */
 private class DroppedFinishFixture(
-    private val dbs: SqlTestDatabases,
+    dbs: SqlTestDatabases,
 ) {
     private val sql = dbs.sql
     private val clock = FixedClock(Instant.fromEpochMilliseconds(NOW_MS))

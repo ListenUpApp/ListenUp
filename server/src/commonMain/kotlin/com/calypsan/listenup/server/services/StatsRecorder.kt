@@ -530,9 +530,9 @@ class StatsRecorder(
             currentStreakRun(sql = sql, userId = userId, currentStreakDays = derived.currentStreakDays, tz = tz)
                 ?: return
         val earned =
-            reached.filter {
-                val reachedOn = run.dayOfLength(it)
-                if (it == base.currentStreakDays) reachedOn == earnedOn else reachedOn >= earnedOn
+            reached.filter { milestone ->
+                val reachedOn = run.dayOfLength(milestone)
+                if (milestone == base.currentStreakDays) reachedOn == earnedOn else reachedOn >= earnedOn
             }
         earned.forEach { milestone ->
             val alreadyAnnounced =
