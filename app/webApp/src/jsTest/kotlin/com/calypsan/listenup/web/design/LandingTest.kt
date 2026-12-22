@@ -84,6 +84,8 @@ class LandingTest :
             rowsLoaded.value = true
 
             awaitThat("the late row to light") { frame.litRow() == TARGET }
+            delay(LIT_MS / 2)
+            frame.litRow() shouldBe TARGET
         }
 
         test("a row that comes too late is not lit, and the page stays where it is") {

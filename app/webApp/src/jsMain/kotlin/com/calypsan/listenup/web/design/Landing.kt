@@ -115,9 +115,11 @@ fun LandingRow(
             onDispose { row = null }
         }
     }) { content() }
-    LaunchedEffect(landing, row) {
-        val element = row ?: return@LaunchedEffect
-        landing?.landOn(element, scrollport?.element)
+    // Read here, not in the effect: an effect started before the element was there would otherwise find it by the time
+    // it runs, land, and be cancelled a frame later by the restart the element's arrival causes.
+    val element = row
+    LaunchedEffect(landing, element) {
+        if (element != null) landing?.landOn(element, scrollport?.element)
     }
 }
 
