@@ -8,4 +8,7 @@
     <string name="shortcut_search_long">Search library</string>
     <string name="shortcut_sleep_short">Sleep Timer</string>
     <string name="shortcut_sleep_long">Set sleep timer</string>
+
+    <!-- What the assistant functions do, as the system can show it to people (res/xml/app_metadata.xml) -->
+    <string name="assistant_functions_description">Find and play your audiobooks, set a sleep timer, change the speed, go to a chapter, and see your listening stats and shelves.</string>
 </resources>
