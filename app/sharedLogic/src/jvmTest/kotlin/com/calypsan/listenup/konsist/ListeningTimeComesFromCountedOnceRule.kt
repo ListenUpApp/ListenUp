@@ -11,8 +11,12 @@ import java.io.File
  *
  * Home, the server's stored stats and the leaderboard's Year each summed raw spans, so an hour played on a phone and
  * a tablet together read as two on all of them while the sitting beside it said one. A span's own length is the first
- * step of that sum, so this rule flags the subtraction itself, in production Kotlin and in the server's `.sq` files.
- * The few places that need one span's length and add nothing up are in [ONE_SPAN_ALLOWLIST], with their reasons.
+ * step of that sum, so this rule flags the subtraction itself, in production Kotlin and in the server's `.sq` files,
+ * and a sum of `ListenSpan.listenedMs`, which is that subtraction under a name.
+ * The few places that need one span's length and add nothing up are in [ONE_SPAN_ALLOWLIST], one each, with their reasons.
+ *
+ * It matches text, so it sees the names, not the types. A start or end copied to another name first gets past it, and
+ * so does a sum of `durationMs`, which chapters and audio files also have and rightly add up.
  */
 class ListeningTimeComesFromCountedOnceRule :
     FunSpec({
@@ -32,18 +36,23 @@ class ListeningTimeComesFromCountedOnceRule :
             )
 
             files
-                .filterNot { [path, _] -> ONE_SPAN_ALLOWLIST.keys.any(path::endsWith) }
-                .flatMap { [path, text] -> rawSpanLengthLines(text).map { line -> "$path:$line" } }
-                .shouldBeEmpty()
+                .flatMap { [path, text] ->
+                    val lines = rawSpanLengthLines(text)
+                    val excused = if (ONE_SPAN_ALLOWLIST.keys.any(path::endsWith)) 1 else 0
+                    lines.takeIf { it.size > excused }.orEmpty().map { line -> "$path:$line" }
+                }.shouldBeEmpty()
         }
 
-        test("every allowlisted file still exists, so the allowlist cannot outlive what it excuses") {
-            val paths = productionSources(root).map { it.first }
-            ONE_SPAN_ALLOWLIST.keys.filterNot { suffix -> paths.any { it.endsWith(suffix) } }.shouldBeEmpty()
+        test("every allowlisted file still holds the one span length it is excused for") {
+            val files = productionSources(root)
+            ONE_SPAN_ALLOWLIST.keys
+                .filterNot { suffix ->
+                    files.any { [path, text] -> path.endsWith(suffix) && rawSpanLengthLines(text).size == 1 }
+                }.shouldBeEmpty()
         }
     })
 
-/** Files that need the length of one span and never add several up, keyed by path suffix, valued by the reason. */
+/** Files that work out the length of one span, once, and never add several up: path suffix to reason. */
 private val ONE_SPAN_ALLOWLIST: Map<String, String> =
     mapOf(
         "api/dto/activity/RealListen.kt" to "ListenSpan's own length",
@@ -52,19 +61,26 @@ private val ONE_SPAN_ALLOWLIST: Map<String, String> =
             "the length of the one span its activity row records; readers join rows by sitting",
     )
 
-private val RAW_SPAN_LENGTH = Regex("""\bended_?at(?:Ms)?\s*-\s*[\w.]*started_?at""", RegexOption.IGNORE_CASE)
+private val RAW_SPAN_LENGTH =
+    Regex(
+        """\bended_?at(?:Ms)?\s*(?:-|\.\s*minus\s*\()\s*[\w.]*started_?at|""" +
+            """\bsumOf\s*(?:\{[^}]*\.|\(\s*\w+::)listenedMs\b""",
+        RegexOption.IGNORE_CASE,
+    )
 
 private val COMMENT_START = Regex("""^\s*/?\*|//|--""")
 
-/** 1-based line of every span length worked out in [text], ignoring Kotlin and SQL comments. */
-internal fun rawSpanLengthLines(text: String): List<Int> =
-    text
-        .lines()
-        .withIndex()
-        .filter { [_, line] ->
-            val code = COMMENT_START.find(line)?.let { line.substring(0, it.range.first) } ?: line
-            RAW_SPAN_LENGTH.containsMatchIn(code)
-        }.map { (index) -> index + 1 }
+/** 1-based line on which each raw span length in [text] starts, ignoring Kotlin and SQL comments. */
+internal fun rawSpanLengthLines(text: String): List<Int> {
+    val code =
+        text.lines().joinToString("\n") { line ->
+            COMMENT_START.find(line)?.let { line.substring(0, it.range.first) } ?: line
+        }
+    return RAW_SPAN_LENGTH
+        .findAll(code)
+        .map { match -> code.substring(0, match.range.first).count { it == '\n' } + 1 }
+        .toList()
+}
 
 /** Every production Kotlin file and server `.sq` file under [root], as (repo-relative path, text). */
 private fun productionSources(root: File): List<Pair<String, String>> {
