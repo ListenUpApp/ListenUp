@@ -84,6 +84,42 @@ class StatsFreshnessSweepFailureTest :
             }
         }
 
+        test("a restore makes the next tick visit everyone again, even one that lands during a tick") {
+            withSqlDatabase {
+                runTest {
+                    seedUsersWithStats()
+                    val visited = mutableListOf<String>()
+                    var onVisit: suspend () -> Unit = {}
+                    val sweep =
+                        StatsFreshnessSweepTask(
+                            sql = sql,
+                            healer = { id ->
+                                visited += id
+                                onVisit()
+                                true
+                            },
+                            clock = MutableClock(NOON),
+                        )
+
+                    suspend fun tick(): List<String> {
+                        visited.clear()
+                        val _ = sweep.runOnce()
+                        return visited.sorted()
+                    }
+
+                    tick() shouldBe users
+                    tick() shouldBe []
+
+                    sweep.afterRestore()
+                    onVisit = { sweep.afterRestore() }
+                    tick() shouldBe users
+                    onVisit = {}
+                    tick() shouldBe users
+                    tick() shouldBe []
+                }
+            }
+        }
+
         test("a leaderboard row that couldn't be refreshed counts as a failure, so the sweep comes back to it") {
             withSqlDatabase {
                 runTest {

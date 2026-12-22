@@ -1,11 +1,13 @@
 package com.calypsan.listenup.server.scheduler
 
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.services.StaleStatsHealer
 import com.calypsan.listenup.server.services.homeTimeZone
 import com.calypsan.listenup.server.util.runCatchingCancellable
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -30,7 +32,7 @@ private val log = loggerFor<StatsFreshnessSweepTask>()
  * `public_profiles` leaderboard everyone else reads — would keep last week's numbers.
  *
  * Each tick heals the users whose local date (in their home timezone) has changed since the previous
- * tick; the first tick after startup heals everyone, which is also how totals stored under an older
+ * tick; the first tick after startup or a restore heals everyone, which is also how totals stored under an older
  * counting rule are corrected after an upgrade. Ticking every [interval] bounds how long
  * after a listener's midnight their week can stay stale, whatever their UTC offset. Healing is an
  * idempotent derive-and-compare that only writes rows that actually moved, so a repeated tick is a
@@ -47,12 +49,21 @@ internal class StatsFreshnessSweepTask(
     private val healer: StaleStatsHealer,
     private val clock: Clock = Clock.System,
     internal val interval: Duration = 15.minutes,
-) {
-    /** The moment the last tick started; `null` until the first one completes. */
+) : AfterRestore {
+    /** The moment the last tick started; `null` before the first one and after a restore. */
+    @Volatile
     private var lastSweptAt: Instant? = null
 
     /** The users whose last heal failed. They are still owed one, whether or not their date has changed since. */
     private var stillToHeal: Set<String> = emptySet()
+
+    /**
+     * Forgets the last tick, so the next one visits everyone. A restored backup can hold totals this server would
+     * count differently now, and no local midnight would send the sweep to them.
+     */
+    override suspend fun afterRestore() {
+        lastSweptAt = null
+    }
 
     /** Start the sweep loop on [scope]. Returns the [Job] — cancel it to stop. */
     @IgnorableReturnValue
@@ -67,13 +78,16 @@ internal class StatsFreshnessSweepTask(
 
     /**
      * Heal every live user whose local date has changed since the previous tick (everyone, on the
-     * first), and every user whose last heal failed. Returns the number of users whose stats or leaderboard row was healed.
+     * first), and every user whose last heal failed. Returns the number of users whose stats or
+     * leaderboard row was healed.
      */
     suspend fun runOnce(): Int {
         val userIds =
             suspendTransaction(sql) { sql.userStatsQueries.selectAllLiveUserIds().executeAsList() }
         val now = clock.now()
         val previous = lastSweptAt
+        // Marked before the visits, so a restore landing among them is not marked over when they end.
+        lastSweptAt = now
         var healed = 0
         val failed = mutableSetOf<String>()
         for (userId in userIds) {
@@ -85,7 +99,6 @@ internal class StatsFreshnessSweepTask(
                 log.warn(failure) { "stats heal failed user=$userId; will retry next interval" }
             }
         }
-        lastSweptAt = now
         stillToHeal = failed
         if (healed > 0) log.info { "StatsFreshnessSweepTask brought $healed users' stats up to date" }
         return healed

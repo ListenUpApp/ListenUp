@@ -10,6 +10,7 @@ import com.calypsan.listenup.server.audio.CoverUrlSigner
 import com.calypsan.listenup.server.auth.JwtConfiguration
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserRoleLookup
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.process.ProcessRunner
 import com.calypsan.listenup.server.transcode.ProcessTranscodeSpawner
@@ -39,6 +40,7 @@ import com.calypsan.listenup.server.services.StatsRecorder
 import com.calypsan.listenup.server.services.UserStatsBackfillService
 import com.calypsan.listenup.server.services.UserStatsRepository
 import org.koin.core.module.Module
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
@@ -158,7 +160,7 @@ fun playbackModule(
         }
         single { UserStatsBackfillService(sql = get<ListenUpDatabase>(), userStatsRepo = get()) }
         single { ActiveSessionCleanupTask(sql = get(), bus = get()) }
-        single { StatsFreshnessSweepTask(sql = get(), healer = get<StatsRecorder>()) }
+        single { StatsFreshnessSweepTask(sql = get(), healer = get<StatsRecorder>()) } bind AfterRestore::class
         single<PlaybackService> {
             PlaybackServiceImpl(
                 bookRepository = get<BookRepository>(),
