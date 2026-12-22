@@ -145,4 +145,4 @@ class HomeStatsCardTest {
 
 /** Day buckets from [seconds], today first; today is a Wednesday (ISO 3) and each earlier bucket steps back a weekday. */
 private fun wednesdayWeek(vararg seconds: Long): List<DayBucket> =
-    seconds.mapIndexed { i, s -> DayBucket(i, s, isoDayOfWeek = (2 - i).mod(7) + 1) }
+    seconds.mapIndexed { i, s -> DayBucket(i, s, date = "2026-12-${16 - i}") }

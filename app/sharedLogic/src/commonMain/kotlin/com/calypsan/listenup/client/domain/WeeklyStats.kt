@@ -60,13 +60,13 @@ data class WeeklyStats(
 
 private const val DAYS_IN_WEEK = 7
 
-/** Seven empty buckets, today first, each stamped with its weekday counted back from [today]. */
+/** Seven empty buckets, today first, each stamped with its date counted back from [today]. */
 internal fun zeroWeek(today: LocalDate): List<DayBucket> =
     List(DAYS_IN_WEEK) { offset ->
         DayBucket(
             dayOffsetFromToday = offset,
             totalSeconds = 0L,
-            isoDayOfWeek = today.minus(offset, DateTimeUnit.DAY).dayOfWeek.isoDayNumber,
+            date = today.minus(offset, DateTimeUnit.DAY).toString(),
         )
     }
 
@@ -79,12 +79,11 @@ internal fun zeroWeek(today: LocalDate): List<DayBucket> =
 data class DayBucket(
     val dayOffsetFromToday: Int,
     val totalSeconds: Long,
-    /** ISO day of week of this bucket's date in the stats zone: 1 = Monday … 7 = Sunday. */
-    val isoDayOfWeek: Int,
+    /** This bucket's date in the stats zone, ISO-8601 (`2026-12-20`): what opens the listening history at this day. */
+    val date: String,
 ) {
-    init {
-        require(isoDayOfWeek in 1..DAYS_IN_WEEK) { "isoDayOfWeek must be 1 (Monday) to 7 (Sunday), was $isoDayOfWeek" }
-    }
+    /** ISO day of week of [date]: 1 = Monday … 7 = Sunday. */
+    val isoDayOfWeek: Int = LocalDate.parse(date).dayOfWeek.isoDayNumber
 }
 
 /** Genre total within the 7-day window, used for the genre breakdown chart. */
