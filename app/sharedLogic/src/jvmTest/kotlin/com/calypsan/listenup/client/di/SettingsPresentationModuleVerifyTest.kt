@@ -12,7 +12,6 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LibraryPreferences
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.PendingOperationRepository
-import com.calypsan.listenup.client.domain.repository.PushRepository
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
@@ -42,7 +41,6 @@ import org.koin.test.verify.verify
  *  - [InstanceRepository] — owned by `connectionModule`.
  *  - [ServerConfig] — owned by `settingsModule`.
  *  - [LogoutUseCase] — owned by `authModule`.
- *  - [PushRepository] — owned by the push module.
  *  - [HardcoverRepository] — owned by `hardcoverClientModule` (the Settings row's state).
  *  - [PermissionsRepository] — owned by `socialModule` (who may open Categories).
  *  - [UserRepository] — owned by `socialModule` (whether Search in Settings may find the server's settings).
@@ -77,7 +75,6 @@ class SettingsPresentationModuleVerifyTest :
                         InstanceRepository::class,
                         ServerConfig::class,
                         LogoutUseCase::class,
-                        PushRepository::class,
                         HardcoverRepository::class,
                         PermissionsRepository::class,
                         BookRepository::class,

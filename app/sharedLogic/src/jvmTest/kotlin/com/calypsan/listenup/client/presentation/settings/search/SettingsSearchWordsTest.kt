@@ -187,13 +187,6 @@ private val SETTINGS: List<SettingEntry> =
             pages = NOTIFICATIONS_PAGE,
         ),
         entry(
-            SettingId.TEST_NOTIFICATION,
-            "settings.test_notification",
-            "common.about",
-            "settings.test_notification_subtitle",
-            pages = NOTIFICATIONS_PAGE,
-        ),
-        entry(
             SettingId.APP_VERSION,
             "settings.app_version",
             "common.about",
@@ -326,7 +319,6 @@ class SettingsSearchWordsTest :
                 "not shared" to SettingId.HARDCOVER_KEPT_OFF,
                 "reconnect hardcover" to SettingId.NOTIFY_HARDCOVER_CONNECTION,
                 "hardcover alerts" to SettingId.NOTIFY_HARDCOVER_API_TOKEN,
-                "push test" to SettingId.TEST_NOTIFICATION,
                 "build number" to SettingId.APP_VERSION,
                 "server release" to SettingId.SERVER_VERSION,
                 "credits" to SettingId.LICENSES,

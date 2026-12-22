@@ -231,18 +231,14 @@ private val EXCUSED =
         // Assistant functions are an Android 16 platform service; a browser has no assistant that
         // can call into a tab, so "Let assistants use ListenUp" would switch nothing on.
         "SettingsViewModel.setAssistantAccessEnabled",
-        // ⛔ The Settings three. `SettingsPage`/`SettingsSession` already carry the reasoning in
+        // ⛔ The Settings two. `SettingsPage`/`SettingsSession` already carry the reasoning in
         // prose — "seven controls, not twelve" — and this rule strips comments, so a carefully
         // made decision read exactly like an oversight. Recorded here so it reads as a decision:
         //  - wifi-only downloads: web cannot download at all (`supportsDownloads` is false), so the
         //    toggle would govern a capability this device does not have.
         //  - haptics: needs hardware a browser tab does not have.
-        //  - sendTestNotification: pushes "back to THIS device", and this tab cannot receive a push
-        //    (no service worker). It would report "sent" while nothing ever arrived — destroying
-        //    the one diagnostic the button exists for.
         "SettingsViewModel.setWifiOnlyDownloads",
         "SettingsViewModel.setHapticFeedbackEnabled",
-        "SettingsViewModel.sendTestNotification",
         // Ignore "A", "An", "The" lives in web's Library Sort dropdown, beside the sort it changes
         // (spec L5/L6), through `LibraryViewModel`'s ToggleIgnoreTitleArticles; Settings no longer
         // offers it. The two write the same preference, so re-wiring it here would be a second switch.

@@ -98,7 +98,6 @@ internal val settingsPresentationModule =
                 instanceRepository = get(),
                 serverConfig = get(),
                 logoutUseCase = get<LogoutUseCase>(),
-                pushRepository = get(),
                 hardcoverRepository = get(),
                 permissionsRepository = get(),
                 assistantAccess = get(),

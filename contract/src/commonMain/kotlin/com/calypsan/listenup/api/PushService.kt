@@ -20,6 +20,9 @@ interface PushService {
     /** Removes a token — best-effort logout hygiene; session eviction is the backstop. */
     suspend fun unregisterToken(token: String): AppResult<Unit>
 
-    /** Sends a TestNotification to the calling user's own devices. Rate-limited. */
+    /**
+     * Sends a TestNotification to the calling user's own devices. Rate-limited. Today's apps have no button for it;
+     * it stays because older ones still call it.
+     */
     suspend fun sendTestNotification(): AppResult<Unit>
 }

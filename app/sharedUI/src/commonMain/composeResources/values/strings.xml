@@ -2888,9 +2888,6 @@ One beautiful library.</string>
     <string name="settings_storage_available">%1$s available</string>
     <string name="settings_storage_size_files">%1$s · %2$d files</string>
     <string name="settings_storage_size_files_one">%1$s · 1 file</string>
-    <string name="settings_test_notification">Send a test notification</string>
-    <string name="settings_test_notification_sent">Test notification sent — check your notifications.</string>
-    <string name="settings_test_notification_subtitle">Check that push notifications reach this device</string>
     <string name="settings_theme_automatic">Automatic</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
@@ -2964,7 +2961,6 @@ One beautiful library.</string>
     <string name="settings_search_keywords_skip_backward">rewind, skip backward, skip back, jump back, go back, skip button</string>
     <string name="settings_search_keywords_skip_forward">fast forward, jump ahead, skip button</string>
     <string name="settings_search_keywords_store_region">Audible region, Audible country, marketplace</string>
-    <string name="settings_search_keywords_test_notification">push test, notifications not working</string>
     <string name="settings_search_keywords_theme">theme, dark mode, light mode, night mode, dark theme, light theme, appearance</string>
     <string name="settings_search_keywords_time_zone">timezone, streaks, listening stats, midnight, GMT, UTC</string>
     <string name="settings_search_keywords_time_zone_automatic">automatic timezone, automatic time zone, travel</string>

@@ -1034,8 +1034,6 @@ SettingEntry
 SettingGroup
 SettingId
 SettingMatch
-SettingsEvent
-SettingsEvent_SealedType
 SettingsSearchUiState
 SettingsSearchUiState_SealedType
 SettingsSearchViewModel

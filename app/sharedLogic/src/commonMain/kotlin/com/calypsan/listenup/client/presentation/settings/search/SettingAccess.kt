@@ -70,7 +70,6 @@ internal val SettingId.requirement: SettingRequirement
             SettingId.NOTIFICATIONS,
             SettingId.NOTIFY_CAMPFIRE_INVITES,
             SettingId.NOTIFY_REGISTRATION_DECISIONS,
-            SettingId.TEST_NOTIFICATION,
             SettingId.APP_VERSION,
             SettingId.SERVER_VERSION,
             SettingId.LICENSES,
