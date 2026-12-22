@@ -1,5 +1,7 @@
 package com.calypsan.listenup.server.db.sqldelight
 
+import com.calypsan.listenup.server.db.RunningTransaction
+import com.calypsan.listenup.server.db.SwappableSqlDriver
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -24,3 +26,8 @@ internal class TransactionLocal(
 internal expect fun currentTransactionLocal(): Any?
 
 internal expect fun setTransactionLocal(value: Any?)
+
+/** The transaction last begun on the current thread through [SwappableSqlDriver], ended or not. */
+internal expect fun currentRunningTransaction(): RunningTransaction?
+
+internal expect fun setRunningTransaction(transaction: RunningTransaction?)

@@ -56,6 +56,10 @@ suspend fun <T> suspendTransaction(
                 lastError = e
             } finally {
                 setTransactionLocal(priorTxLocal)
+                // Already ended, unless its COMMIT threw: SQLDelight then runs no hook, and a close would
+                // wait for this transaction for as long as the process lives.
+                currentRunningTransaction()?.end()
+                setRunningTransaction(null)
             }
             if (attempt < MAX_TX_ATTEMPTS - 1) {
                 delay(Random.nextLong(MIN_RETRY_DELAY_MS, MAX_RETRY_DELAY_MS + 1))

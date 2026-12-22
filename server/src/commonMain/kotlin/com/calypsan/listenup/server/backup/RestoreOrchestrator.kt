@@ -24,10 +24,14 @@ private val logger = loggerFor<RestoreOrchestrator>()
 
 private const val ROLLBACK_DB_NAME = "listenup.db"
 
+/** Shown to the admin, after "the old database was put back:". */
+private const val BUSY_REASON = "the server was still saving other changes. Try again in a moment."
+
 /**
  * Orchestrates a live in-process restore: validate → drain → extract → copy image dirs aside → close
  * pool → safety-copy the db (nothing can write now) → swap db file in place → migrate → reopen pool →
- * [afterRestore] steps → done. On any failure in the swap/migrate window, rolls back to the safety copy
+ * [afterRestore] steps → done. If running work does not leave the database in time, the restore fails
+ * with nothing changed. On any failure in the swap/migrate window, rolls back to the safety copy
  * and reopens the pool on the original db. A failure before the pool closes (e.g. extraction) touches
  * nothing.
  *
@@ -107,12 +111,13 @@ class RestoreOrchestrator(
                 // cancellation can propagate.
                 withContext(NonCancellable) {
                     eventBus.tryEmit(BackupEvent.Swapping)
-                    val revisionBeforeRestore = dbHandle.revisionCounter()
-                    dbHandle.closePool()
+                    if (!dbHandle.closePool()) return@withContext abandonBusy()
                     // Deliberate: inside NonCancellable every throwable, an explicit cancellation included,
                     // must roll back and reopen the pool — see the catch below.
                     @Suppress("SuspendFunSwallowedCancellation")
                     try {
+                        // Read once nothing can write: a client may have seen any revision committed before.
+                        val revisionBeforeRestore = dbHandle.revisionCounter()
                         // Safety copy of the database as it stands now that the driver refuses work. Written
                         // to a .partial name and renamed only when complete, so rollback never sees half a copy.
                         dbHandle.vacuumInto(rollbackDbPartial.toString())
@@ -120,9 +125,7 @@ class RestoreOrchestrator(
 
                         swapFile(Path(paths.stagingDir, "listenup.db"), paths.dbFile)
                         deleteDbSidecars()
-                        if (manifest.includesImages) {
-                            ManagedImageDirs.ALL.forEach { swapDir(Path(paths.stagingDir, it), paths.imageDir(it)) }
-                        }
+                        swapStagedImages(manifest)
 
                         // 6. migrate the swapped-in db forward to the current schema while the pool is
                         // still closed (the migration runs on its own admin connection), so no request or
@@ -141,8 +144,7 @@ class RestoreOrchestrator(
                         // exactly like ImportApplier's bulk path.
                         changeBus.broadcastControl(SyncControl.LibraryDataChanged)
 
-                        deleteRecursively(paths.rollbackDir)
-                        deleteRecursively(paths.stagingDir)
+                        discardWorkingDirs()
 
                         AppResult.Success(
                             RestoreResult(
@@ -187,6 +189,25 @@ class RestoreOrchestrator(
         }
     }
 
+    /** Ends a restore that could not get the database to itself. It is open again on the file it never left. */
+    private fun abandonBusy(): AppResult.Failure {
+        logger.warn { "restore: abandoned, the database is still busy; nothing was changed" }
+        discardWorkingDirs()
+        eventBus.tryEmit(BackupEvent.RolledBack(BUSY_REASON))
+        return AppResult.Failure(BackupError.RestoreFailed(rolledBack = true, debugInfo = BUSY_REASON))
+    }
+
+    /**
+     * Deletes the safety copy and the staging area. A failure is only logged: the live database is open
+     * again by now, and rolling back would swap the file away from under whatever has been written since.
+     */
+    private fun discardWorkingDirs() {
+        [paths.rollbackDir, paths.stagingDir].forEach { dir ->
+            runCatching { deleteRecursively(dir) }
+                .onFailure { logger.warn(it) { "restore: could not delete $dir" } }
+        }
+    }
+
     /**
      * Extracts [archivePath] into a fresh staging directory. A corrupt archive returns
      * [BackupError.CorruptArchive]; any other failure (I/O, cancellation) propagates. Either way a failed
@@ -226,6 +247,12 @@ class RestoreOrchestrator(
         dest: Path,
     ) {
         SystemFileSystem.atomicMove(src, dest)
+    }
+
+    /** Moves the backup's image directories into place, when it carries any. */
+    private fun swapStagedImages(manifest: BackupManifest) {
+        if (!manifest.includesImages) return
+        ManagedImageDirs.ALL.forEach { swapDir(Path(paths.stagingDir, it), paths.imageDir(it)) }
     }
 
     /**
