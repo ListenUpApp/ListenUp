@@ -91,6 +91,23 @@ class SettingsSearchDriftTest {
     }
 
     @Test
+    fun `no result repeats its group's heading as its whole path`() {
+        composeRule.setContent { index = settingsIndex(EverythingOn) }
+        composeRule.waitForIdle()
+
+        // Only a setting on a deeper page has a path, which begins with its group's heading.
+        val repeating =
+            index
+                .filter { setting ->
+                    val entry = setting.entry
+                    entry.pages.isNotEmpty() &&
+                        shownPath([entry.section] + entry.pages, entry.title, entry.section) == listOf(entry.section)
+                }.map { it.entry.id }
+
+        repeating shouldBe []
+    }
+
+    @Test
     fun `Time zone has the switch the index names`() {
         // The zone under the switch is found as the Time zone row on Settings, which leads here.
         val anchors =

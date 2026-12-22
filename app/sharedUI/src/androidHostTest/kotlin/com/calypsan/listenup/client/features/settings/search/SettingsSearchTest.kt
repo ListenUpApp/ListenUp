@@ -218,13 +218,17 @@ class SettingsSearchTest {
     }
 
     @Test
-    fun `a group that is one setting is not named twice`() {
+    fun `a group that is one setting has no path, as its heading has said it all`() {
         openSettings()
 
-        searchFor("store region")
-
-        result("Store region").assertExists()
-        composeRule.onNode(hasContentDescription("Administration"), useUnmergedTree = true).assertExists()
+        for (setting in ["Store region", "Rating sources"]) {
+            composeRule.onNode(hasText("Search settings") and hasClickAction()).performClick()
+            composeRule.onNode(field).performTextReplacement(setting.lowercase())
+            result(setting).assertExists()
+            composeRule.onNodeWithText("Administration").assertExists()
+            composeRule.onNode(hasContentDescription("Administration"), useUnmergedTree = true).assertDoesNotExist()
+            pressBack()
+        }
     }
 
     @Test

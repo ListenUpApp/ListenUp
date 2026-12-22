@@ -437,7 +437,14 @@ private fun ResultList(
     ) {
         items(groups, key = { it.section }) { group ->
             SectionGroup(label = group.section) {
-                group.matches.forEach { match -> ResultRow(match, tiles[match.id], onClick = { onChoose(match.id) }) }
+                group.matches.forEach { match ->
+                    ResultRow(
+                        match = match,
+                        section = group.section,
+                        tile = tiles[match.id],
+                        onClick = { onChoose(match.id) },
+                    )
+                }
             }
         }
     }
@@ -447,6 +454,7 @@ private fun ResultList(
 @Composable
 private fun ResultRow(
     match: SettingMatch,
+    section: String,
     tile: IndexedSetting?,
     onClick: () -> Unit,
 ) {
@@ -469,7 +477,7 @@ private fun ResultRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            val path = match.shownPath()
+            val path = shownPath(match.path, match.title, section)
             if (path.isNotEmpty()) {
                 val spoken = path.joinToString(", ")
                 Text(
@@ -491,8 +499,18 @@ private fun ResultRow(
     }
 }
 
-/** The way to the row. A group that is one setting has that setting's name, which the result already shows. */
-private fun SettingMatch.shownPath(): List<String> = if (path.lastOrNull() == title) path.dropLast(1) else path
+/**
+ * What a result says of the way to its row. A group that is one setting has that setting's name, which the result
+ * already shows; and a way that is only the [section] is the heading the result stands under.
+ */
+internal fun shownPath(
+    path: List<String>,
+    title: String,
+    section: String,
+): List<String> {
+    val way = if (path.lastOrNull() == title) path.dropLast(1) else path
+    return if (way.singleOrNull() == section) [] else way
+}
 
 /**
  * Says what the words found: nothing else tells a screen reader that typing did something. It is there, silent, from
