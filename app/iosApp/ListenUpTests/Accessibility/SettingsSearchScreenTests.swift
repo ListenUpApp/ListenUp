@@ -186,6 +186,19 @@ struct SettingsSearchScreenTests {
         return zip(drawn, wanted).allSatisfy { abs($0 - $1) <= 3 }
     }
 
+    /// A page that fits the screen has nowhere to scroll: it stays put, and its row lights up all the same.
+    @Test func aRowAlreadyInViewLightsWhereItIs() async throws {
+        let hosted = await HostedView(devices(SettingArrival(.signOutOtherDevices), others: 1))
+        defer { hosted.close() }
+        func row() -> CGRect? { hosted.stops.first { $0.identifier == SettingId.signOutOtherDevices.anchor }?.frame }
+        let start = try #require(row())
+        let lit = UIColor(Color.luRowHighlight).resolvedColor(with: hosted.window.traitCollection)
+        #expect(await eventually { isPainted(lit, at: start, in: hosted) }, "\(hosted.tree)")
+        #expect(row() == start)
+        #expect(await eventually { !isPainted(lit, at: start, in: hosted) })
+        #expect(row() == start)
+    }
+
     /// Nobody else is signed in, so the row isn't there: the page stays as it opened.
     @Test func aMissingRowSettlesForThePage() async {
         let arrival = SettingArrival(.signOutOtherDevices)

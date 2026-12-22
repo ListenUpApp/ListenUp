@@ -41,8 +41,13 @@ struct SettingsSearchSnapshotExportTests {
 
     private func settings(_ search: SettingsSearchObserver, look: Look) -> some View {
         let isPad = look.size.width > 700
-        return NavigationStack {
-            SearchableSettings(observer: SettingsFixture.settingsObserver(), search: search)
+        let observer = SettingsFixture.settingsObserver()
+        // Pushed, as a phone opens it.
+        return NavigationStack(path: .constant(isPad ? [] : ["settings"])) {
+            SearchableSettings(observer: observer, search: search)
+                .navigationDestination(for: String.self) { _ in
+                    SearchableSettings(observer: observer, search: search)
+                }
         }
         .environment(CurrentUserObserver())
         .environment(\.horizontalSizeClass, isPad ? .regular : .compact)

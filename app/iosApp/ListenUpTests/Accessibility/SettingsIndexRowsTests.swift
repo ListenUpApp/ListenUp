@@ -48,7 +48,7 @@ struct SettingsIndexRowsTests {
             stops.filter { row.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
         }
         let strays = rows.dropFirst().filter { row in row.allSatisfy(\.identifier.isEmpty) }
-        #expect(rows.count == listed(on: .settings).count + 1)
+        #expect(rows.count == listed(on: .settings).count + 1, "\(rows.map { $0.map(\.label) })")
         #expect(strays.isEmpty, "\(strays)")
     }
 

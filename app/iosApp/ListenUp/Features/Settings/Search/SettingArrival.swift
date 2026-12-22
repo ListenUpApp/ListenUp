@@ -35,14 +35,14 @@ enum SettingPageContent: Equatable {
     case ready
 }
 
-/// The setting a page has just landed on, and how brightly its row is lit, from 0 to 1.
+/// The setting a page was opened for, and how brightly its row is lit, from 0 to 1.
 struct SettingGlow: Equatable {
     let setting: SettingId
-    var strength = 0.0
+    let strength: Double
 }
 
 extension EnvironmentValues {
-    /// The glow on the page around a row; nil when nothing has just been landed on.
+    /// The glow on the page around a row; nil on a page nobody searched for.
     @Entry var settingGlow: SettingGlow?
 }
 
@@ -63,7 +63,9 @@ private struct SettingLandingModifier: ViewModifier {
     let pageContent: SettingPageContent
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var glow: SettingGlow?
+    @State private var strength = 0.0
+    /// Whether the page is taller than the screen: one that isn't stays where it is.
+    @State private var scrolls = false
     /// Room kept free above the row while the page scrolls to it.
     @State private var headroom: CGFloat = 0
 
@@ -76,8 +78,15 @@ private struct SettingLandingModifier: ViewModifier {
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
-                .environment(\.settingGlow, glow)
+                // There from the page's first frame, unlit: a list doesn't give a row it is already showing a new
+                // background, only new colours in the one it has.
+                .environment(\.settingGlow, arrival.map { SettingGlow(setting: $0.setting, strength: strength) })
                 .safeAreaPadding(.top, headroom)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentSize.height > geometry.visibleRect.height - geometry.contentInsets.top
+                } action: { _, scrolls in
+                    if headroom == 0 { self.scrolls = scrolls }
+                }
                 .task(id: Attempt(arrival: arrival, content: pageContent)) { await land(proxy) }
         }
     }
@@ -88,22 +97,23 @@ private struct SettingLandingModifier: ViewModifier {
         // where it aims.
         try? await Task.sleep(for: pageContent == .partial ? SettingLanding.patience : SettingLanding.settling)
         guard !Task.isCancelled, arrival.take() else { return }
-        glow = SettingGlow(setting: arrival.setting)
-        // A list takes a row to its top or its middle and nowhere between, so the top is moved down while it scrolls.
+        light(1)
+        if scrolls { await scroll(to: arrival.setting, proxy) }
+        try? await Task.sleep(for: SettingLanding.glow)
+        light(0)
+    }
+
+    /// A list takes a row to its top or its middle and nowhere between, so its top is moved down while it scrolls.
+    private func scroll(to setting: SettingId, _ proxy: ScrollViewProxy) async {
         headroom = SettingLanding.headroom
         try? await Task.sleep(for: SettingLanding.beat)
-        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(arrival.setting, anchor: .top) }
-        light(1)
-        try? await Task.sleep(for: SettingLanding.glow)
-        headroom = 0
-        light(0)
-        try? await Task.sleep(for: SettingLanding.fade)
-        // A landing that started meanwhile has its own glow by now.
-        if glow?.setting == arrival.setting { glow = nil }
+        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(setting, anchor: .top) }
+        try? await Task.sleep(for: SettingLanding.settling)
+        withAnimation(reduceMotion ? nil : .default) { headroom = 0 }
     }
 
     private func light(_ strength: Double) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { glow?.strength = strength }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { self.strength = strength }
     }
 }
 
@@ -116,7 +126,6 @@ enum SettingLanding {
     static let settling = Duration.milliseconds(350)
     static let patience = Duration.seconds(3)
     static let glow = Duration.milliseconds(1_500)
-    static let fade = Duration.milliseconds(300)
 }
 
 // MARK: - Rows
@@ -162,11 +171,13 @@ private struct SettingFocusModifier: ViewModifier {
     @Environment(\.settingGlow) private var glow
     @AccessibilityFocusState private var isFocused: Bool
 
+    private var isLit: Bool { glow.map { $0.setting == setting && $0.strength > 0 } ?? false }
+
     func body(content: Content) -> some View {
         content
             .accessibilityFocused($isFocused)
-            .task(id: glow?.setting == setting) {
-                guard glow?.setting == setting else { return }
+            .task(id: isLit) {
+                guard isLit else { return }
                 // Focus given while the list is still scrolling is taken back when the scroll ends.
                 try? await Task.sleep(for: SettingLanding.settling)
                 if !Task.isCancelled { isFocused = true }
