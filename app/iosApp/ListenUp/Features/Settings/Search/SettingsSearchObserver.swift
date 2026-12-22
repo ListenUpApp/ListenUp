@@ -94,7 +94,7 @@ struct SettingResultRow: Equatable, Identifiable {
     let id: SettingId
     let title: AttributedString
     let detail: AttributedString?
-    /// "Account, Devices", for a row on a deeper page.
+    /// "Account, Devices", for a row on a deeper page; empty when there is nothing to add to the heading above it.
     let path: [String]
     /// The keyword that found it, when its own words didn't.
     let matchedKeyword: String?

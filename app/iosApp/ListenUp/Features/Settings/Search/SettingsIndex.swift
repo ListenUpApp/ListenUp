@@ -26,7 +26,8 @@ struct SettingItem: Identifiable, Equatable {
     let detail: String?
     let section: String
     let page: SettingPage
-    /// Where the row is, "Account, Devices", when it is on a deeper page.
+    /// Where the row is, "Account, Devices", when it is on a deeper page. Empty where that would only repeat the
+    /// heading the result is under.
     let path: [String]
     let look: SettingLook
 
@@ -79,7 +80,8 @@ enum SettingsIndex {
             + downloads + account + about(hasLogFiles: state.hasLogFiles)
     }
 
-    /// Whole groups on their page, each named by its own heading: their path leaves the page out.
+    /// Whole groups on their page, each named by its own heading: naming the page would say nothing more, so they
+    /// have no path.
     private static let namedLikeTheirGroup: Set<SettingId> = [.ratingSources, .storeRegion]
 
     /// The items of one Settings section, as they are written below.
@@ -104,7 +106,8 @@ enum SettingsIndex {
         ) -> SettingItem {
             let pages = SettingsIndex.namedLikeTheirGroup.contains(id) ? [] : [page.title].compactMap { $0 }
             return SettingItem(
-                id: id, title: title, detail: detail, section: name, page: page, path: [name] + pages, look: look
+                id: id, title: title, detail: detail, section: name, page: page,
+                path: pages.isEmpty ? [] : [name] + pages, look: look
             )
         }
     }

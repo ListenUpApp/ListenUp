@@ -45,17 +45,26 @@ struct SettingsIndexTests {
 
     @Test func onlyADeeperRowHasAPath() throws {
         for item in everything {
-            #expect(item.path.isEmpty == (item.page == .settings), "\(item.id)")
+            let isNamedLikeItsGroup = item.id == .ratingSources || item.id == .storeRegion
+            #expect(item.path.isEmpty == (item.page == .settings || isNamedLikeItsGroup), "\(item.id)")
         }
         #expect(try item(.signOutOtherDevices).path == ["Account", "Devices"])
         #expect(try item(.registration).path == ["Administration", "Server settings"])
         #expect(try item(.timeZoneAutomatic).path == ["Listening stats", "Time zone"])
     }
 
-    /// Each of these is named by the heading it sits under, so its path stops at Administration.
+    /// Each of these is named by the heading it sits under, so its result has no path.
     @Test func aSettingNamedLikeItsGroupDoesNotRepeatIt() throws {
-        #expect(try item(.ratingSources).path == ["Administration"])
-        #expect(try item(.storeRegion).path == ["Administration"])
+        #expect(try item(.ratingSources).path.isEmpty)
+        #expect(try item(.storeRegion).path.isEmpty)
+    }
+
+    /// Results stand under their group's heading, so a path of nothing but that heading would say it twice.
+    @Test func noPathOnlyRepeatsItsHeading() {
+        for item in everything {
+            #expect(item.path != [item.section], "\(item.id)")
+            #expect(SettingsFixture.result(item.id).path == item.path, "\(item.id)")
+        }
     }
 
     /// Settings doesn't know the server's registration policy, and the line under that row is the policy.
