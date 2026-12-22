@@ -242,10 +242,6 @@ enum SettingsIndex {
             )
         ] + notifications(section) + [
             section.row(
-                .testNotification, String(localized: "settings.test_notification"),
-                detail: TestNotificationStatus.idle.detail, "bell.and.waves.left.and.right", .red
-            ),
-            section.row(
                 .devices, String(localized: "settings.devices"),
                 detail: String(localized: "settings.manage_active_sessions"), .devices
             ),

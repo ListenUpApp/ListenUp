@@ -293,32 +293,4 @@ struct SettingsObserverTests {
         #expect(SettingsFormat.sleepAfterChoices(including: .minutes(25))
             == [.endOfChapter, .minutes(15), .minutes(25), .minutes(30), .minutes(45), .minutes(60), .minutes(120)])
     }
-
-    // MARK: - Send a test notification
-
-    @Test func aTestNotificationTheServerAcceptedSaysSent() {
-        let observer = makeObserver()
-        #expect(observer.testNotification == .idle)
-
-        observer.apply(SettingsEventTestNotificationSent.shared)
-        #expect(observer.testNotification == .sent)
-        #expect(observer.testNotification.detail == String(localized: "settings.test_notification_sent"))
-    }
-
-    @Test func aTestNotificationTheServerRefusedSaysWhy() {
-        let observer = makeObserver()
-        let error = TransportErrorTimeout(correlationId: nil, debugInfo: nil)
-
-        observer.apply(SettingsEventTestNotificationFailed(error: error))
-        #expect(observer.testNotification == .failed(message: error.message))
-        #expect(observer.testNotification.detail == error.message)
-    }
-
-    @Test func onlyASendInFlightHoldsTheRow() {
-        #expect(TestNotificationStatus.sending.isSending)
-        #expect(!TestNotificationStatus.idle.isSending)
-        #expect(!TestNotificationStatus.sent.isSending)
-        #expect(!TestNotificationStatus.failed(message: "No.").isSending)
-        #expect(TestNotificationStatus.idle.detail == String(localized: "settings.test_notification_subtitle"))
-    }
 }
