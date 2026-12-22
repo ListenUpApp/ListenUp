@@ -63,11 +63,12 @@ private struct SettingLandingModifier: ViewModifier {
     let pageContent: SettingPageContent
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var strength = 0.0
-    /// Whether the page is taller than the screen: one that isn't stays where it is.
-    @State private var scrolls = false
-    /// Room kept free above the row while the page scrolls to it.
-    @State private var headroom: CGFloat = 0
+    /// How much of the page shows at once; nil while all of it does, and there is nowhere to scroll.
+    @State private var viewport: CGFloat?
+    /// Room kept free below the row as the page starts scrolling to it.
+    @State private var room: CGFloat = 0
 
     /// Landing starts over when any of these change; what is used up stays used up.
     private struct Attempt: Equatable {
@@ -81,11 +82,13 @@ private struct SettingLandingModifier: ViewModifier {
                 // There from the page's first frame, unlit: a list doesn't give a row it is already showing a new
                 // background, only new colours in the one it has.
                 .environment(\.settingGlow, arrival.map { SettingGlow(setting: $0.setting, strength: strength) })
-                .safeAreaPadding(.top, headroom)
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentSize.height > geometry.visibleRect.height - geometry.contentInsets.top
-                } action: { _, scrolls in
-                    if headroom == 0 { self.scrolls = scrolls }
+                .safeAreaPadding(.bottom, room)
+                .onScrollGeometryChange(for: CGFloat?.self) { geometry in
+                    let insets = geometry.contentInsets
+                    let height = geometry.containerSize.height - insets.top - insets.bottom
+                    return geometry.contentSize.height > height ? height : nil
+                } action: { _, viewport in
+                    if room == 0 { self.viewport = viewport }
                 }
                 .task(id: Attempt(arrival: arrival, content: pageContent)) { await land(proxy) }
         }
@@ -98,18 +101,20 @@ private struct SettingLandingModifier: ViewModifier {
         try? await Task.sleep(for: pageContent == .partial ? SettingLanding.patience : SettingLanding.settling)
         guard !Task.isCancelled, arrival.take() else { return }
         light(1)
-        if scrolls { await scroll(to: arrival.setting, proxy) }
+        if let viewport { await scroll(to: arrival.setting, in: viewport, proxy) }
         try? await Task.sleep(for: SettingLanding.glow)
         light(0)
     }
 
-    /// A list takes a row to its top or its middle and nowhere between, so its top is moved down while it scrolls.
-    private func scroll(to setting: SettingId, _ proxy: ScrollViewProxy) async {
-        headroom = SettingLanding.headroom
+    /// Scrolls the row to the upper third. A list takes a row to its top or its middle and nowhere between, so the
+    /// middle is moved up: the room below counts when the list works out where to go, and is gone before it gets there.
+    /// Left any longer it would let a row near the end scroll too far and fall back.
+    private func scroll(to setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
+        room = viewport * SettingLanding.roomBelow(at: dynamicTypeSize)
         try? await Task.sleep(for: SettingLanding.beat)
-        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(setting, anchor: .top) }
-        try? await Task.sleep(for: SettingLanding.settling)
-        withAnimation(reduceMotion ? nil : .default) { headroom = 0 }
+        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(setting, anchor: .center) }
+        await Task.yield()
+        room = 0
     }
 
     private func light(_ strength: Double) {
@@ -119,9 +124,13 @@ private struct SettingLandingModifier: ViewModifier {
 
 /// The measures of a landing.
 enum SettingLanding {
-    /// Puts the row in the upper third of a phone's page, with its section's heading still in view above it.
-    static let headroom: CGFloat = 120
-    /// Long enough for the page to take the headroom in before it scrolls.
+    /// The share of the page kept free below the row. Less of it at the accessibility sizes, where one row can fill
+    /// half the page and would lose its top under the title.
+    static func roomBelow(at size: DynamicTypeSize) -> CGFloat {
+        size.isAccessibilitySize ? 0.25 : 0.5
+    }
+
+    /// Long enough for the page to take the room in before it scrolls.
     static let beat = Duration.milliseconds(50)
     static let settling = Duration.milliseconds(350)
     static let patience = Duration.seconds(3)

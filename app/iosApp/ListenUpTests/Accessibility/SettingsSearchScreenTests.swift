@@ -148,23 +148,66 @@ struct SettingsSearchScreenTests {
         #expect(!arrival.take())
     }
 
-    /// The row lands in the upper part of the page, lights up, and goes dark again where it is.
-    @Test func aLandingLightsTheRowThenLetsGo() async throws {
-        let hosted = await HostedView(NavigationStack {
-            SettingsFixture.settings(SettingsFixture.settingsObserver())
-                .landsOnSetting(SettingArrival(.ignoreArticles))
-                .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.inline)
-        })
+    nonisolated enum Landing: CaseIterable {
+        case bedtime, ignoreArticles, signOut, bedtimeLargest, signOutLargest
+
+        @MainActor var setting: SettingId {
+            switch self {
+            case .bedtime, .bedtimeLargest: .bedtime
+            case .ignoreArticles: .ignoreArticles
+            case .signOut, .signOutLargest: .signOut
+            }
+        }
+
+        @MainActor var text: DynamicTypeSize {
+            self == .bedtimeLargest || self == .signOutLargest ? .accessibility5 : .large
+        }
+
+        /// The last row has no page below it to bring it up, and at the largest text one row fills half the page.
+        @MainActor var reachesTheUpperThird: Bool { self == .bedtime || self == .ignoreArticles }
+    }
+
+    /// The lit row is whole, clear of the navigation bar, and in the upper third where the page can scroll that far:
+    /// while it is lit, and still once it has gone dark. On an iPad simulator the window is an iPad's.
+    @Test(arguments: Landing.allCases)
+    func aLandingShowsTheWholeRow(_ landing: Landing) async throws {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let hosted = await HostedView(
+            NavigationStack {
+                SettingsFixture.settings(SettingsFixture.settingsObserver())
+                    .landsOnSetting(SettingArrival(landing.setting))
+                    .readableListWidth(720)
+                    .navigationTitle("Settings")
+            },
+            size: isPad ? CGSize(width: 1_194, height: 834) : CGSize(width: 393, height: 852),
+            dynamicTypeSize: landing.text
+        )
         defer { hosted.close() }
-        func row() -> CGRect? { hosted.stops.first { $0.identifier == SettingId.ignoreArticles.anchor }?.frame }
+        func row() throws -> CGRect {
+            let label = try #require(hosted.stops.first { $0.identifier == landing.setting.anchor }?.frame)
+            let middle = CGPoint(x: label.midX, y: label.midY)
+            return try #require(hosted.listRowFrames.first { $0.contains(middle) })
+        }
         let lit = UIColor(Color.luRowHighlight).resolvedColor(with: hosted.window.traitCollection)
-        #expect(await eventually { row().map { isPainted(lit, at: $0, in: hosted) } ?? false }, "\(hosted.tree)")
-        #expect(await eventually { row().map { !isPainted(lit, at: $0, in: hosted) } ?? false })
+        func isLit() -> Bool { (try? row()).map { isPainted(lit, at: $0, in: hosted) } ?? false }
+
+        #expect(await eventually(isLit), "\(hosted.tree)")
+        try await Task.sleep(for: .milliseconds(500))
+        try expectInView(row(), landing, in: hosted, when: "lit")
+        #expect(await eventually { !isLit() })
         try await Task.sleep(for: .milliseconds(600))
-        let landed = try #require(row())
-        #expect(landed.minY > hosted.window.safeAreaInsets.top)
-        #expect(landed.midY < hosted.window.bounds.height * 0.4, "\(landed)")
+        try expectInView(row(), landing, in: hosted, when: "dark")
+    }
+
+    private func expectInView(_ row: CGRect, _ landing: Landing, in hosted: HostedView, when: String) throws {
+        let list = try #require(hosted.scrollViews.first { $0 is UICollectionView })
+        let page = list.convert(list.bounds, to: nil).inset(by: list.adjustedContentInset)
+        print("LANDING \(landing) \(when): row \(row.integral), page \(page.integral)")
+        #expect(row.minY >= page.minY - 0.5, "\(when): \(row) under the bar, page \(page)")
+        #expect(row.maxY <= page.maxY + 0.5, "\(when): \(row) past the end, page \(page)")
+        if landing.reachesTheUpperThird {
+            #expect(row.midY < page.minY + page.height / 3, "\(when): \(row) too low, page \(page)")
+        }
     }
 
     /// Whether the row's leading margin, clear of its icon and words, is drawn in `colour`.
