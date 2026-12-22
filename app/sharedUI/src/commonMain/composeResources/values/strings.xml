@@ -2971,6 +2971,8 @@ One beautiful library.</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_result_count">%1$d results</string>
     <string name="settings_search_result_count_one">1 result</string>
+    <string name="settings_search_waiting_body">Some settings only show up once it answers.</string>
+    <string name="settings_search_waiting_title">Waiting for your server</string>
     <string name="setup_approved_title">You're approved</string>
     <string name="setup_awaiting_approval_title">Awaiting approval</string>
     <string name="setup_back_to_sign_in">Back to sign in</string>

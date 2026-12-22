@@ -13,7 +13,7 @@ internal data class SearchableSetting(
  * description or one keyword, at the start of a word; only when that finds nothing anywhere may it be inside one.
  *
  * [undecided] are settings that may yet turn out to be there. They are never results, but while one of them matches,
- * finding nothing else is no answer: that stays [SettingsSearchUiState.Idle].
+ * finding nothing else is no answer: that is [SettingsSearchUiState.Waiting].
  */
 internal fun searchSettings(
     settings: List<SearchableSetting>,
@@ -27,7 +27,7 @@ internal fun searchSettings(
         return if (undecided.matching(words).isEmpty()) {
             SettingsSearchUiState.NoMatches(query.trim())
         } else {
-            SettingsSearchUiState.Idle
+            SettingsSearchUiState.Waiting
         }
     }
     return SettingsSearchUiState.Results(

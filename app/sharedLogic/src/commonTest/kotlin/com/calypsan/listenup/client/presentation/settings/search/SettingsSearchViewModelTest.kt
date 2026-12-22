@@ -128,6 +128,7 @@ class SettingsSearchViewModelTest :
                 fixture.viewModel.setQuery("disconnect")
                 fixture.viewModel.uiState.test {
                     awaitItem() shouldBe SettingsSearchUiState.Idle
+                    awaitItem() shouldBe SettingsSearchUiState.Waiting
                     awaitItem().ids() shouldBe [SettingId.HARDCOVER_DISCONNECT]
                     fixture.hardcover.connection.value = HardcoverConnection.NotConnected()
                     awaitItem() shouldBe SettingsSearchUiState.NoMatches("disconnect")
@@ -137,14 +138,17 @@ class SettingsSearchViewModelTest :
             }
         }
 
-        test("words only Hardcover's rows have are no failed search until the server has answered") {
+        test("words only Hardcover's rows have wait for the server's answer, and only a blank query is idle") {
             runTest(dispatcher) {
                 val fixture = Fixture(hardcover = null)
                 fixture.viewModel.uiState.test {
                     awaitItem() shouldBe SettingsSearchUiState.Idle
                     fixture.viewModel.setQuery("disconnect")
-                    testScheduler.advanceUntilIdle()
-                    expectNoEvents()
+                    awaitItem() shouldBe SettingsSearchUiState.Waiting
+                    fixture.viewModel.setQuery(" ")
+                    awaitItem() shouldBe SettingsSearchUiState.Idle
+                    fixture.viewModel.setQuery("disconnect")
+                    awaitItem() shouldBe SettingsSearchUiState.Waiting
 
                     fixture.hardcover.connection.value = HardcoverConnection.NotOffered
                     awaitItem() shouldBe SettingsSearchUiState.NoMatches("disconnect")

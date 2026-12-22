@@ -1731,6 +1731,8 @@
     "placeholder": "Search settings",
     "no_matches": "No settings match “%1$s”",
     "no_matches_hint": "Check the spelling, or try a shorter word.",
+    "waiting_title": "Waiting for your server",
+    "waiting_body": "Some settings only show up once it answers.",
     "matched_keyword": "Matches “%1$s”",
     "result_count": "%1$d results",
     "result_count_one": "1 result",

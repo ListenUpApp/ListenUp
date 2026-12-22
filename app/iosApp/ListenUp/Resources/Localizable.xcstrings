@@ -32671,6 +32671,28 @@
         }
       }
     },
+    "settings_search.waiting_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some settings only show up once it answers."
+          }
+        }
+      }
+    },
+    "settings_search.waiting_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for your server"
+          }
+        }
+      }
+    },
     "setup.approved_title": {
       "extractionState": "manual",
       "localizations": {
