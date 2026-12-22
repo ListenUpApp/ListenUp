@@ -110,8 +110,7 @@ extension View {
     /// Where the page scrolls for `setting`. Alone only where a setting is a whole section; use `settingRow(_:)` for a
     /// setting that is one row.
     func settingAnchor(_ setting: SettingId) -> some View {
-        accessibilityIdentifier(setting.anchor)
-            .id(setting)
+        id(setting)
     }
 
     /// Lights this row when Search in Settings lands on `setting`: on each row of a setting that has several.
@@ -119,9 +118,11 @@ extension View {
         modifier(SettingHighlightModifier(setting: setting))
     }
 
-    /// Where VoiceOver goes for `setting`: the heading that names it, for a setting that is a whole section.
+    /// Where VoiceOver goes for `setting`: the heading that names it, for a setting that is a whole section, or the
+    /// label of a `DatePicker`, which takes no accessibility modifiers itself.
     func settingFocus(_ setting: SettingId) -> some View {
         modifier(SettingFocusModifier(setting: setting))
+            .accessibilityIdentifier(setting.anchor)
     }
 }
 

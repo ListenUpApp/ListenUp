@@ -38,20 +38,17 @@ struct SettingsIndexRowsTests {
         #expect(anchors(hosted) == listed(on: .settings), "\(hosted.tree)")
     }
 
-    /// A row without an anchor is one search can't find. The headings, the footers and the account card at the top are
-    /// the only things on Settings that aren't settings.
+    /// A row without an anchor is one search can't find. The account card at the top is the only row on Settings that
+    /// isn't a setting; headings and footers aren't rows.
     @Test func everyRowOnSettingsIsListed() async {
         let hosted = await settingsWithEverything()
         defer { hosted.close() }
-        let footers = [
-            String(localized: "settings.default_timer_hint"), String(localized: "settings.bedtime_footer"),
-            String(localized: "settings.time_zone_group_footer")
-        ]
-        let account = String(localized: "common.account")
-        let strays = hosted.stops.filter { stop in
-            stop.identifier.isEmpty && !stop.isHeader && !footers.contains(stop.label)
-                && !stop.label.hasPrefix(account)
+        let stops = hosted.stops
+        let rows = hosted.listRowFrames.map { row in
+            stops.filter { row.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
         }
+        let strays = rows.dropFirst().filter { row in row.allSatisfy(\.identifier.isEmpty) }
+        #expect(rows.count == listed(on: .settings).count + 1)
         #expect(strays.isEmpty, "\(strays)")
     }
 

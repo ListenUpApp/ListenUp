@@ -31,13 +31,14 @@ struct BedtimeSettingRows: View {
 
         if bedtime.enabled {
             DatePicker(selection: startBinding, displayedComponents: .hourAndMinute) {
-                Text(String(localized: "settings.bedtime_starts"))
+                Text(String(localized: "settings.bedtime_starts")).settingFocus(.bedtimeStarts)
             }
-            .settingRow(.bedtimeStarts)
+            .settingHighlight(.bedtimeStarts)
+            .settingAnchor(.bedtimeStarts)
 
             DatePicker(selection: endBinding, displayedComponents: .hourAndMinute) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(String(localized: "settings.bedtime_ends"))
+                    Text(String(localized: "settings.bedtime_ends")).settingFocus(.bedtimeEnds)
                     if sameAsStart {
                         Text(String(localized: "settings.bedtime_same_time"))
                             .font(.caption)
@@ -49,7 +50,8 @@ struct BedtimeSettingRows: View {
                     }
                 }
             }
-            .settingRow(.bedtimeEnds)
+            .settingHighlight(.bedtimeEnds)
+            .settingAnchor(.bedtimeEnds)
 
             Picker(selection: sleepAfterBinding) {
                 ForEach(SettingsFormat.sleepAfterChoices(including: bedtime.length), id: \.self) { length in

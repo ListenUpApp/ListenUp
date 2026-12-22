@@ -130,6 +130,15 @@ final class HostedView {
         return found
     }
 
+    /// Where each row of the hosted list is, top to bottom, in window coordinates. Headers and footers aren't rows.
+    var listRowFrames: [CGRect] {
+        scrollViews
+            .compactMap { $0 as? UICollectionView }
+            .flatMap(\.visibleCells)
+            .map { $0.convert($0.bounds, to: nil) }
+            .sorted { $0.minY < $1.minY }
+    }
+
     /// Activates the first stop labelled `label` as VoiceOver's double tap would, and reports whether it took. Lets a
     /// test press a button through the accessibility tree instead of reaching into the view.
     @discardableResult
