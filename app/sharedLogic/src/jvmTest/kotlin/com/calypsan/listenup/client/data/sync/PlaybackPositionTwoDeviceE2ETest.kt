@@ -40,6 +40,7 @@ private val IN_END_CREDITS_MS = DURATION_MS - 500L
 private val TEN_MINUTES_MS = 10.minutes.inWholeMilliseconds
 private val ELEVEN_MINUTES_MS = 11.minutes.inWholeMilliseconds
 private val SIXTY_MINUTES_MS = 60.minutes.inWholeMilliseconds
+private val SEVENTY_MINUTES_MS = 70.minutes.inWholeMilliseconds
 private const val DAY_1 = 1_730_000_000_000L
 private val DAY_9 = DAY_1 + 8.days.inWholeMilliseconds
 
@@ -68,6 +69,20 @@ class PlaybackPositionTwoDeviceE2ETest :
                 tracker.savePositionNow(BOOK, ELEVEN_MINUTES_MS, DURATION_MS)
 
                 placeOnBothSides() shouldBe (ELEVEN_MINUTES_MS to ELEVEN_MINUTES_MS)
+            }
+        }
+
+        test("a paused book loaded again and never played does not claim the place it was loaded at") {
+            withThisDevice {
+                pauseHereAt(TEN_MINUTES_MS)
+                otherDeviceRecords(SIXTY_MINUTES_MS)
+                // Loading it again starts from the place just heard of; the other device then plays on.
+                tracker.noteStartOffset(BOOK, startMs = SIXTY_MINUTES_MS, resumedFromMs = SIXTY_MINUTES_MS)
+                otherDeviceRecords(SEVENTY_MINUTES_MS)
+
+                tracker.savePositionNow(BOOK, SIXTY_MINUTES_MS, DURATION_MS)
+
+                placeOnBothSides() shouldBe (SEVENTY_MINUTES_MS to SEVENTY_MINUTES_MS)
             }
         }
 

@@ -81,6 +81,9 @@ open class ProgressTracker(
      * [resumedFromMs] instead (see [placeToSave]). Without this, the start save stored the rewound value beside
      * the row's unchanged lastPlayedAt, and every process death before the next save rewound the book again
      * from it on the next start.
+     *
+     * A book paused here and prepared again now sits at [startMs] without the listener having moved it, so it has
+     * still rested since it was paused: saving that place unplayed must not outrank what another device does next.
      */
     internal fun noteStartOffset(
         bookId: BookId,
@@ -89,6 +92,10 @@ open class ProgressTracker(
     ) {
         rewoundStarts.update { notes ->
             if (resumedFromMs == startMs) notes - bookId else notes + (bookId to RewoundStart(startMs, resumedFromMs))
+        }
+        sessionState.update { current ->
+            val paused = (current as? SessionState.Paused)?.takeIf { it.bookId == bookId }
+            paused?.copy(positionMs = startMs) ?: current
         }
     }
 
@@ -120,13 +127,28 @@ open class ProgressTracker(
     }
 
     /**
-     * The place a Close records for [bookId] at [positionMs], resolved now, because the teardown that follows
-     * forgets the book's rewound start (see [noteStartOffset]) before the save runs.
+     * The player is letting go of [bookId] at [positionMs] (a Close). A book that was playing is paused there, so its
+     * session does not outlive it: left playing, a later save of the book loaded again would count as listening.
+     * [wasPlaying] is the player's own word for it, which counts even when the start was never reported here. A book
+     * that was not playing has its resting place saved.
+     *
+     * What to save is decided before this returns, because the teardown that follows forgets the book's rewound
+     * start (see [noteStartOffset]).
      */
-    internal fun placeOnClose(
+    internal fun onClosed(
         bookId: BookId,
         positionMs: Long,
-    ): Long = placeToSave(bookId, positionMs, spendAtStart = false)
+        speed: Float,
+        durationMs: Long,
+        wasPlaying: Boolean,
+    ) {
+        if (wasPlaying || isListeningTo(bookId)) {
+            onPlaybackPaused(bookId = bookId, positionMs = positionMs, speed = speed, durationMs = durationMs)
+            return
+        }
+        val place = restingPlace(bookId, positionMs, durationMs)
+        scope.launch { saveRestingPlace(bookId, place) }
+    }
 
     /**
      * Called when playback starts/resumes. When a finished book plays again outside the end credits
