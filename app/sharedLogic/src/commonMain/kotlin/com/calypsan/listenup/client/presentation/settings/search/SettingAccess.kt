@@ -148,4 +148,14 @@ internal fun List<SettingEntry>.findableWith(access: SettingAccess): List<Search
     }
 }
 
+/** The Hardcover entries that are hidden only because the server hasn't answered yet: they may still turn out to be there. */
+internal fun List<SettingEntry>.awaitingHardcover(access: SettingAccess): List<SearchableSetting> =
+    if (access.hardcover != null) {
+        []
+    } else {
+        filter { it.id.requirement in HARDCOVER_REQUIREMENTS }.map { SearchableSetting(it, it.keywordList()) }
+    }
+
+private val HARDCOVER_REQUIREMENTS = setOf(HARDCOVER_OFFERED, HARDCOVER_CONNECTED, HARDCOVER_KEEPS_BOOKS_OFF)
+
 private fun SettingEntry.keywordList(): List<String> = keywords.split(',').map { it.trim() }.filter { it.isNotEmpty() }

@@ -42,7 +42,7 @@ class SettingsSearchViewModel(
     private val hardcover: StateFlow<HardcoverConnection?> =
         hardcoverRepository.observeConnection().stateIn(viewModelScope, WhileSubscribedForUi, null)
 
-    private val findable =
+    private val searchable =
         combine(
             flow = entries,
             flow2 = userRepository.observeIsAdmin(),
@@ -50,19 +50,19 @@ class SettingsSearchViewModel(
             flow4 = userPreferencesRepository.observePreferences(),
             flow5 = hardcover,
         ) { entries, isAdmin, canCurateLibrary, preferences, hardcover ->
-            entries.findableWith(
+            val access =
                 SettingAccess(
                     isAdmin = isAdmin,
                     canCurateLibrary = canCurateLibrary,
                     isBedtimeOn = preferences.bedtime.enabled,
                     hardcover = hardcover,
-                ),
-            )
+                )
+            Searchable(findable = entries.findableWith(access), undecided = entries.awaitingHardcover(access))
         }
 
     /** What to show for [query]. */
     val uiState: StateFlow<SettingsSearchUiState> =
-        combine(findable, query, ::searchSettings)
+        combine(searchable, query) { settings, query -> searchSettings(settings.findable, query, settings.undecided) }
             .stateIn(viewModelScope, WhileSubscribedForUi, SettingsSearchUiState.Idle)
 
     /**
@@ -77,4 +77,10 @@ class SettingsSearchViewModel(
     fun setQuery(query: String) {
         this.query.value = query
     }
+
+    /** The settings to search, and the [undecided] ones, which only keep "no matches" from being said too soon. */
+    private data class Searchable(
+        val findable: List<SearchableSetting>,
+        val undecided: List<SearchableSetting>,
+    )
 }

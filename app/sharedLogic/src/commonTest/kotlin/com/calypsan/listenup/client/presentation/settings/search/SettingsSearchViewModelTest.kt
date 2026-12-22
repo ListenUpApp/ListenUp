@@ -128,13 +128,43 @@ class SettingsSearchViewModelTest :
                 fixture.viewModel.setQuery("disconnect")
                 fixture.viewModel.uiState.test {
                     awaitItem() shouldBe SettingsSearchUiState.Idle
-                    var state = awaitItem()
-                    if (state is SettingsSearchUiState.NoMatches) state = awaitItem()
-                    state.ids() shouldBe [SettingId.HARDCOVER_DISCONNECT]
+                    awaitItem().ids() shouldBe [SettingId.HARDCOVER_DISCONNECT]
                     fixture.hardcover.connection.value = HardcoverConnection.NotConnected()
                     awaitItem() shouldBe SettingsSearchUiState.NoMatches("disconnect")
                     fixture.viewModel.setQuery("hardcover")
                     awaitItem().ids() shouldBe [SettingId.HARDCOVER]
+                }
+            }
+        }
+
+        test("words only Hardcover's rows have are no failed search until the server has answered") {
+            runTest(dispatcher) {
+                val fixture = Fixture(hardcover = null)
+                fixture.viewModel.uiState.test {
+                    awaitItem() shouldBe SettingsSearchUiState.Idle
+                    fixture.viewModel.setQuery("disconnect")
+                    testScheduler.advanceUntilIdle()
+                    expectNoEvents()
+
+                    fixture.hardcover.connection.value = HardcoverConnection.NotOffered
+                    awaitItem() shouldBe SettingsSearchUiState.NoMatches("disconnect")
+                }
+            }
+        }
+
+        test("while the Hardcover connection is unknown, everything else is still found or said not to match") {
+            runTest(dispatcher) {
+                val viewModel = Fixture(hardcover = null).viewModel
+                viewModel.setEntries(ENTRIES + entry(SettingId.NOTIFICATIONS, "Notifications from Hardcover"))
+                viewModel.uiState.test {
+                    awaitItem() shouldBe SettingsSearchUiState.Idle
+                    viewModel.setQuery("hardcover")
+                    awaitItem().ids() shouldBe [SettingId.NOTIFICATIONS]
+                    viewModel.setQuery("podcast")
+                    awaitItem() shouldBe SettingsSearchUiState.NoMatches("podcast")
+                    // Hidden for want of a role, not of an answer.
+                    viewModel.setQuery("categories")
+                    awaitItem() shouldBe SettingsSearchUiState.NoMatches("categories")
                 }
             }
         }

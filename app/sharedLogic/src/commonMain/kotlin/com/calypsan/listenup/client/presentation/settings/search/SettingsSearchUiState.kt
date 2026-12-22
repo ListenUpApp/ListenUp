@@ -2,7 +2,10 @@ package com.calypsan.listenup.client.presentation.settings.search
 
 /** What Search in Settings shows for the words typed so far. */
 sealed interface SettingsSearchUiState {
-    /** Nothing to look for yet: the field is empty, or holds only spaces and punctuation. */
+    /**
+     * Nothing to say yet: the field is empty, or holds only spaces and punctuation. Or what is typed matches only a
+     * Hardcover setting, and the server hasn't said whether this listener has it; offline, it stays that way.
+     */
     data object Idle : SettingsSearchUiState
 
     /** No setting this listener can find matches [query], which is what they typed without the spaces around it. */

@@ -11,24 +11,36 @@ internal data class SearchableSetting(
 /**
  * Finds [query] in [settings]. Case and accents don't matter. Every word typed has to be in the title, the
  * description or one keyword, at the start of a word; only when that finds nothing anywhere may it be inside one.
+ *
+ * [undecided] are settings that may yet turn out to be there. They are never results, but while one of them matches,
+ * finding nothing else is no answer: that stays [SettingsSearchUiState.Idle].
  */
 internal fun searchSettings(
     settings: List<SearchableSetting>,
     query: String,
+    undecided: List<SearchableSetting> = [],
 ): SettingsSearchUiState {
     val words = SearchText(query).words()
     if (words.isEmpty()) return SettingsSearchUiState.Idle
-    val matches =
-        settings
-            .mapNotNull { it.match(words, WordPart.START) }
-            .ifEmpty { settings.mapNotNull { it.match(words, WordPart.ANYWHERE) } }
-    if (matches.isEmpty()) return SettingsSearchUiState.NoMatches(query.trim())
+    val matches = settings.matching(words)
+    if (matches.isEmpty()) {
+        return if (undecided.matching(words).isEmpty()) {
+            SettingsSearchUiState.NoMatches(query.trim())
+        } else {
+            SettingsSearchUiState.Idle
+        }
+    }
     return SettingsSearchUiState.Results(
         matches
             .groupBy(keySelector = { it.first }, valueTransform = { it.second })
             .map { [section, inSection] -> SettingGroup(section = section, matches = inSection) },
     )
 }
+
+/** The settings [words] find, each with its section. */
+private fun List<SearchableSetting>.matching(words: List<String>): List<Pair<String, SettingMatch>> =
+    mapNotNull { it.match(words, WordPart.START) }
+        .ifEmpty { mapNotNull { it.match(words, WordPart.ANYWHERE) } }
 
 /** Which part of a word a typed word may match. */
 private enum class WordPart { START, ANYWHERE }
