@@ -1,47 +1,18 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.sync.BookSyncPayload
-import com.calypsan.listenup.client.data.local.db.AudioFileEntity
-import com.calypsan.listenup.client.data.local.db.BookEntity
-import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
-import com.calypsan.listenup.client.data.remote.RpcChannel
-import com.calypsan.listenup.client.data.remote.forTest
-import com.calypsan.listenup.client.data.sync.SyncDomainHandler
-import com.calypsan.listenup.client.device.DeviceContext
-import com.calypsan.listenup.client.device.DeviceType
-import com.calypsan.listenup.client.domain.model.DownloadOutcome
-import com.calypsan.listenup.client.domain.repository.ImageStorage
-import com.calypsan.listenup.client.domain.repository.LocalPreferences
-import com.calypsan.listenup.client.domain.repository.ServerConfig
-import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
-import com.calypsan.listenup.client.test.fake.FakePlaybackBandwidthCoordinator
-import com.calypsan.listenup.client.test.fake.FakePlaybackPreferences
 import com.calypsan.listenup.client.test.fake.FakePlaybackController
 import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
 import com.calypsan.listenup.client.test.fake.FakePlayer
 import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.core.FolderId
-import com.calypsan.listenup.core.LibraryId
-import com.calypsan.listenup.core.ServerUrl
-import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.error.ErrorBus
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
-import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -66,95 +37,6 @@ private val bookB = BookId("book-b")
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerSessionFailedSwitchTest :
     FunSpec({
-        suspend fun seed(
-            db: ListenUpDatabase,
-            bookId: BookId,
-            fileId: String,
-        ) {
-            db.bookDao().upsert(
-                BookEntity(
-                    id = bookId,
-                    libraryId = LibraryId("test-library"),
-                    folderId = FolderId("test-folder"),
-                    title = bookId.value,
-                    sortTitle = bookId.value,
-                    subtitle = null,
-                    coverHash = null,
-                    totalDuration = 7_200_000L,
-                    description = null,
-                    publishYear = null,
-                    publisher = null,
-                    language = null,
-                    isbn = null,
-                    asin = null,
-                    abridged = false,
-                    createdAt = Timestamp(1L),
-                    updatedAt = Timestamp(1L),
-                ),
-            )
-            db.audioFileDao().upsertAll(
-                [
-                    AudioFileEntity(
-                        bookId = bookId,
-                        index = 0,
-                        id = fileId,
-                        filename = "$fileId.m4b",
-                        format = "m4b",
-                        codec = "aac",
-                        duration = 7_200_000L,
-                        size = 1_000L,
-                    ),
-                ],
-            )
-        }
-
-        fun managerOver(
-            db: ListenUpDatabase,
-            tracker: ProgressTracker,
-            scope: CoroutineScope,
-            persistTransitionsViaReporter: Boolean,
-        ): PlaybackManagerImpl {
-            val tokenProvider: AudioTokenProvider = mock()
-            everySuspend { tokenProvider.prepareForPlayback() } returns Unit
-            val serverConfig: ServerConfig = mock()
-            everySuspend { serverConfig.getActiveUrl() } returns ServerUrl("https://example.test")
-            val imageStorage: ImageStorage = mock()
-            every { imageStorage.exists(any()) } returns false
-            val downloadService: DownloadService = mock()
-            every { downloadService.supportsDownloads } returns true
-            everySuspend { downloadService.getLocalPath(any()) } returns null
-            everySuspend { downloadService.getLocalPaths(any()) } returns emptyMap()
-            everySuspend { downloadService.wasExplicitlyDeleted(any()) } returns false
-            everySuspend { downloadService.downloadBook(any()) } returns
-                AppResult.Success(DownloadOutcome.AlreadyDownloaded)
-            val localPreferences: LocalPreferences = mock()
-            every { localPreferences.autoRewindEnabled } returns MutableStateFlow(false)
-            return PlaybackManagerImpl(
-                preparer =
-                    PlaybackPreparer(
-                        serverConfig = serverConfig,
-                        playbackPreferences = FakePlaybackPreferences(),
-                        bookDao = db.bookDao(),
-                        audioFileDao = db.audioFileDao(),
-                        chapterDao = db.chapterDao(),
-                        imageStorage = imageStorage,
-                        progressTracker = tracker,
-                        tokenProvider = tokenProvider,
-                        deviceContext = DeviceContext(type = DeviceType.Phone),
-                        downloadService = downloadService,
-                        prepareRepository = testPlaybackPrepareRepository("af-a", "af-b"),
-                        channel = RpcChannel.forTest(mock<BookService>()),
-                        scope = scope,
-                        bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),
-                        localPreferences = localPreferences,
-                    ),
-                reporter = PlaybackProgressReporter(tracker, recorder = null, scope = scope, localPreferences = localPreferences),
-                scope = scope,
-                playbackBandwidthCoordinator = FakePlaybackBandwidthCoordinator(),
-                persistTransitionsViaReporter = persistTransitionsViaReporter,
-            )
-        }
-
         class Rig(
             testScope: TestScope,
         ) {
@@ -166,7 +48,7 @@ class PlayerSessionFailedSwitchTest :
                 PlayerSessionRig(testScope, storedBookId = bookA.value) { scope ->
                     val tracker = ProgressTracker(FakeDownloadRepository(), positions, scope, ErrorBus())
                     // Android's wiring: the service, not the manager, persists transitions.
-                    manager = managerOver(db, tracker, scope, persistTransitionsViaReporter = false)
+                    manager = realPlaybackManager(db, tracker, scope, persistTransitionsViaReporter = false)
                     ManagedPlayerEngine(
                         playbackManager = manager,
                         playbackController = controller,
@@ -182,8 +64,8 @@ class PlayerSessionFailedSwitchTest :
                 testScope: TestScope,
                 throughGrace: Boolean = true,
             ) {
-                seed(db, bookA, "af-a")
-                seed(db, bookB, "af-b")
+                seedPlayableBook(db, bookA, "af-a")
+                seedPlayableBook(db, bookB, "af-b")
                 session.withBook(bookA.value, durationMs = 7_200_000L)
                 session.withBook(bookB.value, durationMs = 7_200_000L)
                 testScope.runCurrent()
@@ -223,7 +105,7 @@ class PlayerSessionFailedSwitchTest :
                 PlayerSessionRig(testScope, storedBookId = bookA.value) { scope ->
                     val tracker =
                         ProgressTracker(FakeDownloadRepository(), FakePlaybackPositionRepository(), scope, ErrorBus())
-                    manager = managerOver(db, tracker, scope, persistTransitionsViaReporter = true)
+                    manager = realPlaybackManager(db, tracker, scope, persistTransitionsViaReporter = true)
                     ManagedPlayerEngine(
                         playbackManager = manager,
                         playbackController = AudioPlayerController(player, manager),
@@ -244,8 +126,8 @@ class PlayerSessionFailedSwitchTest :
             runTest {
                 val rig = BrowserRig(this)
                 try {
-                    seed(rig.db, bookA, "af-a")
-                    seed(rig.db, bookB, "af-b")
+                    seedPlayableBook(rig.db, bookA, "af-a")
+                    seedPlayableBook(rig.db, bookB, "af-b")
                     rig.session.withBook(bookA.value, durationMs = 7_200_000L)
                     rig.session.withBook(bookB.value, durationMs = 7_200_000L)
                     runCurrent()
@@ -274,8 +156,8 @@ class PlayerSessionFailedSwitchTest :
             runTest {
                 val rig = BrowserRig(this)
                 try {
-                    seed(rig.db, bookA, "af-a")
-                    seed(rig.db, bookB, "af-b")
+                    seedPlayableBook(rig.db, bookA, "af-a")
+                    seedPlayableBook(rig.db, bookB, "af-b")
                     rig.session.withBook(bookA.value, durationMs = 7_200_000L)
                     rig.session.withBook(bookB.value, durationMs = 7_200_000L)
                     runCurrent()
@@ -379,38 +261,5 @@ private class LoadFailingPlayer(
             error("hls.js could not be fetched")
         }
         fake.load(segments)
-    }
-}
-
-/** The browser's controller shape (`WebPlaybackController`): the manager starts the [AudioPlayer] itself. */
-private class AudioPlayerController(
-    private val player: AudioPlayer,
-    private val manager: PlaybackManager,
-) : PlaybackController {
-    override val ready: StateFlow<Boolean> = MutableStateFlow(true)
-
-    override fun acquire() = Unit
-
-    override fun releasePlayer() = Unit
-
-    override fun play() = player.play()
-
-    override fun pause() = player.pause()
-
-    override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
-
-    override fun setPlaybackSpeed(speed: Float) = player.setSpeed(speed)
-
-    override fun stop() = player.pause()
-
-    override fun setVolume(volume: Float) = Unit
-
-    override suspend fun setMediaQueue(
-        items: List<PlaybackMediaItem>,
-        startPositionMs: Long,
-    ) = Unit
-
-    override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) {
-        manager.startPlayback(player, prepareResult.resumePositionMs, prepareResult.resumeSpeed)
     }
 }

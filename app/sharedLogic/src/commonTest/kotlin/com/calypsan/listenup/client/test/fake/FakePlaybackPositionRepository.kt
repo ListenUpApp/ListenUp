@@ -275,6 +275,18 @@ class FakePlaybackPositionRepository(
                         }
                     }
                 }
+
+                is PlaybackUpdate.PutBack -> {
+                    existing?.copy(
+                        positionMs = update.place?.positionMs ?: 0L,
+                        isFinished = update.place?.isFinished == true,
+                        finishedAtMs = update.place?.finishedAtMs,
+                        startedAtMs = update.place?.startedAtMs,
+                        updatedAtMs = now,
+                        lastPlayedAtMs = now,
+                        syncedAtMs = null,
+                    )
+                }
             }
         if (merged != null) {
             state.value = state.value + (key to merged)

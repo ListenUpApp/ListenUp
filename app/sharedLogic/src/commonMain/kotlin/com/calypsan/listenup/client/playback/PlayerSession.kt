@@ -477,6 +477,48 @@ class PlayerSession(
 
     private fun loadedOrNull(): PlayerSessionState.Loaded? = state.value as? PlayerSessionState.Loaded
 
+    // ── Undoing a jump ───────────────────────────────────────────────────────────────────────────────
+
+    /** What the player shows now, for [PlaceJump] to come back to; null with nothing loaded. */
+    internal val standing: PlayerStanding?
+        get() =
+            loadedOrNull()?.let { loaded ->
+                PlayerStanding(
+                    bookId = loaded.bookId,
+                    positionMs = engine.positionMs.value.takeIf { loaded.isEngineBound },
+                    isPlaying = loaded.phase.isUnderWay,
+                    isHeld = loaded.resumesOnPlay(loaded.bookId, stage.value),
+                )
+            }
+
+    /** The book the player was last given, known at once: [state], which [standing] reads, follows a moment later. */
+    internal val currentBookId: BookId? get() = stage.value?.bookId
+
+    /**
+     * Move the book the engine holds back to [standing], playing or paused as it was. Answers false, having done
+     * nothing, when the engine no longer holds it ready to play.
+     */
+    internal fun moveBackTo(standing: PlayerStanding): Boolean {
+        val positionMs = standing.positionMs ?: return false
+        if (!loadedOrNull().resumesOnPlay(standing.bookId, stage.value)) return false
+        callerClaim.release()
+        seekEngineTo(positionMs)
+        if (!standing.isPlaying) engine.pause()
+        return true
+    }
+
+    /** Let go of whatever plays and show [bookId] at rest: paused at its saved place, ready for Play. */
+    internal fun restOn(bookId: BookId) {
+        callerClaim.release()
+        retries.takenBack()
+        cancelLoad()
+        if (stage.value?.bookId != bookId) sleep.cancelFade()
+        engine.stop()
+        stage.value = SessionStage.Idle(bookId)
+        pendingStart.value = PlaybackStart.Resume
+        scope.launch { loadedBooks.rememberLoaded(bookId) }
+    }
+
     // ── Transport ────────────────────────────────────────────────────────────────────────────────────
 
     /**
@@ -809,6 +851,20 @@ internal data class FinishDates(
     val startedAtMs: Long?,
 )
 
+/**
+ * The player as the listener left it for a jump.
+ *
+ * @property positionMs the engine's own playhead, or null when it did not hold the book: the saved place stands.
+ * @property isPlaying whether audio was moving, or on its way.
+ * @property isHeld whether the engine held the book ready, so a move needs no new prepare.
+ */
+internal data class PlayerStanding(
+    val bookId: BookId,
+    val positionMs: Long?,
+    val isPlaying: Boolean,
+    val isHeld: Boolean,
+)
+
 /** The stage a failed load leaves [bookId] in: a known reason the book can't play shows itself, so nothing failed. */
 private fun unstarted(
     bookId: BookId,
@@ -829,7 +885,9 @@ private fun PlayerSessionState.Loaded?.resumesOnPlay(
         isEngineBound &&
         phase !is PlayerPhase.Finished &&
         phase !is PlayerPhase.Failed &&
-        (stage as? SessionStage.Engine)?.halted != true
+        (stage as? SessionStage.Engine)?.halted != true &&
+        // The state follows the stage a moment later: once another book is being prepared, this one is let go of.
+        (stage as? SessionStage.Preparing)?.let { it.bookId == bookId } != false
 
 /**
  * Whether a failure has stopped this engine-bound book: it shows the failure, or a dismissed one halted it. Nothing

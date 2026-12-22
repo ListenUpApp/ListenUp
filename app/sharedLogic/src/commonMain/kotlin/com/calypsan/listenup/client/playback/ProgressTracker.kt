@@ -12,10 +12,15 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 import kotlin.time.Clock
 
@@ -75,12 +80,20 @@ open class ProgressTracker(
     private val rewoundStarts = atomic(emptyMap<BookId, RewoundStart>())
 
     /**
+     * Books whose place was put back by [putBack] and that have not started again since. The player reports the end of
+     * a listen in its own time, so its last saves can land after the undo; they belong to the listen that was undone.
+     */
+    private val setAside = atomic(emptySet<BookId>())
+
+    /**
      * The preparer is starting [bookId] at [startMs], backed up by auto-rewind from the saved [resumedFromMs]
      * (equal to [startMs] when no rewind applied, which forgets any earlier note for the book). The rewind is
      * a start offset, never a saved position: a save made while the player still sits at [startMs] stores
      * [resumedFromMs] instead (see [placeToSave]). Without this, the start save stored the rewound value beside
      * the row's unchanged lastPlayedAt, and every process death before the next save rewound the book again
      * from it on the next start.
+     *
+     * The book starts again here, so what the player reports about it from now on is saved (see [putBack]).
      */
     internal fun noteStartOffset(
         bookId: BookId,
@@ -90,11 +103,73 @@ open class ProgressTracker(
         rewoundStarts.update { notes ->
             if (resumedFromMs == startMs) notes - bookId else notes + (bookId to RewoundStart(startMs, resumedFromMs))
         }
+        setAside.update { it - bookId }
     }
 
     /** Forgets every rewound start: playback was torn down, so no start is pending. */
     internal fun forgetStartOffsets() {
         rewoundStarts.value = emptyMap()
+    }
+
+    /** Orders this tracker's writes, so an undone jump can tell the saves before it from the ones after. */
+    private val writes = Mutex()
+
+    /** Every save this tracker makes. One for a book that was set aside is dropped. */
+    private suspend fun save(
+        bookId: BookId,
+        update: PlaybackUpdate,
+    ): AppResult<Unit> =
+        writes.withLock {
+            if (bookId in setAside.value) {
+                logger.info { "Dropped a save for ${bookId.value}: the listen it belongs to was undone" }
+                AppResult.Success(Unit)
+            } else {
+                positionRepository.savePlaybackState(bookId, update)
+            }
+        }
+
+    /**
+     * Where [bookId] stands now, before anything the caller starts next can move it: the read takes its turn ahead
+     * of every save asked for after this call.
+     */
+    internal fun placeNow(bookId: BookId): Deferred<AppResult<PlaybackPosition?>> =
+        scope.async(start = CoroutineStart.UNDISPATCHED) { writes.withLock { positionRepository.get(bookId) } }
+
+    /**
+     * Undo a jump into [bookId]: return it to [place], or to [livePositionMs] in it when the engine's playhead was
+     * ahead of what was saved. From this call until the book next starts ([noteStartOffset]), nothing the player still
+     * reports about it is saved. If the place can't be put back, the player's saves stand.
+     */
+    internal fun putBack(
+        bookId: BookId,
+        place: Deferred<AppResult<PlaybackPosition?>>,
+        livePositionMs: Long?,
+    ) {
+        setAside.update { it + bookId }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val put =
+                when (val saved = place.await()) {
+                    is AppResult.Success -> {
+                        val undone =
+                            PlaybackUpdate.PutBack(saved.data?.run { copy(positionMs = livePositionMs ?: positionMs) })
+                        writes.withLock { positionRepository.savePlaybackState(bookId, undone) }
+                    }
+
+                    is AppResult.Failure -> {
+                        saved
+                    }
+                }
+            when (put) {
+                is AppResult.Success -> {
+                    logger.info { "Jump undone: ${bookId.value} is back at its place" }
+                }
+
+                is AppResult.Failure -> {
+                    setAside.update { it - bookId }
+                    errorBus.emit(put.error)
+                }
+            }
+        }
     }
 
     /**
@@ -160,7 +235,7 @@ open class ProgressTracker(
             startRelistenIfPlayingAgain(bookId, positionMs, durationMs)
             when (
                 val r =
-                    positionRepository.savePlaybackState(
+                    save(
                         bookId = bookId,
                         update = PlaybackUpdate.PlaybackStarted(positionMs = savedPositionMs, speed = speed),
                     )
@@ -344,7 +419,7 @@ open class ProgressTracker(
     ) {
         when (
             val r =
-                positionRepository.savePlaybackState(
+                save(
                     bookId = bookId,
                     update = PlaybackUpdate.PeriodicUpdate(positionMs = positionMs, speed = speed),
                 )
@@ -389,7 +464,7 @@ open class ProgressTracker(
         scope.launch {
             when (
                 val r =
-                    positionRepository.savePlaybackState(
+                    save(
                         bookId = bookId,
                         update = PlaybackUpdate.Speed(positionMs = positionMs, speed = newSpeed, custom = true),
                     )
@@ -428,7 +503,7 @@ open class ProgressTracker(
         scope.launch {
             when (
                 val r =
-                    positionRepository.savePlaybackState(
+                    save(
                         bookId = bookId,
                         update = PlaybackUpdate.SpeedReset(positionMs = positionMs, defaultSpeed = defaultSpeed),
                     )
@@ -458,7 +533,7 @@ open class ProgressTracker(
         scope.launch {
             when (
                 val r =
-                    positionRepository.savePlaybackState(
+                    save(
                         bookId = bookId,
                         update =
                             PlaybackUpdate.VolumeBoost(
@@ -495,7 +570,7 @@ open class ProgressTracker(
         scope.launch {
             when (
                 val r =
-                    positionRepository.savePlaybackState(
+                    save(
                         bookId = bookId,
                         update = PlaybackUpdate.BoostReset(defaultBoostDb = defaultBoostDb, positionMs = positionMs),
                     )
@@ -518,7 +593,7 @@ open class ProgressTracker(
         scope.launch {
             when (
                 val r =
-                    positionRepository.savePlaybackState(
+                    save(
                         bookId = bookId,
                         update = PlaybackUpdate.MeasuredGain(gainDb = gainDb, positionMs = positionMs),
                     )
@@ -611,7 +686,7 @@ open class ProgressTracker(
      * every open. The earlier finish stays in the book's reading history on the server.
      */
     suspend fun startRelisten(bookId: BookId) {
-        when (val r = positionRepository.savePlaybackState(bookId, PlaybackUpdate.Restart)) {
+        when (val r = save(bookId, PlaybackUpdate.Restart)) {
             is AppResult.Success -> logger.info { "Re-listen started: ${bookId.value}" }
             is AppResult.Failure -> logger.warn { "Failed to start re-listen for ${bookId.value}: ${r.error.message}" }
         }
@@ -651,7 +726,7 @@ open class ProgressTracker(
         // end.
         when (
             val r =
-                positionRepository.savePlaybackState(
+                save(
                     bookId = bookId,
                     update = PlaybackUpdate.BookFinished(finalPositionMs = finalPositionMs),
                 )

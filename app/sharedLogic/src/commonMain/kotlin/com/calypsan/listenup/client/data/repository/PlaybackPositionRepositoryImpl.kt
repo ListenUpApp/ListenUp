@@ -34,7 +34,7 @@ import kotlinx.coroutines.sync.withLock
  * only the latest position is ever pushed — no flooding.
  *
  * The [savePlaybackState] entry point owns per-book Mutex serialization
- * plus per-call transactional dispatch over the 14-variant [PlaybackUpdate]
+ * plus per-call transactional dispatch over the 15-variant [PlaybackUpdate]
  * sealed hierarchy. Every variant handler runs inside [TransactionRunner.atomically]
  * so each fetch-then-save pair is rollback-safe. Concurrent writes for the same
  * book serialize on a per-book Mutex; different books proceed in parallel.
@@ -124,7 +124,7 @@ internal class PlaybackPositionRepositoryImpl(
         }
 
     /**
-     * Exhaustive dispatcher over the 14-variant [PlaybackUpdate] hierarchy.
+     * Exhaustive dispatcher over the 15-variant [PlaybackUpdate] hierarchy.
      *
      * Adding a new variant produces a `when` exhaustiveness compile error here —
      * the sealed-hierarchy contract every consumer must satisfy.
@@ -148,6 +148,7 @@ internal class PlaybackPositionRepositoryImpl(
             PlaybackUpdate.DiscardProgress -> handleDiscardProgress(bookId)
             PlaybackUpdate.Restart -> handleRestart(bookId)
             is PlaybackUpdate.DismissFinishedCard -> handleDismissFinishedCard(bookId, update)
+            is PlaybackUpdate.PutBack -> handlePutBack(bookId, update)
         }
     }
 
@@ -363,7 +364,12 @@ internal class PlaybackPositionRepositoryImpl(
 
             // No row means nothing to push.
             is PlaybackUpdate.DismissFinishedCard -> {
-                entity?.let { row -> dismissalRequest(bookId, row) }
+                entity?.let { row -> asItStandsRequest(bookId, row) }
+            }
+
+            // The row just put back, at the stamp handlePutBack gave it. No row means nothing to push.
+            is PlaybackUpdate.PutBack -> {
+                entity?.let { row -> asItStandsRequest(bookId, row) }
             }
 
             // User-command resets: enqueue the post-reset row so the discard/restart
@@ -394,10 +400,10 @@ internal class PlaybackPositionRepositoryImpl(
         )
 
     /**
-     * The row as it stands, dismissal included, at its own lastPlayedAt — never `now`. Dismissing a finish card claims
-     * no listening, so it must not win the server's lastPlayedAt guard; the server merges the dismissal apart from it.
+     * The row as it stands, at its own lastPlayedAt — never `now`. Dismissing a finish card claims no listening, so it
+     * must not win the server's lastPlayedAt guard; the server merges the dismissal apart from it.
      */
-    private fun dismissalRequest(
+    private fun asItStandsRequest(
         bookId: BookId,
         row: PlaybackPositionEntity,
     ): RecordPositionRequest =
@@ -745,6 +751,33 @@ internal class PlaybackPositionRepositoryImpl(
                 finishedCardDismissedAt = u.atMs,
                 updatedAt = currentEpochMilliseconds(),
                 syncedAt = null,
+            ),
+        )
+    }
+
+    /**
+     * Undo a jump. lastPlayedAt is the conflict key, so it moves past whatever the jump saved, even in the same
+     * millisecond: a stamp from before the jump would lose to it on the server and the undo would come undone.
+     */
+    private suspend fun handlePutBack(
+        bookId: BookId,
+        u: PlaybackUpdate.PutBack,
+    ) {
+        val existing = dao.get(bookId) ?: return // the jump never got as far as a row
+        val now = currentEpochMilliseconds()
+        val place = u.place
+        dao.save(
+            existing.copy(
+                positionMs = place?.positionMs ?: 0L,
+                isFinished = place?.isFinished == true,
+                // A finish with no day of its own keeps the last day the book was played: sent without one, the
+                // server would date it today.
+                finishedAt = place?.run { finishedAtMs ?: effectiveLastPlayedAtMs.takeIf { isFinished } },
+                startedAt = place?.startedAtMs,
+                updatedAt = now,
+                lastPlayedAt = maxOf(now, (existing.lastPlayedAt ?: 0L) + 1),
+                syncedAt = null,
+                deletedAt = null,
             ),
         )
     }

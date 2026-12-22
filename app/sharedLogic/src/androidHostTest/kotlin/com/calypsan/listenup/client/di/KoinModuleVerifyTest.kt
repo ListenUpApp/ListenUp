@@ -110,6 +110,7 @@ class KoinModuleVerifyTest :
                         BookRepository::class,
                         DownloadRepository::class,
                         PlaybackPositionRepository::class,
+                        ProgressTracker::class,
                         HomeRepository::class,
                         BookAvailability::class,
                         InboxRepository::class,
