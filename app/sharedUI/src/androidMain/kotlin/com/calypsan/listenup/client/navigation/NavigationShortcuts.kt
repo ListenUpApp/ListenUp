@@ -34,6 +34,7 @@ import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.features.shell.ShellDestination
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -144,8 +145,29 @@ internal suspend fun handleShortcutAction(
                 showLibrary = showLibrary,
             )
         }
+
+        is ShortcutAction.OpenPlayer -> {
+            if (playback.holdsSoon(action.bookId)) {
+                playback.expand()
+            } else {
+                playback.collapse()
+                backStack.openFromOutside(Shell, action.screensAboveShell(), holdsUnsavedWork())
+            }
+        }
+
+        ShortcutAction.OpenLibrary -> {
+            playback.collapse()
+            showLibrary()
+        }
     }
 }
+
+/** How long a widget's tap waits, at a cold start, for the player to say which book it holds. */
+private val WIDGET_BOOK_RESTORE_TIMEOUT = 1.seconds
+
+/** Whether the player holds [bookId], giving a cold start a moment to restore it. */
+private suspend fun ShortcutPlayback.holdsSoon(bookId: String): Boolean =
+    withTimeoutOrNull(WIDGET_BOOK_RESTORE_TIMEOUT) { activeBookIds.filterNotNull().first() } == bookId
 
 /** Minutes the launcher's "Set sleep timer" shortcut uses when it carries no preset of its own. */
 private const val DEFAULT_SHORTCUT_SLEEP_MINUTES = 30
@@ -206,6 +228,9 @@ internal fun ShortcutAction.screensAboveShell(): List<Route> =
     when (this) {
         is ShortcutAction.NavigateToBook -> [BookDetail(bookId)]
 
+        // Only when the player does not hold the book.
+        is ShortcutAction.OpenPlayer -> [BookDetail(bookId)]
+
         is ShortcutAction.NavigateToAbsImport -> [AdminBackups, ImportFlow]
 
         // Admin carries the pending list and its approve/deny controls — the point of the
@@ -223,6 +248,7 @@ internal fun ShortcutAction.screensAboveShell(): List<Route> =
         is ShortcutAction.PlayBook,
         ShortcutAction.Search,
         is ShortcutAction.SleepTimer,
+        ShortcutAction.OpenLibrary,
         -> []
     }
 

@@ -725,8 +725,12 @@ NotificationTarget_SealedType
 NotificationsUiState
 NotificationsUiState_SealedType
 NotificationsViewModel
+NowListening
+NowListeningBook
+NowListening_SealedType
 NudgeDirection
 ObserveNextInSeriesUseCase
+ObserveNowListening
 OrderDeletionUi
 OrderFollowersUi
 OrderFollowersUi_SealedType

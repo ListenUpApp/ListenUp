@@ -77,6 +77,16 @@ object ShortcutActions {
      */
     const val NAVIGATE_TO_ABS_IMPORT = "com.calypsan.listenup.action.NAVIGATE_TO_ABS_IMPORT"
 
+    /**
+     * Open the full player on a home-screen widget's book, without starting it.
+     *
+     * Requires EXTRA_BOOK_ID; opens the book's page instead when the player holds something else.
+     */
+    const val OPEN_PLAYER = "com.calypsan.listenup.action.OPEN_PLAYER"
+
+    /** Open the library, from a home-screen widget with no book to show. */
+    const val OPEN_LIBRARY = "com.calypsan.listenup.action.OPEN_LIBRARY"
+
     // ═══════════════════════════════════════════════════════════════════════════
     // INTENT EXTRAS
     // ═══════════════════════════════════════════════════════════════════════════
