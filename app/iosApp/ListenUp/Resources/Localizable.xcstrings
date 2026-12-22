@@ -32182,7 +32182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "playback speed, narration speed, faster, slower, rate"
+            "value": "playback speed, narration speed, faster, slower, rate, tempo"
           }
         }
       }
@@ -32226,7 +32226,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "rename files, move files, folder structure, file names"
+            "value": "organize files, organise files, organize library, organise library, rename files, move files, folder structure, file names"
           }
         }
       }
@@ -32259,7 +32259,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hardcover token, API key, access token"
+            "value": "Hardcover token, API key, Hardcover API key, access token"
           }
         }
       }
@@ -32468,7 +32468,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "scores, stars, Audible ratings, Goodreads ratings, Hardcover ratings"
+            "value": "scores, stars, Audible ratings, Hardcover ratings"
           }
         }
       }
@@ -32479,7 +32479,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "sign-ups, who can join, new accounts, invite only"
+            "value": "sign-ups, signup, register, who can join, new accounts, invite only"
           }
         }
       }

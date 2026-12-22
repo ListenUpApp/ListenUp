@@ -1739,7 +1739,7 @@
     "result_count_one": "1 result",
     "keywords_theme": "theme, dark mode, light mode, night mode, dark theme, light theme, appearance",
     "keywords_dynamic_colors": "Material You, wallpaper, accent color, colour",
-    "keywords_default_speed": "playback speed, narration speed, faster, slower, rate",
+    "keywords_default_speed": "playback speed, narration speed, faster, slower, rate, tempo",
     "keywords_default_volume_boost": "louder, loudness, too quiet, amplify, gain",
     "keywords_skip_forward": "fast forward, jump ahead, skip button",
     "keywords_skip_backward": "rewind, skip backward, skip back, jump back, go back, skip button",
@@ -1781,15 +1781,15 @@
     "keywords_administration": "admin, manage users, invite people",
     "keywords_server_name": "rename server",
     "keywords_remote_url": "external address, public address, access from outside, internet",
-    "keywords_registration": "sign-ups, who can join, new accounts, invite only",
+    "keywords_registration": "sign-ups, signup, register, who can join, new accounts, invite only",
     "keywords_hold_new_books": "inbox, approve books, review new books",
     "keywords_server_push_notifications": "push relay, notification relay",
-    "keywords_rating_sources": "scores, stars, Audible ratings, Goodreads ratings, Hardcover ratings",
+    "keywords_rating_sources": "scores, stars, Audible ratings, Hardcover ratings",
     "keywords_store_region": "Audible region, Audible country, marketplace",
     "keywords_hardcover_metadata": "moods, genres, book details",
-    "keywords_hardcover_api_token": "Hardcover token, API key, access token",
+    "keywords_hardcover_api_token": "Hardcover token, API key, Hardcover API key, access token",
     "keywords_library_settings": "library folders, audiobook folders, add folder, scan library, rescan",
-    "keywords_file_organization": "rename files, move files, folder structure, file names"
+    "keywords_file_organization": "organize files, organise files, organize library, organise library, rename files, move files, folder structure, file names"
   },
   "devices": {
     "active": "Active",

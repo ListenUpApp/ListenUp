@@ -165,6 +165,19 @@ class SettingsSearchTest :
                 signOutOthers.findOne("sign out").titleEmphasis shouldBe [EmphasisRange(start = 0, end = 8)]
             }
 
+            test("every match in one text is emphasised, not only the first") {
+                setting(SettingId.BEDTIME, "Sleep timer, sleep hours, asleep")
+                    .findOne("sleep")
+                    .emphasisedTitle() shouldContainExactly ["Sleep", "sleep"]
+            }
+
+            test("words that overlap are emphasised as far as the longer one goes, whichever is typed first") {
+                val sleepTimer = setting(SettingId.DEFAULT_SLEEP_TIMER, "Sleep timer")
+                ["sleep sle", "sle sleep"].forEach { query ->
+                    sleepTimer.findOne(query).emphasisedTitle() shouldContainExactly ["Sleep"]
+                }
+            }
+
             test("case and accents don't matter, whichever side has them") {
                 setting(SettingId.THEME, "Thème").findOne("THEME").emphasisedTitle() shouldBe ["Thème"]
                 theme.findOne("thémé").emphasisedTitle() shouldBe ["Theme"]
