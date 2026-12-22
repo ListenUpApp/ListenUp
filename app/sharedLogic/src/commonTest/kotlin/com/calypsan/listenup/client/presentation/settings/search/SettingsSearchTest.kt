@@ -85,6 +85,11 @@ class SettingsSearchTest :
                 match.matchedKeyword shouldBe null
             }
 
+            test("Swift reads the description under a name it can see") {
+                theme.findOne("theme").descriptionText shouldBe "Choose light, dark, or follow system"
+                speed.findOne("speed").descriptionText shouldBe null
+            }
+
             test("a word matches from its start, after a space or a hyphen") {
                 wifi.findOne("fi").emphasisedTitle() shouldBe ["Fi"]
                 wifi.findOne("wi-fi").emphasisedTitle() shouldBe ["Wi", "Fi"]

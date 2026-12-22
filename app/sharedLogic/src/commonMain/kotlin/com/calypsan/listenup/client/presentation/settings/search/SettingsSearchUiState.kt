@@ -43,7 +43,10 @@ data class SettingMatch(
     val titleEmphasis: List<EmphasisRange>,
     val descriptionEmphasis: List<EmphasisRange>,
     val matchedKeyword: String?,
-)
+) {
+    /** [description] for the Swift Export boundary: a member named `description` collides with `NSObject.description` and is never exported. */
+    val descriptionText: String? get() = description
+}
 
 /**
  * A part of a text, from [start] up to but not including [end], counted in UTF-16 units: what Kotlin and JavaScript
