@@ -14,7 +14,9 @@ import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.util.KeyedMutex
 import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlin.time.Clock
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
 private val log = loggerFor<StatsRecorder>()
@@ -79,15 +81,22 @@ class StatsRecorder(
      * [healStaleStats] landing between the two would, and the milestone that span crossed would then look
      * already passed and never be announced. [commit] returns its result and the span to count, or `null`
      * when there is nothing new to count. It must not call back into this recorder: the lock is not reentrant.
+     *
+     * Once the lock is held, a caller who goes away can't stop it half way. A phone often drops its connection just
+     * as a listen closes, and its retry finds the span already saved, so a count cut off there would never be made
+     * up. It is database work only, and shutdown waits for no more than its own timeout. A caller who goes away
+     * while waiting for the lock has saved nothing yet, and simply leaves.
      */
     suspend fun <T> recordSession(
         userId: String,
         commit: suspend () -> Pair<T, ListeningEventSyncPayload?>,
     ): T =
         userLock.withLock(userId) {
-            val [result, newSpan] = commit()
-            if (newSpan != null) recordLocked(StatsEvent.ListeningSessionClosed(userId = userId, span = newSpan))
-            result
+            withContext(NonCancellable) {
+                val [result, newSpan] = commit()
+                if (newSpan != null) recordLocked(StatsEvent.ListeningSessionClosed(userId = userId, span = newSpan))
+                result
+            }
         }
 
     private suspend fun recordLocked(event: StatsEvent) {

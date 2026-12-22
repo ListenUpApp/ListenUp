@@ -29,8 +29,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -180,6 +183,45 @@ class ConcurrentListeningStatsTest :
                     f.listen(span("next", "b1", fromMin = 20, toMin = 30))
 
                     f.hoursMilestones().shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a phone that drops off just after its listen is saved still has the listen counted once") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    val long = span("long", "b1", fromMin = 0, toMin = 11 * 60)
+                    lateinit var call: Job
+                    f.duringNextCommit { call.cancel() }
+                    call = launch(start = CoroutineStart.LAZY) { f.listen(long) }
+                    call.join()
+                    call.isCancelled shouldBe true
+                    // The phone never heard back, so it sends the same listen again.
+                    f.listen(long)
+
+                    f.stats().totalSecondsAllTime shouldBe 11 * 3_600L
+                    f.hoursMilestones() shouldBe [10]
+                    f.listeningSessions() shouldHaveSize 1
+                }
+            }
+        }
+
+        test("a listen given up on while waiting its turn stores nothing and holds nobody up") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.recorder.recordSession(USER) {
+                        val waiting =
+                            launch(start = CoroutineStart.UNDISPATCHED) {
+                                f.listen(span("dropped", "b1", fromMin = 0, toMin = 10))
+                            }
+                        waiting.cancelAndJoin()
+                        Unit to null
+                    }
+                    f.listen(span("next", "b1", fromMin = 20, toMin = 30))
+
+                    f.stats().totalSecondsAllTime shouldBe 10 * 60L
                 }
             }
         }
@@ -337,6 +379,8 @@ private class ConcurrentListeningFixture(
             .page(before = null, limit = 100)
             .filter { it.type == ActivityType.LISTENING_MILESTONE }
             .map { it.milestoneValue }
+
+    suspend fun listeningSessions() = activities.page(before = null, limit = 100).filter { it.type == ActivityType.LISTENING_SESSION }
 
     suspend fun startedBooks() = activities.page(before = null, limit = 100).filter { it.type == ActivityType.STARTED_BOOK }
 }
