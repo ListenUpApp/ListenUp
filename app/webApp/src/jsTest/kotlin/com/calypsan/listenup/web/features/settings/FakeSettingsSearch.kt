@@ -23,6 +23,13 @@ internal class FakeSettingsSearch {
     var closed = 0
         private set
 
+    /** Whether the server has yet to say which settings there are, so that finding nothing is no answer. */
+    var awaitsServer = false
+        set(value) {
+            field = value
+            search()
+        }
+
     private val state = MutableStateFlow<SettingsSearchUiState>(SettingsSearchUiState.Idle)
     val results: StateFlow<SettingsSearchUiState> get() = state
 
@@ -52,8 +59,9 @@ internal class FakeSettingsSearch {
         state.value =
             when {
                 words.none { it.isLetterOrDigit() } -> SettingsSearchUiState.Idle
-                groups.isEmpty() -> SettingsSearchUiState.NoMatches(words)
-                else -> SettingsSearchUiState.Results(groups)
+                groups.isNotEmpty() -> SettingsSearchUiState.Results(groups)
+                awaitsServer -> SettingsSearchUiState.Waiting
+                else -> SettingsSearchUiState.NoMatches(words)
             }
     }
 

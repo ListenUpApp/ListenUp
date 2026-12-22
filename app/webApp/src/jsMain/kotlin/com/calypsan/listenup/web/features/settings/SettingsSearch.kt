@@ -106,6 +106,10 @@ private fun Results(
     when (results) {
         SettingsSearchUiState.Idle -> {}
 
+        SettingsSearchUiState.Waiting -> {
+            EmptyState(title = WAITING, body = "Some settings only show up once it answers.")
+        }
+
         is SettingsSearchUiState.NoMatches -> {
             EmptyState(title = noMatches(results), body = "Check the spelling, or try a shorter word.")
         }
@@ -170,11 +174,14 @@ private fun Emphasised(
 private fun spokenResult(results: SettingsSearchUiState): String =
     when (results) {
         SettingsSearchUiState.Idle -> ""
+        SettingsSearchUiState.Waiting -> WAITING
         is SettingsSearchUiState.NoMatches -> noMatches(results)
         is SettingsSearchUiState.Results -> if (results.count == 1) "1 result" else "${results.count} results"
     }
 
 private fun noMatches(results: SettingsSearchUiState.NoMatches): String = "No settings match “${results.query}”"
+
+private const val WAITING = "Waiting for your server"
 
 private const val FIELD_LABEL = "Search settings"
 

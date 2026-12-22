@@ -18,6 +18,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import org.w3c.dom.HTMLElement
@@ -88,6 +89,21 @@ class SettingsSearchTest :
             frame.type("podcast")
 
             frame.find(".empty h2").textContent shouldBe "No settings match “podcast”"
+            frame.find(".set-search [role=status]").textContent shouldBe "No settings match “podcast”"
+        }
+
+        test("while the server has yet to answer it says it is waiting, on the page and aloud, until the answer comes") {
+            val search = FakeSettingsSearch().apply { awaitsServer = true }
+            val frame = app(search = search)
+            frame.type("podcast")
+
+            frame.find(".empty h2").textContent shouldBe "Waiting for your server"
+            frame.find(".empty").textContent.orEmpty() shouldContain "Some settings only show up once it answers."
+            frame.find(".set-search [role=status]").textContent shouldBe "Waiting for your server"
+
+            search.awaitsServer = false
+            awaitFrame()
+
             frame.find(".set-search [role=status]").textContent shouldBe "No settings match “podcast”"
         }
 
