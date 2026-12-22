@@ -132,6 +132,19 @@ final class MainShellModel {
         }
     }
 
+    /// Opens the page a Settings search result is on, to land on its row, on the selected tab. Settings itself is where
+    /// the search already is.
+    func open(_ page: SettingPage, landingOn arrival: SettingArrival) {
+        switch page {
+        case .settings: break
+        case .devices: open(DevicesDestination(arrival: arrival))
+        case .timeZone: open(TimeZoneDestination(arrival: arrival))
+        case .notifications: open(NotificationPrefsDestination(arrival: arrival))
+        case .hardcover: open(HardcoverDestination(arrival: arrival))
+        case .administration: open(AdminDestination(arrival: arrival))
+        }
+    }
+
     /// Where a notification tap lands: the outcome's destination on `tab`. `.none` stays put.
     func route(_ outcome: NotificationTapOutcome, on tab: ShellTab? = nil) {
         switch outcome {

@@ -7,6 +7,11 @@ enum NotificationPrefsPhase {
     case loading
     case ready([NotificationPrefRowModel])
     case error(String)
+
+    /// Whether the switches are there for a search result to land on.
+    var settingContent: SettingPageContent {
+        if case .ready = self { .ready } else { .loading }
+    }
 }
 
 /// One registry type's resolved preference, native — the bridged DTOs never reach a `ForEach`.
@@ -29,6 +34,18 @@ struct NotificationPrefRowModel: Identifiable, Equatable {
         inApp = dto.preference.inApp
         push = dto.preference.push
         pushEligible = dto.pushEligible
+    }
+
+    /// The setting Search in Settings knows this type as. Nil only for a type without a name here, which has no row.
+    var setting: SettingId? {
+        switch type {
+        case "campfire_invite": .notifyCampfireInvites
+        case "registration_decision": .notifyRegistrationDecisions
+        case "registration_approval": .notifyPendingRegistrations
+        case "hardcover_reconnect": .notifyHardcoverConnection
+        case "hardcover_api_token_unusable": .notifyHardcoverApiToken
+        default: nil
+        }
     }
 
     /// The known registry types, hard-coded: `String(localized:)` cannot signal a missing key at

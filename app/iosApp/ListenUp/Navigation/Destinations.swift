@@ -144,6 +144,10 @@ struct StorageDestination: Hashable, Codable {}
 /// opened for a reason — an approvals or API-token tap — it carries a `focus` and lands on that section instead.
 struct AdminDestination: Hashable, Codable {
     var focus: AdminFocus?
+    /// The search result that opened the page, to land on its row. Never saved: a restored page just opens.
+    var arrival: SettingArrival?
+
+    private enum CodingKeys: CodingKey { case focus }
 }
 
 /// A section Administration can open on. Only sections someone is sent to by a notification.
@@ -163,20 +167,40 @@ struct AdminInboxDestination: Hashable, Codable {}
 struct ABSImportDestination: Hashable, Codable {}
 
 /// The Devices screen — lists the user's active sessions and lets them revoke devices.
-struct DevicesDestination: Hashable, Codable {}
+struct DevicesDestination: Hashable, Codable {
+    /// The search result that opened the page, to land on its row. Never saved: a restored page just opens.
+    var arrival: SettingArrival?
+
+    private enum CodingKeys: CodingKey {}
+}
 
 /// The zone listening days are counted in, reached from Settings › Listening stats.
-struct TimeZoneDestination: Hashable, Codable {}
+struct TimeZoneDestination: Hashable, Codable {
+    /// The search result that opened the page, to land on its row. Never saved: a restored page just opens.
+    var arrival: SettingArrival?
+
+    private enum CodingKeys: CodingKey {}
+}
 
 /// The notifications inbox, reached from the toolbar bell on the Home, Library, and
 /// Discover tab roots (and, once routed, from a system push tap).
 struct NotificationsDestination: Hashable, Codable {}
 
 /// Per-type notification delivery preferences, reached from Settings › Account.
-struct NotificationPrefsDestination: Hashable, Codable {}
+struct NotificationPrefsDestination: Hashable, Codable {
+    /// The search result that opened the page, to land on its row. Never saved: a restored page just opens.
+    var arrival: SettingArrival?
+
+    private enum CodingKeys: CodingKey {}
+}
 
 /// The Hardcover connection screen, reached from Settings › Account.
-struct HardcoverDestination: Hashable, Codable {}
+struct HardcoverDestination: Hashable, Codable {
+    /// The search result that opened the page, to land on its row. Never saved: a restored page just opens.
+    var arrival: SettingArrival?
+
+    private enum CodingKeys: CodingKey {}
+}
 
 /// The books kept off Hardcover (#1541), each with Sync Again.
 struct HardcoverKeptOffDestination: Hashable, Codable {}

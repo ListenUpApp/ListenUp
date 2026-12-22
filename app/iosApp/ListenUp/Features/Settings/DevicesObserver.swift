@@ -7,6 +7,11 @@ enum DevicesPhase {
     case loading
     case ready(devices: [DeviceRowModel], signingOut: Set<String>, signingOutOthers: Bool)
     case error(String)
+
+    /// Whether the list is there for a search result to land on.
+    var settingContent: SettingPageContent {
+        if case .ready = self { .ready } else { .loading }
+    }
 }
 
 /// A native snapshot of one signed-in device. The Kotlin `DeviceRow` is mapped here, at the observer

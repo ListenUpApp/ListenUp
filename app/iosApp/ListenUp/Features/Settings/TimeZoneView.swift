@@ -21,6 +21,7 @@ struct ListeningStatsSection: View {
                     )
                 }
             }
+            .settingRow(.timeZone)
         } header: {
             Text(String(localized: "settings.listening_stats"))
         } footer: {
@@ -35,6 +36,8 @@ struct ListeningStatsSection: View {
 /// While the switch is on, the zone row shows this device's zone and can't be changed; off, it opens the zone list.
 /// The footer says what the setting governs and, when the chosen zone isn't this device's, where each one is.
 struct TimeZoneView: View {
+    var arrival: SettingArrival?
+
     var body: some View {
         WithObserver { deps in
             SettingsObserver(
@@ -53,6 +56,7 @@ struct TimeZoneView: View {
                     .haptic(
                         observer.isStatsZoneAutomatic ? .toggleOn : .toggleOff,
                         trigger: observer.isStatsZoneAutomatic)
+                    .settingRow(.timeZoneAutomatic)
 
                     zoneRow(observer)
                 } footer: {
@@ -64,6 +68,7 @@ struct TimeZoneView: View {
                     }
                 }
             }
+            .landsOnSetting(arrival)
             .navigationTitle(String(localized: "settings.time_zone"))
             .navigationBarTitleDisplayMode(.large)
             .readableListWidth(720)

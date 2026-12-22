@@ -15,6 +15,8 @@ struct AccessibilityStop: CustomStringConvertible {
     let customActionNames: [String]
     /// Window coordinates, in points.
     let frame: CGRect
+    /// The stop's accessibility identifier, which VoiceOver never speaks; empty when it has none.
+    var identifier = ""
 
     var isSelected: Bool { traits.contains(.selected) }
     var isButton: Bool { traits.contains(.button) }
@@ -235,7 +237,8 @@ final class HostedView {
                 traits: object.accessibilityTraits,
                 inputLabels: object.accessibilityUserInputLabels ?? [],
                 customActionNames: (object.accessibilityCustomActions ?? []).map(\.name),
-                frame: object.accessibilityFrame
+                frame: object.accessibilityFrame,
+                identifier: identifier(of: object)
             ))
             return
         }
@@ -245,6 +248,13 @@ final class HostedView {
         } else if let view = object as? UIView {
             for subview in view.subviews { collect(subview, into: &found, seen: &seen) }
         }
+    }
+
+    /// SwiftUI's nodes answer to the identifier without declaring the protocol for it.
+    private func identifier(of object: NSObject) -> String {
+        let getter = #selector(getter: UIAccessibilityIdentification.accessibilityIdentifier)
+        guard object.responds(to: getter) else { return "" }
+        return object.perform(getter)?.takeUnretainedValue() as? String ?? ""
     }
 
     private func accessibilityChildren(of object: NSObject) -> [NSObject] {

@@ -9,6 +9,9 @@ import Shared
 /// capsule buttons, where a thumb reaches them. Disconnect confirms with an action sheet; Cancel
 /// while linking doesn't, since nothing is lost (the code simply stops working).
 struct HardcoverSettingsView: View {
+    /// The search result that opened the page.
+    var arrival: SettingArrival?
+
     @Environment(\.openURL) private var openURL
     @State private var showingDisconnectConfirmation = false
     /// The book Find on Hardcover is open for, from the Needs a Match list.
@@ -25,6 +28,7 @@ struct HardcoverSettingsView: View {
             )
         } content: { observer in
             content(observer: observer)
+                .landsOnSetting(arrival, content: observer.phase == .loading ? .loading : .ready)
                 .background(Color.luSurface)
                 .navigationTitle(String(localized: "hardcover.screen_title"))
                 .navigationBarTitleDisplayMode(.large)

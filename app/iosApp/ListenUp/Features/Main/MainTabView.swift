@@ -480,6 +480,7 @@ struct ShellNavigationActions: ViewModifier {
             .environment(\.openDiscoverLeaderboard, { shell.landOnLeaderboard() })
             .environment(\.openLibraryInProgress, { shell.openLibraryInProgress() })
             .environment(\.openActivitySubject, { shell.open(subject: $0) })
+            .environment(\.openSettingPage, { shell.open($0, landingOn: $1) })
             .environment(\.presentShellSheet, { shell.present($0) })
             .environment(\.presentShellCover, { shell.present($0) })
     }
