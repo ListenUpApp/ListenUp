@@ -80,9 +80,9 @@ internal class StatsFreshnessSweepTask(
             runCatchingCancellable {
                 val due = previous == null || userId in stillToHeal || crossedLocalMidnight(userId, previous, now)
                 if (due && healer.healStaleStats(userId)) healed++
-            }.onFailure {
+            }.onFailure { failure ->
                 failed += userId
-                log.warn(it) { "stats heal failed user=$userId; will retry next interval" }
+                log.warn(failure) { "stats heal failed user=$userId; will retry next interval" }
             }
         }
         lastSweptAt = now

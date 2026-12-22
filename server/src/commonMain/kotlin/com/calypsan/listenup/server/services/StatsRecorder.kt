@@ -67,7 +67,9 @@ class StatsRecorder(
     private val userLock = KeyedMutex()
 
     /** Routes [event] through its fixed ordering. See the class KDoc for the contract. */
-    suspend fun record(event: StatsEvent) = userLock.withLock(event.userId) { recordLocked(event) }
+    suspend fun record(event: StatsEvent) {
+        userLock.withLock(event.userId) { recordLocked(event) }
+    }
 
     /**
      * Saves one closed span through [commit] and records what it returns, with no other stats write for

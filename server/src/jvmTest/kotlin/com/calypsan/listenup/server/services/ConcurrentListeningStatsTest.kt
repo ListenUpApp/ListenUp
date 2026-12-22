@@ -251,6 +251,7 @@ private class ConcurrentListeningFixture(
     private val bus = ChangeBus()
     private val registry = SyncRegistry()
     private val activities = ActivityRepository(db = dbs.sql)
+    private val interleaved = CoroutineScope(Dispatchers.Default)
 
     // Its own bus, so work run from inside a commit's announcement never waits on that same announcement.
     private val eventBus = ChangeBus()
@@ -314,8 +315,6 @@ private class ConcurrentListeningFixture(
         }
         return done
     }
-
-    private val interleaved = CoroutineScope(Dispatchers.Default)
 
     /** Saves [span] without counting it, as an import does until its final recompute. */
     suspend fun persist(span: ListeningEventSyncPayload) {
