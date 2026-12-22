@@ -8,9 +8,10 @@ import kotlinx.serialization.Serializable
  * by the client and shipped to the server as an append-only event. The basis
  * of all P2 stats and history.
  *
- * Durations are derived, not stored: `wallSeconds = (endedAt - startedAt) / 1000`,
- * `audioSecondsCovered = (endPositionMs - startPositionMs) / 1000`. Storing both
- * invites them to drift.
+ * Durations are derived, not stored, because storing both invites them to drift. Audio
+ * covered is `endPositionMs - startPositionMs`. Time spent listening is never a sum of
+ * `endedAt - startedAt`: two devices can play at once, so it is worked out over all the
+ * spans together by [com.calypsan.listenup.domain.stats.countedOnce].
  *
  * A span is by definition uninterrupted: a pause / sleep-timer / book-end / speed
  * change / user seek closes the current span and (optionally) opens a new one.
