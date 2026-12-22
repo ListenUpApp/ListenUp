@@ -262,7 +262,7 @@ val playbackModule =
             // glyph next to the user's tablet and their car in the Devices screen.
             val deviceType = get<DeviceContext>().type.wireName
             // The user's chosen device name, matching iOS's UIDevice.name. Null-safe: deviceModel
-            // below is already DevicesViewModel.resolveName's next fallback.
+            // below is what a device with no name of its own is called.
             val context: Context = get()
             val userDeviceName =
                 Settings.Global

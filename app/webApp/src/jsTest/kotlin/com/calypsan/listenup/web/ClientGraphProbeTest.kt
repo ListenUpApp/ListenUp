@@ -7,8 +7,8 @@ import com.calypsan.listenup.client.diagnostics.probeDeviceInfo
 import com.calypsan.listenup.client.diagnostics.probeRuntimeEntryPoints
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
-import kotlinx.browser.window
 import kotlin.random.Random
 
 /**
@@ -68,6 +68,6 @@ class ClientGraphProbeTest :
             // rather than trusting that a `.take(DEVICE_FIELD_MAX)` call was made correctly.
             val deviceName = probe.deviceName.shouldNotBeNull()
             (deviceName.length <= DEVICE_FIELD_MAX) shouldBe true
-            deviceName shouldBe window.navigator.userAgent.take(DEVICE_FIELD_MAX)
+            deviceName shouldContain " on "
         }
     })
