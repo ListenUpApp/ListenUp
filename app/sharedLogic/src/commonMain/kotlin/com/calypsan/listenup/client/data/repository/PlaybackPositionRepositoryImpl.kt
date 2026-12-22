@@ -34,8 +34,8 @@ import kotlinx.coroutines.sync.withLock
  * only the latest position is ever pushed — no flooding.
  *
  * The [savePlaybackState] entry point owns per-book Mutex serialization
- * plus per-call transactional dispatch over the 14-variant [PlaybackUpdate]
- * sealed hierarchy. Every variant handler runs inside [TransactionRunner.atomically]
+ * plus per-call transactional dispatch over the [PlaybackUpdate] sealed
+ * hierarchy. Every variant handler runs inside [TransactionRunner.atomically]
  * so each fetch-then-save pair is rollback-safe. Concurrent writes for the same
  * book serialize on a per-book Mutex; different books proceed in parallel.
  *
@@ -116,23 +116,24 @@ internal class PlaybackPositionRepositoryImpl(
                 // the transaction races the drain collector against pre-commit state (see OfflineEditor).
                 val enqueued =
                     transactionRunner.atomically {
-                        handle(bookId, update)
-                        enqueueIfPositionMoving(bookId, update)
+                        handle(bookId, update) && enqueueIfPositionMoving(bookId, update)
                     }
                 if (enqueued) pendingQueue.signalEnqueued()
             }
         }
 
     /**
-     * Exhaustive dispatcher over the 14-variant [PlaybackUpdate] hierarchy.
+     * Exhaustive dispatcher over the [PlaybackUpdate] hierarchy.
      *
      * Adding a new variant produces a `when` exhaustiveness compile error here —
      * the sealed-hierarchy contract every consumer must satisfy.
+     *
+     * @return false when [update] lost to a newer row, so the server has nothing to hear.
      */
     private suspend fun handle(
         bookId: BookId,
         update: PlaybackUpdate,
-    ) {
+    ): Boolean {
         when (update) {
             is PlaybackUpdate.Position -> handlePosition(bookId, update)
             is PlaybackUpdate.Speed -> handleSpeed(bookId, update)
@@ -143,12 +144,14 @@ internal class PlaybackPositionRepositoryImpl(
             is PlaybackUpdate.PlaybackStarted -> handlePlaybackStarted(bookId, update)
             is PlaybackUpdate.PlaybackPaused -> handlePlaybackPaused(bookId, update)
             is PlaybackUpdate.PeriodicUpdate -> handlePeriodicUpdate(bookId, update)
+            is PlaybackUpdate.RestingPlace -> return handleRestingPlace(bookId, update)
             is PlaybackUpdate.BookFinished -> handleBookFinished(bookId, update)
             is PlaybackUpdate.MarkComplete -> handleMarkComplete(bookId, update)
             PlaybackUpdate.DiscardProgress -> handleDiscardProgress(bookId)
             PlaybackUpdate.Restart -> handleRestart(bookId)
             is PlaybackUpdate.DismissFinishedCard -> handleDismissFinishedCard(bookId, update)
         }
+        return true
     }
 
     // ----- Outbox enqueue -------------------------------------------------------------------
@@ -362,8 +365,10 @@ internal class PlaybackPositionRepositoryImpl(
             }
 
             // No row means nothing to push.
-            is PlaybackUpdate.DismissFinishedCard -> {
-                entity?.let { row -> dismissalRequest(bookId, row) }
+            is PlaybackUpdate.RestingPlace,
+            is PlaybackUpdate.DismissFinishedCard,
+            -> {
+                entity?.let { row -> storedRowRequest(bookId, row) }
             }
 
             // User-command resets: enqueue the post-reset row so the discard/restart
@@ -394,10 +399,11 @@ internal class PlaybackPositionRepositoryImpl(
         )
 
     /**
-     * The row as it stands, dismissal included, at its own lastPlayedAt — never `now`. Dismissing a finish card claims
-     * no listening, so it must not win the server's lastPlayedAt guard; the server merges the dismissal apart from it.
+     * The row as it stands, at its own lastPlayedAt — never `now`, because neither update that sends it is listening.
+     * A resting place counts from the moment the listener left it. Dismissing a finish card claims no listening at
+     * all, so it must not win the server's lastPlayedAt guard; the server merges the dismissal apart from it.
      */
-    private fun dismissalRequest(
+    private fun storedRowRequest(
         bookId: BookId,
         row: PlaybackPositionEntity,
     ): RecordPositionRequest =
@@ -635,6 +641,34 @@ internal class PlaybackPositionRepositoryImpl(
         ) {
             dao.save(blank(bookId, now).copy(positionMs = u.positionMs, lastPlayedAt = now))
         }
+    }
+
+    /** Whether the resting place was stored: an existing row gives way only when it is older (see the DAO write). */
+    private suspend fun handleRestingPlace(
+        bookId: BookId,
+        u: PlaybackUpdate.RestingPlace,
+    ): Boolean {
+        val now = currentEpochMilliseconds()
+        if (dao.get(bookId) == null) {
+            val observedAt = u.observedAt ?: now
+            dao.save(
+                blank(bookId, now).copy(
+                    positionMs = u.positionMs,
+                    lastPlayedAt = observedAt,
+                    isFinished = u.finished,
+                    finishedAt = observedAt.takeIf { u.finished },
+                ),
+            )
+            return true
+        }
+        val observedAt = u.observedAt ?: return false
+        return dao.updateRestingPlace(
+            bookId = bookId,
+            positionMs = u.positionMs,
+            updatedAt = now,
+            observedAt = observedAt,
+            finished = u.finished,
+        ) > 0
     }
 
     private suspend fun handleBookFinished(

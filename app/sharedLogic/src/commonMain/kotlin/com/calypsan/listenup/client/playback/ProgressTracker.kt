@@ -221,7 +221,7 @@ open class ProgressTracker(
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
         scope.launch {
             // Save position immediately
-            savePosition(bookId, placeMs, speed)
+            savePosition(bookId, PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = speed))
         }
     }
 
@@ -282,7 +282,11 @@ open class ProgressTracker(
         scope.launch {
             // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
-            savePosition(bookId = bookId, positionMs = placeMs, speed = speed, isPeriodicTick = true)
+            savePosition(
+                bookId = bookId,
+                update = PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = speed),
+                isPeriodicTick = true,
+            )
         }
     }
 
@@ -297,13 +301,16 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
-        val listening = (sessionState.value as? SessionState.Active)?.bookId == bookId
-        if (!listening && isInEndCredits(positionMs, durationMs)) {
+        if (listeningTo(bookId) == null && isInEndCredits(positionMs, durationMs)) {
             markFinished(bookId, finalPositionMs = durationMs)
             return
         }
         onPositionUpdate(bookId, positionMs, speed)
     }
+
+    /** The session of [bookId] while it is playing; null when it is paused, or the session is another book's or none. */
+    private fun listeningTo(bookId: BookId): SessionState.Active? =
+        (sessionState.value as? SessionState.Active)?.takeIf { it.bookId == bookId }
 
     /**
      * Whether a resting place of [positionMs] in a book of [durationMs] is inside its end credits. Every path that
@@ -317,8 +324,8 @@ open class ProgressTracker(
     ): Boolean = FinishedPolicy.isFinished(positionMs, durationMs, flag = false)
 
     /**
-     * Save position via the repository seam.
-     * Routes through [PlaybackPositionRepository.savePlaybackState] with [PlaybackUpdate.PeriodicUpdate].
+     * Save a place, described by [update], via the repository seam
+     * ([PlaybackPositionRepository.savePlaybackState]).
      *
      * Position is sacred, so every failure is logged — but how loudly it is surfaced to the
      * listener depends on [isPeriodicTick]:
@@ -332,26 +339,18 @@ open class ProgressTracker(
      *   still-failing disk tells the listener once rather than every tick.
      *
      * @param bookId The book to save position for
-     * @param positionMs Current position in milliseconds
-     * @param speed Current playback speed
+     * @param update The place, and how much it claims to know
      * @param isPeriodicTick true when called from the 5-10s [onPositionUpdate] poll
      */
     private suspend fun savePosition(
         bookId: BookId,
-        positionMs: Long,
-        speed: Float,
+        update: PlaybackUpdate,
         isPeriodicTick: Boolean = false,
     ) {
-        when (
-            val r =
-                positionRepository.savePlaybackState(
-                    bookId = bookId,
-                    update = PlaybackUpdate.PeriodicUpdate(positionMs = positionMs, speed = speed),
-                )
-        ) {
+        when (val r = positionRepository.savePlaybackState(bookId, update)) {
             is AppResult.Success -> {
                 consecutivePeriodicFailures.value = 0
-                logger.info { "Position saved: book=${bookId.value}, position=$positionMs" }
+                logger.info { "Position save done: book=${bookId.value}, $update" }
             }
 
             is AppResult.Failure -> {
@@ -540,25 +539,53 @@ open class ProgressTracker(
      * Save position immediately (blocking for critical saves): teardown, Close, a hidden tab, before error
      * handling — so position is never lost. A place inside the end credits of [durationMs] finishes the book
      * instead, and that write too has landed when this returns. An unknown duration (`<= 0`) only saves.
+     *
+     * None of those callers knows whether the book is playing, so this asks the session. A book that is playing is
+     * where the listener is now. A book that is not was saved when it stopped, and another device may have moved on
+     * since, so its place is only offered (see [PlaybackUpdate.RestingPlace]).
      */
     suspend fun savePositionNow(
         bookId: BookId,
         positionMs: Long,
         durationMs: Long,
     ) {
+        val session = listeningTo(bookId)
+        if (session == null) {
+            saveRestingPlace(bookId, restingPlace(bookId, positionMs, durationMs))
+            return
+        }
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
         if (isInEndCredits(positionMs, durationMs)) {
             sessionState.update { _ -> SessionState.Idle }
             finishBook(bookId, finalPositionMs = durationMs)
             return
         }
-        val speed =
-            when (val s = sessionState.value) {
-                is SessionState.Active -> s.speed
-                is SessionState.Paused -> s.speed
-                SessionState.Idle -> 1.0f
-            }
-        savePosition(bookId, placeMs, speed)
+        savePosition(bookId, PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = session.speed))
+    }
+
+    /** What [positionMs] of [durationMs] says about [bookId], which is not playing: where it rests, and since when. */
+    private fun restingPlace(
+        bookId: BookId,
+        positionMs: Long,
+        durationMs: Long,
+    ): PlaybackUpdate.RestingPlace {
+        val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
+        val inEndCredits = isInEndCredits(positionMs, durationMs)
+        val pause = (sessionState.value as? SessionState.Paused)?.takeIf { it.bookId == bookId }
+        return PlaybackUpdate.RestingPlace(
+            positionMs = if (inEndCredits) durationMs else placeMs,
+            observedAt = pause?.pausedAt,
+            finished = inEndCredits,
+        )
+    }
+
+    private suspend fun saveRestingPlace(
+        bookId: BookId,
+        place: PlaybackUpdate.RestingPlace,
+    ) {
+        savePosition(bookId, place)
+        // Newer listening may have kept the book unfinished, and then its download choices stand.
+        if (place.finished && getResumePosition(bookId)?.isFinished == true) clearDeletedDownloads(bookId)
     }
 
     /**
@@ -632,18 +659,7 @@ open class ProgressTracker(
     ) {
         logger.info { "Book finished: ${bookId.value}, finalPosition=$finalPositionMs" }
 
-        // Clear only DELETED tombstones so a re-listen auto-downloads again (default stream +
-        // download behavior). COMPLETED rows and their local files MUST survive — wiping them
-        // here would orphan the multi-GB files on disk and force every future play to stream,
-        // failing offline. This is the "finishing a book destroys its offline copy" fix.
-        try {
-            downloadRepository.deleteDeletedRecordsForBook(bookId.value)
-            logger.debug { "Cleared DELETED download tombstones for finished book: ${bookId.value}" }
-        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warn { "Failed to clear download tombstones for ${bookId.value} (non-fatal): $e" }
-        }
+        clearDeletedDownloads(bookId)
 
         // Mark book as complete. Routes through BookFinished (not markComplete) so the
         // stored row lands on the true final position — handleBookFinished sets positionMs,
@@ -665,6 +681,22 @@ open class ProgressTracker(
                     "Failed to mark book ${bookId.value} complete: ${r.error.message}"
                 }
             }
+        }
+    }
+
+    /**
+     * Clear only the DELETED tombstones of a finished [bookId], so a re-listen auto-downloads again (default stream +
+     * download behavior). COMPLETED rows and their local files MUST survive — wiping them here would orphan the
+     * multi-GB files on disk and force every future play to stream, failing offline.
+     */
+    private suspend fun clearDeletedDownloads(bookId: BookId) {
+        try {
+            downloadRepository.deleteDeletedRecordsForBook(bookId.value)
+            logger.debug { "Cleared DELETED download tombstones for finished book: ${bookId.value}" }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn { "Failed to clear download tombstones for ${bookId.value} (non-fatal): $e" }
         }
     }
 

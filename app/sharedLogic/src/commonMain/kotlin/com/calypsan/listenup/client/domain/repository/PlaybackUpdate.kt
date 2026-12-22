@@ -74,6 +74,21 @@ sealed interface PlaybackUpdate {
         val speed: Float,
     ) : PlaybackUpdate
 
+    /**
+     * The place a book that is not being played was left at: [positionMs], where the listener was at [observedAt].
+     * Only a retry of what the pause already recorded, so it never outranks newer listening: it is stored, and sent
+     * to the server, only when the stored row is older than [observedAt]. A null [observedAt] means nobody here saw
+     * the listener leave, which can only fill in a book with no row yet.
+     *
+     * [finished] says the place is past the story, in the end credits; the book is then finished under the same
+     * condition, with [positionMs] at its end.
+     */
+    data class RestingPlace(
+        val positionMs: Long,
+        val observedAt: Long?,
+        val finished: Boolean,
+    ) : PlaybackUpdate
+
     /** Player reached end of book. Sets isFinished = true; queues MarkComplete pending-op. */
     data class BookFinished(
         val finalPositionMs: Long,

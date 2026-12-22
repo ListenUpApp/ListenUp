@@ -221,6 +221,26 @@ class FakePlaybackPositionRepository(
                     )
                 }
 
+                is PlaybackUpdate.RestingPlace -> {
+                    val observedAt = update.observedAt
+                    val listenedAt = existing?.lastPlayedAtMs
+                    if (existing == null || (observedAt != null && (listenedAt == null || listenedAt < observedAt))) {
+                        (existing ?: blankPosition(key, now)).let { row ->
+                            row.copy(
+                                positionMs = update.positionMs,
+                                isFinished = row.isFinished || update.finished,
+                                finishedAtMs =
+                                    if (update.finished) row.finishedAtMs ?: observedAt ?: now else row.finishedAtMs,
+                                updatedAtMs = now,
+                                lastPlayedAtMs = observedAt ?: now,
+                                syncedAtMs = null,
+                            )
+                        }
+                    } else {
+                        existing
+                    }
+                }
+
                 is PlaybackUpdate.BookFinished -> {
                     (existing ?: blankPosition(key, now)).copy(
                         positionMs = update.finalPositionMs,
