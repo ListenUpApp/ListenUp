@@ -1,4 +1,5 @@
 import SwiftUI
+import Shared
 
 /// Admin → Hardcover (#1542): the write-only API token, where to get one, and the "Hardcover metadata"
 /// switch, as one Form section under Rating sources (HIG, Lists and tables). The token is typed into this

@@ -8,7 +8,7 @@ import Shared
 /// what they save, so a restored window opens the page without landing again.
 final class SettingArrival: Hashable {
     let setting: SettingId
-    private var isPending = true
+    private(set) var isPending = true
 
     init(_ setting: SettingId) {
         self.setting = setting

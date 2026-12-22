@@ -38,7 +38,7 @@ final class SettingsSearchObserver {
         viewModel.setEntries(entries: items.map(\.entry))
     }
 
-    private func apply(_ state: any SettingsSearchUiState) {
+    func apply(_ state: any SettingsSearchUiState) {
         phase = switch state.sealedType() {
         case .idle: .idle
         case .noMatches(let none): .noMatches(query: none.value.query)

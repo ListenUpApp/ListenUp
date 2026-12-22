@@ -1,26 +1,9 @@
 import SwiftUI
 import Shared
 
-/// Settings, with a search field over it.
-///
-/// While something is typed, the settings that match stand in for `SettingsForm`. Choosing one only goes to its row:
-/// on Settings itself the search ends and the page scrolls there; on a deeper page the search waits underneath, so Back
-/// returns to the same results. Nothing is switched, signed out of or started.
+/// Settings, holding its observers for as long as it is open, the pages under it included.
 struct SettingsView: View {
-    @Environment(CurrentUserObserver.self) private var currentUser
-    @Environment(\.openSettingPage) private var openSettingPage
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    /// The log files Share logs offers; re-read on every appearance, since logging never stops.
-    @State private var logFiles: [URL] = []
-    @State private var isSearchPresented = false
-    /// The last result chosen that is on Settings itself.
-    @State private var arrival: SettingArrival?
-    @State private var announcing: Task<Void, Never>?
-
-    /// The app's observers for this page, for as long as it is open.
-    struct Observers {
+    private struct Observers {
         let settings: SettingsObserver
         let search: SettingsSearchObserver
     }
@@ -35,16 +18,38 @@ struct SettingsView: View {
                 search: SettingsSearchObserver(viewModel: deps.createSettingsSearchViewModel())
             )
         } content: { observers in
-            page(observers.settings, search: observers.search)
+            SearchableSettings(observer: observers.settings, search: observers.search)
         }
     }
+}
 
-    private func page(_ observer: SettingsObserver, search: SettingsSearchObserver) -> some View {
+/// Settings with a search field over it.
+///
+/// While something is typed, the settings that match stand in for `SettingsForm`. Choosing one only goes to its row:
+/// on Settings itself the search ends and the page scrolls there; on a deeper page the search waits underneath, so Back
+/// returns to the same results. Nothing is switched, signed out of or started.
+struct SearchableSettings: View {
+    let observer: SettingsObserver
+    @Bindable var search: SettingsSearchObserver
+
+    @Environment(CurrentUserObserver.self) private var currentUser
+    @Environment(\.openSettingPage) private var openSettingPage
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// The log files Share logs offers; re-read on every appearance, since logging never stops.
+    @State private var logFiles: [URL] = []
+    @State private var isSearchPresented = false
+    /// The last result chosen that is on Settings itself.
+    @State private var arrival: SettingArrival?
+    @State private var announcing: Task<Void, Never>?
+
+    var body: some View {
         Group {
             if let results = search.results {
-                SettingsSearchResults(phase: results) { choose($0, search: search) }
+                SettingsSearchResults(phase: results, onChoose: choose)
             } else {
-                SettingsForm(observer: observer, rows: rows(observer))
+                SettingsForm(observer: observer, rows: rows)
                     .landsOnSetting(arrival)
             }
         }
@@ -55,7 +60,7 @@ struct SettingsView: View {
         .navigationTitle(String(localized: "common.settings"))
         .navigationBarTitleDisplayMode(.large)
         .searchable(
-            text: Binding(get: { search.query }, set: { search.query = $0 }),
+            text: $search.query,
             isPresented: $isSearchPresented,
             placement: searchPlacement,
             prompt: String(localized: "settings_search.placeholder")
@@ -63,13 +68,11 @@ struct SettingsView: View {
         // Settings' own words aren't always the keyboard's: "wifi" should stay as typed.
         .autocorrectionDisabled()
         .onAppear { logFiles = LogFiles.shareable() }
-        .onChange(of: indexState(observer), initial: true) { _, state in
-            search.setItems(SettingsIndex.items(state))
-        }
+        .onChange(of: indexState, initial: true) { _, state in search.setItems(SettingsIndex.items(state)) }
         .onChange(of: search.results?.announcement) { _, announcement in announce(announcement) }
     }
 
-    private func rows(_ observer: SettingsObserver) -> SettingsRows {
+    private var rows: SettingsRows {
         SettingsRows(
             isAdmin: currentUser.user?.isAdmin == true,
             canCurateLibrary: observer.canCurateLibrary,
@@ -78,7 +81,7 @@ struct SettingsView: View {
         )
     }
 
-    private func indexState(_ observer: SettingsObserver) -> SettingsIndexState {
+    private var indexState: SettingsIndexState {
         SettingsIndexState(isBedtimeOn: observer.bedtime.enabled, hasLogFiles: !logFiles.isEmpty)
     }
 
@@ -91,7 +94,7 @@ struct SettingsView: View {
         return isWide ? .toolbar : .navigationBarDrawer(displayMode: .automatic)
     }
 
-    private func choose(_ row: SettingResultRow, search: SettingsSearchObserver) {
+    private func choose(_ row: SettingResultRow) {
         let arrival = SettingArrival(row.id)
         guard row.page == .settings else {
             openSettingPage(row.page, arrival)
