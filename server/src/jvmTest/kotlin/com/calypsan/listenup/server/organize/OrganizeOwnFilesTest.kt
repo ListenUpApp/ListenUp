@@ -17,8 +17,8 @@ import com.calypsan.listenup.server.librarywrite.isPosix
 import com.calypsan.listenup.server.librarywrite.isRootUser
 import com.calypsan.listenup.server.librarywrite.makeReadOnly
 import com.calypsan.listenup.server.librarywrite.tempJournalDir
-import com.calypsan.listenup.server.scanner.ScannedLibrary
 import com.calypsan.listenup.server.scanner.AudioLibraryFixture
+import com.calypsan.listenup.server.scanner.ScannedLibrary
 import com.calypsan.listenup.server.scanner.audioLibrary
 import com.calypsan.listenup.server.scanner.scannedLibrary
 import com.calypsan.listenup.server.services.LibraryLayoutLock
@@ -305,18 +305,49 @@ class OrganizeOwnFilesTest :
             }
         }
 
-        test("a move that failed and was reported is not carried out on whatever a later boot finds there") {
-            unattributedLibrary(audioLibrary { book("Book") { tracks(count = 2) { "0$it.mp3" } } }) {
-                val journalDir = tempJournalDir()
-                val blocker = fixture.raw("Unknown Author/Book/02.mp3", "in the way")
-                Organizer(this, journalDir).organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
-                Files.delete(blocker)
-                Files.writeString(fixture.root.resolve("Book/02.mp3"), "another book by now")
+        test("a move that failed and was reported is not carried out on whatever a later boot finds there")
+            .config(enabled = isPosix() && !isRootUser()) {
+                unattributedLibrary(twoDiscs("Book")) {
+                    val journalDir = tempJournalDir()
+                    failHalfway(Organizer(this, journalDir), readOnly = "Unknown Author/Book/CD2")
+                    Files.writeString(fixture.root.resolve("Book/CD2/01.mp3"), "another book by now")
+                    val before = tree()
+
+                    Organizer(this, journalDir).recoverAtBoot()
+
+                    tree() shouldBe before
+                }
+            }
+
+        test("a file already in the way of any of a book's files stops the whole move before it starts") {
+            unattributedLibrary(twoDiscs("Book")) {
+                val _ = fixture.raw("Unknown Author/Book/CD2/01.mp3", "in the way")
                 val before = tree()
 
-                Organizer(this, journalDir).recoverAtBoot()
+                Organizer(this).organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
 
                 tree() shouldBe before
+                Files.exists(fixture.root.resolve("Unknown Author/Book/CD1")) shouldBe false
+                onlyBook().rootRelPath shouldBe "Book"
+            }
+        }
+
+        test("two of a book's files bound for one name stop the whole move before it starts") {
+            unattributedLibrary(
+                audioLibrary {
+                    raw("rip/audio.m4b", "book")
+                    raw("rip/A cover.jpg", "cover")
+                },
+            ) {
+                repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
+                // Added since the scan, with the very name the book's own audio file is about to get.
+                val _ = fixture.raw("rip/Book.m4b", "a second copy")
+                val before = tree()
+
+                Organizer(this).organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+
+                tree() shouldBe before
+                onlyBook().rootRelPath shouldBe "rip"
             }
         }
 
@@ -341,67 +372,54 @@ class OrganizeOwnFilesTest :
             }
         }
 
-        test("a move that fails halfway is finished by the next run once the cause is gone") {
-            unattributedLibrary(
-                audioLibrary {
-                    raw("Book/CD1/01.mp3", "disc one")
-                    raw("Book/CD2/01.mp3", "disc two!")
-                },
-            ) {
-                val organizer = Organizer(this)
-                val blocker = fixture.raw("Unknown Author/Book/CD2/01.mp3", "in the way")
+        test("a move that fails halfway is finished by the next run once the cause is gone")
+            .config(enabled = isPosix() && !isRootUser()) {
+                unattributedLibrary(twoDiscs("Book")) {
+                    val organizer = Organizer(this)
+                    failHalfway(organizer, readOnly = "Unknown Author/Book/CD2")
+                    withClue("half moved: the stored path still names the old folder") {
+                        tree() shouldBe mapOf("Unknown Author/Book/CD1/01.mp3" to "disc one", "Book/CD2/01.mp3" to "disc two!")
+                        onlyBook().rootRelPath shouldBe "Book"
+                    }
 
-                organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+                    organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
 
-                withClue("half moved: the stored path still names the old folder") {
-                    tree() shouldBe
-                        mapOf(
-                            "Unknown Author/Book/CD1/01.mp3" to "disc one",
-                            "Book/CD2/01.mp3" to "disc two!",
-                            "Unknown Author/Book/CD2/01.mp3" to "in the way",
-                        )
-                    onlyBook().rootRelPath shouldBe "Book"
+                    locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/CD1/01.mp3", "Unknown Author/Book/CD2/01.mp3"]
                 }
-                Files.delete(blocker)
-
-                organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
-
-                locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/CD1/01.mp3", "Unknown Author/Book/CD2/01.mp3"]
             }
-        }
 
-        test("a half-moved book whose one audio file was already renamed is finished with its new name") {
-            unattributedLibrary(
-                audioLibrary {
-                    raw("rip/audio.m4b", "book")
-                    raw("rip/zz.txt", "notes")
-                },
-            ) {
-                repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
-                val organizer = Organizer(this)
-                val blocker = fixture.raw("Unknown Author/Book/zz.txt", "in the way")
-                organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
-                Files.delete(blocker)
+        test("a half-moved book whose one audio file was already renamed is finished with its new name")
+            .config(enabled = isPosix() && !isRootUser()) {
+                unattributedLibrary(
+                    audioLibrary {
+                        raw("rip/audio.m4b", "book")
+                        raw("rip/extras/notes.txt", "notes")
+                    },
+                ) {
+                    repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
+                    val organizer = Organizer(this)
+                    failHalfway(organizer, readOnly = "Unknown Author/Book/extras")
+                    tree().keys shouldBe setOf("Unknown Author/Book/Book.m4b", "rip/extras/notes.txt")
 
-                organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
+                    organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
 
-                locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/Book.m4b"]
+                    locatedFiles(onlyBook()) shouldBe ["Unknown Author/Book/Book.m4b"]
+                }
             }
-        }
 
-        test("a move into a subfolder of the book's own folder is finished without moving what already arrived") {
-            unattributedLibrary(audioLibrary { book("Unknown Author") { tracks(count = 2) { "0$it.mp3" } } }) {
-                repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
-                val organizer = Organizer(this)
-                val blocker = fixture.raw("Unknown Author/Book/02.mp3", "in the way")
-                organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
-                Files.delete(blocker)
+        test("a move into a subfolder of the book's own folder is finished without moving what already arrived")
+            .config(enabled = isPosix() && !isRootUser()) {
+                unattributedLibrary(twoDiscs("Unknown Author")) {
+                    repo.upsert(onlyBook().copy(title = "Book")).shouldSucceed()
+                    val organizer = Organizer(this)
+                    failHalfway(organizer, readOnly = "Unknown Author/Book/CD2")
+                    tree().keys shouldBe setOf("Unknown Author/Book/CD1/01.mp3", "Unknown Author/CD2/01.mp3")
 
-                organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
+                    organizer.organize(onlyBook()) shouldBe AppResult.Success(Unit)
 
-                tree().keys shouldBe setOf("Unknown Author/Book/01.mp3", "Unknown Author/Book/02.mp3")
+                    tree().keys shouldBe setOf("Unknown Author/Book/CD1/01.mp3", "Unknown Author/Book/CD2/01.mp3")
+                }
             }
-        }
 
         test("a book whose files all arrived is stored at its new path even when tidying the old folder failed")
             .config(enabled = isPosix() && !isRootUser()) {
@@ -420,6 +438,29 @@ class OrganizeOwnFilesTest :
     })
 
 private val settings = OrganizerSettings(preset = StructurePreset.AUTHOR_TITLE)
+
+private fun twoDiscs(folder: String): AudioLibraryFixture =
+    audioLibrary {
+        raw("$folder/CD1/01.mp3", "disc one")
+        raw("$folder/CD2/01.mp3", "disc two!")
+    }
+
+/**
+ * Organizes the only book while its destination folder [readOnly] takes no files, which nothing can
+ * tell before the first of them is refused, and then makes that folder writable again.
+ */
+private suspend fun ScannedLibrary.failHalfway(
+    organizer: Organizer,
+    readOnly: String,
+) {
+    val folder = Files.createDirectories(fixture.root.resolve(readOnly))
+    makeReadOnly(Path(folder.toString()))
+    try {
+        organizer.organize(onlyBook()).shouldBeInstanceOf<AppResult.Failure>()
+    } finally {
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"))
+    }
+}
 
 /**
  * A scanned library whose books have no author, so each one's canonical folder is

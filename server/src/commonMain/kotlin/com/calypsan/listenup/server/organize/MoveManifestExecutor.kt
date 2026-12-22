@@ -34,7 +34,10 @@ private val logger = loggerFor<MoveManifestExecutor>()
  * disk move (not via a rescan), the book's identity — positions, collections, provenance — is
  * untouched by design.
  *
- * **When a move fails halfway**, the files that arrived stay where they are, the database keeps the old
+ * **A move that can be seen to fail never starts.** With anything already in the way of any file, the
+ * whole move is refused, and disk and database stay as they were.
+ *
+ * **When a move fails halfway** for a cause nothing showed beforehand, the files that arrived stay where they are, the database keeps the old
  * path, and the failure is returned. The next plan for the book moves the rest and then rewrites the
  * path. Executing the same entry again does too: every [WriteOp] is idempotent to re-apply. When all
  * the files arrived and only tidying failed, the path is rewritten all the same.
@@ -58,6 +61,7 @@ class MoveManifestExecutor(
     suspend fun execute(entry: MovePlanEntry): AppResult<Unit> =
         layoutLock.withLock {
             refuseIfNowAnotherBooks(entry)?.let { return@withLock it }
+            refuseIfSomethingIsInTheWay(entry)?.let { return@withLock it }
             val moveResult = broker.executeManifest(manifestFor(entry))
             if (moveResult is AppResult.Failure) {
                 if (!entry.files.all { it.hasArrived() }) return@withLock moveResult
@@ -91,6 +95,27 @@ class MoveManifestExecutor(
             LibraryWriteError
                 .Unavailable(debugInfo = "${taken.from} belongs to another book since this move was planned"),
         )
+    }
+
+    /**
+     * The refusal of an [entry] when a file it would move has something at its destination already, or
+     * shares that destination with another of its files, or null. The broker would refuse such a move
+     * too, but only at that file's turn, with the files before it moved and the book in two places.
+     */
+    private fun refuseIfSomethingIsInTheWay(entry: MovePlanEntry): AppResult.Failure? {
+        val blocked = entry.files.firstOrNull { SystemFileSystem.exists(it.from) && SystemFileSystem.exists(it.to) }
+        val shared =
+            entry.files
+                .groupBy { it.to }
+                .values
+                .firstOrNull { it.size > 1 }
+        val reason =
+            when {
+                blocked != null -> "ambiguous move: both ${blocked.from} and ${blocked.to} exist"
+                shared != null -> "ambiguous move: ${shared.map { it.from }} would all become ${shared.first().to}"
+                else -> return null
+            }
+        return AppResult.Failure(LibraryWriteError.Unavailable(debugInfo = reason))
     }
 
     private fun manifestFor(entry: MovePlanEntry): WriteManifest =

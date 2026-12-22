@@ -203,14 +203,11 @@ class MoveManifestExecutorTest :
                     val plan = OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings)
                     val entry = plan.entries.single()
 
-                    // Pre-create an AMBIGUOUS state for the second file: both the source and the
-                    // destination already exist. WriteOp.MoveFile treats this as an unrecoverable
-                    // typed failure (rather than guessing), so the manifest stops after file 1 and
-                    // never reaches file 3 or the DB write — simulating a broker-level partial failure
-                    // without needing a fault-injection hook.
+                    // The second file is gone when its turn comes, so the manifest stops after file 1 and
+                    // never reaches file 3 or the DB write.
                     val newDir = libraryRoot.resolve("Brandon Sanderson/The Way of Kings")
-                    Files.createDirectories(newDir)
-                    Files.writeString(newDir.resolve("02.m4b"), "already-there")
+                    val elsewhere = Files.createTempDirectory("listenup-executor-elsewhere-").resolve("02.m4b")
+                    Files.move(bookDir.resolve("02.m4b"), elsewhere)
 
                     val broker = LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql))
                     val executor = MoveManifestExecutor(broker, repo, LibraryLayoutLock())
@@ -223,10 +220,8 @@ class MoveManifestExecutorTest :
                         .executeAsOne()
                         .root_rel_path shouldBe "messy"
 
-                    // Resolve the ambiguity the way an operator/retry would: the source copy is the
-                    // one still tracked as "the file" (mtime is newer at the tracked source in a
-                    // real crash — here we simply remove the stray pre-existing destination copy).
-                    newDir.resolve("02.m4b").toFile().delete()
+                    newDir.resolve("01.m4b").toFile().exists() shouldBe true
+                    Files.move(elsewhere, bookDir.resolve("02.m4b"))
 
                     val secondAttempt = executor.execute(entry)
                     secondAttempt shouldBe AppResult.Success(Unit)

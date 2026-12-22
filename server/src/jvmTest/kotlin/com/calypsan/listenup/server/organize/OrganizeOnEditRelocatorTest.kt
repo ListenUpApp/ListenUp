@@ -137,7 +137,7 @@ class OrganizeOnEditRelocatorTest :
                 val bookDir =
                     libraryRoot.resolve("Brandon Sanderson/Elantris").also { Files.createDirectories(it) }
                 Files.writeString(bookDir.resolve("01.m4b"), "a")
-                // The destination is already taken, so the broker refuses the move as ambiguous.
+                // The destination is already taken, so the move is refused as ambiguous.
                 Files
                     .createDirectories(libraryRoot.resolve("Brandon Sanderson/The Way of Kings"))
                     .also { Files.writeString(it.resolve("The Way of Kings.m4b"), "someone else's") }
