@@ -5,10 +5,12 @@ import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.ShelfCover
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.presentation.home.AlsoFinished
 import com.calypsan.listenup.client.presentation.home.FinishedBook
 import com.calypsan.listenup.client.presentation.home.FinishedCard
@@ -58,7 +60,8 @@ internal fun readyHome(
     continueListeningError: AppError? = null,
     timeOfDay: TimeOfDay = TimeOfDay.Afternoon,
     firstName: String? = "Simon",
-    everythingInProgress: List<ContinueListeningItem> = [],
+    continueListening: List<ContinueListeningItem> = [],
+    upNext: List<UpNextCard> = [],
 ): HomeUiState.Ready =
     HomeUiState.Ready(
         myShelves = myShelves,
@@ -69,9 +72,33 @@ internal fun readyHome(
         timeOfDay = timeOfDay,
         firstName = firstName,
         slot = slot,
-        everythingInProgress = everythingInProgress,
+        continueListening = continueListening,
+        upNext = upNext,
         connectivity = connectivity,
         continueListeningError = continueListeningError,
+    )
+
+/** The next book in a reading order: "The Alloy of Law", 8 of 12 in Ultimate Read Order. */
+internal fun upNextCard(
+    bookId: String = "alloy",
+    title: String = "The Alloy of Law",
+    orderName: String = "Ultimate Read Order",
+    number: Int = 8,
+    total: Int = 12,
+): UpNextCard =
+    UpNextCard(
+        orderId = "order-$bookId",
+        orderName = orderName,
+        number = number,
+        total = total,
+        seriesId = "cosmere",
+        bookId = bookId,
+        title = title,
+        authorNames = "Brandon Sanderson",
+        narratorNames = "Michael Kramer",
+        coverPath = null,
+        coverHash = null,
+        isDownloaded = false,
     )
 
 /** A shelf with enough shape for Home to render a card for it. */
@@ -144,6 +171,7 @@ internal const val DAY_MS = 24 * HOUR_MS
 internal fun nextBook(
     id: String = "wor",
     sequenceLabel: String? = "2",
+    order: NextInOrder? = null,
 ): NextInSeries =
     NextInSeries(
         bookId = id,
@@ -154,6 +182,7 @@ internal fun nextBook(
         seriesName = "Stormlight Archive",
         sequenceLabel = sequenceLabel,
         durationMs = 173_700_000L,
+        order = order,
     )
 
 /** The just-finished kind: "The Way of Kings", 45h 30m, finished an hour before [BOARD_NOW]. */

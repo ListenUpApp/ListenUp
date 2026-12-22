@@ -8,7 +8,7 @@ import io.kotest.matchers.shouldBe
 class HomeLayoutTest :
     FunSpec({
         test("Home's words live in one object and mirror the catalog's English") {
-            HomeWords.EVERYTHING_IN_PROGRESS shouldBe "Everything in progress"
+            HomeWords.CONTINUE_LISTENING shouldBe "Continue listening"
             HomeWords.WELCOME_HEADLINE shouldBe "Pick something new"
             HomeWords.OFFLINE_NOTICE shouldBe "Can't reach your server."
             HomeWords.BUILDING_TITLE shouldBe "Building your library"

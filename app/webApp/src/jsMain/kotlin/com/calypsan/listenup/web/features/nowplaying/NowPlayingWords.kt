@@ -20,7 +20,6 @@ internal object NowPlayingWords {
     const val PREVIOUS_HINT = "Goes to the start of this chapter first."
     const val PLACE_SAVED = "Your place is saved."
     const val HOW_WAS_IT = "How was it?"
-    const val NEXT_IN_SERIES = "Next in the series"
     const val WHOLE_BOOK = "Whole book"
     const val BACK_TO_CURRENT = "Back to current chapter"
     const val COLLAPSE = "Collapse player"
@@ -98,7 +97,7 @@ internal object NowPlayingWords {
     /** "Reference req-7f3a": the server's correlation id, for a report. */
     fun reference(id: String): String = "Reference $id"
 
-    /** "Book 2": the next book's place in its series. */
+    /** "Book 2": the next book's place in its series or reading order. */
     fun nextBook(sequence: String): String = "Book $sequence"
 
     /** "The Stormlight Archive · Book 1", or the name alone when the book has no place. */

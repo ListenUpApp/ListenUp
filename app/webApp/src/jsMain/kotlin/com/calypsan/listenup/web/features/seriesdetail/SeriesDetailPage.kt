@@ -189,6 +189,7 @@ private fun ReadyContent(
         trailing = { CountBadge(state.books.size) },
         toolbar = orderButton.takeIf { state.offersOrders || state.canMakeOrders },
     ) {
+        JustLookingNote(state, actions)
         if (state.offersOrders) SeriesOrderSource(state, actions.onOpenSeries)
         state.nudge?.let { nudge -> NewBooksNote(nudge) { actions.onEditOrder(nudge.orderId, state.seriesId) } }
         when (val list = state.order.list) {

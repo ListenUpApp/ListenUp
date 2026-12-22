@@ -475,6 +475,43 @@ a.cd-site { display:inline-block; font-weight:600; color:var(--coral-text); }
 .bd-series-fold { justify-content:center; }
 .bd-series-seq { font-family:var(--mono); font-size:var(--fs-caption); color:var(--ink-3); }
 
+/* The reading orders a book is in, under its series path: a tinted button for each one followed, then a quiet count of
+   the rest. A long name wraps inside its line, so the corners are fixed, never a pill's. */
+.bd-orders { display:flex; flex-direction:column; align-items:flex-start; gap:var(--sp-4); }
+.bd-order, .bd-order-more {
+  display:inline-flex; align-items:center; gap:var(--sp-8); max-width:100%; min-height:44px; margin:0; padding:var(--sp-8) var(--sp-12);
+  font:inherit; font-size:var(--fs-ui); line-height:1.4; text-align:left; border-radius:var(--r-md);
+}
+.bd-order svg, .bd-order-more svg { flex:none; }
+/* The tint goes over the page colour, not the hero's: over the hero, the order's name in coral falls short of 4.5:1. */
+.bd-order {
+  border:none; background:linear-gradient(var(--coral-soft), var(--coral-soft)), var(--paper); font-weight:700; color:var(--ink); cursor:pointer;
+}
+.bd-order span { min-width:0; overflow-wrap:anywhere; }
+.bd-order svg, .bd-order em { color:var(--coral-text); }
+@media (hover: hover) { .bd-order:hover em { text-decoration:underline; } }
+.bd-order:focus { outline:none; }
+/* Inside the line, as the series path links have it: outside, the ring sits on the hero's wash at under 3:1. */
+.bd-order:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
+.bd-order-more { border:none; background:none; font-weight:600; color:var(--ink-2); cursor:pointer; }
+.bd-order-more[aria-expanded=true] { background:var(--surface-3); color:var(--ink); }
+@media (hover: hover) { .bd-order-more:hover { background:var(--surface-3); color:var(--ink); } }
+.bd-order-more:focus { outline:none; }
+.bd-order-more:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
+/* The list it opens draws its groups and names as the order picker does (31-series-hierarchy.css); its rows are links. */
+.bd-ord-panel .dlg-head { flex-wrap:wrap; }
+.bd-ord-panel .menu-h { padding-inline:var(--sp-12); }
+.bd-ord-row {
+  display:flex; align-items:center; gap:var(--sp-12); min-height:56px; padding:var(--sp-8) var(--sp-12);
+  border-radius:var(--r-md); color:var(--ink); text-decoration:none;
+}
+.bd-ord-row > svg { flex:none; color:var(--ink-3); }
+@media (hover: hover) { .bd-ord-row:hover { background:var(--surface-2); } }
+.bd-ord-row:focus { outline:none; }
+.bd-ord-row:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
+.bd-ord-fol { display:inline-flex; align-items:center; gap:var(--sp-4); font-size:var(--fs-small); font-weight:700; color:var(--success); }
+.bd-ord-fol svg { flex:none; }
+
 /* Search — federated results across books, contributors, series and tags. */
 .search-page { width: 100%; padding: var(--sp-24) 28px 40px; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 

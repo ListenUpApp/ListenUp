@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderUndoToken
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailEvent
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.web.design.DismissToast
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.design.ToastAction
@@ -29,9 +30,11 @@ internal fun OrderFollowedToast(
     events: Flow<SeriesDetailEvent>,
     state: Flow<SeriesDetailUiState>,
     onActionToast: ShowActionToast,
+    onFollowed: (SeriesOrderChoiceUi) -> Unit,
     onUndo: (OrderUndoToken) -> Unit,
 ) {
     val showToast by rememberUpdatedState(onActionToast)
+    val followed by rememberUpdatedState(onFollowed)
     val undo by rememberUpdatedState(onUndo)
     LaunchedEffect(events) {
         var dismiss: DismissToast = {}
@@ -49,6 +52,7 @@ internal fun OrderFollowedToast(
                                 tone = ToastTone.Notice,
                                 action = ToastAction("Undo") { undo(event.undo) },
                             )
+                        followed(event.choice)
                     }
                 }
             }

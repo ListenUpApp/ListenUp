@@ -286,7 +286,7 @@
    and 1160px once the panes rendered, which jumped the whole page sideways on arrival and
    handed the cover's flight a destination that moved out from under it mid-animation. */
 .bd { width:100%; padding:var(--sp-24) 28px 40px; max-width:1160px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
-.bd-head { display:flex; gap:26px; align-items:flex-end; }
+.bd-head { display:flex; gap:26px; align-items:center; }
 /* The hero sits on one solid tone, read from ONE variable so the cover-derived wash (PR 3) replaces
    exactly this. Light: the spec's paper-based neutral; dark: the inset surface. */
 :root { --bd-hero-wash: #EFE9E1; }

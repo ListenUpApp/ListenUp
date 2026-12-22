@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.core
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.retryWhen
 import kotlin.math.min
@@ -17,9 +18,12 @@ private const val RESUBSCRIBE_MAX_DELAY_MS = 30_000L
  * Re-subscribe [this] after it fails, with capped backoff, instead of letting one bad read end the flow. For the
  * app-lifetime player pipelines: their `stateIn` would otherwise keep a frozen value for the rest of the process.
  * Logs every failure (the first at ERROR) — honest, not silent. Never place it above a `scan`: a re-subscription
- * restarts everything upstream of it.
+ * restarts everything upstream of it. [onFailure] runs before each wait, for a flow that must say something meanwhile.
  */
-internal fun <T> Flow<T>.resubscribeOnFailure(what: String): Flow<T> =
+internal fun <T> Flow<T>.resubscribeOnFailure(
+    what: String,
+    onFailure: suspend FlowCollector<T>.() -> Unit = {},
+): Flow<T> =
     retryWhen { cause, attempt ->
         if (cause is CancellationException) return@retryWhen false
         if (attempt == 0L) {
@@ -27,6 +31,7 @@ internal fun <T> Flow<T>.resubscribeOnFailure(what: String): Flow<T> =
         } else {
             logger.warn(cause) { "$what failed again (attempt ${attempt + 1}); re-subscribing" }
         }
+        onFailure()
         val backoffMs = RESUBSCRIBE_FIRST_DELAY_MS shl min(attempt, MAX_BACKOFF_DOUBLINGS).toInt()
         delay(min(backoffMs, RESUBSCRIBE_MAX_DELAY_MS))
         true

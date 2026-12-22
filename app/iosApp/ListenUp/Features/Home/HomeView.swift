@@ -11,13 +11,13 @@ import Shared
 /// instances). This mirrors `LibraryView`/`SeriesDetailView`: observation is live whenever visible.
 ///
 /// Layout follows the measured width (`HomeLayout`), which also decides the sections' order: every book in progress is
-/// in Everything in Progress, the loaded one first; there is no Resume hero (Simon, 2026-10-27). A wide window sets the
+/// in Continue Listening, the loaded one first, after the next book in each reading order you follow; there is no Resume hero (Simon, 2026-10-27). A wide window sets the
 /// week's stats first, beside the shelves (or beside the slot).
 struct HomeView: View {
     /// Selects a shell tab: Browse the Library and the quiet slots' Discover leave Home here.
     var onSelectTab: (ShellTab) -> Void = { _ in }
 
-    /// The Everything in Progress header: Library's Books filtered to In Progress.
+    /// The Continue Listening header: Library's Books filtered to In Progress.
     @Environment(\.openLibraryInProgress) private var openLibraryInProgress
     /// The stats card's Leaderboard link: Discover's board on Week.
     @Environment(\.openDiscoverLeaderboard) private var openDiscoverLeaderboard
@@ -169,8 +169,14 @@ struct HomeView: View {
             case .continueListeningFailed:
                 ContinueListeningFailedLine(onRetry: { home.refresh() })
                     .padding(.horizontal, layout.margin)
-            case .everythingInProgress:
-                everythingInProgress(ready.everythingInProgress, layout: layout)
+            case .continueListening:
+                ContinueListeningSection(
+                    upNext: ready.upNext,
+                    items: ready.continueListening,
+                    layout: layout,
+                    selection: selection,
+                    onOpenInProgress: openLibraryInProgress
+                )
             case .stats:
                 statsCard(stats)
                     .padding(.horizontal, layout.margin)
@@ -226,53 +232,6 @@ struct HomeView: View {
             onOpenLeaderboard: openDiscoverLeaderboard,
             onRetry: { stats.refresh() }
         )
-    }
-
-    // MARK: - Everything in Progress
-
-    /// "Everything in Progress ›" opens the Library's Books filtered to In Progress; the rail scrolls on
-    /// iPhone and is one row of width-driven columns on iPad.
-    private func everythingInProgress(_ items: [ContinueItem], layout: HomeLayout) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                openLibraryInProgress()
-            } label: {
-                HStack(spacing: 4) {
-                    Text(String(localized: "home.everything_in_progress_ios"))
-                        .font(.title3.weight(.semibold))
-                    Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, layout.margin)
-
-            switch layout.rail {
-            case .scrolling(let cardWidth):
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 12) {
-                        ForEach(items) { item in
-                            ContinueCard(item: item, width: cardWidth, showsNarrator: false, selection: selection)
-                        }
-                    }
-                    .padding(.horizontal, layout.margin)
-                }
-            case .row(let columns):
-                HStack(alignment: .top, spacing: HomeLayout.rowGap) {
-                    ForEach(items.prefix(columns)) { item in
-                        ContinueCard(item: item, width: nil, showsNarrator: true, selection: selection)
-                    }
-                    ForEach(0..<max(0, columns - items.count), id: \.self) { _ in
-                        Color.clear.frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(.horizontal, layout.margin)
-            }
-        }
     }
 }
 

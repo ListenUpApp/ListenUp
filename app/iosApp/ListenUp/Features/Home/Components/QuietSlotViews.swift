@@ -49,7 +49,7 @@ struct NothingInProgressView: View {
                 .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .restrictedMarker(bookId: next.id)
             VStack(alignment: .leading, spacing: 2) {
-                Text(String(localized: "home.next_in_a_series"))
+                Text(UpNextText.nextInASeries(next))
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text(next.title).font(.title3.bold())

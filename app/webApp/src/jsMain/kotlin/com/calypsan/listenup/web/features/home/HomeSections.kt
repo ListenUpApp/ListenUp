@@ -6,9 +6,14 @@ import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.Shelf
+import com.calypsan.listenup.client.domain.model.UpNextCard
+import com.calypsan.listenup.client.presentation.home.HomeConnectivity
 import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
+import com.calypsan.listenup.client.presentation.home.HomeUiState
 import com.calypsan.listenup.client.presentation.home.WeekChartColumn
 import com.calypsan.listenup.client.presentation.home.genreShareBars
+import com.calypsan.listenup.client.presentation.home.needsConnection
+import com.calypsan.listenup.client.presentation.home.upNextPlaces
 import com.calypsan.listenup.client.presentation.home.weekChartColumns
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
@@ -39,7 +44,10 @@ import com.calypsan.listenup.web.design.SkeletonRegion
 private const val TODAY_LABEL = "Today"
 
 /** The caps: desktop one row of up to six; the phone CSS shows the first four. */
-internal const val EVERYTHING_IN_PROGRESS_CAP = 6
+internal const val CONTINUE_LISTENING_CAP = 6
+
+/** How many of those the phone CSS shows. Up next leaves a place for a book in progress among them, on every width. */
+private const val PHONE_CARDS = 4
 
 /** The cover rung a card asks the server for, in px. */
 private const val CARD_COVER_RUNG = 168
@@ -48,6 +56,8 @@ private const val PERCENT = 100
 
 private const val STREAK_ICON_SIZE = 16
 
+private const val UP_NEXT_ICON_SIZE = 14
+
 private const val SKELETON_SHELVES = 2
 
 private const val ARIA_LABEL = "aria-label"
@@ -55,23 +65,26 @@ private const val ARIA_LABEL = "aria-label"
 /** A section's own heading is an H2, so anything headed inside it is an H3. */
 internal const val SECTION_HEADING_LEVEL = 2
 
-/** "Everything in progress", the loaded book first, with its header link. Absent when nothing is in progress. */
+/**
+ * "Continue listening": the next book in each reading order the reader follows, then every book in progress, the loaded
+ * one first, with its header link. Absent when there are none of either.
+ */
 @Composable
-internal fun EverythingInProgress(
-    items: List<ContinueListeningItem>,
+internal fun ContinueListeningSection(
+    state: HomeUiState.Ready,
     isWide: Boolean,
     actions: HomeActions,
     selection: BookSelection?,
 ) {
     Section(attrs = {
-        classes("home-section", "home-progress")
-        attr("aria-labelledby", "home-progress-h")
+        classes("home-section", "home-listening")
+        attr("aria-labelledby", "home-listening-h")
     }) {
         Div(attrs = { classes("home-section-row") }) {
             H2(attrs = {
-                id("home-progress-h")
-                classes("home-section-h", "home-progress-h")
-            }) { Text(HomeWords.EVERYTHING_IN_PROGRESS) }
+                id("home-listening-h")
+                classes("home-section-h", "home-listening-h")
+            }) { Text(HomeWords.CONTINUE_LISTENING) }
             Div(attrs = { classes("home-section-actions") }) {
                 // The way into selection on web: a pointer has no long-press. Hidden while selecting — the bulk
                 // bar's Done ends it.
@@ -82,8 +95,14 @@ internal fun EverythingInProgress(
             }
         }
         Div(attrs = { classes("home-continue") }) {
-            items.take(EVERYTHING_IN_PROGRESS_CAP).forEach { item ->
-                key(item.bookId) { HomeCard(item, isWide, actions.onOpenBook, selection) }
+            val inProgress = state.continueListening
+            val upNext =
+                state.upNext.take(upNextPlaces(PHONE_CARDS, upNext = state.upNext.size, inProgress = inProgress.size))
+            upNext.forEach { card ->
+                key(card.orderId) { UpNextHomeCard(card, state.connectivity, actions.onOpenBook, selection) }
+            }
+            inProgress.take(CONTINUE_LISTENING_CAP - upNext.size).forEach { item ->
+                key(item.bookId) { HomeCard(item, isWide, state.connectivity, actions.onOpenBook, selection) }
             }
         }
     }
@@ -101,6 +120,7 @@ internal fun EverythingInProgress(
 private fun HomeCard(
     item: ContinueListeningItem,
     isWide: Boolean,
+    connectivity: HomeConnectivity,
     onOpenBook: (String) -> Unit,
     selection: BookSelection?,
 ) {
@@ -113,7 +133,7 @@ private fun HomeCard(
         }
 
         is ContinueListeningItem.Ready -> {
-            ReadyCard(item.book, isWide, onOpenBook, selection)
+            ReadyCard(item.book, isWide, item.book.needsConnection(connectivity), onOpenBook, selection)
         }
     }
 }
@@ -122,43 +142,24 @@ private fun HomeCard(
 private fun ReadyCard(
     book: ContinueListeningBook,
     isWide: Boolean,
+    needsConnection: Boolean,
     onOpenBook: (String) -> Unit,
     selection: BookSelection?,
 ) {
-    val selecting = selection?.isSelecting == true
-    val isSelected = selection?.isSelected(book.bookId) == true
-    // While selecting, a press picks instead of opening — one gesture, two jobs, decided by the mode, exactly as the
-    // library grid does it.
-    val press = { selection.press(book.bookId) { onOpenBook(book.bookId) } }
-    Div(attrs = {
-        classes("home-card")
-        if (isSelected) classes("is-sel")
-        tabIndex(0)
-        attr("role", if (selecting) "checkbox" else "button")
-        if (selecting) attr("aria-checked", isSelected.toString())
-        attr(ARIA_LABEL, homeCardLabel(book, withNarrator = isWide))
-        onKeyDown { event ->
-            if (event.key == "Enter" || event.key == " ") {
-                event.preventDefault()
-                press()
-            }
+    HomeBookCard(
+        bookId = book.bookId,
+        label = homeCardLabel(book, withNarrator = isWide, needsConnection = needsConnection),
+        isDimmed = needsConnection,
+        onOpenBook = onOpenBook,
+        selection = selection,
+    ) {
+        CardCover(book.bookId, book.title, book.coverHash) {
+            ProgressBar(
+                value = book.progress,
+                look = ProgressLook.Overlay,
+                decorative = true,
+            )
         }
-        onClick { press() }
-    }) {
-        Cover(
-            title = book.title,
-            imageUrl = coverUrl(book.bookId, book.coverHash, width = CARD_COVER_RUNG),
-            size = null,
-            decorative = true,
-            overlay = {
-                RestrictedMarker(book.bookId)
-                ProgressBar(
-                    value = book.progress,
-                    look = ProgressLook.Overlay,
-                    decorative = true,
-                )
-            },
-        )
         Span(attrs = { classes("home-card-t") }) { Text(book.title) }
         if (book.authorNames.isNotBlank()) Span(attrs = { classes("home-card-a") }) { Text(book.authorNames) }
         if (isWide) {
@@ -166,25 +167,119 @@ private fun ReadyCard(
                 Span(attrs = { classes("home-card-n") }) { Text("Read by $names") }
             }
         }
-        Span(attrs = { classes("home-card-sub") }) { Text(timeLeftText(book.timeRemainingMs)) }
+        if (needsConnection) {
+            NeedsConnection()
+        } else {
+            Span(attrs = { classes("home-card-sub") }) { Text(timeLeftText(book.timeRemainingMs)) }
+        }
     }
+}
+
+/** The next book in a reading order the reader follows: "Up next · 8 of 12", its title and the order's name. */
+@Composable
+private fun UpNextHomeCard(
+    card: UpNextCard,
+    connectivity: HomeConnectivity,
+    onOpenBook: (String) -> Unit,
+    selection: BookSelection?,
+) {
+    val needsConnection = card.needsConnection(connectivity)
+    val label = HomeWords.upNextLabel(card)
+    HomeBookCard(
+        bookId = card.bookId,
+        label = if (needsConnection) "$label, ${HomeWords.NEEDS_CONNECTION_A11Y}" else label,
+        isDimmed = needsConnection,
+        onOpenBook = onOpenBook,
+        selection = selection,
+    ) {
+        CardCover(card.bookId, card.title, card.coverHash)
+        Span(attrs = { classes("home-up-next") }) {
+            Icon(WebIcon.ListOrdered, size = UP_NEXT_ICON_SIZE)
+            Span { Text(HomeWords.upNextPlace(card.number, card.total)) }
+        }
+        Span(attrs = { classes("home-card-t") }) { Text(card.title) }
+        Span(attrs = { classes("home-card-a") }) { Text(card.orderName) }
+        if (needsConnection) NeedsConnection()
+    }
+}
+
+@Composable
+private fun NeedsConnection() {
+    Span(attrs = { classes("home-card-n") }) { Text(HomeWords.NEEDS_CONNECTION) }
+}
+
+/** The shell of a Home card: one control named [label], which opens its book, or picks it while selecting. */
+@Composable
+private fun HomeBookCard(
+    bookId: String,
+    label: String,
+    isDimmed: Boolean,
+    onOpenBook: (String) -> Unit,
+    selection: BookSelection?,
+    content: @Composable () -> Unit,
+) {
+    val selecting = selection?.isSelecting == true
+    val isSelected = selection?.isSelected(bookId) == true
+    // While selecting, a press picks instead of opening — one gesture, two jobs, decided by the mode, exactly as the
+    // library grid does it.
+    val press = { selection.press(bookId) { onOpenBook(bookId) } }
+    Div(attrs = {
+        classes("home-card")
+        if (isSelected) classes("is-sel")
+        if (isDimmed) classes("is-dim")
+        tabIndex(0)
+        attr("role", if (selecting) "checkbox" else "button")
+        if (selecting) attr("aria-checked", isSelected.toString())
+        attr(ARIA_LABEL, label)
+        onKeyDown { event ->
+            if (event.key == "Enter" || event.key == " ") {
+                event.preventDefault()
+                press()
+            }
+        }
+        onClick { press() }
+    }) { content() }
+}
+
+/** A card's square art, with the lock over it and whatever else [overlay] adds. */
+@Composable
+private fun CardCover(
+    bookId: String,
+    title: String,
+    coverHash: String?,
+    overlay: @Composable () -> Unit = {},
+) {
+    Cover(
+        title = title,
+        imageUrl = coverUrl(bookId, coverHash, width = CARD_COVER_RUNG),
+        size = null,
+        decorative = true,
+        overlay = {
+            RestrictedMarker(bookId)
+            overlay()
+        },
+    )
 }
 
 /** "18h 40m left" — Library's wording on every card, whatever its length (no "Almost done"). */
 internal fun timeLeftText(remainingMs: Long): String =
     "${DurationFormatter.hoursMinutes(remainingMs.milliseconds)} left"
 
-/** "Babel, by R. F. Kuang, 11% listened, 18h 40m left"; wide pages add ", read by …". */
+/**
+ * "Babel, by R. F. Kuang, 11% listened, 18h 40m left"; wide pages add ", read by …". A card that [needsConnection] ends
+ * "not downloaded, needs a connection" instead.
+ */
 internal fun homeCardLabel(
     book: ContinueListeningBook,
     withNarrator: Boolean,
+    needsConnection: Boolean = false,
 ): String =
     listOfNotNull(
         book.title,
         book.authorNames.takeIf { it.isNotBlank() }?.let { "by $it" },
         book.narratorNames?.takeIf { withNarrator && it.isNotBlank() }?.let { "read by $it" },
         "${book.progressPercent}% listened",
-        timeLeftText(book.timeRemainingMs),
+        if (needsConnection) HomeWords.NEEDS_CONNECTION_A11Y else timeLeftText(book.timeRemainingMs),
     ).joinToString(", ")
 
 /**

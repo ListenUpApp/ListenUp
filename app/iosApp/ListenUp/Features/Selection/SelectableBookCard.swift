@@ -18,6 +18,8 @@ import SwiftUI
 struct SelectableBookCard<Label: View>: View {
     let bookId: String
     let selection: BookSelectionObserver?
+    /// An Up Next card's reading order, as the series page to open: its menu offers Show Reading Order.
+    var orderSeriesId: String?
     @ViewBuilder let label: () -> Label
 
     var body: some View {
@@ -31,16 +33,29 @@ struct SelectableBookCard<Label: View>: View {
             // library grid's `bookCell` (BooksContent).
             NavigationLink(value: BookDestination(id: bookId)) { label() }
                 .buttonStyle(.pressScaleCard)
-                .bookContextMenu(bookId: bookId, selection: selection) { label() }
+                .bookContextMenu(bookId: bookId, selection: selection, orderSeriesId: orderSeriesId) { label() }
         } else {
             NavigationLink(value: BookDestination(id: bookId)) { label() }
                 .buttonStyle(.pressScaleCard)
-                .bookContextMenu(bookId: bookId, selection: nil) { label() }
+                .bookContextMenu(bookId: bookId, selection: nil, orderSeriesId: orderSeriesId) { label() }
         }
     }
 }
 
 extension View {
+    /// Makes a Home card one VoiceOver stop saying `label`. While selecting it says whether the book is selected, and
+    /// drops the hint that a tap opens it.
+    func bookCardStop(_ label: String, bookId: String, selection: BookSelectionObserver?) -> some View {
+        let isSelecting = selection?.isSelecting == true
+        let isSelected = isSelecting && selection?.isSelected(bookId) == true
+        return accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            // VoiceOver speaks the trait as "Selected"; there is none for the opposite.
+            .accessibilityValue(isSelecting && !isSelected ? String(localized: "common.not_selected") : "")
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityHint(isSelecting ? "" : String(localized: "home.opens_book"))
+    }
+
     /// Overlays the multi-select selection circle (top-leading, matching `BookCoverCard`) when the
     /// screen is selecting. A no-op when `selection` is nil or not in selection mode.
     func bookSelectionCircle(bookId: String, selection: BookSelectionObserver?) -> some View {

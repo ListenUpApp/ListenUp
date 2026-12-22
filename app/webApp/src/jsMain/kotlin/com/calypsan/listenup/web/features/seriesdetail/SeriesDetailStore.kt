@@ -31,6 +31,8 @@ class SeriesDetailSession(
     val addSubSeries: StateFlow<AddSubSeriesUiState>,
     /** Fold or unfold one sub-series' group of books. */
     val onToggleSection: (seriesId: String) -> Unit,
+    /** Show the order with this id without following it. Called as the page opens, when the route names one. */
+    val onLookAtOrder: (orderId: String) -> Unit,
     /** Follow a reading order on this series. */
     val onChooseOrder: (SeriesOrderChoiceUi) -> Unit,
     /** Take back the pick a confirmation came with. */
@@ -77,6 +79,7 @@ fun graphSeriesDetail(koin: Koin): OpenSeriesDetail =
             orderMade = viewModel.orderMade,
             addSubSeries = viewModel.addSubSeries,
             onToggleSection = viewModel::toggleSection,
+            onLookAtOrder = { orderId -> viewModel.lookAtOrder(seriesId, orderId) },
             onChooseOrder = viewModel::chooseOrder,
             onUndoChoice = viewModel::undoChoice,
             onToggleNotInOrder = viewModel::toggleNotInOrder,

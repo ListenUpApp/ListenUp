@@ -41,6 +41,7 @@ import com.calypsan.listenup.web.features.home.homeActions
 import com.calypsan.listenup.web.features.home.readyHome
 import com.calypsan.listenup.web.features.home.scanning
 import com.calypsan.listenup.web.features.home.shelf
+import com.calypsan.listenup.web.features.home.upNextCard
 import com.calypsan.listenup.web.features.home.weekStats
 import com.calypsan.listenup.web.features.home.welcomeSlot
 import com.calypsan.listenup.web.features.match.failed
@@ -91,17 +92,17 @@ private fun homeShapes1(): Map<String, @Composable () -> Unit> =
                 homeActions(),
             )
         },
-        shape("#6: HomePage( readyHome(everythingInProgress = listOf(co") {
+        shape("#6: HomePage( readyHome(continueListening = listOf(co") {
             HomePage(
-                readyHome(everythingInProgress = [continuing("b1", "The Institute")]),
+                readyHome(continueListening = [continuing("b1", "The Institute")]),
                 weekStats(topGenres = [GenreShare("Fiction", 3), GenreShare("Sci-Fi", 1)]),
                 homeActions(),
             )
         },
-        shape("#7: HomePage( readyHome(everythingInProgress = listOf(Co") {
+        shape("#7: HomePage( readyHome(continueListening = listOf(Co") {
             // A slot whose book has not synced yet — the skeleton card's own classes.
             HomePage(
-                readyHome(everythingInProgress = [ContinueListeningItem.Loading("b2")]),
+                readyHome(continueListening = [ContinueListeningItem.Loading("b2")]),
                 weekStats(),
                 homeActions(),
             )
@@ -129,7 +130,7 @@ private fun homeShapes1(): Map<String, @Composable () -> Unit> =
             // A slot beside the stats on a wide page; the interim empty state; and a private shelf
             // with its lock and mosaic.
             HomePage(
-                readyHome(slot = finishedSlot(), everythingInProgress = []),
+                readyHome(slot = finishedSlot(), continueListening = []),
                 weekStats(),
                 homeActions(),
                 isWide = true,
@@ -183,6 +184,17 @@ private fun homeShapes2(): Map<String, @Composable () -> Unit> =
                 weekStats(currentStreakDays = 3, longestStreakDays = 9),
                 homeActions(),
                 isWide = true,
+            )
+        },
+        shape("#20: HomePage( readyHome(upNext = [upNextCard()], offline") {
+            HomePage(
+                readyHome(
+                    upNext = [upNextCard()],
+                    continueListening = [continuing("b1", "The Institute")],
+                    connectivity = HomeConnectivity.ServerUnreachable,
+                ),
+                weekStats(),
+                homeActions(),
             )
         },
     )

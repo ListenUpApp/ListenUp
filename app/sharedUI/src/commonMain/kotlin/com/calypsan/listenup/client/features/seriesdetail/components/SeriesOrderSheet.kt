@@ -112,7 +112,7 @@ private fun SeriesOrderSheetContent(
             matches.forEach { group ->
                 orderGroup(
                     group = group,
-                    selected = state.order.selected,
+                    selected = state.order.followed(),
                     onChoose = onChoose,
                     onEditOrder = onEditOrder,
                 )

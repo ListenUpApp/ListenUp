@@ -65,6 +65,8 @@ fun BookDetailScreen(
     onMatchDetailsClick: (bookId: String) -> Unit,
     onEditChaptersClick: (bookId: String) -> Unit,
     onSeriesClick: (seriesId: String) -> Unit,
+    /** Opens a series page showing one of its reading orders, without following it. */
+    onLookAtOrder: (seriesId: String, orderId: String) -> Unit,
     onContributorClick: (contributorId: String) -> Unit,
     onGenreClick: (genreId: String) -> Unit,
     onTagClick: (tagId: String, tagName: String) -> Unit,
@@ -181,6 +183,7 @@ fun BookDetailScreen(
                         onMatchDetailsClick = onMatchDetailsClick,
                         onEditChaptersClick = onEditChaptersClick,
                         onSeriesClick = onSeriesClick,
+                        onLookAtOrder = onLookAtOrder,
                         onContributorClick = onContributorClick,
                         onGenreClick = onGenreClick,
                         onTagClick = onTagClick,

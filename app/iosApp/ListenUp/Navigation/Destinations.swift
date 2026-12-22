@@ -24,9 +24,19 @@ struct BookReadersDestination: Hashable, Codable {
     let bookId: String
 }
 
-/// Series detail screen.
+/// Series detail screen. `orderId` opens it on a reading order without following it, for as long as that look lasts
+/// (``OrderLooks``). Both optionals decode as nil from a path saved before they existed.
 struct SeriesDestination: Hashable, Codable {
     let id: String
+    let orderId: String?
+    /// Sets this look apart from every other, even at the same order.
+    let lookId: UUID?
+
+    init(id: String, orderId: String? = nil) {
+        self.id = id
+        self.orderId = orderId
+        lookId = orderId.map { _ in UUID() }
+    }
 }
 
 /// Contributor (author/narrator) detail screen.

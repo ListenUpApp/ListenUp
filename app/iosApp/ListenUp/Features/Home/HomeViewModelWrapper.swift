@@ -108,8 +108,10 @@ struct HomeReady: Equatable {
     let timeOfDay: HomeTimeOfDay
     let firstName: String?
     let slot: HomeSlotItem
-    /// Every book in progress, the loaded one first (the shared rule): Everything in Progress.
-    let everythingInProgress: [ContinueItem]
+    /// Every book in progress, the loaded one first (the shared rule): Continue Listening.
+    let continueListening: [ContinueItem]
+    /// The next book in each reading order you follow, drawn before `continueListening` in the same row.
+    let upNext: [UpNextItem]
     let connectivity: HomeConnectivityState
     /// The Continue Listening failure's message while the rest of Home loaded, or nil.
     let continueListeningError: String?
@@ -137,9 +139,10 @@ struct HomeReady: Equatable {
         self.firstName = ready.firstName
         self.slot = HomeSlotItem(from: ready.slot)
         let connectivity = ready.connectivity
-        self.everythingInProgress = ready.everythingInProgress.map {
+        self.continueListening = ready.continueListening.map {
             ContinueItem(from: $0, connectivity: connectivity)
         }
+        self.upNext = ready.upNext.map { UpNextItem(from: $0, connectivity: connectivity) }
         self.connectivity = HomeConnectivityState(kmp: ready.connectivity)
         self.continueListeningError = ready.continueListeningError?.message
         func order(isWide: Bool) -> [HomeBlock] {
@@ -148,7 +151,7 @@ struct HomeReady: Equatable {
                 isOffline: ready.isOffline,
                 continueListeningFailed: ready.continueListeningError != nil,
                 showsStrip: ready.showsArrivalStrip,
-                hasEverythingInProgress: !ready.everythingInProgress.isEmpty,
+                hasInProgressRow: ready.hasInProgressRow,
                 isWide: isWide
             )
         }
@@ -164,7 +167,7 @@ extension HomeBlock {
         isOffline: Bool,
         continueListeningFailed: Bool,
         showsStrip: Bool,
-        hasEverythingInProgress: Bool,
+        hasInProgressRow: Bool,
         isWide: Bool
     ) -> [HomeBlock] {
         let rules = ExportedKotlinPackages.com.calypsan.listenup.client.presentation.home.self
@@ -173,7 +176,7 @@ extension HomeBlock {
             isOffline: isOffline,
             continueListeningFailed: continueListeningFailed,
             showsStrip: showsStrip,
-            hasEverythingInProgress: hasEverythingInProgress,
+            hasInProgressRow: hasInProgressRow,
             isWide: isWide
         ).map { HomeBlock($0) }
     }
@@ -189,7 +192,7 @@ extension HomeBlock {
         case .firstSync: self = .firstSync
         case .continueListeningFailed: self = .continueListeningFailed
         case .slotBesideStats: self = .slotBesideStats
-        case .everythingInProgress: self = .everythingInProgress
+        case .continueListening: self = .continueListening
         case .stats: self = .stats
         case .shelves: self = .shelves
         case .statsBesideShelves: self = .statsBesideShelves
@@ -309,6 +312,39 @@ struct ContinueItem: Identifiable, Equatable {
     }
 }
 
+// MARK: - Up Next item
+
+/// One Up Next card: the next book in a reading order you follow.
+struct UpNextItem: Identifiable, Equatable {
+    /// The order: each has one card, and it keeps its place when its next book changes.
+    let id: String
+    let orderName: String
+    let number: Int
+    let total: Int
+    /// The series page that shows the order.
+    let seriesId: String
+    let bookId: String
+    let title: String
+    let coverPath: String?
+    let coverHash: String?
+    /// Out of reach and not downloaded, by the rule a book in progress follows.
+    let needsConnection: Bool
+
+    init(from card: UpNextCard, connectivity: HomeConnectivity) {
+        let rules = ExportedKotlinPackages.com.calypsan.listenup.client.presentation.home.self
+        self.id = card.orderId
+        self.orderName = card.orderName
+        self.number = Int(card.number)
+        self.total = Int(card.total)
+        self.seriesId = card.seriesId
+        self.bookId = card.bookId
+        self.title = card.title
+        self.coverPath = card.coverPath
+        self.coverHash = card.coverHash
+        self.needsConnection = rules.needsConnection(card, connectivity: connectivity)
+    }
+}
+
 // MARK: - Shelf item
 
 /// One "My Shelves" card.
@@ -390,7 +426,7 @@ struct FinishedSlot: Equatable {
     }
 }
 
-/// The next book in a series — the card's Play next book, NothingInProgress's candidate.
+/// The next book in a reading order or a series — the card's Play next book, NothingInProgress's candidate.
 struct NextBookItem: Equatable {
     let id: String
     let title: String
@@ -400,6 +436,8 @@ struct NextBookItem: Equatable {
     let seriesName: String
     let sequenceLabel: String?
     let durationMs: Int64
+    /// The reading order it comes from, or nil when it is simply the next in the series.
+    let orderName: String?
 
     init(from next: NextInSeries) {
         self.id = next.bookId
@@ -410,6 +448,7 @@ struct NextBookItem: Equatable {
         self.seriesName = next.seriesName
         self.sequenceLabel = next.sequenceLabel
         self.durationMs = next.durationMs
+        self.orderName = next.order?.name
     }
 }
 

@@ -18,6 +18,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -29,6 +30,8 @@ internal class OpenPage(
     val repository: FakeReadingOrderRepository,
     val errorBus: ErrorBus,
     private val positions: MutableStateFlow<Map<BookId, PlaybackPosition>>,
+    /** The screen watching the page: cancel it to put the page in the background. */
+    val screen: Job,
 ) {
     val ready get() = viewModel.state.value.shouldBeInstanceOf<SeriesDetailUiState.Ready>()
     val numbered get() = ready.order.list.shouldBeInstanceOf<SeriesOrderList.Numbered>()
@@ -92,8 +95,8 @@ internal fun TestScope.openPage(
             seriesEditRepository = mock(),
             errorBus = errorBus,
         )
-    backgroundScope.launch { viewModel.state.collect { } }
+    val screen = backgroundScope.launch { viewModel.state.collect { } }
     viewModel.loadSeries(seriesId)
     advanceUntilIdle()
-    return OpenPage(viewModel, repository, errorBus, positions)
+    return OpenPage(viewModel, repository, errorBus, positions, screen)
 }

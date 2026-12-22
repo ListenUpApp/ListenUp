@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceU
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderGroupUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderOptionUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesSectionKind
 
 // What a series page says about reading orders: en.json's `series.order_*`, word for word.
@@ -38,7 +39,7 @@ internal fun orderGroups(state: SeriesDetailUiState.Ready): List<OrderGroup> {
             val isInherited = inheritedFrom != null && row.choice == state.order.selected
             if (isInherited) row.copy(detail = facts(row.detail, following)) else row
         }
-    return [OrderGroup("Built in", builtIn)] + state.order.groups.map { it.toOrderGroup(following) }
+    return [OrderGroup("Built in", builtIn)] + state.order.groups.map { it.toOrderGroup(state.order, following) }
 }
 
 /** The groups with only the orders whose name holds [query], dropping a group left with none. */
@@ -116,7 +117,8 @@ internal fun placeLine(place: BookPlaceUi): String {
 /** Several facts on one line: "By Simon · 12 books". A null one is left out. */
 internal fun facts(vararg facts: String?): String = facts.filterNotNull().joinToString(" · ")
 
-private fun orderName(
+/** What an order is called: a built-in one by its own name, any other by [userMadeName]. */
+internal fun orderName(
     choice: SeriesOrderChoiceUi,
     userMadeName: String?,
 ): String =
@@ -136,21 +138,25 @@ private fun seriesOrderDetail(state: SeriesDetailUiState.Ready): String {
     }
 }
 
-private fun SeriesOrderGroupUi.toOrderGroup(following: String): OrderGroup =
+private fun SeriesOrderGroupUi.toOrderGroup(
+    order: SeriesOrderUi,
+    following: String,
+): OrderGroup =
     OrderGroup(
         label = if (isOwn) "Made for $seriesName" else fromSeries(seriesName),
         rows =
             options.map { option ->
+                val choice = SeriesOrderChoiceUi.UserMade(option.orderId)
                 OrderRow(
-                    choice = SeriesOrderChoiceUi.UserMade(option.orderId),
+                    choice = choice,
                     name = option.name,
-                    detail = option.detail(following),
+                    detail = option.detail(following.takeIf { choice == order.followedHere }),
                 )
             },
     )
 
 /** "By Simon · 6 of 12 books are here · Following on Cosmere". */
-private fun SeriesOrderOptionUi.detail(following: String): String =
+private fun SeriesOrderOptionUi.detail(following: String?): String =
     facts(
         makerName?.let(::madeBy),
         when (booksHere) {
@@ -158,8 +164,12 @@ private fun SeriesOrderOptionUi.detail(following: String): String =
             1 -> "1 of $total books is here"
             else -> "$booksHere of $total books are here"
         },
-        following.takeIf { isSelected },
+        following,
     )
+
+/** The order the page would show if nobody were just looking: the one a row may call followed. */
+private val SeriesOrderUi.followedHere: SeriesOrderChoiceUi?
+    get() = if (justLooking == null) selected else justLooking?.followed
 
 private fun madeBy(name: String): String = "By $name"
 

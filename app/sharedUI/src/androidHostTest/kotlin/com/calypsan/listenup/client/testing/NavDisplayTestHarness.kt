@@ -98,6 +98,13 @@ class NavDisplayTestHarness(
     }
 
     /**
+     * Change the back stack the way the app does, through its own navigation functions.
+     */
+    fun navigateBy(change: NavBackStack<NavKey>.() -> Unit) {
+        composeRule.runOnIdle { backStack.change() }
+    }
+
+    /**
      * Pop the top entry.
      */
     fun pop() {

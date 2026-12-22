@@ -69,6 +69,7 @@ import listenup.composeapp.generated.resources.player_sheet_fading_body
 import listenup.composeapp.generated.resources.player_sheet_fading_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
+import com.calypsan.listenup.client.features.home.nextBookLabel
 
 /** The next book's cover: square, like every cover in the player (F4). */
 private val NextCover = 56.dp
@@ -240,7 +241,7 @@ private fun FinishedRating(
     }
 }
 
-/** "Next in the series": a square cover, the title, and its place in the series. */
+/** "Next in the series" or in a reading order: a square cover, the title, and its place there. */
 @Composable
 private fun NextBookRow(next: NextInSeries) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +261,7 @@ private fun NextBookRow(next: NextInSeries) {
         )
         Column {
             Text(
-                stringResource(Res.string.home_next_in_series),
+                nextBookLabel(next, seriesLabel = Res.string.home_next_in_series),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -270,7 +271,7 @@ private fun NextBookRow(next: NextInSeries) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            next.sequenceLabel?.let { sequence ->
+            (next.order?.run { number.toString() } ?: next.sequenceLabel)?.let { sequence ->
                 Text(
                     stringResource(Res.string.player_np_next_in_series_book, sequence),
                     style = MaterialTheme.typography.bodySmall,

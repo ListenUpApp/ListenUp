@@ -386,6 +386,47 @@ struct MainShellModelTests {
         #expect(decoded.focus == nil)
     }
 
+    @Test func aSeriesDestinationDecodesWithoutAnOrder() throws {
+        let decoded = try JSONDecoder().decode(SeriesDestination.self, from: Data(#"{"id":"cosmere"}"#.utf8))
+        #expect(decoded == SeriesDestination(id: "cosmere"))
+    }
+
+    @Test func aSeriesDestinationOnAnOrderRoundTrips() throws {
+        let destination = SeriesDestination(id: "cosmere", orderId: "in-world")
+        let decoded = try JSONDecoder().decode(SeriesDestination.self, from: JSONEncoder().encode(destination))
+        #expect(decoded == destination)
+    }
+
+    /// Only the looks still in a stack are saved, and the stacks themselves never change.
+    @Test func anEndedLookIsSavedBesideItsPath() throws {
+        let shell = MainShellModel()
+        let kept = SeriesDestination(id: "cosmere", orderId: "in-world")
+        let popped = SeriesDestination(id: "cosmere", orderId: "in-world")
+        shell.open(kept)
+        let path = shell.path(for: .home)
+        shell.orderLooks.end(kept)
+        shell.orderLooks.end(popped)
+        #expect(shell.path(for: .home) == path)
+
+        let restored = MainShellModel()
+        let saved = try #require(shell.sceneState())
+        restored.restore(from: saved)
+        #expect(restored.orderLooks.orderId(for: kept) == nil)
+        #expect(restored.orderLooks.orderId(for: popped) == "in-world")
+    }
+
+    /// Saved before looks were.
+    @Test func aSnapshotWithoutEndedLooksRestores() throws {
+        let saved = MainShellModel()
+        saved.selectedTab = .discover
+        let data = try #require(saved.sceneState())
+        var snapshot = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(snapshot.removeValue(forKey: "endedOrderLooks") != nil)
+        let restored = MainShellModel()
+        restored.restore(from: try JSONSerialization.data(withJSONObject: snapshot))
+        #expect(restored.selectedTab == .discover)
+    }
+
     @Test func aBookDestinationWithItsReadersInViewRoundTrips() throws {
         let destination = BookDestination(id: "wok", focus: .readers)
         let decoded = try JSONDecoder().decode(BookDestination.self, from: JSONEncoder().encode(destination))

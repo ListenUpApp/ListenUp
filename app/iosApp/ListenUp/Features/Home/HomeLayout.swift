@@ -1,11 +1,12 @@
 import CoreGraphics
+import Shared
 
 /// How Home spends the width it is given — pure, so the responsive contract is tested rather than buried in view
 /// code (iosApp rule 12). The order of its sections is the shared `homeBlocks` rule.
 ///
 /// A window narrower than `minimumWideWidth` is one column with a scrolling rail. A wider one (an iPad with its
 /// sidebar is ~860pt of content) sets the stats card first at 380pt beside the shelves, or beside the slot when there
-/// is one, and draws Everything in Progress as one row of up to five columns that flow with the width (board Home-iPad).
+/// is one, and draws Continue Listening as one row of up to five columns that flow with the width (board Home-iPad).
 struct HomeLayout: Equatable {
     enum Arrangement: Equatable {
         case column
@@ -46,8 +47,20 @@ struct HomeLayout: Equatable {
     }
 }
 
+extension HomeLayout {
+    /// How many Up Next cards the row draws: all of them where it scrolls, else the shared rule, which leaves a
+    /// place for a book in progress.
+    func upNextPlaces(upNext: Int, inProgress: Int) -> Int {
+        guard case .row(let columns) = rail else { return upNext }
+        let rules = ExportedKotlinPackages.com.calypsan.listenup.client.presentation.home.self
+        return Int(
+            rules.upNextPlaces(cardsThatFit: Int32(columns), upNext: Int32(upNext), inProgress: Int32(inProgress))
+        )
+    }
+}
+
 /// One section of Home. The order is the shared `homeBlocks` rule; this is its native projection.
 enum HomeBlock: Hashable {
     case offline, firstSyncStrip, finished, nothingInProgress, welcome, firstSync, continueListeningFailed
-    case slotBesideStats, everythingInProgress, stats, shelves, statsBesideShelves
+    case slotBesideStats, continueListening, stats, shelves, statsBesideShelves
 }

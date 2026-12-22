@@ -32,6 +32,36 @@ enum HomeCardText {
     }
 }
 
+/// What an Up Next card, and a card offering the next book, say.
+enum UpNextText {
+    /// "Up Next · 8 of 12"
+    static func place(number: Int, total: Int) -> String {
+        String(format: String(localized: "home.up_next_place_ios"), Int32(number), Int32(total))
+    }
+
+    /// "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12", with ", not downloaded, needs a connection"
+    /// at the end when it can't play here.
+    static func label(_ item: UpNextItem) -> String {
+        let card = String(
+            format: String(localized: "home.up_next_a11y"),
+            item.orderName, item.title, Int32(item.number), Int32(item.total)
+        )
+        return item.needsConnection ? "\(card), \(String(localized: "home.needs_connection_a11y"))" : card
+    }
+
+    /// "Next in Ultimate Read Order", or "Next in the Series" for a book from no order.
+    static func nextInSeries(_ next: NextBookItem) -> String {
+        next.orderName.map(nextInOrder) ?? String(localized: "home.next_in_series_ios")
+    }
+
+    /// The same with nothing in progress, where the series isn't on screen: "Next in a series you're reading".
+    static func nextInASeries(_ next: NextBookItem) -> String {
+        next.orderName.map(nextInOrder) ?? String(localized: "home.next_in_a_series")
+    }
+
+    private static func nextInOrder(_ name: String) -> String { String(localized: .homeNextInOrderIos(name)) }
+}
+
 /// What the just-finished card says.
 enum FinishedCardText {
     /// "Finished Today", "Finished Yesterday", "Finished 3 Days Ago" — title case throughout, as Home's "Up Next"

@@ -1,0 +1,61 @@
+package com.calypsan.listenup.client.domain.usecase.readingorder
+
+import com.calypsan.listenup.client.domain.model.BookDownloadStatus
+import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.UpNextCard
+import com.calypsan.listenup.client.domain.readingorder.UpNext
+import com.calypsan.listenup.client.domain.readingorder.upNextCards
+import com.calypsan.listenup.client.domain.repository.BookRepository
+import com.calypsan.listenup.client.domain.repository.DownloadRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/**
+ * Home's Up next cards, live from Room. Only Home asks: a book the reader hasn't started is nothing to resume, so it
+ * never joins Continue Listening, which the cars, the assistants and Resume also read.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class ObserveUpNextUseCase(
+    private val observeFollowedReading: ObserveFollowedReadingUseCase,
+    private val bookRepository: BookRepository,
+    private val downloadRepository: DownloadRepository,
+) {
+    operator fun invoke(): Flow<List<UpNextCard>> =
+        observeFollowedReading()
+            .map { upNextCards(it.orders, it.states) }
+            .distinctUntilChanged()
+            .flatMapLatest { upNext -> if (upNext.isEmpty()) flowOf([]) else cardsFor(upNext) }
+            .distinctUntilChanged()
+
+    private fun cardsFor(upNext: List<UpNext>): Flow<List<UpNextCard>> =
+        combine(
+            bookRepository.observeBookListItems(upNext.map { it.bookId.value }),
+            downloadRepository.observeAllStatuses(),
+        ) { books, downloads ->
+            val booksById = books.associateBy { it.id }
+            upNext.mapNotNull { next -> booksById[next.bookId]?.let { next.toCard(it, downloads) } }
+        }
+}
+
+private fun UpNext.toCard(
+    book: BookListItem,
+    downloads: Map<String, BookDownloadStatus>,
+) = UpNextCard(
+    orderId = orderId.value,
+    orderName = orderName,
+    number = number,
+    total = total,
+    seriesId = seriesId.value,
+    bookId = bookId.value,
+    title = book.title,
+    authorNames = book.authorNames,
+    narratorNames = book.narrators.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+    coverPath = book.coverPath,
+    coverHash = book.coverHash,
+    isDownloaded = downloads[bookId.value] is BookDownloadStatus.Completed,
+)

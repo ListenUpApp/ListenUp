@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 
 /** Spec §2.5 on Android: one label per card, author always, narrator only on wide windows, no now-playing marker. */
 @RunWith(RobolectricTestRunner::class)
-class EverythingInProgressSectionTest {
+class ContinueListeningSectionTest {
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -45,8 +45,9 @@ class EverythingInProgressSectionTest {
         onOpenInProgress: () -> Unit = {},
     ) = composeRule.setContent {
         MaterialTheme {
-            EverythingInProgressSection(
+            ContinueListeningSection(
                 items = [babel(), ContinueListeningItem.Loading("pending")],
+                upNext = [],
                 width = width,
                 selection = HomeSelection.None,
                 onOpenBook = onOpenBook,
@@ -60,7 +61,7 @@ class EverythingInProgressSectionTest {
         var opened: String? = null
         show(HomeWidth.Compact, onOpenBook = { opened = it })
 
-        composeRule.onNodeWithText("Everything in progress").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue listening").assertIsDisplayed()
         composeRule
             .onNodeWithContentDescription("Babel, by R. F. Kuang, 11 percent listened, 18h 40m left")
             .performClick()
@@ -77,10 +78,10 @@ class EverythingInProgressSectionTest {
     }
 
     @Test
-    fun `the header says Everything in progress and In Library opens the In progress Library`() {
+    fun `the header says Continue listening and In Library opens the In progress Library`() {
         var opened = false
         show(HomeWidth.Compact, onOpenInProgress = { opened = true })
-        composeRule.onNodeWithText("Everything in progress").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue listening").assertIsDisplayed()
         composeRule.onNodeWithText("In Library").performClick()
         opened shouldBe true
     }

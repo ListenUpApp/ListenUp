@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookDocument
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.Collection
@@ -92,6 +93,7 @@ class BookDetailViewModel(
     loadedBookRepository: LoadedBookRepository,
     private val playhead: LoadedBookPlayhead,
     private val loadedBookRetry: LoadedBookRetry,
+    observeBookOrders: (bookId: String) -> Flow<BookOrders>,
 ) : ViewModel() {
     /**
      * The requested book id. Writing it is the single entry point for switching books; every per-book flow
@@ -156,6 +158,13 @@ class BookDetailViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BookDetailAmbient())
 
+    // The reading orders that hold the requested book, with the id they are for: one book's lines never show on another.
+    private val orders: StateFlow<Pair<String, BookOrders>?> =
+        bookIdFlow
+            .filterNotNull()
+            .flatMapLatest { id -> observeBookOrders(id).map { id to it } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
     // Room's word on the requested book, folded into [page] together with the overlay it retires. Emits nothing:
     // it is merged into [state] only so it runs exactly while a screen watches.
     private val roomWrites: Flow<Nothing> =
@@ -166,13 +175,19 @@ class BookDetailViewModel(
 
     val state: StateFlow<BookDetailUiState> =
         merge(
-            combine(bookIdFlow, page, ambient) { requested, current, ambientFacts ->
+            combine(
+                flow = bookIdFlow,
+                flow2 = page,
+                flow3 = ambient,
+                flow4 = orders,
+            ) { requested, current, ambientFacts, bookOrders ->
                 bookDetailUiState(
                     requestedBookId = requested,
                     load = current.load,
                     ambient = ambientFacts,
                     overlay = current.overlay,
                     orderLatch = current.orderLatch,
+                    orders = bookOrders?.takeIf { [bookId, _] -> bookId == requested }?.second ?: BookOrders(),
                 )
             },
             roomWrites,

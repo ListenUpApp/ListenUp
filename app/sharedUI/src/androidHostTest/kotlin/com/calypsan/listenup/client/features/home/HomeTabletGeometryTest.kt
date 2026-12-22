@@ -40,7 +40,7 @@ class HomeTabletGeometryTest {
                         state =
                             homeReady(
                                 slot = HomeSlot.Absent,
-                                everythingInProgress = (1..6).map { readyItem("b$it") },
+                                continueListening = (1..6).map { readyItem("b$it") },
                                 shelves = fourShelves(),
                             ),
                         stats = weekWithStreak(),

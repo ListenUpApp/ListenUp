@@ -349,6 +349,7 @@ struct BookDetailView: View {
     @State var matchTarget: BookMatchTarget?
     @State var showReleaseConfirmation = false
     @State var showCast = false
+    @State var isOrderListOpen = false
     /// Files & Audio or Maps & Illustrations, open from the Details rows or the scan warning's Review.
     @State var detailsSheet: BookDetailsSheet?
 

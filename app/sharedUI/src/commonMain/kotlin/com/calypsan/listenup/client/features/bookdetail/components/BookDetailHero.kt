@@ -74,6 +74,7 @@ internal fun BookDetailHeroBand(
     onSeriesClick: (String) -> Unit,
     onShowCast: (CastRole) -> Unit,
     modifier: Modifier = Modifier,
+    orders: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.screenMargin),
@@ -99,6 +100,7 @@ internal fun BookDetailHeroBand(
             onContributorClick = onContributorClick,
             onSeriesClick = onSeriesClick,
             onShowCast = onShowCast,
+            orders = orders,
         )
         HeroStatChips(durationMs = durationMs, year = year, abridged = abridged, centered = true)
     }
@@ -130,6 +132,7 @@ internal fun WideHeroBand(
     resumeUnit: @Composable () -> Unit,
     actions: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    orders: @Composable () -> Unit = {},
     social: @Composable () -> Unit = {},
 ) {
     Row(
@@ -157,6 +160,7 @@ internal fun WideHeroBand(
                 onContributorClick = onContributorClick,
                 onSeriesClick = onSeriesClick,
                 onShowCast = onShowCast,
+                orders = orders,
             )
             HeroStatChips(durationMs = durationMs, year = year, abridged = abridged, centered = false)
             // Capped so Resume holds at least half the row and the unit's line keeps a readable length.
@@ -211,6 +215,7 @@ private fun ColumnScope.HeroIdentity(
     onContributorClick: (String) -> Unit,
     onSeriesClick: (String) -> Unit,
     onShowCast: (CastRole) -> Unit,
+    orders: @Composable () -> Unit,
 ) {
     val textAlign = if (centered) TextAlign.Center else TextAlign.LayoutStart
     val lineArrangement = Arrangement.spacedBy(0.dp, if (centered) Alignment.CenterHorizontally else Alignment.Start)
@@ -225,6 +230,7 @@ private fun ColumnScope.HeroIdentity(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+    orders()
 
     val baseTitleStyle =
         if (titleStyleSize ==

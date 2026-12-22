@@ -150,10 +150,38 @@ struct SeriesOrderPageTests {
     }
 }
 
+/// A page opened on an order the reader doesn't follow there.
+@Suite("Series order just looking")
+struct SeriesOrderJustLookingTests {
+    private func page(_ order: SeriesOrderUi) -> SeriesOrderPage { SeriesOrderPage(Fixture.ready(order: order)) }
+
+    @Test func theNoteNamesTheOrderYouFollow() {
+        #expect(page(Fixture.looking()).justLooking?.note == "Just looking. You follow In-world chronology here.")
+        let builtIn = page(Fixture.looking(following: SeriesOrderChoiceUiPublication.shared, name: nil))
+        #expect(builtIn.justLooking?.note == "Just looking. You follow Publication Order here.")
+    }
+
+    @Test func whereNobodyChoseTheNoteNamesNothingAndTheMenuTicksSeriesOrder() {
+        let page = page(Fixture.looking(following: nil, name: nil))
+        #expect(page.justLooking?.note == "Just looking.")
+        #expect(page.followed == .series)
+    }
+
+    @Test func theButtonSaysYouAreJustLooking() {
+        #expect(page(Fixture.looking()).accessibilityValue == "Ultimate Read Order, Just looking.")
+    }
+
+    @Test func anOrderYouFollowIsTheOneShowing() {
+        let page = page(Fixture.following())
+        #expect(page.justLooking == nil)
+        #expect(page.followed == Fixture.ultimatePick)
+    }
+}
+
 /// What the pop-up button and the full list offer.
 @Suite("Series order menu")
 struct SeriesOrderMenuTests {
-    private func page(orders count: Int, selected: String) -> SeriesOrderPage {
+    private func page(orders count: Int, selected: String, look: JustLookingUi? = nil) -> SeriesOrderPage {
         let own = (1...count).map { Fixture.option("o\($0)", "Order \($0)", isSelected: "o\($0)" == selected) }
         let order = SeriesOrderUi(
             selected: SeriesOrderChoiceUiUserMade(orderId: selected),
@@ -162,7 +190,8 @@ struct SeriesOrderMenuTests {
                 Fixture.group(Fixture.mistborn, isOwn: true, own),
                 Fixture.group(Fixture.cosmere, isOwn: false, [Fixture.option("up", "From Above", booksHere: 6)])
             ],
-            list: Fixture.numbered()
+            list: Fixture.numbered(),
+            justLooking: look
         )
         return SeriesOrderPage(Fixture.ready(name: "Mistborn", order: order))
     }
@@ -194,6 +223,23 @@ struct SeriesOrderMenuTests {
     @Test func theOrderShowingIsAlwaysInTheMenu() {
         let page = page(orders: 8, selected: "o8")
         #expect(picks(page.menuGroups) == [.series, .publication] + [1, 2, 3, 4, 8].map { .userMade("o\($0)") })
+    }
+
+    @Test func theOrderShowingAndTheOneYouFollowAreBothInTheMenu() {
+        let look = JustLookingUi(
+            followed: SeriesOrderChoiceUiUserMade(orderId: "o8"), followedName: "Order 8", followedInheritedFrom: nil
+        )
+        let page = page(orders: 8, selected: "o7", look: look)
+        #expect(picks(page.menuGroups) == [.series, .publication] + [1, 2, 3, 7, 8].map { .userMade("o\($0)") })
+    }
+
+    @Test func theOrderYouFollowIsInTheMenuWhileYouLookAtAnother() {
+        let look = JustLookingUi(
+            followed: SeriesOrderChoiceUiUserMade(orderId: "o8"), followedName: "Order 8", followedInheritedFrom: nil
+        )
+        let page = page(orders: 8, selected: "o2", look: look)
+        #expect(page.followed == .userMade("o8"))
+        #expect(picks(page.menuGroups).contains(.userMade("o8")))
     }
 
     @Test func searchFindsAnOrderByNameAndDropsEmptyGroups() {

@@ -1,16 +1,17 @@
 package com.calypsan.listenup.client.presentation.home
 
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.core.Failure
-import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.SyncState
+import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.Reachability
@@ -39,7 +40,10 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -49,6 +53,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
@@ -81,6 +86,7 @@ class HomeViewModelTest :
             val syncRepository: SyncRepository = mock()
             val userFlow = MutableStateFlow<User?>(null)
             val continueListeningFlow = MutableStateFlow<List<ContinueListeningItem>>([])
+            var upNextFlow: Flow<List<UpNextCard>> = flowOf([])
             val scanProgressFlow =
                 MutableStateFlow<com.calypsan.listenup.client.domain.model.ScanProgressState?>(null)
             val syncStateFlow = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -105,6 +111,7 @@ class HomeViewModelTest :
                     shelfRepository = shelfRepository,
                     syncRepository = syncRepository,
                     slotPresenter = rig.presenter(),
+                    observeUpNext = { upNextFlow },
                     serverReachability = reachability,
                     networkMonitor = network,
                     activeServerUrl = activeServerUrl,
@@ -221,7 +228,7 @@ class HomeViewModelTest :
                 val viewModel = fixture.build().also { keepStateHot(it) }
                 advanceUntilIdle()
                 val initial = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
-                initial.everythingInProgress.isEmpty() shouldBe true
+                initial.continueListening.isEmpty() shouldBe true
 
                 // When - flow emits new data
                 val items =
@@ -235,12 +242,12 @@ class HomeViewModelTest :
                 // Then - state should update reactively
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.isLoading shouldBe false
-                ready.everythingInProgress.size shouldBe 2
-                (ready.everythingInProgress[0] as ContinueListeningItem.Ready).book.title shouldBe "Book 1"
+                ready.continueListening.size shouldBe 2
+                (ready.continueListening[0] as ContinueListeningItem.Ready).book.title shouldBe "Book 1"
             }
         }
 
-        test("Everything in progress updates reactively when a new book is played") {
+        test("Continue listening updates reactively when a new book is played") {
             runTest {
                 // Given - start with one book, and a loaded book that is not in the list
                 val fixture = createFixture()
@@ -253,7 +260,7 @@ class HomeViewModelTest :
                 advanceUntilIdle()
                 viewModel.state.value
                     .shouldBeInstanceOf<HomeUiState.Ready>()
-                    .everythingInProgress.size shouldBe 1
+                    .continueListening.size shouldBe 1
 
                 // When - new book is played (Flow emits updated list)
                 fixture.continueListeningFlow.value =
@@ -265,8 +272,8 @@ class HomeViewModelTest :
 
                 // Then - UI updates immediately without manual refresh
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
-                ready.everythingInProgress.size shouldBe 2
-                (ready.everythingInProgress[0] as ContinueListeningItem.Ready).book.title shouldBe "New Book"
+                ready.continueListening.size shouldBe 2
+                (ready.continueListening[0] as ContinueListeningItem.Ready).book.title shouldBe "New Book"
             }
         }
 
@@ -490,14 +497,14 @@ class HomeViewModelTest :
                 advanceUntilIdle()
                 viewModel.state.value
                     .shouldBeInstanceOf<HomeUiState.Ready>()
-                    .everythingInProgress
+                    .continueListening
                     .isEmpty() shouldBe true
 
                 viewModel.refresh()
                 advanceUntilIdle()
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
-                ready.everythingInProgress.map { it.bookId } shouldBe ["book-1"]
+                ready.continueListening.map { it.bookId } shouldBe ["book-1"]
             }
         }
 
@@ -706,7 +713,7 @@ class HomeViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe ["a", "b"]
+                ready.continueListening.map { it.bookId } shouldBe ["a", "b"]
                 ready.timeOfDay shouldBe TimeOfDay.Morning
                 ready.firstName shouldBe "John"
                 ready.connectivity shouldBe HomeConnectivity.Online
@@ -724,11 +731,11 @@ class HomeViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe ["b", "a"]
+                ready.continueListening.map { it.bookId } shouldBe ["b", "a"]
             }
         }
 
-        test("nothing loaded and one book in progress: no hero, Everything in progress holds it") {
+        test("nothing loaded and one book in progress: no hero, Continue listening holds it") {
             runTest {
                 val fixture = createFixture()
                 fixture.continueListeningFlow.value = [createReadyItem(bookId = "a")]
@@ -737,7 +744,7 @@ class HomeViewModelTest :
                 advanceUntilIdle()
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe ["a"]
+                ready.continueListening.map { it.bookId } shouldBe ["a"]
             }
         }
 
@@ -967,7 +974,163 @@ class HomeViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress shouldBe []
+                ready.continueListening shouldBe []
+            }
+        }
+
+        // ========== Up next ==========
+
+        test("with only Up next cards the row is there, and nothing in progress gives way to them and comes back") {
+            runTest {
+                val fixture = createFixture()
+                fixture.rig.finish("old", hoursAgo = 24 * 30)
+                val cards = MutableStateFlow([upNextCard("well")])
+                fixture.upNextFlow = cards
+                val viewModel = fixture.build().also { keepStateHot(it) }
+                advanceUntilIdle()
+
+                viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>().run {
+                    upNext shouldBe [upNextCard("well")]
+                    continueListening shouldBe []
+                    hasInProgressRow shouldBe true
+                    slot shouldBe HomeSlot.Absent
+                }
+
+                cards.value = []
+                advanceUntilIdle()
+                viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>().run {
+                    hasInProgressRow shouldBe false
+                    slot.shouldBeInstanceOf<HomeSlot.NothingInProgress>()
+                }
+            }
+        }
+
+        test("nothing in progress never flashes while Up next loads: Home waits for its first answer") {
+            runTest {
+                val fixture = createFixture()
+                fixture.rig.finish("old", hoursAgo = 24 * 30)
+                val cards = MutableSharedFlow<List<UpNextCard>>()
+                fixture.upNextFlow = cards
+                val viewModel = fixture.build()
+                val slots = mutableListOf<HomeSlot>()
+                backgroundScope.launch {
+                    viewModel.state.filterIsInstance<HomeUiState.Ready>().collect { slots += it.slot }
+                }
+                runCurrent()
+                advanceUntilIdle()
+                viewModel.state.value shouldBe HomeUiState.Loading
+
+                cards.emit([upNextCard("well")])
+                runCurrent()
+                advanceUntilIdle()
+                slots.distinct() shouldBe [HomeSlot.Absent]
+            }
+        }
+
+        test("nothing in progress stays away when the Up next book is started on another device") {
+            runTest {
+                val fixture = createFixture()
+                fixture.rig.finish("old", hoursAgo = 24 * 30)
+                val cards = MutableStateFlow([upNextCard("well")])
+                fixture.upNextFlow = cards
+                val viewModel = fixture.build().also { keepStateHot(it) }
+                advanceUntilIdle()
+
+                fixture.rig.play("well", hoursAgo = 0)
+                fixture.continueListeningFlow.value = [readyItem("well")]
+                cards.value = []
+                advanceUntilIdle()
+                viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>().run {
+                    continueListening.map { it.bookId } shouldBe ["well"]
+                    slot shouldBe HomeSlot.Absent
+                }
+            }
+        }
+
+        test("no Up next card while the library is still arriving, whichever way it arrives") {
+            runTest {
+                val arrivals: List<(TestFixture) -> MutableStateFlow<Boolean>> =
+                    [{ it.firstCatchUpFlow }, { it.buildingInitialLibraryFlow }]
+                for (arrivalOf in arrivals) {
+                    val fixture = createFixture()
+                    fixture.upNextFlow = flowOf([upNextCard("well")])
+                    arrivalOf(fixture).value = true
+                    val viewModel = fixture.build().also { keepStateHot(it) }
+                    advanceUntilIdle()
+                    viewModel.state.value
+                        .shouldBeInstanceOf<HomeUiState.Ready>()
+                        .upNext shouldBe []
+
+                    arrivalOf(fixture).value = false
+                    advanceUntilIdle()
+                    viewModel.state.value
+                        .shouldBeInstanceOf<HomeUiState.Ready>()
+                        .upNext shouldBe [upNextCard("well")]
+                }
+            }
+        }
+
+        test("nothing in progress never flashes when the first sync ends: its skeleton stays until Up next answers") {
+            runTest {
+                val fixture = createFixture()
+                fixture.rig.finish("old", hoursAgo = 24 * 30)
+                fixture.firstCatchUpFlow.value = true
+                val cards = MutableSharedFlow<List<UpNextCard>>()
+                fixture.upNextFlow = cards
+                val viewModel = fixture.build()
+                val slots = mutableListOf<HomeSlot>()
+                backgroundScope.launch {
+                    viewModel.state.filterIsInstance<HomeUiState.Ready>().collect { slots += it.slot }
+                }
+                runCurrent()
+                advanceUntilIdle()
+
+                fixture.firstCatchUpFlow.value = false
+                advanceUntilIdle()
+                runCurrent()
+                cards.emit([upNextCard("well")])
+                advanceUntilIdle()
+                runCurrent()
+                slots.distinct() shouldBe [HomeSlot.FirstSync, HomeSlot.Absent]
+            }
+        }
+
+        test("an Up next failure costs only its cards, and a refresh asks again") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.syncRepository.sync() } returns AppResult.Success(Unit)
+                fixture.upNextFlow = flow { throw SimulatedFailure("boom") }
+                fixture.continueListeningFlow.value = [createReadyItem("b1")]
+                val viewModel = fixture.build().also { keepStateHot(it) }
+                advanceUntilIdle()
+                viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>().run {
+                    upNext shouldBe []
+                    continueListening.map { it.bookId } shouldBe ["b1"]
+                    continueListeningError shouldBe null
+                }
+
+                fixture.upNextFlow = flowOf([upNextCard("well")])
+                viewModel.refresh()
+                advanceUntilIdle()
+                viewModel.state.value
+                    .shouldBeInstanceOf<HomeUiState.Ready>()
+                    .upNext shouldBe [upNextCard("well")]
+            }
+        }
+
+        test("a Continue Listening failure hides the Up next cards too: the row has one failure line") {
+            runTest {
+                val fixture = createFixture()
+                every { fixture.homeRepository.observeContinueListening(any()) } returns
+                    flow { throw SimulatedFailure("boom") }
+                fixture.upNextFlow = flowOf([upNextCard("well")])
+                val viewModel = fixture.build().also { keepStateHot(it) }
+                advanceUntilIdle()
+
+                viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>().run {
+                    upNext shouldBe []
+                    hasInProgressRow shouldBe false
+                }
             }
         }
 
@@ -1071,7 +1234,7 @@ class HomeViewModelTest :
 
                 val ready = viewModel.state.value.shouldBeInstanceOf<HomeUiState.Ready>()
                 ready.slot shouldBe HomeSlot.Absent
-                ready.everythingInProgress.map { it.bookId } shouldBe ["wok"]
+                ready.continueListening.map { it.bookId } shouldBe ["wok"]
                 ready.isLibraryArriving shouldBe false
             }
         }
@@ -1151,3 +1314,21 @@ class HomeViewModelTest :
             }
         }
     })
+
+internal fun upNextCard(
+    bookId: String,
+    isDownloaded: Boolean = false,
+) = UpNextCard(
+    orderId = "ultimate",
+    orderName = "Ultimate Read Order",
+    number = 2,
+    total = 12,
+    seriesId = "cosmere",
+    bookId = bookId,
+    title = bookId,
+    authorNames = "Brandon Sanderson",
+    narratorNames = null,
+    coverPath = null,
+    coverHash = null,
+    isDownloaded = isDownloaded,
+)

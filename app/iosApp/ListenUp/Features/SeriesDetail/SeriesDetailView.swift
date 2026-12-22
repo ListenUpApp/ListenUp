@@ -18,8 +18,12 @@ import Shared
 /// the Books section. When the width allows (`DetailColumns`), hero + meta move into a left rail
 /// sized from the width, beside the book `List` on the right.
 struct SeriesDetailView: View {
-    let seriesId: String
+    let destination: SeriesDestination
+    var makeObserver: (Dependencies) -> SeriesDetailObserver = {
+        SeriesDetailObserver(viewModel: $0.createSeriesDetailViewModel(), playerObserver: $0.playerObserver)
+    }
 
+    @Environment(\.orderLooks) private var orderLooks
     @Environment(\.presentShellSheet) private var presentShellSheet
     @State private var showAuthors: Bool = false
     /// Set when an edit-sheet merge soft-deletes the series we are showing; from then on this screen
@@ -31,7 +35,7 @@ struct SeriesDetailView: View {
     /// with. Re-targeting in place is deliberate: pushing the survivor would leave the deleted
     /// series in the back stack for the reader to return to, and popping to the library would lose
     /// their place. `WithObserver(id:)` reloads when this changes.
-    private var activeSeriesId: String { mergedIntoSeriesId ?? seriesId }
+    private var activeSeriesId: String { mergedIntoSeriesId ?? destination.id }
 
     /// Up to this many author names render inline as tappable chips; beyond it the hero collapses to
     /// "{first} & N others" that opens the authors sheet. Matches Book Detail's inline limit.
@@ -39,9 +43,10 @@ struct SeriesDetailView: View {
 
     var body: some View {
         WithObserver(id: activeSeriesId) { deps in
-            let vm = deps.createSeriesDetailViewModel()
-            let obs = SeriesDetailObserver(viewModel: vm, playerObserver: deps.playerObserver)
-            obs.loadSeries(seriesId: activeSeriesId)
+            let obs = makeObserver(deps)
+            let looks = orderLooks ?? OrderLooks()
+            obs.onLookEnded = { [destination] in looks.end(destination) }
+            obs.open(seriesId: activeSeriesId, lookingAt: looks.orderId(for: destination))
             return obs
         } content: { observer in
             Group {
@@ -326,6 +331,6 @@ struct SeriesDetailView: View {
 
 #Preview {
     NavigationStack {
-        SeriesDetailView(seriesId: "preview")
+        SeriesDetailView(destination: SeriesDestination(id: "preview"))
     }
 }

@@ -11,6 +11,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ShelfId
 import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.Genre
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -138,6 +139,7 @@ class BookDetailViewModelTest :
                     loadedBookRepository = FakeLoadedBookRepository(),
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
+                    observeBookOrders = { flowOf(BookOrders()) },
                 )
         }
 

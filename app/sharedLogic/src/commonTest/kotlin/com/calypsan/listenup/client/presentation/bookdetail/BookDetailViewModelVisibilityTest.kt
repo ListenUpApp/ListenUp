@@ -10,6 +10,7 @@ import app.cash.turbine.test
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.TestData
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.CollectionRef
@@ -141,6 +142,7 @@ class BookDetailViewModelVisibilityTest :
                     loadedBookRepository = FakeLoadedBookRepository(),
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
+                    observeBookOrders = { flowOf(BookOrders()) },
                 )
         }
 

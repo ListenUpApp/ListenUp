@@ -3,6 +3,8 @@ package com.calypsan.listenup.client.presentation.bookdetail
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
+import com.calypsan.listenup.client.domain.model.BookOrderLine
+import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Genre
 import com.calypsan.listenup.client.domain.model.Mood
@@ -42,6 +44,16 @@ sealed interface BookDetailUiState {
          * part a link. A membership already implied by a deeper one is left out.
          */
         val seriesPaths: List<BookSeriesPath> = [],
+        /**
+         * One line for each reading order the reader follows that holds this book, "Book 4 of 12 in Ultimate Read
+         * Order", ready to draw in this order. Empty for a book held for review.
+         */
+        val orderLines: List<BookOrderLine> = [],
+        /**
+         * The other orders that hold the book. One quiet line counts them, "Also in 2 reading orders", or "In 2 reading
+         * orders" when [orderLines] is empty; it opens the list of them.
+         */
+        val otherOrders: List<BookOrderRow> = [],
         /**
          * Book synopsis for the Description section. Named `descriptionText` (not `description`)
          * deliberately: every bridged object already carries `NSObject.description` on the Swift

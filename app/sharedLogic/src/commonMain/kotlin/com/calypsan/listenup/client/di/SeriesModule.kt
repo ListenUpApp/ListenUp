@@ -10,6 +10,9 @@ import com.calypsan.listenup.client.data.repository.SeriesRepositoryImpl
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveFollowedReadingUseCase
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
 import org.koin.core.module.Module
@@ -28,8 +31,10 @@ private const val APP_SCOPE = "appScope"
  *  - [com.calypsan.listenup.client.data.local.db.SeriesDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.BookDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.SearchDao] — `persistenceModule`
- *  - the three reading-order DAOs and [com.calypsan.listenup.client.data.local.db.PublicProfileDao] —
- *    `persistenceModule`
+ *  - the three reading-order DAOs, [com.calypsan.listenup.client.data.local.db.PublicProfileDao] and
+ *    [com.calypsan.listenup.client.data.local.db.PlaybackPositionDao] — `persistenceModule`
+ *  - [com.calypsan.listenup.client.domain.repository.LoadedBookRepository] — `playerModule`
+ *  - [com.calypsan.listenup.client.domain.repository.DownloadRepository] — `mediaModule`
  *  - [com.calypsan.listenup.client.domain.repository.AuthSession] — `authModule`
  *  - [com.calypsan.listenup.client.data.local.db.CollectionBookDao] — `persistenceModule`
  *  - the [com.calypsan.listenup.api.ReadingOrderService] `RpcChannel` — `clientSyncModule`
@@ -77,6 +82,7 @@ internal val seriesModule: Module =
                 entryDao = get(),
                 followDao = get(),
                 publicProfileDao = get(),
+                playbackPositionDao = get(),
                 offlineEditor = get(),
                 authSession = get(),
                 collectionBookDao = get(),
@@ -85,12 +91,32 @@ internal val seriesModule: Module =
             )
         }
 
+        // One for the app: Home's Up next and every "next book" share its pipeline.
+        single {
+            ObserveFollowedReadingUseCase(
+                readingOrderRepository = get(),
+                seriesRepository = get(),
+                loadedBookRepository = get(),
+                scope = get(qualifier = named(APP_SCOPE)),
+            )
+        }
+        factory {
+            ObserveUpNextUseCase(
+                observeFollowedReading = get(),
+                bookRepository = get(),
+                downloadRepository = get(),
+            )
+        }
+
+        factory { ObserveBookOrdersUseCase(readingOrderRepository = get(), seriesRepository = get()) }
+
         // Series use cases
         factory {
             ObserveNextInSeriesUseCase(
                 bookRepository = get(),
                 seriesRepository = get(),
                 inboxRepository = get(),
+                observeFollowedReading = get<ObserveFollowedReadingUseCase>()::invoke,
             )
         }
         factory {

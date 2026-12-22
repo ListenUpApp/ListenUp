@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.model.ShelfBook
 import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiSession
 import com.calypsan.listenup.client.presentation.discover.DiscoverUiBook
 import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiBook
+import com.calypsan.listenup.client.domain.model.UpNextCard
 
 /**
  * The cover-identity fields a book tile needs, bundled so they always travel together — a call-site
@@ -73,6 +74,16 @@ fun ShelfBook.toCoverModel(): BookCoverModel =
 
 /** Bundle a "Continue Listening" book's cover identity. */
 fun ContinueListeningBook.toCoverModel(): BookCoverModel =
+    BookCoverModel(
+        bookId = bookId,
+        title = title,
+        author = authorNames,
+        coverPath = coverPath,
+        coverHash = coverHash,
+    )
+
+/** Bundle an "Up next" card's cover identity. */
+fun UpNextCard.toCoverModel(): BookCoverModel =
     BookCoverModel(
         bookId = bookId,
         title = title,

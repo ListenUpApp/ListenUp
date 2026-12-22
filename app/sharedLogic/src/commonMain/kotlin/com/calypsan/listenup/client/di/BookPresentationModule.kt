@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.di
 import com.calypsan.listenup.client.domain.bulkedit.BulkEditApplier
 import com.calypsan.listenup.client.domain.model.signedInUserId
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailViewModel
 import com.calypsan.listenup.client.presentation.bookdetail.BookRatingsViewModel
 import com.calypsan.listenup.client.presentation.bookdetail.BookReadersViewModel
@@ -46,6 +47,7 @@ internal val bookPresentationModule =
                 loadedBookRepository = get(),
                 playhead = get(),
                 loadedBookRetry = get(),
+                observeBookOrders = get<ObserveBookOrdersUseCase>()::invoke,
             )
         }
         factory { params ->

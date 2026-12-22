@@ -30,6 +30,11 @@ class RouteSerializationTest :
             json.decodeFromString(BookDetail.serializer(), """{"bookId":"wok"}""") shouldBe BookDetail("wok", focus = null)
         }
 
+        test("a series page saved before it could look at an order still decodes, showing the followed one") {
+            json.decodeFromString(SeriesDetail.serializer(), """{"seriesId":"cosmere"}""") shouldBe
+                SeriesDetail("cosmere", lookAtOrderId = null)
+        }
+
         // A back stack is saved by serializing it, so a route that cannot round-trip is a crash on
         // the first process death with it on the stack. The round-trip above only proves the routes
         // it was given — these two make sure it was given all of them.
@@ -62,6 +67,7 @@ internal fun sampleRoutes(): List<Route> =
         add(ChapterEditor(bookId = "test-book-id"))
         add(BulkEdit(bookIds = ["test-book-a", "test-book-b"]))
         add(SeriesDetail(seriesId = "test-series-id"))
+        add(SeriesDetail(seriesId = "test-series-id", lookAtOrderId = "test-order-id", visit = "test-visit"))
         add(
             BrowseFacet(
                 kind = com.calypsan.listenup.client.domain.model.FacetKind.Tag,

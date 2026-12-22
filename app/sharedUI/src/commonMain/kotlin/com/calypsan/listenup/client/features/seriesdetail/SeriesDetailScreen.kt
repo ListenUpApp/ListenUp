@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,13 +92,14 @@ fun SeriesDetailScreen(
     onEditOrder: (orderId: String) -> Unit,
     /** Outlives this page, so that following a new order can still be undone in its editor. */
     messageScope: CoroutineScope,
+    /** A reading order to show without following it; null for the one the reader follows here. */
+    lookAtOrderId: String?,
     viewModel: SeriesDetailViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(seriesId) { viewModel.loadSeries(seriesId) }
-
+    val look = rememberSeriesPageLook(seriesId, lookAtOrderId)
     SeriesOrderMessages(
         seriesId = seriesId,
-        events = viewModel.events,
+        events = remember(viewModel, look) { viewModel.events.ending(look) },
         orderMade = viewModel.orderMade,
         onUndo = viewModel::undoChoice,
         onOrderMade = onEditOrder,
@@ -108,6 +108,14 @@ fun SeriesDetailScreen(
     )
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    OpenSeriesPage(
+        seriesId = seriesId,
+        lookAtOrderId = lookAtOrderId,
+        look = look,
+        state = state,
+        onLoad = viewModel::loadSeries,
+        onLookAt = viewModel::lookAtOrder,
+    )
     val addSubSeries by viewModel.addSubSeries.collectAsStateWithLifecycle()
 
     // The series-authors roster sheet, opened from the folded "{lead}, N other authors" hero line.

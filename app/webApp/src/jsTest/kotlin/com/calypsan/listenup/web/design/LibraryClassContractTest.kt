@@ -311,6 +311,7 @@ private fun libraryShapes4(): Map<String, @Composable () -> Unit> =
         },
         // Series Detail in an order other than Series order: one made here, one made for a series above, by date.
         shape("SeriesDetailPage in the page's own reading order") { testSeriesDetailPage(CosmereOrders.ultimate()) },
+        shape("SeriesDetailPage just looking at an order") { testSeriesDetailPage(CosmereOrders.justLooking()) },
         shape("SeriesDetailPage in a reading order from above") { testSeriesDetailPage(CosmereOrders.eraOne()) },
         shape("SeriesDetailPage in publication order") { testSeriesDetailPage(CosmereOrders.publication()) },
         shape("SeriesOrderPicker, with a search") {

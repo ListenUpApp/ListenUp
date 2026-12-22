@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.domain.repository.StatsRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.presentation.discover.ActivityFeedViewModel
@@ -63,6 +64,7 @@ import org.koin.test.verify.verify
  *  - [BookAvailability] — owned by `clientSyncModule`.
  *  - [BookRatingRepository] — owned by `shelfModule`.
  *  - [NetworkMonitor] — owned by each platform's storage module.
+ *  - [ObserveUpNextUseCase] — owned by `seriesModule`; `HomeViewModel` takes it as a [Function0] lambda.
  *  - [Function1] — `HomeSlotPresenter`'s next-in-series lookup, a lambda built in the same definition from
  *    [ObserveNextInSeriesUseCase], so it is never a binding of its own.
  */
@@ -91,6 +93,8 @@ class DiscoverPresentationModuleVerifyTest :
                         PlaybackPositionRepository::class,
                         InboxRepository::class,
                         ObserveNextInSeriesUseCase::class,
+                        ObserveUpNextUseCase::class,
+                        Function0::class,
                         BookAvailability::class,
                         BookRatingRepository::class,
                         NetworkMonitor::class,

@@ -75,6 +75,11 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.calypsan.listenup.client.domain.model.BookOrderLine
+import com.calypsan.listenup.client.domain.model.BookOrderRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 private val inProgressOrder =
     [
@@ -107,6 +112,9 @@ class BookDetailSectionOrderTest {
     val composeRule = createComposeRule()
 
     private var started: Long? = null
+
+    /** What has changed on the page since it was opened. */
+    private var change by mutableStateOf<(BookDetailUiState.Ready) -> BookDetailUiState.Ready>({ it })
 
     private companion object {
         const val TALL_PHONE = "w400dp-h4000dp"
@@ -261,10 +269,86 @@ class BookDetailSectionOrderTest {
     }
 
     @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun `on a phone each followed order is a line that opens its series, over one quiet line for the rest`() {
+        assertOrderLinesOpenTheirSeries()
+    }
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun `on a tablet each followed order is a line that opens its series, over one quiet line for the rest`() {
+        assertOrderLinesOpenTheirSeries()
+    }
+
+    private fun assertOrderLinesOpenTheirSeries() {
+        val opened = mutableListOf<String>()
+        val state =
+            ready(ReadingStage.InProgress, inProgressOrder).copy(
+                seriesPaths = [BookSeriesPath("era1", "Mistborn Era 1", "3", [])],
+                orderLines =
+                    [
+                        BookOrderLine("o1", "Ultimate Read Order", number = 4, total = 12, seriesId = "cosmere"),
+                        BookOrderLine("o2", "Mistborn with novellas", number = 3, total = 10, seriesId = "mistborn"),
+                    ],
+                otherOrders = [otherOrder("o3"), otherOrder("o4")],
+            )
+        setScreen(state, actions = noActions().copy(onSeriesClick = { opened += it }))
+        val path = composeRule.onNodeWithText("Mistborn Era 1 #3").getUnclippedBoundsInRoot()
+        val line = composeRule.onNodeWithText("Book 4 of 12 in Ultimate Read Order").getUnclippedBoundsInRoot()
+        val quiet = composeRule.onNodeWithText("Also in 2 reading orders").getUnclippedBoundsInRoot()
+        (path.bottom <= line.top && line.bottom <= quiet.top) shouldBe true
+        composeRule.onNodeWithText("Book 4 of 12 in Ultimate Read Order").performClick()
+        composeRule.onNodeWithText("Book 3 of 10 in Mistborn with novellas").performClick()
+        opened shouldBe ["cosmere", "mistborn"]
+    }
+
+    @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun `on a phone the title and paths are not drawn again when only the time left changes`() {
+        assertHeroHoldsStill()
+    }
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun `on a tablet the title and paths are not drawn again when only the time left changes`() {
+        assertHeroHoldsStill()
+    }
+
+    private fun assertHeroHoldsStill() {
+        val paths = CountedList([BookSeriesPath("era1", "Mistborn Era 1", "3", [])])
+        val lines = [BookOrderLine("o1", "Ultimate Read Order", number = 4, total = 12, seriesId = "cosmere")]
+        setScreen(ready(ReadingStage.InProgress, inProgressOrder).copy(seriesPaths = paths, orderLines = lines))
+        composeRule.waitForIdle()
+        val drawn = paths.reads
+        (drawn > 0) shouldBe true
+
+        composeRule.runOnIdle { change = { it.copy(timeRemainingMs = 1_800_000L) } }
+        composeRule.waitForIdle()
+
+        paths.reads shouldBe drawn
+    }
+
+    /** The hero asks whether there are paths each time it is composed, so counting that counts its compositions. */
+    private class CountedList<T>(
+        private val items: List<T>,
+    ) : List<T> by items {
+        var reads = 0
+            private set
+
+        override fun isEmpty(): Boolean {
+            reads++
+            return items.isEmpty()
+        }
+    }
+
+    @Test
     fun `nobody else reading draws no social line`() {
         setScreen(ready(ReadingStage.InProgress, inProgressOrder))
         composeRule.onNodeWithContentDescription("is listening", substring = true).assertDoesNotExist()
     }
+
+    private fun otherOrder(id: String) =
+        BookOrderRow(id, "Order $id", makerName = "Jess", number = 1, total = 8, seriesId = "cosmere", seriesName = "Cosmere")
 
     private fun other(
         name: String,
@@ -379,7 +463,7 @@ class BookDetailSectionOrderTest {
                         frame {
                             BookDetailContent(
                                 bookId = "b1",
-                                state = state,
+                                state = change(state),
                                 actions = actions,
                                 landOnReaders = landOnReaders,
                             )

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.theme.Spacing
+import androidx.compose.runtime.DisposableEffect
 
 /**
  * Horizontal browse carousel for the home/discover/detail rows.
@@ -26,7 +27,8 @@ import com.calypsan.listenup.client.design.theme.Spacing
  * @param items the row's items, rendered uniformly at [itemWidth].
  * @param itemWidth uniform item width — MUST match the rendered card's width so a self-sizing card
  *   is neither clipped (itemWidth too small) nor left-gapped (too large).
- * @param key stable item key (recommended for content rows so scroll/animation state survives reorder).
+ * @param key stable item key (recommended for content rows so scroll/animation state survives reorder). An item that
+ *   arrives in front of a row still at its start is shown; a row the reader has scrolled stays where it is.
  * @param contentType item content type for composition reuse across the carousel.
  * @param itemContent renders one item (e.g. a BookCard / ShelfCard).
  */
@@ -42,6 +44,13 @@ fun <T> BrowseCarousel(
     itemContent: @Composable (T) -> Unit,
 ) {
     val listState = rememberLazyListState()
+    // A keyed row stays with the item it was showing, so one that arrives in front would be out of sight. A row nobody
+    // has scrolled shows its new start instead.
+    DisposableEffect(items.firstOrNull()?.let { key?.invoke(it) }) {
+        val isAtStart = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        if (isAtStart) listState.requestScrollToItem(0)
+        onDispose {}
+    }
     LazyRow(
         state = listState,
         modifier = modifier,

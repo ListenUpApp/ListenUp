@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.stateIn
 /** The slot and the rail beside it, as Home's ViewModel folds them into `Ready`. */
 internal data class HomeSlotState(
     val slot: HomeSlot,
-    val everythingInProgress: List<ContinueListeningItem>,
+    val continueListening: List<ContinueListeningItem>,
 )
 
 /**
@@ -143,7 +143,7 @@ internal class HomeSlotPresenter(
                         fresh = fresh,
                         isProvisional = isStillArriving(c.items),
                     )
-                Decided(latched, everythingInProgressOf(c.items, c.view.key))
+                Decided(latched, continueListeningOf(c.items, c.view.key))
             }
         }
     }
@@ -155,28 +155,28 @@ internal class HomeSlotPresenter(
         val current = decided.filterNotNull().filter { it.latched.kind == kind }
         return when (kind) {
             SlotKind.Absent -> {
-                current.map { HomeSlotState(HomeSlot.Absent, it.everythingInProgress) }
+                current.map { HomeSlotState(HomeSlot.Absent, it.continueListening) }
             }
 
             SlotKind.FirstSync -> {
-                current.map { HomeSlotState(HomeSlot.FirstSync, it.everythingInProgress) }
+                current.map { HomeSlotState(HomeSlot.FirstSync, it.continueListening) }
             }
 
             is SlotKind.JustFinished -> {
                 combine(current, finishedCard(kind.bookId)) { d, card ->
-                    HomeSlotState(card?.let(HomeSlot::JustFinished) ?: HomeSlot.Absent, d.everythingInProgress)
+                    HomeSlotState(card?.let(HomeSlot::JustFinished) ?: HomeSlot.Absent, d.continueListening)
                 }
             }
 
             SlotKind.NothingInProgress -> {
                 combine(current, seriesCandidate()) { d, candidate ->
-                    HomeSlotState(HomeSlot.NothingInProgress(candidate), d.everythingInProgress)
+                    HomeSlotState(HomeSlot.NothingInProgress(candidate), d.continueListening)
                 }
             }
 
             SlotKind.NewListener -> {
                 combine(current, home.observeLibraryShowcase(NEW_LISTENER_COVERS)) { d, showcase ->
-                    HomeSlotState(HomeSlot.NewListener(showcase.covers), d.everythingInProgress)
+                    HomeSlotState(HomeSlot.NewListener(showcase.covers), d.continueListening)
                 }
             }
         }
@@ -258,5 +258,5 @@ private data class Candidate(
 /** The held kind, and the live list its contents read. */
 private data class Decided(
     val latched: LatchedSlot,
-    val everythingInProgress: List<ContinueListeningItem>,
+    val continueListening: List<ContinueListeningItem>,
 )

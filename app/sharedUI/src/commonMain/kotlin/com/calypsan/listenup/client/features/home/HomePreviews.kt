@@ -32,6 +32,7 @@ import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
 import com.calypsan.listenup.client.presentation.home.HomeUiState
 import com.calypsan.listenup.client.presentation.home.TimeOfDay
 import androidx.compose.ui.tooling.preview.Preview
+import com.calypsan.listenup.client.domain.model.UpNextCard
 
 // ── Mock data ─────────────────────────────────────────────────────────────────
 
@@ -69,6 +70,22 @@ private fun mockContinue() =
             mockBook(id = "3", title = "Project Hail Mary", author = "Andy Weir", progress = 0.22f),
         ),
     ]
+
+private val mockUpNext =
+    UpNextCard(
+        orderId = "ultimate",
+        orderName = "Ultimate Read Order",
+        number = 8,
+        total = 12,
+        seriesId = "cosmere",
+        bookId = "alloy",
+        title = "The Alloy of Law",
+        authorNames = "Brandon Sanderson",
+        narratorNames = "Michael Kramer",
+        coverPath = null,
+        coverHash = null,
+        isDownloaded = true,
+    )
 
 private fun mockShelf(
     id: String,
@@ -137,7 +154,8 @@ private fun mockReady(slot: HomeSlot) =
         timeOfDay = TimeOfDay.Evening,
         firstName = PREVIEW_USER_NAME,
         slot = slot,
-        everythingInProgress = mockContinue(),
+        continueListening = mockContinue(),
+        upNext = [mockUpNext],
         connectivity = HomeConnectivity.Online,
         continueListeningError = null,
     )
@@ -245,9 +263,10 @@ fun HomePreviewGallery() {
             GalleryLabel("Greeting")
             HomeHeader(timeOfDay = TimeOfDay.Evening, firstName = PREVIEW_USER_NAME, isWide = false)
 
-            GalleryLabel("Everything in progress")
-            EverythingInProgressSection(
+            GalleryLabel("Continue listening")
+            ContinueListeningSection(
                 items = mockContinue(),
+                upNext = [mockUpNext],
                 width = HomeWidth.Compact,
                 selection = HomeSelection.None,
                 onOpenBook = {},

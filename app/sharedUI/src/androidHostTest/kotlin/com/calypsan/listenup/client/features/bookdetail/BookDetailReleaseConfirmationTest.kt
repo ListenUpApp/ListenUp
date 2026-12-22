@@ -104,6 +104,7 @@ class BookDetailReleaseConfirmationTest {
                         matchReceipt = {},
                         onEditChaptersClick = {},
                         onSeriesClick = {},
+                        onLookAtOrder = { _, _ -> },
                         onContributorClick = {},
                         onGenreClick = {},
                         onTagClick = { _, _ -> },

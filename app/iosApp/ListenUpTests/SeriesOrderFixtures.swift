@@ -69,7 +69,20 @@ enum SeriesOrderFixture {
                 option("in-world", "In-world chronology", maker: "Jess", booksHere: 18, total: 18),
                 option("ultimate", ultimate, isSelected: true, canEdit: canEdit)
             ])],
-            list: list
+            list: list,
+            justLooking: nil
+        )
+    }
+
+    /// Cosmere opened on the Ultimate Read Order, by a reader who follows `followed` there.
+    static func looking(
+        following followed: (any SeriesOrderChoiceUi)? = SeriesOrderChoiceUiUserMade(orderId: "in-world"),
+        name: String? = "In-world chronology"
+    ) -> SeriesOrderUi {
+        let order = following()
+        return SeriesOrderUi(
+            selected: order.selected, inheritedFrom: nil, groups: order.groups, list: order.list,
+            justLooking: JustLookingUi(followed: followed, followedName: name, followedInheritedFrom: nil)
         )
     }
 
@@ -87,7 +100,8 @@ enum SeriesOrderFixture {
             groups: [group(cosmere, isOwn: false, [
                 option("ultimate", ultimate, booksHere: here, total: total, isSelected: true)
             ])],
-            list: numbered(rows: rows, total: total, fullOrderOn: cosmere, notInOrder: notInOrder)
+            list: numbered(rows: rows, total: total, fullOrderOn: cosmere, notInOrder: notInOrder),
+            justLooking: nil
         )
     }
 
@@ -99,7 +113,8 @@ enum SeriesOrderFixture {
             list: SeriesOrderListByPublication(rows: [
                 DatedBookRow(book: elantris, year: 2005),
                 DatedBookRow(book: warbreaker, year: nil)
-            ])
+            ]),
+            justLooking: nil
         )
     }
 
@@ -165,7 +180,7 @@ extension SeriesOrderUi {
     static func builtIn(inheritedFrom: SeriesCrumb? = nil) -> SeriesOrderUi {
         SeriesOrderUi(
             selected: SeriesOrderChoiceUiSeries.shared, inheritedFrom: inheritedFrom, groups: [],
-            list: SeriesOrderListSections.shared
+            list: SeriesOrderListSections.shared, justLooking: nil
         )
     }
 }

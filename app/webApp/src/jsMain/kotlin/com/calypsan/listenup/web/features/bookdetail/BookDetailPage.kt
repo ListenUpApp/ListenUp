@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.bookdetail
 
 import com.calypsan.listenup.api.error.BookError
+import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.web.design.AppLink
 import com.calypsan.listenup.client.presentation.bookdetail.byteSizeLabel
@@ -107,6 +108,8 @@ fun BookDetailPage(
     onOpenMood: (String) -> Unit,
     onOpenContributor: (String) -> Unit,
     onOpenSeries: (String) -> Unit,
+    /** Open the series page of an order the reader doesn't follow, showing it. */
+    onLookAtOrder: (BookOrderRow) -> Unit,
     readers: BookReadersUiState = BookReadersUiState.Loading,
     /**
      * The rating panel's state and the ViewModel's actions.
@@ -208,6 +211,7 @@ fun BookDetailPage(
             onMatchMetadata = onMatchMetadata,
             onOpenContributor = onOpenContributor,
             onOpenSeries = onOpenSeries,
+            onLookAtOrder = onLookAtOrder,
             documents = documents,
             onDeleteBook = onDeleteBook,
             onClearDeleteError = onClearDeleteError,
@@ -327,6 +331,7 @@ private fun SharedHeader(
     onMatchMetadata: () -> Unit,
     onOpenContributor: (String) -> Unit,
     onOpenSeries: (String) -> Unit,
+    onLookAtOrder: (BookOrderRow) -> Unit,
     documents: List<BookDocument>,
     onDeleteBook: () -> Unit,
     onClearDeleteError: () -> Unit,
@@ -371,7 +376,10 @@ private fun SharedHeader(
             } else {
                 // Where the book sits, read before what it is called (board rev 7).
                 SeriesPathLines(ready.seriesPaths, onOpenSeries)
+                val otherOrders = rememberOtherOrdersList(id, ready.otherOrders)
+                BookOrderLines(ready.orderLines, ready.otherOrders, onOpenSeries, otherOrders)
                 PageHeader(title = ready.book.title, display = true)
+                OtherOrdersPanel(ready.otherOrders, otherOrders, onLookAtOrder)
                 ready.subtitle?.takeIf { it.isNotBlank() }?.let { P(attrs = { classes("bd-subtitle") }) { Text(it) } }
                 Byline(ready, onOpenContributor)
                 if (ready.isHeld) HeldPill()

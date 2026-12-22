@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.calypsan.listenup.client.domain.model.NextInOrder
 
 /** Spec §2.3 JustFinished and §8.2 on Android, with the half-star control Simon chose (Q2). */
 @RunWith(RobolectricTestRunner::class)
@@ -55,6 +56,19 @@ class HomeFinishedCardTest {
         render(finishedSlot(next = nextBook("wor")).card, HomeActions.None.copy(onPlay = { played = it }))
         composeRule.onNodeWithContentDescription("Play next book: Words of Radiance").performScrollTo().performClick()
         played shouldBe "wor"
+    }
+
+    @Test
+    fun `a next book from a reading order is named for the order`() {
+        render(finishedSlot(next = nextBook(order = NextInOrder("Ultimate Read Order", 6))).card)
+        composeRule.onNodeWithText("Next in Ultimate Read Order", useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithText("Next in the series", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a next book from no order is the next in the series`() {
+        render(finishedSlot().card)
+        composeRule.onNodeWithText("Next in the series", useUnmergedTree = true).assertExists()
     }
 
     @Test

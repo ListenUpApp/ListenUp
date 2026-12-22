@@ -15,6 +15,7 @@ import com.calypsan.listenup.api.error.MetadataError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.TestData
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookMatchRecord
 import com.calypsan.listenup.client.domain.model.CachedUserProfile
@@ -155,6 +156,7 @@ class BookDetailViewModelLastMatchTest :
                     loadedBookRepository = FakeLoadedBookRepository(),
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
+                    observeBookOrders = { flowOf(BookOrders()) },
                 ).apply { loadBook("book-1") }
             }
         }

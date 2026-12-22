@@ -75,6 +75,60 @@ struct BookSeriesPathItem: Identifiable, Hashable {
     }
 }
 
+/// "Book 4 of 12 in Ultimate Read Order": the book's place in an order you follow.
+struct BookOrderLineItem: Identifiable, Hashable {
+    var id: String { orderId }
+    let orderId: String
+    let orderName: String
+    let number: Int
+    let total: Int
+    /// The series page that shows you the order.
+    let seriesId: String
+}
+
+extension BookOrderLineItem {
+    init(_ line: BookOrderLine) {
+        self.init(
+            orderId: line.orderId,
+            orderName: line.orderName,
+            number: Int(line.number),
+            total: Int(line.total),
+            seriesId: line.seriesId
+        )
+    }
+}
+
+/// Another reading order that holds the book, one you don't follow for it.
+struct OtherOrderItem: Identifiable, Hashable {
+    var id: String { orderId }
+    let orderId: String
+    let name: String
+    /// Nil until their profile has synced.
+    var makerName: String?
+    let number: Int
+    let total: Int
+    /// The series it was made for, whose page opens on it.
+    let seriesId: String
+    let seriesName: String
+    /// Another series you follow it on, one that doesn't hold this book.
+    var followingOn: String?
+}
+
+extension OtherOrderItem {
+    init(_ row: BookOrderRow) {
+        self.init(
+            orderId: row.orderId,
+            name: row.orderName,
+            makerName: row.makerName,
+            number: Int(row.number),
+            total: Int(row.total),
+            seriesId: row.seriesId,
+            seriesName: row.seriesName,
+            followingOn: row.followingOn
+        )
+    }
+}
+
 extension BookSeriesPathItem {
     init(_ path: BookSeriesPath) {
         self.init(

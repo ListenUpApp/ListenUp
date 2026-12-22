@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 
 /** Which order a series page shows, and why. */
@@ -59,6 +60,54 @@ internal data class OfferedOrder(
 )
 
 /**
+ * An order the reader follows: it is their own choice on [pages], and those pages can show it.
+ *
+ * @property pages the series they chose it on, outermost first, each with the books the reader can see there.
+ * @property places the order's places that hold a book from any of [pages], first to last.
+ * @property total how many places the full order has for this reader.
+ */
+internal data class FollowedOrder(
+    val order: ReadingOrder,
+    val pages: List<FollowedPage>,
+    val places: List<OrderPlace>,
+    val total: Int,
+) {
+    /** The page that shows this order with [bookId] on it: the outermost, which shows the most. Null when none does. */
+    fun pageHolding(bookId: BookId): SeriesId? = pages.firstOrNull { bookId.value in it.books }?.seriesId
+}
+
+/** A series page the reader follows an order on, and the [books] they can see there, by id. */
+internal data class FollowedPage(
+    val seriesId: SeriesId,
+    val books: Set<String>,
+)
+
+/**
+ * One [order] that holds a book, at [number] of [total].
+ *
+ * @property seriesId the page to open for it.
+ * @property followedElsewhere the outermost series the reader follows it on, when none of those holds the book.
+ */
+internal data class BookInOrder(
+    val order: ReadingOrder,
+    val number: Int,
+    val total: Int,
+    val seriesId: SeriesId,
+    val followedElsewhere: SeriesId? = null,
+)
+
+/**
+ * The orders that hold one book, those made for outer series first, then by name.
+ *
+ * @property followed those the reader follows on a page that holds the book.
+ * @property others the rest.
+ */
+internal data class OrdersOfBook(
+    val followed: List<BookInOrder> = [],
+    val others: List<BookInOrder> = [],
+)
+
+/**
  * Decides which reading order a series page shows, and which it offers. Pure: the same [hierarchy] and
  * [readingOrders] always give the same answers.
  *
@@ -72,6 +121,37 @@ internal class ReadingOrderResolver(
 ) {
     private val ordersById = readingOrders.orders.associateBy { it.id }
     private val ordersBySeries = readingOrders.orders.groupBy { it.seriesId }
+
+    private val outerSeriesThenName: Comparator<BookInOrder> =
+        compareBy({ depthOf(it.order.seriesId) }, { it.order.name.lowercase() }, { it.order.id.value })
+
+    /** Every order's places for the books the reader can see. Worked out once, and only when asked for. */
+    private val placesByOrder: Map<ReadingOrderId, List<OrderPlace>> by lazy {
+        ordersBySeries
+            .flatMap { [seriesId, orders] ->
+                val visible = hierarchy.subtreeBookIds(seriesId.value)
+                orders.map { it.id to it.placesAmong(visible) }
+            }.toMap()
+    }
+
+    private val followed: List<FollowedOrder> by lazy {
+        readingOrders.choices.keys
+            .mapNotNull { page -> (shownOn(page) as? ShownOrder.UserMade)?.takeIf { it.decidedBy == page } }
+            .groupBy { it.order }
+            .map { [order, shown] ->
+                val pages =
+                    shown
+                        .map { FollowedPage(it.decidedBy, visibleOn(it.decidedBy)) }
+                        .sortedWith(compareBy({ depthOf(it.seriesId) }, { it.seriesId.value }))
+                val all = placesOf(order)
+                FollowedOrder(
+                    order = order,
+                    pages = pages,
+                    places = all.filter { place -> pages.any { place.bookId.value in it.books } },
+                    total = all.size,
+                )
+            }
+    }
 
     /** The reader's own stored choice on [seriesId], whether or not it can be shown; null when it inherits. */
     fun ownChoice(seriesId: SeriesId): ReadingOrderChoice? = readingOrders.choices[seriesId]
@@ -92,6 +172,15 @@ internal class ReadingOrderResolver(
     fun shownOn(seriesId: SeriesId): ShownOrder = resolve(seriesId, lineageOf(seriesId))
 
     /**
+     * [seriesId]'s page as it would show the order [orderId] were it chosen there, without choosing it. Null when the
+     * page can't show it.
+     */
+    fun lookAt(
+        seriesId: SeriesId,
+        orderId: ReadingOrderId,
+    ): ShownOrder.UserMade? = userMade(seriesId, seriesId, ReadingOrderChoice.UserMade(orderId))
+
+    /**
      * The orders to offer on [seriesId]'s page: its own by name, then those of each series above it, nearest
      * first, that hold a book from this page.
      */
@@ -107,6 +196,33 @@ internal class ReadingOrderResolver(
                     .sortedWith(compareBy({ it.order.name.lowercase() }, { it.order.id.value }))
             OfferedOrders(owner, seriesName = seriesName(owner), orders = offered).takeIf { offered.isNotEmpty() }
         }
+    }
+
+    /** The orders the reader follows, in no particular order. A choice its page can't show doesn't count. */
+    fun followed(): List<FollowedOrder> = followed
+
+    /**
+     * The orders that hold [bookId]. A followed one opens the page it is followed on; any other, the series it was
+     * made for. An order followed only on series without this book is among the others.
+     */
+    fun ordersOf(bookId: BookId): OrdersOfBook {
+        val [following, others] =
+            readingOrders.orders
+                .mapNotNull { order ->
+                    val places = placesOf(order)
+                    val place = places.firstOrNull { it.bookId == bookId } ?: return@mapNotNull null
+                    val following = followed.firstOrNull { it.order.id == order.id }
+                    val page = following?.pageHolding(bookId)
+                    BookInOrder(
+                        order = order,
+                        number = place.number,
+                        total = places.size,
+                        seriesId = page ?: order.seriesId,
+                        followedElsewhere = if (page == null) following?.run { pages.first().seriesId } else null,
+                    ) to (page != null)
+                }.sortedWith(compareBy(outerSeriesThenName) { [inOrder, _] -> inOrder })
+                .partition { it.second }
+        return OrdersOfBook(followed = following.map { it.first }, others = others.map { it.first })
     }
 
     /**
@@ -145,7 +261,7 @@ internal class ReadingOrderResolver(
         val order = ordersById[choice.readingOrderId] ?: return null
         // The series may have moved to another parent since the choice was made.
         if (order.seriesId !in lineageOf(chooser)) return null
-        val all = order.placesAmong(hierarchy.subtreeBookIds(order.seriesId.value))
+        val all = placesOf(order)
         val booksHere = hierarchy.subtreeBookIds(pageId.value)
         val here = all.filter { it.bookId.value in booksHere }
         // An order with no books yet still shows on the page it was made for, so it can be filled.
@@ -153,6 +269,11 @@ internal class ReadingOrderResolver(
         if (here.isEmpty() && !isBeingFilled) return null
         return ShownOrder.UserMade(decidedBy = chooser, order = order, places = here, total = all.bookCount())
     }
+
+    private fun placesOf(order: ReadingOrder): List<OrderPlace> = placesByOrder[order.id].orEmpty()
+
+    /** How many series are above [seriesId]. */
+    private fun depthOf(seriesId: SeriesId): Int = hierarchy.ancestorsOf(seriesId.value).size
 
     /** [seriesId], then the series above it, nearest first. */
     private fun lineageOf(seriesId: SeriesId): List<SeriesId> =

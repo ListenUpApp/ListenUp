@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -14,6 +15,8 @@ import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
@@ -30,7 +33,15 @@ internal class FakeReadingOrderRepository(
     /** One entry per [choose] call, in order. */
     val chosen = mutableListOf<Pair<SeriesId, ReadingOrderChoice?>>()
 
+    /** What [observeReadingStates] answers, by book. */
+    val readingStates = MutableStateFlow<Map<BookId, BookReadingState>>(emptyMap())
+
     override fun observeReadingOrders(): Flow<ReadingOrders> = readingOrders
+
+    override fun observeChoices(): Flow<Map<SeriesId, ReadingOrderChoice>> = readingOrders.map { it.choices }
+
+    override fun observeReadingStates(bookIds: Set<BookId>): Flow<Map<BookId, BookReadingState>> =
+        readingStates.map { states -> states.filterKeys { it in bookIds } }.distinctUntilChanged()
 
     override suspend fun choose(
         seriesId: SeriesId,

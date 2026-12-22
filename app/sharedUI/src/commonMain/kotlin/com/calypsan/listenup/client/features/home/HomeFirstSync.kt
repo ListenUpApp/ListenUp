@@ -39,7 +39,7 @@ import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
 import com.calypsan.listenup.client.presentation.home.groupedCount
 import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.home_everything_in_progress
+import listenup.composeapp.generated.resources.home_continue_listening
 import listenup.composeapp.generated.resources.home_arriving_body
 import listenup.composeapp.generated.resources.home_arriving_count
 import listenup.composeapp.generated.resources.home_arriving_title
@@ -126,13 +126,13 @@ internal fun HomeSkeletonSlot(modifier: Modifier = Modifier) {
     }
 }
 
-/** "Everything in progress" over three card-sized skeletons, read as one "Loading books". */
+/** "Continue listening" over three card-sized skeletons, read as one "Loading books". */
 @Composable
 internal fun HomeSkeletonRail(modifier: Modifier = Modifier) {
     val label = stringResource(Res.string.home_loading_books_a11y)
     Column(modifier.fillMaxWidth()) {
         SectionTitle(
-            title = stringResource(Res.string.home_everything_in_progress),
+            title = stringResource(Res.string.home_continue_listening),
             modifier = Modifier.padding(horizontal = Spacing.screenMargin),
         )
         Spacer(Modifier.height(Spacing.titleGap))

@@ -7,6 +7,8 @@ import com.calypsan.listenup.client.domain.model.AudioFile
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookDocument
+import com.calypsan.listenup.client.domain.model.BookOrderLine
+import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.domain.model.BookSeries
 import com.calypsan.listenup.client.domain.model.Collection
 import com.calypsan.listenup.client.domain.model.Genre
@@ -43,6 +45,8 @@ internal fun readyBook(
     series: List<BookSeries> = [],
     seriesPaths: List<BookSeriesPath> =
         series.map { BookSeriesPath(it.seriesId, it.seriesName, it.sequenceLabel, ancestors = []) },
+    orderLines: List<BookOrderLine> = [],
+    otherOrders: List<BookOrderRow> = [],
     tags: List<Tag> = [],
     moods: List<Mood> = [],
     showServerWarning: Boolean = false,
@@ -81,11 +85,34 @@ internal fun readyBook(
         moods = moods,
         showServerWarning = showServerWarning,
         seriesPaths = seriesPaths,
+        orderLines = orderLines,
+        otherOrders = otherOrders,
         canEditMetadata = canEditMetadata,
         readingStage = readingStage,
         sectionOrder = sectionOrder,
         chapterPreview = chapters.take(PREVIEW_ROWS),
     )
+
+/** "Book 4 of 12 in Ultimate Read Order", which opens Cosmere. */
+internal fun orderLine(
+    orderId: String = "ultimate",
+    orderName: String = "Ultimate Read Order",
+    number: Int = 4,
+    total: Int = 12,
+    seriesId: String = "cosmere",
+) = BookOrderLine(orderId, orderName, number, total, seriesId)
+
+/** An order the reader doesn't follow for this book. */
+internal fun otherOrder(
+    orderId: String,
+    orderName: String = "In-world chronology",
+    makerName: String? = "Jess",
+    number: Int = 9,
+    total: Int = 18,
+    seriesId: String = "cosmere",
+    seriesName: String = "Cosmere",
+    followingOn: String? = null,
+) = BookOrderRow(orderId, orderName, makerName, number, total, seriesId, seriesName, followingOn)
 
 /** The order the ViewModel emits for [stage] (spec §2.4). */
 internal fun defaultOrder(stage: ReadingStage): List<BookDetailSection> =
@@ -279,6 +306,7 @@ internal fun testBookDetailPage(
     onOpenMood: (String) -> Unit = {},
     onOpenContributor: (String) -> Unit = {},
     onOpenSeries: (String) -> Unit = {},
+    onLookAtOrder: (BookOrderRow) -> Unit = {},
     readers: BookReadersUiState = BookReadersUiState.Loading,
     ratings: BookRatingsUiState = BookRatingsUiState.Loading,
     onRate: (halfStars: Int, note: String?) -> Unit = { _, _ -> },
@@ -326,6 +354,7 @@ internal fun testBookDetailPage(
         onOpenMood = onOpenMood,
         onOpenContributor = onOpenContributor,
         onOpenSeries = onOpenSeries,
+        onLookAtOrder = onLookAtOrder,
         readers = readers,
         ratings = ratings,
         onRate = onRate,

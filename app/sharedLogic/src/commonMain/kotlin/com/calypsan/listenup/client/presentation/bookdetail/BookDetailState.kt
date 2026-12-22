@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.core.formatSeriesSequence
 import com.calypsan.listenup.client.domain.model.BookDetail
+import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.LoadedBook
@@ -339,7 +340,8 @@ internal fun BookDetailUiState.Ready.withOverlay(overlay: BookDetailOverlay): Bo
 
 /**
  * Book Detail's whole screen state. `Loading` whenever the latest [load] is not for [requestedBookId], so a page
- * can only ever describe the book that was asked for; the [overlay] applies only to that book.
+ * can only ever describe the book that was asked for; the [overlay] applies only to that book. [orders] are the reading
+ * orders that hold it.
  */
 internal fun bookDetailUiState(
     requestedBookId: String?,
@@ -347,6 +349,7 @@ internal fun bookDetailUiState(
     ambient: BookDetailAmbient,
     overlay: BookDetailOverlay,
     orderLatch: SectionOrderLatch?,
+    orders: BookOrders = BookOrders(),
 ): BookDetailUiState {
     if (requestedBookId == null || load == null || load.bookId != requestedBookId) return BookDetailUiState.Loading
     return when (load) {
@@ -357,7 +360,11 @@ internal fun bookDetailUiState(
         is BookLoad.Loaded -> {
             val own = overlay.takeIf { it.bookId == requestedBookId } ?: BookDetailOverlay(requestedBookId)
             val latched = orderLatch?.takeIf { it.bookId == requestedBookId && it.visit == own.visit }?.order
-            val ready = load.snapshot.toReady(ambient).withOverlay(own)
+            val ready =
+                load.snapshot
+                    .toReady(ambient)
+                    .withOverlay(own)
+                    .copy(orderLines = orders.lines, otherOrders = orders.others)
             if (latched == null) ready else ready.copy(sectionOrder = latched)
         }
     }

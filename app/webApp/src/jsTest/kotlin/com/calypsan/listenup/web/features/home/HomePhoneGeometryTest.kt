@@ -5,12 +5,14 @@ import com.calypsan.listenup.web.PHONE
 import com.calypsan.listenup.web.SMALL_PHONE
 import com.calypsan.listenup.web.ViewportFrame
 import com.calypsan.listenup.web.ViewportFrames
+import com.calypsan.listenup.web.contentOverflow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import org.w3c.dom.HTMLElement
 
 /** A reader's default font at 1.3× — what the browser's own text-size setting changes. */
 private const val LARGE_TEXT_ROOT = "20.8px"
@@ -63,6 +65,35 @@ class HomePhoneGeometryTest :
         }
 
         [SMALL_PHONE, PHONE].forEach { width ->
+            test("at ${width}px three Up next cards leave a book in progress, and nothing runs off the side") {
+                val long = "The complete Cosmere, publication-faithful, with every novella in its place"
+                val frame =
+                    frames.mount(width) {
+                        InShell {
+                            HomePage(
+                                readyHome(
+                                    upNext =
+                                        ["a", "b", "c"].map { upNextCard(it, orderName = long, number = 31, total = 147) },
+                                    continueListening = [continuing("b1", "Babel"), continuing("b2", "Dune")],
+                                ),
+                                weekStats(),
+                                homeActions(),
+                                isWide = false,
+                                selection = null,
+                            )
+                        }
+                    }
+                frame.largeText()
+                val shown = frame.findAll(".home-card").filter { frame.css(it, "display") != "none" }
+
+                shown.map { it.querySelector(".home-up-next") != null } shouldBe [true, true, true, false]
+                frame.contentOverflow() shouldBe 0
+                frame.findAll(".home-up-next").forEach { place ->
+                    frame.rect(place).right shouldBeLessThanOrEqual
+                        frame.rect(place.parentElement as HTMLElement).right + EDGE_SLACK
+                }
+            }
+
             test("at ${width}px and 1.3× text, Today sits whole under the last bar, clear of the day before") {
                 val frame = home(width).apply { largeText() }
                 val card = frame.find(".home-stats-card")

@@ -31,11 +31,19 @@ struct HomeLayoutTests {
         #expect(HomeLayout.forWidth(1032).margin == 32)
     }
 
+    /// Three cards must not push out the book in the player; a rail that scrolls shows them all.
+    @Test func upNextLeavesAPlaceForABookInProgressInAFixedRow() {
+        let row = HomeLayout(arrangement: .wide(statsWidth: 380), margin: 32, rail: .row(columns: 3))
+        #expect(row.upNextPlaces(upNext: 3, inProgress: 1) == 2)
+        #expect(row.upNextPlaces(upNext: 3, inProgress: 0) == 3)
+        #expect(HomeLayout.forWidth(390).upNextPlaces(upNext: 3, inProgress: 1) == 3)
+    }
+
     // MARK: - Section order: the shared rule, mapped (built from real Kotlin slots, never Swift ones)
 
     private func order(
         _ slot: HomeSlot,
-        everythingInProgress: Bool,
+        inProgressRow: Bool,
         isWide: Bool = false,
         offline: Bool = false,
         failed: Bool = false,
@@ -46,39 +54,39 @@ struct HomeLayoutTests {
             isOffline: offline,
             continueListeningFailed: failed,
             showsStrip: strip,
-            hasEverythingInProgress: everythingInProgress,
+            hasInProgressRow: inProgressRow,
             isWide: isWide
         )
     }
 
     @Test func theSharedOrderMapsToTheNativeBlocks() {
-        #expect(order(HomeSlotAbsent.shared, everythingInProgress: true) == [.everythingInProgress, .stats, .shelves])
-        #expect(order(HomeSlotAbsent.shared, everythingInProgress: false) == [.stats, .shelves])
+        #expect(order(HomeSlotAbsent.shared, inProgressRow: true) == [.continueListening, .stats, .shelves])
+        #expect(order(HomeSlotAbsent.shared, inProgressRow: false) == [.stats, .shelves])
         #expect(
-            order(HomeSlotAbsent.shared, everythingInProgress: true, isWide: true)
-                == [.everythingInProgress, .statsBesideShelves]
+            order(HomeSlotAbsent.shared, inProgressRow: true, isWide: true)
+                == [.continueListening, .statsBesideShelves]
         )
         #expect(
-            order(HomeSlotFirstSync.shared, everythingInProgress: false, strip: true)
+            order(HomeSlotFirstSync.shared, inProgressRow: false, strip: true)
                 == [.firstSyncStrip, .firstSync, .stats, .shelves]
         )
         #expect(
-            order(HomeSlotNothingInProgress(candidate: nil), everythingInProgress: false)
+            order(HomeSlotNothingInProgress(candidate: nil), inProgressRow: false)
                 == [.nothingInProgress, .stats, .shelves]
         )
         #expect(
-            order(HomeSlotNewListener(covers: []), everythingInProgress: false)
+            order(HomeSlotNewListener(covers: []), inProgressRow: false)
                 == [.welcome, .stats, .shelves]
         )
         #expect(
-            order(HomeSlotAbsent.shared, everythingInProgress: false, offline: true, failed: true)
+            order(HomeSlotAbsent.shared, inProgressRow: false, offline: true, failed: true)
                 == [.offline, .continueListeningFailed, .stats, .shelves]
         )
     }
 
     @Test func aWideWindowPutsEverySlotBesideTheStats() {
         for slot in [HomeSlotFirstSync.shared as HomeSlot, HomeSlotNothingInProgress(candidate: nil)] {
-            #expect(order(slot, everythingInProgress: true, isWide: true).first == .slotBesideStats)
+            #expect(order(slot, inProgressRow: true, isWide: true).first == .slotBesideStats)
         }
     }
 }

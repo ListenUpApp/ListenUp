@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderGroupUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderOptionUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
+import com.calypsan.listenup.client.presentation.seriesdetail.JustLookingUi
 
 /** [Cosmere]'s pages in the reading orders of the design canvas. */
 internal object CosmereOrders {
@@ -81,6 +82,40 @@ internal object CosmereOrders {
                     ),
             )
         }
+
+    /**
+     * Cosmere showing [IN_WORLD] without the reader following it. They follow [followed] there, called [followedName]
+     * when someone made it.
+     */
+    fun justLooking(
+        followed: SeriesOrderChoiceUi? = ultimateChoice,
+        followedName: String? = ULTIMATE.takeIf { followed == ultimateChoice },
+        followedInheritedFrom: SeriesCrumb? = null,
+    ): SeriesDetailUiState.Ready =
+        ultimate.copy(
+            order =
+                ultimate.order.copy(
+                    selected = SeriesOrderChoiceUi.UserMade("in-world"),
+                    groups =
+                        [
+                            ultimate.order.groups.single().copy(
+                                options =
+                                    [
+                                        option(
+                                            "in-world",
+                                            IN_WORLD,
+                                            maker = "Jess",
+                                            booksHere = 18,
+                                            total = 18,
+                                            isSelected = true,
+                                        ),
+                                        option("ultimate", ULTIMATE),
+                                    ],
+                            ),
+                        ],
+                    justLooking = JustLookingUi(followed, followedName, followedInheritedFrom),
+                ),
+        )
 
     fun withList(change: SeriesOrderList.Numbered.() -> SeriesOrderList.Numbered): SeriesDetailUiState.Ready =
         ultimate.copy(order = ultimate.order.copy(list = (ultimate.order.list as SeriesOrderList.Numbered).change()))

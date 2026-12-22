@@ -721,6 +721,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     entryDao = db.readingOrderBookDao(),
                     followDao = db.readingOrderFollowDao(),
                     publicProfileDao = db.publicProfileDao(),
+                    playbackPositionDao = db.playbackPositionDao(),
                     offlineEditor = editor,
                     authSession = FakeAuthSession(),
                     collectionBookDao = db.collectionBookDao(),

@@ -46,6 +46,115 @@ struct ReadingOrderSnapshotExportTests {
         try #require(image.pngData()).write(to: dir.appendingPathComponent("\(name)\(look.name).png"))
     }
 
+    @Test func bookDetail() async throws {
+        for look in Look.all {
+            try await export("I-05-one-order", look: look, showing: bookPage([ElsewhereFixture.lines[0]], 2))
+        }
+        try await export("I-05-two-orders", showing: bookPage(ElsewhereFixture.lines, 0))
+        try await export("I-05-only-others", showing: bookPage([], 1))
+    }
+
+    /// The list over the book's page: a half-height sheet on iPhone, a popover on iPad.
+    @Test func otherOrders() async throws {
+        for look in Look.all {
+            try await export(
+                "also-in-list", look: look, then: { $0.activate(labelled: "Also in 2 reading orders") },
+                showing: bookPage([ElsewhereFixture.lines[0]], 2)
+            )
+        }
+        let following = OtherOrderItem(ElsewhereFixture.otherRow(
+            "ultimate", "Ultimate Read Order", maker: "Theo", number: 3, total: 12,
+            followingOn: "The Stormlight Archive"
+        ))
+        let long = OtherOrderItem(ElsewhereFixture.otherRow(
+            "long", "The complete Cosmere, publication-faithful, with every novella and short story in its place",
+            maker: "Marisol", number: 31, total: 47
+        ))
+        for look in [Look.phone, Look(name: "-dark", appearance: .dark), Look.all[3]] {
+            try await export("also-in-many", look: look, showing: OtherOrdersList(
+                orders: [following, long] + ElsewhereFixture.others, onOpen: { _ in }
+            ))
+        }
+    }
+
+    @Test func justLooking() async throws {
+        let state = SeriesOrderFixture.ready(order: SeriesOrderFixture.looking())
+        for look in Look.all { try await export("just-looking", look: look, showing: page(state)) }
+        try await export(
+            "just-looking-menu", then: { $0.activate(labelled: "Reading Order") }, showing: page(state)
+        )
+    }
+
+    private func bookPage(_ lines: [BookOrderLineItem], _ others: Int) -> some View {
+        let era = BookSeriesPathItem(
+            seriesId: "era1", seriesName: "Mistborn Era 1", sequence: "1",
+            ancestors: [
+                SeriesCrumbItem(id: "cosmere", name: "Cosmere"), SeriesCrumbItem(id: "mistborn", name: "Mistborn")
+            ]
+        )
+        return NavigationStack {
+            ScrollView {
+                BookDetailHero(
+                    header: nil, title: "The Final Empire", subtitle: nil, seriesPaths: [era], orderLines: lines,
+                    otherOrders: Array(ElsewhereFixture.others.prefix(others)), authors: [],
+                    author: "Brandon Sanderson", narrators: [],
+                    narratorsText: "Michael Kramer", duration: "24 hr 39 min", year: 2006, isAbridged: false,
+                    onOpenCast: {}
+                )
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    @Test func upNext() async throws {
+        let label = "Up next in Ultimate Read Order: The Alloy of Law, book 8 of 12"
+        for look in Look.all + [Look(name: "-ipad-wide", size: CGSize(width: 860, height: 700))] {
+            let width = look.size.width
+            try await export("I-06-up-next", look: look, showing: home(ElsewhereFixture.row(width: width)))
+            try await export("I-06-offline", look: look, showing: home(
+                ElsewhereFixture.row(connectivity: HomeConnectivity.Offline, width: width)
+            ))
+        }
+        try await export("I-06-menu", then: { #expect($0.openContextMenu(onStopLabelled: label)) },
+                         showing: home(ElsewhereFixture.row()))
+        try await export("I-06-three-of-four", look: Look(size: CGSize(width: 740, height: 700)), showing: home(
+            ElsewhereFixture.row(
+                cards: [
+                    ElsewhereFixture.upNextCard(),
+                    ElsewhereFixture.upNextCard(orderId: "b", orderName: "Mistborn with novellas", bookId: "b"),
+                    ElsewhereFixture.upNextCard(orderId: "c", orderName: "Cosmere for newcomers", bookId: "c")
+                ],
+                items: [ElsewhereFixture.bookInProgress(), ElsewhereFixture.bookInProgress("babel", title: "Babel")],
+                width: 740
+            )
+        ))
+    }
+
+    private func home(_ row: some View) -> some View {
+        NavigationStack {
+            ScrollView { row }.navigationTitle(String(localized: "common.home"))
+        }
+    }
+
+    @Test func nextInOrder() async throws {
+        let next = NextBookItem(from: NextInSeries(
+            bookId: "alloy", title: "The Alloy of Law", coverPath: nil, coverHash: nil, narratorNames: "Michael Kramer",
+            seriesName: "Mistborn Era 2", sequenceLabel: "1", durationMs: 39_000_000,
+            order: NextInOrder(name: "Ultimate Read Order", number: 8)
+        ))
+        for look in Look.all {
+            try await export("I-06-next-in-order", look: look, showing: NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        NothingInProgressView(candidate: next, onPlay: { _ in }, onBrowse: {}, onDiscover: {})
+                        NextBookRow(next: next)
+                    }
+                    .padding()
+                }
+            })
+        }
+    }
+
     @Test func editor() async throws {
         for look in Look.all {
             try await export(

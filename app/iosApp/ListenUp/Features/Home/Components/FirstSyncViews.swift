@@ -62,13 +62,13 @@ struct HomeSkeletonView: View {
     }
 }
 
-/// Page loading's rail: "Everything in Progress" over three card-sized shimmers, read as one "Loading books".
+/// Page loading's rail: "Continue Listening" over three card-sized shimmers, read as one "Loading books".
 struct HomeSkeletonRail: View {
     let margin: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(String(localized: "home.everything_in_progress_ios"))
+            Text(String(localized: "home.continue_listening_ios"))
                 .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, margin)

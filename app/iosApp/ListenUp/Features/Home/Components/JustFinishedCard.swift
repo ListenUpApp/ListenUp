@@ -118,7 +118,7 @@ struct JustFinishedCard: View {
     }
 }
 
-/// "Next in the Series": the book after this one, as a quiet row that opens it.
+/// "Next in Ultimate Read Order" or "Next in the Series": the book after this one, as a quiet row that opens it.
 struct NextBookRow: View {
     let next: NextBookItem
 
@@ -128,7 +128,7 @@ struct NextBookRow: View {
                 .frame(width: 40, height: 40)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
-                Text(String(localized: "home.next_in_series_ios"))
+                Text(UpNextText.nextInSeries(next))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(next.title)

@@ -133,10 +133,15 @@ sealed interface MatchSubject {
  * Series detail screen - displays series info and its books.
  *
  * @property seriesId The unique ID of the series to display.
+ * @property lookAtOrderId A reading order to show without following it; null for the one the reader follows here.
+ * @property visit Sets this look apart from an earlier one at the same order that is still on the back stack, so that
+ *   each has a page of its own. Null when the page isn't opened to look at an order.
  */
 @Serializable
 data class SeriesDetail(
     val seriesId: String,
+    val lookAtOrderId: String? = null,
+    val visit: String? = null,
 ) : Route
 
 /**

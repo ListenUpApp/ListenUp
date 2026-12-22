@@ -13,12 +13,15 @@ import com.calypsan.listenup.client.domain.model.BookListItem
  * @property groups the user-made orders on offer: the page's own, then those of each series above it, nearest
  *   first. A series with none to offer has no group.
  * @property list the books as [selected] lists them.
+ * @property justLooking set while the page shows [selected] without following it; null on every other page. Once set, a
+ *   ready page that has it null has stopped looking. A page that is loading again says nothing either way.
  */
 data class SeriesOrderUi(
     val selected: SeriesOrderChoiceUi = SeriesOrderChoiceUi.Series,
     val inheritedFrom: SeriesCrumb? = null,
     val groups: List<SeriesOrderGroupUi> = [],
     val list: SeriesOrderList = SeriesOrderList.Sections,
+    val justLooking: JustLookingUi? = null,
 ) {
     /**
      * The one user-made order a switcher with room for a single one shows beside the built-in two: the order
@@ -30,6 +33,22 @@ data class SeriesOrderUi(
             return options.firstOrNull { it.isSelected } ?: options.firstOrNull()
         }
 }
+
+/**
+ * The page was opened to look at an order the reader doesn't follow on it: "Just looking. You follow Ultimate Read
+ * Order here.", with Follow beside it. Follow is [SeriesDetailViewModel.chooseOrder] with [SeriesOrderUi.selected].
+ *
+ * @property followed the order they do follow here, their own choice or one from a series above. Null when nobody
+ *   chose, and the note is just "Just looking."
+ * @property followedName its name when someone made it; null for the built-in ones.
+ * @property followedInheritedFrom the series above whose choice [followed] is, as [SeriesOrderUi.inheritedFrom] says it
+ *   for the order showing. Null when the choice is the page's own, or nobody chose.
+ */
+data class JustLookingUi(
+    val followed: SeriesOrderChoiceUi?,
+    val followedName: String?,
+    val followedInheritedFrom: SeriesCrumb? = null,
+)
 
 /** An order the reader can pick on a series page. */
 sealed interface SeriesOrderChoiceUi {

@@ -5,6 +5,7 @@ package com.calypsan.listenup.client.domain.repository
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ReadingOrders
+import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -21,6 +22,15 @@ import kotlinx.coroutines.flow.Flow
 internal interface ReadingOrderRepository {
     /** Every live order and the reader's choices. Emits again only when one of them changes. */
     fun observeReadingOrders(): Flow<ReadingOrders>
+
+    /** The reader's choices alone, by series: a handful of rows, however large the library. */
+    fun observeChoices(): Flow<Map<SeriesId, ReadingOrderChoice>>
+
+    /**
+     * Where the reader is with each of [bookIds], leaving out those they never started. Emits again only when a book
+     * changes state: a position saved while playing changes none.
+     */
+    fun observeReadingStates(bookIds: Set<BookId>): Flow<Map<BookId, BookReadingState>>
 
     /**
      * Makes [choice] the reader's order on [seriesId], or with null clears it, so the series inherits from the

@@ -25,7 +25,7 @@ import kotlin.time.Clock
  * shelves and whether the library is still arriving; [stats] carries the last 7 days' listening. They load and fail
  * separately on purpose (see [HomeSession]), so a slow stats query never holds back the rest.
  *
- * Every book in progress is in Everything in progress, the loaded one first; there is no Resume hero (Simon, 2026-10-27).
+ * Continue listening holds what is up next, then every book in progress, the loaded one first; there is no Resume hero (Simon, 2026-10-27).
  * [homeBlocks] decides the sections and their order from the slot and [isWide]; the page draws them in that order.
  *
  * Pure, like every other page here: no routing decisions, no session lifetime. Every gesture leaves through
@@ -79,7 +79,7 @@ fun HomePage(
                         isOffline = state.isOffline,
                         continueListeningFailed = state.continueListeningError != null,
                         showsStrip = state.showsArrivalStrip,
-                        hasEverythingInProgress = state.everythingInProgress.isNotEmpty(),
+                        hasInProgressRow = state.hasInProgressRow,
                         isWide = isWide,
                     )
                 blocks.forEach { block ->
@@ -145,8 +145,8 @@ private fun HomeBlockContent(
             ContinueListeningFailedLine(onRetry = actions.onRetry)
         }
 
-        HomeBlock.EverythingInProgress -> {
-            EverythingInProgress(state.everythingInProgress, isWide, actions, selection)
+        HomeBlock.ContinueListening -> {
+            ContinueListeningSection(state, isWide, actions, selection)
         }
 
         HomeBlock.Stats -> {

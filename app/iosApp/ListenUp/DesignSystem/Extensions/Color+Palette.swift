@@ -22,6 +22,10 @@ extension Color {
     static let luLicenseApache = Color.legible(red: 0.165, green: 0.435, blue: 0.859)
     static let luLicenseMIT = Color.legible(red: 0.122, green: 0.541, blue: 0.357)
 
+    /// Green words that say something is on, "Following on The Stormlight Archive" (board #1E6B34): the system green is
+    /// too light to read as text on a light background.
+    static let luSuccessInk = Color.legible(red: 0.118, green: 0.420, blue: 0.204)
+
     /// The streak chip's gold (spec §2.6, board #FFE08A on #241A00); a deep gold with pale ink in dark mode. The pair
     /// is a fill and its ink, so it is set by hand rather than clamped as text on a system surface.
     static let luStreakFill = Color(UIColor.dynamic { traits in

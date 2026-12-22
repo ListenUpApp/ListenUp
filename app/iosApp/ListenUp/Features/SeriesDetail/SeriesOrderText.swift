@@ -44,7 +44,21 @@ enum SeriesOrderText {
     /// "Choosing an order here changes Mistborn, not the series above it."
     static func scopeNote(_ seriesName: String) -> String { String(localized: .seriesOrderScopeNote(seriesName)) }
 
+    // MARK: - Just looking
+
+    /// "Just looking. You follow Ultimate Read Order here.", or only "Just looking." where nobody chose an order.
+    static func justLooking(following orderName: String?) -> String {
+        guard let orderName else { return String(localized: "series.order_just_looking") }
+        return String(localized: .seriesOrderJustLookingFollowing(orderName))
+    }
+
+    /// "Follow In-world chronology", for VoiceOver; the button says "Follow".
+    static func follow(_ orderName: String) -> String { String(localized: .seriesOrderFollowA11Y(orderName)) }
+
     // MARK: - Where the order comes from
+
+    /// "Made for Cosmere"
+    static func madeFor(_ seriesName: String) -> String { String(localized: .seriesOrderMadeFor(seriesName)) }
 
     /// "Following on Cosmere"
     static func followingOn(_ seriesName: String) -> String { String(localized: .seriesOrderFollowingOn(seriesName)) }

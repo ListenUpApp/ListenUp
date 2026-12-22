@@ -384,6 +384,7 @@ private fun BookDetailRoute(
         onOpenMood = { id -> router.navigate(Routes.mood(id)) },
         onOpenContributor = { id -> router.navigate(Routes.Contributor.detail(id)) },
         onOpenSeries = { id -> router.navigate(Routes.series(id)) },
+        onLookAtOrder = { row -> router.navigate(Routes.series(row.seriesId, lookingAt = row.orderId)) },
         readers = bookReadersState(bookId, openBookReaders),
         ratings = ratingsSession.state.collectAsState().value,
         onRate = ratingsSession.rate,

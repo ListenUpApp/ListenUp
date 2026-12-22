@@ -48,6 +48,8 @@ data class BookDetailActions(
     val onOpenFilesAndAudio: () -> Unit = {},
     /** Opens the Maps & illustrations list, when the book has more than one document. */
     val onOpenDocuments: () -> Unit = {},
+    /** Opens the list of reading orders that hold the book and the reader doesn't follow for it. */
+    val onOpenOtherOrders: () -> Unit = {},
 )
 
 /** Runs the action behind a More menu [item]. */

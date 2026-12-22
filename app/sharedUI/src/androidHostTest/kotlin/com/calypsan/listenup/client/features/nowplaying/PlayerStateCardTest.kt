@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.calypsan.listenup.client.domain.model.NextInOrder
 
 /** P32 and §3.7: the card per state, its words, and that each button sends its action. */
 @Config(qualifiers = "w412dp-h915dp")
@@ -101,6 +102,16 @@ class PlayerStateCardTest {
         composeRule.onNodeWithText("Play next book").performClick()
         composeRule.onNodeWithText("Listen again").performClick()
         actions shouldBe [PlayerCardAction.PlayNextBook, PlayerCardAction.ListenAgain]
+    }
+
+    @Test
+    fun `finished, with the next book from a reading order - the order and the book's place in it`() {
+        val next = NEXT.copy(order = NextInOrder("Ultimate Read Order", 6))
+        card(cardFor(PlayerPhase.Finished, PrimaryControl.ListenAgain, finished(next)))
+        composeRule.onNodeWithText("Next in Ultimate Read Order").assertExists()
+        composeRule.onNodeWithText("Book 6").assertExists()
+        composeRule.onNodeWithText("Next in the series").assertDoesNotExist()
+        composeRule.onNodeWithText("Book 2").assertDoesNotExist()
     }
 
     @Test

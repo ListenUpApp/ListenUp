@@ -164,6 +164,8 @@ dialog.dlg.sh-dlg { width: 520px; }
 /* One line of words, whatever the order is called; the picker shows the whole name. */
 .sd-ord-btn { min-width: 0; min-height: 44px; }
 .sd-ord-btn svg { flex: none; }
+/* The page shows an order the reader doesn't follow on it. */
+.sd-ord-btn.is-looking { border-style: dashed; }
 .sd-ord-words { min-width: 0; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-ord-k { color: var(--ink-2); }
 .sd-ord-n { font-weight: 700; }
@@ -189,6 +191,16 @@ dialog.dlg.sh-dlg { width: 520px; }
   color: var(--coral-text); font-weight: 700; text-underline-offset: 3px;
 }
 .sd-ord-full:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+
+/* "Just looking. You follow Ultimate Read Order here.", with Follow at its end, or under it on a phone. */
+.sd-look {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16);
+  margin-bottom: var(--sp-12); padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
+  border-radius: var(--r-md); background: var(--surface-2);
+}
+.sd-look p { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.sd-look b { font-weight: 700; color: var(--ink); }
+.sd-look .btn { min-height: 44px; }
 
 /* The picker. Its list scrolls on its own, so the title, the search and Close stay put. */
 .sd-ord-list { display: flex; flex-direction: column; gap: var(--sp-8); max-height: min(60vh, 30rem); overflow-y: auto; }

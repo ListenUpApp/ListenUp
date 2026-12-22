@@ -126,7 +126,12 @@ final class SeriesDetailObserver {
     func progress(for bookId: String) -> ListeningProgress? { bookProgress[bookId] }
     func isFinished(_ bookId: String) -> Bool { finishedBookIds.contains(bookId) }
 
+    /// The reader followed the order they were looking at, picked another, or it left the page. Can be called twice for
+    /// one look, and for a page that was never looking.
+    @ObservationIgnored var onLookEnded: () -> Void = {}
+
     private let viewModel: SeriesDetailViewModel
+    private let opener: any SeriesPageOpening
     private let playerObserver: PlayerObserver
     private let announce: @MainActor (String) -> Void
     private let bridge = FlowBridge()
@@ -145,15 +150,18 @@ final class SeriesDetailObserver {
         )
     }
 
-    /// Over `events` and `ordersMade` of the caller's own, so a test can send one the way the ViewModel does.
+    /// Over `events` and `ordersMade` of the caller's own, so a test can send one the way the ViewModel does, and an
+    /// `opener` that can note what the page asked for.
     init<Events: AsyncSequence, OrdersMade: AsyncSequence>(
         viewModel: SeriesDetailViewModel,
         events: Events,
         ordersMade: OrdersMade,
+        opener: (any SeriesPageOpening)? = nil,
         playerObserver: PlayerObserver,
         announce: @escaping @MainActor (String) -> Void
     ) where Events.Element == any SeriesDetailEvent, OrdersMade.Element == OrderMade {
         self.viewModel = viewModel
+        self.opener = opener ?? viewModel
         self.announce = announce
         bridge.own(viewModel)
         self.playerObserver = playerObserver
@@ -165,7 +173,14 @@ final class SeriesDetailObserver {
 
     // MARK: - Actions
 
-    func loadSeries(seriesId: String) { viewModel.loadSeries(seriesId: seriesId) }
+    /// Show a series, on the order `orderId` when there is one: a look at it, which follows nothing.
+    func open(seriesId: String, lookingAt orderId: String? = nil) {
+        if let orderId {
+            opener.lookAtOrder(seriesId: seriesId, orderId: orderId)
+        } else {
+            opener.loadSeries(seriesId: seriesId)
+        }
+    }
 
     /// Start/resume the series at its resume target.
     func continueSeries() {
@@ -223,6 +238,8 @@ final class SeriesDetailObserver {
     func handle(_ event: any SeriesDetailEvent) {
         switch event.sealedType() {
         case .orderFollowed(let followedType):
+            // Also here, for a look the page never got to show: the reader has chosen, so it must not come back.
+            onLookEnded()
             let followed = followedType.value
             announceFollowing(SeriesOrderPick(followed.choice), orderName: followed.orderName)
         }
@@ -262,7 +279,10 @@ final class SeriesDetailObserver {
             let newOrder = r.order
             if newOrder !== sharedOrder {
                 sharedOrder = newOrder
+                // Against the last order shown, so Loading in between (the page was out of sight) ends no look.
+                let wasLooking = order.justLooking != nil
                 order = SeriesOrderPage(r)
+                if wasLooking, order.justLooking == nil { onLookEnded() }
             }
             let newMaking = SeriesOrderMaking(r)
             if newMaking != making { making = newMaking }
@@ -280,6 +300,14 @@ final class SeriesDetailObserver {
         }
     }
 }
+
+/// The two ways to open a series' page: on what the reader follows, or on an order to look at.
+protocol SeriesPageOpening {
+    func loadSeries(seriesId: String)
+    func lookAtOrder(seriesId: String, orderId: String)
+}
+
+extension SeriesDetailViewModel: SeriesPageOpening {}
 
 /// A native, value-typed series author for SwiftUI. KMP `BookContributor` is Swift Export-bridged and must
 /// never be fed into a `ForEach`/`List` (it re-bridges every diff), so it's mapped to this struct at

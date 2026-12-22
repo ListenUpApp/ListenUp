@@ -65,7 +65,7 @@ internal fun NothingInProgressSlot(
     }
 }
 
-/** Cover, "Next in a series you're reading", title, narrators and the series line: one control into the book. */
+/** Cover, "Next in a series you're reading" (or in a reading order), title, narrators and the series line: one control into the book. */
 @Composable
 private fun CandidateIdentity(
     next: NextInSeries,
@@ -84,7 +84,7 @@ private fun CandidateIdentity(
             overlay = { RestrictedMarker(next.bookId) },
         )
         Span(attrs = { classes("home-hero-text") }) {
-            Span(attrs = { classes("home-hero-eyebrow") }) { Text(HomeWords.NEXT_IN_A_SERIES) }
+            Span(attrs = { classes("home-hero-eyebrow") }) { Text(nextBookLabel(next, HomeWords.NEXT_IN_A_SERIES)) }
             Span(attrs = { classes("home-hero-t") }) { Text(next.title) }
             next.narratorNames?.takeIf { it.isNotBlank() }?.let { names ->
                 Span(attrs = { classes("home-hero-n") }) { Text(HomeWords.readBy(names)) }

@@ -31,6 +31,22 @@ class HomeCardRulesTest :
             }
         }
 
+        test("an Up next card needs a connection exactly when a book in progress would") {
+            HomeConnectivity.entries.forEach { connectivity ->
+                [true, false].forEach { downloaded ->
+                    upNextCard("babel", isDownloaded = downloaded).needsConnection(connectivity) shouldBe
+                        book(downloaded).needsConnection(connectivity)
+                }
+            }
+        }
+
+        test("Up next takes the first places of a short row, but leaves one for a book in progress") {
+            upNextPlaces(cardsThatFit = 3, upNext = 3, inProgress = 1) shouldBe 2
+            upNextPlaces(cardsThatFit = 3, upNext = 3, inProgress = 0) shouldBe 3
+            upNextPlaces(cardsThatFit = 6, upNext = 2, inProgress = 9) shouldBe 2
+            upNextPlaces(cardsThatFit = 1, upNext = 1, inProgress = 1) shouldBe 0
+        }
+
         test("counts group their thousands, as the strip writes them on every platform") {
             groupedCount(0) shouldBe "0"
             groupedCount(412) shouldBe "412"

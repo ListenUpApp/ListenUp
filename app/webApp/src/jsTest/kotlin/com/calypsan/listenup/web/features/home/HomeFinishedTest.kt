@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.home
 
+import com.calypsan.listenup.client.domain.model.NextInOrder
 import com.calypsan.listenup.client.presentation.home.HomeSlot
 import com.calypsan.listenup.web.MountRegistry
 import io.kotest.core.spec.style.FunSpec
@@ -56,6 +57,14 @@ class HomeFinishedTest :
                 .single()
                 .click()
             played shouldBe "wor"
+        }
+
+        test("the next book says whether it comes from the series or from a reading order") {
+            fun label(slot: HomeSlot.JustFinished) = card(slot).querySelector(".home-hero-next-k")?.textContent
+
+            label(finishedSlot()) shouldBe "Next in the series"
+            label(finishedSlot(next = nextBook(order = NextInOrder("Ultimate Read Order", number = 7)))) shouldBe
+                "Next in Ultimate Read Order"
         }
 
         test("dismiss calls the session's action with the finished book") {

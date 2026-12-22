@@ -54,6 +54,7 @@ internal fun SeriesOrderButton(
         onClick = { picker = if (picker == null) panelPlacementFor(button.element) else null },
         attrs = {
             classes("sd-ord-btn")
+            if (state.order.justLooking != null) classes("is-looking")
             attr("aria-haspopup", "dialog")
             attr("aria-expanded", (picker != null).toString())
             ref { element ->
