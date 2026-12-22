@@ -50,6 +50,7 @@ import com.calypsan.listenup.client.design.components.SectionSegment
 import com.calypsan.listenup.client.design.components.SegmentedGroup
 import com.calypsan.listenup.client.design.components.avatarInitials
 import com.calypsan.listenup.client.design.components.cookieScallopShape
+import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.ContentShapes
@@ -57,6 +58,7 @@ import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.util.rememberCopyToClipboard
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsUiState
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.client.util.formatDateLong
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
@@ -185,6 +187,7 @@ internal fun hardcoverPhase(
                         isLoading = state.isDisconnecting,
                         filled = false,
                         danger = true,
+                        modifier = Modifier.landingHalo(SettingId.HARDCOVER_DISCONNECT, shape = CircleShape),
                     )
                 },
                 leadIsBleedingHero = !isWide,

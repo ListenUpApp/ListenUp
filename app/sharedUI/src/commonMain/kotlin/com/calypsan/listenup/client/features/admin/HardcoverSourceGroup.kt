@@ -39,6 +39,7 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.error.localized
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_hardcover_hint
 import listenup.composeapp.generated.resources.admin_hardcover_metadata_subtitle
@@ -120,6 +121,7 @@ internal fun HardcoverSourceGroup(
         SettingToggleRow(
             icon = ListenUpIcons.Category,
             title = stringResource(Res.string.admin_hardcover_metadata_title),
+            anchor = SettingId.HARDCOVER_METADATA,
             subtitle =
                 stringResource(
                     if (status.metadataUnavailable != null) {
@@ -156,7 +158,10 @@ private fun SavedToken(
     onReplace: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    SectionSegment {
+    SectionSegment(
+        anchor = SettingId.HARDCOVER_API_TOKEN,
+        landingLabel = stringResource(Res.string.admin_hardcover_token_label),
+    ) {
         Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Text(
                 text = stringResource(Res.string.admin_hardcover_token_set, username),
@@ -218,7 +223,10 @@ private fun TokenEntry(
     val refusal = (tokenSave as? HardcoverTokenSave.Refused)?.run { error.localized() }
     // Typing a corrected token retires the refusal; seeding the field does not.
     draft.ForwardEdits { if (refusal != null) actions.onClearTokenError() }
-    SectionSegment {
+    SectionSegment(
+        anchor = SettingId.HARDCOVER_API_TOKEN,
+        landingLabel = stringResource(Res.string.admin_hardcover_token_label),
+    ) {
         Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             rejected?.let { RejectedTokenNotice(unreadable = it.unreadable) }
             ListenUpTextField(

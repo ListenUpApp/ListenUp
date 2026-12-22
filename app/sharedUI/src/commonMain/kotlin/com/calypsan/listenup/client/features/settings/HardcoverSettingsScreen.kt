@@ -35,12 +35,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.api.dto.hardcover.HardcoverShareMode
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
+import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.components.ListenUpDestructiveDialog
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import com.calypsan.listenup.client.design.components.SectionColumns
+import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.util.isLargeFontScale
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.presentation.error.localizedString
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsEvent
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsUiState
@@ -68,6 +71,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onFindMatch Open Find on Hardcover for a book that needs a match.
  * @param onOpenKeptOff Open the books kept off Hardcover.
  * @param modifier Modifier for the screen scaffold.
+ * @param landing The setting to open at, from a search in Settings.
  * @param viewModel The Hardcover settings ViewModel, provided via Koin.
  */
 @Composable
@@ -76,6 +80,7 @@ fun HardcoverSettingsScreen(
     onFindMatch: (bookId: String) -> Unit,
     onOpenKeptOff: () -> Unit,
     modifier: Modifier = Modifier,
+    landing: SettingLanding? = null,
     viewModel: HardcoverSettingsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -118,32 +123,34 @@ fun HardcoverSettingsScreen(
     // ending in the hero edge; on a tablet the hero is a panel of its own and the bar stays plain.
     val barJoinsHero = !isWide && state.leadsWithHero()
 
-    ListenUpScaffold(
-        modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            ListenUpTopAppBar(
-                title = stringResource(Res.string.hardcover_screen_title),
-                onBack = onNavigateBack,
-                colors = if (barJoinsHero) heroBarColors() else TopAppBarDefaults.topAppBarColors(),
+    LandingHost(landing = landing, isLoaded = state != HardcoverSettingsUiState.Loading) {
+        ListenUpScaffold(
+            modifier = modifier,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                ListenUpTopAppBar(
+                    title = stringResource(Res.string.hardcover_screen_title),
+                    onBack = onNavigateBack,
+                    colors = if (barJoinsHero) heroBarColors() else TopAppBarDefaults.topAppBarColors(),
+                )
+            },
+        ) { padding ->
+            HardcoverSettingsContent(
+                state = state,
+                isWide = isWide,
+                onConnect = viewModel::connect,
+                onOpenHardcover = viewModel::openVerificationPage,
+                onCancelLinking = viewModel::disconnect,
+                onDisconnect = viewModel::disconnect,
+                onSyncNow = viewModel::syncNow,
+                onSetShareMode = viewModel::setShareMode,
+                onSendHistory = viewModel::sendHistory,
+                onDismissHistory = viewModel::dismissHistory,
+                onFindMatch = onFindMatch,
+                onOpenKeptOff = onOpenKeptOff,
+                modifier = Modifier.padding(padding),
             )
-        },
-    ) { padding ->
-        HardcoverSettingsContent(
-            state = state,
-            isWide = isWide,
-            onConnect = viewModel::connect,
-            onOpenHardcover = viewModel::openVerificationPage,
-            onCancelLinking = viewModel::disconnect,
-            onDisconnect = viewModel::disconnect,
-            onSyncNow = viewModel::syncNow,
-            onSetShareMode = viewModel::setShareMode,
-            onSendHistory = viewModel::sendHistory,
-            onDismissHistory = viewModel::dismissHistory,
-            onFindMatch = onFindMatch,
-            onOpenKeptOff = onOpenKeptOff,
-            modifier = Modifier.padding(padding),
-        )
+        }
     }
 }
 
@@ -266,13 +273,15 @@ private fun PhaseLayout(
     isWide: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val scroll = rememberScrollState()
     val leadRegion = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     if (isWide) {
         SectionColumns(
             modifier =
                 modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .landingViewport(scroll)
+                    .verticalScroll(scroll)
                     .padding(horizontal = Spacing.screenMargin)
                     .padding(top = Spacing.titleGap, bottom = Spacing.sectionGap),
         ) {
@@ -309,7 +318,8 @@ private fun PhaseLayout(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .landingViewport(scroll)
+                        .verticalScroll(scroll)
                         .padding(bottom = Spacing.sectionGap),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap),
             ) {

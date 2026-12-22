@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.admin
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.calypsan.listenup.client.design.components.ForwardEdits
@@ -29,6 +30,7 @@ import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicatorSmall
 import com.calypsan.listenup.client.design.components.ListenUpTextField
+import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SectionSegment
@@ -36,6 +38,7 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.util.ratingSourceLabel
 import com.calypsan.listenup.client.design.util.isJustNow
 import com.calypsan.listenup.client.design.util.relativeTime
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.client.util.formatDateLong
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.admin.AdminUiState
@@ -106,23 +109,27 @@ internal fun ServerSettingsSection(
                 modifier = Modifier.padding(Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                ListenUpTextField(
-                    state = serverNameState,
-                    label = stringResource(Res.string.admin_server_name),
-                    placeholder = stringResource(Res.string.connect_listenup_server),
-                    leadingIcon = ListenUpIcons.Badge,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                )
-                ListenUpTextField(
-                    state = remoteUrlState,
-                    label = stringResource(Res.string.admin_remote_url),
-                    placeholder = stringResource(Res.string.admin_remote_url_placeholder),
-                    leadingIcon = ListenUpIcons.CloudDownload,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
+                LandingField(anchor = SettingId.SERVER_NAME, label = stringResource(Res.string.admin_server_name)) {
+                    ListenUpTextField(
+                        state = serverNameState,
+                        label = stringResource(Res.string.admin_server_name),
+                        placeholder = stringResource(Res.string.connect_listenup_server),
+                        leadingIcon = ListenUpIcons.Badge,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    )
+                }
+                LandingField(anchor = SettingId.REMOTE_URL, label = stringResource(Res.string.admin_remote_url)) {
+                    ListenUpTextField(
+                        state = remoteUrlState,
+                        label = stringResource(Res.string.admin_remote_url),
+                        placeholder = stringResource(Res.string.admin_remote_url_placeholder),
+                        leadingIcon = ListenUpIcons.CloudDownload,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                }
             }
         }
-        SectionSegment {
+        SectionSegment(anchor = SettingId.REGISTRATION) {
             RegistrationPolicyControl(
                 policy = state.registrationPolicy,
                 isToggling = state.isTogglingRegistrationPolicy,
@@ -132,6 +139,7 @@ internal fun ServerSettingsSection(
         SettingToggleRow(
             icon = ListenUpIcons.Inbox,
             title = stringResource(Res.string.admin_inbox_setting_title),
+            anchor = SettingId.HOLD_NEW_BOOKS,
             subtitle = stringResource(Res.string.admin_inbox_setting_subtitle),
             checked = holdNewBooksForReview,
             onCheckedChange = onHoldNewBooksForReviewChange,
@@ -139,11 +147,25 @@ internal fun ServerSettingsSection(
         SettingToggleRow(
             icon = ListenUpIcons.Notifications,
             title = stringResource(Res.string.admin_push_setting_title),
+            anchor = SettingId.SERVER_PUSH_NOTIFICATIONS,
             subtitle = stringResource(Res.string.admin_push_setting_subtitle),
             checked = pushNotificationsEnabled,
             onCheckedChange = onPushNotificationsEnabledChange,
         )
     }
+}
+
+/**
+ * A text field that can be landed on. The landing is on the box around it, so it lights the field and says its name
+ * without putting the caret in it and bringing up the keyboard.
+ */
+@Composable
+private fun LandingField(
+    anchor: SettingId,
+    label: String,
+    field: @Composable () -> Unit,
+) {
+    Box(Modifier.landingHalo(anchor, shape = MaterialTheme.shapes.medium, label = label)) { field() }
 }
 
 /**
@@ -241,7 +263,10 @@ internal fun RatingSourcesGroup(
     SectionGroup(
         label = stringResource(Res.string.admin_rating_sources_title),
     ) {
-        SectionSegment {
+        SectionSegment(
+            anchor = SettingId.RATING_SOURCES,
+            landingLabel = stringResource(Res.string.admin_rating_sources_title),
+        ) {
             Text(
                 text = stringResource(Res.string.admin_rating_sources_hint),
                 style = MaterialTheme.typography.bodyMedium,

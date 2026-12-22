@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.features.nowplaying.components.rememberTimeO
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_cancel
 import listenup.composeapp.generated.resources.common_ok
@@ -58,6 +59,7 @@ internal fun BedtimeSettingRows(
         icon = ListenUpIcons.BedtimeFilled,
         accent = accent,
         title = stringResource(Res.string.settings_bedtime),
+        anchor = SettingId.BEDTIME,
         subtitle =
             stringResource(
                 if (bedtime.enabled) Res.string.settings_bedtime_on_hint else Res.string.settings_bedtime_off_hint,
@@ -78,6 +80,7 @@ internal fun BedtimeSettingRows(
     val formatTime = rememberTimeOfDayFormatter()
     TimeOfDayRow(
         title = stringResource(Res.string.settings_bedtime_starts),
+        anchor = SettingId.BEDTIME_STARTS,
         minuteOfDay = window.startMinute,
         value = formatTime(window.startMinute),
         pickerTitle = stringResource(Res.string.settings_bedtime_pick_start),
@@ -86,6 +89,7 @@ internal fun BedtimeSettingRows(
     val endTime = formatTime(window.endMinute)
     TimeOfDayRow(
         title = stringResource(Res.string.settings_bedtime_ends),
+        anchor = SettingId.BEDTIME_ENDS,
         minuteOfDay = window.endMinute,
         value =
             if (window.endMinute <= window.startMinute) {
@@ -113,6 +117,7 @@ internal fun BedtimeSettingRows(
  * @param value The time as the row shows it, e.g. "7:00 AM · next day".
  * @param pickerTitle The picker's title, e.g. "Select start time".
  * @param onPick Invoked with the picked time, in minutes after midnight.
+ * @param anchor Which setting this is, for a search result to land on.
  * @param error Why the row refused the last pick, or null.
  */
 @Composable
@@ -122,10 +127,11 @@ private fun TimeOfDayRow(
     value: String,
     pickerTitle: String,
     onPick: (minuteOfDay: Int) -> Unit,
+    anchor: SettingId,
     error: String? = null,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    SettingRow(title = title, error = error) {
+    SettingRow(title = title, anchor = anchor, error = error) {
         ValuePill(
             value = value,
             onClick = { picking = true },
@@ -182,6 +188,7 @@ private fun SleepAfterRow(
         icon = null,
         accent = MaterialTheme.colorScheme.secondary,
         title = stringResource(Res.string.settings_bedtime_sleep_after),
+        anchor = SettingId.BEDTIME_SLEEP_AFTER,
         subtitle = null,
         selectedValue = SleepAfterChoice.Length(length),
         options =

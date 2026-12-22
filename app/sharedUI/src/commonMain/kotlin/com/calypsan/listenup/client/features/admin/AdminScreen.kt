@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import com.calypsan.listenup.client.design.components.LandingHost
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,15 +42,18 @@ import com.calypsan.listenup.client.design.components.SaveAction
 import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SectionSegment
 import com.calypsan.listenup.client.design.components.SettingRow
+import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.util.rememberUnsavedWorkGuard
 import com.calypsan.listenup.client.design.util.rememberCopyToClipboard
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.domain.model.InviteInfo
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.presentation.admin.AdminUiState
 import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.presentation.admin.AdminViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.Res
@@ -65,12 +69,16 @@ import com.calypsan.listenup.client.design.components.rememberHeroScrollBehavior
  * Combined admin screen showing server settings, users, pending registrations & invites, and the
  * management actions. Material 3 Expressive reskin: a color-blocked hero header, accent-headed
  * [SectionGroup] cards composed of [SettingRow]s, and color-blocked [ActionTile]s for management.
+ *
+ * @param landing The setting to open at, from a search in Settings.
+ * @param serverSettingsSettled Whether the server settings have loaded or failed to: until then rows are still coming.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminScreen(
     viewModel: AdminViewModel,
     focus: AdminFocus = AdminFocus.TOP,
+    landing: SettingLanding? = null,
     onBackClick: () -> Unit,
     onInviteClick: () -> Unit,
     onCollectionsClick: () -> Unit = {},
@@ -87,6 +95,7 @@ fun AdminScreen(
     remoteUrl: String = "",
     onRemoteUrlChange: (String) -> Unit = {},
     serverSettingsLoaded: Boolean = true,
+    serverSettingsSettled: Boolean = serverSettingsLoaded,
     holdNewBooksForReview: Boolean = false,
     onHoldNewBooksForReviewChange: (Boolean) -> Unit = {},
     pushNotificationsEnabled: Boolean = true,
@@ -134,72 +143,74 @@ fun AdminScreen(
 
     val requestLeave = rememberUnsavedWorkGuard(dirty = isDirty, onLeave = onBackClick)
 
-    // At a large font the hero slides away as the settings scroll, rather than holding a third of the screen.
-    val heroScroll = rememberHeroScrollBehavior()
-    ListenUpScaffold(
-        modifier = modifier.then(heroScroll?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier),
-        topBar = {
-            ColorBlockHero(
-                title = stringResource(Res.string.common_administration),
-                badgeIcon = ListenUpIcons.Shield,
-                onBack = requestLeave,
-                overline = serverName,
-                scrollBehavior = heroScroll,
-                actions = { SaveAction(onClick = onSave, enabled = isDirty) },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        when (val current = state) {
-            is AdminUiState.Loading -> {
-                FullScreenLoadingIndicator()
-            }
-
-            is AdminUiState.Ready -> {
-                AdminContent(
-                    focus = focus,
-                    state = current,
-                    onRegistrationPolicyChange = { viewModel.setRegistrationPolicy(it) },
-                    onApproveUserClick = { viewModel.approveUser(it.id) },
-                    onDenyUserClick = { userToDenyState.value = it },
-                    onDeleteUserClick = { userToDeleteState.value = it },
-                    onUserClick = onUserClick,
-                    onCopyInviteClick = { invite ->
-                        copyToClipboard(invite.url)
-                        scope.launch {
-                            snackbarHostState.showSnackbar(linkCopiedMessage)
-                        }
-                    },
-                    onRevokeInviteClick = { inviteToRevokeState.value = it },
-                    onApprovePasswordResetClick = { viewModel.decidePasswordReset(it.id, approved = true) },
-                    onDenyPasswordResetClick = { resetToDenyState.value = it },
-                    onInviteClick = onInviteClick,
-                    onCollectionsClick = onCollectionsClick,
-                    onCategoriesClick = onCategoriesClick,
-                    onBackupClick = onBackupClick,
-                    onImportClick = onImportClick,
-                    onUploadBooksClick = onUploadBooksClick,
-                    onInboxClick = onInboxClick,
-                    onLibrarySettingsClick = onLibrarySettingsClick,
-                    onOrganizeClick = onOrganizeClick,
-                    serverName = serverName,
-                    onServerNameChange = onServerNameChange,
-                    remoteUrl = remoteUrl,
-                    serverSettingsLoaded = serverSettingsLoaded,
-                    onRemoteUrlChange = onRemoteUrlChange,
-                    holdNewBooksForReview = holdNewBooksForReview,
-                    onHoldNewBooksForReviewChange = onHoldNewBooksForReviewChange,
-                    pushNotificationsEnabled = pushNotificationsEnabled,
-                    onPushNotificationsEnabledChange = onPushNotificationsEnabledChange,
-                    ratingSources = ratingSources,
-                    onRatingSourceEnabledChange = onRatingSourceEnabledChange,
-                    metadataRegion = metadataRegion,
-                    onMetadataRegionChange = onMetadataRegionChange,
-                    hardcoverSource = hardcoverSource,
-                    hardcoverTokenSave = hardcoverTokenSave,
-                    hardcoverActions = hardcoverActions,
-                    modifier = Modifier.padding(innerPadding),
+    LandingHost(landing = landing, isLoaded = state is AdminUiState.Ready && serverSettingsSettled) {
+        // At a large font the hero slides away as the settings scroll, rather than holding a third of the screen.
+        val heroScroll = rememberHeroScrollBehavior()
+        ListenUpScaffold(
+            modifier = modifier.then(heroScroll?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier),
+            topBar = {
+                ColorBlockHero(
+                    title = stringResource(Res.string.common_administration),
+                    badgeIcon = ListenUpIcons.Shield,
+                    onBack = requestLeave,
+                    overline = serverName,
+                    scrollBehavior = heroScroll,
+                    actions = { SaveAction(onClick = onSave, enabled = isDirty) },
                 )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { innerPadding ->
+            when (val current = state) {
+                is AdminUiState.Loading -> {
+                    FullScreenLoadingIndicator()
+                }
+
+                is AdminUiState.Ready -> {
+                    AdminContent(
+                        focus = focus,
+                        state = current,
+                        onRegistrationPolicyChange = { viewModel.setRegistrationPolicy(it) },
+                        onApproveUserClick = { viewModel.approveUser(it.id) },
+                        onDenyUserClick = { userToDenyState.value = it },
+                        onDeleteUserClick = { userToDeleteState.value = it },
+                        onUserClick = onUserClick,
+                        onCopyInviteClick = { invite ->
+                            copyToClipboard(invite.url)
+                            scope.launch {
+                                snackbarHostState.showSnackbar(linkCopiedMessage)
+                            }
+                        },
+                        onRevokeInviteClick = { inviteToRevokeState.value = it },
+                        onApprovePasswordResetClick = { viewModel.decidePasswordReset(it.id, approved = true) },
+                        onDenyPasswordResetClick = { resetToDenyState.value = it },
+                        onInviteClick = onInviteClick,
+                        onCollectionsClick = onCollectionsClick,
+                        onCategoriesClick = onCategoriesClick,
+                        onBackupClick = onBackupClick,
+                        onImportClick = onImportClick,
+                        onUploadBooksClick = onUploadBooksClick,
+                        onInboxClick = onInboxClick,
+                        onLibrarySettingsClick = onLibrarySettingsClick,
+                        onOrganizeClick = onOrganizeClick,
+                        serverName = serverName,
+                        onServerNameChange = onServerNameChange,
+                        remoteUrl = remoteUrl,
+                        serverSettingsLoaded = serverSettingsLoaded,
+                        onRemoteUrlChange = onRemoteUrlChange,
+                        holdNewBooksForReview = holdNewBooksForReview,
+                        onHoldNewBooksForReviewChange = onHoldNewBooksForReviewChange,
+                        pushNotificationsEnabled = pushNotificationsEnabled,
+                        onPushNotificationsEnabledChange = onPushNotificationsEnabledChange,
+                        ratingSources = ratingSources,
+                        onRatingSourceEnabledChange = onRatingSourceEnabledChange,
+                        metadataRegion = metadataRegion,
+                        onMetadataRegionChange = onMetadataRegionChange,
+                        hardcoverSource = hardcoverSource,
+                        hardcoverTokenSave = hardcoverTokenSave,
+                        hardcoverActions = hardcoverActions,
+                        modifier = Modifier.padding(innerPadding),
+                    )
+                }
             }
         }
     }
@@ -340,6 +351,7 @@ internal fun AdminContent(
             state = listState,
             modifier =
                 modifier
+                    .landingViewport(listState) { adminItemOf(it, managementIndex = listState.lastItem) }
                     .fillMaxSize()
                     .padding(horizontal = Spacing.screenMargin),
             verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap),
@@ -456,7 +468,10 @@ private fun AdminTwoPaneContent(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1.1f),
+            modifier =
+                Modifier
+                    .landingViewport(listState) { adminItemOf(it, managementIndex = null) }
+                    .weight(1.1f),
             verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap),
             contentPadding = PaddingValues(top = 24.dp),
         ) {
@@ -507,8 +522,10 @@ private fun AdminTwoPaneContent(
             )
         }
 
+        val managementState = rememberLazyListState()
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            state = managementState,
+            modifier = Modifier.landingViewport(managementState) { null }.weight(1f),
             verticalArrangement = Arrangement.spacedBy(Spacing.sectionGap),
             contentPadding = PaddingValues(top = 24.dp),
         ) {
@@ -545,6 +562,37 @@ private object AdminItem {
     const val PASSWORD_RESETS = "password-resets"
     const val MANAGEMENT = "management"
 }
+
+private val LazyListState.lastItem: Int
+    get() = layoutInfo.totalItemsCount - 1
+
+/**
+ * Which item of Admin's list holds [setting], or null when none here does.
+ *
+ * @param managementIndex Where the management tiles are in this list, or null when they have a list of their own.
+ */
+private fun adminItemOf(
+    setting: Any,
+    managementIndex: Int?,
+): Int? =
+    when (setting) {
+        SettingId.SERVER_NAME,
+        SettingId.REMOTE_URL,
+        SettingId.REGISTRATION,
+        SettingId.HOLD_NEW_BOOKS,
+        SettingId.SERVER_PUSH_NOTIFICATIONS,
+        -> 0
+
+        SettingId.RATING_SOURCES -> 1
+
+        SettingId.STORE_REGION -> 2
+
+        SettingId.HARDCOVER_API_TOKEN, SettingId.HARDCOVER_METADATA -> SETTINGS_GROUPS
+
+        SettingId.LIBRARY_SETTINGS, SettingId.FILE_ORGANIZATION -> managementIndex
+
+        else -> null
+    }
 
 /** The settings groups always above Users: server settings, rating sources and the store region. */
 private const val SETTINGS_GROUPS = 3

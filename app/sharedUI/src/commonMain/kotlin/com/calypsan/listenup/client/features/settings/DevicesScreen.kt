@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calypsan.listenup.client.design.components.LandingHost
+import com.calypsan.listenup.client.design.components.landingHalo
+import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.TwoPaneMinWidth
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
@@ -49,10 +53,12 @@ import com.calypsan.listenup.client.design.components.LoadFailed
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.theme.extendedColors
+import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.presentation.error.localized
 import com.calypsan.listenup.client.presentation.settings.DeviceRow
 import com.calypsan.listenup.client.presentation.settings.DevicesUiState
 import com.calypsan.listenup.client.presentation.settings.DevicesViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.client.util.relativeLastActive
 import kotlin.time.Clock
 import listenup.composeapp.generated.resources.Res
@@ -91,12 +97,14 @@ import com.calypsan.listenup.client.design.theme.HeroInk
  * rather than mutating optimistically, so the UI is a pure render of [DevicesUiState].
  *
  * @param onBack Navigate back to Settings.
+ * @param landing The setting to open at, from a search in Settings.
  * @param viewModel The Devices ViewModel, provided via Koin.
  */
 @Composable
 fun DevicesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    landing: SettingLanding? = null,
     viewModel: DevicesViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -119,19 +127,21 @@ fun DevicesScreen(
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(TwoPaneMinWidth.value.toInt())
 
-    DevicesBody(
-        state = state,
-        isWide = isWide,
-        onBack = onBack,
-        onRevokeDevice = viewModel::revokeDevice,
-        onSignOutOthers = { showSignOutOthersDialog = true },
-        onRetry = viewModel::retry,
-        modifier = modifier,
-    )
+    LandingHost(landing = landing, isLoaded = state is DevicesUiState.Ready) {
+        DevicesBody(
+            state = state,
+            isWide = isWide,
+            onBack = onBack,
+            onRevokeDevice = viewModel::revokeDevice,
+            onSignOutOthers = { showSignOutOthersDialog = true },
+            onRetry = viewModel::retry,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
-private fun DevicesBody(
+internal fun DevicesBody(
     state: DevicesUiState,
     isWide: Boolean,
     onBack: () -> Unit,
@@ -194,8 +204,14 @@ private fun DevicesPhoneLayout(
     onSignOutOthers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val listState = rememberLazyListState()
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        state = listState,
+        modifier =
+            modifier
+                .landingViewport(listState) {
+                    OTHER_DEVICES_INDEX.takeIf { _ -> it == SettingId.SIGN_OUT_OTHER_DEVICES }
+                }.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         // Hero — primaryContainer block with rounded bottom corners
@@ -303,6 +319,9 @@ private fun DevicesWideLayout(
 }
 
 private const val ITEM_OTHER_DEVICES = "other-devices"
+
+/** Where the other devices, and the button that signs them all out, come in the phone's list: after the hero. */
+private const val OTHER_DEVICES_INDEX = 1
 
 // ─────────────────────────── Hero blocks ─────────────────────────────
 
@@ -739,7 +758,7 @@ private fun SignOutAllOthersButton(
     Button(
         onClick = onClick,
         enabled = !isBusy,
-        modifier = modifier,
+        modifier = modifier.landingHalo(SettingId.SIGN_OUT_OTHER_DEVICES, shape = CircleShape),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,

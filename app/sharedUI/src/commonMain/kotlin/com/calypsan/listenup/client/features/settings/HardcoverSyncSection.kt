@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.settings
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import com.calypsan.listenup.client.design.components.SectionGroup
 import com.calypsan.listenup.client.design.components.SectionSegment
 import com.calypsan.listenup.client.design.components.SettingRow
 import com.calypsan.listenup.client.design.components.TonalIconTile
+import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.components.listenUpOutlinedBorder
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -56,6 +58,7 @@ import com.calypsan.listenup.client.design.util.isLargeFontScale
 import com.calypsan.listenup.client.design.util.relativeTime
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverBookToMatch
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverSyncStatus
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import kotlinx.coroutines.delay
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.hardcover_find_on_hardcover
@@ -167,6 +170,7 @@ private fun SyncLine(
         }
     SettingRow(
         title = title,
+        anchor = SettingId.HARDCOVER_SYNC_NOW,
         leading = {
             Box(
                 modifier =
@@ -214,6 +218,8 @@ private fun StalledCard(
                 TonalAction(
                     text = stringResource(Res.string.hardcover_try_again),
                     onClick = onTryAgain,
+                    // Where Sync now was: the same thing under another name, until a sync gets through.
+                    modifier = Modifier.landingHalo(SettingId.HARDCOVER_SYNC_NOW, shape = CircleShape),
                     containerColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = TINT_ALPHA),
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
@@ -405,6 +411,7 @@ internal fun QuietLine(
 private fun TonalAction(
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -416,7 +423,7 @@ private fun TonalAction(
             onClick()
         },
         enabled = enabled,
-        modifier = Modifier.heightIn(min = ActionMinHeight),
+        modifier = modifier.heightIn(min = ActionMinHeight),
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = containerColor, contentColor = contentColor),
     ) {
         Text(text = text, fontWeight = FontWeight.SemiBold)

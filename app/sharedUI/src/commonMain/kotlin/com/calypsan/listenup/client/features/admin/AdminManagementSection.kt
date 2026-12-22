@@ -15,10 +15,12 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.dto.auth.PasswordResetRequest
 import com.calypsan.listenup.client.design.components.ActionTile
 import com.calypsan.listenup.client.design.components.ListenUpDestructiveDialog
+import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.domain.model.InviteInfo
 import com.calypsan.listenup.client.presentation.admin.AdminViewModel
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.admin_deny_reset
@@ -159,6 +161,7 @@ internal fun ManagementSection(
             subtitle = stringResource(Res.string.admin_library_settings_subtitle),
             icon = ListenUpIcons.FolderOpen,
             onClick = onLibrarySettingsClick,
+            modifier = Modifier.landingHalo(SettingId.LIBRARY_SETTINGS, shape = MaterialTheme.shapes.large),
             containerColor = colors.secondaryContainer,
             badgeColor = colors.secondary,
             badgeContentColor = colors.onSecondary,
@@ -177,6 +180,7 @@ internal fun ManagementSection(
             subtitle = stringResource(Res.string.admin_organize_subtitle),
             icon = ListenUpIcons.DriveFileMove,
             onClick = onOrganizeClick,
+            modifier = Modifier.landingHalo(SettingId.FILE_ORGANIZATION, shape = MaterialTheme.shapes.large),
             containerColor = colors.secondaryContainer,
             badgeColor = colors.secondary,
             badgeContentColor = colors.onSecondary,
