@@ -9,6 +9,13 @@ struct FilesAndAudioFile: Identifiable, Equatable {
     let sizeBytes: Int64
 }
 
+extension FilesAndAudioFile {
+    /// Named by its whole path below the book's folder: discs repeat leaf names, so `CD1/01.mp3` needs its folder.
+    init(_ file: AudioFile) {
+        self.init(id: file.id, name: file.filename, durationMs: file.duration, sizeBytes: file.size)
+    }
+}
+
 /// Files & Audio: the sheet behind the Details row and the scan warning's Review. Each file by name,
 /// length and size, then Format, Bitrate, Sample Rate and Channels (HIG, Sheets: a medium detent, Done to leave).
 struct FilesAndAudioSheet: View {

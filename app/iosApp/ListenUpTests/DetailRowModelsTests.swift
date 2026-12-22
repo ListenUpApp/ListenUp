@@ -1,3 +1,4 @@
+import Shared
 import Testing
 @testable import ListenUp
 
@@ -22,6 +23,18 @@ struct DetailRowModelsTests {
         )
         #expect(row.duration == 0)
         #expect(row.sequence == nil)
+    }
+
+    /// Discs repeat leaf names, so a disc file is listed with its folder.
+    @Test func audioFileIsNamedByItsPathWithinTheBook() {
+        let file = AudioFile(
+            id: "a1", index: 0, filename: "CD2/01.mp3", format: "mp3", codec: "mp3", duration: 60_000, size: 1_024,
+            codecProfile: nil, spatial: nil, bitrate: nil, sampleRate: nil, channels: nil
+        )
+        #expect(
+            FilesAndAudioFile(file)
+                == FilesAndAudioFile(id: "a1", name: "CD2/01.mp3", durationMs: 60_000, sizeBytes: 1_024)
+        )
     }
 
     @Test func roleSectionRowIsKeyedByRoleAndHoldsItsBooks() {
