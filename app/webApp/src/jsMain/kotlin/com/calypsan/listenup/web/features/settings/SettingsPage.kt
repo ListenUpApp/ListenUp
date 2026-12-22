@@ -221,7 +221,9 @@ fun SettingsPage(
 
         Section("Account", null) {
             SettingRow(SettingId.DEVICES) {
-                Button(kind = ButtonKind.Secondary, onClick = { onOpenDevices() }) { Text("Devices you are signed in on") }
+                Button(kind = ButtonKind.Secondary, onClick = { onOpenDevices() }) {
+                    Text("Devices you are signed in on")
+                }
             }
             SettingRow(SettingId.NOTIFICATIONS) {
                 Button(

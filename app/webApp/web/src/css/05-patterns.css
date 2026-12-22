@@ -26,11 +26,14 @@
 .land { position:relative; isolation:isolate; }
 .land-stack { display:flex; flex-direction:column; }
 .land-fit { width:fit-content; max-width:100%; }
+.land-fit::before { inset:-8px; }
 .luw .land[tabindex="-1"]:focus-visible { outline:none; }
 .land::before {
   content:""; position:absolute; inset:-8px -12px; z-index:-1; border-radius:14px;
   background:var(--landing); opacity:0; pointer-events:none;
 }
+/* A row that is a card of its own lights inside its edge: reaching out would touch the next card. */
+.land.nprefs-row::before { inset:0; border-radius:inherit; }
 .land.is-lit::before { opacity:1; }
 @media (prefers-reduced-motion: no-preference) { .land::before { transition:opacity var(--motion-move) var(--motion-ease); } }
 @media (forced-colors: active) { .land.is-lit { outline:2px solid Highlight; outline-offset:4px; } }

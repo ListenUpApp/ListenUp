@@ -84,7 +84,10 @@ internal fun openSettingsApp(
         openSettingsSearch = search.open,
         openDevices = fixedDevices(devices, onSignOutOthers = onSignOutOthers),
         openHardcover = fixedHardcover(hardcover),
-        openNotificationPrefs = fixedNotificationPrefs(NotificationPrefsUiState.Data(NOTIFICATION_TYPES.map { pref(type = it) })),
+        openNotificationPrefs =
+            fixedNotificationPrefs(
+                NotificationPrefsUiState.Data(NOTIFICATION_TYPES.map { pref(type = it) }),
+            ),
         openAdmin = fixedAdmin(AdminUiState.Ready()),
         openServerSettings = fixedServerSettings(SERVER_SETTINGS),
         into = frame,

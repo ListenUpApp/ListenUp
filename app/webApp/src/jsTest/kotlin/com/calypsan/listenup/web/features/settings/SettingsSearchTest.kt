@@ -7,7 +7,7 @@ import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.awaitPopstate
 import com.calypsan.listenup.web.contentOverflow
-import com.calypsan.listenup.web.design.awaitUntil
+import com.calypsan.listenup.web.design.awaitThat
 import com.calypsan.listenup.web.design.litRow
 import com.calypsan.listenup.web.nav.Router
 import com.calypsan.listenup.web.nav.Routes
@@ -61,7 +61,7 @@ class SettingsSearchTest :
         test("a keystroke is not a step back: Back leaves Settings in one") {
             val frame = app("/library")
             open!!.navigate(Routes.settings)
-            awaitUntil("Settings") { frame.findAll(".set-search input").isNotEmpty() }
+            awaitThat("Settings") { frame.findAll(".set-search input").isNotEmpty() }
             frame.type("s")
             frame.type("sl")
 
@@ -73,7 +73,7 @@ class SettingsSearchTest :
 
         test("a result shows the match, where the setting is, and the word that found it") {
             val frame = app("/settings?q=sign%20out")
-            awaitUntil("results") { frame.hits().isNotEmpty() }
+            awaitThat("results") { frame.hits().isNotEmpty() }
             frame.find(".set-hit-path").textContent shouldBe "Account/Devices"
             frame.find(".set-hit-m").textContent shouldBe "Sign out"
 
@@ -130,7 +130,7 @@ class SettingsSearchTest :
             frame.type("bedtime")
             frame.choose("Bedtime")
 
-            awaitUntil("Bedtime to light") { frame.litRow() == "bedtime" }
+            awaitThat("Bedtime to light") { frame.litRow() == "bedtime" }
             frame.field().value shouldBe ""
             window.location.pathname + window.location.search shouldBe "/settings"
             frame.focused()?.getAttribute("aria-label") shouldBe "Bedtime"
@@ -145,14 +145,14 @@ class SettingsSearchTest :
             frame.type("sign out")
             frame.choose("Sign out all other devices")
 
-            awaitUntil("the button's row to light") { frame.litRow() == "sign-out-other-devices" }
+            awaitThat("the button's row to light") { frame.litRow() == "sign-out-other-devices" }
             window.location.pathname + window.location.search shouldBe "/settings/devices"
             frame.findAll("dialog[open]").shouldBeEmpty()
             signedOut shouldBe 0
 
             window.history.back()
             awaitPopstate()
-            awaitUntil("the results again") { frame.hits().isNotEmpty() }
+            awaitThat("the results again") { frame.hits().isNotEmpty() }
 
             frame.field().value shouldBe "sign out"
             frame.litRow() shouldBe null
@@ -161,9 +161,9 @@ class SettingsSearchTest :
 
         test("going forward to a landed page, or opening it again, does not light the row again") {
             val frame = app("/settings?q=sign%20out")
-            awaitUntil("results") { frame.hits().isNotEmpty() }
+            awaitThat("results") { frame.hits().isNotEmpty() }
             frame.choose("Sign out all other devices")
-            awaitUntil("the row to light") { frame.litRow() != null }
+            awaitThat("the row to light") { frame.litRow() != null }
 
             window.history.back()
             awaitPopstate()
@@ -180,7 +180,7 @@ class SettingsSearchTest :
             frame.type("remote url")
             frame.choose("Remote URL")
 
-            awaitUntil("the field's row to light") { frame.litRow() == "remote-url" }
+            awaitThat("the field's row to light") { frame.litRow() == "remote-url" }
             window.location.pathname shouldBe "/admin/settings"
         }
 
@@ -193,7 +193,7 @@ class SettingsSearchTest :
                         devices = DevicesUiState.Ready(TWO_DEVICES.devices.filter { it.isCurrent }),
                     )
                 }
-            awaitUntil("results") { frame.hits().isNotEmpty() }
+            awaitThat("results") { frame.hits().isNotEmpty() }
             frame.choose("Sign out all other devices")
             delay(300)
 
@@ -216,9 +216,9 @@ class SettingsSearchTest :
             frame.type("theme")
 
             open!!.navigate(Routes.library)
-            awaitUntil("the search to close") { search.closed == 1 }
+            awaitThat("the search to close") { search.closed == 1 }
             open!!.navigate(Routes.settings)
-            awaitUntil("Settings again") { frame.findAll(".set-search input").isNotEmpty() }
+            awaitThat("Settings again") { frame.findAll(".set-search input").isNotEmpty() }
 
             frame.field().value shouldBe ""
             frame.sections() shouldContain "Playback"
@@ -232,7 +232,7 @@ class SettingsSearchTest :
             frame.hits() shouldBe ["Theme"]
         }
 
-        test("a member's results come from the search alone: the page adds none of its own") {
+        test("punctuation alone is no search: the sections stay and nothing is said") {
             val frame = app()
             frame.type("!")
 
@@ -261,7 +261,7 @@ class SettingsSearchTest :
 
             frame.type("bedtime")
             frame.choose("Bedtime")
-            awaitUntil("Bedtime to light") { frame.litRow() == "bedtime" }
+            awaitThat("Bedtime to light") { frame.litRow() == "bedtime" }
             frame.contentOverflow() shouldBe 0
         }
     })

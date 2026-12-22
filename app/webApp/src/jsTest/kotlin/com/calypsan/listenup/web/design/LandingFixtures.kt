@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
 /** Waits for [condition], for as long as a landing takes and a little over. */
-internal suspend fun awaitUntil(
+internal suspend fun awaitThat(
     what: String,
     condition: () -> Boolean,
 ) {

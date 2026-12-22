@@ -166,7 +166,6 @@ app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/profile/EditProf
 app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/ratings/RatingsPanel.kt 1
 app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/readers/ReadersPane.kt 2
 app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/serieslist/SeriesListPage.kt 2
-app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/settings/SettingsPage.kt 1
 app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/shelf/MyShelvesPage.kt 1
 app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/shelf/ShelfCard.kt 1
 app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/shelf/ShelfRoute.kt 1

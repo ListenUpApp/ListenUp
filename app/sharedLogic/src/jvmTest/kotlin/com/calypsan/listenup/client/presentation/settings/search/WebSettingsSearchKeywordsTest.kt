@@ -17,21 +17,17 @@ import java.io.File
 class WebSettingsSearchKeywordsTest :
     FunSpec({
         test("every keyword line web copied is the catalogue's own") {
-            val catalogue =
-                Json
-                    .parseToJsonElement(File(Konsist.projectRootPath, CATALOGUE).readText())
-                    .jsonObject
-                    .getValue("settings_search")
-                    .jsonObject
+            val strings = Json.parseToJsonElement(File(Konsist.projectRootPath, CATALOGUE).readText()).jsonObject
+            val catalogue = strings.getValue("settings_search").jsonObject
             val copied =
                 COPIED_LINE
-                    .findAll(File(Konsist.projectRootPath, WEB_COPY).readText())
+                    .findAll(File(Konsist.projectRootPath, WEB_COPY).readText().replace(LINE_BREAK, ""))
                     .associate { it.groupValues[1] to it.groupValues[2] }
             copied.keys.shouldNotBeEmpty()
 
             val drifted =
                 copied.mapNotNull { [id, words] ->
-                    val expected = catalogue["keywords_${id.lowercase()}"]?.jsonPrimitive?.content
+                    val expected = catalogue.getValue("keywords_${id.lowercase()}").jsonPrimitive.content
                     if (words == expected) null else "SettingId.$id to \"$expected\","
                 }
 
@@ -43,6 +39,9 @@ private const val CATALOGUE = "app/sharedLogic/src/commonMain/resources/strings/
 
 private const val WEB_COPY =
     "app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/features/settings/SettingsSearchKeywords.kt"
+
+/** Where a string too long for one line goes on in the next. */
+private val LINE_BREAK = Regex(""""\s*\+\s*"""")
 
 /** `SettingId.THEME to "theme, dark mode",` */
 private val COPIED_LINE = Regex("""SettingId\.(\w+)\s+to\s+"([^"]*)"""")

@@ -9,7 +9,7 @@ import com.calypsan.listenup.client.presentation.settings.search.SettingEntry
 import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.web.ViewportFrame
 import com.calypsan.listenup.web.ViewportFrames
-import com.calypsan.listenup.web.design.awaitUntil
+import com.calypsan.listenup.web.design.awaitThat
 import com.calypsan.listenup.web.nav.SETTING_QUERY_KEY
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -41,8 +41,8 @@ class SettingsSearchCoverageTest :
                 val frame = frames.host(1280, 900)
                 val router = openSettingsApp(path, frame)
                 try {
-                    awaitUntil("$path to draw its rows") { frame.anchors().isNotEmpty() }
-                    awaitUntil("${entries.map { it.id.anchor }}, not ${frame.anchors()}") {
+                    awaitThat("$path to draw its rows") { frame.anchors().isNotEmpty() }
+                    awaitThat("${entries.map { it.id.anchor }}, not ${frame.anchors()}") {
                         frame.anchors().containsAll(entries.map { it.id.anchor })
                     }
 
@@ -65,7 +65,7 @@ class SettingsSearchCoverageTest :
                 val frame = frames.host(1280, 900)
                 val router = openSettingsApp(path, frame)
                 try {
-                    awaitUntil("$path to draw its rows") { frame.anchors().isNotEmpty() }
+                    awaitThat("$path to draw its rows") { frame.anchors().isNotEmpty() }
 
                     (frame.anchors() - entries.map { it.id.anchor }.toSet()).shouldBeEmpty()
                 } finally {
@@ -78,7 +78,7 @@ class SettingsSearchCoverageTest :
             val frame = frames.host(1280, 900)
             val router = openSettingsApp("/settings", frame)
             try {
-                awaitUntil("the sections") { frame.findAll(".set-section").isNotEmpty() }
+                awaitThat("the sections") { frame.findAll(".set-section").isNotEmpty() }
                 val controls = frame.findAll(".set-section :is(input, select, button)")
 
                 controls.shouldNotBeEmpty()
@@ -95,7 +95,7 @@ class SettingsSearchCoverageTest :
                 openSettingsApp("/settings/hardcover", frame, hardcover = HARDCOVER_CONNECTED.copy(sync = stuck))
             try {
                 val row = "[data-landing=${SettingId.HARDCOVER_SYNC_NOW.anchor}]"
-                awaitUntil("the stuck sync's row") { frame.findAll(row).isNotEmpty() }
+                awaitThat("the stuck sync's row") { frame.findAll(row).isNotEmpty() }
 
                 frame.find(row).textContent.orEmpty() shouldContain "Try again"
             } finally {
