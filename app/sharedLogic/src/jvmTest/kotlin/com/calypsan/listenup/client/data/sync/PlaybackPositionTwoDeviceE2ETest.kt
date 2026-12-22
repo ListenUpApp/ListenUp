@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.ClientEngineScope
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.buildProgressTracker
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
@@ -14,9 +15,11 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -37,6 +40,8 @@ private val IN_END_CREDITS_MS = DURATION_MS - 500L
 private val TEN_MINUTES_MS = 10.minutes.inWholeMilliseconds
 private val ELEVEN_MINUTES_MS = 11.minutes.inWholeMilliseconds
 private val SIXTY_MINUTES_MS = 60.minutes.inWholeMilliseconds
+private const val DAY_1 = 1_730_000_000_000L
+private val DAY_9 = DAY_1 + 8.days.inWholeMilliseconds
 
 /**
  * One listener, two devices, one server: whose progress survives. This device is a real [ProgressTracker] over a real
@@ -142,6 +147,48 @@ class PlaybackPositionTwoDeviceE2ETest :
                 placeOnBothSides() shouldBe (ELEVEN_MINUTES_MS to ELEVEN_MINUTES_MS)
             }
         }
+
+        test("a book restarted here and finished again on another device has the new finish date") {
+            withThisDevice {
+                finishedOnDay1()
+                positions
+                    .savePlaybackState(BOOK, PlaybackUpdate.Restart)
+                    .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                until("the restart reaches the server") { onServer()?.finished == false }
+
+                // As every client does at a finish: the date its synced row already carries, else the day it is.
+                val knownFinish = onServer()?.finishedAt
+                otherDeviceRecords(DURATION_MS, finished = true, finishedAt = knownFinish ?: DAY_9)
+
+                here().finishedAt shouldBe DAY_9
+            }
+        }
+
+        test("a book restarted on another device and finished again here has the new finish date") {
+            withThisDevice {
+                finishedOnDay1()
+                otherDeviceRecords(positionMs = 0L)
+                val finishedAgainFrom = currentEpochMilliseconds()
+
+                tracker.onBookFinished(BOOK, DURATION_MS, DURATION_MS) shouldBe true
+                until("the finish reaches the server") { onServer()?.finished == true }
+
+                here().finishedAt.shouldNotBeNull() shouldBeGreaterThanOrEqual finishedAgainFrom
+                onServer()?.finishedAt shouldBe here().finishedAt
+            }
+        }
+
+        test("a book finished again without a restart keeps its first finish date") {
+            withThisDevice {
+                finishedOnDay1()
+
+                tracker.onBookFinished(BOOK, DURATION_MS, DURATION_MS) shouldBe true
+                until("the second finish reaches the server") { onServer()?.let { it.lastPlayedAt > DAY_1 } == true }
+
+                here().finishedAt shouldBe DAY_1
+                onServer()?.finishedAt shouldBe DAY_1
+            }
+        }
     })
 
 /** Runs [block] on a signed-in device whose sync engine is running against the server. */
@@ -201,19 +248,27 @@ private class ThisDevice(
         until("the pause reaches the server") { onServer()?.positionMs == positionMs }
     }
 
+    suspend fun finishedOnDay1() = otherDeviceRecords(DURATION_MS, finished = true, finishedAt = DAY_1, lastPlayedAt = DAY_1)
+
     /** Another device records a place after everything recorded so far, and this device hears of it. */
-    suspend fun otherDeviceRecords(positionMs: Long) {
+    suspend fun otherDeviceRecords(
+        positionMs: Long,
+        finished: Boolean = false,
+        finishedAt: Long? = null,
+        lastPlayedAt: Long? = null,
+    ) {
         everythingIsSent()
-        val playedAt = maxOf(currentEpochMilliseconds(), (onServer()?.lastPlayedAt ?: 0L) + 1L)
+        val playedAt = lastPlayedAt ?: maxOf(currentEpochMilliseconds(), (onServer()?.lastPlayedAt ?: 0L) + 1L)
         engineScope.serverPlaybackPositionRepository
             .recordPositionDetailed(
                 userId = USER,
                 bookId = BOOK.value,
                 positionMs = positionMs,
                 lastPlayedAt = playedAt,
-                finished = false,
+                finished = finished,
                 playbackSpeed = 1.0f,
                 currentChapterId = null,
+                finishedAt = finishedAt,
             ).shouldBeInstanceOf<AppResult.Success<*>>()
         until("the other device's place syncs in") { hereOrNull()?.lastPlayedAt == playedAt }
         // Whatever this device does next is later than what the other one did.
