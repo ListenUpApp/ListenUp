@@ -86,8 +86,8 @@ class StatsRecorder(
      *
      * Once the lock is held, a caller who goes away can't stop it half way. A phone often drops its connection just
      * as a listen closes, and its retry finds the span already saved, so a count cut off there would never be made
-     * up. It is database work only, and shutdown waits for no more than its own timeout. A caller who goes away
-     * while waiting for the lock has saved nothing yet, and simply leaves.
+     * up. It is local database work and nothing else, so it is short. A caller who goes away while waiting for the
+     * lock has saved nothing yet, and simply leaves.
      */
     suspend fun <T> recordSession(
         userId: String,
