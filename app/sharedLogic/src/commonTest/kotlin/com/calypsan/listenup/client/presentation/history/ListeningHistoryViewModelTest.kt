@@ -31,10 +31,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 private const val BOOK = "book-1"
 
@@ -63,6 +64,19 @@ class ListeningHistoryViewModelTest :
                     ready.totals shouldBe ListeningTotals(sittings = 1, listenedMs = 600_000L)
                     ready.openDay.shouldBeNull()
                     ready.opened.shouldBeNull()
+                }
+            }
+        }
+
+        test("it says which zone the days are counted in, and follows a change while it is open") {
+            historyTest {
+                history.spans.value = [span("a", "2026-12-18T20:00:00Z")]
+                viewModel().uiState.test {
+                    awaitReady().timeZone shouldBe TimeZone.UTC.id
+                    history.zone.value = TimeZoneContext.System.get("Asia/Tokyo")
+                    val inTokyo = awaitReady()
+                    inTokyo.timeZone shouldBe "Asia/Tokyo"
+                    inTokyo.days.map { it.date } shouldBe ["2026-12-19"]
                 }
             }
         }
@@ -305,19 +319,20 @@ private class HistoryRig(
 private class FakeListeningHistoryRepository : ListeningHistoryRepository {
     val spans = MutableStateFlow<List<HistorySpan>?>(null)
     val totals = MutableStateFlow<ListeningTotals?>(null)
+    val zone = MutableStateFlow<TimeZone>(TimeZone.UTC)
     var failNext: Throwable? = null
     var reads = 0
     var askedFor: String? = null
 
     override fun observe(bookId: String?): Flow<ListeningHistory> =
         read(
-            spans.filterNotNull().map { spans ->
+            combine(spans.filterNotNull(), zone) { spans, zone ->
                 buildListeningHistory(
                     spans = spans,
                     books = emptyMap(),
                     places = PLACES,
                     thisDevice = DeviceInfo(),
-                    zone = TimeZone.UTC,
+                    zone = zone,
                     today = "2026-12-19",
                 )
             },

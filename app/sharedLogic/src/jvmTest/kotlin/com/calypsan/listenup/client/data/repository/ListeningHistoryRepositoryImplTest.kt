@@ -14,11 +14,14 @@ import com.calypsan.listenup.client.domain.history.HistoryBook
 import com.calypsan.listenup.client.domain.history.HistoryDay
 import com.calypsan.listenup.client.domain.history.ListeningTotals
 import com.calypsan.listenup.client.domain.repository.ImageStorage
+import com.calypsan.listenup.client.domain.repository.UserPreferences
+import com.calypsan.listenup.client.domain.stats.statsZone
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ChapterId
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.Timestamp
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -30,6 +33,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.TimeZone
@@ -169,6 +173,28 @@ class ListeningHistoryRepositoryImplTest :
                 }
             }
         }
+
+        test("a manual zone files the days and names itself, and changing it moves both while the total stays") {
+            withHeldBookDb { db ->
+                db.listen("e1", "b1") // Friday evening in UTC, Saturday morning in Tokyo
+                val prefs = MutableStateFlow(UserPreferences(1f, 0f, 30, 10, null))
+                val repository = db.repository(zone = statsZone(prefs, system = { TimeZone.UTC }))
+                val total = ListeningTotals(sittings = 1, listenedMs = HOUR_MS)
+
+                repository.observe(null).test {
+                    awaitItem().run { timeZone to days.single().date } shouldBe (TimeZone.UTC.id to "2026-12-18")
+                    repository.observeTotals("b1").first() shouldBe total
+
+                    prefs.value = prefs.value.copy(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
+                    val inTokyo = awaitItem()
+                    inTokyo.timeZone shouldBe "Asia/Tokyo"
+                    inTokyo.days.single().date shouldBe "2026-12-19"
+                    inTokyo.totals shouldBe total
+                    repository.observeTotals("b1").first() shouldBe total
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
     })
 
 private fun HistoryDay.book() = sittings.single().book
@@ -176,13 +202,14 @@ private fun HistoryDay.book() = sittings.single().book
 private fun ListenUpDatabase.repository(
     clock: Clock = Clock.System,
     ticker: Flow<Unit> = flowOf(Unit),
+    zone: Flow<() -> TimeZone> = flowOf { TimeZone.UTC },
 ) = ListeningHistoryRepositoryImpl(
     dao = listeningHistoryDao(),
     chapterDao = chapterDao(),
     authSession = FakeAuthSession(userId = "u1"),
     imageStorage = mock<ImageStorage> { every { getCoverPath(any()) } returns "/covers/b1.jpg" },
     deviceInfo = { DeviceInfo(platform = "Android", deviceName = "Pixel 9") },
-    statsZone = flowOf { TimeZone.UTC },
+    statsZone = zone,
     clock = clock,
     ticker = ticker,
 )

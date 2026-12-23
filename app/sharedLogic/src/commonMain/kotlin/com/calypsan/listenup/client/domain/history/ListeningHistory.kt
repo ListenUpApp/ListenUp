@@ -4,11 +4,13 @@ package com.calypsan.listenup.client.domain.history
  * A listener's history, or one book's part of it: what the history screen lists.
  *
  * @property today the listener's date now, ISO-8601, in the zone their days are counted in.
+ * @property timeZone that zone's IANA id. Times beside [days] are written in it, or a day could hold another's times.
  * @property days the days with listening, newest first.
  * @property totals everything in [days] added up.
  */
 internal class ListeningHistory(
     val today: String,
+    val timeZone: String,
     val days: List<HistoryDay>,
     val totals: ListeningTotals,
     private val places: BookPlaces,

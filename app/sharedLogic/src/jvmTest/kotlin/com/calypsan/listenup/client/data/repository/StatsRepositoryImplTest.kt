@@ -422,11 +422,13 @@ class StatsRepositoryImplTest :
                         val inUtc = awaitItem()
                         inUtc.dailyBuckets[0].totalSeconds shouldBe 600L
                         inUtc.dailyBuckets[0].isoDayOfWeek shouldBe 3
+                        inUtc.dailyBuckets[0].date shouldBe "2026-12-16"
 
                         prefs.value = prefs.value.copy(statsTimeZone = StatsTimeZone.Manual("Asia/Tokyo"))
                         val inTokyo = awaitItem()
                         inTokyo.dailyBuckets[0].totalSeconds shouldBe 600L
                         inTokyo.dailyBuckets[0].isoDayOfWeek shouldBe 4
+                        inTokyo.dailyBuckets[0].date shouldBe "2026-12-17"
                         inTokyo.dailyBuckets[1].isoDayOfWeek shouldBe 3
                         cancelAndIgnoreRemainingEvents()
                     }

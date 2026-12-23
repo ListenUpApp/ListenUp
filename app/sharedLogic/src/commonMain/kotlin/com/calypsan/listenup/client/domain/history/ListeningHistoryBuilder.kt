@@ -78,6 +78,7 @@ internal fun buildListeningHistory(
     val brief = sittings.filterNot { it.isRealListen }.mapTo(mutableSetOf()) { it.parts.first().id }
     return ListeningHistory(
         today = today,
+        timeZone = zone.id,
         days =
             records
                 .groupBy { dateOf(it.sitting.startedAtMs, zone) }

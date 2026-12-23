@@ -79,6 +79,7 @@ class ListeningHistoryViewModel internal constructor(
         if (days.isEmpty()) return ListeningHistoryUiState.Empty
         return ListeningHistoryUiState.Ready(
             today = today,
+            timeZone = timeZone,
             days = days,
             totals = totals,
             openDay = openAt?.let { asked -> (days.firstOrNull { it.date <= asked } ?: days.last()).date },
@@ -140,6 +141,8 @@ sealed interface ListeningHistoryUiState {
 
     /**
      * @property today the listener's date now, ISO-8601, for telling "Today" and "Yesterday" by.
+     * @property timeZone the IANA id of the zone [days] are counted in, the listener's own choice or else the device's.
+     *   Write every time on the screen in it: in the device's zone, a row under Tuesday could show a Wednesday time.
      * @property days the days with listening, newest first; never empty.
      * @property totals all of [days] added up.
      * @property openDay the date of the day in [days] the screen was asked to open at, or null for the top.
@@ -147,6 +150,7 @@ sealed interface ListeningHistoryUiState {
      */
     data class Ready(
         val today: String,
+        val timeZone: String,
         val days: List<HistoryDay>,
         val totals: ListeningTotals,
         val openDay: String?,
