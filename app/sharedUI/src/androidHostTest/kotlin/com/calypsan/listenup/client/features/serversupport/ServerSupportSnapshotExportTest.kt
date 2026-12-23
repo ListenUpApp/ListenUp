@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -228,10 +230,9 @@ class ServerSupportSnapshotExportTest {
         show {
             AdminPage(holdNewBooksAvailability = holdNewBooks, metadataRegionAvailability = metadataRegion)
         }
-        composeRule
-            .onAllNodes(hasScrollToNodeAction())
-            .onFirst()
-            .performScrollToNode(hasText("Store region"))
+        val page = composeRule.onAllNodes(hasScrollToNodeAction()).onFirst()
+        page.performScrollToNode(hasText("Store region"))
+        page.performTouchInput { swipeUp(startY = centerY, endY = centerY - 160.dp.toPx(), durationMillis = 1_000) }
         save(name)
     }
 
@@ -357,10 +358,9 @@ class ServerSupportSnapshotExportTest {
                         .asAndroidBitmap()
                 val dialog = dialogs.onFirst().captureToImage().asAndroidBitmap()
                 page.copy(Bitmap.Config.ARGB_8888, true).also { screen ->
-                    Canvas(screen).apply {
-                        drawColor(Color.argb(DIM, 0, 0, 0))
-                        drawBitmap(dialog, (width - dialog.width) / 2f, (height - dialog.height) / 2f, null)
-                    }
+                    val canvas = Canvas(screen)
+                    canvas.drawColor(Color.argb(DIM, 0, 0, 0))
+                    canvas.drawBitmap(dialog, (page.width - dialog.width) / 2f, (page.height - dialog.height) / 2f, null)
                 }
             }
         File(dir, "$name.png").outputStream().use { screen.compress(Bitmap.CompressFormat.PNG, 100, it) }

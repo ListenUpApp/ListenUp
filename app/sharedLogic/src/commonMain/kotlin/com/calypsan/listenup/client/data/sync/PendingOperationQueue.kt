@@ -698,35 +698,11 @@ internal class PendingOperationQueue(
                     finish(op, needsReread = reduced.needsReread)
                     continue
                 }
-                val result =
-                    try {
-                        sender.send(op.copy(payload = reduced?.payload ?: op.payload))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // A thrown sender exception is a TRANSIENT (retryable) failure, never an instant
-                        // terminal dead-letter. A raw-proxy transport fault — a dead RpcClient after the
-                        // self-hosted server restarts, a dropped WebSocket — escapes as an untyped throwable
-                        // that ErrorMapper misclassifies as non-retryable, permanently losing a queued
-                        // position/edit on the first blip (a "never lose the user's position" violation).
-                        // Treating a throw as retryable keeps the op queued to retry once the connection
-                        // heals (the firehose reconnect invalidates the dead proxy); a genuinely buggy sender
-                        // burns the bounded retry budget and then dead-letters — the same bounded-waste
-                        // tradeoff a permanently-corrupt payload already accepts.
-                        logger.warn(
-                            e,
-                        ) { "Sender threw for op ${op.clientOpId} (${op.domainName}); retrying as transient" }
-                        recordFailedAttempt(
-                            entity = entity,
-                            failureCount = entity.failureCount + 1,
-                            lastError = e::class.simpleName ?: "SenderException",
-                            // A throw can come mid-send: nothing says the request didn't land.
-                            mayHaveLanded = true,
-                        )
+                when (val result = trySending(entity, op.copy(payload = reduced?.payload ?: op.payload))) {
+                    null -> {
                         retryableFailures++
-                        continue
                     }
-                when (result) {
+
                     is AppResult.Success -> {
                         finish(op, needsReread = reduced?.needsReread == true)
                         sent++
@@ -800,6 +776,37 @@ internal class PendingOperationQueue(
                 sentEntities = sentEntities,
                 heldBack = countHeldBack(held, owner),
             )
+        }
+
+    /**
+     * Sends [op], the row [entity] as the server can take it; null when the sender threw.
+     *
+     * A thrown sender exception is a TRANSIENT (retryable) failure, never an instant terminal dead-letter. A raw-proxy
+     * transport fault — a dead RpcClient after the self-hosted server restarts, a dropped WebSocket — escapes as an
+     * untyped throwable that ErrorMapper misclassifies as non-retryable, permanently losing a queued position/edit on
+     * the first blip (a "never lose the user's position" violation). Treating a throw as retryable keeps the op queued
+     * to retry once the connection heals (the firehose reconnect invalidates the dead proxy); a genuinely buggy sender
+     * burns the bounded retry budget and then dead-letters — the same bounded-waste tradeoff a permanently-corrupt
+     * payload already accepts.
+     */
+    private suspend fun trySending(
+        entity: PendingOperationV2Entity,
+        op: PendingOperation,
+    ): AppResult<Unit>? =
+        try {
+            sender.send(op)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Sender threw for op ${op.clientOpId} (${op.domainName}); retrying as transient" }
+            recordFailedAttempt(
+                entity = entity,
+                failureCount = entity.failureCount + 1,
+                lastError = e::class.simpleName ?: "SenderException",
+                // A throw can come mid-send: nothing says the request didn't land.
+                mayHaveLanded = true,
+            )
+            null
         }
 
     /** What is left of [op] for the connected server. One that can't be judged goes whole, as the user made it. */

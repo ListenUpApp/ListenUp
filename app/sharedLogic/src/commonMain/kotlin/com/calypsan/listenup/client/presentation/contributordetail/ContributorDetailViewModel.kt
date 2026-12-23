@@ -210,7 +210,8 @@ class ContributorDetailViewModel(
      */
     fun adjustPhoto(frame: ImageFrame) {
         val contributorId = contributorIdFlow.value ?: return
-        if ((state.value as? ContributorDetailUiState.Ready)?.photoFraming?.isAvailable == false) return
+        val ready = state.value as? ContributorDetailUiState.Ready
+        if (ready != null && !ready.photoFraming.isAvailable) return
         viewModelScope.launch {
             val result = contributorEditRepository.setImageFrame(ContributorId(contributorId), frame)
             if (result is AppResult.Failure) errorBus.emit(result.error)

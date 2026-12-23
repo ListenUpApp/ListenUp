@@ -390,26 +390,16 @@ internal fun AdminContent(
                 )
             }
 
-            item(key = AdminItem.RATING_SOURCES, contentType = AdminItem.RATING_SOURCES) {
-                RatingSourcesGroup(
-                    sources = ratingSources,
-                    onSourceEnabledChange = onRatingSourceEnabledChange,
-                )
-            }
-
-            item(key = AdminItem.STORE_REGION, contentType = AdminItem.STORE_REGION) {
-                StoreRegionGroup(
-                    region = metadataRegion,
-                    onRegionChange = onMetadataRegionChange,
-                    availability = metadataRegionAvailability,
-                )
-            }
-
-            hardcoverSource?.let { source ->
-                item(key = AdminItem.HARDCOVER, contentType = AdminItem.HARDCOVER) {
-                    HardcoverSourceGroup(status = source, tokenSave = hardcoverTokenSave, actions = hardcoverActions)
-                }
-            }
+            sourceItems(
+                ratingSources = ratingSources,
+                onRatingSourceEnabledChange = onRatingSourceEnabledChange,
+                metadataRegion = metadataRegion,
+                metadataRegionAvailability = metadataRegionAvailability,
+                onMetadataRegionChange = onMetadataRegionChange,
+                hardcoverSource = hardcoverSource,
+                hardcoverTokenSave = hardcoverTokenSave,
+                hardcoverActions = hardcoverActions,
+            )
 
             usersSection(
                 state = state,
@@ -516,26 +506,16 @@ private fun AdminTwoPaneContent(
                 )
             }
 
-            item(key = AdminItem.RATING_SOURCES, contentType = AdminItem.RATING_SOURCES) {
-                RatingSourcesGroup(
-                    sources = ratingSources,
-                    onSourceEnabledChange = onRatingSourceEnabledChange,
-                )
-            }
-
-            item(key = AdminItem.STORE_REGION, contentType = AdminItem.STORE_REGION) {
-                StoreRegionGroup(
-                    region = metadataRegion,
-                    onRegionChange = onMetadataRegionChange,
-                    availability = metadataRegionAvailability,
-                )
-            }
-
-            hardcoverSource?.let { source ->
-                item(key = AdminItem.HARDCOVER, contentType = AdminItem.HARDCOVER) {
-                    HardcoverSourceGroup(status = source, tokenSave = hardcoverTokenSave, actions = hardcoverActions)
-                }
-            }
+            sourceItems(
+                ratingSources = ratingSources,
+                onRatingSourceEnabledChange = onRatingSourceEnabledChange,
+                metadataRegion = metadataRegion,
+                metadataRegionAvailability = metadataRegionAvailability,
+                onMetadataRegionChange = onMetadataRegionChange,
+                hardcoverSource = hardcoverSource,
+                hardcoverTokenSave = hardcoverTokenSave,
+                hardcoverActions = hardcoverActions,
+            )
 
             usersSection(
                 state = state,
@@ -763,6 +743,39 @@ private fun PasswordResetsGroup(
                     onDenyClick = { onDenyClick(request) },
                 )
             }
+        }
+    }
+}
+
+/** Where scores, store details and Hardcover data come from. */
+private fun LazyListScope.sourceItems(
+    ratingSources: List<RatingSourceStatus>,
+    onRatingSourceEnabledChange: (ExternalRatingSource, Boolean) -> Unit,
+    metadataRegion: String,
+    metadataRegionAvailability: FeatureAvailability,
+    onMetadataRegionChange: (String) -> Unit,
+    hardcoverSource: HardcoverSourceStatus?,
+    hardcoverTokenSave: HardcoverTokenSave,
+    hardcoverActions: HardcoverSourceActions,
+) {
+    item(key = AdminItem.RATING_SOURCES, contentType = AdminItem.RATING_SOURCES) {
+        RatingSourcesGroup(
+            sources = ratingSources,
+            onSourceEnabledChange = onRatingSourceEnabledChange,
+        )
+    }
+
+    item(key = AdminItem.STORE_REGION, contentType = AdminItem.STORE_REGION) {
+        StoreRegionGroup(
+            region = metadataRegion,
+            onRegionChange = onMetadataRegionChange,
+            availability = metadataRegionAvailability,
+        )
+    }
+
+    hardcoverSource?.let { source ->
+        item(key = AdminItem.HARDCOVER, contentType = AdminItem.HARDCOVER) {
+            HardcoverSourceGroup(status = source, tokenSave = hardcoverTokenSave, actions = hardcoverActions)
         }
     }
 }

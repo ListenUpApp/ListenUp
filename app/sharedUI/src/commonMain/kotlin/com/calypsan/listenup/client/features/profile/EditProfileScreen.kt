@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedButton
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.design.components.UserAvatarImage
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -34,7 +33,6 @@ import com.calypsan.listenup.client.design.image.scallopFramePreviews
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.presentation.imageframe.FrameShape
-import listenup.composeapp.generated.resources.edit_adjust_photo
 import listenup.composeapp.generated.resources.edit_frame_preview_profile_label
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon

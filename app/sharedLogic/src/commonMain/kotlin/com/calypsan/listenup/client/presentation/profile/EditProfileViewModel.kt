@@ -172,10 +172,10 @@ class EditProfileViewModel(
 
     val state: StateFlow<EditProfileUiState> =
         combine(
-            userWithAvatar,
-            formFlow,
-            savingFlow,
-            photoFraming,
+            flow = userWithAvatar,
+            flow2 = formFlow,
+            flow3 = savingFlow,
+            flow4 = photoFraming,
         ) { pair, form, isSaving, framing ->
             if (pair == null) {
                 EditProfileUiState.Error("No user data available")

@@ -150,7 +150,7 @@ private fun TimeOfDayRow(
     ) {
         ValuePill(
             value = value,
-            onClick = if (availability.isAvailable) ({ picking = true }) else null,
+            onClick = { picking = true }.takeIf { availability.isAvailable },
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )

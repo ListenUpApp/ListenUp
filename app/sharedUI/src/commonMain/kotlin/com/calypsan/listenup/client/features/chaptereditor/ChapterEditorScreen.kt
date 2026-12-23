@@ -35,7 +35,6 @@ import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.util.rememberUnsavedWorkGuard
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineChapter
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineLane
 import com.calypsan.listenup.client.playback.PlaybackManager
@@ -118,8 +117,7 @@ fun ChapterEditorScreen(
         )
 
     val newChapterTitle = stringResource(Res.string.chapter_editor_new_chapter_title)
-    val headings = editing?.headings ?: FeatureAvailability.Available
-    val rowMenu = rememberRowMenu(viewModel, isThisBookLoaded, headings, newChapterTitle) { rowAction = it }
+    val rowMenu = rememberRowMenu(viewModel, isThisBookLoaded, newChapterTitle) { rowAction = it }
 
     // Open where the listener already is. A 65-hour book opened at 0:00 is technically correct and
     // useless; when this book is the one loaded, the interesting boundary is the one being heard.
@@ -280,11 +278,10 @@ private fun ChapterMarkerEditor(
 private fun rememberRowMenu(
     viewModel: ChapterEditorViewModel,
     canPlayFromHere: Boolean,
-    headings: FeatureAvailability,
     newChapterTitle: String,
     onAction: (RowAction) -> Unit,
 ): ChapterRowMenuActions =
-    remember(viewModel, canPlayFromHere, headings, newChapterTitle) {
+    remember(viewModel, canPlayFromHere, newChapterTitle) {
         ChapterRowMenuActions(
             onRename = { onAction(RowAction.Renaming(it)) },
             onInsertBelow = { id -> viewModel.insertBelow(id, newChapterTitle) },
@@ -296,7 +293,6 @@ private fun rememberRowMenu(
             onStartBook = { id ->
                 onAction(RowAction.EditingMarker(ChapterMarkerEdit(id, ChapterMarkerTier.Book, isNew = true)))
             },
-            headings = headings,
         )
     }
 
@@ -537,7 +533,7 @@ private fun ChapterEditorBody(
                                 onToggleLock = viewModel::toggleLock,
                                 onEditTime = onEditTime,
                             ),
-                        rowMenu = rowMenu,
+                        rowMenu = rowMenu.copy(headings = state.headings),
                         // From the shared state, which already knows whether this book is the one in the player.
                         fileBoundaries = state.fileBoundaries,
                         // The corrected positions, drawn beside the current ones. This is the

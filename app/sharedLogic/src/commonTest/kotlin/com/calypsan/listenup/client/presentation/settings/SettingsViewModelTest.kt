@@ -14,7 +14,6 @@ import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.core.error.ErrorBus

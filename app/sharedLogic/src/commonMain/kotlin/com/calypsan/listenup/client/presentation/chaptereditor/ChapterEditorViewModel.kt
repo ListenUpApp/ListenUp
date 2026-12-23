@@ -415,7 +415,8 @@ class ChapterEditorViewModel(
 
     /** [edit], for the part and book titles, which not every server can keep. */
     private fun editHeadings(transform: (List<Chapter>, Long) -> List<Chapter>) {
-        if ((state.value as? ChapterEditorUiState.Editing)?.headings?.isAvailable == true) edit(transform)
+        val editing = state.value as? ChapterEditorUiState.Editing ?: return
+        if (editing.headings.isAvailable) edit(transform)
     }
 
     /**

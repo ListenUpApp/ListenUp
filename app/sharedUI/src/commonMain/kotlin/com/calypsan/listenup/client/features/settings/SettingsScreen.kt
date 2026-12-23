@@ -877,7 +877,7 @@ private fun <T> SelectorMenu(
     Box {
         ValuePill(
             value = formatValue(selectedValue),
-            onClick = if (isOpenable) ({ expanded = true }) else null,
+            onClick = { expanded = true }.takeIf { isOpenable },
             containerColor = pillContainerColor,
             contentColor = pillContentColor,
         )

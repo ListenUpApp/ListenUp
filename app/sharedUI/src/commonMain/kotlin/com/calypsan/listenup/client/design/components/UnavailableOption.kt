@@ -84,7 +84,8 @@ fun ExplainedOption(
     content: @Composable (explain: (() -> Unit)?) -> Unit,
 ) {
     var isExplaining by rememberSaveable(availability.isAvailable) { mutableStateOf(false) }
-    content(if (availability.isAvailable) null else ({ isExplaining = true }))
+    val explain = { isExplaining = true }
+    content(explain.takeUnless { availability.isAvailable })
     if (isExplaining) {
         ServerSupportDialog(name = name, availability = availability, onDismiss = { isExplaining = false })
     }
