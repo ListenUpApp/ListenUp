@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.di
 
 import android.content.Context
 import androidx.work.WorkManager
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.data.repository.BookTransferStore
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -39,7 +40,7 @@ private const val APP_SCOPE = "appScope"
 val androidDownloadModule: Module =
     module {
         // Download file manager — handles local file operations.
-        single { DownloadFileManager(get<Context>()) }
+        single { DownloadFileManager(context = get<Context>(), storagePaths = get<ProfileStoragePaths>()) }
 
         // Book runs: the shared core, its registry and store, and the transport this device uses.
         single { BookTransferRegistry() }
