@@ -230,10 +230,16 @@ internal class DownloadRepositoryImpl(
     override suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ): AppResult<Boolean> =
         suspendRunCatching {
-            downloadDao.markCompleted(audioFileId, localPath, completedAt) > 0
+            downloadDao.markCompleted(
+                audioFileId = audioFileId,
+                localPath = localPath,
+                sizeBytes = sizeBytes,
+                completedAt = completedAt,
+            ) > 0
         }
 
     // Conditional pause (B7): a late NonCancellable cleanup from a dying worker must NOT clobber a

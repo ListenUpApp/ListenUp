@@ -184,6 +184,7 @@ private class FailingUpdateStateDownloadDao(
     override suspend fun markCompletedWithState(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
         state: DownloadState,
     ): Int = error("not needed by cancelForBook")

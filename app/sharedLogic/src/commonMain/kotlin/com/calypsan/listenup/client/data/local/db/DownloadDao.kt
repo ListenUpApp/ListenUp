@@ -311,8 +311,11 @@ internal interface DownloadDao {
         code: String,
     )
 
-    // Update progress
-    @Query("UPDATE downloads SET downloadedBytes = :downloaded, totalBytes = :total WHERE audioFileId = :audioFileId")
+    /** Record progress. A no-op on a finished row: a late write must not replace the size its file was recorded at. */
+    @Query(
+        "UPDATE downloads SET downloadedBytes = :downloaded, totalBytes = :total " +
+            "WHERE audioFileId = :audioFileId AND state != 'COMPLETED'",
+    )
     suspend fun updateProgress(
         audioFileId: String,
         downloaded: Long,
@@ -323,6 +326,9 @@ internal interface DownloadDao {
      * Mark a row completed, unless the user cancelled or deleted it. A transfer that finishes after
      * that choice must not resurrect the row. Returns the number of rows changed: 0 means the file
      * landed after the cancel or delete and the caller still holds bytes nothing points at.
+     *
+     * [sizeBytes] is the finished file's own size and replaces the total the row expected, so a later check of the
+     * file compares it with itself.
      */
     @Query(
         """
@@ -330,13 +336,15 @@ internal interface DownloadDao {
             state = :state,
             localPath = :localPath,
             completedAt = :completedAt,
-            downloadedBytes = totalBytes
+            totalBytes = :sizeBytes,
+            downloadedBytes = :sizeBytes
         WHERE audioFileId = :audioFileId AND state NOT IN ('CANCELLED', 'DELETED')
     """,
     )
     suspend fun markCompletedWithState(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
         state: DownloadState,
     ): Int
@@ -344,11 +352,13 @@ internal interface DownloadDao {
     suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ): Int =
         markCompletedWithState(
             audioFileId = audioFileId,
             localPath = localPath,
+            sizeBytes = sizeBytes,
             completedAt = completedAt,
             state = DownloadState.COMPLETED,
         )
@@ -408,8 +418,8 @@ internal interface DownloadDao {
 
 /**
  * Row shape for [DownloadDao.getLocalPaths]: where each COMPLETED download was saved, and the sizes a whole file may
- * have. [totalBytes] is what the server sent when it was downloaded, [librarySize] what the library says now (null when
- * the library no longer has the file).
+ * have. [totalBytes] is the size it was recorded at when it was downloaded, [librarySize] what the library says now
+ * (null when the library no longer has the file).
  */
 internal data class AudioFileLocalPath(
     val audioFileId: String,

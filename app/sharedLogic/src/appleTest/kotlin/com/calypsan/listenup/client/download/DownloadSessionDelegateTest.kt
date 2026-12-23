@@ -60,6 +60,8 @@ class DownloadSessionDelegateTest :
                 val stored = rig.repository.row()
                 stored.state shouldBe DownloadState.COMPLETED
                 stored.localPath shouldBe "audiobooks/b1/f1.m4b"
+                // The row expected 100 bytes and the server gave no length: what arrived is what counts.
+                stored.totalBytes shouldBe "audio-bytes".length.toLong()
                 NSFileManager.defaultManager.fileExistsAtPath(rig.destination) shouldBe true
             }
         }

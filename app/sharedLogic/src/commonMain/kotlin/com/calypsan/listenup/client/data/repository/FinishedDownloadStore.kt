@@ -70,14 +70,14 @@ internal class FinishedDownloadStore(
         }
 
     /**
-     * Whether the file at [path] is not the whole download. It is whole at the size the server sent or the size the
-     * library gives: the server's file may have changed since, and a row can have recorded a wrong total. With neither
-     * size known, only an empty file is certainly not whole.
+     * Whether the file at [path] lost its end. It did not at the size it was recorded at or the size the library gives
+     * (the server's file may have changed since, and an older row can hold a wrong total), nor at a size beyond both.
+     * With neither size known, only an empty file has certainly lost something.
      */
     private fun AudioFileLocalPath.isCutShort(path: String): Boolean {
         val size = fileManager.getFileSize(path)
-        val wholeSizes = listOfNotNull(totalBytes, librarySize).filter { it > 0 }
-        return size == 0L || (wholeSizes.isNotEmpty() && size !in wholeSizes)
+        val wholeSizes = listOfNotNull(totalBytes, librarySize)
+        return size == 0L || (size !in wholeSizes && size < wholeSizes.max())
     }
 
     @IgnorableReturnValue

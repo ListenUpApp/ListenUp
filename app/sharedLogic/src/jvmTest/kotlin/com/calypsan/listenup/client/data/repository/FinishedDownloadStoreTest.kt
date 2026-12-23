@@ -123,6 +123,37 @@ class FinishedDownloadStoreTest :
             }
         }
 
+        test("a file larger than every size we know is not cut short: it plays and is left alone") {
+            onDevice {
+                finished("f1", bytesOnDisk = 150, totalBytes = 100, librarySize = 120)
+
+                store.releaseCutShort() shouldBe 0
+                store.localPaths(["f1"]) shouldBe mapOf("f1" to pathOf("f1"))
+            }
+        }
+
+        test("a file between the size it was sent at and the library's size is still cut short") {
+            onDevice {
+                finished("f1", bytesOnDisk = 110, totalBytes = 100, librarySize = 120)
+
+                store.releaseCutShort() shouldBe 1
+                row("f1").shouldStartOver()
+            }
+        }
+
+        test("a file that arrived at a size nobody expected is not fetched again at every start") {
+            onDevice {
+                finished("f1", bytesOnDisk = 90, totalBytes = 100)
+                db.downloadDao().updateState("f1", DownloadState.DOWNLOADING)
+
+                repository.markCompleted("f1", pathOf("f1"), sizeBytes = 90, completedAt = 2L) shouldBe
+                    AppResult.Success(true)
+
+                store.releaseCutShort() shouldBe 0
+                store.localPaths(["f1"]) shouldBe mapOf("f1" to pathOf("f1"))
+            }
+        }
+
         test("a file whose size nobody recorded is trusted unless it is empty") {
             onDevice {
                 finished("f1", bytesOnDisk = 100, totalBytes = 0, librarySize = null)

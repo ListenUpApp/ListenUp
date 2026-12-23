@@ -85,12 +85,14 @@ interface DownloadRepository {
     ): AppResult<Unit>
 
     /**
-     * Record that the file landed on disk. Returns `true` when the row was completed, `false` when the
-     * user had already cancelled or deleted it and the row was left alone (the caller owns the orphaned file).
+     * Record that the file landed on disk, [sizeBytes] long: the size it is checked against from now on.
+     * Returns `true` when the row was completed, `false` when the user had already cancelled or deleted it
+     * and the row was left alone (the caller owns the orphaned file).
      */
     suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ): AppResult<Boolean>
 

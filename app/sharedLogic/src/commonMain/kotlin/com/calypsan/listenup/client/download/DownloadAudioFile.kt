@@ -212,6 +212,7 @@ internal suspend fun downloadAudioFile(
                         repository = repository,
                         audioFileId = audioFileId,
                         destPath = destPath,
+                        sizeBytes = writtenSize,
                         filename = filename,
                     )
                 }
@@ -252,6 +253,7 @@ private suspend fun recordCompletion(
     repository: DownloadRepository,
     audioFileId: String,
     destPath: Path,
+    sizeBytes: Long,
     filename: String,
 ) {
     when (
@@ -259,6 +261,7 @@ private suspend fun recordCompletion(
             repository.markCompleted(
                 audioFileId = audioFileId,
                 localPath = destPath.toString(),
+                sizeBytes = sizeBytes,
                 completedAt = currentEpochMilliseconds(),
             )
     ) {

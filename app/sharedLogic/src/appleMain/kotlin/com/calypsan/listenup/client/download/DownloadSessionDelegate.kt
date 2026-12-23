@@ -236,6 +236,9 @@ internal class DownloadSessionDelegate(
                 repository.markCompleted(
                     tag.audioFileId,
                     storedDownloadPath(destination),
+                    // The file's own size, not the row's total: a server that gives no length leaves the row with the
+                    // library's size, and a file that differs from it would be fetched again at every launch.
+                    size,
                     clock.now().toEpochMilliseconds(),
                 )
             if (recorded is AppResult.Success && !recorded.data) {
