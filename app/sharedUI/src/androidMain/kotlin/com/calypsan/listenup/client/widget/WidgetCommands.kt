@@ -132,6 +132,7 @@ internal fun PlayerPhase.isPausable(): Boolean =
 internal class WidgetCommands(
     private val player: WidgetPlayer,
     private val nowListening: Flow<NowListening>,
+    private val connectPlayer: suspend () -> Unit,
     private val onRefused: suspend (AppError) -> Unit,
     private val redraw: suspend () -> Unit,
 ) {
@@ -148,6 +149,8 @@ internal class WidgetCommands(
         // A widget the launcher had not redrawn yet must not play the last account's book.
         val now = withTimeoutOrNull(LOOKUP_WITHIN) { nowListening.first() }
         if (now == NowListening.SignedOut) return
+        // The screen and the playback service connect the player; a process this tap woke has neither.
+        connectPlayer()
         val outcome = player.play(bookId, START_WITHIN)
         if (outcome is AppResult.Failure) onRefused(outcome.error)
     }

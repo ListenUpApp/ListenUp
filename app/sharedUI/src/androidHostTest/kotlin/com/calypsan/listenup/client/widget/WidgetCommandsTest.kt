@@ -32,6 +32,26 @@ class WidgetCommandsTest :
             }
         }
 
+        test("play connects the player before it starts anything, as nothing else has in a process the tap woke") {
+            runTest {
+                val rig = CommandRig()
+                rig.commands.run(WidgetCommand.Play("orbit"))
+                rig.playedWhenConnected shouldBe []
+            }
+        }
+
+        test("nothing but a play connects the player") {
+            runTest {
+                val rig = CommandRig()
+                rig.commands.run(WidgetCommand.Refresh)
+                rig.commands.run(WidgetCommand.Pause)
+                val signedOut = CommandRig(nowListening = flowOf(NowListening.SignedOut))
+                signedOut.commands.run(WidgetCommand.Play("orbit"))
+                rig.playedWhenConnected shouldBe null
+                signedOut.playedWhenConnected shouldBe null
+            }
+        }
+
         test("a book that can't start says why, and the widget is drawn again") {
             runTest {
                 val error = PlaybackError.CouldNotStart()
@@ -80,8 +100,16 @@ private class CommandRig(
     val player = FakeWidgetPlayer(outcome, startTakesAllItsTime)
     val refusals = mutableListOf<AppError>()
     var redraws = 0
+
+    /** What had been played by the time the player was connected; null while it is not. */
+    var playedWhenConnected: List<BookId>? = null
     val commands =
-        WidgetCommands(player, nowListening, onRefused = { refusals += it }) {
+        WidgetCommands(
+            player = player,
+            nowListening = nowListening,
+            connectPlayer = { playedWhenConnected = player.played.toList() },
+            onRefused = { refusals += it },
+        ) {
             redraws++
             if (drawsNever) awaitCancellation()
         }
