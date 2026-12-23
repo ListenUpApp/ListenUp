@@ -21,6 +21,7 @@ import com.calypsan.listenup.web.features.edit.EditLoadFailed
 import com.calypsan.listenup.web.design.EmptyLook
 import com.calypsan.listenup.web.design.EmptyState
 import com.calypsan.listenup.web.design.ConfirmDialog
+import com.calypsan.listenup.web.design.DateField
 import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.design.FormSection
 import com.calypsan.listenup.web.design.FrameConfirm
@@ -312,18 +313,16 @@ private fun LifeFields(
 ) {
     val state = editing.form
     Div(attrs = { classes("edit-grid") }) {
-        Field(
+        DateField(
             label = "Born",
             value = state.birthDate,
             onInput = { onEvent(ContributorEditUiEvent.BirthDateChanged(it)) },
-            type = InputType.Date,
             id = "ced-birth",
         )
-        Field(
+        DateField(
             label = "Died",
             value = state.deathDate,
             onInput = { onEvent(ContributorEditUiEvent.DeathDateChanged(it)) },
-            type = InputType.Date,
             id = "ced-death",
         )
     }
