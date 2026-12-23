@@ -15,6 +15,5 @@ internal class FakeServerSupport(
 
     override fun supports(feature: ServerFeature): Boolean = feature in supported.value
 
-    override fun observe(feature: ServerFeature): Flow<Boolean> =
-        supported.map { feature in it }.distinctUntilChanged()
+    override fun observe(feature: ServerFeature): Flow<Boolean> = supported.map { feature in it }.distinctUntilChanged()
 }

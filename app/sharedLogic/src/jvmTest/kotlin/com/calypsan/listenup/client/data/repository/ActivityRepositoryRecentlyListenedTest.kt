@@ -27,6 +27,11 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
+/** What the activity feed too takes for a real listen, exactly. */
+private const val LONG_ENOUGH_MS = 60_000L
+
+private const val HOUR_MS = 3_600_000L
+
 /**
  * A profile's "Recently listened" strip, read from the synced `activities` mirror through real Room.
  *
@@ -71,6 +76,38 @@ class ActivityRepositoryRecentlyListenedTest :
                 seedActivity(db, "a4", "u1", "b2", ActivityType.SHELF_CREATED, at = 4_000)
 
                 repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe ["b1"]
+            }
+        }
+
+        test("a book counts once a minute of it was heard in one sitting, however many pieces that took") {
+            withRepository { db, repository ->
+                [
+                    "skipped into" to [2_000L],
+                    "almost" to [59_999L],
+                    "a minute" to [LONG_ENOUGH_MS],
+                    "in pieces" to [25_000L, 20_000L, 15_000L],
+                ].forEachIndexed { index, [book, pieces] ->
+                    seedBook(db, book)
+                    pieces.forEachIndexed { piece, durationMs ->
+                        val at = (index + 1) * HOUR_MS + piece * 5 * LONG_ENOUGH_MS
+                        seedActivity(db, "$book $piece", "u1", book, ActivityType.LISTENING_SESSION, at, durationMs = durationMs)
+                    }
+                }
+
+                repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe
+                    ["in pieces", "a minute"]
+            }
+        }
+
+        test("skipping into a book listened to before doesn't bring it to the front") {
+            withRepository { db, repository ->
+                seedBook(db, "b1")
+                seedBook(db, "b2")
+                seedActivity(db, "a1", "u1", "b1", ActivityType.LISTENING_SESSION, at = HOUR_MS)
+                seedActivity(db, "a2", "u1", "b2", ActivityType.LISTENING_SESSION, at = 2 * HOUR_MS)
+                seedActivity(db, "a3", "u1", "b1", ActivityType.LISTENING_SESSION, at = 9 * HOUR_MS, durationMs = 2_000)
+
+                repository.observeRecentlyListened("u1", limit = 10).first().map { it.bookId } shouldBe ["b2", "b1"]
             }
         }
 
@@ -210,6 +247,7 @@ private suspend fun seedActivity(
     type: String,
     at: Long,
     deletedAt: Long? = null,
+    durationMs: Long = LONG_ENOUGH_MS,
 ) {
     db.activityDao().upsert(
         ActivityEntity(
@@ -219,7 +257,7 @@ private suspend fun seedActivity(
             occurredAt = at,
             bookId = bookId,
             isReread = false,
-            durationMs = 0L,
+            durationMs = durationMs,
             milestoneValue = 0,
             milestoneUnit = null,
             shelfId = null,
@@ -243,7 +281,7 @@ private fun payload(
         type = type,
         bookId = bookId,
         isReread = false,
-        durationMs = 0L,
+        durationMs = LONG_ENOUGH_MS,
         milestoneValue = 0,
         milestoneUnit = null,
         shelfId = null,

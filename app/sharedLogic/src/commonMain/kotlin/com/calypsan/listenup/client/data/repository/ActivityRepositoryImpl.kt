@@ -1,5 +1,12 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.activity.ActivityType
+import com.calypsan.listenup.api.dto.activity.groupIntoSittings
+import com.calypsan.listenup.client.data.local.db.BookListenRow
+import com.calypsan.listenup.client.domain.history.sessionSpan
+import com.calypsan.listenup.core.IODispatcher
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import com.calypsan.listenup.client.core.stableAvatarColorHex
 import com.calypsan.listenup.client.data.local.db.ActivityDao
 import com.calypsan.listenup.client.data.local.db.ActivityWithProfile
@@ -35,9 +42,11 @@ internal class ActivityRepositoryImpl(
         userId: String,
         limit: Int,
     ): Flow<List<ProfileRecentBook>> =
-        dao.observeRecentlyListened(userId, limit).map { rows ->
-            rows.map { ProfileRecentBook(bookId = it.bookId, title = it.title, coverHash = it.coverHash) }
-        }
+        dao
+            .observeBookListens(userId)
+            .map { rows -> recentBooks(userId, rows).take(limit) }
+            .distinctUntilChanged()
+            .flowOn(IODispatcher)
 
     override fun observeOtherFinishers(
         bookId: String,
@@ -46,6 +55,26 @@ internal class ActivityRepositoryImpl(
         dao.observeFinishersOf(bookId, excludeUserId).map { rows ->
             rows.map { it.displayName.orEmpty() }
         }
+}
+
+/**
+ * The books of [rows], once each, newest listen first. A session counts only as part of a real listen, the rule the
+ * activity feed goes by: skipping around in a book is not listening to it.
+ */
+private fun recentBooks(
+    userId: String,
+    rows: List<BookListenRow>,
+): List<ProfileRecentBook> {
+    val [sessions, startsAndFinishes] = rows.partition { it.type == ActivityType.LISTENING_SESSION }
+    val realListens =
+        sessions
+            .groupIntoSittings { sessionSpan(userId, it.bookId, endedAtMs = it.occurredAt, durationMs = it.durationMs) }
+            .filter { it.isRealListen }
+            .flatMap { it.parts }
+    return (startsAndFinishes + realListens)
+        .sortedWith(compareByDescending<BookListenRow> { it.occurredAt }.thenBy { it.bookId })
+        .distinctBy { it.bookId }
+        .map { ProfileRecentBook(bookId = it.bookId, title = it.title, coverHash = it.coverHash) }
 }
 
 /**
