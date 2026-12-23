@@ -547,6 +547,14 @@ class PlayerSession(
     }
 
     /**
+     * Pause what plays or is on its way to; a book at rest stays at rest. For a command that says Pause and may be old
+     * by the time it is given, as a home-screen widget's, where [playPause] would start the book.
+     */
+    fun pause() {
+        onPlayer { if (loadedOrNull()?.run { phase.isUnderWay } == true) playPause() }
+    }
+
+    /**
      * Pause a stalled book. Reconnecting, or with a failure the engine reported, the engine is recovering from a
      * network drop inside its grace; a pause there ends the drop as a pause, never an error later. The engine is told
      * to stop recovering and forget the failure, and Play prepares the book again (the engine may have let go of its

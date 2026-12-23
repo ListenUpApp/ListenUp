@@ -6,9 +6,7 @@ import android.content.Intent
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.playback.PlaybackStarter
-import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSession
-import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import com.calypsan.listenup.core.BookId
@@ -104,29 +102,9 @@ internal class SessionWidgetPlayer(
     ): AppResult<BookId> = starter.playAndAwait(bookId, within)
 
     override fun pause() {
-        if (session.state.value.isPausable()) session.playPause()
+        session.pause()
     }
 }
-
-/** Whether the player's one play/pause command would pause: asked first, as a stale widget may say "Pause" at rest. */
-internal fun PlayerSessionState.isPausable(): Boolean = this is PlayerSessionState.Loaded && phase.isPausable()
-
-internal fun PlayerPhase.isPausable(): Boolean =
-    when (this) {
-        PlayerPhase.Playing,
-        PlayerPhase.SleepFading,
-        PlayerPhase.Preparing,
-        PlayerPhase.Buffering,
-        PlayerPhase.Reconnecting,
-        -> true
-
-        PlayerPhase.Restored,
-        PlayerPhase.Paused,
-        PlayerPhase.Finished,
-        is PlayerPhase.Failed,
-        is PlayerPhase.Unavailable,
-        -> false
-    }
 
 /** Carries out a [WidgetCommand], and leaves the widget showing what came of it. */
 internal class WidgetCommands(

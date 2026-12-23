@@ -7,8 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
-import com.calypsan.listenup.client.playback.PlayerPhase
-import com.calypsan.listenup.client.playback.PlayerSessionState
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -67,23 +65,4 @@ class AndroidWidgetHostTest {
                 PackageManager.ComponentInfoFlags.of(0),
             ).exported shouldBe false
     }
-
-    @Test
-    fun pausingAtRestNeverStartsTheBook() {
-        PlayerSessionState.NothingLoaded.isPausable() shouldBe false
-        PlayerSessionState.Restoring.isPausable() shouldBe false
-        PausablePhases.forEach { [phase, isPausable] -> phase.isPausable() shouldBe isPausable }
-    }
 }
-
-private val PausablePhases =
-    mapOf(
-        PlayerPhase.Playing to true,
-        PlayerPhase.SleepFading to true,
-        PlayerPhase.Preparing to true,
-        PlayerPhase.Buffering to true,
-        PlayerPhase.Reconnecting to true,
-        PlayerPhase.Restored to false,
-        PlayerPhase.Paused to false,
-        PlayerPhase.Finished to false,
-    )
