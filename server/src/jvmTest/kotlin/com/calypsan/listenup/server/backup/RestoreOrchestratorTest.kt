@@ -359,6 +359,33 @@ class RestoreOrchestratorTest :
             }
         }
 
+        test("a restore that cannot delete its safety copy still stands") {
+            runTest {
+                backupTestFixture(withImages = false).use { fixture ->
+                    fixture.handle.execSql(
+                        "CREATE TABLE IF NOT EXISTS leftover_test(v TEXT)",
+                        "INSERT INTO leftover_test(v) VALUES ('row-A')",
+                    )
+                    fixture.archive.create("leftover1", includeImages = false, onEvent = {})
+                    fixture.handle.execSql("UPDATE leftover_test SET v = 'row-B'")
+                    // Only the owner's write bit on the parent lets a file be deleted.
+                    val locked = java.io.File(fixture.paths.rollbackDir.toString(), "locked").apply { mkdirs() }
+                    locked.resolve("file").writeText("x")
+                    locked.setWritable(false)
+
+                    try {
+                        buildOrchestrator(fixture)
+                            .restore(BackupId("leftover1"))
+                            .shouldBeInstanceOf<AppResult.Success<RestoreResult>>()
+                    } finally {
+                        locked.setWritable(true)
+                    }
+
+                    fixture.handle.queryScalarString("SELECT v FROM leftover_test") shouldBe "row-A"
+                }
+            }
+        }
+
         test("the swap window is closed to writers: a write through the driver while migrating is refused") {
             runTest {
                 backupTestFixture(withImages = false).use { fixture ->

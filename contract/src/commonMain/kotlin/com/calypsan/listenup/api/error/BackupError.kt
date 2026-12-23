@@ -1,5 +1,7 @@
 package com.calypsan.listenup.api.error
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -71,6 +73,32 @@ sealed interface BackupError : AppError {
     ) : BackupError {
         override val message: String = "A restore is already running. Try again in a moment."
         override val code: String = "BACKUP_RESTORE_IN_PROGRESS"
+        override val isRetryable: Boolean = true
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * The restore gave up before changing anything: work already in the database did not finish in time.
+     *
+     * Its constants are written to the wire, which a default is not otherwise. An app older than this type reads
+     * it as [UnknownError], and can show the right message only if it is sent.
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @Serializable
+    @SerialName("BackupError.DatabaseBusy")
+    data class DatabaseBusy(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : BackupError {
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+        override val message: String =
+            "The server was busy, so the restore didn't start. Nothing was changed. Try again in a moment."
+
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+        override val code: String = "BACKUP_DATABASE_BUSY"
+
+        @EncodeDefault(EncodeDefault.Mode.ALWAYS)
         override val isRetryable: Boolean = true
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)

@@ -26,7 +26,8 @@ private val log = loggerFor<StatsRecorder>()
 /**
  * The single server-side write choke-point for every stats-affecting trigger. [record] runs ONE
  * fixed ordering per [StatsEvent]: durable source rows (`listening_events` / `book_reads`) →
- * `user_stats` → the `public_profiles` projection (always LAST) → activity emission. Because
+ * `user_stats` → the `public_profiles` projection (always LAST) → activity emission. A finish alone is
+ * announced before the totals: see [recordBookCompleted]. Because
  * [PublicProfileMaintainer.refresh] always runs after the source rows for the same event, the
  * "all-time works, windowed fails" undercount class is impossible by construction.
  *
@@ -76,27 +77,28 @@ class StatsRecorder(
     }
 
     /**
-     * Saves one closed span through [commit] and records what it returns, with no other stats write for
-     * [userId] in between.
+     * Saves something through [commit] and records the event it returns, with no other stats write for [userId] in
+     * between.
      *
-     * The stored total must not take in a span before its own cascade reads it as the base: a
-     * [healStaleStats] landing between the two would, and the milestone that span crossed would then look
-     * already passed and never be announced. [commit] returns its result and the span to count, or `null`
-     * when there is nothing new to count. It must not call back into this recorder: the lock is not reentrant.
+     * Nothing else may count the new row before its own cascade does. A [healStaleStats] landing between the two
+     * would take a span into the stored total, and the milestone it crossed would then look already passed. A
+     * [StatsEvent.BulkRecompute] landing there would give a finished place its read, and the finish would then look
+     * like a replay of it and never be announced. [commit] returns its result and the event to record, or `null`
+     * when there is nothing new. It must not call back into this recorder: the lock is not reentrant.
      *
      * Once the lock is held, a caller who goes away can't stop it half way. A phone often drops its connection just
      * as a listen closes, and its retry finds the span already saved, so a count cut off there would never be made
      * up. It is local database work and nothing else, so it is short. A caller who goes away while waiting for the
      * lock has saved nothing yet, and simply leaves.
      */
-    suspend fun <T> recordSession(
+    suspend fun <T> commitAndRecord(
         userId: String,
-        commit: suspend () -> Pair<T, ListeningEventSyncPayload?>,
+        commit: suspend () -> Pair<T, StatsEvent?>,
     ): T =
         userLock.withLock(userId) {
             withContext(NonCancellable) {
-                val [result, newSpan] = commit()
-                if (newSpan != null) recordLocked(StatsEvent.ListeningSessionClosed(userId = userId, span = newSpan))
+                val [result, event] = commit()
+                if (event != null) recordLocked(event)
                 result
             }
         }
@@ -119,7 +121,7 @@ class StatsRecorder(
      * Every derived field is compared, not only the ones the clock moves, so a row written under an older
      * counting rule (time on two devices at once used to count twice) is corrected too.
      *
-     * Announces no milestone. Live listening is always counted by its own cascade ([recordSession]), so a total
+     * Announces no milestone. Live listening is always counted by its own cascade ([commitAndRecord]), so a total
      * found too low here is history that arrived another way: an import whose recompute has yet to run or never
      * did, or a listen whose cascade a crash cut off. Those can't be told apart, and an old milestone announced
      * as news is worse than a missed one.
@@ -140,9 +142,10 @@ class StatsRecorder(
 
     /**
      * `book_reads` (via the coverage rule — append a new read or merge a below-threshold replay) →
-     * re-derived `user_stats` (booksFinished counted from `book_reads`) → `public_profiles.refresh()` →
      * the `FINISHED_BOOK` activity, dated [StatsEvent.BookCompleted.occurredAt] and raised only when the
-     * finish appended a new read — a merged replay is the same read, already announced. The re-derive and the
+     * finish appended a new read — a merged replay is the same read, already announced → the Hardcover push →
+     * re-derived `user_stats` (booksFinished counted from `book_reads`) → `public_profiles.refresh()` →
+     * streak milestones. The re-derive and the
      * projection refresh are skipped under [StatsCascadeDeferred] — a bulk import writes the source row
      * per row but defers the recompute to one terminal [StatsEvent.BulkRecompute].
      */
@@ -158,6 +161,16 @@ class StatsRecorder(
                 finishedAtMs = finishedAtMs,
                 startedAtMs = startedAtMs,
             )
+        // Announced once per read, like the Hardcover push: a merged replay is the read already announced. Both come
+        // before the totals, which any later event works out again: a retry finds the read and adds nothing to it.
+        if (appended) {
+            activityRecorder.record(
+                userId = event.userId,
+                type = ActivityType.FINISHED_BOOK,
+                bookId = event.bookId,
+                occurredAt = finishedAtMs,
+            )
+        }
         closeAwaitingListenThrough(event.userId, event.bookId, finishedAtMs)
         // Only a genuinely new read reaches Hardcover: a merged replay is the same read, already pushed.
         if (appended) {
@@ -187,15 +200,6 @@ class StatsRecorder(
                 derived = derived,
                 earnedOn = localDayOf(finishedAtMs, tz),
                 tz = tz,
-            )
-        }
-        // Announced once per read, like the Hardcover push: a merged replay is the read already announced.
-        if (appended) {
-            activityRecorder.record(
-                userId = event.userId,
-                type = ActivityType.FINISHED_BOOK,
-                bookId = event.bookId,
-                occurredAt = finishedAtMs,
             )
         }
         reconcileSittings(event.userId, event.bookId)
@@ -490,12 +494,25 @@ class StatsRecorder(
         }
 
     /**
-     * Announces each streak milestone passed between [base] and [derived] at most once per streak run, dated when
+     * Announces each streak milestone reached between [base] and [derived] at most once per streak run, dated when
      * it was earned.
      *
      * [earnedOn] is the day of the listen or finish being counted. A milestone the run reached on an earlier day was
      * not earned by it: that is history which arrived another way, such as an import still under way, and is left
-     * unannounced. A late day that joins two runs does earn what the days after it now reach.
+     * unannounced. A late day that joins two runs does earn what the days after it now reach. An imported streak
+     * that reaches a milestone today is announced by listening today, which is true and dated today.
+     *
+     * A milestone [base] already stands on counts only for listening on the very day the run reached it. A place
+     * saved as a book starts makes today a streak day, so a [healStaleStats] during that listen stores the milestone
+     * before the listen closes and can announce it. Listening on any other day of the run did not lengthen it.
+     *
+     * The day check gives up catching up later. A milestone is never announced when
+     * - its day's listening was saved but its count failed, and the next day's listen counts both;
+     * - its day is first known from a place in another book, and its own listen arrives once the stored streak is
+     *   past it, which takes the next day's listen, or just a place saved that day and a [healStaleStats];
+     * - a time zone change makes the run a day longer, so its day is already past at the next listen.
+     *
+     * These are rare, and a missed milestone is better than an old one announced as news.
      *
      * The stored base streak is not a record of what was announced: the decay heal drops it to 0 the
      * morning after a day with no *synced* listening, and when that day's listening arrives late the
@@ -513,12 +530,17 @@ class StatsRecorder(
         earnedOn: LocalDate,
         tz: TimeZone,
     ) {
-        val passed = STREAK_MILESTONES.filter { it > base.currentStreakDays && it <= derived.currentStreakDays }
-        if (passed.isEmpty()) return
+        val reached = STREAK_MILESTONES.filter { it in base.currentStreakDays..derived.currentStreakDays }
+        if (reached.isEmpty()) return
         val run =
             currentStreakRun(sql = sql, userId = userId, currentStreakDays = derived.currentStreakDays, tz = tz)
                 ?: return
-        passed.filter { run.dayOfLength(it) >= earnedOn }.forEach { milestone ->
+        val earned =
+            reached.filter { milestone ->
+                val reachedOn = run.dayOfLength(milestone)
+                if (milestone == base.currentStreakDays) reachedOn == earnedOn else reachedOn >= earnedOn
+            }
+        earned.forEach { milestone ->
             val alreadyAnnounced =
                 suspendTransaction(sql) {
                     sql.activitiesQueries

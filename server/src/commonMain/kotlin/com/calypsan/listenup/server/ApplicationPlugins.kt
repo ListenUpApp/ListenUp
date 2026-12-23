@@ -215,8 +215,9 @@ internal fun Application.installRequestPipeline() {
  * background-task [applicationScope] (cleanup loops, the BookPersister scan-result collector,
  * bootstrap), then close the database handle (SQLDelight driver + migration data source). Each step
  * is best-effort and CANCELS rather than joins: joining the watcher's blocking read would time out
- * Ktor's application disposal. Ktor drains in-flight requests before firing [ApplicationStopped], so
- * nothing is using the database.
+ * Ktor's application disposal. Work can still be in the database here (a cancelled job finishes the
+ * transaction it is in, and on Kotlin/Native Ktor raises [ApplicationStopped] before it drains
+ * requests), so the database handle itself refuses new work and waits, within a limit, for the rest.
  */
 internal fun Application.installGracefulShutdown(applicationScope: CoroutineScope) {
     // Resolve eagerly while Koin is still open — by ApplicationStopped the Koin scope is
