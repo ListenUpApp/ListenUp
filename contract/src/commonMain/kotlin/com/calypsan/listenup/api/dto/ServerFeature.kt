@@ -10,11 +10,13 @@ private const val V0_9_21 = "0.9.21"
 
 /**
  * One thing a client offers that a server older than the feature can't do. A client offers it only while the
- * connected server supports it: an older server ignores a field it doesn't know and still answers "success", and
- * refuses or never answers a method it doesn't have.
+ * connected server supports it: an older server ignores a field or a parameter it doesn't know and still answers
+ * "success", and refuses or never answers a method it doesn't have.
  *
  * A server lists the [wireKey] of every entry in [ServerInfo.features], so declare an entry in the same change that
- * makes the server do it. [since] is only for what was released before servers advertised: a new entry leaves it out.
+ * makes the server do it. Once a server that has it is released, an entry never comes to mean more: what is added to
+ * it later needs an entry of its own. [since] is only for what was released before servers advertised: a new entry
+ * leaves it out.
  *
  * What makes each new field, parameter and method choose one is `WhatClientsSendTest`.
  *
