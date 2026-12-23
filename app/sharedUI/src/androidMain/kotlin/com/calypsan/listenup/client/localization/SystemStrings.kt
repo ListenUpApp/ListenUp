@@ -21,7 +21,6 @@ import listenup.composeapp.generated.resources.player_next_chapter
 import listenup.composeapp.generated.resources.player_pause
 import listenup.composeapp.generated.resources.player_play
 import listenup.composeapp.generated.resources.player_previous_chapter
-import listenup.composeapp.generated.resources.player_refusal_title
 import listenup.composeapp.generated.resources.player_skip_backward
 import listenup.composeapp.generated.resources.player_skip_forward
 import listenup.composeapp.generated.resources.player_speed
@@ -111,8 +110,6 @@ data class SystemStrings(
     val playerMiniChapter: String,
     /** A chapterless book's name for its one window: "Whole book". */
     val playerMiniWholeBook: String,
-    /** Headline of the notice posted when the platform refuses to start playback. */
-    val playerRefusalTitle: String,
     /** Sleep notification: its title, "Sleep timer". */
     val sleepTitle: String,
     /** Sleep notification, a duration timer: `%1$s` the device-clock time it pauses at. */
@@ -166,7 +163,6 @@ data class SystemStrings(
                 playerSystemTrackLeft = "%1\$s · %2\$s left",
                 playerMiniChapter = "Chapter %1\$d",
                 playerMiniWholeBook = "Whole book",
-                playerRefusalTitle = "Couldn't start playback",
                 sleepTitle = "Sleep timer",
                 sleepPausesAt = "Pauses at %1\$s",
                 sleepPausesAtEndOf = "Pauses at the end of %1\$s",
@@ -215,7 +211,6 @@ suspend fun loadSystemStrings(): SystemStrings =
         playerSystemTrackLeft = getString(Res.string.player_system_track_left),
         playerMiniChapter = getString(Res.string.player_mini_chapter),
         playerMiniWholeBook = getString(Res.string.player_mini_whole_book),
-        playerRefusalTitle = getString(Res.string.player_refusal_title),
         sleepTitle = getString(Res.string.player_sleep_timer),
         sleepPausesAt = getString(Res.string.player_sheet_pauses_at),
         sleepPausesAtEndOf = getString(Res.string.player_sleep_notification_end_of_chapter),

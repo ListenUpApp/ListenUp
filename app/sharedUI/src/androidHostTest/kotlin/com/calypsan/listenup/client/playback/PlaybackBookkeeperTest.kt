@@ -7,7 +7,6 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
-import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.MockMode
@@ -182,7 +181,7 @@ private class BookkeeperRig(
                 ),
             listeningSpans = NoListeningSpans,
             sleepTimerManager = SleepTimerManager(serviceScope),
-            refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication(), SystemStringsHolder()),
+            refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication()),
         )
 
     fun playsBeforeTheBookIsKnown() {

@@ -125,7 +125,7 @@ class PlaybackService :
     private val failedStartReasons: FailedStartReasons by inject()
 
     /** Offers a way back in when the platform refuses a background start. */
-    private val refusalNotifier by lazy { PlaybackRefusalNotifier(this, systemStrings) }
+    private val refusalNotifier: PlaybackRefusalNotifier by inject()
 
     private val bookkeeper: PlaybackBookkeeper by lazy {
         PlaybackBookkeeper(
