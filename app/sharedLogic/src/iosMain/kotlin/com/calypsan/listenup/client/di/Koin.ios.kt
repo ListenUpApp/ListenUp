@@ -21,6 +21,7 @@ import com.calypsan.listenup.client.presentation.contributordetail.ContributorDe
 import com.calypsan.listenup.client.presentation.storage.StorageViewModel
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorViewModel
 import com.calypsan.listenup.core.error.ErrorBus
+import kotlinx.coroutines.flow.Flow
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.parameter.parametersOf
@@ -32,6 +33,8 @@ import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.PlaybackBandwidthCoordinator
 import com.calypsan.listenup.client.playback.PlaybackProgressReporter
 import com.calypsan.listenup.client.playback.NativePlayerEngine
+import com.calypsan.listenup.client.presentation.nowlistening.NowListening
+import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.assistant.AssistantIntents
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -546,6 +549,9 @@ object KoinHelper {
 
     /** The player's one view model (a fresh instance per call); Swift's `PlayerObserver` wraps it. */
     fun getPlayerViewModel(): PlayerViewModel = resolve(PlayerViewModel::class)
+
+    /** What the home-screen and lock-screen widgets show, now and as it changes. */
+    fun observeNowListening(): Flow<NowListening> = resolve(ObserveNowListening::class)()
 
     /** The assistant's requests as the App Intents make them: Siri, Shortcuts and Apple Intelligence. */
     fun getAssistantIntents(): AssistantIntents = resolve(AssistantIntents::class)
