@@ -9,6 +9,7 @@ import listenup.composeapp.generated.resources.car_continue_listening
 import listenup.composeapp.generated.resources.car_downloaded
 import listenup.composeapp.generated.resources.car_forward_seconds
 import listenup.composeapp.generated.resources.car_library
+import listenup.composeapp.generated.resources.car_nothing_matched
 import listenup.composeapp.generated.resources.car_sign_in_action
 import listenup.composeapp.generated.resources.car_sign_in_message
 import listenup.composeapp.generated.resources.player_cast_session_lost
@@ -73,6 +74,8 @@ data class SystemStrings(
     val carSignInAction: String,
     /** Auto: the message shown when browse is walled off pending sign-in. */
     val carSignInMessage: String,
+    /** Auto and the Assistant: the answer to a spoken request that names no book in the library. */
+    val carNothingMatched: String,
     /**
      * Auto: the compact custom-layout label for skipping back, `%1$s` the configured seconds.
      *
@@ -149,6 +152,7 @@ data class SystemStrings(
                 carBookSubtitle = "%1\$s - %2\$s",
                 carSignInAction = "Sign in to ListenUp",
                 carSignInMessage = "Sign in to ListenUp on your phone.",
+                carNothingMatched = "Nothing in your library matches that.",
                 carBack = "Back %1\$ss",
                 carForward = "Forward %1\$ss",
                 playerPreviousChapter = "Previous chapter",
@@ -195,6 +199,7 @@ suspend fun loadSystemStrings(): SystemStrings =
         carBookSubtitle = getString(Res.string.car_book_subtitle),
         carSignInAction = getString(Res.string.car_sign_in_action),
         carSignInMessage = getString(Res.string.car_sign_in_message),
+        carNothingMatched = getString(Res.string.car_nothing_matched),
         carBack = getString(Res.string.car_back_seconds),
         carForward = getString(Res.string.car_forward_seconds),
         playerPreviousChapter = getString(Res.string.player_previous_chapter),

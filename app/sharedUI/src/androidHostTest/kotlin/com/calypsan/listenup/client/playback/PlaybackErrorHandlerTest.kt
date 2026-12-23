@@ -1130,6 +1130,9 @@ internal class FakeExoPlayer(
      */
     val fileRelativeSeekCalls = mutableListOf<Long>()
 
+    /** Every list of items handed to the queue, set or added, an empty one included: that is what clears it. */
+    val queueCalls = mutableListOf<List<MediaItem>>()
+
     // ── Methods called by PlaybackErrorHandler.handle ──────────────────────────
     override fun pause() {
         pauseCount++
@@ -1167,44 +1170,64 @@ internal class FakeExoPlayer(
 
     override fun removeListener(listener: Player.Listener) = Unit
 
-    override fun setMediaItems(mediaItems: MutableList<MediaItem>) = Unit
+    override fun setMediaItems(mediaItems: MutableList<MediaItem>) {
+        queueCalls += mediaItems.toList()
+    }
 
     override fun setMediaItems(
         mediaItems: MutableList<MediaItem>,
         resetPosition: Boolean,
-    ) = Unit
+    ) {
+        queueCalls += mediaItems.toList()
+    }
 
     override fun setMediaItems(
         mediaItems: MutableList<MediaItem>,
         startIndex: Int,
         startPositionMs: Long,
-    ) = Unit
+    ) {
+        queueCalls += mediaItems.toList()
+    }
 
-    override fun setMediaItem(mediaItem: MediaItem) = Unit
+    override fun setMediaItem(mediaItem: MediaItem) {
+        queueCalls += listOf(mediaItem)
+    }
 
     override fun setMediaItem(
         mediaItem: MediaItem,
         startPositionMs: Long,
-    ) = Unit
+    ) {
+        queueCalls += listOf(mediaItem)
+    }
 
     override fun setMediaItem(
         mediaItem: MediaItem,
         resetPosition: Boolean,
-    ) = Unit
+    ) {
+        queueCalls += listOf(mediaItem)
+    }
 
-    override fun addMediaItem(mediaItem: MediaItem) = Unit
+    override fun addMediaItem(mediaItem: MediaItem) {
+        queueCalls += listOf(mediaItem)
+    }
 
     override fun addMediaItem(
         index: Int,
         mediaItem: MediaItem,
-    ) = Unit
+    ) {
+        queueCalls += listOf(mediaItem)
+    }
 
-    override fun addMediaItems(mediaItems: MutableList<MediaItem>) = Unit
+    override fun addMediaItems(mediaItems: MutableList<MediaItem>) {
+        queueCalls += mediaItems.toList()
+    }
 
     override fun addMediaItems(
         index: Int,
         mediaItems: MutableList<MediaItem>,
-    ) = Unit
+    ) {
+        queueCalls += mediaItems.toList()
+    }
 
     override fun moveMediaItem(
         currentIndex: Int,
@@ -1237,7 +1260,7 @@ internal class FakeExoPlayer(
 
     override fun clearMediaItems() = Unit
 
-    override fun isCommandAvailable(command: Int): Boolean = false
+    override fun isCommandAvailable(command: Int): Boolean = availableCommands?.contains(command) == true
 
     override fun canAdvertiseSession(): Boolean = canAdvertiseSession
 

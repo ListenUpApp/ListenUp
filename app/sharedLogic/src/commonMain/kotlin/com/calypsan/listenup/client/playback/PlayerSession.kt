@@ -132,6 +132,15 @@ class PlayerSession(
     /** The finish and start instants on [bookId]'s position row (the finished state's "6 Sep – 10 Oct"). */
     internal fun finishDates(bookId: BookId): Flow<FinishDates> = readout.finishDates(bookId)
 
+    private val unavailableReasons =
+        UnavailableReasons(
+            availability = availability,
+            inboxRepository = inboxRepository,
+            networkMonitor = networkMonitor,
+            authSession = authSession,
+            offlineCopiesSupported = offlineCopiesSupported,
+        )
+
     private val derivation =
         PlayerStateDerivation(
             engine = engine,
@@ -139,12 +148,8 @@ class PlayerSession(
             restoring = restoring,
             stageBookId = stageBookId,
             positionRepository = positionRepository,
-            availability = availability,
-            inboxRepository = inboxRepository,
-            networkMonitor = networkMonitor,
-            authSession = authSession,
+            unavailableReasons = unavailableReasons,
             sleepTimer = sleepTimer,
-            offlineCopiesSupported = offlineCopiesSupported,
             scope = scope,
         )
 
@@ -153,7 +158,7 @@ class PlayerSession(
             stage = stage,
             serverReachability = serverReachability,
             scope = scope,
-            unavailableReason = derivation::unavailableReason,
+            unavailableReason = unavailableReasons::observe,
             load = ::startLoad,
         )
 
@@ -385,7 +390,7 @@ class PlayerSession(
                     // unreachable, session lapsed) is that reason, not a generic one: back to Idle, which shows it
                     // and clears it when the cause does.
                     val knownReason =
-                        if (result is AppResult.Failure) derivation.unavailableReason(bookId).first() else null
+                        if (result is AppResult.Failure) unavailableReasons.observe(bookId).first() else null
                     if (myGeneration != generation) return@launch
                     stage.value =
                         when (result) {

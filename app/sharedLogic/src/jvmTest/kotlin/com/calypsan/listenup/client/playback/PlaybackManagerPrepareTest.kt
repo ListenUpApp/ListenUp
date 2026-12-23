@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.dto.PreparePurpose
+import com.calypsan.listenup.api.dto.PreparedPlayback as ContractPreparedPlayback
 import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookEntity
@@ -34,13 +36,16 @@ import com.calypsan.listenup.client.data.remote.forTest
 import dev.mokkery.mock
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -191,6 +196,42 @@ class PlaybackManagerPrepareTest :
                         playbackManager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.At(1_234L)).getOrNull().shouldNotBeNull()
 
                     result.resumePositionMs shouldBe 1_234L
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        // Android's media service cancels a start the listener has replaced and relies on this: the prepare that
+        // was cut off must not put its book's timeline over the one that replaced it.
+        test("a prepare cancelled as the server's answer arrives leaves the timeline alone") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    seedBookAndAudioFiles(db)
+                    val asked = CompletableDeferred<Unit>()
+                    val answer = CompletableDeferred<Unit>()
+                    val server = testPlaybackPrepareRepository("af-0", "af-1", "af-2")
+                    val slowServer =
+                        object : PlaybackPrepareRepository by server {
+                            override suspend fun prepare(
+                                bookId: BookId,
+                                forceTranscode: Boolean,
+                                purpose: PreparePurpose,
+                            ): AppResult<ContractPreparedPlayback> {
+                                asked.complete(Unit)
+                                answer.await()
+                                return server.prepare(bookId, forceTranscode, purpose)
+                            }
+                        }
+                    val playbackManager = createPlaybackManager(db, prepareRepository = slowServer)
+                    val prepare = launch { val _ = playbackManager.prepareForPlayback(BookId("book-1"), PlaybackStart.Resume) }
+                    asked.await()
+
+                    answer.complete(Unit)
+                    prepare.cancelAndJoin()
+
+                    playbackManager.currentTimeline.value.shouldBeNull()
                 }
             } finally {
                 db.close()

@@ -122,6 +122,7 @@ class PlaybackService :
     private val uriPermissionGranter: UriPermissionGranter by inject()
     private val systemStrings: SystemStringsHolder by inject()
     private val skipIntervals: SkipIntervalsHolder by inject()
+    private val failedStartReasons: FailedStartReasons by inject()
 
     /** Offers a way back in when the platform refuses a background start. */
     private val refusalNotifier by lazy { PlaybackRefusalNotifier(this, systemStrings) }
@@ -331,11 +332,18 @@ class PlaybackService :
                 ListenUpSessionCallback(
                     context = applicationContext,
                     playbackManager = playbackManager,
-                    browseTreeProvider = browseTreeProvider,
-                    voiceIntentResolver = voiceIntentResolver,
-                    homeRepository = homeRepository,
+                    browseTree = browseTreeProvider,
+                    mediaResolver =
+                        SessionMediaResolver(
+                            playbackManager = playbackManager,
+                            browseTreeProvider = browseTreeProvider,
+                            voiceIntentResolver = voiceIntentResolver,
+                            homeRepository = homeRepository,
+                            loadedBookRepository = loadedBookRepository,
+                            transport = this,
+                            failedStartReasons = failedStartReasons,
+                        ),
                     carSignIn = carSignIn,
-                    loadedBookRepository = loadedBookRepository,
                     serviceScope = serviceScope,
                     transport = this,
                     uriPermissionGranter = uriPermissionGranter,
@@ -584,10 +592,7 @@ class PlaybackService :
         super.onDestroy()
     }
 
-    /**
-     * Apply restored playback speed to ExoPlayer.
-     * Extracted to keep resolveMediaItems and onPlaybackResumption within complexity limits.
-     */
+    /** Applies a book's saved speed to the local player, for the starts [SessionMediaResolver] resolves. */
     override fun applyResumeSpeed(speed: Float) {
         player?.setPlaybackSpeed(speed)
     }
