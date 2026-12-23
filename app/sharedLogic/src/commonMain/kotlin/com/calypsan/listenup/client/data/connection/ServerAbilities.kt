@@ -21,11 +21,11 @@ internal data class ServerAbilities(
     constructor(info: ServerInfo) : this(info.instanceId, info.version, info.features)
 
     /**
-     * Whether [feature] is among them: advertised, or in a release the server is at least as new as. The version alone
-     * can't settle a feature with no release yet, because a build of it still carries the last release's version.
+     * Whether [feature] is among them. What a server says it can do is all it can do; only for one too old to say
+     * does its version tell.
      */
     operator fun contains(feature: ServerFeature): Boolean {
-        if (feature.wireKey in features) return true
+        if (features.isNotEmpty()) return feature.wireKey in features
         val since = feature.since?.let(Semver::parseOrNull) ?: return false
         val current = Semver.parseOrNull(version) ?: return false
         return current >= since
