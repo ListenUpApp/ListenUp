@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.client.domain.history.BookPlaces
+import com.calypsan.listenup.client.domain.history.HistoryBook
 import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.domain.history.HistorySpan
 import com.calypsan.listenup.client.domain.history.ListeningHistory
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.test.TestScope
@@ -182,7 +184,7 @@ class ListeningHistoryViewModelTest :
         test("playing from a place starts it at once and says so, with the way back") {
             historyTest {
                 standsAt(150_000L)
-                val vm = viewModel()
+                val vm = shownViewModel()
                 vm.events.test {
                     vm.playFrom(place(40_000L), askFirst = false)
 
@@ -196,7 +198,7 @@ class ListeningHistoryViewModelTest :
         test("asked to ask first, a jump that would lose a place plays nothing until it is confirmed") {
             historyTest {
                 standsAt(150_000L)
-                val vm = viewModel()
+                val vm = shownViewModel()
                 vm.events.test {
                     vm.playFrom(place(40_000L), askFirst = true)
 
@@ -214,12 +216,28 @@ class ListeningHistoryViewModelTest :
 
         test("asked to ask first, a jump that loses nothing just plays") {
             historyTest {
-                val vm = viewModel()
+                val vm = shownViewModel()
                 vm.events.test {
                     vm.playFrom(place(40_000L), askFirst = true)
 
                     awaitItem().shouldBeInstanceOf<ListeningHistoryEvent.Jumped>()
                 }
+            }
+        }
+
+        test("a book waiting for review, or gone from the library, does not play, asked first or not") {
+            historyTest {
+                [listOf(BOOK_IN_LIBRARY.copy(isHeld = true)), emptyList()].forEach { books ->
+                    history.books = books
+                    val vm = shownViewModel()
+                    vm.events.test {
+                        vm.playFrom(place(40_000L), askFirst = false)
+                        vm.playFrom(place(40_000L), askFirst = true)
+                        testScope.runCurrent()
+                        expectNoEvents()
+                    }
+                }
+                startedAt().shouldBeEmpty()
             }
         }
 
@@ -246,6 +264,9 @@ private suspend inline fun <reified T : ListeningHistoryUiState> ReceiveTurbine<
 }
 
 private suspend fun ReceiveTurbine<ListeningHistoryUiState>.awaitReady(): ListeningHistoryUiState.Ready = awaitState()
+
+private val BOOK_IN_LIBRARY =
+    HistoryBook.InLibrary(BOOK, title = "Low Orbit", authorName = null, coverPath = null, coverHash = null, isHeld = false)
 
 private val PLACES = BookPlaces(mapOf(BOOK to threeChapters))
 
@@ -295,6 +316,12 @@ private class HistoryRig(
         libraryArriving: Flow<Boolean> = MutableStateFlow(false),
     ) = ListeningHistoryViewModel(bookId, openAt, history, jump, libraryArriving)
 
+    /** A view model whose history, with one sitting in it, is on the screen. */
+    suspend fun shownViewModel(): ListeningHistoryViewModel {
+        history.spans.value = [span("a", "2026-12-18T20:00:00Z")]
+        return viewModel().also { vm -> vm.uiState.first { it is ListeningHistoryUiState.Ready } }
+    }
+
     /** The listener's saved place in the book. */
     fun standsAt(positionMs: Long) =
         player.positions.setPosition(
@@ -321,6 +348,7 @@ private class FakeListeningHistoryRepository : ListeningHistoryRepository {
     val spans = MutableStateFlow<List<HistorySpan>?>(null)
     val totals = MutableStateFlow<ListeningTotals?>(null)
     val zone = MutableStateFlow<TimeZone>(TimeZone.UTC)
+    var books = [BOOK_IN_LIBRARY]
     var failNext: Throwable? = null
     var reads = 0
     var askedFor: String? = null
@@ -330,7 +358,7 @@ private class FakeListeningHistoryRepository : ListeningHistoryRepository {
             combine(spans.filterNotNull(), zone) { spans, zone ->
                 buildListeningHistory(
                     spans = spans,
-                    books = emptyMap(),
+                    books = books.associateBy { it.bookId },
                     places = PLACES,
                     thisDevice = DeviceInfo(),
                     zone = zone,

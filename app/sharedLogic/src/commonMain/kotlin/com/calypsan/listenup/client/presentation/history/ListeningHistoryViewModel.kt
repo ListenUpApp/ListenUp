@@ -5,6 +5,7 @@ package com.calypsan.listenup.client.presentation.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.core.fallbackTo
+import com.calypsan.listenup.client.domain.history.HistoryBook
 import com.calypsan.listenup.client.domain.history.HistoryDay
 import com.calypsan.listenup.client.domain.history.HistoryDetail
 import com.calypsan.listenup.client.domain.history.HistoryPlace
@@ -105,11 +106,14 @@ class ListeningHistoryViewModel internal constructor(
     /**
      * Play from [place]. With [askFirst], a jump that would lose the listener's place in that book does nothing but
      * announce [ListeningHistoryEvent.WouldLosePlace]; the answer is to call this again without it.
+     *
+     * A book that waits for review or has gone from the library is not played, however it was asked for.
      */
     fun playFrom(
         place: HistoryPlace,
         askFirst: Boolean,
     ) {
+        if (!canPlay(place.bookId)) return
         if (!askFirst) return jumpTo(place)
         viewModelScope.launch {
             val lostMs = placeJump.placeLostBy(BookId(place.bookId), place.bookMs)
@@ -120,6 +124,13 @@ class ListeningHistoryViewModel internal constructor(
                 eventChannel.trySend(ListeningHistoryEvent.WouldLosePlace(place, lost))
             }
         }
+    }
+
+    private fun canPlay(bookId: String): Boolean {
+        val days = (uiState.value as? ListeningHistoryUiState.Ready)?.days.orEmpty()
+        val sittings = days.asSequence().flatMap { it.sittings + it.brief }
+        val book = sittings.map { it.book }.firstOrNull { it.bookId == bookId }
+        return book is HistoryBook.InLibrary && !book.isHeld
     }
 
     private fun jumpTo(place: HistoryPlace) {
