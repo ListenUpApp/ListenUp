@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -222,7 +223,7 @@ private fun DevicesPhoneLayout(
                     .landingViewport(listState) {
                         OTHER_DEVICES_INDEX.takeIf { _ -> it == SettingId.SIGN_OUT_OTHER_DEVICES }
                     }.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(bottom = 32.dp + bottomClearance()),
         ) {
             // Hero — primaryContainer block with rounded bottom corners
             item(key = "hero", contentType = "hero") {
@@ -320,6 +321,7 @@ private fun DevicesWideLayout(
             // Right: other devices + note
             LazyColumn(
                 modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = bottomClearance()),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 item(key = ITEM_OTHER_DEVICES, contentType = ITEM_OTHER_DEVICES) {

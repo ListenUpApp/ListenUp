@@ -26,8 +26,7 @@ import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.components.LocalStandingOffer
 import com.calypsan.listenup.client.design.components.StandingOffer
-import com.calypsan.listenup.client.design.components.StandingOfferHost
-import com.calypsan.listenup.client.design.components.aboveMiniPlayer
+import com.calypsan.listenup.client.design.components.StandingOfferArea
 import com.calypsan.listenup.client.domain.history.HistoryPlace
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
@@ -78,7 +77,7 @@ class HistoryJumpSnackbarTest {
                 LocalNowPlayingInsets provides WindowInsets(bottom = MiniPlayer),
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    StandingOfferHost(Modifier.align(Alignment.BottomCenter).aboveMiniPlayer())
+                    StandingOfferArea(isShellUp = false, isAllowed = true) {}
                     SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
                 }
             }

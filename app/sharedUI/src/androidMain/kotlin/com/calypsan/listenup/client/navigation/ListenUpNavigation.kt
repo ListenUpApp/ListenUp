@@ -55,8 +55,7 @@ import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.components.LocalStandingOffer
 import com.calypsan.listenup.client.design.components.StandingOffer
-import com.calypsan.listenup.client.design.components.StandingOfferHost
-import com.calypsan.listenup.client.design.components.aboveMiniPlayer
+import com.calypsan.listenup.client.design.components.StandingOfferArea
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.calypsan.listenup.client.design.components.ProvideRestrictedBookIds
 import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
@@ -357,49 +356,52 @@ private fun AuthenticatedNavigation(
                     // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
                     // now-playing bar is not an entry, and a cover flying past it should pass under it.
                     val transitions = rememberScreenTransitions()
-                    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-                        CompositionLocalProvider(LocalHeroTransitionScope provides this) {
-                            NavDisplay(
-                                backStack = backStack,
-                                sharedTransitionScope = this@SharedTransitionLayout,
-                                entryDecorators =
-                                    [
-                                        rememberSaveableStateHolderNavEntryDecorator(),
-                                        rememberViewModelStoreNavEntryDecorator(),
-                                    ],
-                                // From the two-pane width a book opened from a series or contributor sits
-                                // beside it; below that (and for every other stack) the single pane.
-                                sceneStrategies = [rememberListDetailSceneStrategy()],
-                                // Only handle back if we're not at root - at size 1 the system's back-to-home
-                                // animation takes over.
-                                onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                                transitionSpec = { transitions.push() },
-                                popTransitionSpec = { transitions.pop() },
-                                predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
-                                entryProvider =
-                                    authenticatedNavEntries(
-                                        backStack = backStack,
-                                        shell =
-                                            ShellWiring(
-                                                currentDestination = { currentShellDestination },
-                                                onDestinationChange = { currentShellDestination = it },
-                                                readiness = { readiness },
-                                                onSignOut = onSignOut,
-                                                onOpenSearch = searchRequests::request,
-                                                holdsUnsavedWork = { unsavedWork.isHeld },
-                                            ),
-                                        nowPlayingViewModel = nowPlayingViewModel,
-                                        startupViewModel = startupViewModel,
-                                        scope = scope,
-                                        syncRepository = syncRepository,
-                                        serverConfig = serverConfig,
-                                        profileRefreshKey = profileRefreshKey,
-                                        onProfileRefreshed = { profileRefreshKey++ },
-                                        homeRepository = homeRepository,
-                                        snackbarHostState = snackbarHostState,
-                                        pendingSelectionExit = pendingSelectionExit,
-                                    ),
-                            )
+                    // Under the player, which covers it when it opens.
+                    UnderStandingOffer(backStack) {
+                        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalHeroTransitionScope provides this) {
+                                NavDisplay(
+                                    backStack = backStack,
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    entryDecorators =
+                                        [
+                                            rememberSaveableStateHolderNavEntryDecorator(),
+                                            rememberViewModelStoreNavEntryDecorator(),
+                                        ],
+                                    // From the two-pane width a book opened from a series or contributor sits
+                                    // beside it; below that (and for every other stack) the single pane.
+                                    sceneStrategies = [rememberListDetailSceneStrategy()],
+                                    // Only handle back if we're not at root - at size 1 the system's back-to-home
+                                    // animation takes over.
+                                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                                    transitionSpec = { transitions.push() },
+                                    popTransitionSpec = { transitions.pop() },
+                                    predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
+                                    entryProvider =
+                                        authenticatedNavEntries(
+                                            backStack = backStack,
+                                            shell =
+                                                ShellWiring(
+                                                    currentDestination = { currentShellDestination },
+                                                    onDestinationChange = { currentShellDestination = it },
+                                                    readiness = { readiness },
+                                                    onSignOut = onSignOut,
+                                                    onOpenSearch = searchRequests::request,
+                                                    holdsUnsavedWork = { unsavedWork.isHeld },
+                                                ),
+                                            nowPlayingViewModel = nowPlayingViewModel,
+                                            startupViewModel = startupViewModel,
+                                            scope = scope,
+                                            syncRepository = syncRepository,
+                                            serverConfig = serverConfig,
+                                            profileRefreshKey = profileRefreshKey,
+                                            onProfileRefreshed = { profileRefreshKey++ },
+                                            homeRepository = homeRepository,
+                                            snackbarHostState = snackbarHostState,
+                                            pendingSelectionExit = pendingSelectionExit,
+                                        ),
+                                )
+                            }
                         }
                     }
 
@@ -417,6 +419,16 @@ private fun AuthenticatedNavigation(
             }
         }
     }
+}
+
+/** [screens] with the standing offer over them, but not over the reader or the sign-in form, which need the whole screen. */
+@Composable
+private fun UnderStandingOffer(
+    backStack: NavBackStack<NavKey>,
+    screens: @Composable () -> Unit,
+) {
+    val top = backStack.lastOrNull()
+    StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && top !is DocumentViewer, screens = screens)
 }
 
 /**
@@ -610,12 +622,6 @@ private fun BoxScope.AuthenticatedNavOverlays(
         val currentStack = backStack.toList()
         if (reexpandsNowPlaying(previous = previousStack, current = currentStack)) nowPlayingViewModel.expand()
         previousStack = currentStack
-    }
-
-    // Under the player, which covers it when it opens. On the shell it sits above the shell's own bars, so the shell
-    // draws it; the reader and the sign-in form need their whole screen.
-    if (top != Shell && top != Login && top !is DocumentViewer) {
-        StandingOfferHost(modifier = Modifier.align(Alignment.BottomCenter).aboveMiniPlayer())
     }
 
     // Now Playing overlay - persistent across all navigation

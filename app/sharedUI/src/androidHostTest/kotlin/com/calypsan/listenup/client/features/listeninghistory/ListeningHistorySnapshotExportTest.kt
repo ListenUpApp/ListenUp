@@ -1,5 +1,21 @@
 package com.calypsan.listenup.client.features.listeninghistory
 
+import com.calypsan.listenup.client.testing.noPicturesModule
+import com.calypsan.listenup.client.features.nowplaying.samplePlayerProgress
+import com.calypsan.listenup.client.features.nowplaying.loadedPlayerState
+import com.calypsan.listenup.client.features.nowplaying.NowPlayingBar
+import com.calypsan.listenup.client.features.bookedit.bookEditViewModel
+import com.calypsan.listenup.client.features.bookedit.BookEditScreen
+import com.calypsan.listenup.client.design.components.StandingOfferArea
+import com.calypsan.listenup.client.design.components.LocalStandingOffer
+import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.WindowInsets
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.foundation.layout.Box
@@ -7,7 +23,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -172,26 +187,13 @@ class ListeningHistorySnapshotExportTest {
     fun wideDark() = export("WideDark", ready(opened = tuesdayDetail), isDark = true)
 
     @Test
-    fun jump() {
-        composeRule.setContent {
-            Page(isDark = false) {
-                val standing = viewModel { StandingOffer() }
-                LaunchedEffect(standing) {
-                    standing.offerJumpUndo(
-                        place = place(14, "0:31"),
-                        messages = SnackbarHostState(),
-                        awaitPlaying = { true },
-                        canUndo = { true },
-                        awaitSpent = { awaitCancellation() },
-                        undo = {},
-                    )
-                }
-                History(ready(), isOneBook = false)
-                Box(Modifier.fillMaxSize(), Alignment.BottomCenter) { SnackbarHost(standing.snackbars) }
-            }
-        }
-        save("Jump")
-    }
+    fun jump() = exportWithOffer("Jump") { History(ready(), isOneBook = false) }
+
+    @Test
+    fun jumpOverEditBook() = exportWithOffer("JumpEditBook") { EditBook() }
+
+    @Test
+    fun jumpOverEditBookLarge() = exportWithOffer("JumpEditBookLarge", fontScale = 2f) { EditBook() }
 
     @Test
     fun home() = exportHome("Home")
@@ -259,6 +261,66 @@ class ListeningHistorySnapshotExportTest {
         }
         save(name)
     }
+
+    /** [page] over the mini player, with the offer of Undo that a jump leaves standing. */
+    private fun exportWithOffer(
+        name: String,
+        fontScale: Float = 1f,
+        page: @Composable () -> Unit,
+    ) {
+        composeRule.setContent {
+            KoinApplication(configuration = koinConfiguration { modules(noPicturesModule()) }) {
+                Page(isDark = false, fontScale = fontScale) {
+                    val standing = viewModel { StandingOffer() }
+                    LaunchedEffect(standing) {
+                        standing.offerJumpUndo(
+                            place = place(14, "0:31"),
+                            messages = SnackbarHostState(),
+                            awaitPlaying = { true },
+                            canUndo = { true },
+                            awaitSpent = { awaitCancellation() },
+                            undo = {},
+                        )
+                    }
+                    var barHeight by remember { mutableStateOf(0.dp) }
+                    CompositionLocalProvider(
+                        LocalStandingOffer provides standing,
+                        LocalSnackbarHostState provides remember { SnackbarHostState() },
+                        LocalNowPlayingInsets provides WindowInsets(bottom = barHeight),
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            StandingOfferArea(isShellUp = false, isAllowed = true, screens = page)
+                            val density = LocalDensity.current
+                            MiniPlayer(
+                                Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                                    barHeight = with(density) { it.height.toDp() }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        save(name)
+    }
+
+    @Composable
+    private fun EditBook() = BookEditScreen(bookId = "b1", onBackClick = {}, viewModel = viewModel { bookEditViewModel() })
+
+    @Composable
+    private fun MiniPlayer(modifier: Modifier) =
+        NowPlayingBar(
+            state = loadedPlayerState(coverPath = "/nonexistent/cover.jpg"),
+            progress = { samplePlayerProgress },
+            isExpanded = false,
+            onTap = {},
+            onPrimary = {},
+            onSkipBack = {},
+            onKeepListening = {},
+            skipBackwardSec = 10,
+            modifier = modifier,
+        )
 
     private fun exportHome(
         name: String,

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.contributordetail
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,7 @@ internal fun NarrowContributorPortfolio(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(bottom = 32.dp + bottomClearance()),
     ) {
         // 1. Color-blocked hero — avatar, role chips, name, aka, life dates.
         item(key = "hero", contentType = "hero") {

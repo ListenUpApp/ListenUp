@@ -1,6 +1,14 @@
 package com.calypsan.listenup.client.features.shell
 
-import com.calypsan.listenup.client.design.components.StandingOfferHost
+import com.calypsan.listenup.client.features.shell.components.NavigationRailWidth
+import com.calypsan.listenup.client.design.components.standingOfferClearance
+import com.calypsan.listenup.client.design.components.LocalStandingOffer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import com.calypsan.listenup.client.design.LocalCompositionProbe
 import com.calypsan.listenup.client.features.nowplaying.morph.morphNavigationSlide
 import androidx.compose.foundation.layout.imePadding
@@ -372,7 +380,6 @@ fun AppShell(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            snackbarHost = { StandingOfferHost() },
             bottomBar = {
                 ShellBottomBar(nowPlayingContent = nowPlayingContent) {
                     AppNavigationSuite(
@@ -392,6 +399,11 @@ fun AppShell(
         // The mini-player is NOT rendered here — on these widths NowPlayingHost floats a
         // root-level NowPlayingToolbar beside the rail, so adding nowPlayingContent() would
         // double it. The content pane clears that toolbar instead (railContentInsets).
+        val standing = LocalStandingOffer.current
+        DisposableEffect(standing) {
+            standing?.shellRailWidth = NavigationRailWidth
+            onDispose { standing?.shellRailWidth = 0.dp }
+        }
         Row(modifier = Modifier.fillMaxSize()) {
             AppNavigationSuite(
                 navType = navType,
@@ -404,7 +416,6 @@ fun AppShell(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
                 contentWindowInsets = railContentInsets(),
-                snackbarHost = { StandingOfferHost() },
                 content = landingContent,
             )
         }
@@ -456,8 +467,15 @@ internal fun ShellBottomBar(
     navigation: @Composable () -> Unit,
 ) {
     LocalCompositionProbe.current("ShellBottomBar")
+    val standing = LocalStandingOffer.current
+    val density = LocalDensity.current
+    DisposableEffect(standing) { onDispose { standing?.shellBarsHeight = 0.dp } }
     Column {
-        nowPlayingContent()
-        navigation()
+        // The standing offer is drawn over the whole app; what the tabs show stays clear of it.
+        Spacer(Modifier.height(standingOfferClearance()))
+        Column(Modifier.onSizeChanged { standing?.shellBarsHeight = with(density) { it.height.toDp() } }) {
+            nowPlayingContent()
+            navigation()
+        }
     }
 }

@@ -29,7 +29,8 @@ import org.jetbrains.compose.resources.getString
  */
 @Composable
 internal fun HistoryJumpSnackbar(events: Flow<ListeningHistoryEvent>) {
-    val standing = LocalStandingOffer.current
+    val standing =
+        checkNotNull(LocalStandingOffer.current) { "A jump is offered back over the app, which is missing here" }
     val messages = LocalSnackbarHostState.current
     LaunchedEffect(events) {
         events.collect { event ->

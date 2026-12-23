@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.browsefacet
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,7 +138,7 @@ private fun FacetBooksContent(
             PaddingValues(
                 start = Spacing.screenMargin,
                 end = Spacing.screenMargin,
-                bottom = 32.dp,
+                bottom = 32.dp + bottomClearance(),
             ),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

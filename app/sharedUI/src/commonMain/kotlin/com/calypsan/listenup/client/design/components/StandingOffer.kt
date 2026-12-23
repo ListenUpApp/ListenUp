@@ -1,15 +1,27 @@
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -25,6 +37,28 @@ internal class StandingOffer : ViewModel() {
     val snackbars = SnackbarHostState()
     private var current: Job? = null
 
+    /** The height the offer takes while it shows, else zero. Everything under it on the screen stays clear of that. */
+    var height by mutableStateOf(0.dp)
+
+    /** The height of the phone shell's own bars, which the offer stands above there. */
+    var shellBarsHeight by mutableStateOf(0.dp)
+
+    /** The width of the wide shell's rail, which the offer stands beside there. */
+    var shellRailWidth by mutableStateOf(0.dp)
+
+    /** The [ScreenMessages] with a message up. */
+    private val screensWithMessage = mutableStateSetOf<Any>()
+
+    /** Whether a screen shows a message of its own now. */
+    val isScreenShowingMessage: Boolean get() = screensWithMessage.isNotEmpty()
+
+    fun screenShowsMessage(
+        screen: Any,
+        isShowing: Boolean,
+    ) {
+        val _ = if (isShowing) screensWithMessage.add(screen) else screensWithMessage.remove(screen)
+    }
+
     /** Takes down the offer that stands, and runs [offer], which shows the next. It outlives the screen that asks. */
     fun replaceWith(offer: suspend SnackbarHostState.() -> Unit) {
         current?.cancel()
@@ -32,22 +66,71 @@ internal class StandingOffer : ViewModel() {
     }
 }
 
-internal val LocalStandingOffer =
-    compositionLocalOf<StandingOffer> {
-        error("No StandingOffer provided")
-    }
+/** Null where there is no app around the screen, as in a preview: nothing stands there. */
+internal val LocalStandingOffer = compositionLocalOf<StandingOffer?> { null }
 
 /**
- * Where the [StandingOffer] shows. It gives way to a message for as long as that takes, since only one snackbar may
- * show at a time.
+ * Draws [screens] with the [StandingOffer] over them, just above the mini player.
+ *
+ * The offer stays until it is answered, so it must not cover anything. It takes its room the way the mini player does,
+ * through [LocalNowPlayingInsets]: whatever a screen docks at the bottom, and the end of what it scrolls, moves up
+ * above it. It is drawn once, out here, so moving between screens neither doubles it nor takes it down.
+ *
+ * @param isShellUp whether the shell is on top, whose own bars the offer stands above.
+ * @param isAllowed false over a screen that needs the whole window. The offer is back after it.
  */
 @Composable
-internal fun StandingOfferHost(modifier: Modifier = Modifier) {
-    val isMessageShowing = LocalSnackbarHostState.current.currentSnackbarData != null
-    if (!isMessageShowing) SnackbarHost(LocalStandingOffer.current.snackbars, modifier)
+internal fun StandingOfferArea(
+    isShellUp: Boolean,
+    isAllowed: Boolean,
+    screens: @Composable () -> Unit,
+) {
+    val offerHeight = standingOfferClearance()
+    val player = LocalNowPlayingInsets.current
+    val withOffer = if (offerHeight > 0.dp) WindowInsets(bottom = bottomClearance() + offerHeight) else player
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalNowPlayingInsets provides withOffer, content = screens)
+        if (LocalStandingOffer.current != null) StandingOfferBar(isShellUp, isAllowed)
+    }
 }
 
-/** Keeps a [StandingOfferHost] outside the shell clear of the mini player, the system's bar and the keyboard. */
+/** The offer itself, which gives way to a message for as long as that takes: only one snackbar may show at a time. */
 @Composable
-internal fun Modifier.aboveMiniPlayer(): Modifier =
-    windowInsetsPadding(LocalNowPlayingInsets.current.union(WindowInsets.navigationBars).union(WindowInsets.ime))
+private fun BoxScope.StandingOfferBar(
+    isShellUp: Boolean,
+    isAllowed: Boolean,
+) {
+    val standing = LocalStandingOffer.current ?: return
+    val isMessageShowing = LocalSnackbarHostState.current.currentSnackbarData != null || standing.isScreenShowingMessage
+    val railWidth = if (isShellUp) standing.shellRailWidth else 0.dp
+    val barsHeight = maxOf(bottomClearance(), if (isShellUp) standing.shellBarsHeight else 0.dp)
+    val density = LocalDensity.current
+    Box(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .padding(start = railWidth, bottom = animatedClearance(barsHeight, label = "standingOfferPosition"))
+            .onSizeChanged { standing.height = with(density) { it.height.toDp() } },
+    ) {
+        if (isAllowed && !isMessageShowing) SnackbarHost(standing.snackbars)
+    }
+}
+
+/** The room the [StandingOffer] takes now, which opens and closes on the mini player's spring. */
+@Composable
+internal fun standingOfferClearance(): Dp =
+    animatedClearance(LocalStandingOffer.current?.height ?: 0.dp, label = "standingOfferClearance")
+
+/**
+ * Where a screen shows messages of its own, in a [host]: the [StandingOffer] gives way while one is up.
+ * [ListenUpScaffold] puts its snackbars in one; a screen without it does so itself.
+ */
+@Composable
+internal fun ScreenMessages(
+    modifier: Modifier = Modifier,
+    host: @Composable () -> Unit,
+) {
+    val standing = LocalStandingOffer.current
+    val screen = remember { Any() }
+    DisposableEffect(standing) { onDispose { standing?.screenShowsMessage(screen, isShowing = false) } }
+    Box(modifier.onSizeChanged { standing?.screenShowsMessage(screen, isShowing = it.height > 0) }) { host() }
+}
