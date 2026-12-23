@@ -332,6 +332,7 @@ class PlaybackPositionRepository(
             // would never be recorded. Only the wait for its turn can be given up on: nothing is saved yet then.
             cascade.saveAndFire(userId = userId, finishes = finished) save@{
                 val existing = getPosition(userId, bookId)
+                val lostFinishAt = if (finished) existing?.let { finishWithoutReadAt(userId, it, now) } else null
                 // Clamp #2 (comparison-only, never rewrites the stored row): a row poisoned before this
                 // clamp existed — or written by any path that bypasses it — can carry a raw `lastPlayedAt`
                 // arbitrarily far in the future. No row this method writes can EVER legitimately exceed
@@ -349,17 +350,19 @@ class PlaybackPositionRepository(
                             is AppResult.Failure -> return@save raised to null
                         }
                     val lostFinish =
-                        PositionCascadeEvent(
-                            userId = userId,
-                            bookId = bookId,
-                            finished = true,
-                            priorFinished = false,
-                            existedBefore = true,
-                            completedAtMs = existing.finishedAt ?: existing.lastPlayedAt,
-                            startedAtMs = resolvedStartedAt,
-                            restartedAtMs = existing.lastPlayedAt,
-                            updatePresence = true,
-                        ).takeIf { finished && isFinishWithoutRead(userId, existing, clampedLastPlayedAt) }
+                        lostFinishAt?.let { finishedAtMs ->
+                            PositionCascadeEvent(
+                                userId = userId,
+                                bookId = bookId,
+                                finished = true,
+                                priorFinished = false,
+                                existedBefore = true,
+                                completedAtMs = finishedAtMs,
+                                startedAtMs = resolvedStartedAt,
+                                restartedAtMs = existing.lastPlayedAt,
+                                updatePresence = true,
+                            )
+                        }
                     return@save AppResult.Success(
                         RecordPositionResult(position = stored, accepted = false, serverNowMs = now),
                     ) to lostFinish
@@ -397,9 +400,9 @@ class PlaybackPositionRepository(
                         userId = userId,
                         bookId = bookId,
                         finished = finished,
-                        priorFinished = existing?.finished == true,
+                        priorFinished = existing?.finished == true && lostFinishAt == null,
                         existedBefore = existing != null,
-                        completedAtMs = resolvedFinishedAt ?: clampedLastPlayedAt,
+                        completedAtMs = resolvedFinishedAt ?: lostFinishAt ?: clampedLastPlayedAt,
                         startedAtMs = resolvedStartedAt,
                         restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
                         updatePresence = true,
@@ -409,26 +412,28 @@ class PlaybackPositionRepository(
     }
 
     /**
-     * Whether a write that lost to [stored] is the same finish sent again because the first one was cut short: the
-     * database failed, or the server stopped, after the place was saved and before the read was. The retry then
-     * completes it.
+     * When [stored] was finished, if that finish was cut short: the database failed, or the server stopped, after
+     * the place was saved and before the read was. The next finished place for the book then completes it, whether
+     * it is the same one sent again or a newer one. `null` when nothing is owed.
      *
      * Judged by the read alone, because it is what a finish records first. A book with any ListenUp read is left
-     * alone, so a lost re-read is not recovered: a place saved after an earlier finish looks just like it. Only
-     * the last [FINISH_RETRY_WINDOW_MS] counts, because a phone also sends a stored place back unchanged for other
-     * reasons (dismissing a card), and an old finished book whose import never gave it a read is not news.
+     * alone, so a lost re-read is not recovered: a place saved after an earlier finish looks just like it.
+     *
+     * Only a finish in the last [FINISH_REPAIR_WINDOW_MS] counts, by the day it was finished and not by when the
+     * place was last saved: an old finished book whose import never gave it a read is not news because someone
+     * changed its speed today. A place that doesn't say when it was finished is left alone too.
      */
-    private suspend fun isFinishWithoutRead(
+    private suspend fun finishWithoutReadAt(
         userId: String,
         stored: PlaybackPositionSyncPayload,
-        lastPlayedAt: Long,
-    ): Boolean =
-        stored.finished &&
-            stored.lastPlayedAt == lastPlayedAt &&
-            clock.now().toEpochMilliseconds() - lastPlayedAt <= FINISH_RETRY_WINDOW_MS &&
-            !suspendTransaction(db) {
-                db.bookReadsQueries.existsForUserBook(userId, stored.bookId).executeAsOne()
-            }
+        now: Long,
+    ): Long? {
+        val finishedAt = stored.finishedAt?.takeIf { stored.finished && now - it <= FINISH_REPAIR_WINDOW_MS }
+        if (finishedAt == null) return null
+        val hasRead =
+            suspendTransaction(db) { db.bookReadsQueries.existsForUserBook(userId, stored.bookId).executeAsOne() }
+        return finishedAt.takeUnless { hasRead }
+    }
 
     /**
      * [stored] with [dismissedAt] recorded when it is newer than the dismissal it holds, else [stored] unchanged.
@@ -549,7 +554,7 @@ class PlaybackPositionRepository(
          */
         const val SQLITE_IN_CHUNK = 900
 
-        /** How long after a finish a retry may still complete it: seven days, for a phone that was long offline. */
-        const val FINISH_RETRY_WINDOW_MS = 7L * 24 * 60 * 60 * 1_000
+        /** How long after the day a book was finished its lost finish is still completed: seven days. */
+        const val FINISH_REPAIR_WINDOW_MS = 7L * 24 * 60 * 60 * 1_000
     }
 }

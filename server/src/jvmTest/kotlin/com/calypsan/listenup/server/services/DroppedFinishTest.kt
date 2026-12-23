@@ -30,6 +30,7 @@ import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -141,6 +142,23 @@ class DroppedFinishTest :
             }
         }
 
+        test("a finish whose read could not be saved is completed by the next place its phone saves") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    f.failOnce { "INSERT INTO book_reads" in it }
+                    shouldThrow<IllegalStateException> { f.savePlace(finished = true) }
+                    // Pausing right after the end saves a newer place, still finished when the book was.
+                    f.savePlace(finished = true, at = NOW_MS + 5_000, finishedAt = NOW_MS)
+                    f.shouldHaveOneFinish(at = NOW_MS)
+
+                    f.savePlace(finished = true, at = NOW_MS + 5_000, finishedAt = NOW_MS)
+                    f.shouldHaveOneFinish(at = NOW_MS)
+                }
+            }
+        }
+
         test("a finish is recorded even when the listener can't be taken off the listening-now list") {
             withSqlDatabase {
                 val f = DroppedFinishFixture(this)
@@ -185,13 +203,35 @@ class DroppedFinishTest :
             }
         }
 
+        test("an old finish that never had a read stays quiet when its book is touched today") {
+            val longAgo = NOW_MS - 300 * DAY_MS
+            // Null as an import or an app older than 0.9.4 left it: with no finish day to go by, it is left alone.
+            [longAgo, null].forEach { finishedAt ->
+                withClue(finishedAt ?: "no finish day") {
+                    withSqlDatabase {
+                        val f = DroppedFinishFixture(this)
+                        runTest {
+                            f.connectHardcover()
+                            f.savePlace(finished = true, at = longAgo, finishedAt = finishedAt, into = f.placesOnly)
+                            // A pause or a speed change saves the place at today's time, and a lost reply sends it twice.
+                            repeat(2) { f.savePlace(finished = true, finishedAt = finishedAt) }
+
+                            f.reads.finishesForUserBook(USER, BOOK).shouldBeEmpty()
+                            f.announced(ActivityType.FINISHED_BOOK).shouldBeEmpty()
+                            f.queuedForHardcover(BOOK).shouldBeEmpty()
+                        }
+                    }
+                }
+            }
+        }
+
         test("a place saved after the finish and sent twice is not a second finish") {
             withSqlDatabase {
                 val f = DroppedFinishFixture(this)
                 runTest {
                     f.connectHardcover()
                     f.savePlace(finished = true)
-                    repeat(2) { f.savePlace(finished = true, at = NOW_MS + 5_000) }
+                    repeat(2) { f.savePlace(finished = true, at = NOW_MS + 5_000, finishedAt = NOW_MS) }
 
                     f.shouldHaveOneFinish(at = NOW_MS)
                 }
@@ -277,10 +317,12 @@ private class DroppedFinishFixture(
         for (n in 6 downTo 1) savePlace(finished = true, bookId = "b$n", at = NOW_MS - n * DAY_MS)
     }
 
+    /** Saves a place as the app does: a finished one always carries the day the book was finished. */
     suspend fun savePlace(
         finished: Boolean,
         bookId: String = BOOK,
         at: Long = NOW_MS,
+        finishedAt: Long? = at.takeIf { finished },
         into: PlaybackPositionRepository = positions,
     ) {
         val _ =
@@ -293,6 +335,7 @@ private class DroppedFinishFixture(
                     finished = finished,
                     playbackSpeed = 1f,
                     currentChapterId = null,
+                    finishedAt = finishedAt,
                 ).shouldSucceed()
     }
 
