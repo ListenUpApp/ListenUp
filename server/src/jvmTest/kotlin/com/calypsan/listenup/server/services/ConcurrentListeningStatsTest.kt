@@ -36,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -211,7 +212,7 @@ class ConcurrentListeningStatsTest :
             withSqlDatabase {
                 val f = ConcurrentListeningFixture(this)
                 runTest {
-                    f.recorder.recordSession(USER) {
+                    f.recorder.commitAndRecord(USER) {
                         val waiting =
                             launch(start = CoroutineStart.UNDISPATCHED) {
                                 f.listen(span("dropped", "b1", fromMin = 0, toMin = 10))
@@ -226,7 +227,7 @@ class ConcurrentListeningStatsTest :
             }
         }
 
-        test("a listen in the middle of an import announces what it earned, not what was imported") {
+        test("a listen in the middle of an import does not announce what the days imported before it reached") {
             withSqlDatabase {
                 val f = ConcurrentListeningFixture(this)
                 runTest {
@@ -241,6 +242,96 @@ class ConcurrentListeningStatsTest :
                     f.stats().totalSecondsAllTime shouldBe (12 * 60 + 10) * 60L
                     f.stats().currentStreakDays shouldBe 9
                     f.hoursMilestones().shouldBeEmpty()
+                    f.streakMilestones().shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a correction that lands while the listen that makes day seven is playing does not swallow the milestone") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.listenSixDaysBeforeToday()
+                    // The place saved as the book starts already makes today a streak day.
+                    f.savePlace(atMin = 0)
+                    f.heal() shouldBe true
+                    f.stats().currentStreakDays shouldBe 7
+                    f.streakMilestones().shouldBeEmpty()
+
+                    f.listen(span("seventh", "b1", fromMin = 0, toMin = 10))
+
+                    f.streakMilestones().map { it.milestoneValue } shouldBe [7]
+                }
+            }
+        }
+
+        test("day seven is announced once, however many listens, retries, restarts and devices it brings") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    f.listenSixDaysBeforeToday()
+                    f.savePlace(atMin = 0)
+                    val _ = f.heal()
+
+                    // Two devices at once, then the first one's retry.
+                    val phone = span("phone", "b1", fromMin = 0, toMin = 10)
+                    val tablet = span("tablet", "b2", fromMin = 5, toMin = 15)
+                    [phone, tablet].map { launch(Dispatchers.Default) { f.listen(it) } }.joinAll()
+                    f.listen(phone)
+                    f.streakMilestones().map { it.milestoneValue } shouldBe [7]
+
+                    // More of the same day, before and after a restart, with a correction in between.
+                    f.listen(span("later", "b1", fromMin = 20, toMin = 30))
+                    val _ = f.sweep().runOnce()
+                    val evening = span("evening", "b1", fromMin = 40, toMin = 50)
+                    f.persist(evening)
+                    f.newRecorder().record(StatsEvent.ListeningSessionClosed(userId = USER, span = evening))
+                    f.recorder.record(
+                        StatsEvent.BookCompleted(
+                            userId = USER,
+                            bookId = "b2",
+                            occurredAt = Instant.fromEpochMilliseconds(NOW_MS),
+                        ),
+                    )
+                    // A listen from inside the run that syncs late.
+                    f.listen(span("late", "b2", fromMin = -2 * DAY_MIN + 60, toMin = -2 * DAY_MIN + 70))
+
+                    f.stats().currentStreakDays shouldBe 7
+                    f.streakMilestones().map { it.milestoneValue } shouldBe [7]
+                }
+            }
+        }
+
+        test("listening today announces the milestone of an imported streak that reaches it today") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    for (day in 0..6) {
+                        f.persist(span("abs:$day", "b1", fromMin = -day * DAY_MIN, toMin = -day * DAY_MIN + 10))
+                    }
+                    f.recorder.record(StatsEvent.BulkRecompute(USER))
+                    f.streakMilestones().shouldBeEmpty()
+
+                    f.listen(span("live", "b1", fromMin = 20, toMin = 30))
+
+                    // True, and dated today: the import made day seven today, and today was listened to.
+                    f.streakMilestones().map { it.milestoneValue to it.occurredAt } shouldBe [7 to BASE_MS + 10 * MINUTE_MS]
+                }
+            }
+        }
+
+        test("an old listen that syncs late does not announce the milestone of an imported streak it falls inside") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    for (day in 1..7) {
+                        f.persist(span("abs:$day", "b1", fromMin = -day * DAY_MIN, toMin = -day * DAY_MIN + 10))
+                    }
+                    f.recorder.record(StatsEvent.BulkRecompute(USER))
+                    f.stats().currentStreakDays shouldBe 7
+
+                    f.listen(span("late", "b2", fromMin = -3 * DAY_MIN + 60, toMin = -3 * DAY_MIN + 70))
+
                     f.streakMilestones().shouldBeEmpty()
                 }
             }
@@ -336,7 +427,22 @@ private class ConcurrentListeningFixture(
     val userStats = UserStatsRepository(db = dbs.sql, bus = bus, registry = registry, clock = clock)
     val profiles = PublicProfileRepository(db = dbs.sql, bus = bus, registry = registry)
     val maintainer = PublicProfileMaintainer(sql = dbs.sql, publicProfileRepo = profiles, clock = clock)
-    val recorder =
+    val recorder = newRecorder()
+    private val events =
+        ListeningEventRepository(db = dbs.sql, bus = eventBus, registry = SyncRegistry(), statsRecorder = recorder)
+    private val positions =
+        PlaybackPositionRepository(db = dbs.sql, bus = ChangeBus(), registry = SyncRegistry(), clock = clock, statsRecorder = recorder)
+    private val eventsOnly = ListeningEventRepository(db = dbs.sql, bus = ChangeBus(), registry = SyncRegistry())
+
+    init {
+        dbs.sql.seedTestUser(USER)
+        dbs.sql.seedTestLibraryAndFolder()
+        dbs.sql.seedTestBook("b1")
+        dbs.sql.seedTestBook("b2")
+    }
+
+    /** A new recorder over the same database, as after a restart. */
+    fun newRecorder() =
         StatsRecorder(
             sql = recorderSql,
             userStatsRepo = userStats,
@@ -346,16 +452,6 @@ private class ConcurrentListeningFixture(
             statsBackfill = UserStatsBackfillService(sql = dbs.sql, userStatsRepo = userStats, clock = clock),
             clock = clock,
         )
-    private val events =
-        ListeningEventRepository(db = dbs.sql, bus = eventBus, registry = SyncRegistry(), statsRecorder = recorder)
-    private val eventsOnly = ListeningEventRepository(db = dbs.sql, bus = ChangeBus(), registry = SyncRegistry())
-
-    init {
-        dbs.sql.seedTestUser(USER)
-        dbs.sql.seedTestLibraryAndFolder()
-        dbs.sql.seedTestBook("b1")
-        dbs.sql.seedTestBook("b2")
-    }
 
     /** A new sweep, as after a restart: its first tick visits everyone. */
     fun sweep() = StatsFreshnessSweepTask(sql = dbs.sql, healer = recorder, clock = clock)
@@ -399,6 +495,25 @@ private class ConcurrentListeningFixture(
 
     suspend fun listen(span: ListeningEventSyncPayload) {
         val _ = events.upsert(span, clientOpId = null, userId = USER)
+    }
+
+    /** Ten minutes on each of the six days before today: a streak of six, and today makes seven. */
+    suspend fun listenSixDaysBeforeToday() {
+        for (day in 6 downTo 1) listen(span("day-$day", "b1", fromMin = -day * DAY_MIN, toMin = -day * DAY_MIN + 10))
+    }
+
+    /** Saves a place in b1, as a player does while it plays. */
+    suspend fun savePlace(atMin: Long) {
+        val _ =
+            positions.recordPosition(
+                userId = USER,
+                bookId = "b1",
+                positionMs = 0L,
+                lastPlayedAt = BASE_MS + atMin * MINUTE_MS,
+                finished = false,
+                playbackSpeed = 1f,
+                currentChapterId = null,
+            )
     }
 
     /** Overwrites the stored all-time total, as an older server or an older counting rule left it. */

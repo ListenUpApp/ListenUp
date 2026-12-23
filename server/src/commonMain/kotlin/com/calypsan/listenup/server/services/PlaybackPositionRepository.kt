@@ -65,7 +65,9 @@ class PlaybackPositionRepository(
     /**
      * Serializes [recordPositionDetailed] per `(user, book)`: it reads the stored row, decides in memory
      * whether the write is newer, then writes in a second transaction, so without this two devices saving
-     * at once can leave the older write last, clash on the unique index, or both complete the book.
+     * at once can leave the older write last, clash on the unique index, or both complete the book. The
+     * hooks run inside it too, so a book's hooks fire in the order its places were saved; [StatsRecorder]'s
+     * own lock is only ever taken after this one, never the other way round.
      * Mirrors [ListeningEventRepository]'s `firstInsertLock`; per process, which is enough because one
      * server runs per data home.
      */
@@ -324,9 +326,13 @@ class PlaybackPositionRepository(
         // Clamped as lastPlayedAt is: a device clock set ahead must not hide every later re-read's card.
         val clampedDismissal = finishedCardDismissedAt?.let { min(it, now + SKEW_TOLERANCE_MS) }
 
-        val saved =
-            saveLock.withLock("$userId:$bookId") {
+        return saveLock.withLock("$userId:$bookId") {
+            // Once it is this write's turn, a caller who goes away can't stop it half way. A phone often drops its
+            // connection as a book ends, and its retry finds the place already saved, so a finish cut off here
+            // would never be recorded. Only the wait for its turn can be given up on: nothing is saved yet then.
+            cascade.saveAndFire(userId = userId, finishes = finished) save@{
                 val existing = getPosition(userId, bookId)
+                val lostFinishAt = if (finished) existing?.let { finishWithoutReadAt(userId, it, now) } else null
                 // Clamp #2 (comparison-only, never rewrites the stored row): a row poisoned before this
                 // clamp existed — or written by any path that bypasses it — can carry a raw `lastPlayedAt`
                 // arbitrarily far in the future. No row this method writes can EVER legitimately exceed
@@ -341,11 +347,25 @@ class PlaybackPositionRepository(
                     val stored =
                         when (val raised = raiseDismissal(existing, clampedDismissal, userId)) {
                             is AppResult.Success -> raised.data
-                            is AppResult.Failure -> return@withLock SaveOutcome.Settled(raised)
+                            is AppResult.Failure -> return@save raised to null
                         }
-                    return@withLock SaveOutcome.Settled(
-                        AppResult.Success(RecordPositionResult(position = stored, accepted = false, serverNowMs = now)),
-                    )
+                    val lostFinish =
+                        lostFinishAt?.let { finishedAtMs ->
+                            PositionCascadeEvent(
+                                userId = userId,
+                                bookId = bookId,
+                                finished = true,
+                                priorFinished = false,
+                                existedBefore = true,
+                                completedAtMs = finishedAtMs,
+                                startedAtMs = resolvedStartedAt,
+                                restartedAtMs = existing.lastPlayedAt,
+                                updatePresence = true,
+                            )
+                        }
+                    return@save AppResult.Success(
+                        RecordPositionResult(position = stored, accepted = false, serverNowMs = now),
+                    ) to lostFinish
                 }
 
                 val id = existing?.id ?: Uuid.random().toString()
@@ -372,31 +392,47 @@ class PlaybackPositionRepository(
                 val written =
                     when (val result = upsert(payload, clientOpId = null, userId = userId)) {
                         is AppResult.Success -> result.data
-                        is AppResult.Failure -> return@withLock SaveOutcome.Settled(result)
+                        is AppResult.Failure -> return@save result to null
                     }
-                SaveOutcome.Written(existing = existing, written = written)
+                // Fired after the commit, each step in its own transactions: see the class KDoc.
+                AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
+                    PositionCascadeEvent(
+                        userId = userId,
+                        bookId = bookId,
+                        finished = finished,
+                        priorFinished = existing?.finished == true && lostFinishAt == null,
+                        existedBefore = existing != null,
+                        completedAtMs = resolvedFinishedAt ?: lostFinishAt ?: clampedLastPlayedAt,
+                        startedAtMs = resolvedStartedAt,
+                        restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
+                        updatePresence = true,
+                    )
             }
-        val (existing, written) =
-            when (saved) {
-                is SaveOutcome.Settled -> return saved.result
-                is SaveOutcome.Written -> saved
-            }
-        // De-nested cascade (post-commit). Each event routes through StatsRecorder,
-        // which runs its own fixed ordering in its own transactions.
-        cascade.fire(
-            PositionCascadeEvent(
-                userId = userId,
-                bookId = bookId,
-                finished = finished,
-                priorFinished = existing?.finished == true,
-                existedBefore = existing != null,
-                completedAtMs = resolvedFinishedAt ?: clampedLastPlayedAt,
-                startedAtMs = resolvedStartedAt,
-                restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
-                updatePresence = true,
-            ),
-        )
-        return AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now))
+        }
+    }
+
+    /**
+     * When [stored] was finished, if that finish was cut short: the database failed, or the server stopped, after
+     * the place was saved and before the read was. The next finished place for the book then completes it, whether
+     * it is the same one sent again or a newer one. `null` when nothing is owed.
+     *
+     * Judged by the read alone, because it is what a finish records first. A book with any ListenUp read is left
+     * alone, so a lost re-read is not recovered: a place saved after an earlier finish looks just like it.
+     *
+     * Only a finish in the last [FINISH_REPAIR_WINDOW_MS] counts, by the day it was finished and not by when the
+     * place was last saved: an old finished book whose import never gave it a read is not news because someone
+     * changed its speed today. A place that doesn't say when it was finished is left alone too.
+     */
+    private suspend fun finishWithoutReadAt(
+        userId: String,
+        stored: PlaybackPositionSyncPayload,
+        now: Long,
+    ): Long? {
+        val finishedAt = stored.finishedAt?.takeIf { stored.finished && now - it <= FINISH_REPAIR_WINDOW_MS }
+        if (finishedAt == null) return null
+        val hasRead =
+            suspendTransaction(db) { db.bookReadsQueries.existsForUserBook(userId, stored.bookId).executeAsOne() }
+        return finishedAt.takeUnless { hasRead }
     }
 
     /**
@@ -517,19 +553,8 @@ class PlaybackPositionRepository(
          * `SQLITE_MAX_VARIABLE_NUMBER` (999) with headroom for any fixed bind params.
          */
         const val SQLITE_IN_CHUNK = 900
+
+        /** How long after the day a book was finished its lost finish is still completed: seven days. */
+        const val FINISH_REPAIR_WINDOW_MS = 7L * 24 * 60 * 60 * 1_000
     }
-}
-
-/** What [PlaybackPositionRepository.recordPositionDetailed] decided while holding its save lock. */
-private sealed interface SaveOutcome {
-    /** The write lost, or failed; [result] is the final answer and no hooks fire. */
-    data class Settled(
-        val result: AppResult<RecordPositionResult>,
-    ) : SaveOutcome
-
-    /** The write landed as [written]; [existing] is the row it replaced, if any, for the post-commit hooks. */
-    data class Written(
-        val existing: PlaybackPositionSyncPayload?,
-        val written: PlaybackPositionSyncPayload,
-    ) : SaveOutcome
 }
