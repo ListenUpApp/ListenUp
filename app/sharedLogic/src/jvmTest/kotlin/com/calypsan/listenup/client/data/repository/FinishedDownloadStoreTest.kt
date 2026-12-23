@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookEntity
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.DownloadState
+import com.calypsan.listenup.client.data.local.db.HeldBookFixture
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.images.StoragePaths
 import com.calypsan.listenup.client.domain.model.AudioFile
@@ -172,6 +173,53 @@ class FinishedDownloadStoreTest :
 
                 store.localPaths(["f1"]) shouldBe emptyMap()
                 row("f1").state shouldBe DownloadState.FAILED
+            }
+        }
+
+        test("a file the server has since re-keyed waits for the play that moves it, and only then starts over") {
+            onDevice {
+                finished("old", bytesOnDisk = 33, totalBytes = 138, librarySize = null)
+                db.audioFileDao().upsertAll([libraryFile("new", index = 0, size = 138).copy(filename = "old.m4b")])
+
+                // Released now, it could never be moved to its new id, and the server no longer has the old one.
+                store.releaseCutShort() shouldBe 0
+                row("old").state shouldBe DownloadState.COMPLETED
+
+                store.localPaths(["new"]) shouldBe emptyMap()
+                db.downloadDao().getByAudioFileId("old").shouldBeNull()
+                row("new").shouldStartOver()
+            }
+        }
+
+        test("nothing is released before the library has synced") {
+            onDevice {
+                db.bookDao().deleteAll()
+                finished("f1", bytesOnDisk = 33, totalBytes = 138, librarySize = null)
+
+                store.releaseCutShort() shouldBe 0
+                row("f1").state shouldBe DownloadState.COMPLETED
+            }
+        }
+
+        test("a withdrawn book is left alone: the server would refuse its files") {
+            onDevice {
+                finished("f1", bytesOnDisk = 33, totalBytes = 138)
+                db.bookDao().upsert(book().copy(deletedAt = 5L))
+                db.audioFileDao().upsertAll([libraryFile("f1", index = 0, size = 138)])
+
+                store.releaseCutShort() shouldBe 0
+                row("f1").state shouldBe DownloadState.COMPLETED
+            }
+        }
+
+        test("a book held for review is left alone: it may not be downloaded") {
+            onDevice {
+                finished("f1", bytesOnDisk = 33, totalBytes = 138)
+                HeldBookFixture.seedSystemCollections(db)
+                db.collectionBookDao().upsert(HeldBookFixture.membership(HeldBookFixture.INBOX, BOOK))
+
+                store.releaseCutShort() shouldBe 0
+                row("f1").state shouldBe DownloadState.COMPLETED
             }
         }
 

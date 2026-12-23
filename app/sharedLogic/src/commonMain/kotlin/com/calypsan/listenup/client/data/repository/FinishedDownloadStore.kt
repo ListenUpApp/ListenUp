@@ -56,14 +56,18 @@ internal class FinishedDownloadStore(
      * Take back every finished download whose file was cut short, so the book stops reading as downloaded before anyone
      * relies on it offline. One query and one look at each file's size, off the caller's dispatcher. Returns how many.
      *
-     * The file stays where it is until its replacement lands on it: nothing is deleted on the strength of a size. A
-     * file that is not there at all is left to [localPaths], so a device restored without its downloads does not fetch
-     * them all at once.
+     * Only downloads the server could send again. One whose id the server has replaced can still be moved to the new id,
+     * but only while it says finished, so it is left to [localPaths], which moves it first; so is every download of a
+     * library that has not synced yet. A withdrawn or held book could never be fetched, and would read as failed.
+     *
+     * Nothing is deleted on the strength of a size. The replacement lands on the short file when it has the same name;
+     * when the file was renamed since, the short one stays beside it until the download is removed. A file that is not
+     * there at all is left to [localPaths], so a device restored without its downloads does not fetch them all at once.
      */
     @IgnorableReturnValue
     suspend fun releaseCutShort(): Int =
         withContext(IODispatcher) {
-            downloadDao.getAllLocalPaths().count { row ->
+            downloadDao.getRefetchableLocalPaths().count { row ->
                 val path = row.localPath?.let(resolvePath)
                 path != null && fileManager.fileExists(path) && row.isCutShort(path) && release(row)
             }

@@ -80,9 +80,18 @@ internal interface DownloadDao {
     )
     suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath>
 
-    /** [getLocalPaths] for every COMPLETED download, of every book. */
-    @Query("SELECT " + LOCAL_PATH_COLUMNS + " FROM downloads WHERE state = 'COMPLETED'")
-    suspend fun getAllLocalPaths(): List<AudioFileLocalPath>
+    /**
+     * [getLocalPaths] for every COMPLETED download the server could send again: its id is still one of its book's audio
+     * files, and the book is neither withdrawn nor held for review ([HELD_BOOK_IDS_SQL]).
+     */
+    @Query(
+        "SELECT " + LOCAL_PATH_COLUMNS + " FROM downloads WHERE state = 'COMPLETED' " +
+            "AND EXISTS (SELECT 1 FROM audio_files " +
+            "WHERE audio_files.bookId = downloads.bookId AND audio_files.id = downloads.audioFileId) " +
+            "AND bookId IN (SELECT id FROM books WHERE deletedAt IS NULL) " +
+            "AND bookId NOT IN (" + HELD_BOOK_IDS_SQL + ")",
+    )
+    suspend fun getRefetchableLocalPaths(): List<AudioFileLocalPath>
 
     /**
      * Take back [audioFileId], recorded COMPLETED although its file was cut short: PAUSED as

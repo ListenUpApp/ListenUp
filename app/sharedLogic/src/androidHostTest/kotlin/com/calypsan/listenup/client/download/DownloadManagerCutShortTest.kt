@@ -46,7 +46,7 @@ class DownloadManagerCutShortTest {
         mock<DownloadDao>().also { dao ->
             val rows = [whole, cut]
             everySuspend { dao.getLocalPaths(any()) } returns rows
-            everySuspend { dao.getAllLocalPaths() } returns rows
+            everySuspend { dao.getRefetchableLocalPaths() } returns rows
             everySuspend { dao.releaseCutShort(any()) } calls { [id: String] ->
                 released += id
                 1

@@ -129,7 +129,7 @@ private class FailingUpdateStateDownloadDao(
 
     override suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath> = []
 
-    override suspend fun getAllLocalPaths(): List<AudioFileLocalPath> = []
+    override suspend fun getRefetchableLocalPaths(): List<AudioFileLocalPath> = []
 
     override suspend fun releaseCutShort(audioFileId: String): Int = error("not needed by cancelForBook")
 
