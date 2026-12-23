@@ -150,6 +150,12 @@ private object ExplodingHook : HardcoverPushHook {
         finishedAt: Long,
         startedAt: Long?,
     ): Unit = error("outbox down")
+
+    override suspend fun onStartWithdrawn(
+        userId: String,
+        bookId: String,
+        startedAt: Long,
+    ): Unit = error("outbox down")
 }
 
 /** StatsRecorder's three events reach the Hardcover outbox exactly when the spec says, and no other time. */

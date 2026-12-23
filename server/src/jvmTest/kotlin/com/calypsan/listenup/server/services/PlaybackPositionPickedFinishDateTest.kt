@@ -101,7 +101,7 @@ private class FinishRig(
                         clock = clock,
                     ),
             )
-        events = ListeningEventRepository(db = sql, bus = bus, registry = registry)
+        events = ListeningEventRepository(db = sql, bus = bus, registry = registry, clock = clock, statsRecorder = recorder)
         positions =
             PlaybackPositionRepository(
                 db = sql,
@@ -194,6 +194,28 @@ private class FinishRig(
             .page(before = null, limit = 50)
             .filter { it.type == ActivityType.FINISHED_BOOK }
             .map { it.occurredAt }
+
+    /** The live "started" announcements, as (when, whether it says "again"). */
+    suspend fun startedActivities(): List<Pair<Long, Boolean>> =
+        activities
+            .page(before = null, limit = 50)
+            .filter { it.type == ActivityType.STARTED_BOOK }
+            .map { it.occurredAt to it.isReread }
+
+    /** Every announcement made that has been taken back since, as another member's device hears of it. */
+    suspend fun withdrawnActivities(): Int =
+        sql.activitiesQueries
+            .countAll()
+            .executeAsOne()
+            .toInt() - activityCount()
+
+    fun listenThroughStartedAt(): Long? =
+        sql.listenThroughsQueries
+            .selectCurrent(USER, BOOK)
+            .executeAsOneOrNull()
+            ?.started_at
+
+    suspend fun queuedStarts(): Int = outbox.pendingFor(USER).count { it.payload is HardcoverPushPayload.Start }
 
     suspend fun queuedFinishes(): List<Long> =
         outbox
@@ -493,6 +515,83 @@ class PlaybackPositionPickedFinishDateTest :
                 jumpInAndUndo(finishedAt = PRESSED_AT)
 
                 readsFinishedAt() shouldBe [PRESSED_AT]
+            }
+        }
+
+        // ── A jump into a finished book that is listened to for a while, then undone ──────────────────
+
+        /** Jumps into the finished book and listens there for [heardMs]; answers when the jump was. */
+        suspend fun FinishRig.jumpInAndListen(heardMs: Long): Long {
+            val jumpedAt = PRESSED_AT + ONE_MINUTE_MS
+            clock.instant = Instant.fromEpochMilliseconds(jumpedAt)
+            record(finished = false, lastPlayedAt = jumpedAt)
+            clock.instant = Instant.fromEpochMilliseconds(jumpedAt + heardMs)
+            listen("after the jump", heardMs)
+            return jumpedAt
+        }
+
+        test("undoing a jump into a finished book takes back the start it announced, and all that came of it") {
+            finishTest {
+                connectHardcover()
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val jumpedAt = jumpInAndListen(76_000L)
+                startedActivities() shouldBe [jumpedAt to true]
+                queuedStarts() shouldBe 1
+
+                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT)
+
+                startedActivities() shouldBe []
+                withdrawnActivities() shouldBe 1
+                listenThroughStartedAt() shouldBe null
+                queuedStarts() shouldBe 0
+                finishedActivitiesAt() shouldBe [PRESSED_AT]
+                readsFinishedAt() shouldBe [PRESSED_AT]
+            }
+        }
+
+        test("listening that arrives after the undo announces no start either") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val jumpedAt = jumpInAndListen(30_000L)
+                record(finished = true, lastPlayedAt = jumpedAt + 80_000L, finishedAt = PRESSED_AT)
+                clock.instant = Instant.fromEpochMilliseconds(jumpedAt + 90_000L)
+
+                listen("the rest of it, sent late", heardMs = 50_000L)
+
+                startedActivities() shouldBe []
+            }
+        }
+
+        test("starting a finished book again without an undo stays announced, also once it is finished again") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val startedAt = jumpInAndListen(9 * ONE_MINUTE_MS)
+                startedActivities() shouldBe [startedAt to true]
+
+                record(finished = true, lastPlayedAt = startedAt + 9 * ONE_MINUTE_MS)
+
+                startedActivities() shouldBe [startedAt to true]
+                readsFinishedAt() shouldBe [startedAt + 9 * ONE_MINUTE_MS, PRESSED_AT]
+            }
+        }
+
+        test("a real start after an undone one is announced") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val jumpedAt = jumpInAndListen(76_000L)
+                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT)
+                val startedAt = jumpedAt + 10 * ONE_MINUTE_MS
+                clock.instant = Instant.fromEpochMilliseconds(startedAt)
+                record(finished = false, lastPlayedAt = startedAt)
+                clock.instant = Instant.fromEpochMilliseconds(startedAt + 2 * ONE_MINUTE_MS)
+
+                listen("again, and meant", heardMs = 2 * ONE_MINUTE_MS)
+
+                startedActivities() shouldBe [startedAt to true]
             }
         }
     })

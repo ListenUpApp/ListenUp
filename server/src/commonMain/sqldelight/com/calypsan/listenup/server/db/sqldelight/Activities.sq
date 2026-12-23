@@ -106,6 +106,12 @@ SELECT id, occurred_at FROM activities
 WHERE user_id = :user_id AND book_id = :book_id AND type = 'finished_book' AND deleted_at IS NULL
 ORDER BY occurred_at ASC, id ASC;
 
+-- A user's live announcement of the listen-through of one book that began at :started_at.
+liveStartAnnouncements:
+SELECT id FROM activities
+WHERE user_id = :user_id AND book_id = :book_id AND type = 'started_book' AND occurred_at = :started_at
+  AND deleted_at IS NULL;
+
 -- Total row count — used by ActivitySeederTest to assert the exact number of seeded rows.
 countAll:
 SELECT COUNT(*) FROM activities;

@@ -121,6 +121,16 @@ class BookReadsRepository(
         }
     }
 
+    /** Whether [userId] has a ListenUp read of [bookId] finished at exactly [finishedAtMs]: that finish, sent again. */
+    suspend fun hasReadFinishedAt(
+        userId: String,
+        bookId: String,
+        finishedAtMs: Long,
+    ): Boolean =
+        suspendTransaction(db) {
+            db.bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull() != null
+        }
+
     /** All completions of [bookId] across all users, newest-first — pulled Hardcover reads included (see [BookReadRow.source]). */
     suspend fun finishesForBook(bookId: String): List<BookReadRow> =
         suspendTransaction(db) {

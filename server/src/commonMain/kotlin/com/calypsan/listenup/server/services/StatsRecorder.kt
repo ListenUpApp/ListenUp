@@ -152,6 +152,7 @@ class StatsRecorder(
     private suspend fun recordBookCompleted(event: StatsEvent.BookCompleted) {
         val finishedAtMs = event.occurredAt.toEpochMilliseconds()
         val startedAtMs = event.startedAt?.toEpochMilliseconds()
+        withdrawUndoneRelisten(event.userId, event.bookId, finishedAtMs)
         // The coverage rule decides append-vs-merge on `book_reads`; the re-derive then reads the new
         // count. booksFinished is a pure function of `book_reads`, so a merge leaves it unchanged.
         val appended =
@@ -391,6 +392,55 @@ class StatsRecorder(
     }
 
     /**
+     * Takes back the re-listen a client has undone, if this finish is one put back: a finish at the very moment of a
+     * read already here, sent after a re-listen began, says the re-listen never was. Its `STARTED_BOOK` is withdrawn
+     * and its listen-through forgotten, as is what still waits to go to Hardcover. What was listened to stands.
+     *
+     * A re-listen that is itself finished has a finish of its own, later than its start, and is left alone. So is an
+     * import's finish: it replays history and undoes nothing.
+     *
+     * Best-effort — see [recordBookRestarted]'s KDoc.
+     */
+    private suspend fun withdrawUndoneRelisten(
+        userId: String,
+        bookId: String,
+        finishedAtMs: Long,
+    ) {
+        if (currentCoroutineContext()[StatsCascadeDeferred.Key] != null) return
+        runCatchingCancellable {
+            if (!bookReadsRepository.hasReadFinishedAt(userId, bookId, finishedAtMs)) return
+            val undone = suspendTransaction(sql) { forgetRelistenSince(userId, bookId, finishedAtMs) }
+            if (undone != null) {
+                undone.announcements.forEach { activityRecorder.withdraw(it) }
+                pushToHardcover(userId, "withdrawn start") { onStartWithdrawn(userId, bookId, undone.startedAtMs) }
+            }
+        }.onFailure {
+            log.warn(it) { "listen-through bookkeeping failed on undo user=$userId book=$bookId" }
+        }
+    }
+
+    /** The non-suspend body of [withdrawUndoneRelisten]'s transaction: `null` when no re-listen was undone. */
+    private fun forgetRelistenSince(
+        userId: String,
+        bookId: String,
+        finishedAtMs: Long,
+    ): UndoneRelisten? {
+        val startedAtMs =
+            sql.listenThroughsQueries
+                .selectRelistenSince(user_id = userId, book_id = bookId, finished_at = finishedAtMs)
+                .executeAsOneOrNull() ?: return null
+        val _ =
+            sql.listenThroughsQueries.deleteListenThrough(user_id = userId, book_id = bookId, started_at = startedAtMs)
+        return UndoneRelisten(
+            startedAtMs = startedAtMs,
+            announcements =
+                sql.activitiesQueries
+                    .liveStartAnnouncements(user_id = userId, book_id = bookId, started_at = startedAtMs)
+                    .executeAsList(),
+        )
+    }
+
+    /**
      * A finished listen-through is over: closes it without announcing, so a book finished from a tap
      * that never crossed [RealListen.THRESHOLD_MS] can't grow a `STARTED_BOOK` AFTER its
      * `FINISHED_BOOK` when spans belonging to it are written later (a delayed sync, an import). A
@@ -586,3 +636,9 @@ class StatsRecorder(
             deletedAt = null,
         )
 }
+
+/** A re-listen that was undone: when it had begun, and the live activities that announced it. */
+private data class UndoneRelisten(
+    val startedAtMs: Long,
+    val announcements: List<String>,
+)
