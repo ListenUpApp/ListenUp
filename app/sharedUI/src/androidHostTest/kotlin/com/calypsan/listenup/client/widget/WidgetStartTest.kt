@@ -3,7 +3,6 @@ package com.calypsan.listenup.client.widget
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.client.appfunctions.book
 import com.calypsan.listenup.client.playback.EnginePhase
 import com.calypsan.listenup.client.testing.SlowStartRig
 import com.calypsan.listenup.core.BookId

@@ -33,13 +33,10 @@ class PlaybackRefusalNotifierTest {
         NotificationChannels.registerAll(context)
         // The notice opens the app, so without a launcher activity there is none.
         val launcher = ComponentName(context, "com.calypsan.listenup.test.Launcher")
-        shadowOf(context.packageManager).run {
-            addActivityIfNotPresent(launcher)
-            addIntentFilterForActivity(
-                launcher,
-                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
-            )
-        }
+        val opensTheApp = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        val packages = shadowOf(context.packageManager)
+        packages.addActivityIfNotPresent(launcher)
+        packages.addIntentFilterForActivity(launcher, opensTheApp)
     }
 
     @Test
@@ -109,8 +106,8 @@ class PlaybackRefusalNotifierTest {
 
     private fun Notification.said() =
         RefusalWords(
-            title = extras.getCharSequence(NotificationCompat.EXTRA_TITLE).toString(),
-            text = extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString(),
+            title = extras.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString().orEmpty(),
+            text = extras.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString().orEmpty(),
         )
 
     private companion object {
