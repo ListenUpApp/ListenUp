@@ -49,6 +49,10 @@ import com.calypsan.listenup.web.features.discover.OpenDiscover
 import com.calypsan.listenup.web.features.discover.OpenActivityFeed
 import com.calypsan.listenup.web.features.discover.graphActivityFeed
 import com.calypsan.listenup.web.features.discover.graphDiscover
+import com.calypsan.listenup.web.features.listeninghistory.OpenBookListening
+import com.calypsan.listenup.web.features.listeninghistory.OpenListeningHistory
+import com.calypsan.listenup.web.features.listeninghistory.graphBookListening
+import com.calypsan.listenup.web.features.listeninghistory.graphListeningHistory
 import com.calypsan.listenup.web.features.hardcover.OpenBookHardcover
 import com.calypsan.listenup.web.features.hardcover.OpenHardcover
 import com.calypsan.listenup.web.features.hardcover.OpenHardcoverMatch
@@ -141,6 +145,8 @@ class WebGraph(
     val openDiscover: OpenDiscover,
     /** See all activity's own feed session (X33). */
     val openActivityFeed: OpenActivityFeed,
+    val openListeningHistory: OpenListeningHistory,
+    val openBookListening: OpenBookListening,
     val openSettings: OpenSettings,
     val openSettingsSearch: OpenSettingsSearch,
     val openDevices: OpenDevices,
@@ -205,6 +211,8 @@ fun graphWeb(koin: Koin): WebGraph =
         openHome = graphHome(koin),
         openDiscover = graphDiscover(koin),
         openActivityFeed = graphActivityFeed(koin),
+        openListeningHistory = graphListeningHistory(koin),
+        openBookListening = graphBookListening(koin),
         openSettings = graphSettings(koin),
         openSettingsSearch = graphSettingsSearch(koin),
         openLicences = graphLicences(),

@@ -68,6 +68,12 @@ internal object Routes {
     /** `/shelves`: the reader's own shelves, reached from Home's See all (spec §3.2 H24). */
     val shelves: Route get() = Route([SHELVES_KEY])
 
+    /** `/history`: everything the reader listened to, day by day. */
+    val history: Route get() = Route([HISTORY_KEY])
+
+    /** `/history?day=2026-12-15`: the history, opened at that day. */
+    fun historyAt(day: String): Route = Route([HISTORY_KEY], mapOf(DAY_QUERY_KEY to day))
+
     val search: Route get() = Route([SEARCH_KEY])
 
     val discover: Route get() = Route([DISCOVER_KEY])
@@ -158,6 +164,9 @@ internal object Routes {
 
         fun hardcover(id: String): Route = Route([BOOK_KEY, id, HARDCOVER_KEY])
 
+        /** `/book/{id}/history`: the reader's own listening of this book, day by day. */
+        fun history(id: String): Route = Route([BOOK_KEY, id, HISTORY_KEY])
+
         fun match(id: String): Route = Route([BOOK_KEY, id, MATCH_KEY])
 
         fun readers(id: String): Route = Route([BOOK_KEY, id, READERS_KEY])
@@ -213,7 +222,18 @@ private val ROUTE_SHAPES: Map<String, (List<String>) -> Boolean> =
         SEARCH_KEY to { it.size <= 2 },
         SETTINGS_KEY to { it.isSettingsShape() },
         BOOK_KEY to
-            { it.isIdWith(EDIT_KEY, CHAPTERS_KEY, CHAPTER_MAP_KEY, FILES_KEY, MATCH_KEY, READERS_KEY, HARDCOVER_KEY) },
+            {
+                it.isIdWith(
+                    EDIT_KEY,
+                    CHAPTERS_KEY,
+                    CHAPTER_MAP_KEY,
+                    FILES_KEY,
+                    MATCH_KEY,
+                    READERS_KEY,
+                    HARDCOVER_KEY,
+                    HISTORY_KEY,
+                )
+            },
         BOOKS_KEY to { it.size == 2 && it[1] == EDIT_KEY },
         CONTRIBUTOR_KEY to { it.isIdWith(EDIT_KEY, BOOKS_KEY, MATCH_KEY) },
         SERIES_KEY to { it.isIdWith(EDIT_KEY) || it.isSeriesOrder() },
@@ -223,6 +243,7 @@ private val ROUTE_SHAPES: Map<String, (List<String>) -> Boolean> =
         GENRE_KEY to { it.size == 2 },
         SHELF_KEY to { shelfRouteOf(it) != null },
         SHELVES_KEY to { shelfRouteOf(it) != null },
+        HISTORY_KEY to { it.size == 1 },
         ADMIN_KEY to { it.isAdminShape() },
     )
 
@@ -331,6 +352,12 @@ private const val SHELF_KEY = "shelf"
 
 /** `/shelves` — the reader's own shelves. */
 internal const val SHELVES_KEY = "shelves"
+
+/** `/history`: the reader's listening history, and `/book/{id}/history`, one book's part of it. */
+internal const val HISTORY_KEY = "history"
+
+/** `/history?day=2026-12-15`: the day the history opens at. */
+internal const val DAY_QUERY_KEY = "day"
 
 internal const val NEW_KEY = "new"
 
@@ -456,8 +483,11 @@ internal const val SERIES_KEY = "series"
  */
 internal val LIBRARY_DEEP_LINKS = setOf(BOOK_KEY, CONTRIBUTOR_KEY, SERIES_KEY)
 
-/** The routes reached FROM Home that still belong to it: `/shelves`, its My shelves See all. Each keeps Home lit. */
-internal val HOME_DEEP_LINKS = setOf(SHELVES_KEY)
+/**
+ * The routes reached FROM Home that still belong to it: `/shelves`, its My shelves See all, and `/history`, from its
+ * week. Each keeps Home lit.
+ */
+internal val HOME_DEEP_LINKS = setOf(SHELVES_KEY, HISTORY_KEY)
 
 internal const val ROLE_QUERY_KEY = "role"
 

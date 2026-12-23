@@ -14,6 +14,8 @@ import com.calypsan.listenup.web.features.bulkedit.OpenBulkEdit
 import com.calypsan.listenup.web.features.contributordetail.ContributorRouteContent
 import com.calypsan.listenup.web.features.discover.DiscoverRouteContent
 import com.calypsan.listenup.web.features.home.HomeRoute
+import com.calypsan.listenup.web.features.listeninghistory.ListeningHistoryRoute
+import com.calypsan.listenup.web.features.listeninghistory.rememberHistoryMemory
 import com.calypsan.listenup.web.features.library.FeedSelection
 import com.calypsan.listenup.web.features.library.LibraryRouteContent
 import com.calypsan.listenup.web.features.library.LibrarySession
@@ -33,6 +35,7 @@ import com.calypsan.listenup.web.nav.CONTRIBUTOR_KEY
 import com.calypsan.listenup.web.nav.DISCOVER_KEY
 import com.calypsan.listenup.web.nav.EDIT_KEY
 import com.calypsan.listenup.web.nav.HOME_KEY
+import com.calypsan.listenup.web.nav.HISTORY_KEY
 import com.calypsan.listenup.web.nav.LIBRARY_KEY
 import com.calypsan.listenup.web.nav.NOTIFICATIONS_KEY
 import com.calypsan.listenup.web.nav.PLAYING_KEY
@@ -91,6 +94,8 @@ internal fun RouteContent(
     heroBookId: String?,
     onHeroBookIdChange: (String) -> Unit,
 ) {
+    // Held here, above every page: Undo outlives the page that jumped, and Back finds a long list as it was laid out.
+    val historyMemory = rememberHistoryMemory(onActionToast)
     val shelfRoute = shelfRouteOf(route.segments)
     val bulkEditIds = route.bulkEditIds()
     val feeds = FeedSelection(graph.openMultiSelect, onHeroBookIdChange, onToast)
@@ -139,6 +144,9 @@ internal fun RouteContent(
             openBookRatings = graph.openBookRatings,
             openHardcoverMatch = graph.openHardcoverMatch,
             openBookHardcover = graph.openBookHardcover,
+            openListeningHistory = graph.openListeningHistory,
+            openBookListening = graph.openBookListening,
+            historyMemory = historyMemory,
             onToast = onToast,
             onActionToast = onActionToast,
             playback = playback,
@@ -210,6 +218,9 @@ internal fun RouteContent(
             openMyShelves = graph.openMyShelves,
             onHeroBookIdChange = onHeroBookIdChange,
         )
+    } else if (page == HISTORY_KEY) {
+        // ⛔ Before Home, for the same reason.
+        ListeningHistoryRoute(route, router, bookId = null, graph.openListeningHistory, historyMemory)
     } else if (active == HOME_KEY) {
         HomeRoute(router, graph.openHome, feeds, playback)
     } else if (isAccountRoute(route.segments, active)) {

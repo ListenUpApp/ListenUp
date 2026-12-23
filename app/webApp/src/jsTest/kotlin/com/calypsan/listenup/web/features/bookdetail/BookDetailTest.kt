@@ -104,6 +104,8 @@ import com.calypsan.listenup.web.features.sync.fixedSyncIndicator
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotContain
 import com.calypsan.listenup.web.features.shelf.fixedMyShelves
+import com.calypsan.listenup.web.features.listeninghistory.fixedListeningHistory
+import com.calypsan.listenup.web.features.listeninghistory.fixedBookListening
 
 /**
  * Book Detail through the URL contract: `/book/{id}` names the book and is one page; the chapter map and the files are
@@ -159,6 +161,8 @@ class BookDetailTest :
                                 openHome = fixedHome(HomeUiState.Loading),
                                 openDiscover = fixedDiscover(),
                                 openActivityFeed = fixedActivityFeed(),
+                                openListeningHistory = fixedListeningHistory(),
+                                openBookListening = fixedBookListening(),
                                 openSettings = fixedSettings(),
                                 openSettingsSearch = FakeSettingsSearch().open,
                                 openLicences = fixedLicences(LicencesUiState.Ready([])),
