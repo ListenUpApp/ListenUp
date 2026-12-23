@@ -2,7 +2,11 @@ package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.model.listenerId
+import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerSupport
@@ -47,6 +51,8 @@ internal class PlaceJump(
     private val positions: PlaybackPositionRepository,
     private val server: PlaybackPrepareRepository,
     private val support: ServerSupport,
+    private val books: BookRepository,
+    private val authSession: AuthSession,
 ) {
     private val places: PlaceGuard get() = progressTracker.places
 
@@ -90,7 +96,8 @@ internal class PlaceJump(
         return JumpUndo(
             playing = { playsFrom(bookId, toMs) { latest -> latest == number && point in undoPoints } },
             offered = { point in undoPoints && canPutBack(point.kept) },
-            takeBack = { if (point in undoPoints) goBackTo(point) },
+            spent = { awaitSpent(point) },
+            takeBack = { if (point in undoPoints && isOwn(point)) goBackTo(point) },
         )
     }
 
@@ -121,6 +128,18 @@ internal class PlaceJump(
     private fun canPutBack(kept: PlaceBefore): Boolean =
         support.supports(ServerFeature.UNDO_RELISTEN) || (kept.read != null && kept.place?.isFinished != true)
 
+    /** Waits until [point] is out of reach: its book is not in the library any more, or its listener has signed out. */
+    private suspend fun awaitSpent(point: UndoPoint) {
+        val _ =
+            combine(
+                books.observeIsBookLive(point.bookId.value).resubscribeOnFailure("placeJump.book"),
+                authSession.authState,
+            ) { isLive, _ -> isLive && isOwn(point) }.first { !it }
+    }
+
+    /** Whether the listener who made [point] is the one signed in: another's place must never land in this one's book. */
+    private fun isOwn(point: UndoPoint): Boolean = point.listenerId == authSession.authState.value.listenerId
+
     private fun hasPlayed(
         bookId: BookId,
         movedMs: Long,
@@ -134,9 +153,11 @@ internal class PlaceJump(
     private fun undoPointFor(bookId: BookId): UndoPoint {
         val standing = session.standing
         val heardMs = progressTracker.heardMs(bookId)
+        undoPoints.removeAll { !isOwn(it) }
         val open = undoPoints.lastOrNull { it.bookId == bookId && heardMs - it.heardMs < HEARD_TO_SETTLE_MS }
         if (open == null) {
             return UndoPoint(
+                listenerId = authSession.authState.value.listenerId,
                 kept = places.placeBefore(bookId),
                 standingInBook = standing?.takeIf { it.bookId == bookId },
                 playerBefore = standing,
@@ -169,12 +190,14 @@ internal class PlaceJump(
 /**
  * Where a listener was before they jumped into a book.
  *
+ * @property listenerId who they are.
  * @property kept the place the book had.
  * @property standingInBook the player as it stood in the same book, or null when it had another book or none.
  * @property playerBefore the player as it stood before the last jump that came from outside the book; null when empty.
  * @property heardMs how much of the book had been heard, in all, at the last jump into it.
  */
 private class UndoPoint(
+    val listenerId: String?,
     val kept: PlaceBefore,
     val standingInBook: PlayerStanding?,
     var playerBefore: PlayerStanding?,
@@ -210,6 +233,7 @@ private fun PlayerStanding.playheadBeside(place: PlaybackPosition?): Long? =
 class JumpUndo internal constructor(
     private val playing: suspend () -> Boolean,
     private val offered: () -> Boolean,
+    private val spent: suspend () -> Unit,
     takeBack: () -> Unit,
 ) {
     private var pending: (() -> Unit)? = takeBack
@@ -222,6 +246,12 @@ class JumpUndo internal constructor(
      * [awaitPlaying] has answered, since only then is the place to go back to known for certain.
      */
     fun canUndo(): Boolean = offered()
+
+    /**
+     * Waits until [undo] can't do what it says any more, so that an offer of it goes: the book has left the library, or
+     * the listener has signed out, which connecting to another server does too.
+     */
+    suspend fun awaitSpent() = spent()
 
     /** Put the book back where it was, and the player back to what it was doing. */
     fun undo() {

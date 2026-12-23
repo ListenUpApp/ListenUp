@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.PreparePurpose
@@ -15,6 +17,7 @@ import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
@@ -35,6 +38,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -207,6 +211,65 @@ class PlaceJumpTest :
                 testScope.runCurrent()
 
                 undo.canUndo() shouldBe false
+            }
+        }
+
+        test("an offer of Undo stands while the listener listens on, and to another book") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val stands = standing(jump.jump(bookB, JUMPED_TO))
+                testScope.runCurrent()
+
+                heard(5 * HEARD_TO_SETTLE_MS)
+                stands() shouldBe true
+                playing(bookC, PLACE_IN_A)
+                stands() shouldBe true
+            }
+        }
+
+        test("an offer of Undo goes when its book leaves the library") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val stands = standing(jump.jump(bookB, JUMPED_TO))
+                stands() shouldBe true
+
+                session.books.setBooks(session.books.currentBooks().filterNot { it.id == bookB })
+
+                stands() shouldBe false
+            }
+        }
+
+        test("an offer of Undo goes when the listener signs out, and can't reach the next one's books") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val undo = jump.jump(bookB, JUMPED_TO)
+                val stands = standing(undo)
+                stands() shouldBe true
+
+                changeListener()
+                savePlace(bookB, PLACE_ON_TABLET)
+
+                stands() shouldBe false
+                undo.undo()
+                testScope.runCurrent()
+                place(bookB).positionMs shouldBe PLACE_ON_TABLET
+            }
+        }
+
+        test("the next listener's jump goes back to their own place, not the last one's") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val _ = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                changeListener()
+                savePlace(bookB, PLACE_ON_TABLET)
+
+                val undo = jump.jump(bookB, LATER_JUMP_TO)
+                testScope.runCurrent()
+                undo.undo()
+                testScope.runCurrent()
+
+                place(bookB).positionMs shouldBe PLACE_ON_TABLET
             }
         }
 
@@ -1167,7 +1230,25 @@ private class JumpRig(
             positionRepository = positions,
         )
     val support = FakeServerSupport()
-    val jump = PlaceJump(session.session, tracker, positions, server, support)
+    val jump = PlaceJump(session.session, tracker, positions, server, support, session.books, session.auth)
+
+    /** Signing out closes the book and clears the library; then another person signs in. */
+    suspend fun changeListener() {
+        session.session.closeBook()
+        testScope.runCurrent()
+        db.playbackPositionDao().deleteAll()
+        session.auth.authState.value = AuthState.Authenticated(UserId("u2"), SessionId("s2"))
+        testScope.runCurrent()
+    }
+
+    /** Whether an offer of [undo] still stands, each time this is asked. */
+    fun standing(undo: JumpUndo): () -> Boolean {
+        val spent = session.scope.launch { undo.awaitSpent() }
+        return {
+            testScope.runCurrent()
+            spent.isActive
+        }
+    }
 
     /** [bookId] plays, and has got to [positionMs]. */
     fun playing(

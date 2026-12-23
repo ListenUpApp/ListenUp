@@ -173,7 +173,8 @@ sealed interface ListeningHistoryUiState {
 sealed interface ListeningHistoryEvent {
     /**
      * The player was sent to [place]. Say so only once [JumpUndo.awaitPlaying] has: the book may never play.
-     * [undo] takes the jump back; offer it only while [JumpUndo.canUndo]. All of it works after the screen has closed.
+     * [undo] takes the jump back; offer it only if it [JumpUndo.canUndo], and until [JumpUndo.awaitSpent].
+     * All of it works after the screen has closed.
      */
     data class Jumped(
         val place: HistoryPlace,

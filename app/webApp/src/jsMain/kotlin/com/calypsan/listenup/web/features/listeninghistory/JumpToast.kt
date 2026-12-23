@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
  *
  * One for the whole app rather than one a page, because Undo still works after the page that made the jump has gone,
  * so the toast stays when the page does not. A newer jump takes the older toast down first: the queue folds a toast
- * into one that already says the same words, and that one's Undo would be the older jump's.
+ * into one that already says the same words, and that one's Undo would be the older jump's. It also goes once its Undo
+ * can do nothing.
  *
  * @property scope waits for a jump to play. It has to outlive the page, as the toast does.
  */
@@ -27,12 +28,17 @@ internal class JumpToast(
     private var waiting: Job? = null
 
     fun offerUndo(jump: HistoryJump) {
-        waiting?.cancel()
-        dismiss()
+        withdraw()
         waiting = scope.launch { if (jump.awaitPlaying()) say(jump) }
     }
 
-    private fun say(jump: HistoryJump) {
+    /** Takes the last jump's toast down, or keeps it from coming. */
+    fun withdraw() {
+        waiting?.cancel()
+        dismiss()
+    }
+
+    private suspend fun say(jump: HistoryJump) {
         val text = HistoryWords.playingFrom(jump.place)
         if (!jump.canUndo()) return tell(text)
         dismiss =
@@ -41,5 +47,7 @@ internal class JumpToast(
                 tone = ToastTone.Notice,
                 action = ToastAction(HistoryWords.UNDO, jump.undo),
             )
+        jump.awaitSpent()
+        dismiss()
     }
 }

@@ -17,12 +17,14 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * Playback was sent to [place]; [awaitPlaying] waits until it plays from there, and answers false when it never does.
- * [undo] takes the jump back, even after the page that asked has closed; offer it only if by then it [canUndo].
+ * [undo] takes the jump back, even after the page that asked has closed; offer it only if by then it [canUndo],
+ * and until [awaitSpent] answers.
  */
 class HistoryJump(
     val place: HistoryPlace,
     val awaitPlaying: suspend () -> Boolean,
     val canUndo: () -> Boolean,
+    val awaitSpent: suspend () -> Unit,
     val undo: () -> Unit,
 )
 
@@ -76,6 +78,7 @@ private fun jumpTo(
     place = place,
     awaitPlaying = { undo.awaitPlaying() },
     canUndo = { undo.canUndo() },
+    awaitSpent = { undo.awaitSpent() },
     undo = { undo.undo() },
 )
 

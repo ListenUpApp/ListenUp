@@ -28,6 +28,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withTimeout
@@ -238,6 +239,33 @@ class ListeningHistoryRouteTest :
             }
         }
 
+        test("a jump's Undo goes once it can do nothing, and with the shell that signing out takes down") {
+            val jumps = MutableSharedFlow<HistoryJump>()
+            val spent = CompletableDeferred<Unit>()
+            val queue = ToastQueue()
+            val [_, router, composition] =
+                mountAt(
+                    "/history",
+                    openListeningHistory = FakeHistory(jumps = jumps).open,
+                    onActionToast = queue::showAction,
+                )
+            try {
+                jumps.jumpTo("into a book that is then removed", awaitSpent = { spent.await() })
+                queue.messages.size shouldBe 1
+                spent.complete(Unit)
+                awaitFrame()
+                queue.messages.shouldBeEmpty()
+
+                jumps.jumpTo("before signing out")
+                queue.messages.size shouldBe 1
+                composition.dispose()
+                queue.messages.shouldBeEmpty()
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
         test("a jump says nothing until it plays, even after the page has gone, nor when it never does") {
             val jumps = MutableSharedFlow<HistoryJump>()
             val plays = CompletableDeferred<Boolean>()
@@ -301,10 +329,11 @@ private suspend fun MutableSharedFlow<HistoryJump>.jumpTo(
     name: String,
     awaitPlaying: suspend () -> Boolean = { true },
     canUndo: Boolean = true,
+    awaitSpent: suspend () -> Unit = { awaitCancellation() },
     onUndo: (String) -> Unit = {},
 ) {
     withTimeout(2_000) { while (subscriptionCount.value == 0) delay(10) }
-    emit(HistoryJump(place(13, "0:00"), awaitPlaying, canUndo = { canUndo }, undo = { onUndo(name) }))
+    emit(HistoryJump(place(13, "0:00"), awaitPlaying, { canUndo }, awaitSpent, undo = { onUndo(name) }))
     awaitFrame()
 }
 

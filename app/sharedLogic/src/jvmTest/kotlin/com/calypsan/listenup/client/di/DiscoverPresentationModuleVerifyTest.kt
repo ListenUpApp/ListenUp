@@ -180,7 +180,15 @@ class DiscoverPresentationModuleVerifyTest :
                             single {
                                 val downloads = FakeDownloadRepository()
                                 val tracker = ProgressTracker(downloads, player.positions, player.scope, ErrorBus())
-                                PlaceJump(player.session, tracker, player.positions, FakeServerPlaces(), FakeServerSupport())
+                                PlaceJump(
+                                    session = player.session,
+                                    progressTracker = tracker,
+                                    positions = player.positions,
+                                    server = FakeServerPlaces(),
+                                    support = FakeServerSupport(),
+                                    books = player.books,
+                                    authSession = player.auth,
+                                )
                             }
                         },
                     )

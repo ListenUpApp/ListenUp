@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.features.listeninghistory
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,7 +42,11 @@ internal fun rememberHistoryMemory(
     val showToast by rememberUpdatedState(onActionToast)
     val tell by rememberUpdatedState(onToast)
     val scope = rememberCoroutineScope()
-    return remember { HistoryMemory(scope, { text, tone, action -> showToast(text, tone, action) }) { tell(it) } }
+    val memory =
+        remember { HistoryMemory(scope, { text, tone, action -> showToast(text, tone, action) }) { tell(it) } }
+    // Toasts outlive the shell, which signing out takes down: nobody else gets to undo this reader's jump.
+    DisposableEffect(memory) { onDispose { memory.jumpToast.withdraw() } }
+    return memory
 }
 
 /** `/history` and `/book/{id}/history`, either of them at one day with `?day=2026-12-15`. */

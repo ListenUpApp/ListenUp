@@ -222,7 +222,7 @@ ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
 ReadingOrderService.removeReadingOrderEntry(id, entryId)
 ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
 
-[UNDO_RELISTEN] after 0.9.21 #d92605bef11a
+[UNDO_RELISTEN] new #5fb8db292563
 RecordPositionRequest.deviceLabel
 RecordPositionRequest.undoesRelisten
 

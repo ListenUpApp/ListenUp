@@ -317,7 +317,16 @@ private class HistoryRig(
             errorBus = ErrorBus(),
             saveDispatcher = player.scope.ownDispatcher,
         )
-    private val jump = PlaceJump(player.session, tracker, player.positions, FakeServerPlaces(), FakeServerSupport())
+    private val jump =
+        PlaceJump(
+            session = player.session,
+            progressTracker = tracker,
+            positions = player.positions,
+            server = FakeServerPlaces(),
+            support = FakeServerSupport(),
+            books = player.books,
+            authSession = player.auth,
+        )
 
     fun viewModel(
         bookId: String? = null,
