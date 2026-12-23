@@ -528,9 +528,8 @@ internal class ListenUpSessionCallback(
      * distinguishes why the system is asking: `false` means it only wants the item/metadata to
      * populate a resumption notification (e.g. right after a reboot), with no immediate
      * intention to start audio; `true` means the user actually pressed play and playback should
-     * start once resolved. Our preparation work — reading this device's loaded book and resolving
-     * its start position — is needed to answer either request, so this implementation is
-     * identical for both flag values.
+     * start once resolved. Only the second prepares the book: the first gives the player nothing
+     * ([SessionMediaResolver.describeResumption]).
      */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -542,7 +541,9 @@ internal class ListenUpSessionCallback(
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    when (val outcome = mediaResolver.resolveResumption()) {
+                    val answer =
+                        if (isForPlayback) mediaResolver.resolveResumption() else mediaResolver.describeResumption()
+                    when (val outcome = answer) {
                         is ResumptionOutcome.Ready -> completer.set(outcome.items)
                         is ResumptionOutcome.Refused -> completer.setException(IllegalStateException(outcome.message))
                     }

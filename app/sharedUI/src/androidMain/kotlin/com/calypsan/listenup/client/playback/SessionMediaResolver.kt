@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.playback
 
 import android.os.Bundle
 import android.provider.MediaStore
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaSession
@@ -130,6 +131,20 @@ internal class SessionMediaResolver(
         }
 
         return resolvedItems to lastPrepareResult
+    }
+
+    /**
+     * What the system's resume card shows after a restart: the loaded book described, not prepared. Media3 only reads
+     * this answer and gives the player nothing, so a book made current here would be one the app believes loaded
+     * while the player is empty.
+     */
+    suspend fun describeResumption(): ResumptionOutcome {
+        val item = loadedBookRepository.loadedBookId()?.let { browseTreeProvider.getResumableBook(it) }
+        return if (item == null) {
+            ResumptionOutcome.Refused("Nothing to resume")
+        } else {
+            ResumptionOutcome.Ready(MediaSession.MediaItemsWithStartPosition([item], 0, C.TIME_UNSET))
+        }
     }
 
     /** Resolves system playback resumption against the loaded book repository. */

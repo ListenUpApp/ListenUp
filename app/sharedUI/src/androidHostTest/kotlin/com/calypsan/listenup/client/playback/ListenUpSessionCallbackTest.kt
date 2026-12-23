@@ -12,6 +12,7 @@ import androidx.media3.session.SessionResult
 import androidx.test.core.app.ApplicationProvider
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.client.appfunctions.book
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
@@ -20,6 +21,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.Chapter
@@ -128,6 +130,45 @@ class ListenUpSessionCallbackTest {
         val callback = resumptionCallback(loadedBookId = BookId("loaded"), prepared = mutableListOf())
 
         val outcome = runCatching { callback.resume() }
+
+        (outcome.exceptionOrNull() is ExecutionException) shouldBe true
+    }
+
+    // After a restart the system asks what could be resumed, to draw its resume card, and hands nothing to the
+    // player. Loading the book for that question left the app sure the player held it: the next Play, from the
+    // widget or the app, played an empty playlist.
+    @Test
+    fun `asking what could be resumed describes the loaded book and loads nothing`() {
+        val prepared = mutableListOf<BookId>()
+        val callback =
+            resumptionCallback(
+                loadedBookId = BookId("loaded"),
+                prepared = prepared,
+                browseTreeProvider = browseTreeWith(book("loaded", title = "Dusk", authors = ["Mara Ellison"])),
+            )
+
+        val [item] = callback.resume(isForPlayback = false).mediaItems
+
+        prepared.shouldBeEmpty()
+        item.mediaMetadata.run {
+            [title, subtitle] shouldBe ["Dusk", "Mara Ellison"]
+            // SystemUI may not open our covers, and on Android 11 crashes trying to.
+            artworkUri shouldBe null
+            // Media3 refuses to pass on an item that leaves either unsaid.
+            [isBrowsable, isPlayable] shouldBe [false, true]
+        }
+    }
+
+    @Test
+    fun `a book held for review is not offered to resume`() {
+        val callback =
+            resumptionCallback(
+                loadedBookId = BookId("held"),
+                prepared = mutableListOf(),
+                browseTreeProvider = browseTreeWith(book("held"), held = [BookId("held")]),
+            )
+
+        val outcome = runCatching { callback.resume(isForPlayback = false) }
 
         (outcome.exceptionOrNull() is ExecutionException) shouldBe true
     }
@@ -942,6 +983,7 @@ class ListenUpSessionCallbackTest {
         prepared: MutableList<BookId>,
         playingBookId: BookId? = null,
         player: Player? = null,
+        browseTreeProvider: BrowseTreeProvider = unreachedBrowseTreeProvider(),
         onPrepare: () -> Unit = {},
     ): ListenUpSessionCallback {
         val playbackManager = mock<PlaybackManager>()
@@ -956,7 +998,7 @@ class ListenUpSessionCallbackTest {
         return ListenUpSessionCallback(
             context = context,
             playbackManager = playbackManager,
-            browseTreeProvider = unreachedBrowseTreeProvider(),
+            browseTreeProvider = browseTreeProvider,
             voiceIntentResolver = unreachedVoiceIntentResolver(),
             homeRepository = mock<HomeRepository>(),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
@@ -974,11 +1016,11 @@ class ListenUpSessionCallbackTest {
      * bounded, because a cold start from a media button runs under the foreground-start deadline, so
      * a future that never completes is a failure in its own right.
      */
-    private fun ListenUpSessionCallback.resume(): MediaSession.MediaItemsWithStartPosition {
+    private fun ListenUpSessionCallback.resume(isForPlayback: Boolean = true): MediaSession.MediaItemsWithStartPosition {
         val session = MediaSession.Builder(context, sessionPlayer).build()
         try {
             return Uninterruptibles.getUninterruptibly(
-                onPlaybackResumption(session, testControllerInfo(), true),
+                onPlaybackResumption(session, testControllerInfo(), isForPlayback),
                 5,
                 TimeUnit.SECONDS,
             )
@@ -1029,6 +1071,26 @@ class ListenUpSessionCallbackTest {
             packageName = "com.calypsan.listenup.client",
             strings = SystemStringsHolder(),
         )
+
+    private fun browseTreeWith(
+        book: BookListItem,
+        held: Set<BookId> = emptySet(),
+    ): BrowseTreeProvider {
+        val books = mock<BookRepository>()
+        everySuspend { books.getBookListItem(book.id.value) } returns book
+        val inbox = mock<InboxRepository>()
+        every { inbox.observeHeldBookIds() } returns flowOf(held)
+        return BrowseTreeProvider(
+            homeRepository = mock<HomeRepository>(),
+            bookRepository = books,
+            seriesRepository = mock<SeriesRepository>(),
+            contributorRepository = mock<ContributorRepository>(),
+            downloadRepository = mock<DownloadRepository>(),
+            inboxRepository = inbox,
+            packageName = "com.calypsan.listenup.client",
+            strings = SystemStringsHolder(),
+        )
+    }
 
     private fun unreachedVoiceIntentResolver(): VoiceIntentResolver =
         VoiceIntentResolver(

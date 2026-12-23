@@ -306,6 +306,24 @@ class BrowseTreeProvider(
         return createBookMediaItem(bookId = book.id.value, title = book.title, subtitle = null)
     }
 
+    /**
+     * The book the system's resume card shows, or null for one the listener can't play now: gone, or held for review.
+     *
+     * It names no cover: SystemUI is not among those let in to the covers (`mayAccessCoverArt`), and on Android 11 it
+     * crashes on a picture it may not open.
+     */
+    suspend fun getResumableBook(bookId: BookId): MediaItem? {
+        if (bookId in inboxRepository.observeHeldBookIds().first()) return null
+        val book = bookRepository.getBookListItem(bookId.value) ?: return null
+        val item = createBookMediaItem(bookId = book.id.value, title = book.title, subtitle = book.authorNames)
+        val withoutCover =
+            item.mediaMetadata
+                .buildUpon()
+                .setArtworkUri(null)
+                .build()
+        return item.buildUpon().setMediaMetadata(withoutCover).build()
+    }
+
     // ========== Item Builders ==========
 
     /**
