@@ -278,6 +278,16 @@ class PlayerSession(
         }
     }
 
+    /** How often a listener has signed out here. What one of them could undo is not the next one's to undo. */
+    internal val signOuts: StateFlow<Int>
+        field = MutableStateFlow(0)
+
+    /** The listener is signing out: closes the book, and says so before anything of theirs is cleared. */
+    internal fun signOut() {
+        signOuts.update { it + 1 }
+        closeBook()
+    }
+
     private fun unloadInMemory() {
         // Whatever a caller began is gone with the book: a later start of it, from anywhere, is not the caller's.
         callerClaim.release()

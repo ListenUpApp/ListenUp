@@ -134,11 +134,13 @@ internal class PlaceJump(
             combine(
                 books.observeIsBookLive(point.bookId.value).resubscribeOnFailure("placeJump.book"),
                 authSession.authState,
-            ) { isLive, _ -> isLive && isOwn(point) }.first { !it }
+                session.signOuts,
+            ) { isLive, _, _ -> isLive && isOwn(point) }.first { !it }
     }
 
     /** Whether the listener who made [point] is the one signed in: another's place must never land in this one's book. */
-    private fun isOwn(point: UndoPoint): Boolean = point.listenerId == authSession.authState.value.listenerId
+    private fun isOwn(point: UndoPoint): Boolean =
+        point.signOuts == session.signOuts.value && point.listenerId == authSession.authState.value.listenerId
 
     private fun hasPlayed(
         bookId: BookId,
@@ -158,6 +160,7 @@ internal class PlaceJump(
         if (open == null) {
             return UndoPoint(
                 listenerId = authSession.authState.value.listenerId,
+                signOuts = session.signOuts.value,
                 kept = places.placeBefore(bookId),
                 standingInBook = standing?.takeIf { it.bookId == bookId },
                 playerBefore = standing,
@@ -179,7 +182,7 @@ internal class PlaceJump(
         val isStillLoaded = session.currentBookId == point.bookId
         val playheadMs = point.playheadMs
         val movedBack = point.heldStanding?.let(session::moveBackTo) == true
-        places.putBack(point.kept, livePositionMs = playheadMs, keepsPlaying = movedBack)
+        places.putBack(point.kept, livePositionMs = playheadMs, keepsPlaying = movedBack) { isOwn(point) }
         // Once the listener has moved on to another book, the player is theirs: only the place goes back.
         if (movedBack || !isStillLoaded) return
         val before = point.playerBefore
@@ -191,6 +194,7 @@ internal class PlaceJump(
  * Where a listener was before they jumped into a book.
  *
  * @property listenerId who they are.
+ * @property signOuts how many sign-outs there had been. The next one ends this, while [listenerId] still stands.
  * @property kept the place the book had.
  * @property standingInBook the player as it stood in the same book, or null when it had another book or none.
  * @property playerBefore the player as it stood before the last jump that came from outside the book; null when empty.
@@ -198,6 +202,7 @@ internal class PlaceJump(
  */
 private class UndoPoint(
     val listenerId: String?,
+    val signOuts: Int,
     val kept: PlaceBefore,
     val standingInBook: PlayerStanding?,
     var playerBefore: PlayerStanding?,

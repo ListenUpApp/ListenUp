@@ -33,6 +33,7 @@ import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -253,6 +254,43 @@ class PlaceJumpTest :
                 undo.undo()
                 testScope.runCurrent()
                 place(bookB).positionMs shouldBe PLACE_ON_TABLET
+            }
+        }
+
+        test("an offer of Undo goes as sign-out begins, before the account is gone, but not when the book is closed") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val undo = jump.jump(bookB, JUMPED_TO)
+                val stands = standing(undo)
+                session.session.closeBook()
+                stands() shouldBe true
+
+                session.session.signOut()
+                stands() shouldBe false
+
+                val left = place(bookB).positionMs
+                undo.undo()
+                testScope.runCurrent()
+                place(bookB).positionMs shouldBe left
+            }
+        }
+
+        test("an Undo still under way as the next listener signs in leaves their book alone") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val undo = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                heard(10_000)
+                session.session.playPause()
+                testScope.runCurrent()
+                val left = place(bookB).positionMs
+                left shouldNotBe PLACE_IN_B
+
+                undo.undo()
+                session.auth.authState.value = AuthState.Authenticated(UserId("u2"), SessionId("s2"))
+                testScope.runCurrent()
+
+                place(bookB).positionMs shouldBe left
             }
         }
 

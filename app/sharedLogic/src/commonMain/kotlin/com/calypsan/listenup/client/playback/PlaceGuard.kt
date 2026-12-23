@@ -190,6 +190,9 @@ internal class PlaceGuard(
      * written a newer place. Whatever the player reported so far is no longer saved, and unless it [keepsPlaying] the
      * book, nor is anything it still reports until the book next starts.
      *
+     * It is not written at all once the book is not [isTheirs] any more: its turn may come after another listener has
+     * signed in.
+     *
      * If the place can't be put back, the error is shown and the player's reports are saved again from then on. The
      * ones from before the undo stay dropped, so the row keeps the last place saved until the next save.
      */
@@ -197,12 +200,14 @@ internal class PlaceGuard(
         before: PlaceBefore,
         livePositionMs: Long?,
         keepsPlaying: Boolean = false,
+        isTheirs: () -> Boolean = { true },
     ) {
         val bookId = before.bookId
         putBacks.update { it + (bookId to (it[bookId] ?: 0) + 1) }
         if (!keepsPlaying) setAside.update { it + bookId }
         jumpedFrom.update { if (it[bookId] === before) it - bookId else it }
         inTurnLater {
+            if (!isTheirs()) return@inTurnLater
             val put = write(before, livePositionMs)
             if (put is AppResult.Failure) {
                 started(bookId)

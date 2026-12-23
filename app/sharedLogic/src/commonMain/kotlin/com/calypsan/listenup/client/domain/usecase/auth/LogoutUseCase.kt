@@ -86,7 +86,7 @@ open class LogoutUseCase(
         playbackStateProvider.clearPlayback()
         // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
         // clears the device-local key.
-        playerSession?.closeBook()
+        playerSession?.signOut()
         turnAssistantsOff()
         // 3. Clear library data, including any still-queued pending operations — a
         // signed-out user's unsent edits are deliberately discarded, not carried into
