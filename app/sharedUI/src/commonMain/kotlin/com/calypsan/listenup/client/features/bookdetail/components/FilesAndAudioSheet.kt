@@ -27,8 +27,9 @@ import listenup.composeapp.generated.resources.book_detail_sample_rate
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Files & audio: the sheet behind the Details row and the scan warning's Review. Each file (its name,
- * length and size), then the format rows that left Details: Format, Bitrate, Sample rate, Channels.
+ * Files & audio: the sheet behind the Details row and the scan warning's Review. Each file (its path
+ * below the book's folder, since discs repeat leaf names, then its length and size), then the format
+ * rows that left Details: Format, Bitrate, Sample rate, Channels.
  */
 @Composable
 fun FilesAndAudioSheet(
@@ -57,7 +58,7 @@ internal fun FilesAndAudioContent(
         audioFiles.forEach { file ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text(
-                    text = file.filename.substringAfterLast('/'),
+                    text = file.filename,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

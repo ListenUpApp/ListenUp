@@ -12,7 +12,7 @@ data class AudioFile(
     val id: String,
     /** Zero-based play-order index within the book, from the on-disk track order. */
     val index: Int,
-    /** Original filename */
+    /** Path below the book's folder: a plain name, or one with its disc folder ("CD1/01.mp3"). */
     val filename: String,
     /** Audio format (e.g., "mp3", "m4b", "opus") */
     val format: String,

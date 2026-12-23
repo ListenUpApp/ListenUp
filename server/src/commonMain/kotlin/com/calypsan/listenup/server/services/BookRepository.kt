@@ -575,6 +575,12 @@ class BookRepository(
         renamedAudioFilename: String? = null,
     ): AppResult<Unit> = locationManager.moveRootRelPath(id, newRootRelPath, renamedAudioFilename)
 
+    /** The paths of the live books nested beneath [rootRelPath] in [id]'s library folder. */
+    internal suspend fun livePathsBeneath(
+        id: BookId,
+        rootRelPath: String,
+    ): List<String> = locationManager.livePathsBeneath(id, rootRelPath)
+
     override suspend fun touchRevisions(ids: List<BookId>): AppResult<Unit> {
         if (ids.isEmpty()) return AppResult.Success(Unit)
         return suspendTransaction(db) {

@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.cover
 
 import com.calypsan.listenup.api.sync.CoverSource
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.io.fileIoDispatcher
@@ -97,7 +98,7 @@ class ManagedCoverFiles(
      *    by name. A [CoverInfo.Filesystem] is returned only when such a file
      *    actually exists on disk; otherwise null.
      *  - [CoverSource.EMBEDDED] → the book's primary audio file (lowest
-     *    `ordinal`) resolves to `<root>/<rootRelPath>/<filename>`, returned as
+     *    `ordinal`), located by [audioFilePath], is returned as
      *    [CoverInfo.Embedded] for serve-time artwork extraction.
      *  - [CoverSource.UPLOADED] / [CoverSource.ENRICHED] → the persisted
      *    `cover_path` is resolved sandboxed under [homeDir], returned as [CoverInfo.Managed].
@@ -161,13 +162,7 @@ class ManagedCoverFiles(
             }
 
             CoverSource.EMBEDDED -> {
-                resolved.primaryFilename
-                    ?.let { Path(bookDir, it) }
-                    ?.takeIf { audioPath ->
-                        withContext(fileIoDispatcher) {
-                            isRegularFileInsideAnyRoot(audioPath, [Path(resolved.libraryRoot)])
-                        }
-                    }?.let { CoverInfo.Embedded(it, resolved.hash) }
+                resolveEmbeddedCover(resolved)
             }
 
             CoverSource.UPLOADED,
@@ -177,6 +172,16 @@ class ManagedCoverFiles(
                 val base = homeDir ?: return null
                 resolveManagedCover(base, relPath, resolved.hash)
             }
+        }
+    }
+
+    /** The book's primary audio file as an artwork source, or null when it is absent or not a file inside the library. */
+    private suspend fun resolveEmbeddedCover(resolved: ResolvedCover): CoverInfo.Embedded? {
+        val filename = resolved.primaryFilename ?: return null
+        return withContext(fileIoDispatcher) {
+            val audioPath = audioFilePath(resolved.libraryRoot, resolved.rootRelPath, filename)
+            val isServable = isRegularFileInsideAnyRoot(audioPath, [Path(resolved.libraryRoot)])
+            if (isServable) CoverInfo.Embedded(audioPath, resolved.hash) else null
         }
     }
 

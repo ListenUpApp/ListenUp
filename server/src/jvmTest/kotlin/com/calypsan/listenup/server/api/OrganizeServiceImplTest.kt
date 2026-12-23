@@ -232,7 +232,7 @@ class OrganizeServiceImplTest :
                 seedAuthor(sql)
                 Files.createDirectories(libraryRoot.resolve("messy")).also { Files.writeString(it.resolve("01.m4b"), "a") }
                 Files.createDirectories(libraryRoot.resolve("messy2")).also { Files.writeString(it.resolve("02.m4b"), "b") }
-                // b2's destination file already exists: the broker refuses an ambiguous move, so
+                // b2's destination file already exists, which makes its move ambiguous, so
                 // exactly one book of the two fails.
                 Files
                     .createDirectories(libraryRoot.resolve("Brandon Sanderson/Words of Radiance"))

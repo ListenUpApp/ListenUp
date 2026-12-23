@@ -307,7 +307,7 @@ class DeleteDirOpTest :
             }
         }
 
-        test("a REPORTED failure on a normal manifest stays journalled, as organize moves need") {
+        test("a REPORTED failure on a normal manifest stays journalled") {
             runTest {
                 val [root, _] = escapeFixture()
                 val journal = WriteJournal(tempJournalDir())
@@ -315,12 +315,12 @@ class DeleteDirOpTest :
                 val result =
                     testBroker(roots = [root], journal = journal).executeManifest(
                         // Same guaranteed failure, default resume semantics.
-                        WriteManifest(opId = "organize-move-keeps-entry", ops = [WriteOp.DeleteDir(root)]),
+                        WriteManifest(opId = "manifest-keeps-entry", ops = [WriteOp.DeleteDir(root)]),
                     )
 
                 result.shouldBeInstanceOf<AppResult.Failure>()
-                withClue("a half-finished move must still be finishable at the next boot") {
-                    journal.listPending().map { it.manifest.opId } shouldBe ["organize-move-keeps-entry"]
+                withClue("unless it opted out, it must still be finishable at the next boot") {
+                    journal.listPending().map { it.manifest.opId } shouldBe ["manifest-keeps-entry"]
                 }
             }
         }

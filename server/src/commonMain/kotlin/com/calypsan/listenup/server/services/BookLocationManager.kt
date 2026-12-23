@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Clock
@@ -111,7 +112,7 @@ internal class BookLocationManager(
         val walkedAt = walkedIdentityFiles[FolderScopedInode(folderId, inode)] ?: return false
         val folderRoot = folderRootPath(folderId) ?: return false
         return !SystemFileSystem.exists(Path(walkedAt)) &&
-            SystemFileSystem.exists(Path(folderRoot, rootRelPath, filename))
+            SystemFileSystem.exists(audioFilePath(folderRoot, rootRelPath, filename))
     }
 
     /**
@@ -162,6 +163,15 @@ internal class BookLocationManager(
             }
         }
     }
+
+    /** The paths of the live books nested beneath [rootRelPath] in [id]'s library folder. */
+    suspend fun livePathsBeneath(
+        id: BookId,
+        rootRelPath: String,
+    ): List<String> =
+        suspendTransaction(db) {
+            db.booksQueries.selectLivePathsBeneath(id = id.value, path = rootRelPath).executeAsList()
+        }
 
     private fun isDirectoryOnDisk(
         folderRoot: String,

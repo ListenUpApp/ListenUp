@@ -25,8 +25,10 @@ import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.bookPayloadFixture
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -445,7 +447,75 @@ class BookRepositoryUpsertTest :
                 }
             }
         }
+
+        // Books scanned before disc folders were part of the stored name hold bare leaf names.
+        test("files stored by leaf name keep their ids, in order, when a re-scan names their disc folders") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                makeRepo().shouldCarryIdsOver(
+                    stored = ["01.mp3" to "disc-one", "01.mp3" to "disc-two"],
+                    rescanned = ["CD1/01.mp3" to "disc-one", "CD2/01.mp3" to "disc-two"],
+                )
+            }
+        }
+
+        test("a file whose stored leaf names are all taken gets a new id") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                makeRepo().shouldCarryIdsOver(
+                    stored = ["01.mp3" to "disc-one"],
+                    rescanned = ["CD1/01.mp3" to "disc-one", "CD2/01.mp3" to null, "CD2/02.mp3" to null],
+                )
+            }
+        }
+
+        test("a file that kept its stored name keeps its id, though a disc file before it has the same leaf name") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                makeRepo().shouldCarryIdsOver(
+                    stored = ["01.mp3" to "loose"],
+                    rescanned = ["CD1/01.mp3" to null, "01.mp3" to "loose"],
+                )
+            }
+        }
+
+        test("a file moved from one disc folder to another is a new file, not the one that shared its leaf name") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                makeRepo().shouldCarryIdsOver(
+                    stored = ["CD1/01.mp3" to "disc-one"],
+                    rescanned = ["CD2/01.mp3" to null],
+                )
+            }
+        }
     })
+
+/**
+ * Stores a book whose audio files are [stored] (name to id), replaces them with [rescanned] as a scan
+ * does (without ids), and expects each to come back under its paired id: null means a new one.
+ */
+private fun BookRepository.shouldCarryIdsOver(
+    stored: List<Pair<String, String>>,
+    rescanned: List<Pair<String, String?>>,
+) = runTest {
+    fun bookWith(files: List<Pair<String, String>>) =
+        bookPayloadFixture(
+            id = "b-discs",
+            title = "Discs",
+            rootRelPath = "books/b-discs",
+            audioFiles =
+                files.mapIndexed { index, [name, id] ->
+                    audioFile(id = id, filename = name, duration = 1L, size = 1L, format = "mp3", index = index)
+                },
+        )
+    upsert(bookWith(stored)).shouldSucceed()
+    upsert(bookWith(rescanned.map { [name, _] -> name to "" })).shouldSucceed()
+
+    val ids = findById(BookId("b-discs"))!!.audioFiles.map { it.id }
+    val storedIds = stored.map { [_, id] -> id }
+    ids.map { id -> id.takeIf { it in storedIds } } shouldBe rescanned.map { [_, id] -> id }
+    ids.shouldBeUnique()
+}
 
 /** [this] with one more audio file, [name], after the existing ones. */
 private fun AnalyzedBook.withAudioFile(name: String): AnalyzedBook {

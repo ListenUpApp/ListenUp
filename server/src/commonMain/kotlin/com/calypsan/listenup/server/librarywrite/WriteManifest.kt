@@ -22,8 +22,9 @@ data class WriteManifest(
      * what to do next). Replaying the second is the server re-deciding on the user's behalf,
      * possibly months later at the next reboot.
      *
-     * Default true, which is right for organize moves: a half-moved book must be finished, and
-     * nobody is harmed by finishing it late. Set **false** for destructive manifests — an admin
+     * Set **false** when whoever is told of the failure is able to start over, as an organize run is:
+     * it plans the book again from the disk as it is by then, whereas a replay months later would
+     * move whatever has come to sit at the old paths. And for destructive manifests — an admin
      * told "the delete failed" who then keeps the book must not have it deleted out from under
      * them by an unrelated restart. A partially-applied delete abandoned this way is still safe:
      * the book row is untouched and the next scan reconciles what is actually on disk.

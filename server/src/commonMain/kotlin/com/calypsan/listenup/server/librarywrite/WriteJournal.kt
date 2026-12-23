@@ -19,6 +19,15 @@ import kotlinx.serialization.json.Json
 private val logger = loggerFor<WriteJournal>()
 
 /**
+ * How the operation ids of organize moves began before a move was limited to the files its book owns.
+ *
+ * Such an entry may list another book's files, or the whole library, and nothing in it says so. It can
+ * never be told apart from a safe one, so none is ever carried out again: whatever starts with this is
+ * discarded, and new organize moves must not reuse it.
+ */
+private const val RETIRED_ORGANIZE_OP_ID_PREFIX = "organize-move-"
+
+/**
  * Crash-resumable journal for in-flight [WriteManifest]s, filesystem-truth like
  * [com.calypsan.listenup.server.absimport.ImportPaths] / `ImportStore` — no database table.
  *
@@ -29,8 +38,9 @@ private val logger = loggerFor<WriteJournal>()
  * `<opId>.json` file and its `.data/` sibling are removed once every op reports done ([delete]).
  *
  * [LibraryWriteBroker] is the only caller: [persist] before executing a manifest's first op,
- * [markOpDone] after each op lands, [delete] once the whole manifest completes, and [listPending]
- * to reconstruct interrupted manifests for [LibraryWriteBroker.recoverJournal] at boot.
+ * [markOpDone] after each op lands, [delete] once the whole manifest completes, and, for
+ * [LibraryWriteBroker.recoverJournal] at boot, [discardRetired] followed by [listPending] to
+ * reconstruct interrupted manifests.
  */
 class WriteJournal(
     private val journalDir: Path,
@@ -101,6 +111,20 @@ class WriteJournal(
         onIo {
             SystemFileSystem.delete(jsonFor(opId), mustExist = false)
             deleteRecursively(dataDirFor(opId))
+        }
+
+    /**
+     * Drops, unread, every organize move an earlier version left unfinished, so that none can run.
+     * Nothing is lost with it: the organizer plans the book again from where it is now.
+     */
+    suspend fun discardRetired(): Unit =
+        onIo {
+            if (!SystemFileSystem.exists(journalDir)) return@onIo
+            val retired = SystemFileSystem.list(journalDir).filter { it.name.startsWith(RETIRED_ORGANIZE_OP_ID_PREFIX) }
+            for (entry in retired) {
+                logger.info { "discarding an organize move left by an earlier version: ${entry.name}" }
+                deleteRecursively(entry)
+            }
         }
 
     /**

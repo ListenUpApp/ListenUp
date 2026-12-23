@@ -33,7 +33,8 @@ import kotlin.time.Clock
  *  - `series` entries map one-to-one to series memberships via [buildSeries];
  *    the caller similarly resolves names through [SeriesRepository].
  *  - `tracks` map to audio files; `filename` / `format` / `size` come from the
- *    track's [com.calypsan.listenup.api.dto.scanner.FileEntry].
+ *    track's [com.calypsan.listenup.api.dto.scanner.FileEntry], with `filename`
+ *    relative to the book root so a disc folder is part of it.
  *  - `chapters` map to chapter rows (`duration = endMs - startMs`).
  *
  * **Duration.** Each [com.calypsan.listenup.api.dto.scanner.TrackEntry] carries its own
@@ -187,7 +188,7 @@ class AnalyzedBookMapper(
             BookAudioFilePayload(
                 id = "",
                 index = index,
-                filename = track.file.name,
+                filename = analyzed.candidate.bookRelPath(track.file),
                 format = track.file.ext,
                 codec = stream?.codec.orEmpty(),
                 duration = track.durationMs ?: if (index == 0) primaryDuration else 0L,
@@ -242,6 +243,13 @@ class AnalyzedBookMapper(
             creditedAs = null,
         )
 }
+
+/**
+ * [file]'s path below this book's root: `CD1/01.mp3` for a file in a disc folder, a plain name otherwise.
+ * A book that is one loose file has that file as its root, so there is no prefix to remove and the
+ * path is already the plain name.
+ */
+private fun CandidateBook.bookRelPath(file: FileEntry): String = file.relPath.removePrefix("$rootRelPath/")
 
 /**
  * The inode that anchors a book's stable identity across rescans: the first
