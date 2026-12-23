@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.api
 
 import com.calypsan.listenup.api.InstanceService
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.result.AppResult
@@ -52,6 +53,8 @@ class InstanceServiceImpl(
                 rootResetArmed = rootResetToken.isLive(clock.now()),
                 // Every known permission is enforced the moment it is declared, so the list is derived.
                 permissionFlags = Permission.known.map { it.wireKey }.toSet(),
+                // Likewise: an entry is declared in the change that makes this server do it.
+                features = ServerFeature.entries.map { it.wireKey }.toSet(),
             ),
         )
     }

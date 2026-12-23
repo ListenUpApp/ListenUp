@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.connection.FallbackTrust
+import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
 import com.calypsan.listenup.client.data.remote.KtorInstanceRpcFactory
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
@@ -9,6 +10,7 @@ import com.calypsan.listenup.client.data.repository.ServerRepositoryImpl
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.ServerRepository
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.ServerUrl
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -101,5 +103,17 @@ internal val connectionModule: Module =
                 )
             coordinator.start()
             coordinator
+        }
+
+        // ServerSupport: what the connected server can do, kept current from app launch.
+        single<ServerSupport>(createdAtStart = true) {
+            ServerSupportMonitor(
+                store = get(),
+                peerVersion = get<LocalPreferences>().peerServerVersion,
+                engineState = get(),
+                instanceRepository = get(),
+                serverConfig = get(),
+                scope = get(qualifier = named(APP_SCOPE)),
+            ).apply { start() }
         }
     }

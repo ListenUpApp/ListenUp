@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.api
 
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.api.result.AppResult
@@ -179,6 +180,16 @@ class InstanceServiceImplTest :
                             "canMakeReadingOrders",
                         )
                     info.permissionFlags shouldBe Permission.known.map { it.wireKey }.toSet()
+                }
+            }
+        }
+
+        test("getServerInfo advertises every feature this build knows") {
+            withSqlDatabase {
+                runTest {
+                    val settings = ServerSettingsRepository(sql, default = RegistrationPolicy.OPEN)
+                    val info = (instanceService(sql, settings).getServerInfo() as AppResult.Success).data
+                    info.features shouldBe ServerFeature.entries.map { it.wireKey }.toSet()
                 }
             }
         }

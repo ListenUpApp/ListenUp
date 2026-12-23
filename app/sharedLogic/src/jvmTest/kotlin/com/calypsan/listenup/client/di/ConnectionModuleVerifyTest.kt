@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.discovery.ServerDiscoveryService
+import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ServerConfig
@@ -33,6 +35,8 @@ import kotlin.time.TimeSource
  *    `RpcCacheInvalidator` collects them all at runtime without an explicit whitelist here.
  *  - [LocalPreferences] — owned by `settingsModule`. `InstanceRepository`'s `persistPeerVersion`
  *    seam persists the peer server's version from the pre-auth `ServerInfo` probe there.
+ *  - [ServerAbilitiesStore] and [SyncEngineState] — owned by `settingsModule` and `clientSyncModule`.
+ *    `ServerSupportMonitor` keeps the server's answer in the one and re-asks on the other's reconnects.
  */
 @OptIn(KoinExperimentalAPI::class)
 class ConnectionModuleVerifyTest :
@@ -48,6 +52,8 @@ class ConnectionModuleVerifyTest :
                         ServerDiscoveryService::class,
                         CoroutineScope::class,
                         LocalPreferences::class,
+                        ServerAbilitiesStore::class,
+                        SyncEngineState::class,
                         // FallbackTrust's probe / connectedServerId / clock and the coordinator's
                         // allowsFallback are function and time-source seams, not Koin definitions.
                         Function1::class,
