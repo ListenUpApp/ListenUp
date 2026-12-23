@@ -1,25 +1,16 @@
 package com.calypsan.listenup.client.widget
 
-import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
-import androidx.core.view.children
-import androidx.glance.GlanceId
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.compose
-import androidx.glance.appwidget.provideContent
-import androidx.test.core.app.ApplicationProvider
+import androidx.core.graphics.get
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
@@ -34,6 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** Set to a folder to keep the pictures these tests draw. */
 private val pictureFolder: File? = System.getenv("LISTENUP_WIDGET_PICTURES")?.let(::File)
@@ -56,12 +48,15 @@ private val sizes =
 
 private val wayOfKings = widgetBook("The Way of Kings: Book One of the Archive", "Brandon Sanderson", 40.hours, 0.12f)
 
+private val smallHours = widgetBook("Small Hours", "Theo Brandt", 40.seconds, 0.99f)
+
 private val states: Map<String, WidgetModel?> =
     mapOf(
         "paused" to widgetModel(listening()),
         "playing" to widgetModel(listening(isPlaying = true)),
         "only-book" to widgetModel(listening().copy(upNext = [])),
         "long-title" to widgetModel(listening(book = wayOfKings)),
+        "nearly-finished" to widgetModel(listening(book = smallHours, chapter = null)),
         "nothing-played" to widgetModel(NowListening.NothingPlayed),
         "signed-out" to widgetModel(NowListening.SignedOut),
         "loading" to null,
@@ -98,20 +93,24 @@ class WidgetPicturesTest {
     @Test
     fun aLauncherThatOverstatesTheHeightCutsNothing(): Unit =
         runBlocking<Unit> {
-            val problems = mutableListOf<String>()
-            for ([state, model] in states) {
-                for ([name, size] in sizes - "smallest") {
-                    val shown = size.copy(height = size.height - if (size.height < 170.dp) 5.dp else 10.dp)
-                    problems += draw(model, size, shownIn = shown).problems().map { "$state-$name: $it" }
+            val pictures =
+                buildMap {
+                    for ([state, model] in states) {
+                        for ([name, size] in sizes - "smallest") {
+                            val lost = if (size.height < 170.dp) 5.dp else 10.dp
+                            put("$state-$name", WidgetPicture(model, size, shownIn = size.copy(height = size.height - lost)))
+                        }
+                    }
                 }
-            }
+            val problems = mutableListOf<String>()
+            drawWidgets(pictures) { name, view -> problems += view.problems().map { "$name: $it" } }
             problems.joinToString("\n") shouldBe ""
         }
 
     @Test
     fun talkBackReadsTheBookTheButtonAndEachRow(): Unit =
         runBlocking<Unit> {
-            val spoken = draw(widgetModel(listening(isPlaying = true)), sizes.getValue("4x3")).spokenLabels()
+            val spoken = drawWidget(widgetModel(listening(isPlaying = true)), sizes.getValue("4x3")).spokenLabels()
             spoken shouldContain "The Long Orbit, Mara Ellison, 5h 36m left"
             spoken shouldContain "Pause The Long Orbit"
             spoken shouldContain "Play Dusk"
@@ -120,7 +119,7 @@ class WidgetPicturesTest {
     @Test
     fun aSignedOutWidgetHoldsNothingOfTheLastBook(): Unit =
         runBlocking<Unit> {
-            val view = draw(widgetModel(NowListening.SignedOut), sizes.getValue("4x3"))
+            val view = drawWidget(widgetModel(NowListening.SignedOut), sizes.getValue("4x3"))
             val words = view.descendants().filterIsInstance<TextView>().map { it.text.toString() } + view.spokenLabels()
             words.toList() shouldNotContain orbit.title
             words.toList() shouldContain testStrings.signIn
@@ -130,7 +129,7 @@ class WidgetPicturesTest {
     fun aBookWithoutAnAuthorOrChaptersIsStillOneSentenceAndDrawsNoGaps(): Unit =
         runBlocking<Unit> {
             val book = widgetBook("Dusk", "", 33.minutes)
-            val view = draw(widgetModel(listening(book = book, chapter = null)), sizes.getValue("4x2"))
+            val view = drawWidget(widgetModel(listening(book = book, chapter = null)), sizes.getValue("4x2"))
             view.spokenLabels() shouldContain "Dusk, 33 min left"
             view
                 .descendants()
@@ -141,53 +140,49 @@ class WidgetPicturesTest {
                 listOf("Dusk", "33 min left")
         }
 
+    @Test
+    fun aBookNearlyFinishedSaysSoInPlaceOfATime(): Unit =
+        runBlocking<Unit> {
+            val view = drawWidget(states.getValue("nearly-finished"), sizes.getValue("4x2"))
+            view.spokenLabels() shouldContain "Small Hours, Theo Brandt, Almost done"
+        }
+
+    /** Before anything is known the listener's choice of colours is, and it must not flash the other set. */
+    @Test
+    fun loadingIsDrawnInTheListenersOwnChoiceOfColours(): Unit =
+        runBlocking<Unit> {
+            val size = sizes.getValue("4x2")
+            val brand = drawWidget(null, size).surfaceColor()
+            brand shouldBe drawWidget(widgetModel(listening()), size).surfaceColor()
+            val wallpaper = widgetModel(listening(), usesWallpaperColors = true)
+            drawWidget(null, size, loadingUsesWallpaper = true).surfaceColor() shouldBe drawWidget(wallpaper, size).surfaceColor()
+        }
+
     private fun drawAll(
         folder: String,
         fontScale: Float = 1f,
         adjust: (WidgetModel?) -> WidgetModel? = { it },
     ) = runBlocking<Unit> {
-        val problems = mutableListOf<String>()
-        // Dark moves nothing, so it is drawn only for the pictures: the whole module's tests share one small heap.
-        for (isDark in if (pictureFolder == null) [false] else [false, true]) {
-            for ([state, model] in states) {
-                for ([name, size] in sizes) {
-                    val view = draw(adjust(model), size, isDark, fontScale)
-                    val label = "$folder/$state-$name-${if (isDark) "dark" else "light"}"
-                    problems += view.problems().map { "$label: $it" }
-                    save(view, label)
+        val pictures =
+            buildMap {
+                // Dark moves nothing, so it is drawn only for the pictures.
+                for (isDark in if (pictureFolder == null) [false] else [false, true]) {
+                    for ([state, model] in states) {
+                        for ([name, size] in sizes) {
+                            put(
+                                "$folder/$state-$name-${if (isDark) "dark" else "light"}",
+                                WidgetPicture(adjust(model), size, isDark, fontScale, loadingUsesWallpaper = folder == "wallpaper"),
+                            )
+                        }
+                    }
                 }
             }
+        val problems = mutableListOf<String>()
+        drawWidgets(pictures) { name, view ->
+            problems += view.problems().map { "$name: $it" }
+            save(view, name)
         }
         problems.joinToString("\n") shouldBe ""
-    }
-
-    private suspend fun draw(
-        model: WidgetModel?,
-        size: DpSize,
-        isDark: Boolean = false,
-        fontScale: Float = 1f,
-        shownIn: DpSize = size,
-    ): View {
-        val base = ApplicationProvider.getApplicationContext<Context>()
-        val configuration =
-            Configuration(base.resources.configuration).apply {
-                this.fontScale = fontScale
-                val night = if (isDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
-            }
-        val context = base.createConfigurationContext(configuration)
-        val drawn = StillWidget(model).compose(context, size = size)
-        val density = context.resources.displayMetrics.density
-        val width = (shownIn.width.value * density).toInt()
-        val height = (shownIn.height.value * density).toInt()
-        val frame = FrameLayout(context)
-        frame.addView(drawn.apply(context, frame), FrameLayout.LayoutParams(width, height))
-        frame.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
-        )
-        frame.layout(0, 0, width, height)
-        return frame
     }
 
     private fun save(
@@ -210,25 +205,6 @@ class WidgetPicturesTest {
     }
 }
 
-private class StillWidget(
-    private val model: WidgetModel?,
-) : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
-
-    override suspend fun provideGlance(
-        context: Context,
-        id: GlanceId,
-    ) = provideContent { WidgetContent(model, AppWidgetActions(context)) }
-}
-
-private fun View.descendants(): Sequence<View> =
-    sequence {
-        yield(this@descendants)
-        if (this@descendants is ViewGroup) children.forEach { yieldAll(it.descendants()) }
-    }.filter { it.visibility == View.VISIBLE }
-
-private fun View.spokenLabels(): List<String> = descendants().mapNotNull { it.contentDescription?.toString() }.toList()
-
 /** What a person would notice: text cut through, anything sticking out of its parent, a target too small to hit. */
 private fun View.problems(): List<String> {
     val density = resources.displayMetrics.density
@@ -247,6 +223,13 @@ private fun View.problems(): List<String> {
                 }
             }
         }.toList()
+}
+
+/** The colour near the widget's top edge, where nothing is ever drawn over its surface. */
+private fun View.surfaceColor(): Int {
+    val picture = createBitmap(width, height)
+    draw(Canvas(picture))
+    return picture[width / 2, 8]
 }
 
 private fun View.describe(): String = (this as? TextView)?.text?.toString() ?: contentDescription?.toString() ?: javaClass.simpleName

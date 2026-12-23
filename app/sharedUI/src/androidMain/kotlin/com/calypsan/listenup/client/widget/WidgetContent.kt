@@ -21,7 +21,6 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -66,22 +65,24 @@ internal interface WidgetActions {
 
 /**
  * The "Now listening" widget at whatever size it was given. A null [model] is the first moment, before anything is
- * known; null [actions] is the picker's preview, which can't be tapped.
+ * known, drawn in wallpaper colours only if [loadingUsesWallpaper]; null [actions] is the picker's preview, which can't
+ * be tapped.
  */
 @Composable
 internal fun WidgetContent(
     model: WidgetModel?,
     actions: WidgetActions?,
+    loadingUsesWallpaper: Boolean = false,
 ) {
     val fontScale = LocalContext.current.resources.configuration.fontScale
     val listening = model?.content as? NowListening.Listening
     val hasUpNext = listening == null || listening.upNext.isNotEmpty()
     val layout = widgetLayout(LocalSize.current, fontScale, hasUpNext)
-    val colors = widgetColors(model?.usesWallpaperColors != false)
+    val colors = widgetColors(model?.usesWallpaperColors ?: loadingUsesWallpaper)
     when (val content = model?.content) {
         null -> {
             Surface(colors = colors, layout = layout, onClick = actions?.openApp(), label = null) {
-                LoadingContent(layout, colors)
+                Skeleton(layout, colors).Content()
             }
         }
 
@@ -594,67 +595,125 @@ private fun InviteText(
 }
 
 /** The first moment after the widget is placed: the shapes of what is coming, in place of a spinner. */
-@Composable
-private fun LoadingContent(
-    layout: WidgetLayout,
-    colors: WidgetColors,
+private class Skeleton(
+    private val layout: WidgetLayout,
+    private val colors: WidgetColors,
 ) {
-    val cover = (layout.cover ?: layout.button) - if (layout.coverFitsHeight) ROW_OVERSTATED else 0.dp
-    Column(GlanceModifier.fillMaxSize()) {
-        Row(
-            GlanceModifier.fillMaxWidth().defaultWeight(),
-            verticalAlignment =
-                if (layout.shape == WidgetShape.COVER_AND_BUTTON || layout.shape == WidgetShape.ROW) {
-                    Alignment.CenterVertically
-                } else {
-                    Alignment.Top
-                },
-        ) {
-            Shape(R.drawable.widget_shape_tile, colors.row, GlanceModifier.size(cover))
-            if (layout.shape == WidgetShape.COVER_AND_BUTTON || layout.shape == WidgetShape.SQUARE) {
-                Spacer(GlanceModifier.defaultWeight())
-            } else {
-                Gap(ROW_GAP)
-                Column(GlanceModifier.defaultWeight()) { SkeletonLines(colors) }
+    @Composable
+    fun Content() {
+        when (layout.shape) {
+            WidgetShape.COVER_AND_BUTTON -> {
+                Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Cover()
+                    Spacer(GlanceModifier.defaultWeight())
+                    Button()
+                }
             }
-            if (layout.shape != WidgetShape.WIDE) SkeletonButton(layout, colors)
-        }
-        if (layout.shape == WidgetShape.SQUARE) SkeletonLines(colors)
-        if (layout.shape == WidgetShape.WIDE) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Shape(
-                    R.drawable.widget_shape_pill,
-                    colors.row,
-                    GlanceModifier.width(layout.bar ?: 0.dp).height(BAR_HEIGHT),
-                )
-                Spacer(GlanceModifier.defaultWeight())
-                SkeletonButton(layout, colors)
+
+            WidgetShape.ROW -> {
+                Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Cover()
+                    Gap(ROW_GAP)
+                    Column(GlanceModifier.defaultWeight()) {
+                        Line(width = 120.dp, height = 14.dp)
+                        Line(width = 80.dp, height = 11.dp, top = 10.dp)
+                        Bar(top = 10.dp)
+                    }
+                    Button()
+                }
             }
-        }
-        repeat(layout.rows) { index ->
-            if (index > 0) Spacer(GlanceModifier.height(ROW_SEAM))
-            Shape(
-                rowShape(index, layout.rows),
-                colors.row,
-                GlanceModifier.fillMaxWidth().height(layout.rowHeight),
-            )
+
+            WidgetShape.SQUARE -> {
+                Column(GlanceModifier.fillMaxSize()) {
+                    Row(GlanceModifier.fillMaxWidth()) {
+                        Cover()
+                        Spacer(GlanceModifier.defaultWeight())
+                        Button()
+                    }
+                    Spacer(GlanceModifier.defaultWeight())
+                    Line(width = 104.dp, height = 15.dp)
+                    Bar(top = 12.dp)
+                    Line(width = 72.dp, height = 11.dp, top = 12.dp)
+                }
+            }
+
+            WidgetShape.WIDE -> {
+                Column(GlanceModifier.fillMaxSize()) {
+                    Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                        Cover()
+                        Gap(WIDE_GAP)
+                        Column(GlanceModifier.padding(top = 6.dp)) {
+                            Line(width = 130.dp, height = 15.dp)
+                            Line(width = 96.dp, height = 12.dp, top = 10.dp)
+                            Line(width = 84.dp, height = 12.dp, top = 10.dp)
+                        }
+                    }
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Bar(top = 0.dp)
+                        Spacer(GlanceModifier.defaultWeight())
+                        Button()
+                    }
+                }
+            }
+
+            WidgetShape.TALL -> {
+                Column(GlanceModifier.fillMaxSize()) {
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Cover()
+                        Gap(ROW_GAP)
+                        Column(GlanceModifier.defaultWeight()) {
+                            Line(width = 130.dp, height = 15.dp)
+                            Line(width = 90.dp, height = 12.dp, top = 10.dp)
+                        }
+                        Button()
+                    }
+                    Spacer(GlanceModifier.defaultWeight())
+                    Bar(top = 0.dp)
+                    Spacer(GlanceModifier.defaultWeight())
+                    repeat(layout.rows) { index ->
+                        if (index > 0) Spacer(GlanceModifier.height(ROW_SEAM))
+                        Shape(
+                            rowShape(index, layout.rows),
+                            colors.row,
+                            GlanceModifier.fillMaxWidth().height(layout.rowHeight),
+                        )
+                    }
+                }
+            }
         }
     }
-}
 
-@Composable
-private fun SkeletonButton(
-    layout: WidgetLayout,
-    colors: WidgetColors,
-) {
-    Shape(R.drawable.widget_shape_circle, colors.row, GlanceModifier.size(layout.button))
-}
+    @Composable
+    private fun Cover() {
+        val side = (layout.cover ?: layout.button) - if (layout.coverFitsHeight) ROW_OVERSTATED else 0.dp
+        Shape(R.drawable.widget_shape_tile, colors.row, GlanceModifier.size(side))
+    }
 
-@Composable
-private fun ColumnScope.SkeletonLines(colors: WidgetColors) {
-    Shape(R.drawable.widget_shape_pill, colors.row, GlanceModifier.width(96.dp).height(14.dp))
-    Spacer(GlanceModifier.height(10.dp))
-    Shape(R.drawable.widget_shape_pill, colors.row, GlanceModifier.width(64.dp).height(11.dp))
+    @Composable
+    private fun Button() {
+        Shape(R.drawable.widget_shape_circle, colors.row, GlanceModifier.size(layout.button))
+    }
+
+    /** A line of text to come: no longer than the bar under it, which knows the width there is. */
+    @Composable
+    private fun Line(
+        width: Dp,
+        height: Dp,
+        top: Dp = 0.dp,
+    ) {
+        val fitting = if (layout.shape == WidgetShape.ROW) minOf(width, layout.bar ?: width) else width
+        Box(GlanceModifier.padding(top = top)) {
+            Shape(R.drawable.widget_shape_line, colors.row, GlanceModifier.width(fitting).height(height))
+        }
+    }
+
+    @Composable
+    private fun Bar(top: Dp) {
+        val length = layout.bar ?: return
+        Box(GlanceModifier.padding(top = top)) {
+            Shape(R.drawable.widget_shape_pill, colors.row, GlanceModifier.width(length).height(BAR_HEIGHT))
+        }
+    }
 }
 
 private fun GlanceModifier.onTap(action: Action?): GlanceModifier = if (action == null) this else clickable(action)

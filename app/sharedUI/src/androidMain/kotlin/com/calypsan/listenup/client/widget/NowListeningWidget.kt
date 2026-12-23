@@ -68,12 +68,13 @@ internal class NowListeningWidget :
         context: Context,
         id: GlanceId,
     ) {
+        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { feed.usesWallpaperColors.first() } == true
         val _ = withTimeoutOrNull(CONTENT_WITHIN) { feed.model.filterNotNull().first() }
         val actions = AppWidgetActions(context)
         provideContent {
             // Glance keeps one composition for a while after each drawing, and a later one must show here too.
             val model by feed.model.collectAsState()
-            WidgetContent(model, actions)
+            WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
         }
     }
 

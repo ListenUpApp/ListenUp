@@ -54,7 +54,8 @@ internal interface CoverSource {
  */
 internal class WidgetFeed(
     private val nowListening: Flow<NowListening>,
-    private val usesWallpaperColors: Flow<Boolean>,
+    /** The listener's choice of colours, known before [model] is. */
+    val usesWallpaperColors: Flow<Boolean>,
     private val covers: CoverSource,
     private val host: WidgetHost,
     private val loadStrings: suspend () -> WidgetStrings,
