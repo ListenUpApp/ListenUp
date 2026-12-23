@@ -2,6 +2,7 @@
 
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.client.data.local.db.GenreDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventEntity
@@ -15,6 +16,8 @@ import com.calypsan.listenup.client.domain.stats.statsZone
 import com.calypsan.listenup.client.domain.zeroWeek
 import com.calypsan.listenup.domain.stats.StatsWindow
 import com.calypsan.listenup.domain.stats.StreakReducer
+import com.calypsan.listenup.domain.stats.countedOnce
+import com.calypsan.listenup.domain.stats.secondsSince
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -51,8 +54,8 @@ private const val MIDNIGHT_PULSE_DELAY_MS = 60_000L
  * server-authoritative streak math: the server's `user_stats` still drives the cross-user
  * leaderboard (a different consumer); the Home display derives locally for immediate reactivity.
  *
- * Genre seconds use wall-clock time (`endedAt - startedAt`) so fast-forwarded or slow-mo
- * sessions don't inflate genre totals.
+ * Listening is added up in wall-clock time by the shared rule ([countedOnce]): playback speed changes nothing, and
+ * time two devices played at once counts once.
  *
  * @param listeningEventDao DAO for reactive window queries and full history for streak math.
  * @param genreDao DAO for bulk book→genre name resolution.
@@ -88,12 +91,11 @@ internal class StatsRepositoryImpl(
             .flatMapLatest { [userId, resolveZone] ->
                 if (userId == null) return@flatMapLatest flowOf(WeeklyStats.empty())
                 val tz = resolveZone()
-                val now = clock.now()
                 // The shared week (StatsWindow.Week): the server's user_stats and the leaderboard count
-                // the same window with the same whole-span rule, so Home and the Leaderboard agree.
-                val weekStartMs = StatsWindow.Week.startMs(now, tz)
+                // the same window with the same rule, so Home and the Leaderboard agree.
+                val weekStartMs = StatsWindow.Week.startMs(clock.now(), tz)
                 combine(
-                    listeningEventDao.observeWithinWindow(userId, weekStartMs, now.toEpochMilliseconds()),
+                    listeningEventDao.observeForWindow(userId, weekStartMs),
                     listeningEventDao.observeEndedAt(userId),
                     playbackPositionDao.observeListenedDayTimestamps(),
                 ) { events, allEndedAt, playbackDays ->
@@ -107,32 +109,34 @@ internal class StatsRepositoryImpl(
         playbackDays: List<Long>,
         tz: TimeZone,
     ): WeeklyStats {
-        val today = clock.now().toLocalDateTime(tz).date
+        val now = clock.now()
+        val today = now.toLocalDateTime(tz).date
         if (events.isEmpty() && allEndedAt.isEmpty() && playbackDays.isEmpty()) return WeeklyStats.empty(today)
 
+        // Resolved now rather than at the tick, so a recompute just after midnight already counts the new week.
+        val weekStartMs = StatsWindow.Week.startMs(now, tz)
         val buckets = zeroWeek(today).toMutableList()
-        var totalSeconds = 0L
-
-        for (event in events) {
-            val eventDate = Instant.fromEpochMilliseconds(event.endedAt).toLocalDateTime(tz).date
-            val offset = (today.toEpochDays() - eventDate.toEpochDays()).toInt()
-            if (offset in 0..6) {
-                val wallSeconds = (event.endedAt - event.startedAt) / 1000L
-                buckets[offset] = buckets[offset].copy(totalSeconds = buckets[offset].totalSeconds + wallSeconds)
-                totalSeconds += wallSeconds
-            }
+        val counted = events.map { it.toListenSpan() }.countedOnce().filter { it.endedAtMs >= weekStartMs }
+        for (listen in counted) {
+            val endedOn = Instant.fromEpochMilliseconds(listen.endedAtMs).toLocalDateTime(tz).date
+            // A device whose clock runs ahead can date a span tomorrow. The server counts it now, so today does too.
+            val offset = (today.toEpochDays() - endedOn.toEpochDays()).toInt().coerceAtLeast(0)
+            buckets[offset] = buckets[offset].copy(totalSeconds = buckets[offset].totalSeconds + listen.seconds)
         }
 
         val bookIds = events.map { it.bookId }.toSet()
         val genresByBook = if (bookIds.isEmpty()) emptyMap() else genreDao.getGenresForBooks(bookIds)
-        val genreSeconds = mutableMapOf<String, Long>()
+        // Each genre counts its own books' time once, so two genres playing at the same moment both keep it.
+        val spansByGenre = mutableMapOf<String, MutableList<ListenSpan>>()
         for (event in events) {
-            val wallSeconds = (event.endedAt - event.startedAt) / 1000L
-            val genres = genresByBook[event.bookId].orEmpty()
-            for (g in genres) {
-                genreSeconds[g] = (genreSeconds[g] ?: 0L) + wallSeconds
+            for (genre in genresByBook[event.bookId].orEmpty()) {
+                spansByGenre.getOrPut(genre) { mutableListOf() } += event.toListenSpan()
             }
         }
+        val genreSeconds =
+            spansByGenre
+                .mapValues { [_, spans] -> spans.countedOnce().secondsSince(weekStartMs) }
+                .filterValues { it > 0L }
         val topGenres =
             genreSeconds.entries
                 .sortedByDescending { it.value }
@@ -148,10 +152,13 @@ internal class StatsRepositoryImpl(
             currentStreakDays = currentStreak,
             longestStreakDays = longestStreak,
             topGenres = topGenres,
-            totalSecondsThisWeek = totalSeconds,
+            totalSecondsThisWeek = buckets.sumOf { it.totalSeconds },
         )
     }
 }
+
+private fun ListeningEventEntity.toListenSpan() =
+    ListenSpan(userId = userId, bookId = bookId, startedAtMs = startedAt, endedAtMs = endedAt)
 
 /**
  * Derives current and longest listening streaks from a flat list of [endedAt] epoch-ms values.

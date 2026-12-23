@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.sync.UserStatsSyncPayload
 import com.calypsan.listenup.domain.stats.StatsWindow
 import com.calypsan.listenup.domain.stats.StreakReducer
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.Listening_events
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestUser
@@ -19,9 +20,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 /**
- * [deriveUserStats] recomputes every field from all committed events in SQL aggregates instead of walking every row.
- * This pins it to the row walk it replaced ([rowWalkDerivation], kept here verbatim as the oracle) over randomly
- * generated histories: spans that straddle a DST change, a half-hour and a three-quarter-hour offset zone,
+ * [deriveUserStats] recomputes every field from all committed events by the shared counting rule. This pins it to a
+ * plain row walk ([rowWalkDerivation], the oracle, which finds the time each span adds by comparing it with every
+ * span that ended before it) over randomly generated histories: overlapping spans, spans that straddle a DST change, a half-hour and a three-quarter-hour offset zone,
  * sub-second and negative spans, deleted events, and the position / completion days the streak unions in.
  */
 class UserStatsDerivationOracleTest :
@@ -32,7 +33,7 @@ class UserStatsDerivationOracleTest :
         val zones = ["Europe/London", "Asia/Kolkata", "Asia/Kathmandu", "America/St_Johns", "UTC"]
 
         zones.forEach { zone ->
-            test("aggregate derivation equals the row walk in $zone, across both DST changes") {
+            test("derivation equals the row walk in $zone, across both DST changes") {
                 withSqlDatabase {
                     runTest {
                         (0 until CASES_PER_ZONE).forEach { seed ->
@@ -132,7 +133,7 @@ private fun SqlTestDatabases.seedHistory(
     }
 }
 
-/** The derivation as it was before it moved to SQL aggregates: every row loaded and walked. The oracle. */
+/** The derivation written the slow, obvious way: every row walked, every overlap looked for. The oracle. */
 private suspend fun rowWalkDerivation(
     sql: ListenUpDatabase,
     userId: String,
@@ -143,19 +144,18 @@ private suspend fun rowWalkDerivation(
     var totalAllTime = 0L
     val distinctBooks = mutableSetOf<String>()
     val listeningDays = ArrayList<LocalDate>(events.size)
-    for (event in events) {
-        totalAllTime += (event.ended_at - event.started_at) / 1_000L
-        distinctBooks.add(event.book_id)
-        listeningDays += Instant.fromEpochMilliseconds(event.ended_at).toLocalDateTime(userTz).date
-    }
     val now = Instant.fromEpochMilliseconds(nowMs)
     val weekStart = StatsWindow.Week.startMs(now, userTz)
     val monthStart = StatsWindow.Month.startMs(now, userTz)
     var last7 = 0L
     var last30 = 0L
-    for (event in events) {
-        last7 += StatsWindow.secondsCounted(event.started_at, event.ended_at, weekStart)
-        last30 += StatsWindow.secondsCounted(event.started_at, event.ended_at, monthStart)
+    events.forEachIndexed { index, event ->
+        val seconds = secondsNotCoveredBy(events.take(index), event)
+        totalAllTime += seconds
+        if (event.ended_at >= weekStart) last7 += seconds
+        if (event.ended_at >= monthStart) last30 += seconds
+        distinctBooks.add(event.book_id)
+        listeningDays += Instant.fromEpochMilliseconds(event.ended_at).toLocalDateTime(userTz).date
     }
     val booksFinished =
         suspendTransaction(sql) {
@@ -181,4 +181,22 @@ private suspend fun rowWalkDerivation(
         createdAt = 0L,
         deletedAt = null,
     )
+}
+
+/** Whole seconds of [event] that no span of [earlier] covers: cut at every edge, then test each piece. */
+private fun secondsNotCoveredBy(
+    earlier: List<Listening_events>,
+    event: Listening_events,
+): Long {
+    if (event.ended_at <= event.started_at) return 0L
+    val edges =
+        (earlier.flatMap { [it.started_at, it.ended_at] } + event.started_at + event.ended_at)
+            .filter { it in event.started_at..event.ended_at }
+            .distinct()
+            .sorted()
+    val uncoveredMs =
+        edges.zipWithNext().sumOf { [from, to] ->
+            if (earlier.any { it.started_at <= from && it.ended_at >= to }) 0L else to - from
+        }
+    return uncoveredMs / 1_000L
 }

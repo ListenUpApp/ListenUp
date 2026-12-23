@@ -31,6 +31,7 @@ class HomeAndLeaderboardWeekParityTest :
         data class Span(
             val startedAt: String,
             val endedAt: String,
+            val bookId: String = "b1",
         )
 
         data class Scenario(
@@ -38,6 +39,7 @@ class HomeAndLeaderboardWeekParityTest :
             val timeZone: String,
             val now: String,
             val spans: List<Span>,
+            val expectedSeconds: Long,
         )
 
         val scenarios =
@@ -53,6 +55,7 @@ class HomeAndLeaderboardWeekParityTest :
                             Span("2026-09-26T05:40:00Z", "2026-09-26T06:20:00Z"), // straddles local midnight Sep 26
                             Span("2026-10-02T09:52:00Z", "2026-10-02T15:20:00Z"),
                         ],
+                    expectedSeconds = 368 * 60L,
                 ),
                 Scenario(
                     name = "UTC listener",
@@ -64,6 +67,7 @@ class HomeAndLeaderboardWeekParityTest :
                             Span("2026-09-26T00:10:00Z", "2026-09-26T00:30:00Z"),
                             Span("2026-10-01T12:00:00Z", "2026-10-01T13:00:00Z"),
                         ],
+                    expectedSeconds = 80 * 60L,
                 ),
                 Scenario(
                     name = "Edmonton across spring-forward",
@@ -75,6 +79,7 @@ class HomeAndLeaderboardWeekParityTest :
                             Span("2026-03-04T07:15:00Z", "2026-03-04T07:30:00Z"), // Mar 4 00:30 MST: inside
                             Span("2026-03-08T08:30:00Z", "2026-03-08T09:30:00Z"), // spans the 02:00 jump
                         ],
+                    expectedSeconds = 75 * 60L,
                 ),
                 Scenario(
                     name = "Edmonton across fall-back",
@@ -86,6 +91,52 @@ class HomeAndLeaderboardWeekParityTest :
                             Span("2026-10-28T06:05:00Z", "2026-10-28T06:25:00Z"), // Oct 28 00:25 MDT: inside
                             Span("2026-11-01T07:30:00Z", "2026-11-01T08:30:00Z"), // spans the repeated hour
                         ],
+                    expectedSeconds = 80 * 60L,
+                ),
+                Scenario(
+                    name = "an hour on phone and tablet together is an hour",
+                    timeZone = "America/Edmonton",
+                    now = "2026-10-02T16:20:00Z",
+                    spans =
+                        [
+                            Span("2026-10-01T12:00:00Z", "2026-10-01T13:00:00Z"),
+                            Span("2026-10-01T12:00:00Z", "2026-10-01T13:00:00Z"),
+                        ],
+                    expectedSeconds = 60 * 60L,
+                ),
+                Scenario(
+                    name = "two different books at once, one span inside the other, one trailing",
+                    timeZone = "UTC",
+                    now = "2026-10-02T16:20:00Z",
+                    spans =
+                        [
+                            Span("2026-10-01T12:00:00Z", "2026-10-01T14:00:00Z"),
+                            Span("2026-10-01T12:30:00Z", "2026-10-01T13:00:00Z", bookId = "b2"),
+                            Span("2026-10-01T13:45:00Z", "2026-10-01T14:15:00Z", bookId = "b3"),
+                        ],
+                    expectedSeconds = 135 * 60L,
+                ),
+                Scenario(
+                    name = "an overlap across the week's first midnight belongs to the week the earlier span ended in",
+                    timeZone = "America/Edmonton",
+                    now = "2026-10-02T16:20:00Z",
+                    spans =
+                        [
+                            Span("2026-09-26T05:00:00Z", "2026-09-26T05:50:00Z"), // Sep 25 23:00-23:50 MDT: outside
+                            Span("2026-09-26T05:30:00Z", "2026-09-26T06:30:00Z", bookId = "b2"), // inside, 20 min heard already
+                        ],
+                    expectedSeconds = 40 * 60L,
+                ),
+                Scenario(
+                    name = "a device whose clock runs ahead, already dated tomorrow",
+                    timeZone = "UTC",
+                    now = "2026-10-02T23:50:00Z",
+                    spans =
+                        [
+                            Span("2026-10-02T23:00:00Z", "2026-10-02T23:30:00Z"),
+                            Span("2026-10-02T23:20:00Z", "2026-10-03T00:10:00Z"),
+                        ],
+                    expectedSeconds = 70 * 60L,
                 ),
             ]
 
@@ -105,8 +156,8 @@ class HomeAndLeaderboardWeekParityTest :
                         scenario.spans.forEachIndexed { i, span ->
                             val startedAt = Instant.parse(span.startedAt).toEpochMilliseconds()
                             val endedAt = Instant.parse(span.endedAt).toEpochMilliseconds()
-                            server.insertSpan("e$i", startedAt, endedAt)
-                            client.listeningEventDao().upsert(clientSpan("e$i", startedAt, endedAt))
+                            server.insertSpan("e$i", span.bookId, startedAt, endedAt)
+                            client.listeningEventDao().upsert(clientSpan("e$i", span.bookId, startedAt, endedAt))
                         }
 
                         val home =
@@ -122,7 +173,9 @@ class HomeAndLeaderboardWeekParityTest :
 
                         val leaderboard = deriveUserStats(server, "u1", now.toEpochMilliseconds())
 
-                        leaderboard.totalSecondsLast7Days shouldBe home.totalSecondsThisWeek
+                        home.totalSecondsThisWeek shouldBe scenario.expectedSeconds
+                        home.dailyBuckets.sumOf { it.totalSeconds } shouldBe scenario.expectedSeconds
+                        leaderboard.totalSecondsLast7Days shouldBe scenario.expectedSeconds
                     }
                 } finally {
                     client.close()
@@ -139,13 +192,14 @@ private fun fixedAt(instant: Instant): Clock =
 
 private fun clientSpan(
     id: String,
+    bookId: String,
     startedAt: Long,
     endedAt: Long,
 ): ListeningEventEntity =
     ListeningEventEntity(
         id = id,
         userId = "u1",
-        bookId = "b1",
+        bookId = bookId,
         startPositionMs = 0L,
         endPositionMs = endedAt - startedAt,
         startedAt = startedAt,
@@ -186,6 +240,7 @@ private fun ServerSqlDatabase.seedUser(
 
 private fun ServerSqlDatabase.insertSpan(
     id: String,
+    bookId: String,
     startedAt: Long,
     endedAt: Long,
 ) {
@@ -194,7 +249,7 @@ private fun ServerSqlDatabase.insertSpan(
             listeningEventsQueries.insert(
                 id = id,
                 user_id = "u1",
-                book_id = "b1",
+                book_id = bookId,
                 start_position_ms = 0L,
                 end_position_ms = endedAt - startedAt,
                 started_at = startedAt,

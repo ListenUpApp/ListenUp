@@ -45,10 +45,11 @@ data class ImportListeningEventWrite(
  * value class returns `"ListeningEventId(value=foo)"`, which would corrupt every column the id is
  * written to.
  *
- * **Hooks.** [upsert] fires `statsRecorder.record(StatsEvent.ListeningSessionClosed(...))` on first
- * insert — the single choke-point that materializes `user_stats`, refreshes `public_profiles`, and
+ * **Hooks.** [upsert] commits through [StatsRecorder.recordSession], which runs the
+ * [StatsEvent.ListeningSessionClosed] cascade on first insert — the single choke-point that
+ * materializes `user_stats`, refreshes `public_profiles`, and
  * records the `LISTENING_SESSION` activity. It is **de-nested**: the event row commits in
- * [SqlSyncableRepository.upsert]'s own transaction first, then [StatsRecorder.record] runs afterwards
+ * [SqlSyncableRepository.upsert]'s own transaction first, then the cascade runs afterwards
  * in its own transactions (the `BookServiceImpl.setBookGenres` pattern). De-nesting is required, not
  * merely convenient, because the project's SQLDelight `suspendTransaction` body is a plain
  * (non-suspend) `transactionWithResult` lambda — a suspend hook call, which opens its own
@@ -82,22 +83,21 @@ class ListeningEventRepository(
      * Serializes the existence-sample + write pair per user, so two concurrent upserts of the same
      * event id (an at-least-once pending-op replay racing itself) cannot both sample "not yet
      * inserted" and both fire the stats hook. A separate instance from [StatsRecorder]'s own
-     * per-user lock — the two are never held at once (this lock is released before [StatsRecorder]'s
-     * is acquired), so a lock-ordering deadlock between them is structurally impossible.
+     * per-user lock. [upsert] takes this one inside [StatsRecorder]'s; nothing takes them the other way
+     * round ([upsertAllForImport] releases this one before it records), so they cannot deadlock.
      */
     private val firstInsertLock = KeyedMutex()
 
     /**
-     * Overrides the base upsert to fire `statsRecorder.record(StatsEvent.ListeningSessionClosed(...))`
-     * after the event row commits. See the class KDoc for why this is de-nested (sequential,
-     * post-commit) rather than nested in one transaction.
+     * Overrides the base upsert to count the span ([StatsEvent.ListeningSessionClosed]) after the event
+     * row commits, holding the recorder's per-user lock across both ([StatsRecorder.recordSession]). See the
+     * class KDoc for why this is de-nested (sequential, post-commit) rather than nested in one transaction.
      *
      * The stats hook fires only when the event row did not already exist: the pending-op queue
      * delivers at-least-once, and incremental stats accrual must stay idempotent under a re-fire of
      * an already-committed event id. [firstInsertLock] makes the existence sample and the write
      * atomic per user, so two concurrent replays of the same event id cannot both observe "not yet
-     * inserted". The lock is released BEFORE the stats cascade runs — [StatsRecorder] serializes
-     * itself with its own per-user lock, and [KeyedMutex] is not reentrant.
+     * inserted".
      */
     override suspend fun upsert(
         value: ListeningEventSyncPayload,
@@ -107,27 +107,27 @@ class ListeningEventRepository(
         // Without a user, no stats hook can fire — keep the plain path.
         if (userId == null) return super.upsert(value, clientOpId, userId)
 
-        val [alreadyExisted, result] =
-            firstInsertLock.withLock(userId) {
-                val ownerId =
-                    suspendTransaction(db) {
-                        db.listeningEventsQueries
-                            .selectById(value.id)
-                            .executeAsOneOrNull()
-                            ?.user_id
+        val commit: suspend () -> Pair<AppResult<ListeningEventSyncPayload>, ListeningEventSyncPayload?> = {
+            val [alreadyExisted, result] =
+                firstInsertLock.withLock(userId) {
+                    val ownerId =
+                        suspendTransaction(db) {
+                            db.listeningEventsQueries
+                                .selectById(value.id)
+                                .executeAsOneOrNull()
+                                ?.user_id
+                        }
+                    // An id that is someone else's event is answered as absent: the substrate would
+                    // otherwise hand that user's row back to this caller.
+                    if (ownerId != null && ownerId != userId) {
+                        true to notFoundFor(value.id)
+                    } else {
+                        (ownerId != null) to super.upsert(value, clientOpId, userId)
                     }
-                // An id that is someone else's event is answered as absent: the substrate would
-                // otherwise hand that user's row back to this caller.
-                if (ownerId != null && ownerId != userId) {
-                    true to notFoundFor(value.id)
-                } else {
-                    (ownerId != null) to super.upsert(value, clientOpId, userId)
                 }
-            }
-        if (result is AppResult.Success && !alreadyExisted) {
-            statsRecorder?.record(StatsEvent.ListeningSessionClosed(userId = userId, span = value))
+            result to value.takeIf { result is AppResult.Success && !alreadyExisted }
         }
-        return result
+        return statsRecorder?.recordSession(userId, commit) ?: commit().first
     }
 
     private fun notFoundFor(id: String): AppResult<ListeningEventSyncPayload> =

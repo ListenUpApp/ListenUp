@@ -23,12 +23,17 @@ import com.calypsan.listenup.server.media.ImageStore
 import com.calypsan.listenup.server.routes.AVATAR_MAX_BYTES
 import com.calypsan.listenup.server.services.ActivityRecorder
 import com.calypsan.listenup.server.services.ActivitySyncRepository
+import com.calypsan.listenup.server.services.BookReadsRepository
 import com.calypsan.listenup.server.services.PublicProfileMaintainer
+import com.calypsan.listenup.server.services.StatsRecorder
+import com.calypsan.listenup.server.services.UserStatsBackfillService
+import com.calypsan.listenup.server.services.UserStatsRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.PublicProfileRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
-import java.nio.file.Files
 import org.sqlite.SQLiteConfig
+import java.nio.file.Files
+import kotlin.time.Clock
 
 /**
  * The SQLDelight database + the driver behind it, over one freshly-migrated SQLite file —
@@ -358,7 +363,7 @@ fun ListenUpDatabase.roleOf(userId: String): UserRole =
 
 /**
  * Returns a [PublicProfileMaintainer] backed by [this] database, for use in tests that exercise
- * [com.calypsan.listenup.server.services.UserStatsUpdater] but don't assert on the public-profiles
+ * [com.calypsan.listenup.server.services.StatsRecorder] but don't assert on the public-profiles
  * projection. The maintainer's [PublicProfileMaintainer.refresh] is a structural no-op when the user
  * row doesn't exist — so tests that don't call [seedTestUser] pay no cost beyond a single SELECT per
  * stats write.
@@ -378,4 +383,23 @@ fun tempAvatarImageStore(): ImageStore =
     ImageStore(
         baseDir = kotlinx.io.files.Path(Files.createTempDirectory("listenup-test-avatars-").toString()),
         maxBytes = AVATAR_MAX_BYTES,
+    )
+
+/**
+ * The real [StatsRecorder] over this database, for tests that build the stats path by hand. Without a
+ * [publicProfileMaintainer] of their own they get one that writes to a bus nobody listens to.
+ */
+internal fun SqlTestDatabases.statsRecorder(
+    userStatsRepo: UserStatsRepository,
+    publicProfileMaintainer: PublicProfileMaintainer = sql.noOpPublicProfileMaintainer(),
+    clock: Clock = Clock.System,
+): StatsRecorder =
+    StatsRecorder(
+        sql = sql,
+        userStatsRepo = userStatsRepo,
+        bookReadsRepository = BookReadsRepository(db = sql),
+        publicProfileMaintainer = publicProfileMaintainer,
+        activityRecorder = activityRecorder(),
+        statsBackfill = UserStatsBackfillService(sql = sql, userStatsRepo = userStatsRepo, clock = clock),
+        clock = clock,
     )

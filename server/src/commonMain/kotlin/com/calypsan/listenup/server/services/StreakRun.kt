@@ -55,7 +55,10 @@ internal class StreakRun(
      * When the run reached [days] long: the first streak-day instant on its [days]th day — the moment
      * that day began to count. `null` if the run is shorter than that.
      */
-    fun reachedLengthAtMs(days: Int): Long? = firstInstantByDay[startDay.plus(DatePeriod(days = days - 1))]
+    fun reachedLengthAtMs(days: Int): Long? = firstInstantByDay[dayOfLength(days)]
+
+    /** The run's [days]th day: the one that made it [days] long. */
+    fun dayOfLength(days: Int): LocalDate = startDay.plus(DatePeriod(days = days - 1))
 }
 
 /**

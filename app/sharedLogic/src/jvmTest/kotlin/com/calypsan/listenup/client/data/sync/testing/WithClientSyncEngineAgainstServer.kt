@@ -117,7 +117,6 @@ import com.calypsan.listenup.server.services.ActivitySyncRepository
 import com.calypsan.listenup.server.services.BookReadsRepository
 import com.calypsan.listenup.server.services.StatsRecorder
 import com.calypsan.listenup.server.services.UserStatsBackfillService
-import com.calypsan.listenup.server.services.UserStatsUpdater
 import com.calypsan.listenup.server.sync.PublicProfileRepository
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
@@ -194,7 +193,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation as ServerCon
  *   pending op reached the server (client→server direction).
  * @property serverUserStatsRepository the server-side user-stats repository; use
  *   [com.calypsan.listenup.server.services.UserStatsRepository.getForUser] to assert that
- *   [UserStatsUpdater] populated the materialized stats row when a listening event was recorded.
+ *   [StatsRecorder] populated the materialized stats row when a listening event was recorded.
  * @property serverLibraryRepository the server-side library repository; use [LibraryRepository.upsert]
  *   to create or update a library row and publish its SSE event, and [LibraryRepository.softDelete]
  *   to tombstone it. The client [com.calypsan.listenup.client.data.sync.domains.librariesDomain]
@@ -967,9 +966,9 @@ private fun registerClientSyncHandlers(
  * only seeds a `libraries` DB row — it is never read from the filesystem on the sync write
  * path — so a throwaway temp dir is sufficient.
  *
- * The stats domain requires [UserStatsUpdater], which needs [UserStatsRepository] at
+ * The stats domain requires [StatsRecorder], which needs [UserStatsRepository] at
  * runtime (write path) and is needed by [ListeningEventRepository] at construction. The
- * `lateinit` trick from [SyncTestApplication] breaks the circular reference: the updater
+ * `lateinit` trick from [SyncTestApplication] breaks the circular reference: the healer
  * lambda captures the `lateinit var` that is assigned immediately after construction.
  */
 private fun buildServerRepositories(
@@ -1017,19 +1016,18 @@ private fun buildServerRepositories(
     val playbackPositionRepo =
         PlaybackPositionRepository(serverSqlDb, bus, registry, activeSessionRepo = activeSessionRepo)
 
-    // Break the UserStatsRepository ↔ UserStatsUpdater cycle with a lateinit, matching
+    // Break the UserStatsRepository ↔ StatsRecorder cycle with a lateinit, matching
     // the pattern in SyncTestApplication.
-    lateinit var statsUpdater: UserStatsUpdater
+    lateinit var statsRecorder: StatsRecorder
     val userStatsRepo =
         UserStatsRepository(
             db = serverSqlDb,
             bus = bus,
             registry = registry,
-            userStatsUpdaterProvider = { statsUpdater },
+            staleStatsHealer = { statsRecorder },
         )
     val publicProfileMaintainer =
         PublicProfileMaintainer(serverSqlDb, PublicProfileRepository(serverSqlDb, bus, registry))
-    statsUpdater = UserStatsUpdater(sql = serverSqlDb, userStatsRepo = userStatsRepo)
     // The activities syncable repo registers in the shared registry (+ driver) so the domain
     // participates in the harness's in-process sync (catch-up/digest/firehose). Built here (not
     // buried inside buildStatsRecorder) so the recorder can be exposed on the scope for e2e tests.
@@ -1037,7 +1035,7 @@ private fun buildServerRepositories(
         ActivityRecorder(
             syncRepo = ActivitySyncRepository(db = serverSqlDb, bus = bus, registry = registry, driver = serverDriver),
         )
-    val statsRecorder =
+    statsRecorder =
         buildStatsRecorder(serverSqlDb, userStatsRepo, publicProfileMaintainer, activityRecorder)
     val listeningEventRepo =
         ListeningEventRepository(

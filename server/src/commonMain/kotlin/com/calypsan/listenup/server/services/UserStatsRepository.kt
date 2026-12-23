@@ -7,13 +7,17 @@ import com.calypsan.listenup.core.UserStatsId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.User_stats
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
+import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.IdRev
 import com.calypsan.listenup.server.sync.SqlFragment
 import com.calypsan.listenup.server.sync.SqlSyncableRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.SyncableSubstrateQueries
+import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlin.time.Clock
+
+private val log = loggerFor<UserStatsRepository>()
 
 /**
  * SQLDelight syncable repository for per-user materialized listening stats (Playback P2).
@@ -31,8 +35,8 @@ import kotlin.time.Clock
  * value class returns `"UserStatsId(value=foo)"`, which would corrupt every column the id is
  * written to.
  *
- * `userStatsUpdaterProvider` is a lazy provider rather than a direct reference to break what
- * would otherwise be a construction-time circular dependency: [UserStatsUpdater] depends on
+ * `staleStatsHealer` is a lazy provider rather than a direct reference to break what
+ * would otherwise be a construction-time circular dependency: [StatsRecorder] depends on
  * [UserStatsRepository] (to write recomputed rows), so the provider is invoked only on first use
  * inside [pullSince] — by which time the Koin container has fully resolved both singletons.
  */
@@ -41,7 +45,7 @@ class UserStatsRepository(
     bus: ChangeBus,
     registry: SyncRegistry,
     clock: Clock = Clock.System,
-    private val userStatsUpdaterProvider: () -> UserStatsUpdater? = { null },
+    private val staleStatsHealer: () -> StaleStatsHealer? = { null },
 ) : SqlSyncableRepository<UserStatsSyncPayload, UserStatsId>(
         db = db,
         bus = bus,
@@ -216,14 +220,16 @@ class UserStatsRepository(
     /**
      * Re-derives [userId]'s stats (window totals AND current streak) and refreshes the projection
      * when the stats row is older than [STATS_STALENESS_LIMIT_MS] — the lazy correction path described
-     * on [pullSince]. A no-op when no updater is wired, the user has no stats row yet, or nothing drifted.
+     * on [pullSince]. A no-op when no healer is wired, the user has no stats row yet, or nothing drifted.
+     * Best-effort: a failure leaves the row as it was for the sweep to correct, and must not fail the sync.
      */
     private suspend fun healStatsIfStale(userId: String) {
-        val updater = userStatsUpdaterProvider() ?: return
+        val healer = staleStatsHealer() ?: return
         val existing = getForUser(userId) ?: return
         val now = clock.now().toEpochMilliseconds()
         if (now - existing.updatedAt > STATS_STALENESS_LIMIT_MS) {
-            val _ = updater.healStaleStats(userId, asOfMs = now)
+            runCatchingCancellable { healer.healStaleStats(userId) }
+                .onFailure { log.warn(it) { "stats heal on pull failed user=$userId; the sweep will correct it" } }
         }
     }
 

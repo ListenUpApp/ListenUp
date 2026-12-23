@@ -95,22 +95,14 @@ SELECT * FROM listening_events
 WHERE user_id = :userId AND deleted_at IS NULL
 ORDER BY ended_at ASC;
 
--- Stats support: a user's all-time listening in one aggregate — every span truncated to whole seconds
--- BEFORE summing (as a per-row walk does), and the distinct books started. Recomputed from every event, so
--- the stats stay self-healing without loading the rows.
-statsTotalsForUser:
-SELECT
-    CAST(COALESCE(SUM((ended_at - started_at) / 1000), 0) AS INTEGER) AS total_seconds,
-    COUNT(DISTINCT book_id) AS books_started
+-- Stats support: every live span of a user, oldest end first. The totals are added up in Kotlin by the one
+-- rule every surface shares (countedOnce in :contract): time two devices played at once counts once, which a
+-- SUM over rows cannot express. Recomputed from every span, so the stats stay self-healing.
+selectSpansForUser:
+SELECT book_id, started_at, ended_at
 FROM listening_events
-WHERE user_id = :userId AND deleted_at IS NULL;
-
--- Stats support: whole seconds of the spans that ENDED at/after :windowStartMs, each counted whole —
--- StatsWindow.secondsCounted's rule, summed in SQL.
-statsSecondsEndedSinceForUser:
-SELECT CAST(COALESCE(SUM((ended_at - started_at) / 1000), 0) AS INTEGER)
-FROM listening_events
-WHERE user_id = :userId AND deleted_at IS NULL AND ended_at >= :windowStartMs;
+WHERE user_id = :userId AND deleted_at IS NULL
+ORDER BY ended_at ASC;
 
 -- Stats support: does the user have any OTHER event for this book (excluding :excludingId)?
 -- Backs the "first event for this book" booksStarted increment.
@@ -120,15 +112,21 @@ SELECT EXISTS(
     WHERE user_id = :userId AND book_id = :bookId AND id != :excludingId
 );
 
--- Stats support: SUM of wall-clock seconds for live events that ended at/after :windowStartMs — the
--- StatsWindow counting rule: a span that began before the window but ended inside it counts whole,
--- exactly as Home counts it (per-row integer seconds, like StatsWindow.secondsCounted). Soft-deleted
--- rows are excluded (deleted_at IS NULL) so the window agrees with the all-time and streak reads that
--- derive from the same primitive. Returns 0 when no live rows fall in the window.
-sumWallSecondsEndedSince:
-SELECT CAST(COALESCE(SUM((ended_at - started_at) / 1000), 0) AS INTEGER)
+-- Stats support: the live spans needed to total the window that opens at :windowStartMs — those that ended in
+-- it, plus the earlier ones that overlap them, whose time is already counted outside the window.
+selectSpansForWindow:
+SELECT book_id, started_at, ended_at
 FROM listening_events
-WHERE user_id = :userId AND ended_at >= :windowStartMs AND deleted_at IS NULL;
+WHERE user_id = :userId AND deleted_at IS NULL
+  AND ended_at >= MIN(
+      :windowStartMs,
+      COALESCE(
+          (SELECT MIN(w.started_at) FROM listening_events w
+           WHERE w.user_id = :userId AND w.deleted_at IS NULL AND w.ended_at >= :windowStartMs),
+          :windowStartMs
+      )
+  )
+ORDER BY ended_at ASC;
 
 -- Stats support: content coverage (summed end-start position deltas, negatives clamped to 0) a user
 -- accrued on :bookId strictly after :sinceMs. Drives the re-read coverage rule — a genuine re-read
@@ -139,12 +137,11 @@ SELECT CAST(COALESCE(SUM(MAX(end_position_ms - start_position_ms, 0)), 0) AS INT
 FROM listening_events
 WHERE user_id = :userId AND book_id = :bookId AND ended_at > :sinceMs AND deleted_at IS NULL;
 
--- Real-listen support: total wall-clock listening (ms) a user put into :bookId in spans that ended
--- after :sinceMs — i.e. within the current listen-through. Spans are counted whole rather than
--- clipped at :sinceMs: a listen-through's start is stamped from the first position write, which can
--- land a few seconds into the very span that began it. Live rows only.
-sumWallMsForBookEndedAfter:
-SELECT CAST(COALESCE(SUM(ended_at - started_at), 0) AS INTEGER)
+-- Real-listen support: the live spans of :bookId that ended after :sinceMs — i.e. within the current
+-- listen-through. Spans are taken whole rather than clipped at :sinceMs: a listen-through's start is stamped
+-- from the first position write, which can land a few seconds into the very span that began it.
+selectSpansForBookEndedAfter:
+SELECT started_at, ended_at
 FROM listening_events
 WHERE user_id = :userId AND book_id = :bookId AND ended_at > :sinceMs AND deleted_at IS NULL;
 

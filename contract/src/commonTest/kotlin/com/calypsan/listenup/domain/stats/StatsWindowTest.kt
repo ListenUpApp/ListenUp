@@ -52,22 +52,4 @@ class StatsWindowTest :
             StatsWindow.Week.startMs(justBefore, edmonton) shouldBe ms("2026-09-26T06:00:00Z")
             StatsWindow.Week.startMs(justAfter, edmonton) shouldBe ms("2026-09-27T06:00:00Z")
         }
-
-        test("a span that ends inside the window counts whole, even if it began before it") {
-            val start = ms("2026-09-26T06:00:00Z")
-            StatsWindow.secondsCounted(
-                startedAtMs = start - 20 * 60_000L,
-                endedAtMs = start + 20 * 60_000L,
-                windowStartMs = start,
-            ) shouldBe 40 * 60L
-        }
-
-        test("a span that ended before the window counts nothing") {
-            val start = ms("2026-09-26T06:00:00Z")
-            StatsWindow.secondsCounted(
-                startedAtMs = start - 60_000L,
-                endedAtMs = start - 1L,
-                windowStartMs = start,
-            ) shouldBe 0L
-        }
     })

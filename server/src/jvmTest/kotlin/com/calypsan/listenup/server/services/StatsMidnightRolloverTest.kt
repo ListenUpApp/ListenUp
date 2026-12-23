@@ -6,6 +6,7 @@ import com.calypsan.listenup.server.sync.PublicProfileRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.MutableClock
 import com.calypsan.listenup.server.testing.seedTestUser
+import com.calypsan.listenup.server.testing.statsRecorder
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -26,8 +27,7 @@ class StatsMidnightRolloverTest :
 
         test("the sweep ticks at least hourly") {
             withSqlDatabase {
-                val updater = UserStatsUpdater(sql = sql, userStatsRepo = UserStatsRepository(sql, ChangeBus(), SyncRegistry()))
-                val task = StatsFreshnessSweepTask(sql = sql, updater = updater)
+                val task = StatsFreshnessSweepTask(sql = sql, healer = { false })
                 (task.interval <= 1.hours) shouldBe true
             }
         }
@@ -42,8 +42,8 @@ class StatsMidnightRolloverTest :
                 val statsRepo = UserStatsRepository(db = sql, bus = bus, registry = SyncRegistry(), clock = clock)
                 val profileRepo = PublicProfileRepository(db = sql, bus = bus, registry = SyncRegistry(), clock = clock)
                 val maintainer = PublicProfileMaintainer(sql = sql, publicProfileRepo = profileRepo, clock = clock)
-                val updater = UserStatsUpdater(sql = sql, userStatsRepo = statsRepo, publicProfileMaintainer = maintainer)
-                val sweep = StatsFreshnessSweepTask(sql = sql, updater = updater, clock = clock)
+                val healer = statsRecorder(statsRepo, maintainer, clock)
+                val sweep = StatsFreshnessSweepTask(sql = sql, healer = healer, clock = clock)
 
                 // simon: 40 min ending Sep 26 00:20 MDT (the oldest day of this week) + 1h today.
                 sql.insertSpan(

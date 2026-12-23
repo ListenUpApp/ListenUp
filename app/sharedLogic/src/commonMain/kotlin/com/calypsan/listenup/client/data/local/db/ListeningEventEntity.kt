@@ -162,32 +162,33 @@ internal interface ListeningEventDao {
     suspend fun getLatestEventTimestamp(): Long?
 
     /**
-     * Observe events for a specific user within a time window (exclusive upper bound).
-     *
-     * Scoped to [userId] so cross-user events never contaminate stats. Tombstoned
-     * events ([deletedAt] != null) are excluded — they represent server-reconciled
-     * deletes and must not inflate stats.
+     * Observe the live spans needed to total the window that opens at [startMs], for [userId] only: those that
+     * ended in it, plus the earlier ones that overlap them, whose time is already counted outside the window
+     * (see [com.calypsan.listenup.domain.stats.countedOnce]). There is no upper bound, so a span is seen the
+     * moment it lands. Re-emits whenever `listening_events` changes.
      *
      * @param userId The user whose events to observe.
-     * @param startMs Inclusive lower bound (epoch ms) on [endedAt].
-     * @param endMs Exclusive upper bound (epoch ms) on [endedAt].
-     * @return Flow that re-emits the full matching list whenever any row in
-     *   [tableName] changes (Room reactive semantics).
+     * @param startMs When the window opens (epoch ms), inclusive, compared with [ListeningEventEntity.endedAt].
      */
     @Query(
         """
         SELECT * FROM listening_events
         WHERE userId = :userId
-          AND endedAt >= :startMs
-          AND endedAt < :endMs
           AND deletedAt IS NULL
+          AND endedAt >= MIN(
+              :startMs,
+              COALESCE(
+                  (SELECT MIN(w.startedAt) FROM listening_events w
+                   WHERE w.userId = :userId AND w.deletedAt IS NULL AND w.endedAt >= :startMs),
+                  :startMs
+              )
+          )
         ORDER BY endedAt DESC
     """,
     )
-    fun observeWithinWindow(
+    fun observeForWindow(
         userId: String,
         startMs: Long,
-        endMs: Long,
     ): Flow<List<ListeningEventEntity>>
 
     /** All rows (including tombstones) with [revision][ListeningEventEntity.revision] <= [max], for digest computation. */

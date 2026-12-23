@@ -27,7 +27,7 @@ private const val ROUND_TRIP_TIMEOUT_SECONDS = 30
  *
  * 1. **Server→client sync.** [serverListeningEventRepository.upsert] publishes per-user
  *    SSE events for both `listening_events` (the new row) and `user_stats` (the
- *    [com.calypsan.listenup.server.services.UserStatsUpdater]-derived row). Both events
+ *    [com.calypsan.listenup.server.services.StatsRecorder]-derived row). Both events
  *    cross the real SSE firehose and land in the client's Room tables.
  *
  * 2. **Client→server sync.** [ListeningEventRecorder.onPlay] + [ListeningEventRecorder.onPause]
@@ -85,8 +85,8 @@ class ListeningEventEndToEndTest :
                 // Non-zero revision proves the row arrived via the domain handler, not as a stub.
                 clientEvent.revision shouldBeGreaterThan 0L
 
-                // ── Assert 2: stats row populates in client Room `user_stats` via UserStatsUpdater
-                // The server's UserStatsUpdater fires atomically on the event upsert and publishes
+                // ── Assert 2: stats row populates in client Room `user_stats` via StatsRecorder
+                // The server's StatsRecorder fires atomically on the event upsert and publishes
                 // a user_stats SSE event in the same transaction. Poll until it lands.
                 val clientStats =
                     withTimeout(ROUND_TRIP_TIMEOUT_SECONDS.seconds) {
@@ -167,7 +167,7 @@ class ListeningEventEndToEndTest :
                 serverEvent.bookId shouldBe "book-e2e-2"
                 serverEvent.revision shouldBeGreaterThan 0L
 
-                // Stats must reflect the 30-second span via UserStatsUpdater.
+                // Stats must reflect the 30-second span via StatsRecorder.
                 val serverStats =
                     withTimeout(ROUND_TRIP_TIMEOUT_SECONDS.seconds) {
                         var stats = serverUserStatsRepository.getForUser("u1")

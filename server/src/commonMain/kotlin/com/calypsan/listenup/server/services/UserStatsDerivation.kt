@@ -1,8 +1,11 @@
 package com.calypsan.listenup.server.services
 
+import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.api.sync.UserStatsSyncPayload
 import com.calypsan.listenup.domain.stats.StatsWindow
 import com.calypsan.listenup.domain.stats.StreakReducer
+import com.calypsan.listenup.domain.stats.countedOnce
+import com.calypsan.listenup.domain.stats.secondsSince
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Instant
@@ -66,37 +69,28 @@ suspend fun reconcileBookReadsFromPositions(
  * `null` (default) to have this function read it itself; callers that already read the home
  * timezone for another step of the same cascade (e.g. [StatsRecorder]) should pass it through to
  * avoid a second read of the same row.
+ *
+ * [spans] is the user's whole history ([listenSpansOf]), for a caller that has already read it.
  */
 suspend fun deriveUserStats(
     sql: ListenUpDatabase,
     userId: String,
     nowMs: Long,
     tz: TimeZone? = null,
+    spans: List<ListenSpan>? = null,
 ): UserStatsSyncPayload {
     val userTz = tz ?: sql.homeTimeZone(userId)
     val now = Instant.fromEpochMilliseconds(nowMs)
     val weekStart = StatsWindow.Week.startMs(now, userTz)
     val monthStart = StatsWindow.Month.startMs(now, userTz)
 
-    // 1–3. Every listening field still comes from ALL committed events, but as SQL aggregates rather than a
-    //    walk over loaded rows: the all-time total and distinct started books, the two calendar-window sums
-    //    (local midnight in the home timezone, each span counted whole when it ended inside the window — the
-    //    rule Home applies, StatsWindow.secondsCounted), and the ended-at instants for the day set. Day
-    //    bucketing stays in Kotlin, in the home timezone, so DST and fractional offsets stay exact.
-    val listening =
-        suspendTransaction(sql) {
-            val queries = sql.listeningEventsQueries
-            val totals = queries.statsTotalsForUser(userId).executeAsOne()
-            ListeningAggregates(
-                // COALESCE makes it non-null; SQLDelight types a CAST column in a multi-column row as nullable.
-                totalSeconds = totals.total_seconds ?: 0L,
-                booksStarted = totals.books_started.toInt(),
-                secondsSinceWeekStart = queries.statsSecondsEndedSinceForUser(userId, weekStart).executeAsOne(),
-                secondsSinceMonthStart = queries.statsSecondsEndedSinceForUser(userId, monthStart).executeAsOne(),
-                endedAtAscending = queries.selectEndedAtForUserSince(userId, Long.MIN_VALUE).executeAsList(),
-            )
-        }
-    val listeningDays = listening.endedAtAscending.map { localDayOf(it, userTz) }
+    // 1–3. Every listening field comes from ALL committed spans: the distinct started books, the all-time and
+    //    calendar-window totals by the shared rule (countedOnce: time two devices played at once counts once,
+    //    each span otherwise whole on the day it ended — what Home shows), and the days for the streak. Day
+    //    bucketing is in the home timezone, so DST and fractional offsets stay exact.
+    val history = spans ?: listenSpansOf(sql, userId)
+    val counted = history.countedOnce()
+    val listeningDays = history.map { localDayOf(it.endedAtMs, userTz) }
 
     // 4. Finished-book count from the `book_reads` primitive (re-reads counted). All-time and windowed
     //    finished-books now derive from the same table, so they cannot disagree.
@@ -127,10 +121,10 @@ suspend fun deriveUserStats(
 
     return UserStatsSyncPayload(
         id = userId,
-        totalSecondsAllTime = listening.totalSeconds,
-        totalSecondsLast7Days = listening.secondsSinceWeekStart,
-        totalSecondsLast30Days = listening.secondsSinceMonthStart,
-        booksStarted = listening.booksStarted,
+        totalSecondsAllTime = counted.secondsSince(Long.MIN_VALUE),
+        totalSecondsLast7Days = counted.secondsSince(weekStart),
+        totalSecondsLast30Days = counted.secondsSince(monthStart),
+        booksStarted = history.distinctBy { it.bookId }.size,
         booksFinished = booksFinished,
         currentStreakDays = streaks.current,
         longestStreakDays = streaks.longest,
@@ -142,11 +136,17 @@ suspend fun deriveUserStats(
     )
 }
 
-/** What [deriveUserStats] reads from `listening_events`: the aggregates, plus the instants the day set is built from. */
-private data class ListeningAggregates(
-    val totalSeconds: Long,
-    val booksStarted: Int,
-    val secondsSinceWeekStart: Long,
-    val secondsSinceMonthStart: Long,
-    val endedAtAscending: List<Long>,
-)
+/** Every live span of [userId], oldest end first. */
+internal suspend fun listenSpansOf(
+    sql: ListenUpDatabase,
+    userId: String,
+): List<ListenSpan> =
+    suspendTransaction(sql) {
+        sql.listeningEventsQueries.selectSpansForUser(userId, listenSpanOf(userId)).executeAsList()
+    }
+
+/** Maps a `(book_id, started_at, ended_at)` row to the [ListenSpan] of [userId] the shared counting rule takes. */
+internal fun listenSpanOf(userId: String): (String, Long, Long) -> ListenSpan =
+    { bookId, startedAt, endedAt ->
+        ListenSpan(userId = userId, bookId = bookId, startedAtMs = startedAt, endedAtMs = endedAt)
+    }

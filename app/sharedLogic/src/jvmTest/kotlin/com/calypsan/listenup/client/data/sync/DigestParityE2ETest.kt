@@ -220,7 +220,7 @@ class DigestParityE2ETest :
             val serverDriver =
                 DatabaseFactory.init(DatabaseConfig(jdbcUrl = "jdbc:sqlite:${tmp.absolutePath}")).sqlDriver
             val serverSqlDb = ServerSqlDatabase(serverDriver)
-            // null userStatsUpdater is safe here — stats accrual is not under test.
+            // A null statsRecorder is safe here — stats accrual is not under test.
             val listeningEventRepo =
                 ListeningEventRepository(db = serverSqlDb, bus = ChangeBus(), registry = SyncRegistry())
 

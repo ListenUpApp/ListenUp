@@ -13,6 +13,7 @@ import com.calypsan.listenup.server.hardcover.HARDCOVER_SCOPES
 import com.calypsan.listenup.server.hardcover.HardcoverLinker
 import com.calypsan.listenup.server.hardcover.HardcoverTokenCipher
 import com.calypsan.listenup.server.module
+import com.calypsan.listenup.server.scheduler.StatsFreshnessSweepTask
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.nondeterministic.eventually
@@ -31,6 +32,7 @@ import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.seconds
 import org.koin.ktor.ext.get as koinGet
+import org.koin.ktor.ext.getKoin
 
 private const val USER = "hc-restore-user"
 
@@ -82,6 +84,12 @@ class RestoreHardcoverKeysE2ETest :
                     HardcoverConnection.Broken(HardcoverBrokenReason.CANNOT_DECRYPT, "reader")
                 notificationsFor(USER) shouldBe
                     [NotificationEvent.HardcoverReconnect(HardcoverBrokenReason.CANNOT_DECRYPT)]
+            }
+        }
+
+        test("the running server hands the stats sweep to a restore, so old totals are corrected after it") {
+            restoreRig { _, _ ->
+                application.getKoin().getAll<AfterRestore>() shouldContain application.koinGet<StatsFreshnessSweepTask>()
             }
         }
     })

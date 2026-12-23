@@ -35,7 +35,8 @@ import org.koin.dsl.module
  * The [com.calypsan.listenup.server.sync.ChangeBus] singleton — resolved from `syncModule`
  * — is threaded into [RestoreOrchestrator] so a completed restore broadcasts a
  * re-baseline nudge to every connected device. Every [AfterRestore] bound in the container (the
- * Hardcover key migration, from `hardcoverModule`) runs after each successful restore.
+ * Hardcover key migration, from `hardcoverModule`, and the stats sweep, from `playbackModule`) runs after
+ * each successful restore.
  */
 fun backupModule(
     homeDir: Path,

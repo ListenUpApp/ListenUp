@@ -75,6 +75,14 @@ SELECT EXISTS(
       AND occurred_at >= :run_started_at
 );
 
+-- True iff the hours milestone :milestone_value is already on record. Hours only ever add up, so it is announced
+-- once; a total that was corrected down and climbs past it again does not repeat it. Tombstones count.
+hasListeningMilestone:
+SELECT EXISTS(
+    SELECT 1 FROM activities
+    WHERE user_id = :user_id AND type = 'listening_milestone' AND milestone_value = :milestone_value
+);
+
 -- The (user, book) pairs announced as finished more often than the user has ListenUp reads of the
 -- book — a finish merged into an earlier read used to announce itself anyway. A pair with no read at
 -- all is left out: nothing says which of its announcements is the true one. FinishAnnouncementSweep
