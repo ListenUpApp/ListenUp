@@ -7,6 +7,7 @@ import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -539,25 +540,93 @@ class ListenUpSessionCallbackTest {
         }
     }
 
+    // Media3 turns every Play on an empty player into a resumption, so a Play that follows a tap too soon asked for the
+    // book loaded before, and took back the one just tapped.
     @Test
-    fun `pressing play to resume replaces a start still being prepared`() {
+    fun `pressing play while a tapped book is being prepared leaves the start alone`() {
         val slowA = CompletableDeferred<Unit>()
+        val prepared = mutableListOf<BookId>()
         val activated = mutableListOf<BookId>()
         val callback =
             startCallback(
                 loadedBookId = BookId("loaded"),
+                prepared = prepared,
                 activated = activated,
                 answer = AppResult.Success(preparedBook()),
                 onPrepare = { if (it == BookId("a")) slowA.await() },
             )
         withControllers(callback) {
-            val replaced = StartRequest.SET.ask([tapOn("a")])
-            val _ = resumption(isForPlayback = true)
-            slowA.complete(Unit)
+            val start = StartRequest.SET.ask([tapOn("a")])
+            val play = resumption(isForPlayback = true)
 
-            replaced.isCancelled shouldBe true
-            activated shouldBe [BookId("loaded")]
+            play.isCancelled shouldBe true
+            slowA.complete(Unit)
+            start.isDone shouldBe true
+            start.isCancelled shouldBe false
         }
+        prepared shouldBe [BookId("a")]
+        activated shouldBe [BookId("a")]
+    }
+
+    // The same through Media3 and a real player: having no resumption to play, Media3 presses Play on the empty player
+    // all the same. That has to be what sets the tapped book going when its queue comes, at its saved place.
+    @Test
+    fun `the tapped book plays once it is ready when play was pressed meanwhile`() {
+        val slowA = CompletableDeferred<Unit>()
+        val prepared = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                loadedBookId = BookId("loaded"),
+                prepared = prepared,
+                answer = AppResult.Success(preparedBook()),
+                onPrepare = { if (it == BookId("a")) slowA.await() },
+            )
+        val player = ExoPlayer.Builder(context).build()
+        val asTheServiceShowsIt = ChapterWindowPlayer(player, { [] }, { null }, { SystemStringsHolder().current })
+        try {
+            withControllers(callback, asTheServiceShowsIt) {
+                asking.controller.setMediaItem(tapOn("a"))
+                settle()
+                bystander.controller.play()
+                settle()
+                player.mediaItemCount shouldBe 0
+                slowA.complete(Unit)
+                settle()
+
+                player.currentMediaItem?.mediaId shouldBe "af-1"
+                player.currentPosition shouldBe 10_000L
+                player.playWhenReady shouldBe true
+                player.playbackState shouldBe Player.STATE_BUFFERING
+            }
+        } finally {
+            player.release()
+        }
+        prepared shouldBe [BookId("a")]
+    }
+
+    @Test
+    fun `pressing play to resume replaces a resume card still being prepared`() {
+        val slowCard = CompletableDeferred<Unit>()
+        val prepared = mutableListOf<BookId>()
+        val activated = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                loadedBookId = BookId("loaded"),
+                prepared = prepared,
+                activated = activated,
+                answer = AppResult.Success(preparedBook()),
+                onPrepare = { if (prepared.size == 1) slowCard.await() },
+            )
+        withControllers(callback) {
+            val card = resumption(isForPlayback = false)
+            val play = resumption(isForPlayback = true)
+            slowCard.complete(Unit)
+
+            card.isCancelled shouldBe true
+            play.isDone shouldBe true
+            play.isCancelled shouldBe false
+        }
+        activated shouldBe [BookId("loaded")]
     }
 
     // The system also asks only to draw its resume card. Nobody pressed anything, so it must not cost anyone a start,

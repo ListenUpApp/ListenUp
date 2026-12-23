@@ -481,8 +481,12 @@ internal class ListenUpSessionCallback(
      * intention to start audio; `true` means the user actually pressed play and playback should
      * start once resolved. Our preparation work — reading this device's loaded book and resolving
      * its start position — is needed to answer either request, so both are prepared alike. They differ
-     * where nobody pressed anything: with `false` a refusal isn't explained, and the request gives
-     * way to any start ([StartsInFlight]).
+     * in that with `false`, where nobody pressed anything, a refusal isn't explained and a resumption
+     * with `true` takes its place.
+     *
+     * Neither takes the place of a start in flight ([StartsInFlight.resumeWith]). Media3 asks for one at
+     * every Play on an empty player, a Play right after a book was tapped included. It is cancelled, and
+     * Media3 then presses Play on the player regardless, so the tapped book plays as soon as it is ready.
      */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -493,7 +497,7 @@ internal class ListenUpSessionCallback(
 
         return answerStart(
             tag = "PlaybackResumption",
-            isForPlayback = isForPlayback,
+            launchAnswer = { startsInFlight.resumeWith(isForPlayback, it) },
             tellWhyNot = { if (isForPlayback) mediaSession.sendError(controller, it) },
             resolve = { mediaResolver.resolveResumption() },
             answer = { it.becomeQueue(C.INDEX_UNSET, C.TIME_UNSET, requestItemCount = 1) },
@@ -509,44 +513,39 @@ internal class ListenUpSessionCallback(
      * reason follows through [tellWhyNot]. It follows rather than leads so that nothing about finding or sending the
      * words can hold up or lose the answer.
      *
-     * The last start asked for wins ([StartsInFlight]), the app's own finished queue included: one still being answered
-     * when the next arrives is cancelled. Its future ends cancelled, which Media3 takes as it does a failure, and
-     * nothing is said, because whoever asked has moved on. Without [isForPlayback] the request is no start at all, and
-     * gives way to any.
+     * The last request to name what to play wins ([StartsInFlight]), the app's own finished queue included: one still
+     * being answered when it arrives is cancelled. [launchAnswer] is where a resumption, which names nothing, gives way
+     * instead. A cancelled request's future ends cancelled, which Media3 takes as it does a failure, and nothing is
+     * said, because it is no longer what the listener is waiting for.
      */
     private fun <T : Any> answerStart(
         tag: String,
-        isForPlayback: Boolean = true,
+        launchAnswer: (suspend CoroutineScope.() -> Unit) -> Job = startsInFlight::replaceWith,
         tellWhyNot: (SessionError) -> Unit,
         resolve: suspend () -> StartResolution,
         answer: (StartResolution.Ready) -> T,
     ): ListenableFuture<T> =
         CallbackToFutureAdapter.getFuture { completer ->
-            val answering: suspend CoroutineScope.() -> Unit = {
-                try {
-                    when (val resolution = resolve()) {
-                        is StartResolution.Ready -> {
-                            completer.set(answer(resolution))
-                        }
-
-                        is StartResolution.Refused -> {
-                            val reason = resolution.reason
-                            completer.setException(IllegalStateException("$tag refused: $reason"))
-                            if (reason is StartRefusal.Tellable) tellWhyNot(reason.toSessionError(copy))
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Could not answer $tag" }
-                    completer.setException(e)
-                }
-            }
             val request =
-                if (isForPlayback) {
-                    startsInFlight.replaceWith(answering)
-                } else {
-                    startsInFlight.giveWayWith(answering)
+                launchAnswer {
+                    try {
+                        when (val resolution = resolve()) {
+                            is StartResolution.Ready -> {
+                                completer.set(answer(resolution))
+                            }
+
+                            is StartResolution.Refused -> {
+                                val reason = resolution.reason
+                                completer.setException(IllegalStateException("$tag refused: $reason"))
+                                if (reason is StartRefusal.Tellable) tellWhyNot(reason.toSessionError(copy))
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.error(e) { "Could not answer $tag" }
+                        completer.setException(e)
+                    }
                 }
             // On completion, because a request cancelled before its turn on the thread never runs at all.
             val _ = request.invokeOnCompletion { cause -> if (cause is CancellationException) completer.setCancelled() }
