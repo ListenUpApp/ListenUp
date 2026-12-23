@@ -150,7 +150,7 @@ class AndroidPlaybackController(
 
     override fun stop() {
         scope.launch {
-            holder.awaitController()?.stop()
+            holder.awaitController()?.letGoOfBook()
         }
     }
 
