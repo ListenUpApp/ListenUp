@@ -182,6 +182,13 @@ struct ProfileActions: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            NavigationLink(value: ListeningHistoryDestination()) {
+                actionRow(icon: "clock.arrow.circlepath", title: String(localized: "history.title_ios"))
+            }
+            .buttonStyle(.plain)
+
+            Divider().padding(.leading, 54)
+
             NavigationLink(value: SettingsDestination()) {
                 actionRow(icon: "gearshape", title: String(localized: "common.settings"))
             }
