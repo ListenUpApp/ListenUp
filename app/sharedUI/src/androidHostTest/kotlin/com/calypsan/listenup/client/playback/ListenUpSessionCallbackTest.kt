@@ -25,6 +25,7 @@ import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -63,8 +64,10 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlin.time.measureTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -435,6 +438,187 @@ class ListenUpSessionCallbackTest {
 
             settle()
             asking.errors.shouldBeEmpty()
+        }
+    }
+
+    // ── The last thing asked for is what plays ────────────────────────────────
+    //
+    // Each request from today's cars runs on its own. A slow first book that finished last replaced the second, with
+    // progress then filed under it, and a slow failure spoke up about a book nobody was waiting for any more.
+
+    @Test
+    fun `a second book asked for while the first is still being prepared is the one that plays`() {
+        val slowA = CompletableDeferred<Unit>()
+        val activated = mutableListOf<BookId>()
+        val transport = FakePlaybackTransport(null, 0L)
+        val player = queuePlayer()
+        val callback =
+            startCallback(
+                activated = activated,
+                answer = AppResult.Success(preparedBook()),
+                transport = transport,
+                onPrepare = { if (it == BookId("a")) slowA.await() },
+            )
+        withControllers(callback, player) {
+            // Two controllers, because Media3 already holds one controller's own requests in line.
+            asking.controller.setMediaItem(tapOn("a"))
+            settle()
+            bystander.controller.setMediaItem(tapOn("b"))
+            settle()
+            slowA.complete(Unit)
+            settle()
+
+            player.queueCalls.size shouldBe 1
+            activated shouldBe [BookId("b")]
+            transport.appliedSpeeds.size shouldBe 1
+        }
+    }
+
+    @Test
+    fun `a book replaced before it could fail says nothing about it`() {
+        StartRequest.entries.forEach { request ->
+            val slowA = CompletableDeferred<Unit>()
+            withControllers(startCallback(onPrepare = { if (it == BookId("a")) slowA.await() })) {
+                val _ = request.ask([tapOn("a")])
+                val _ = StartRequest.SET.ask([MediaItem.EMPTY])
+                slowA.complete(Unit)
+
+                settle()
+                asking.errors.shouldBeEmpty()
+            }
+        }
+    }
+
+    // Refused already, but still finding out why when the next book is asked for.
+    @Test
+    fun `a book replaced while its reason is still being looked up says nothing about it`() {
+        val slowReason = CompletableDeferred<Set<BookId>>()
+        val reasons = testFailedStartReasons(held = flow { emit(slowReason.await()) })
+        withControllers(startCallback(failedStartReasons = reasons)) {
+            val _ = StartRequest.SET.ask([tapOn("a")])
+            val _ = StartRequest.SET.ask([MediaItem.EMPTY])
+            slowReason.complete(emptySet())
+
+            settle()
+            asking.errors.shouldBeEmpty()
+        }
+    }
+
+    // Whatever asked is waiting on the answer: Media3 holds a controller's later requests until it comes.
+    @Test
+    fun `the start that was replaced ends there and then, without a place to start`() {
+        withControllers(startCallback(onPrepare = { if (it == BookId("a")) awaitCancellation() })) {
+            val replaced = StartRequest.SET.ask([tapOn("a")])
+            replaced.isDone shouldBe false
+
+            val _ = StartRequest.SET.ask([tapOn("b")])
+
+            replaced.isCancelled shouldBe true
+        }
+    }
+
+    // The app's own player prepares for itself and hands over a finished queue. That is a choice of book as well.
+    @Test
+    fun `a queue from the app replaces a start from the car`() {
+        val slowA = CompletableDeferred<Unit>()
+        val activated = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                activated = activated,
+                answer = AppResult.Success(preparedBook()),
+                onPrepare = { slowA.await() },
+            )
+        withControllers(callback) {
+            val replaced = StartRequest.SET.ask([tapOn("a")])
+
+            set([MediaItem.Builder().setMediaId("af-9").build()], startIndex = 0, startPositionMs = 5_000L)
+            slowA.complete(Unit)
+
+            replaced.isCancelled shouldBe true
+            activated.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `pressing play to resume replaces a start still being prepared`() {
+        val slowA = CompletableDeferred<Unit>()
+        val activated = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                loadedBookId = BookId("loaded"),
+                activated = activated,
+                answer = AppResult.Success(preparedBook()),
+                onPrepare = { if (it == BookId("a")) slowA.await() },
+            )
+        withControllers(callback) {
+            val replaced = StartRequest.SET.ask([tapOn("a")])
+            val _ = resumption(isForPlayback = true)
+            slowA.complete(Unit)
+
+            replaced.isCancelled shouldBe true
+            activated shouldBe [BookId("loaded")]
+        }
+    }
+
+    // The system also asks only to draw its resume card. Nobody pressed anything, so it must not cost anyone a start,
+    // and preparing the loaded book alongside would leave the player's timeline to whichever of the two came last.
+    @Test
+    fun `a resume card asked for during a start leaves the start alone and ends itself`() {
+        val slowA = CompletableDeferred<Unit>()
+        val prepared = mutableListOf<BookId>()
+        val activated = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                loadedBookId = BookId("loaded"),
+                prepared = prepared,
+                activated = activated,
+                answer = AppResult.Success(preparedBook()),
+                onPrepare = { if (it == BookId("a")) slowA.await() },
+            )
+        withControllers(callback) {
+            val start = StartRequest.SET.ask([tapOn("a")])
+            val card = resumption(isForPlayback = false)
+
+            card.isCancelled shouldBe true
+            start.isDone shouldBe false
+            slowA.complete(Unit)
+            start.isDone shouldBe true
+            start.isCancelled shouldBe false
+        }
+        prepared shouldBe [BookId("a")]
+        activated shouldBe [BookId("a")]
+    }
+
+    @Test
+    fun `a start replaces a resume card still being prepared`() {
+        val slowCard = CompletableDeferred<Unit>()
+        val activated = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                loadedBookId = BookId("loaded"),
+                activated = activated,
+                answer = AppResult.Success(preparedBook()),
+                onPrepare = { if (it == BookId("loaded")) slowCard.await() },
+            )
+        withControllers(callback) {
+            val card = resumption(isForPlayback = false)
+            val _ = StartRequest.SET.ask([tapOn("b")])
+            slowCard.complete(Unit)
+
+            card.isCancelled shouldBe true
+            activated shouldBe [BookId("b")]
+        }
+    }
+
+    @Test
+    fun `a start still being prepared when the service ends doesn't hang`() {
+        val service = CoroutineScope(Dispatchers.Unconfined)
+        withControllers(startCallback(serviceScope = service, onPrepare = { awaitCancellation() })) {
+            val start = StartRequest.SET.ask([tapOn("a")])
+
+            service.cancel()
+
+            start.isCancelled shouldBe true
         }
     }
 
@@ -1181,7 +1365,7 @@ class ListenUpSessionCallbackTest {
     /**
      * Builds the callback for a start with no screen: a tap in the car, a voice query (matched by [hits]) or a
      * resumption of [loadedBookId], this device's loaded book. Every prepare is recorded in [prepared] and answered
-     * with [answer], a refusal unless the case is about a start that works.
+     * with [answer] for that book, a refusal unless the case is about a start that works, once [onPrepare] lets it.
      */
     private fun startCallback(
         loadedBookId: BookId? = null,
@@ -1194,16 +1378,17 @@ class ListenUpSessionCallbackTest {
         transport: PlaybackTransport = FakePlaybackTransport(player, 0L),
         homeRepository: HomeRepository = mock<HomeRepository>(),
         failedStartReasons: FailedStartReasons = testFailedStartReasons(),
-        onPrepare: () -> Unit = {},
+        serviceScope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+        onPrepare: suspend (BookId) -> Unit = {},
     ): ListenUpSessionCallback {
         val playbackManager = mock<PlaybackManager>()
         every { playbackManager.currentBookId } returns MutableStateFlow(playingBookId)
         every { playbackManager.activateBook(any()) } calls { [bookId: BookId] -> activated += bookId }
         everySuspend { playbackManager.prepareForPlayback(any(), any()) } calls
             { [bookId: BookId, _: PlaybackStart] ->
-                onPrepare()
                 prepared += bookId
-                answer
+                onPrepare(bookId)
+                answer.map { it.copy(timeline = it.timeline.copy(bookId = bookId)) }
             }
         val searchRepository = mock<SearchRepository>()
         everySuspend { searchRepository.searchPlayableBooks(any(), any()) } returns hits
@@ -1223,7 +1408,7 @@ class ListenUpSessionCallbackTest {
                     failedStartReasons = failedStartReasons,
                 ),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
-            serviceScope = CoroutineScope(Dispatchers.Unconfined),
+            serviceScope = serviceScope,
             transport = transport,
             uriPermissionGranter = FakeUriPermissionGranter(),
             strings = SystemStringsHolder(),
@@ -1487,26 +1672,35 @@ private class ConnectedControllers(
     ): MediaSession.MediaItemsWithStartPosition =
         callback.onSetMediaItems(session, asking.infoIn(session), items, startIndex, startPositionMs).answer()
 
-    /** Whether asking for [items] ends in a failed future, the one answer Media3 leaves the player alone for. */
-    fun StartRequest.isRefused(items: List<MediaItem>): Boolean =
-        isFailed {
-            when (this) {
-                StartRequest.SET -> set(items)
-                StartRequest.ADD -> callback.onAddMediaItems(session, asking.infoIn(session), items).answer()
+    /** Asks for [items] without waiting for the answer. */
+    fun StartRequest.ask(items: List<MediaItem>): ListenableFuture<*> =
+        when (this) {
+            StartRequest.SET -> {
+                callback.onSetMediaItems(session, asking.infoIn(session), items, C.INDEX_UNSET, C.TIME_UNSET)
+            }
+
+            StartRequest.ADD -> {
+                callback.onAddMediaItems(session, asking.infoIn(session), items)
             }
         }
 
-    fun isResumptionRefused(isForPlayback: Boolean): Boolean =
-        isFailed { callback.onPlaybackResumption(session, asking.infoIn(session), isForPlayback).answer() }
+    /** Asks to resume, to play or only for the resume card, without waiting for the answer. */
+    fun resumption(isForPlayback: Boolean): ListenableFuture<*> =
+        callback.onPlaybackResumption(session, asking.infoIn(session), isForPlayback)
+
+    /** Whether asking for [items] ends in a failed future, the one answer Media3 leaves the player alone for. */
+    fun StartRequest.isRefused(items: List<MediaItem>): Boolean = isFailed { ask(items).answer() }
+
+    fun isResumptionRefused(isForPlayback: Boolean): Boolean = isFailed { resumption(isForPlayback).answer() }
 
     fun release() {
         [asking, bystander].forEach { it.controller.release() }
         session.release()
     }
 
-    private fun isFailed(request: () -> Any): Boolean = runCatching(request).exceptionOrNull() is ExecutionException
+    private fun isFailed(request: () -> Any?): Boolean = runCatching(request).exceptionOrNull() is ExecutionException
 
-    private fun <T : Any> ListenableFuture<T>.answer(): T = Uninterruptibles.getUninterruptibly(this, ANSWER_WITHIN_SEC, TimeUnit.SECONDS)
+    private fun <T> ListenableFuture<T>.answer(): T = Uninterruptibles.getUninterruptibly(this, ANSWER_WITHIN_SEC, TimeUnit.SECONDS)
 }
 
 /** Lets anything still on its way to a controller arrive. */

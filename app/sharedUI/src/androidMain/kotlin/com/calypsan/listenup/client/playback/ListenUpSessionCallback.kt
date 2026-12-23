@@ -67,6 +67,8 @@ internal class ListenUpSessionCallback(
             skipIntervals = skipIntervals,
         )
 
+    private val startsInFlight = StartsInFlight(serviceScope)
+
     /** Catalog snapshot for this call. Read per use, so a locale change lands on the next one. */
     private val copy: SystemStrings get() = strings.current
 
@@ -478,8 +480,9 @@ internal class ListenUpSessionCallback(
      * populate a resumption notification (e.g. right after a reboot), with no immediate
      * intention to start audio; `true` means the user actually pressed play and playback should
      * start once resolved. Our preparation work — reading this device's loaded book and resolving
-     * its start position — is needed to answer either request, so both are prepared alike; only a
-     * refusal differs, because with `false` nobody is waiting to be told why.
+     * its start position — is needed to answer either request, so both are prepared alike. They differ
+     * where nobody pressed anything: with `false` a refusal isn't explained, and the request gives
+     * way to any start ([StartsInFlight]).
      */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -490,6 +493,7 @@ internal class ListenUpSessionCallback(
 
         return answerStart(
             tag = "PlaybackResumption",
+            isForPlayback = isForPlayback,
             tellWhyNot = { if (isForPlayback) mediaSession.sendError(controller, it) },
             resolve = { mediaResolver.resolveResumption() },
             answer = { it.becomeQueue(C.INDEX_UNSET, C.TIME_UNSET, requestItemCount = 1) },
@@ -504,15 +508,21 @@ internal class ListenUpSessionCallback(
      * carries no words to the listener (a legacy controller, as every head unit is, isn't even told of it), so the
      * reason follows through [tellWhyNot]. It follows rather than leads so that nothing about finding or sending the
      * words can hold up or lose the answer.
+     *
+     * The last start asked for wins ([StartsInFlight]), the app's own finished queue included: one still being answered
+     * when the next arrives is cancelled. Its future ends cancelled, which Media3 takes as it does a failure, and
+     * nothing is said, because whoever asked has moved on. Without [isForPlayback] the request is no start at all, and
+     * gives way to any.
      */
     private fun <T : Any> answerStart(
         tag: String,
+        isForPlayback: Boolean = true,
         tellWhyNot: (SessionError) -> Unit,
         resolve: suspend () -> StartResolution,
         answer: (StartResolution.Ready) -> T,
     ): ListenableFuture<T> =
         CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
+            val answering: suspend CoroutineScope.() -> Unit = {
                 try {
                     when (val resolution = resolve()) {
                         is StartResolution.Ready -> {
@@ -532,6 +542,14 @@ internal class ListenUpSessionCallback(
                     completer.setException(e)
                 }
             }
+            val request =
+                if (isForPlayback) {
+                    startsInFlight.replaceWith(answering)
+                } else {
+                    startsInFlight.giveWayWith(answering)
+                }
+            // On completion, because a request cancelled before its turn on the thread never runs at all.
+            val _ = request.invokeOnCompletion { cause -> if (cause is CancellationException) completer.setCancelled() }
             tag
         }
 
