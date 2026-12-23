@@ -1,7 +1,6 @@
 import ListenUpActivityKit
 import ListenupContract
 import Observation
-import UIKit
 @preconcurrency import Shared
 
 /// The app's `PlaybackControlling` implementation — forwards playback App Intent
@@ -86,15 +85,14 @@ final class PlaybackController: PlaybackControlling {
 
     /// Asks iOS for time until `settled` ends. iOS may suspend a process it started for an intent as soon as the intent
     /// answers; once audio runs, the audio background mode takes over.
-    static func holdBackgroundTime(until settled: Task<Void, Never>) {
-        let time = UIApplication.shared.beginBackgroundTask(withName: "start-playback") { settled.cancel() }
-        guard time != .invalid else {
+    static func holdBackgroundTime(until settled: Task<Void, Never>, using system: BackgroundTime = BackgroundTime()) {
+        guard system.begin(onExpiry: { settled.cancel() }) else {
             settled.cancel()
             return
         }
         Task {
             await settled.value
-            UIApplication.shared.endBackgroundTask(time)
+            system.end()
         }
     }
 
