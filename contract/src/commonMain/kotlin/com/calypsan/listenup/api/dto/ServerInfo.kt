@@ -70,6 +70,13 @@ data class ServerInfo(
      */
     @SerialName("permissionFlags")
     val permissionFlags: Set<String> = ["canEdit"],
+    /**
+     * The [ServerFeature.wireKey]s this server supports. Empty from a server older than this field, whose [version]
+     * then says what it can do. A key a client has never heard of names something that client can't offer either.
+     */
+    @SerialName("features")
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+    val features: Set<String> = [],
 )
 
 /** The known permissions this server advertises; keys this build has never heard of are dropped. */
