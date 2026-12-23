@@ -3139,5 +3139,23 @@
     "stats_title": "Listening Stats",
     "stats_top_genres": "Top Genres",
     "the_audiobook": "the audiobook"
+  },
+  "server_support": {
+    "needs_version": "Needs ListenUp server %1$s or newer",
+    "needs_newer": "Needs a newer ListenUp server",
+    "needs_connection": "Connect to your server to change this",
+    "explain_title": "%1$s needs a newer server",
+    "explain_version": "This server runs ListenUp %1$s. %2$s needs %3$s or newer.",
+    "explain_newer": "This server runs ListenUp %1$s. %2$s needs a newer version.",
+    "explain_admin": "Update ListenUp on the server to use %1$s.",
+    "explain_member": "Ask the person who runs your server to update it.",
+    "explain_connect_title": "Connect to your server",
+    "explain_connect": "ListenUp hasn’t reached your server yet, so it can’t tell whether %1$s works there. Connect to it and try again.",
+    "learn_more": "learn more",
+    "state_on": "On",
+    "state_off": "Off",
+    "option_timer_off": "“Off”",
+    "option_start_day": "Start day",
+    "option_finish_day": "Finish day"
   }
 }
