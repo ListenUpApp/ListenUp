@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.test.ownDispatcher
+import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedPlayback
+import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
@@ -21,6 +23,7 @@ import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeIn
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -320,6 +323,42 @@ class PlaceJumpTest :
             }
         }
 
+        // ── The place it jumped to is the listener's word ─────────────────────────────────────────────
+
+        test("the place jumped to is newer than the one it left, at once, here and in what the server is told") {
+            [null, 5_000L].forEach { finishedAt ->
+                jumpSpec {
+                    savePlace(bookB, PLACE_IN_B, finishedAt = finishedAt)
+                    val _ = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+
+                    val row = place(bookB)
+                    [row.positionMs, row.isFinished] shouldBe [JUMPED_TO, false]
+                    row.lastPlayedAt.shouldNotBeNull() shouldBeGreaterThan 3_000L
+                    val sent = queued(bookB)
+                    sent.positionMs shouldBe JUMPED_TO
+                    sent.lastPlayedAt shouldBeGreaterThan 3_000L
+                }
+            }
+        }
+
+        test("plain Play claims nothing, even after a jump that never started") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                server.hold()
+                val _ = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                session.session.closeBook()
+                server.release()
+                testScope.runCurrent()
+
+                session.session.playBook(bookB, null)
+                testScope.runCurrent()
+
+                place(bookB).run { [positionMs, lastPlayedAt] } shouldBe [PLACE_IN_B, 3_000L]
+            }
+        }
+
         // ── More than one tap ─────────────────────────────────────────────────────────────────────────
 
         test("a second tap while the book loads changes nothing about Undo, and the book saves again later") {
@@ -485,6 +524,30 @@ class PlaceJumpTest :
                 testScope.runCurrent()
 
                 place(bookB).positionMs shouldBe PLACE_IN_B
+            }
+        }
+
+        test("time spent closed is not heard: a jump after it still goes back to the first place") {
+            // Where the service saves, it hears the player stop only once the book is forgotten, and says nothing of it.
+            [true, false].forEach { serviceSaves ->
+                jumpSpec(serviceSaves) {
+                    savePlace(bookB, PLACE_IN_B)
+                    val _ = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+                    if (serviceSaves) tracker.onPlaybackStarted(bookB, JUMPED_TO, speed = 1f, durationMs = BOOK_MS)
+                    testScope.runCurrent()
+                    heard(29_000)
+                    session.session.closeBook()
+                    testScope.runCurrent()
+                    idle(66_000)
+
+                    val second = jump.jump(bookB, LATER_JUMP_TO)
+                    testScope.runCurrent()
+                    second.undo()
+                    testScope.runCurrent()
+
+                    withClue("the service saves: $serviceSaves") { place(bookB).positionMs shouldBe PLACE_IN_B }
+                }
             }
         }
 
@@ -978,6 +1041,20 @@ private class JumpRig(
         player.advancePosition(player.positionMs.value + ms)
         testScope.runCurrent()
     }
+
+    /** [ms] go by with nothing playing. */
+    fun idle(ms: Long) {
+        clockMs += ms
+    }
+
+    /** The place of [bookId] waiting to go to the server. */
+    suspend fun queued(bookId: BookId): RecordPositionRequest =
+        db
+            .pendingOperationV2Dao()
+            .observePending()
+            .first()
+            .single { it.entityId == bookId.value }
+            .let { contractJson.decodeFromString(RecordPositionRequest.serializer(), it.payload) }
 
     /** [bookId] plays from its place and is paused a minute on: the pause must be saved. */
     suspend fun savesAgain(bookId: BookId) {

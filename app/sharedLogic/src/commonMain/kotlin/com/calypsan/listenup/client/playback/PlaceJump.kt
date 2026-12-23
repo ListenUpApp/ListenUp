@@ -62,6 +62,7 @@ internal class PlaceJump(
         toMs: Long,
     ): JumpUndo {
         val point = undoPointFor(bookId)
+        progressTracker.noteJump(bookId, toMs)
         session.playBook(bookId, toMs)
         return JumpUndo { if (point in undoPoints) goBackTo(point) }
     }

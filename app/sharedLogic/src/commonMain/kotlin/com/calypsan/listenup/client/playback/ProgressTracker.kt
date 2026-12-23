@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.domain.FinishedPolicy
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.getAndUpdate
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +82,9 @@ open class ProgressTracker(
     /** Per book, the auto-rewound start the preparer last handed out — see [noteStartOffset]. */
     private val rewoundStarts = atomic(emptyMap<BookId, RewoundStart>())
 
+    /** Per book, where the listener last jumped to from their history, until the book next starts: see [noteJump]. */
+    private val jumpedTo = atomic(emptyMap<BookId, Long>())
+
     /** Every save goes through here, and so does undoing a jump (see [PlaceJump]). */
     internal val places =
         PlaceGuard(
@@ -114,6 +118,25 @@ open class ProgressTracker(
         places.started(bookId)
     }
 
+    /**
+     * The listener picked [toMs] out of their history for [bookId] to play from. Choosing a place says where they
+     * are, which starting to play does not, so a start there is saved as the newest place at once. Left to the next
+     * tick, an app closed before it would keep a place the server had refused as older than the one it left.
+     */
+    internal fun noteJump(
+        bookId: BookId,
+        toMs: Long,
+    ) = jumpedTo.update { it + (bookId to toMs) }
+
+    /** Whether [bookId], starting at [positionMs], starts where the listener jumped to. Any start spends the jump. */
+    private fun isJumpLanding(
+        bookId: BookId,
+        positionMs: Long,
+    ): Boolean {
+        val toMs = jumpedTo.getAndUpdate { it - bookId }[bookId] ?: return false
+        return abs(positionMs - toMs) <= START_MATCH_TOLERANCE_MS
+    }
+
     /** Forgets every rewound start: playback was torn down, so no start is pending. */
     internal fun forgetStartOffsets() {
         rewoundStarts.value = emptyMap()
@@ -130,6 +153,20 @@ open class ProgressTracker(
         val ending = sessionState.value as? SessionState.Active ?: return
         val playedMs = ending.playedForMs(nowMillis())
         heardBefore.update { it + (ending.bookId to (it[ending.bookId] ?: 0L) + playedMs) }
+    }
+
+    /** The listen under way is over: nothing plays any more. No place is saved here. */
+    internal fun endListen() {
+        val ending = sessionState.value as? SessionState.Active ?: return
+        closeListen()
+        sessionState.value =
+            SessionState.Paused(
+                bookId = ending.bookId,
+                playbackStartPositionMs = ending.playbackStartPositionMs,
+                playbackStartedAt = ending.playbackStartedAt,
+                pausedAt = nowMillis(),
+                speed = ending.speed,
+            )
     }
 
     private suspend fun save(
@@ -189,6 +226,7 @@ open class ProgressTracker(
             )
         logger.info { "🎧 LISTENING SESSION STARTED: book=${bookId.value}, position=$positionMs, speed=$speed" }
         val savedPositionMs = placeToSave(bookId, positionMs, spendAtStart = true)
+        val isJump = isJumpLanding(bookId, positionMs)
         if (savedPositionMs != positionMs) {
             logger.info { "Start is an auto-rewind of $savedPositionMs: saving that, not the start" }
         }
@@ -209,6 +247,7 @@ open class ProgressTracker(
                 is AppResult.Success -> {
                     consecutivePeriodicFailures.value = 0
                     logger.debug { "Initial position recorded: book=${bookId.value}" }
+                    if (isJump) savePosition(bookId, savedPositionMs, speed)
                 }
 
                 is AppResult.Failure -> {
@@ -234,24 +273,8 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
-        val now = nowMillis()
-
-        // Atomic transition: Active(matching bookId) -> Paused; else no-op
         val priorState = sessionState.value // capture for transition logging
-        if ((priorState as? SessionState.Active)?.bookId == bookId) closeListen()
-        sessionState.update { current ->
-            if (current is SessionState.Active && current.bookId == bookId) {
-                SessionState.Paused(
-                    bookId = current.bookId,
-                    playbackStartPositionMs = current.playbackStartPositionMs,
-                    playbackStartedAt = current.playbackStartedAt,
-                    pausedAt = now,
-                    speed = current.speed,
-                )
-            } else {
-                current
-            }
-        }
+        if ((priorState as? SessionState.Active)?.bookId == bookId) endListen()
 
         logPausedTransition(bookId, positionMs, priorState)
 
