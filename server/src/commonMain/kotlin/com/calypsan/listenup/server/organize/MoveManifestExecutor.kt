@@ -37,10 +37,11 @@ private val logger = loggerFor<MoveManifestExecutor>()
  * **A move that can be seen to fail never starts.** With anything already in the way of any file, the
  * whole move is refused, and disk and database stay as they were.
  *
- * **When a move fails halfway** for a cause nothing showed beforehand, the files that arrived stay where they are, the database keeps the old
- * path, and the failure is returned. The next plan for the book moves the rest and then rewrites the
- * path. Executing the same entry again does too: every [WriteOp] is idempotent to re-apply. When all
- * the files arrived and only tidying failed, the path is rewritten all the same.
+ * **When a move fails halfway** for a cause nothing showed beforehand, the files that arrived stay
+ * where they are, the database keeps the old path, and the failure is returned. The next plan for the
+ * book moves the rest and then rewrites the path. Executing the same entry again does too: every
+ * [WriteOp] is idempotent to re-apply. When all the files arrived and only tidying failed, the path is
+ * rewritten all the same.
  *
  * **When the process dies during a move**, the broker finishes the manifest at the next boot, but the
  * database still has the old path. The next scan relinks the book under its original id by inode, which
