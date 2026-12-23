@@ -10,6 +10,8 @@ import com.calypsan.listenup.client.data.discovery.ServerDiscoveryService
 import com.calypsan.listenup.client.data.local.images.CommonImageStorage
 import com.calypsan.listenup.client.data.local.images.JvmStoragePaths
 import com.calypsan.listenup.client.data.local.images.StoragePaths
+import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.data.repository.JvmNetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -137,11 +139,14 @@ internal actual val platformStorageModule: Module =
 
         single<SecureStorage> {
             val storagePaths: JvmStoragePaths = get()
-            CachingSecureStorage(JvmSecureStorage(storagePaths.getSecureStoragePath()))
+            ProfileSecureStorage(
+                CachingSecureStorage(JvmSecureStorage(storagePaths.getSecureStoragePath())),
+                home = get(),
+            )
         }
 
         single<ImageStorage> {
-            CommonImageStorage(get())
+            CommonImageStorage(get<ProfileStoragePaths>())
         }
 
         single<NetworkMonitor> {
@@ -157,7 +162,7 @@ internal actual val platformStorageModule: Module =
         }
 
         single {
-            DownloadFileManager(storagePaths = get())
+            DownloadFileManager(storagePaths = get<ProfileStoragePaths>())
         }
     }
 
