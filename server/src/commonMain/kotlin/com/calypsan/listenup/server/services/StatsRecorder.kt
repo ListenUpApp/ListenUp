@@ -396,8 +396,9 @@ class StatsRecorder(
      * read already here, sent after a re-listen began, says the re-listen never was. Its `STARTED_BOOK` is withdrawn
      * and its listen-through forgotten, as is what still waits to go to Hardcover. What was listened to stands.
      *
-     * A re-listen that is itself finished has a finish of its own, later than its start, and is left alone. So is an
-     * import's finish: it replays history and undoes nothing.
+     * A re-listen that is itself finished has a finish of its own, later than its start, and is left alone: a client
+     * that sent it with the old day has been corrected by now ([endsRelisten]). So is an import's finish: it replays
+     * history and undoes nothing.
      *
      * Best-effort — see [recordBookRestarted]'s KDoc.
      */

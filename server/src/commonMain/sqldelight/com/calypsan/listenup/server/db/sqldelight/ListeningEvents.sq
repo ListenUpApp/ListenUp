@@ -137,6 +137,19 @@ SELECT CAST(COALESCE(SUM(MAX(end_position_ms - start_position_ms, 0)), 0) AS INT
 FROM listening_events
 WHERE user_id = :userId AND book_id = :bookId AND ended_at > :sinceMs AND deleted_at IS NULL;
 
+-- Re-listen support: how much of :bookId a user covered from :fromMs on. Unlike sumPositionDeltaForBookSince, a span
+-- under way at :fromMs counts only for its part after it: one that ran for hours before a re-listen began is no
+-- evidence of the re-listen. Such a span ended after it started, so the division is safe. Live rows only.
+sumPositionDeltaForBookFrom:
+SELECT CAST(COALESCE(SUM(
+    CASE
+        WHEN started_at >= :fromMs THEN MAX(end_position_ms - start_position_ms, 0)
+        ELSE MAX(end_position_ms - start_position_ms, 0) * (ended_at - :fromMs) / (ended_at - started_at)
+    END
+), 0) AS INTEGER)
+FROM listening_events
+WHERE user_id = :userId AND book_id = :bookId AND ended_at > :fromMs AND deleted_at IS NULL;
+
 -- Real-listen support: the live spans of :bookId that ended after :sinceMs — i.e. within the current
 -- listen-through. Spans are taken whole rather than clipped at :sinceMs: a listen-through's start is stamped
 -- from the first position write, which can land a few seconds into the very span that began it.

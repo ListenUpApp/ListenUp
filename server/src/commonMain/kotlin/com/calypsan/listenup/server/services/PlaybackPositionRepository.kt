@@ -383,7 +383,7 @@ class PlaybackPositionRepository(
                 }
 
                 val id = existing?.id ?: Uuid.random().toString()
-                val payload =
+                val sent =
                     PlaybackPositionSyncPayload(
                         id = id,
                         bookId = bookId,
@@ -403,6 +403,7 @@ class PlaybackPositionRepository(
                         createdAt = 0L,
                         deletedAt = null,
                     )
+                val payload = datedByItsOwnFinish(userId = userId, sent = sent, stored = existing)
                 val written =
                     when (val result = upsert(payload, clientOpId = null, userId = userId)) {
                         is AppResult.Success -> result.data
@@ -416,13 +417,28 @@ class PlaybackPositionRepository(
                         finished = finished,
                         priorFinished = existing?.finished == true && lostFinishAt == null,
                         existedBefore = existing != null,
-                        completedAtMs = resolvedFinishedAt ?: lostFinishAt ?: clampedLastPlayedAt,
+                        completedAtMs = payload.finishedAt ?: lostFinishAt ?: clampedLastPlayedAt,
                         startedAtMs = resolvedStartedAt,
                         restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
                         updatePresence = true,
                     )
             }
         }
+    }
+
+    /**
+     * [sent] as it is, unless it is a finish that came with the day of the old one though the book has really been
+     * listened to again since ([endsRelisten]). Then it gets its own day: when it was last played, or the day the place
+     * already [stored] has if that stands finished, since the client goes on sending the old one.
+     */
+    private suspend fun datedByItsOwnFinish(
+        userId: String,
+        sent: PlaybackPositionSyncPayload,
+        stored: PlaybackPositionSyncPayload?,
+    ): PlaybackPositionSyncPayload {
+        val sentDay = sent.finishedAt?.takeIf { sent.finished } ?: return sent
+        if (!suspendTransaction(db) { db.endsRelisten(userId, sent.bookId, sentDay) }) return sent
+        return sent.copy(finishedAt = stored?.takeIf { it.finished }?.finishedAt ?: sent.lastPlayedAt)
     }
 
     /**

@@ -65,6 +65,7 @@ class BookReadsRepository(
      *
      * A finish at the very moment of a read already here, the latest or an earlier one, is that read sent again: a
      * client undoing a jump into a finished book puts its finish back, whatever was heard since. It merges into it.
+     * (A finish that ends a real re-listen never gets here with an old read's day: see [endsRelisten].)
      *
      * The first-ever finish always appends; when the book's duration is unknown or zero the coverage can't be
      * assessed, so it appends (matching the pre-rule always-append behavior).
@@ -158,14 +159,39 @@ class BookReadsRepository(
             finishedAt = finished_at,
             source = source,
         )
-
-    private companion object {
-        /**
-         * A completion counts as a genuine re-read only when the user covered at least this fraction of
-         * the book's duration since their previous finish. Because coverage is derived from the
-         * `listening_events` primitive, this threshold is retroactively tunable — change it and run
-         * `BulkRecompute` to re-settle history.
-         */
-        const val RE_READ_COVERAGE_THRESHOLD = 0.5
-    }
 }
+
+/**
+ * Whether [userId], finishing [bookId] now, ends a re-listen they really made, though the finish was sent with the day
+ * of a read already here ([sentFinishedAtMs]).
+ *
+ * Two clients send that. One undoes a jump into a finished book, so the re-listen never was. The other learned of a
+ * re-listen begun on another device, kept the old finish day, and sends it with the new finish. Only the listening
+ * tells them apart: the re-listen is real once [RE_READ_COVERAGE_THRESHOLD] of the book was covered since it began. An
+ * undo stays far below that, except in a book of a few minutes. When the book's length is not known it is an undo.
+ *
+ * Runs inside the caller's transaction.
+ */
+internal fun ListenUpDatabase.endsRelisten(
+    userId: String,
+    bookId: String,
+    sentFinishedAtMs: Long,
+): Boolean {
+    if (bookReadsQueries.readFinishedAt(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() == null) return false
+    val begunAtMs =
+        listenThroughsQueries.selectRelistenSince(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() ?: return false
+    val duration = booksQueries.durationForBook(bookId).executeAsOneOrNull() ?: return false
+    val covered =
+        listeningEventsQueries
+            .sumPositionDeltaForBookFrom(fromMs = begunAtMs, userId = userId, bookId = bookId)
+            .executeAsOne()
+    return duration > 0 && covered >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
+}
+
+/**
+ * A completion counts as a genuine re-read only when the user covered at least this fraction of
+ * the book's duration since their previous finish. Because coverage is derived from the
+ * `listening_events` primitive, this threshold is retroactively tunable — change it and run
+ * `BulkRecompute` to re-settle history.
+ */
+private const val RE_READ_COVERAGE_THRESHOLD = 0.5
