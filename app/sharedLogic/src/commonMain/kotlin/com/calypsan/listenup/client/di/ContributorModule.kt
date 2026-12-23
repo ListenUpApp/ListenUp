@@ -59,6 +59,7 @@ internal val contributorModule: Module =
                 offlineEditor = get(),
                 pendingImageUploadDao = get(),
                 imageStorage = get(),
+                serverSupport = get(),
             )
         }
 

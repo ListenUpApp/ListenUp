@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.sync.ImageDownloaderContract
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -37,6 +38,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = this,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 repo.ensureBookCoverCached(BookId("book-1"))
@@ -56,6 +58,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = this,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 repo.ensureContributorImageCached("contrib-1")
@@ -75,6 +78,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = this,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 repo.ensureUserAvatarCached("user-1")
@@ -108,6 +112,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = scope,
+                        serverSupport = FakeServerSupport(),
                     )
             }
         }

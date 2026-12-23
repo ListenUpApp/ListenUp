@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.shouldSucceed
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
@@ -112,6 +113,7 @@ class PendingImageUploadSchedulerTest :
                     imageApi = api,
                     authSession = auth,
                     contributorDao = database.contributorDao(),
+                    server = FakeServerSupport(),
                 )
             val scheduler =
                 PendingImageUploadScheduler(

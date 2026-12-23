@@ -9,9 +9,11 @@ import com.calypsan.listenup.api.dto.ChapterInput
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.supportedBy
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.TierLabelLimits
@@ -41,6 +43,7 @@ internal class BookEditRepositoryImpl(
     private val offlineEditor: OfflineEditor,
     private val localApply: BookMutationLocalApply,
     private val bookDao: BookDao,
+    private val server: ServerAbilitiesStore,
 ) : BookEditRepository {
     override suspend fun updateBook(
         id: BookId,
@@ -69,6 +72,8 @@ internal class BookEditRepositoryImpl(
      * on drain, and revert — a jarring "it saved, then un-saved" flicker. Rejecting up front returns a
      * typed [BookError.InvalidInput] with no Room write and no queued op, so the user gets the same
      * immediate rejection they would online.
+     *
+     * Part and book titles a server can't keep are left out, and the chapters still saved.
      */
     override suspend fun setBookChapters(
         id: BookId,
@@ -79,7 +84,7 @@ internal class BookEditRepositoryImpl(
         // final authority on drain.
         val totalDuration = bookDao.getById(id)?.totalDuration
         validateChapterSet(chapters, totalDuration)?.let { return AppResult.Failure(it) }
-        return edit(id, BookMutation.SetChapters(chapters))
+        return edit(id, BookMutation.SetChapters(chapters.supportedBy(server.serverAbilities.value)))
     }
 
     override suspend fun setBookTierLabels(

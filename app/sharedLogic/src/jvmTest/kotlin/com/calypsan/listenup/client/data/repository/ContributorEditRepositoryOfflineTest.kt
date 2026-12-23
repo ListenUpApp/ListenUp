@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.stubImageStorage
 import com.calypsan.listenup.api.ContributorService
 import com.calypsan.listenup.api.dto.ContributorUpdate
@@ -68,6 +69,7 @@ class ContributorEditRepositoryOfflineTest :
                         offlineEditor = offlineEditor,
                         pendingImageUploadDao = db.pendingImageUploadDao(),
                         imageStorage = stubImageStorage(),
+                        serverSupport = FakeServerSupport(),
                     )
 
                 val result = repo.updateContributor(contributorId, ContributorUpdate(name = "New Name"))
@@ -125,6 +127,7 @@ class ContributorEditRepositoryOfflineTest :
                         offlineEditor = offlineEditor,
                         pendingImageUploadDao = db.pendingImageUploadDao(),
                         imageStorage = stubImageStorage(),
+                        serverSupport = FakeServerSupport(),
                     )
 
                 val result = repo.deleteContributor(contributorId)

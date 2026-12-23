@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.AdminSettingsService
 import com.calypsan.listenup.api.AdminUserService
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.LibraryAdminService
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.admin.AdminServerSettings
 import com.calypsan.listenup.api.dto.admin.AdminServerSettingsPatch
 import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
@@ -24,6 +25,7 @@ import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.api.dto.AccessMode as ContractAccessMode
 import com.calypsan.listenup.api.dto.Library as ContractLibrary
 import com.calypsan.listenup.api.dto.invite.InviteId
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.client.data.local.db.AdminUserRosterDao
 import com.calypsan.listenup.client.data.remote.BrowseFilesystemResponse
@@ -65,6 +67,7 @@ internal class AdminRepositoryImpl(
     private val libraryAdminChannel: RpcChannel<LibraryAdminService>,
     private val serverConfig: ServerConfig,
     private val adminUserRosterDao: AdminUserRosterDao,
+    private val serverSupport: ServerSupport,
 ) : AdminRepository {
     // ═══════════════════════════════════════════════════════════════════════
     // USER MANAGEMENT
@@ -208,19 +211,22 @@ internal class AdminRepositoryImpl(
         holdNewBooksForReview: Boolean?,
         pushNotificationsEnabled: Boolean?,
         metadataRegion: String?,
-    ): AppResult<ServerSettings> =
-        adminSettingsChannel
-            .call { service ->
-                service.updateServerSettings(
-                    AdminServerSettingsPatch(
-                        serverName = serverName,
-                        remoteUrl = remoteUrl,
-                        holdNewBooksForReview = holdNewBooksForReview,
-                        pushNotificationsEnabled = pushNotificationsEnabled,
-                        metadataRegion = metadataRegion,
-                    ),
-                )
-            }.map { it.toDomain() }
+    ): AppResult<ServerSettings> {
+        val patch =
+            AdminServerSettingsPatch(
+                serverName = serverName,
+                remoteUrl = remoteUrl,
+                holdNewBooksForReview =
+                    holdNewBooksForReview.takeIf { serverSupport.supports(ServerFeature.HOLD_NEW_BOOKS) },
+                pushNotificationsEnabled = pushNotificationsEnabled,
+                metadataRegion = metadataRegion.takeIf { serverSupport.supports(ServerFeature.METADATA_REGION) },
+            )
+        if (patch == AdminServerSettingsPatch()) {
+            if (holdNewBooksForReview != null) return unsupportedByServer(ServerFeature.HOLD_NEW_BOOKS)
+            if (metadataRegion != null) return unsupportedByServer(ServerFeature.METADATA_REGION)
+        }
+        return adminSettingsChannel.call { it.updateServerSettings(patch) }.map { it.toDomain() }
+    }
 
     override suspend fun getRatingSources(): AppResult<List<RatingSourceStatus>> =
         adminSettingsChannel.call(idempotent = true) { it.getRatingSources() }

@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -37,6 +38,8 @@ class ContributorModuleVerifyTest :
             contributorModule.verify(
                 extraTypes =
                     [
+                        // What the connected server supports: the repositories refuse a write it can't keep.
+                        ServerSupport::class,
                         ContributorDao::class,
                         BookDao::class,
                         SearchDao::class,

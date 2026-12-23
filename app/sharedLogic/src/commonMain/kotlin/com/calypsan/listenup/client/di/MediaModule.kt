@@ -70,6 +70,7 @@ internal val mediaModule: Module =
                         qualifier =
                             named(APP_SCOPE),
                     ),
+                serverSupport = get(),
             )
         }
         single<ImageRepository> { get<ImageRepositoryImpl>() }
@@ -85,6 +86,7 @@ internal val mediaModule: Module =
                 imageApi = get(),
                 authSession = get(),
                 contributorDao = get(),
+                server = get(),
             )
         }
         single<PendingImageUploads> { get<PendingImageUploadsImpl>() }

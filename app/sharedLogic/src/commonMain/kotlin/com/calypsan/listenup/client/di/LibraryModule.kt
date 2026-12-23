@@ -108,6 +108,7 @@ internal val libraryModule: Module =
                 dao = get(),
                 authSession = get(),
                 offlineEditor = get(),
+                serverSupport = get(),
                 inFlightOutbox = OutboxInFlightQuery(get<PendingOperationQueue>()::hasQueuedOpFor),
             )
         }

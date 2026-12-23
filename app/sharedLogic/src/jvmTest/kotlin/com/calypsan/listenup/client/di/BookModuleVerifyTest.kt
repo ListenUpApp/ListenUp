@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.ChapterDao
@@ -54,6 +55,8 @@ class BookModuleVerifyTest :
             bookModule.verify(
                 extraTypes =
                     [
+                        // What the connected server said it supports.
+                        ServerAbilitiesStore::class,
                         BookDao::class,
                         ChapterDao::class,
                         AudioFileDao::class,

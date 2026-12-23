@@ -24,6 +24,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.Timestamp
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -122,6 +123,7 @@ class ProfileEditRepositoryImplTest :
                 avatarUploader = avatarUploader,
                 imageStorage = imageStorage,
                 offlineEditor = offlineEditor,
+                serverSupport = FakeServerSupport(),
             )
         }
 

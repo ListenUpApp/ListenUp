@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.domain.model.UserPermissions
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -63,6 +64,7 @@ class AdminRepositoryRosterTest :
                             libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
                             serverConfig = mock<ServerConfig>(),
                             adminUserRosterDao = db.adminUserRosterDao(),
+                            serverSupport = FakeServerSupport(),
                         )
 
                     val roster = repo.observeRoster().first()

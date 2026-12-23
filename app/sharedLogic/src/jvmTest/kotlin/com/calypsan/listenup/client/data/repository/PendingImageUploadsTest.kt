@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.client.core.image.photoVersionOf
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
@@ -123,6 +124,7 @@ class PendingImageUploadsTest :
                     authSession = auth,
                     contributorDao = database.contributorDao(),
                     now = { clock },
+                    server = FakeServerSupport(),
                 )
 
             fun close() {
@@ -160,6 +162,7 @@ class PendingImageUploadsTest :
                         imageApi = f.api,
                         authSession = f.auth,
                         contributorDao = f.database.contributorDao(),
+                        server = FakeServerSupport(),
                     )
 
                 uploads.record(PendingImageKind.BookCover, "b1") shouldBe false
@@ -406,6 +409,7 @@ class PendingImageUploadsTest :
                         imageApi = FakeImageApi(),
                         authSession = FakeAuthSession(userId = "u1"),
                         contributorDao = first.contributorDao(),
+                        server = FakeServerSupport(),
                     ).record(PendingImageKind.ContributorImage, "c1")
                     first.close()
 

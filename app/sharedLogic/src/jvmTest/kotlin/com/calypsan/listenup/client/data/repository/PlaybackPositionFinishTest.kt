@@ -9,6 +9,8 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
@@ -50,7 +52,10 @@ class PlaybackPositionFinishTest :
                 startedAt = 500L,
             )
 
-        fun repoAgainst(db: ListenUpDatabase): PlaybackPositionRepositoryImpl =
+        fun repoAgainst(
+            db: ListenUpDatabase,
+            server: FakeServerSupport = FakeServerSupport(),
+        ): PlaybackPositionRepositoryImpl =
             PlaybackPositionRepositoryImpl(
                 dao = db.playbackPositionDao(),
                 transactionRunner = RoomTransactionRunner(db),
@@ -60,6 +65,7 @@ class PlaybackPositionFinishTest :
                         sender = { AppResult.Success(Unit) },
                     ),
                 authSession = FakeAuthSession(userId = "u1"),
+                serverSupport = server,
             )
 
         // ──────────────────────────────────────────────────────────────────
@@ -343,6 +349,27 @@ class PlaybackPositionFinishTest :
                 } finally {
                     db.close()
                 }
+            }
+        }
+
+        test("on a server that keeps no picked days, Mark as finished still finishes the book, as of now") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    val bookId = BookId("b1")
+                    db.playbackPositionDao().save(playedEntity(bookId))
+
+                    repoAgainst(db, FakeServerSupport(serverRunning("0.9.1")))
+                        .markComplete(bookId, startedAt = 100L, finishedAt = 200L)
+                        .shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    val stored = db.playbackPositionDao().get(bookId).shouldNotBeNull()
+                    stored.isFinished shouldBe true
+                    stored.startedAt shouldBe 500L
+                    stored.finishedAt shouldBe stored.updatedAt
+                }
+            } finally {
+                db.close()
             }
         }
     })

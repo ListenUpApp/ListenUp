@@ -24,6 +24,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.Timestamp
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -101,6 +102,7 @@ class AvatarSingleSourceTest :
                 avatarUploader = { _, _, _ -> uploadResult },
                 imageStorage = imageStorage,
                 offlineEditor = unusedOfflineEditor(),
+                serverSupport = FakeServerSupport(),
             )
         }
 

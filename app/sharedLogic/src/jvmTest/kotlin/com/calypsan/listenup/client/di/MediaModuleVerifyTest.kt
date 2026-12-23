@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.DownloadDao
@@ -9,6 +10,7 @@ import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.download.DownloadEnqueuer
 import io.kotest.core.spec.style.FunSpec
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,10 @@ class MediaModuleVerifyTest :
             mediaModule.verify(
                 extraTypes =
                     [
+                        // What the connected server said it supports.
+                        ServerAbilitiesStore::class,
+                        // What the connected server supports: the repositories refuse a write it can't keep.
+                        ServerSupport::class,
                         ImageStorage::class,
                         CoroutineScope::class,
                         DownloadDao::class,

@@ -23,6 +23,7 @@ import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.domain.stats.StatsTimeZone
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -276,6 +277,7 @@ class UserPreferencesRepositoryImplTest :
                 FakeAuthSession(userId = "u1"),
                 offlineEditor,
                 inFlightOutbox = OutboxInFlightQuery(queue::hasQueuedOpFor),
+                serverSupport = FakeServerSupport(),
             )
         }
 

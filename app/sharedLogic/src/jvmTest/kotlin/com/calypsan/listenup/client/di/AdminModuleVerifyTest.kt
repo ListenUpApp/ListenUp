@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -25,6 +26,8 @@ class AdminModuleVerifyTest :
             adminModule.verify(
                 extraTypes =
                     [
+                        // What the connected server supports: the repositories refuse a write it can't keep.
+                        ServerSupport::class,
                         ErrorBus::class,
                         ApiClientFactory::class,
                         ServerConfig::class,

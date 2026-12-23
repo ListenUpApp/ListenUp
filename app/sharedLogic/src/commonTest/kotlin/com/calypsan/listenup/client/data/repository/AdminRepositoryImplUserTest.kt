@@ -20,6 +20,7 @@ import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -142,6 +143,7 @@ class AdminRepositoryImplUserTest :
                 libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
                 serverConfig = mock<com.calypsan.listenup.client.domain.repository.ServerConfig>(),
                 adminUserRosterDao = mock(),
+                serverSupport = FakeServerSupport(),
             )
 
         test("getUsers maps contract Users to AdminUserInfo, ROOT user has isRoot=true") {

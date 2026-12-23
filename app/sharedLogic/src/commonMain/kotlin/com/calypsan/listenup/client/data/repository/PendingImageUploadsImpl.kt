@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.core.image.photoVersionOf
 import com.calypsan.listenup.api.dto.image.ImageFrame
@@ -9,6 +11,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.PendingImageUploadDao
 import com.calypsan.listenup.client.data.local.db.PendingImageUploadEntity
 import com.calypsan.listenup.client.data.remote.ImageApiContract
+import com.calypsan.listenup.client.data.sync.lacks
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.ImageStorage
@@ -66,6 +69,7 @@ internal class PendingImageUploadsImpl(
     private val imageApi: ImageApiContract,
     private val authSession: AuthSession,
     private val contributorDao: ContributorDao,
+    private val server: ServerAbilitiesStore,
     private val now: () -> Long = ::currentEpochMilliseconds,
 ) : PendingImageUploads {
     private val drainMutex = Mutex()
@@ -195,17 +199,20 @@ internal class PendingImageUploadsImpl(
 
     /**
      * The frame this device stamped for exactly these bytes, or null. A frame and its photo therefore always reach the
-     * server in one request and can never land out of order; a frame stamped for other bytes never rides along.
+     * server in one request and can never land out of order; a frame stamped for other bytes never rides along. Nor
+     * does one the server can't keep: the photo is then centered here too.
      */
     private suspend fun frameFor(
         contributorId: String,
         bytes: ByteArray,
-    ): ImageFrame? =
-        contributorDao
-            .getById(contributorId)
-            ?.imageFrame
-            ?.takeIf { it.imageVersion == photoVersionOf(bytes) }
-            ?.frame
+    ): ImageFrame? {
+        val stamped = contributorDao.getById(contributorId)?.imageFrame ?: return null
+        if (server.serverAbilities.value.lacks(ServerFeature.IMAGE_FRAMING)) {
+            contributorDao.updateImageFrame(contributorId, frame = null)
+            return null
+        }
+        return stamped.takeIf { it.imageVersion == photoVersionOf(bytes) }?.frame
+    }
 
     /** The committed local file for the image, or null when there is none. Read off the main dispatcher. */
     private suspend fun readLocalImage(

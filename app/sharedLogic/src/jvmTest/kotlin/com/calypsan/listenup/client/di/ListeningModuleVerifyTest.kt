@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
@@ -42,6 +43,8 @@ class ListeningModuleVerifyTest :
             listeningModule.verify(
                 extraTypes =
                     [
+                        // What the connected server supports: the repositories refuse a write it can't keep.
+                        ServerSupport::class,
                         ListeningEventDao::class,
                         TentativeSpanDao::class,
                         GenreDao::class,

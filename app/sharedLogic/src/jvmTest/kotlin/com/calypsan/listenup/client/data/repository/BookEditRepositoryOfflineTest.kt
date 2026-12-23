@@ -37,6 +37,7 @@ import com.calypsan.listenup.client.data.sync.domains.toHandler
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.stubImageStorage
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ChapterId
@@ -532,6 +533,7 @@ private fun ListenUpDatabase.bookEditRepository(
                 collectionBookDao = collectionBookDao(),
             ),
         bookDao = bookDao(),
+        server = FakeServerSupport(),
     )
 
 private suspend fun ListenUpDatabase.singleQueuedBooksOp(): PendingOperationV2Entity {

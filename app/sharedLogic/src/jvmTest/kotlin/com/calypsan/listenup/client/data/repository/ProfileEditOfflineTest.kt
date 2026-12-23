@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -80,6 +81,7 @@ class ProfileEditOfflineTest :
                         avatarUploader = mock(),
                         imageStorage = mock<ImageStorage>(),
                         offlineEditor = offlineEditor,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 val result = repo.updateProfile(firstName = "New", lastName = null, tagline = "Hi", password = null)
@@ -136,6 +138,7 @@ class ProfileEditOfflineTest :
                         avatarUploader = mock(),
                         imageStorage = mock<ImageStorage>(),
                         offlineEditor = offlineEditor,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 val result =
@@ -229,4 +232,5 @@ private fun offlineRepo(db: ListenUpDatabase): ProfileEditRepositoryImpl =
                     },
                 authSession = FakeAuthSession(userId = "u1"),
             ),
+        serverSupport = FakeServerSupport(),
     )

@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.ContributorId
 import dev.mokkery.answering.calls
 import dev.mokkery.everySuspend
@@ -65,6 +66,7 @@ class ContributorEditRepositoryImplTest :
                             ),
                         pendingImageUploadDao = mock(),
                         imageStorage = mock(),
+                        serverSupport = FakeServerSupport(),
                     )
                 val result =
                     repo.mergeContributor(ContributorId("source"), ContributorId("target"))

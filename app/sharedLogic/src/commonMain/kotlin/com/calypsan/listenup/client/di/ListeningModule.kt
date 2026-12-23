@@ -48,6 +48,7 @@ internal val listeningModule: Module =
                 transactionRunner = get(),
                 pendingQueue = get(),
                 authSession = get(),
+                serverSupport = get(),
             )
         }
 

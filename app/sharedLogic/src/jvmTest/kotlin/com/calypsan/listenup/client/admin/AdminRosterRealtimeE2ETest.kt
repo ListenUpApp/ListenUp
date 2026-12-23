@@ -33,6 +33,7 @@ import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.db.DatabaseConfig
@@ -277,6 +278,7 @@ private fun adminRepositoryOver(db: ListenUpDatabase) =
         libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
         serverConfig = mock<ServerConfig>(),
         adminUserRosterDao = db.adminUserRosterDao(),
+        serverSupport = FakeServerSupport(),
     )
 
 private fun rosterRowFixture(id: String): AdminUserRosterSyncPayload =

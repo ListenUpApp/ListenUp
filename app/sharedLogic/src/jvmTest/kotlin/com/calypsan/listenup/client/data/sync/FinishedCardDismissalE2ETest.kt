@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryIm
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -47,6 +48,7 @@ class FinishedCardDismissalE2ETest :
                         transactionRunner = RoomTransactionRunner(clientDatabase),
                         pendingQueue = queue,
                         authSession = FakeAuthSession(userId = "u1"),
+                        serverSupport = FakeServerSupport(),
                     )
                 repo
                     .savePlaybackState(BookId("b-done"), PlaybackUpdate.DismissFinishedCard(atMs = FINISHED_AT + 100_000L))
