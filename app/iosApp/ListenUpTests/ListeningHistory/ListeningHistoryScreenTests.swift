@@ -188,7 +188,7 @@ struct ListeningHistoryScreenTests {
         #expect(hosted.activate(labelled: "Play from Where You Stopped"), "\(hosted.tree)")
         #expect(hosted.activate(labelled: "Play from Where You Started"), "\(hosted.tree)")
         #expect(commands.plays.map(\.spot.chapterNumber) == [13, 14, 12])
-        #expect(commands.plays.allSatisfy(\.asksFirst))
+        #expect(commands.plays.map(\.asksFirst) == [true, true, true])
     }
 
     @Test func aHeldBookSaysWhyItCantPlay() async {
