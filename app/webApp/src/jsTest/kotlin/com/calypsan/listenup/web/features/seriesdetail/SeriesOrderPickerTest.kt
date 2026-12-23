@@ -399,6 +399,25 @@ class SeriesOrderPickerTest :
             }
         }
 
+        test("at ${NARROW_PHONE}px Finished stays beside the book at place 128 in a wide fallback font") {
+            val frame = page(CosmereOrders.ultimate().startingAt(128), NARROW_PHONE)
+            frame.withWideFont()
+
+            frame.finishedShouldSitBesideItsBook()
+        }
+
+        [PHONE, NARROW_PHONE].forEach { width ->
+            test("at ${width}px and 200% text Finished drops under the title instead of squeezing it") {
+                val frame = page(CosmereOrders.ultimate().startingAt(128), width)
+                frame.zoomTextTo200()
+                frame.awaitFonts()
+
+                val row = frame.find("ol .sd-book:has(.sd-done)")
+                val text = frame.rect(row.querySelector(".sd-book-text")!!)
+                frame.rect(row.querySelector(".sd-done")!!).top shouldBeGreaterThanOrEqual text.bottom
+            }
+        }
+
         test("the panel heading still reads Books, with its count") {
             page(CosmereOrders.offered()).find(".pn-tools").textContent.orEmpty() shouldContain "Books5"
         }

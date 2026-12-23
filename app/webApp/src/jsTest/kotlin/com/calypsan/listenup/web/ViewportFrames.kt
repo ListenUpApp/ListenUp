@@ -119,6 +119,8 @@ internal class ViewportFrames {
     }
 }
 
+private const val WIDE_FACE = "Wide Hanken"
+
 /** One mounted frame: where the content landed, and the window whose viewport it answers to. */
 internal class ViewportFrame(
     val host: HTMLElement,
@@ -175,6 +177,35 @@ internal class ViewportFrame(
         val style = document.createElement("style")
         style.textContent = "* { font-family: ui-sans-serif, system-ui, sans-serif !important; }"
         document.head!!.appendChild(style)
+    }
+
+    /**
+     * Lays the frame out in a face a third wider than the app's own. Fallback faces differ from one system to the next
+     * and some are much wider than others, so this asks on every system what [withoutWebFonts] asks only on some.
+     */
+    suspend fun withWideFont() {
+        val document = host.ownerDocument!!
+        // Unchecked: the frame's sheets are instances of its own window's classes, not of this one's.
+        val shipped =
+            document.styleSheets
+                .asList()
+                .flatMap { it.unsafeCast<CSSStyleSheet>().cssRules.asList() }
+                .map { it.cssText }
+                .first { it.startsWith("@font-face") && "Hanken Grotesk" in it }
+        val style = document.createElement("style")
+        style.textContent =
+            shipped.replace("Hanken Grotesk", WIDE_FACE).replace("}", "; size-adjust: 135%; }") +
+            " * { font-family: \"$WIDE_FACE\" !important; }"
+        document.head!!.appendChild(style)
+        val loaded =
+            document
+                .asDynamic()
+                .fonts
+                .load("700 1em \"$WIDE_FACE\"")
+                .unsafeCast<Promise<Array<dynamic>>>()
+                .await()
+        check(loaded.isNotEmpty()) { "the wide face did not load, so this would measure a fallback" }
+        awaitFrame()
     }
 
     /** How far the frame's page scrolls sideways. Zero is the only right answer on a phone. */
