@@ -1,5 +1,5 @@
 import Foundation
-import Shared
+@preconcurrency import Shared
 
 /// Observes `ListeningHistoryViewModel`: the days, the sitting that is open, and the question a jump may raise.
 ///
