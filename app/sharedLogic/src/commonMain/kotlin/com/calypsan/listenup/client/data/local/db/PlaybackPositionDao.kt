@@ -235,4 +235,19 @@ internal interface PlaybackPositionDao {
         bookId: BookId,
         at: Long,
     )
+
+    /** Dates a finish by when it was [marked], where the row still shows the [picked] day its server can't keep. */
+    @Query("UPDATE playback_positions SET finishedAt = :marked WHERE bookId = :bookId AND finishedAt = :picked")
+    suspend fun replaceFinishedAt(
+        bookId: BookId,
+        picked: Long,
+        marked: Long,
+    )
+
+    /** Forgets the start of a read, where the row still shows the [picked] day its server can't keep. */
+    @Query("UPDATE playback_positions SET startedAt = NULL WHERE bookId = :bookId AND startedAt = :picked")
+    suspend fun clearStartedAt(
+        bookId: BookId,
+        picked: Long,
+    )
 }

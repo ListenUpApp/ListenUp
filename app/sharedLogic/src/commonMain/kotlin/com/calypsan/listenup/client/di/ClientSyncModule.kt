@@ -27,6 +27,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
 import com.calypsan.listenup.client.data.sync.PresenceRefreshSignal
 import com.calypsan.listenup.client.data.sync.RpcSyncStreamClient
+import com.calypsan.listenup.client.data.sync.ServerOutboxEditFitter
 import com.calypsan.listenup.client.data.sync.SyncCatchUpClient
 import com.calypsan.listenup.client.data.sync.SyncCursorStore
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
@@ -183,6 +184,13 @@ internal val clientSyncModule =
                 dao = get(),
                 sender = get(),
                 transactionRunner = get(),
+                fitter =
+                    ServerOutboxEditFitter(
+                        server = get(),
+                        contributorDao = get(),
+                        publicProfileDao = get(),
+                        positionDao = get(),
+                    ),
             )
         }
         single { OfflineEditor(pendingQueue = get(), transactionRunner = get(), authSession = get()) }

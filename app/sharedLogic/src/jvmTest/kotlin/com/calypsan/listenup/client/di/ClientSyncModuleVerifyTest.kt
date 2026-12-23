@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.local.documents.DocumentStorage
@@ -79,6 +80,8 @@ class ClientSyncModuleVerifyTest :
             clientSyncModule.verify(
                 extraTypes =
                     [
+                        // What the connected server said it supports.
+                        ServerAbilitiesStore::class,
                         ListenUpDatabase::class,
                         TransactionRunner::class,
                         ApiClientFactory::class,

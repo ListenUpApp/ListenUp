@@ -307,6 +307,7 @@ internal class PendingOperationQueue(
     private val sender: PendingOperationSender,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val transactionRunner: TransactionRunner = PassThroughTransactionRunner,
+    private val fitter: OutboxEditFitter = OutboxEditFitter { FittedEdit.Whole },
 ) {
     // Serializes drain() waves so the class is safe by construction against ANY caller —
     // concurrent drain() calls both reading nextDispatchable() before either deletes its
@@ -691,9 +692,15 @@ internal class PendingOperationQueue(
                     continue
                 }
                 val op = entity.toDomain()
+                val reduced = fitted(op) as? FittedEdit.Reduced
+                if (reduced != null && reduced.payload == null) {
+                    logger.info { "Dropped op ${op.clientOpId} (${op.domainName}): the server supports none of it" }
+                    finish(op, needsReread = reduced.needsReread)
+                    continue
+                }
                 val result =
                     try {
-                        sender.send(op)
+                        sender.send(op.copy(payload = reduced?.payload ?: op.payload))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -721,7 +728,7 @@ internal class PendingOperationQueue(
                     }
                 when (result) {
                     is AppResult.Success -> {
-                        dao.delete(op.clientOpId)
+                        finish(op, needsReread = reduced?.needsReread == true)
                         sent++
                         sentEntities += SentEntityRef(op.domainName, op.entityId)
                     }
@@ -794,6 +801,29 @@ internal class PendingOperationQueue(
                 heldBack = countHeldBack(held, owner),
             )
         }
+
+    /** What is left of [op] for the connected server. One that can't be judged goes whole, as the user made it. */
+    private suspend fun fitted(op: PendingOperation): FittedEdit =
+        try {
+            fitter.fit(op)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Couldn't fit op ${op.clientOpId} (${op.domainName}) to the server; sending it whole" }
+            FittedEdit.Whole
+        }
+
+    /** Takes [op] off the queue, and stores the heal owed when this device [needsReread] of what the server has. */
+    private suspend fun finish(
+        op: PendingOperation,
+        needsReread: Boolean,
+    ) {
+        transactionRunner.atomically {
+            dao.delete(op.clientOpId)
+            if (needsReread) requestHeal(op.domainName, op.entityId)
+        }
+        if (needsReread) healSignal.update { it + 1 }
+    }
 
     /**
      * How many queued ops still can't go: the [held] ones and every op behind them in their entity's queue. Each
