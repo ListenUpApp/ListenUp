@@ -10,20 +10,30 @@ import kotlinx.coroutines.flow.Flow
 private const val LISTENED_BOOK_IDS_SQL =
     "SELECT e.bookId FROM listening_events e WHERE e.userId = :userId AND e.deletedAt IS NULL"
 
+private const val SPAN_COLUMNS_SQL =
+    "id, bookId, startPositionMs, endPositionMs, startedAt, endedAt, playbackSpeed, deviceLabel"
+
+private const val BOOK_COLUMNS_SQL =
+    "b.id, b.title, b.coverHash, b.coverDownloadedAt, " +
+        "$PRIMARY_AUTHOR_NAME_SQL AS authorName, b.id IN ($HELD_BOOK_IDS_SQL) AS isHeld"
+
 /** Reads one listener's whole history, and the library facts that name it. */
 @Dao
 internal interface ListeningHistoryDao {
-    /** [userId]'s live spans, or only those with [bookId] when it is set. */
+    /** [userId]'s live spans. */
+    @Query("SELECT $SPAN_COLUMNS_SQL FROM listening_events WHERE userId = :userId AND deletedAt IS NULL")
+    fun observeSpans(userId: String): Flow<List<ListeningSpanRow>>
+
+    /** [userId]'s live spans with [bookId]. */
     @Query(
         """
-        SELECT id, bookId, startPositionMs, endPositionMs, startedAt, endedAt, playbackSpeed, deviceLabel
-        FROM listening_events
-        WHERE userId = :userId AND deletedAt IS NULL AND (:bookId IS NULL OR bookId = :bookId)
+        SELECT $SPAN_COLUMNS_SQL FROM listening_events
+        WHERE bookId = :bookId AND userId = :userId AND deletedAt IS NULL
     """,
     )
-    fun observeSpans(
+    fun observeSpansWith(
         userId: String,
-        bookId: String?,
+        bookId: String,
     ): Flow<List<ListeningSpanRow>>
 
     /**
@@ -32,15 +42,16 @@ internal interface ListeningHistoryDao {
      */
     @Query(
         """
-        SELECT
-            b.id, b.title, b.coverHash, b.coverDownloadedAt,
-            $PRIMARY_AUTHOR_NAME_SQL AS authorName,
-            b.id IN ($HELD_BOOK_IDS_SQL) AS isHeld
+        SELECT $BOOK_COLUMNS_SQL
         FROM books b
         WHERE b.deletedAt IS NULL AND b.id IN ($LISTENED_BOOK_IDS_SQL)
     """,
     )
     fun observeBooks(userId: String): Flow<List<ListenedBookRow>>
+
+    /** [bookId] as [observeBooks] would have it: one row, or none once it is gone from the library. */
+    @Query("SELECT $BOOK_COLUMNS_SQL FROM books b WHERE b.id = :bookId AND b.deletedAt IS NULL")
+    fun observeBook(bookId: String): Flow<List<ListenedBookRow>>
 
     /** The chapters of [observeBooks]' books, each book's in order. */
     @Query(
@@ -53,6 +64,18 @@ internal interface ListeningHistoryDao {
     """,
     )
     fun observeChapters(userId: String): Flow<List<ListenedChapterRow>>
+
+    /** The chapters of [observeBook]'s book, in order. */
+    @Query(
+        """
+        SELECT c.bookId, c.title, c.startTime
+        FROM chapters c
+        INNER JOIN books b ON b.id = c.bookId AND b.deletedAt IS NULL
+        WHERE c.bookId = :bookId
+        ORDER BY c.startTime
+    """,
+    )
+    fun observeChaptersOf(bookId: String): Flow<List<ListenedChapterRow>>
 }
 
 /** The columns of a listening event its history shows. */

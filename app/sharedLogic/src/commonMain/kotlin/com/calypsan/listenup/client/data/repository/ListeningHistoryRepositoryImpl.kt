@@ -62,29 +62,33 @@ internal class ListeningHistoryRepositoryImpl(
 ) : ListeningHistoryRepository {
     override fun observe(bookId: String?): Flow<ListeningHistory> =
         authSession.authState.signedInUserId().flatMapLatest { userId ->
-            combine(
-                flow = if (userId == null) flowOf([]) else dao.observeSpans(userId, bookId),
-                flow2 = if (userId == null) flowOf([]) else dao.observeBooks(userId),
-                flow3 = if (userId == null) flowOf([]) else dao.observeChapters(userId),
-                flow4 = observeToday(),
-            ) { spans, books, chapters, today ->
-                HistoryRows(
-                    userId = userId.orEmpty(),
-                    spans = spans,
-                    books = books,
-                    chapters = chapters,
-                    today = today,
-                )
-            }.conflate()
-                .map(::group)
+            combine(observeRows(userId, bookId), observeToday()) { rows, today -> rows to today }
+                .conflate()
+                .map { [rows, today] -> group(rows, today) }
                 .flowOn(groupingDispatcher)
         }
+
+    private fun observeRows(
+        userId: String?,
+        bookId: String?,
+    ): Flow<HistoryRows> {
+        if (userId == null) return flowOf(HistoryRows(userId = "", spans = [], books = [], chapters = []))
+        val [spans, books, chapters] =
+            if (bookId == null) {
+                Triple(dao.observeSpans(userId), dao.observeBooks(userId), dao.observeChapters(userId))
+            } else {
+                Triple(dao.observeSpansWith(userId, bookId), dao.observeBook(bookId), dao.observeChaptersOf(bookId))
+            }
+        return combine(spans, books, chapters) { spanRows, bookRows, chapterRows ->
+            HistoryRows(userId = userId, spans = spanRows, books = bookRows, chapters = chapterRows)
+        }
+    }
 
     override fun observeTotals(bookId: String): Flow<ListeningTotals?> =
         authSession.authState.signedInUserId().flatMapLatest { userId ->
             if (userId == null) return@flatMapLatest flowOf(null)
             dao
-                .observeSpans(userId, bookId)
+                .observeSpansWith(userId, bookId)
                 .conflate()
                 .map { spans -> listeningTotals(spans.map { it.toSpan(userId) }).takeIf { it.sittings > 0 } }
                 .distinctUntilChanged()
@@ -105,14 +109,17 @@ internal class ListeningHistoryRepositoryImpl(
             Today(dateOf(clock.now().toEpochMilliseconds(), zone), zone)
         }.distinctUntilChanged()
 
-    private fun group(rows: HistoryRows): ListeningHistory =
+    private fun group(
+        rows: HistoryRows,
+        today: Today,
+    ): ListeningHistory =
         buildListeningHistory(
             spans = rows.spans.map { it.toSpan(rows.userId) },
             books = rows.books.associate { it.id.value to it.toHistoryBook() },
             places = BookPlaces(rows.chapters.groupBy({ it.bookId.value }, { chapterAt(it.title, it.startTime) })),
             thisDevice = deviceInfo.current(),
-            zone = rows.today.zone,
-            today = rows.today.date,
+            zone = today.zone,
+            today = today.date,
         )
 
     private fun ListenedBookRow.toHistoryBook() =
@@ -136,7 +143,6 @@ private data class HistoryRows(
     val spans: List<ListeningSpanRow>,
     val books: List<ListenedBookRow>,
     val chapters: List<ListenedChapterRow>,
-    val today: Today,
 )
 
 private fun ListeningSpanRow.toSpan(userId: String) =
