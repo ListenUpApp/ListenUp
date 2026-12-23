@@ -27,6 +27,7 @@ import com.calypsan.listenup.web.design.LocalCompositionProbe
 import com.calypsan.listenup.web.design.coverUrl
 import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.isPlainPrimaryClick
+import com.calypsan.listenup.web.design.publishHeightAs
 import kotlin.time.Duration.Companion.milliseconds
 import org.w3c.dom.HTMLElement
 import org.jetbrains.compose.web.attributes.InputType
@@ -163,6 +164,10 @@ fun TransportBar(
     val tinted = line is MiniPlayerLine.Problem && line.isTinted
     Div(attrs = {
         classes("tport")
+        ref { bar ->
+            val stop = bar.publishHeightAs("--player-h")
+            onDispose { stop() }
+        }
         if (tinted) classes("problem")
         // The book the bar shows: what its arrival motion is keyed on (see [BookSwitch]).
         attr("data-book", state.book.id)
