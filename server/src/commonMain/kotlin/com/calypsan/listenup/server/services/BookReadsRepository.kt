@@ -88,20 +88,19 @@ class BookReadsRepository(
             // first-ever finish (no previous row) always appends.
             val mergeIntoId: String? =
                 db.bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull()
-                    ?: db.bookReadsQueries.latestFinishForUserBook(userId, bookId).executeAsOneOrNull()?.let {
-                        previous ->
+                    ?: db.bookReadsQueries.latestFinishForUserBook(userId, bookId).executeAsOneOrNull()?.let { last ->
                         val duration = db.booksQueries.durationForBook(bookId).executeAsOneOrNull()
                         val coverage =
                             db.listeningEventsQueries
                                 .sumPositionDeltaForBookSince(
                                     userId = userId,
                                     bookId = bookId,
-                                    sinceMs = previous.finished_at,
+                                    sinceMs = last.finished_at,
                                 ).executeAsOne()
                         val isNewRead =
                             duration == null || duration <= 0 ||
                                 coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
-                        if (isNewRead) null else previous.id
+                        if (isNewRead) null else last.id
                     }
             if (mergeIntoId == null) {
                 val _ =
