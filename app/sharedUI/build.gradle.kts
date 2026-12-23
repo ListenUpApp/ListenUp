@@ -283,6 +283,8 @@ kotlin {
 tasks.withType<Test>().configureEach {
     if (name == "testAndroidHostTest") {
         useJUnitPlatform()
+        // Kover's line data and Robolectric's Android versions stay for the whole run: 530 MB live, over the 512m default.
+        maxHeapSize = "1g"
         forwardKotestFilterProperties()
     }
 }
