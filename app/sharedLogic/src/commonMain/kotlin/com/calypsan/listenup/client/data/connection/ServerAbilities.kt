@@ -39,7 +39,4 @@ internal interface ServerAbilitiesStore {
 
     /** Keeps [abilities], unless this device is connected to another server than theirs by now. */
     suspend fun setServerAbilities(abilities: ServerAbilities)
-
-    /** Forgets them, for a listener who signs out. */
-    suspend fun forgetServerAbilities()
 }

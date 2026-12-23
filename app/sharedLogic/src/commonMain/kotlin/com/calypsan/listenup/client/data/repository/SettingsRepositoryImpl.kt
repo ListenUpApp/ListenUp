@@ -286,7 +286,7 @@ internal class SettingsRepositoryImpl(
         forgetServerAbilities()
     }
 
-    override suspend fun forgetServerAbilities() {
+    private suspend fun forgetServerAbilities() {
         serverAbilities.value = null
         secureStorage.delete(KEY_SERVER_ABILITIES)
     }

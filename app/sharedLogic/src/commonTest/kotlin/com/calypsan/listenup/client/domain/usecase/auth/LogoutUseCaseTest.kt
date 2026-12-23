@@ -40,7 +40,6 @@ private class LogoutFixture {
     val libraryResetHelper: LibraryResetHelper = mock()
     val engine = FakePlayerEngine()
     val assistantAccess = FakeAssistantAccessPreference(initial = true)
-    var serverAbilitiesForgotten = false
 
     fun build(playerSession: PlayerSession? = null): LogoutUseCase =
         LogoutUseCase(
@@ -52,7 +51,6 @@ private class LogoutFixture {
             libraryResetHelper = libraryResetHelper,
             playbackStateProvider = EnginePlaybackStateProvider(engine),
             assistantAccess = assistantAccess,
-            forgetServerAbilities = { serverAbilitiesForgotten = true },
             playerSession = playerSession,
         )
 }
@@ -153,18 +151,6 @@ class LogoutUseCaseTest :
                 useCase()
 
                 fixture.assistantAccess.enabled.value shouldBe false
-            }
-        }
-
-        test("either sign-out forgets what the server can do") {
-            [LogoutUseCase::invoke, LogoutUseCase::logoutLocally].forEach { signOut ->
-                runTest {
-                    val fixture = createFixture()
-
-                    signOut(fixture.build())
-
-                    fixture.serverAbilitiesForgotten shouldBe true
-                }
             }
         }
 
