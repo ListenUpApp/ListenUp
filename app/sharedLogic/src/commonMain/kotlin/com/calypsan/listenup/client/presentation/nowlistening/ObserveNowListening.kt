@@ -84,7 +84,7 @@ class ObserveNowListening internal constructor(
                 if (loaded == null) return@flatMapLatest flowOf(null)
                 combine(place(loaded.bookId), inboxRepository.observeHeldBookIds()) { place, held ->
                     loaded.takeIf {
-                        place != null && BookId(loaded.bookId) !in held && (loaded.isPlaying || !place.isFinished)
+                        place != null && BookId(loaded.bookId) !in held && (loaded.isPlaying || !place.wasFinished)
                     }
                 }
             }.distinctUntilChanged()
@@ -106,7 +106,9 @@ class ObserveNowListening internal constructor(
                     .map { live -> live?.takeIf { it.bookId.value == bookId }?.positionMs }
                     .distinctUntilChanged(),
         ) { books, chapters, saved, livePositionMs ->
-            books.firstOrNull()?.let { Place(it, chapters, saved, livePositionMs) }
+            books.firstOrNull()?.let {
+                Place(book = it, chapters = chapters, saved = saved, livePositionMs = livePositionMs)
+            }
         }
 }
 
@@ -154,14 +156,12 @@ private class Place(
 ) {
     private val positionMs: Long = livePositionMs ?: saved?.positionMs ?: 0L
 
-    val isFinished: Boolean
-        get() = progress(finishedFlag = saved?.isFinished == true) is BookProgress.Finished
-
-    private fun progress(finishedFlag: Boolean): BookProgress = BookProgress.of(positionMs, book.duration, finishedFlag)
+    val wasFinished: Boolean
+        get() = BookProgress.of(positionMs, book.duration, saved?.isFinished == true) is BookProgress.Finished
 
     fun toListening(choice: Choice): NowListening.Listening {
         // A finished book shown here is playing again, so where the audio is counts, not the flag.
-        val progress = progress(finishedFlag = false)
+        val progress = BookProgress.of(positionMs, book.duration, finishedFlag = false)
         return NowListening.Listening(
             book =
                 NowListeningBook(
