@@ -22,7 +22,16 @@ internal fun releaseIdlePlayer(
     announceRelease: () -> Unit,
 ) {
     savePosition()
-    player.stop()
-    player.clearMediaItems()
+    player.letGoOfBook()
     announceRelease()
+}
+
+/**
+ * Stop and forget the items. A stopped player that keeps them plays them again at a headset's Play, without the book
+ * being prepared: the app would not know of it and save nothing. Emptied, that Play goes through
+ * [ListenUpSessionCallback.onPlaybackResumption], which prepares the loaded book at its saved place.
+ */
+internal fun Player.letGoOfBook() {
+    stop()
+    clearMediaItems()
 }
