@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiStat
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderUi
 import com.calypsan.listenup.web.PHONE
+import com.calypsan.listenup.web.features.seriesdetail.CosmereOrders.startingAt
 import com.calypsan.listenup.web.InShell
 import com.calypsan.listenup.web.Pointer
 import com.calypsan.listenup.web.SMALL_PHONE
@@ -41,6 +42,18 @@ private const val WIDE = 1280
 private const val TALL = 900
 
 private const val AA_TEXT = 4.5
+
+/** The narrow end of the phones still sold. */
+private const val NARROW_PHONE = 360
+
+private fun ViewportFrame.finishedShouldSitBesideItsBook() {
+    val row = find("ol .sd-book:has(.sd-done)")
+    val text = rect(row.querySelector(".sd-book-text")!!)
+    val pill = rect(row.querySelector(".sd-done")!!)
+    withClue("row ${rect(row).width}, text ${text.left}..${text.right}, Finished ${pill.width} wide") {
+        pill.left shouldBeGreaterThanOrEqual text.right
+    }
+}
 
 /**
  * The order button and the picker it opens, driven the way a reader drives them: in a wide window, where the picker
@@ -367,13 +380,23 @@ class SeriesOrderPickerTest :
             from.top shouldBeGreaterThanOrEqual words.bottom
         }
 
-        test("on a phone Finished stays beside its book at normal text size") {
-            val frame = page(CosmereOrders.ultimate(), PHONE)
-            frame.awaitFonts()
+        [PHONE, NARROW_PHONE].forEach { width ->
+            [1, 28, 128].forEach { place ->
+                test("at ${width}px Finished stays beside the book at place $place, at normal text size") {
+                    val frame = page(CosmereOrders.ultimate().startingAt(place), width)
+                    frame.awaitFonts()
 
-            val row = frame.find("ol .sd-book:has(.sd-done)")
-            frame.rect(row.querySelector(".sd-done")!!).left shouldBeGreaterThanOrEqual
-                frame.rect(row.querySelector(".sd-book-text")!!).right
+                    frame.finishedShouldSitBesideItsBook()
+                }
+
+                test("at ${width}px Finished stays beside the book at place $place before the web fonts arrive") {
+                    val frame = page(CosmereOrders.ultimate().startingAt(place), width)
+                    frame.withoutWebFonts()
+                    awaitFrame()
+
+                    frame.finishedShouldSitBesideItsBook()
+                }
+            }
         }
 
         test("the panel heading still reads Books, with its count") {
