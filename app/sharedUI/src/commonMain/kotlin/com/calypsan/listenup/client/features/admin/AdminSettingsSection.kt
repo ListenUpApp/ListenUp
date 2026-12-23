@@ -39,6 +39,7 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.util.ratingSourceLabel
 import com.calypsan.listenup.client.design.util.isJustNow
 import com.calypsan.listenup.client.design.util.relativeTime
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.client.util.formatDateLong
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -90,6 +91,7 @@ internal fun ServerSettingsSection(
     onRemoteUrlChange: (String) -> Unit,
     serverSettingsLoaded: Boolean,
     holdNewBooksForReview: Boolean,
+    holdNewBooksAvailability: FeatureAvailability,
     onHoldNewBooksForReviewChange: (Boolean) -> Unit,
     pushNotificationsEnabled: Boolean,
     onPushNotificationsEnabledChange: (Boolean) -> Unit,
@@ -144,6 +146,7 @@ internal fun ServerSettingsSection(
             subtitle = stringResource(Res.string.admin_inbox_setting_subtitle),
             checked = holdNewBooksForReview,
             onCheckedChange = onHoldNewBooksForReviewChange,
+            availability = holdNewBooksAvailability,
         )
         SettingToggleRow(
             icon = ListenUpIcons.Notifications,

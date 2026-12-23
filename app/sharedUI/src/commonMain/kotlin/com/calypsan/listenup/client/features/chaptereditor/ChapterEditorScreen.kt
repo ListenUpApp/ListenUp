@@ -35,6 +35,7 @@ import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.util.rememberUnsavedWorkGuard
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineChapter
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineLane
 import com.calypsan.listenup.client.playback.PlaybackManager
@@ -117,7 +118,8 @@ fun ChapterEditorScreen(
         )
 
     val newChapterTitle = stringResource(Res.string.chapter_editor_new_chapter_title)
-    val rowMenu = rememberRowMenu(viewModel, isThisBookLoaded, newChapterTitle) { rowAction = it }
+    val headings = editing?.headings ?: FeatureAvailability.Available
+    val rowMenu = rememberRowMenu(viewModel, isThisBookLoaded, headings, newChapterTitle) { rowAction = it }
 
     // Open where the listener already is. A 65-hour book opened at 0:00 is technically correct and
     // useless; when this book is the one loaded, the interesting boundary is the one being heard.
@@ -278,10 +280,11 @@ private fun ChapterMarkerEditor(
 private fun rememberRowMenu(
     viewModel: ChapterEditorViewModel,
     canPlayFromHere: Boolean,
+    headings: FeatureAvailability,
     newChapterTitle: String,
     onAction: (RowAction) -> Unit,
 ): ChapterRowMenuActions =
-    remember(viewModel, canPlayFromHere, newChapterTitle) {
+    remember(viewModel, canPlayFromHere, headings, newChapterTitle) {
         ChapterRowMenuActions(
             onRename = { onAction(RowAction.Renaming(it)) },
             onInsertBelow = { id -> viewModel.insertBelow(id, newChapterTitle) },
@@ -293,6 +296,7 @@ private fun rememberRowMenu(
             onStartBook = { id ->
                 onAction(RowAction.EditingMarker(ChapterMarkerEdit(id, ChapterMarkerTier.Book, isNew = true)))
             },
+            headings = headings,
         )
     }
 
@@ -548,6 +552,7 @@ private fun ChapterEditorBody(
                         partSuggestion = state.partSuggestion,
                         markers =
                             ChapterMarkerActions(
+                                headings = state.headings,
                                 onEdit = onEditMarker,
                                 onAcceptSuggestion = viewModel::acceptPartSuggestion,
                                 onDismissSuggestion = viewModel::dismissPartSuggestion,

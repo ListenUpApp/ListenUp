@@ -43,6 +43,7 @@ import com.calypsan.listenup.client.design.components.ListenUpTextField
 import com.calypsan.listenup.client.design.util.rememberUnsavedWorkGuard
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.imagepicker.ImagePickerResult
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.features.contributoredit.components.AliasesSection
 import com.calypsan.listenup.client.features.contributoredit.components.ContributorBackdrop
 import com.calypsan.listenup.client.features.contributoredit.components.ContributorColorScheme
@@ -283,7 +284,7 @@ private fun MergeProgressOverlay() {
 // =============================================================================
 
 @Composable
-private fun ArtistStudioContent(
+internal fun ArtistStudioContent(
     studio: ContributorEditUiState.Editing,
     colorScheme: ContributorColorScheme,
     onEvent: (ContributorEditUiEvent) -> Unit,
@@ -301,9 +302,14 @@ private fun ArtistStudioContent(
     val imagePicker =
         rememberImagePicker { result ->
             when (result) {
-                // A pick goes straight into the editor; nothing is staged until Done.
+                // A pick goes straight into the editor; nothing is staged until Done. A server that can't keep a
+                // frame shows every photo centered, so there the pick is staged as it is.
                 is ImagePickerResult.Success -> {
-                    editing = ContributorFrameEdit.NewPick(result.data, result.filename)
+                    if (studio.photoFraming.isAvailable) {
+                        editing = ContributorFrameEdit.NewPick(result.data, result.filename)
+                    } else {
+                        onEvent(ContributorEditUiEvent.UploadImage(result.data, result.filename, frame = null))
+                    }
                 }
 
                 // A pick that cannot be read says so, and offers another, instead of doing nothing.
@@ -349,6 +355,7 @@ private fun ArtistStudioContent(
             onNameChange = { onEvent(ContributorEditUiEvent.NameChanged(it)) },
             onAvatarClick = { imagePicker.launch() },
             onAdjustPhoto = state.displayImagePath?.let { { editing = ContributorFrameEdit.Existing } },
+            photoFraming = studio.photoFraming,
             onBackClick = onBackClick,
             actions = { ContributorSaveAction(state = studio, onSave = onSave) },
         )

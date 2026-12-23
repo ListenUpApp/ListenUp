@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.testing.idlePlayerSession
@@ -27,6 +28,7 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,7 @@ class ChapterEditorScreenNudgeTest {
                 errorBus = ErrorBus(),
                 engine = mock<PlayerEngine>(MockMode.autoUnit) { every { timeline } returns MutableStateFlow(null) },
                 playerSession = idlePlayerSession(CoroutineScope(Job())),
+                headingsAvailability = flowOf(FeatureAvailability.Available),
             )
 
         composeRule.setContent {
@@ -104,6 +107,7 @@ class ChapterEditorScreenNudgeTest {
                 errorBus = ErrorBus(),
                 engine = mock<PlayerEngine>(MockMode.autoUnit) { every { timeline } returns MutableStateFlow(null) },
                 playerSession = idlePlayerSession(CoroutineScope(Job())),
+                headingsAvailability = flowOf(FeatureAvailability.Available),
             )
         composeRule.setContent {
             MaterialTheme { ChapterEditorScreen(bookId = BOOK_ID, onBack = {}, viewModel = viewModel, playbackManager = playback) }

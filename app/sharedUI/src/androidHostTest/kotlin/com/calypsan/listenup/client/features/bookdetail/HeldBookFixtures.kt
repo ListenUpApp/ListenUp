@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.bookdetail
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.dto.scan.ScanIssue
@@ -187,6 +188,8 @@ internal fun heldBookViewModel(
                 override fun retryServerFor(bookId: BookId) = Unit
             },
         observeBookOrders = { orders },
+        startDayAvailability = flowOf(FeatureAvailability.Available),
+        finishDayAvailability = flowOf(FeatureAvailability.Available),
     )
 }
 

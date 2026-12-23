@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.contributordetail
 
+import com.calypsan.listenup.client.design.components.ExplainedOption
+import com.calypsan.listenup.client.design.components.UnavailableReasonMenuItem
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.text.forProse
 import com.calypsan.listenup.api.dto.image.ImageFrame
@@ -26,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import listenup.composeapp.generated.resources.edit_adjust_photo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +72,8 @@ import com.calypsan.listenup.client.design.theme.HeroInk
 /**
  * Floating back button and overflow menu. The menu offers only what the user may do — Edit, Match
  * details and (when there is a photo, [onAdjustPhoto] non-null) Adjust photo under Edit metadata,
- * Delete under Curate library — and is absent when that is nothing.
+ * Delete under Curate library — and is absent when that is nothing. While the server can't keep a frame
+ * ([photoFraming]), Adjust photo is grayed with the reason right under it.
  */
 @Composable
 internal fun NavigationBar(
@@ -76,6 +81,7 @@ internal fun NavigationBar(
     onEditClick: () -> Unit,
     onMatchDetails: () -> Unit,
     onAdjustPhoto: (() -> Unit)?,
+    photoFraming: FeatureAvailability,
     onDeleteClick: () -> Unit,
     canEditMetadata: Boolean,
     canCurateLibrary: Boolean,
@@ -91,6 +97,7 @@ internal fun NavigationBar(
                 onEditClick = onEditClick,
                 onMatchDetails = onMatchDetails,
                 onAdjustPhoto = onAdjustPhoto,
+                photoFraming = photoFraming,
                 onDeleteClick = onDeleteClick,
                 canEditMetadata = canEditMetadata,
                 canCurateLibrary = canCurateLibrary,
@@ -108,6 +115,7 @@ private fun OverflowMenu(
     onEditClick: () -> Unit,
     onMatchDetails: () -> Unit,
     onAdjustPhoto: (() -> Unit)?,
+    photoFraming: FeatureAvailability,
     onDeleteClick: () -> Unit,
     canEditMetadata: Boolean,
     canCurateLibrary: Boolean,
@@ -116,88 +124,94 @@ private fun OverflowMenu(
     val haptics = LocalHaptics.current
     var showMenu by remember { mutableStateOf(false) }
 
-    Box {
-        IconButton(
-            onClick = {
-                haptics.press()
-                showMenu = true
-            },
-            modifier =
-                Modifier
-                    .size(48.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = CircleShape,
-                    ),
-        ) {
-            Icon(
-                imageVector = ListenUpIcons.MoreVertFilled,
-                contentDescription = stringResource(Res.string.book_detail_more_options),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    ExplainedOption(name = stringResource(Res.string.edit_adjust_photo), availability = photoFraming) { explain ->
+        Box {
+            IconButton(
+                onClick = {
+                    haptics.press()
+                    showMenu = true
+                },
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = CircleShape,
+                        ),
+            ) {
+                Icon(
+                    imageVector = ListenUpIcons.MoreVertFilled,
+                    contentDescription = stringResource(Res.string.book_detail_more_options),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
 
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-        ) {
-            if (canEditMetadata) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.common_edit)) },
-                    leadingIcon = { Icon(ListenUpIcons.EditFilled, null) },
-                    onClick = {
-                        haptics.press()
-                        showMenu = false
-                        onEditClick()
-                    },
-                    enabled = actionsEnabled,
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.match_menu_item)) },
-                    leadingIcon = { Icon(ListenUpIcons.SearchFilled, null) },
-                    onClick = {
-                        haptics.press()
-                        showMenu = false
-                        onMatchDetails()
-                    },
-                    enabled = actionsEnabled,
-                )
-                if (onAdjustPhoto != null) {
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+            ) {
+                if (canEditMetadata) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.edit_adjust_photo)) },
-                        leadingIcon = { Icon(ListenUpIcons.CropFilled, null) },
+                        text = { Text(stringResource(Res.string.common_edit)) },
+                        leadingIcon = { Icon(ListenUpIcons.EditFilled, null) },
                         onClick = {
                             haptics.press()
                             showMenu = false
-                            onAdjustPhoto()
+                            onEditClick()
+                        },
+                        enabled = actionsEnabled,
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.match_menu_item)) },
+                        leadingIcon = { Icon(ListenUpIcons.SearchFilled, null) },
+                        onClick = {
+                            haptics.press()
+                            showMenu = false
+                            onMatchDetails()
+                        },
+                        enabled = actionsEnabled,
+                    )
+                    if (onAdjustPhoto != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.edit_adjust_photo)) },
+                            leadingIcon = { Icon(ListenUpIcons.CropFilled, null) },
+                            onClick = {
+                                haptics.press()
+                                showMenu = false
+                                onAdjustPhoto()
+                            },
+                            enabled = actionsEnabled && photoFraming.isAvailable,
+                        )
+                        UnavailableReasonMenuItem(photoFraming) {
+                            showMenu = false
+                            explain?.invoke()
+                        }
+                    }
+                }
+                if (canCurateLibrary) {
+                    if (canEditMetadata) HorizontalDivider()
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(Res.string.common_delete),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                ListenUpIcons.DeleteFilled,
+                                null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        onClick = {
+                            haptics.press()
+                            showMenu = false
+                            onDeleteClick()
                         },
                         enabled = actionsEnabled,
                     )
                 }
-            }
-            if (canCurateLibrary) {
-                if (canEditMetadata) HorizontalDivider()
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(Res.string.common_delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            ListenUpIcons.DeleteFilled,
-                            null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    onClick = {
-                        haptics.press()
-                        showMenu = false
-                        onDeleteClick()
-                    },
-                    enabled = actionsEnabled,
-                )
             }
         }
     }
@@ -349,6 +363,7 @@ internal fun ContributorDetailLoadingFrame(
                 onEditClick = {},
                 onMatchDetails = {},
                 onAdjustPhoto = null,
+                photoFraming = FeatureAvailability.Available,
                 onDeleteClick = {},
                 canEditMetadata = false,
                 canCurateLibrary = false,

@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.api.dto.admin.RatingSourceStatus
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferences
@@ -54,12 +55,14 @@ internal val EverythingOn =
 internal fun searchViewModel(
     isAdmin: Boolean = true,
     hardcoverAnswers: Boolean = true,
+    statsTimeZone: FeatureAvailability = FeatureAvailability.Available,
 ): SettingsSearchViewModel =
     SettingsSearchViewModel(
         userRepository = Users(isAdmin),
         permissionsRepository = Curators(isAdmin),
         hardcoverRepository = if (hardcoverAnswers) ConnectedHardcover() else SilentHardcover(),
         userPreferencesRepository = BedtimeOn(),
+        statsTimeZoneAvailability = flowOf(statsTimeZone),
     )
 
 private class Users(
@@ -210,6 +213,8 @@ internal val ThreeDevices =
 internal fun AdminPage(
     ratingSources: List<RatingSourceStatus> = [],
     hardcoverSource: HardcoverSourceStatus? = HardcoverSourceStatus(),
+    holdNewBooksAvailability: FeatureAvailability = FeatureAvailability.Available,
+    metadataRegionAvailability: FeatureAvailability = FeatureAvailability.Available,
 ) = AdminContent(
     state = AdminUiState.Ready(),
     focus = AdminFocus.TOP,
@@ -237,12 +242,14 @@ internal fun AdminPage(
     onRemoteUrlChange = {},
     holdNewBooksForReview = false,
     onHoldNewBooksForReviewChange = {},
+    holdNewBooksAvailability = holdNewBooksAvailability,
     pushNotificationsEnabled = true,
     onPushNotificationsEnabledChange = {},
     ratingSources = ratingSources,
     onRatingSourceEnabledChange = { _, _ -> },
     metadataRegion = "us",
     onMetadataRegionChange = {},
+    metadataRegionAvailability = metadataRegionAvailability,
     hardcoverSource = hardcoverSource,
     hardcoverTokenSave = HardcoverTokenSave.Idle,
     hardcoverActions = HardcoverSourceActions(),

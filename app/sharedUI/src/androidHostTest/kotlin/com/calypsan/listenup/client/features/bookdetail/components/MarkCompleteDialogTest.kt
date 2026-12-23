@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import kotlinx.datetime.FixedOffsetTimeZone
 import kotlinx.datetime.UtcOffset
 import org.junit.Assert.assertEquals
@@ -62,4 +63,30 @@ class MarkCompleteDialogTest {
         composeRule.onNodeWithText("Started").assertExists()
         composeRule.onNodeWithText("Finished").assertExists()
     }
+
+    @Test
+    fun `days the server can't keep are grayed with their reasons, and the book can still be marked`() {
+        var confirmed = false
+        composeRule.setContent {
+            MarkCompleteDialog(
+                startedAtMs = null,
+                onConfirm = { _, _ -> confirmed = true },
+                onDismiss = {},
+                startDay = needs("0.9.7"),
+                finishDay = needs("0.9.4"),
+                nowMs = nowMs,
+                timeZone = pacific,
+            )
+        }
+
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.7 or newer").assertExists()
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.4 or newer").performClick()
+        composeRule.onNodeWithText("Finish day needs a newer server").assertExists()
+        composeRule.onNodeWithText("OK").performClick()
+
+        composeRule.onNode(hasText("Mark as finished") and hasClickAction()).performClick()
+        assertEquals(true, confirmed)
+    }
+
+    private fun needs(version: String) = FeatureAvailability.NeedsNewerServer(version, serverVersion = "0.9.1", isAdmin = false)
 }

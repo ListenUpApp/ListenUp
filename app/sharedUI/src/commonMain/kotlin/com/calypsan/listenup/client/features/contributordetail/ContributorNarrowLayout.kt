@@ -158,6 +158,7 @@ private fun NarrowColorHero(
                 onEditClick = onEditClick,
                 onMatchDetails = onMatchDetails,
                 onAdjustPhoto = onAdjustPhoto,
+                photoFraming = state.photoFraming,
                 onDeleteClick = onDeleteClick,
                 canEditMetadata = state.canEditMetadata,
                 canCurateLibrary = state.canCurateLibrary,

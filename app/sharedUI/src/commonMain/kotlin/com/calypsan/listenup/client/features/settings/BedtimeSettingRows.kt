@@ -14,6 +14,8 @@ import com.calypsan.listenup.client.design.components.SettingRow
 import com.calypsan.listenup.client.design.components.SettingToggleRow
 import com.calypsan.listenup.client.design.components.ValuePill
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.features.nowplaying.components.SleepCustomStepper
 import com.calypsan.listenup.client.features.nowplaying.components.rememberIs24HourClock
 import com.calypsan.listenup.client.features.nowplaying.components.rememberTimeOfDayFormatter
@@ -45,12 +47,14 @@ import org.jetbrains.compose.resources.stringResource
  *
  * @param bedtime The saved bedtime.
  * @param defaultSleepMinutes The default sleep timer, where Custom opens when the length is End of chapter.
+ * @param availability Whether the server can keep bedtime. While it can't, every row is grayed and explains.
  * @param accent The group's accent, for the leading tile.
  * @param actions Where the changes go.
  */
 @Composable
 internal fun BedtimeSettingRows(
     bedtime: BedtimeSettings,
+    availability: FeatureAvailability,
     defaultSleepMinutes: Int?,
     accent: Color,
     actions: SettingsActions,
@@ -66,6 +70,7 @@ internal fun BedtimeSettingRows(
             ),
         checked = bedtime.enabled,
         onCheckedChange = actions.onBedtimeEnabledChange,
+        availability = availability,
     )
     if (!bedtime.enabled) return
 
@@ -83,6 +88,7 @@ internal fun BedtimeSettingRows(
         anchor = SettingId.BEDTIME_STARTS,
         minuteOfDay = window.startMinute,
         value = formatTime(window.startMinute),
+        availability = availability,
         pickerTitle = stringResource(Res.string.settings_bedtime_pick_start),
         onPick = { start -> pickWindow(start, window.endMinute) },
     )
@@ -97,12 +103,14 @@ internal fun BedtimeSettingRows(
             } else {
                 endTime
             },
+        availability = availability,
         pickerTitle = stringResource(Res.string.settings_bedtime_pick_end),
         onPick = { end -> pickWindow(window.startMinute, end) },
         error = if (sameAsStart) stringResource(Res.string.settings_bedtime_same_time) else null,
     )
     SleepAfterRow(
         length = bedtime.length,
+        availability = availability,
         defaultSleepMinutes = defaultSleepMinutes,
         onLengthChange = actions.onBedtimeLengthChange,
     )
@@ -116,6 +124,7 @@ internal fun BedtimeSettingRows(
  * @param minuteOfDay The time, in minutes after midnight; the picker opens at it.
  * @param value The time as the row shows it, e.g. "7:00 AM · next day".
  * @param pickerTitle The picker's title, e.g. "Select start time".
+ * @param availability Whether the server can keep bedtime.
  * @param onPick Invoked with the picked time, in minutes after midnight.
  * @param anchor Which setting this is, for a search result to land on.
  * @param error Why the row refused the last pick, or null.
@@ -125,16 +134,23 @@ private fun TimeOfDayRow(
     title: String,
     minuteOfDay: Int,
     value: String,
+    availability: FeatureAvailability,
     pickerTitle: String,
     onPick: (minuteOfDay: Int) -> Unit,
     anchor: SettingId,
     error: String? = null,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    SettingRow(title = title, anchor = anchor, error = error) {
+    SettingRow(
+        title = title,
+        anchor = anchor,
+        error = error,
+        availability = availability,
+        optionName = stringResource(Res.string.settings_bedtime),
+    ) {
         ValuePill(
             value = value,
-            onClick = { picking = true },
+            onClick = if (availability.isAvailable) ({ picking = true }) else null,
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -172,6 +188,7 @@ private sealed interface SleepAfterChoice {
 @Composable
 private fun SleepAfterRow(
     length: SleepTimerMode,
+    availability: FeatureAvailability,
     defaultSleepMinutes: Int?,
     onLengthChange: (SleepTimerMode) -> Unit,
 ) {
@@ -211,6 +228,8 @@ private fun SleepAfterRow(
         },
         pillContainerColor = MaterialTheme.colorScheme.secondaryContainer,
         pillContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        availability = availability,
+        optionName = stringResource(Res.string.settings_bedtime),
     )
     if (customOpen) {
         CustomLengthDialog(

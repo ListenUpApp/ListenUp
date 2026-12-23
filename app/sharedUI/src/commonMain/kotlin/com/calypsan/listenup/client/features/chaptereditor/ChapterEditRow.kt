@@ -34,9 +34,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.core.ChapterTimeFormat
 import com.calypsan.listenup.client.design.compactTouchTarget
+import com.calypsan.listenup.client.design.components.ExplainedOption
+import com.calypsan.listenup.client.design.components.UnavailableReasonMenuItem
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.chapter_editor_delete_chapter
 import listenup.composeapp.generated.resources.chapter_editor_edit_time
@@ -248,6 +252,8 @@ data class ChapterRowEdits(
  * @property onDelete remove the boundary (the caller confirms first).
  * @property onStartPart start a Part at this chapter (the caller asks for its name).
  * @property onStartBook start a Book at this chapter (the caller asks for its name).
+ * @property headings whether the server can keep part and book titles; while it can't, both are grayed with the reason
+ *   right under them.
  */
 @Immutable
 data class ChapterRowMenuActions(
@@ -257,6 +263,7 @@ data class ChapterRowMenuActions(
     val onDelete: (String) -> Unit,
     val onStartPart: (String) -> Unit = {},
     val onStartBook: (String) -> Unit = {},
+    val headings: FeatureAvailability = FeatureAvailability.Available,
 )
 
 /**
@@ -277,53 +284,66 @@ private fun ChapterOverflowMenu(
         action()
     }
 
-    Box {
-        RowAction(ListenUpIcons.MoreVert, stringResource(Res.string.chapter_editor_more_for, chapter.title)) {
-            haptics.press()
-            expanded = true
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.chapter_editor_rename_title)) },
-                leadingIcon = { Icon(ListenUpIcons.Edit, contentDescription = null) },
-                onClick = { choose { menu.onRename(chapter.id) } },
-            )
-            // Absent once the chapter opens that tier: a second marker has nowhere to go, and the
-            // header row above it is how the one it has is edited.
-            if (chapter.partTitle == null) {
+    ExplainedOption(
+        name = stringResource(Res.string.chapter_editor_start_part),
+        availability = menu.headings,
+    ) { explain ->
+        Box {
+            RowAction(ListenUpIcons.MoreVert, stringResource(Res.string.chapter_editor_more_for, chapter.title)) {
+                haptics.press()
+                expanded = true
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.chapter_editor_start_part)) },
-                    leadingIcon = { Icon(ListenUpIcons.Label, contentDescription = null) },
-                    onClick = { choose { menu.onStartPart(chapter.id) } },
+                    text = { Text(stringResource(Res.string.chapter_editor_rename_title)) },
+                    leadingIcon = { Icon(ListenUpIcons.Edit, contentDescription = null) },
+                    onClick = { choose { menu.onRename(chapter.id) } },
+                )
+                // Absent once the chapter opens that tier: a second marker has nowhere to go, and the
+                // header row above it is how the one it has is edited.
+                if (chapter.partTitle == null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.chapter_editor_start_part)) },
+                        leadingIcon = { Icon(ListenUpIcons.Label, contentDescription = null) },
+                        enabled = menu.headings.isAvailable,
+                        onClick = { choose { menu.onStartPart(chapter.id) } },
+                    )
+                }
+                if (chapter.bookTitle == null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.chapter_editor_start_book)) },
+                        leadingIcon = { Icon(ListenUpIcons.MenuBook, contentDescription = null) },
+                        enabled = menu.headings.isAvailable,
+                        onClick = { choose { menu.onStartBook(chapter.id) } },
+                    )
+                }
+                if (chapter.partTitle == null || chapter.bookTitle == null) {
+                    UnavailableReasonMenuItem(menu.headings) {
+                        expanded = false
+                        explain?.invoke()
+                    }
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.chapter_editor_insert_below)) },
+                    leadingIcon = { Icon(ListenUpIcons.PlaylistAdd, contentDescription = null) },
+                    onClick = { choose { menu.onInsertBelow(chapter.id) } },
+                )
+                // Disabled rather than absent while another book (or nothing) is loaded, so the menu
+                // keeps one shape and the action is discoverable.
+                val onPlayFromHere = menu.onPlayFromHere
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.chapter_editor_play_from_here)) },
+                    leadingIcon = { Icon(ListenUpIcons.PlayArrow, contentDescription = null) },
+                    enabled = onPlayFromHere != null,
+                    onClick = { choose { onPlayFromHere?.invoke(chapter.id) } },
+                )
+                val destructive = MaterialTheme.colorScheme.error
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.chapter_editor_delete_chapter), color = destructive) },
+                    leadingIcon = { Icon(ListenUpIcons.Delete, contentDescription = null, tint = destructive) },
+                    onClick = { choose { menu.onDelete(chapter.id) } },
                 )
             }
-            if (chapter.bookTitle == null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.chapter_editor_start_book)) },
-                    leadingIcon = { Icon(ListenUpIcons.MenuBook, contentDescription = null) },
-                    onClick = { choose { menu.onStartBook(chapter.id) } },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.chapter_editor_insert_below)) },
-                leadingIcon = { Icon(ListenUpIcons.PlaylistAdd, contentDescription = null) },
-                onClick = { choose { menu.onInsertBelow(chapter.id) } },
-            )
-            // Disabled rather than absent while another book (or nothing) is loaded, so the menu
-            // keeps one shape and the action is discoverable.
-            val onPlayFromHere = menu.onPlayFromHere
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.chapter_editor_play_from_here)) },
-                leadingIcon = { Icon(ListenUpIcons.PlayArrow, contentDescription = null) },
-                enabled = onPlayFromHere != null,
-                onClick = { choose { onPlayFromHere?.invoke(chapter.id) } },
-            )
-            val destructive = MaterialTheme.colorScheme.error
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.chapter_editor_delete_chapter), color = destructive) },
-                leadingIcon = { Icon(ListenUpIcons.Delete, contentDescription = null, tint = destructive) },
-                onClick = { choose { menu.onDelete(chapter.id) } },
-            )
         }
     }
 }
