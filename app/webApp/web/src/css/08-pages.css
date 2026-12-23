@@ -653,16 +653,19 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
 }
 .luw .home-stats-h { margin: 0; font-size: var(--fs-ui); font-weight: 600; color: var(--ink-2); }
 .luw .home-stats-skel { height: 12rem; border-radius: var(--r-lg); }
-.luw .home-stats-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-12); }
+.luw .home-stats-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--sp-12); }
 .luw .home-streak-chip {
   display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 8px;
   border-radius: var(--r-pill); background: var(--streak-fill); color: var(--streak-ink);
   font-size: var(--fs-ui); font-weight: 700; white-space: nowrap;
 }
 .luw .home-stats-foot {
-  display: flex; align-items: center; gap: var(--sp-12); border-top: 1px solid var(--line); min-height: 44px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-12); padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
-.luw .home-stats-best { flex: 1; font-size: var(--fs-small); color: var(--ink-2); }
+.luw .home-stats-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-16); }
+.luw .home-stats-links .lnk { min-height: 32px; white-space: normal; text-align: left; }
+.luw .home-stats-best { flex: 1 1 auto; font-size: var(--fs-small); color: var(--ink-2); }
 .luw .home-stats-total {
   font-size: 2.6rem; font-weight: 800; letter-spacing: -0.04em; color: var(--ink);
 }
@@ -677,6 +680,10 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
   height: 100%; justify-content: flex-end;
 }
+/* A day with listening is a button, the whole height of the chart. */
+.luw button.home-chart-col { margin: 0; padding: 0; border: 0; border-radius: var(--r-sm); background: none; font: inherit; color: inherit; cursor: pointer; }
+.luw button.home-chart-col:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+@media (hover: hover) { .luw button.home-chart-col:hover .home-bar-label { color: var(--ink); } }
 /* The bar's height is a percentage of the column, so an empty day still needs a visible floor —
    otherwise a zero day renders as nothing at all and the week reads as six days. */
 .luw .home-bar {

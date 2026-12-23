@@ -29,6 +29,9 @@ import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.coverUrl
 import com.calypsan.listenup.web.features.books.BookSelection
 import com.calypsan.listenup.web.features.books.press
+import com.calypsan.listenup.web.features.listeninghistory.HistoryWords
+import com.calypsan.listenup.web.features.listeninghistory.SpokenHistory
+import com.calypsan.listenup.web.features.listeninghistory.weekdayName
 import com.calypsan.listenup.web.features.shelf.ShelfCard
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
@@ -36,6 +39,7 @@ import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Section
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import org.jetbrains.compose.web.dom.Button as DomButton
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import com.calypsan.listenup.web.design.SkeletonRegion
@@ -315,7 +319,7 @@ internal fun LastSevenDays(
                 }
 
                 is HomeStatsUiState.Data -> {
-                    StatsBody(stats, actions.onOpenLeaderboard)
+                    StatsBody(stats, actions)
                 }
             }
         }
@@ -339,7 +343,7 @@ private fun StatsError(
 @Composable
 private fun StatsBody(
     stats: HomeStatsUiState.Data,
-    onOpenLeaderboard: () -> Unit,
+    actions: HomeActions,
 ) {
     val streak = stats.streak
     Div(attrs = { classes("home-stats-top") }) {
@@ -351,57 +355,78 @@ private fun StatsBody(
             }
         }
     }
-    WeekChart(weekChartColumns(stats.dailyBuckets), stats.maxDailySeconds)
+    WeekChart(weekChartColumns(stats.dailyBuckets), stats.maxDailySeconds, actions.onOpenDay)
     if (stats.hasGenreData) TopGenres(stats)
     Div(attrs = { classes("home-stats-foot") }) {
         Span(attrs = { classes("home-stats-best") }) {
             streak.bestDays?.let { Text(if (it == 1) "Best streak 1 day" else "Best streak $it days") }
         }
-        LinkButton(label = "7-day leaderboard →", onClick = onOpenLeaderboard)
+        Div(attrs = { classes("home-stats-links") }) {
+            LinkButton(label = HistoryWords.HISTORY, onClick = actions.onOpenHistory)
+            LinkButton(label = "7-day leaderboard →", onClick = actions.onOpenLeaderboard)
+        }
     }
 }
 
-/** "Listening per day, oldest to today: 1h 10m, …, today 1m": the chart's words, for one image. */
-internal fun weekChartLabel(columns: List<WeekChartColumn>): String =
-    "Listening per day, oldest to today: " +
-        columns.joinToString(", ") { column ->
-            val amount = DurationFormatter.hoursMinutes(column.totalSeconds.seconds)
-            if (column.isToday) "today $amount" else amount
-        }
-
+/** The last seven days as bars, today last. A day with listening opens the history at that day. */
 @Composable
 private fun WeekChart(
     columns: List<WeekChartColumn>,
     maxSeconds: Long,
+    onOpenDay: (String) -> Unit,
 ) {
     // Scale against the busiest day, floored at 1 so an all-zero week divides cleanly and every
     // column falls back to the empty nub rather than a full-height bar.
     val scale = maxSeconds.coerceAtLeast(1L).toDouble()
     Div(attrs = {
         classes("home-chart")
-        attr("role", "img")
-        attr(ARIA_LABEL, weekChartLabel(columns))
+        attr("role", "group")
+        attr(ARIA_LABEL, "Listening per day")
     }) {
-        columns.forEach { column ->
-            Div(attrs = {
-                classes("home-chart-col")
-                attr("aria-hidden", "true")
-            }) {
-                Div(attrs = {
-                    classes("home-bar")
-                    if (column.isToday) classes("is-today")
-                    if (column.totalSeconds <= 0L) classes("is-empty")
-                    style {
-                        property("height", "${(column.totalSeconds / scale * PERCENT).toInt()}%")
-                    }
-                })
-                Span(attrs = {
-                    classes("home-bar-label")
-                    if (column.isToday) classes("is-today")
-                }) { Text(if (column.isToday) TODAY_LABEL else column.label) }
-            }
-        }
+        columns.forEach { column -> key(column.date) { WeekDay(column, scale, onOpenDay) } }
     }
+}
+
+@Composable
+private fun WeekDay(
+    column: WeekChartColumn,
+    scale: Double,
+    onOpenDay: (String) -> Unit,
+) {
+    val day = if (column.isToday) TODAY_LABEL else weekdayName(column.date)
+    if (column.totalSeconds > 0L) {
+        DomButton(attrs = {
+            classes("home-chart-col")
+            attr("type", "button")
+            attr(ARIA_LABEL, SpokenHistory.openDay(day, column.totalSeconds.seconds.inWholeMilliseconds))
+            onClick { onOpenDay(column.date) }
+        }) { DayBar(column, scale) }
+    } else {
+        Div(attrs = {
+            classes("home-chart-col")
+            attr("role", "img")
+            attr(ARIA_LABEL, SpokenHistory.nothingOn(day))
+        }) { DayBar(column, scale) }
+    }
+}
+
+@Composable
+private fun DayBar(
+    column: WeekChartColumn,
+    scale: Double,
+) {
+    Div(attrs = {
+        classes("home-bar")
+        if (column.isToday) classes("is-today")
+        if (column.totalSeconds <= 0L) classes("is-empty")
+        style {
+            property("height", "${(column.totalSeconds / scale * PERCENT).toInt()}%")
+        }
+    })
+    Span(attrs = {
+        classes("home-bar-label")
+        if (column.isToday) classes("is-today")
+    }) { Text(if (column.isToday) TODAY_LABEL else column.label) }
 }
 
 @Composable

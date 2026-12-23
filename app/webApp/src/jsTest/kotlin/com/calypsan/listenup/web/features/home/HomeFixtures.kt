@@ -236,6 +236,8 @@ internal fun homeActions(
     onRetryConnection: () -> Unit = {},
     onOpenInProgress: () -> Unit = {},
     onOpenLeaderboard: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenDay: (String) -> Unit = {},
     onSeeAllShelves: () -> Unit = {},
 ): HomeActions =
     HomeActions(
@@ -253,5 +255,7 @@ internal fun homeActions(
         onRetryConnection = onRetryConnection,
         onOpenInProgress = onOpenInProgress,
         onOpenLeaderboard = onOpenLeaderboard,
+        onOpenHistory = onOpenHistory,
+        onOpenDay = onOpenDay,
         onSeeAllShelves = onSeeAllShelves,
     )
