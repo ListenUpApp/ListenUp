@@ -45,8 +45,13 @@ public struct PauseWidgetBookIntent: AudioPlaybackIntent {
     }
 }
 
-/// The Control Center button: on plays its book, off pauses, both where the listener is. With no book to play it opens
-/// the app at the Library instead.
+/// The Control Center button: on plays its book, off pauses, both where the listener is. With no book to play it brings
+/// the app to the front instead.
+///
+/// Apple opens the app from a control with an `OpenIntent` on a button. This control is a toggle whose book comes and
+/// goes, a control's template can't switch between the two, and an `OpenIntent` would open the app for every Play. So
+/// it asks for the foreground when it needs it, the way `IntentModes.ForegroundMode.dynamic` describes; iOS may ask the
+/// listener first.
 public struct SetListeningIntent: SetValueIntent, AudioPlaybackIntent {
     public static let title: LocalizedStringResource = "Play or Pause Audiobook"
     public static let isDiscoverable = false
@@ -69,15 +74,31 @@ public struct SetListeningIntent: SetValueIntent, AudioPlaybackIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult {
-        if !value {
-            await playback.pauseInPlace()
-        } else if let bookId {
-            try await playback.playInPlace(bookId: bookId)
-        } else {
-            try await continueInForeground(alwaysConfirm: false)
+        switch ListeningRequest(isOn: value, bookId: bookId) {
+        case .pause: await playback.pauseInPlace()
+        case .play(let bookId): try await playback.playInPlace(bookId: bookId)
+        case .openApp:
+            // Throws when the listener or iOS says no; then nothing may wait for the next time the app is opened.
+            if systemContext.currentMode == .background { try await continueInForeground(alwaysConfirm: false) }
             playback.openLibrary()
         }
         return .result()
+    }
+}
+
+/// What a tap on the control asks for.
+enum ListeningRequest: Equatable {
+    case play(bookId: String)
+    case pause
+    /// There is no book to play.
+    case openApp
+
+    init(isOn: Bool, bookId: String?) {
+        guard let bookId else {
+            self = .openApp
+            return
+        }
+        self = isOn ? .play(bookId: bookId) : .pause
     }
 }
 #endif
