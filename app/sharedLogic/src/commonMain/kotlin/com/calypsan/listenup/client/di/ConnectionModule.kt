@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.connection.FallbackTrust
+import com.calypsan.listenup.client.data.connection.FeatureAvailabilities
 import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
 import com.calypsan.listenup.client.data.remote.KtorInstanceRpcFactory
@@ -116,4 +117,7 @@ internal val connectionModule: Module =
                 scope = get(qualifier = named(APP_SCOPE)),
             ).apply { start() }
         }
+
+        // What the screens say about an option the connected server may not support.
+        single { FeatureAvailabilities(store = get(), userRepository = get()) }
     }
