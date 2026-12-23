@@ -77,6 +77,13 @@ private fun HTMLInputElement.enter(value: String) {
     dispatchEvent(Event("input", eventInit()))
 }
 
+/** [enter], as a reader does it: focus first, and focus elsewhere after. */
+private fun HTMLInputElement.enterAndLeave(value: String) {
+    focus()
+    enter(value)
+    blur()
+}
+
 /** The `role=switch` input whose label reads [label]. */
 private fun HTMLElement.switchLabelled(label: String): HTMLInputElement =
     querySelectorAll("label.sw")
@@ -409,17 +416,17 @@ class SettingsPageTest :
             val windows = mutableListOf<Pair<Int, Int>>()
             val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeWindow = { start, end -> windows += start to end }) }
 
-            host.timeInputs()[0].enter("21:30")
-            host.timeInputs()[1].enter("06:15")
+            host.timeInputs()[0].enterAndLeave("21:30")
+            host.timeInputs()[1].enterAndLeave("06:15")
 
-            windows shouldBe [21 * 60 + 30 to 7 * 60, 22 * 60 to 6 * 60 + 15]
+            windows shouldBe [21 * 60 + 30 to 7 * 60, 21 * 60 + 30 to 6 * 60 + 15]
         }
 
         test("an end equal to the start says why and is not saved") {
             val windows = mutableListOf<Pair<Int, Int>>()
             val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeWindow = { start, end -> windows += start to end }) }
 
-            host.timeInputs()[1].enter("22:00")
+            host.timeInputs()[1].enterAndLeave("22:00")
             awaitFrame()
 
             windows shouldBe emptyList()
@@ -427,7 +434,7 @@ class SettingsPageTest :
             host.timeInputs()[1].getAttribute("aria-invalid") shouldBe "true"
             host.textContent.orEmpty() shouldNotContain "Next day"
 
-            host.timeInputs()[1].enter("06:00")
+            host.timeInputs()[1].enterAndLeave("06:00")
             awaitFrame()
 
             windows shouldBe [22 * 60 to 6 * 60]
@@ -438,7 +445,7 @@ class SettingsPageTest :
             val windows = mutableListOf<Pair<Int, Int>>()
             val host = mounts.mount { page(state = BEDTIME_ON, onBedtimeWindow = { start, end -> windows += start to end }) }
 
-            host.timeInputs()[0].enter("")
+            host.timeInputs()[0].enterAndLeave("")
 
             windows shouldBe emptyList()
         }
