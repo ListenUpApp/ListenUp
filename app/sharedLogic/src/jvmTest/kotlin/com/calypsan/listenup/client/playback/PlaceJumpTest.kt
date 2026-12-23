@@ -244,6 +244,48 @@ class PlaceJumpTest :
             }
         }
 
+        test("an offer of Undo goes when another device listens on in the book, or it is marked finished") {
+            val overtakes: List<suspend JumpRig.() -> Unit> =
+                [
+                    { savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST) },
+                    { val _ = positions.markComplete(bookB, startedAt = null, finishedAt = 5_000L) },
+                ]
+            overtakes.forEach { overtake ->
+                jumpSpec {
+                    savePlace(bookB, PLACE_IN_B)
+                    val stands = standing(jump.jump(bookB, JUMPED_TO))
+                    testScope.runCurrent()
+                    heard(10_000)
+                    session.session.playPause()
+                    stands() shouldBe true
+
+                    overtake()
+
+                    stands() shouldBe false
+                }
+            }
+        }
+
+        test("an offer of Undo stands when a newer place turns up while the book loads: Undo goes back to that") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                server.hold()
+                val undo = jump.jump(bookB, JUMPED_TO)
+                val stands = standing(undo)
+                stands() shouldBe true
+                savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+                stands() shouldBe true
+                server.release()
+                stands() shouldBe true
+                heard(10_000)
+                stands() shouldBe true
+
+                undo.undo()
+                testScope.runCurrent()
+                place(bookB).positionMs shouldBe PLACE_ON_TABLET
+            }
+        }
+
         test("an offer of Undo goes when its book leaves the library") {
             jumpSpec {
                 savePlace(bookB, PLACE_IN_B)

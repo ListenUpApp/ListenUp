@@ -132,14 +132,18 @@ internal class PlaceJump(
     private fun canPutBack(kept: PlaceBefore): Boolean =
         support.supports(ServerFeature.UNDO_RELISTEN) || (kept.read != null && kept.place?.isFinished != true)
 
-    /** Waits until [point] is out of reach: its book is not in the library any more, or its listener has signed out. */
+    /**
+     * Waits until [point] is out of reach: its book is not in the library any more, its listener has signed out, or the
+     * book has a newer place than the jump left it, which stands.
+     */
     private suspend fun awaitSpent(point: UndoPoint) {
         val _ =
             combine(
                 books.observeIsBookLive(point.bookId.value).resubscribeOnFailure("placeJump.book"),
                 authSession.authState,
                 session.signOuts,
-            ) { isLive, _, _ -> isLive && isOwn(point) }.first { !it }
+                places.observeOvertaken(point.kept).resubscribeOnFailure("placeJump.place"),
+            ) { isLive, _, _, isOvertaken -> isLive && isOwn(point) && !isOvertaken }.first { !it }
     }
 
     /** Whether the listener who made [point] is the one signed in: another's place must never land in this one's book. */
@@ -257,8 +261,9 @@ class JumpUndo internal constructor(
     fun canUndo(): Boolean = offered()
 
     /**
-     * Waits until [undo] can't do what it says any more, so that an offer of it goes: the book has left the library, or
-     * the listener has signed out, which connecting to another server does too.
+     * Waits until [undo] can't do what it says any more, so that an offer of it goes: the book has left the library, the
+     * listener has signed out, which connecting to another server does too, or the book has a newer place by now: another
+     * device got further, or it was marked finished.
      */
     suspend fun awaitSpent() {
         spent()

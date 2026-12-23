@@ -18,9 +18,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -167,8 +169,24 @@ internal class PlaceGuard(
     fun checkStillCurrent(before: PlaceBefore) =
         inTurnLater {
             val row = rowOf(before.bookId)
-            if (row != null && !isLeftByJump(row, before)) before.fromElsewhere = row
+            if (isOvertaken(row, before)) before.fromElsewhere = row
         }
+
+    /**
+     * Whether something newer than the jump of [before] has written the book's place, each time that changes: another
+     * device got further, or the listener marked it finished. [putBack] leaves such a place alone. Before the jump has
+     * saved anything there is nothing to overtake: a place that turns up then is the one to go back to ([foundPlaces]).
+     */
+    fun observeOvertaken(before: PlaceBefore): Flow<Boolean> =
+        positionRepository.observe(before.bookId).map {
+            // In turn, so that a save of this player's own is known for one.
+            inTurn { before.hasSavedSince && isOvertaken(rowOf(before.bookId), before) }
+        }
+
+    private fun isOvertaken(
+        row: PlaybackPosition?,
+        before: PlaceBefore,
+    ): Boolean = row != null && !isLeftByJump(row, before)
 
     /** Whether [row] is as the jump of [before] found it or left it; if not, something newer than the jump wrote it. */
     private fun isLeftByJump(
@@ -236,7 +254,7 @@ internal class PlaceGuard(
         // A place only the server knows yet needs no writing either: while the row stands as it did, sync brings it.
         val isUntouched = row.isSameRowAs(place) || (livePositionMs == null && row.isSameRowAs(before.saved))
         if (isUntouched) return AppResult.Success(Unit)
-        if (row != null && !isLeftByJump(row, before)) {
+        if (isOvertaken(row, before)) {
             logger.info { "Undo came too late for ${bookId.value}: it has a newer place, which stands" }
             return AppResult.Success(Unit)
         }
