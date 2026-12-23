@@ -21,8 +21,8 @@ struct PlayingInPlaceTests {
     private let player = PlayerObserver.detached(PlayerUiStateNothingLoaded.shared)
     private let outside = Outside()
 
-    private var controller: PlaybackController {
-        PlaybackController(
+    private var controller: ListenUp.PlaybackController {
+        ListenUp.PlaybackController(
             answers: { [answers] in answers },
             player: { [player] in player },
             keepRunning: { [outside] in outside.held.append($0) },
@@ -201,7 +201,7 @@ struct PlayingInPlaceTests {
     @Test func expiredTimeIsGivenBackBeforeTheHandlerReturns() async {
         let system = System()
         let work = Task<Void, Never> { _ = try? await Task.sleep(for: .seconds(600)) }
-        PlaybackController.holdBackgroundTime(until: work, using: system.time)
+        ListenUp.PlaybackController.holdBackgroundTime(until: work, using: system.time)
 
         system.expire?()
 
@@ -214,7 +214,7 @@ struct PlayingInPlaceTests {
 
     @Test func timeIsGivenBackWhenTheWorkIsDone() async {
         let system = System()
-        PlaybackController.holdBackgroundTime(until: Task<Void, Never> {}, using: system.time)
+        ListenUp.PlaybackController.holdBackgroundTime(until: Task<Void, Never> {}, using: system.time)
         await awaitUntil { !system.ended.isEmpty }
         #expect(system.ended == [system.identifier])
     }
