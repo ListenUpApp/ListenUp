@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,5 +65,12 @@ class AndroidWidgetHostTest {
                 ComponentName(context, WidgetCommandReceiver::class.java),
                 PackageManager.ComponentInfoFlags.of(0),
             ).exported shouldBe false
+    }
+
+    @Test
+    fun aChangeOfLanguageReachesTheWidget() {
+        val changed = Intent(Intent.ACTION_LOCALE_CHANGED).setPackage(context.packageName)
+        val receivers = context.packageManager.queryBroadcastReceivers(changed, PackageManager.ResolveInfoFlags.of(0))
+        receivers.map { it.activityInfo.name } shouldContain NowListeningWidgetReceiver::class.java.name
     }
 }
