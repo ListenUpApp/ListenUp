@@ -6,7 +6,6 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
-import java.io.File
 import java.security.MessageDigest
 
 /**
@@ -24,10 +23,9 @@ import java.security.MessageDigest
  * - `[v0.9.0]`: the oldest server considered already has it.
  *
  * What a released server has can't change any more, so neither can the sections that say so. Each carries a fingerprint
- * of its lines, and this test tells the new one only while the section is still open: a feature is open for as long as
- * `VERSION` is the release it was added `after`. The next release closes it, with nothing for anyone to remember. (A
- * server shipped again under the same number is the exception: what is added to an open feature after that must not
- * reach it.) What clients stop sending stays in a closed section, marked `-`.
+ * of its lines, and this test tells the right one only for a feature marked `new`. Every release removes that marker
+ * (`tools/scripts/close-released-features.sh`), so a branch that added to the feature meanwhile conflicts in its
+ * heading. What clients stop sending stays in a closed section, marked `-`.
  *
  * What it can't see is listed at [whatClientsSend]. And it makes the choice explicit, but can't check that a screen
  * asks before it offers.
@@ -83,6 +81,20 @@ class WhatClientsSendTest :
             withClue("Each section once") {
                 sections.map { it.name }.distinct().size shouldBe sections.size
             }
+            withClue("A ServerFeature without a section. Add `[THE_FEATURE] new`, empty if nothing sent over RPC needs it.") {
+                (ServerFeature.entries.map { it.name } - sections.map { it.name }.toSet()).shouldBeEmpty()
+            }
+        }
+
+        test("only a feature that has no release yet is new") {
+            val released = ServerFeature.entries.filter { it.since != null }.map { it.name }
+            withClue("Marked `new`, but not a ServerFeature, or one with `since`: a released server has it") {
+                sections
+                    .filter { it.isNew }
+                    .map { it.name }
+                    .filter { name -> name in released || ServerFeature.entries.none { it.name == name } }
+                    .shouldBeEmpty()
+            }
         }
 
         test("no section a released server has is changed") {
@@ -125,27 +137,27 @@ private fun whatToDoAbout(missing: List<String>): String =
     |New in the contract, and an older server doesn't know it. It ignores a field or a parameter and still answers
     |success, and it refuses a method. Add each line to contract/src/jvmTest/resources/$RECORD:
     |  - under a NEW feature, if a listener or admin would miss it: declare the entry in ServerFeature, without `since`,
-    |    add a section `[THAT_FEATURE] after $currentVersion`, and offer the option only while
+    |    add a section `[THAT_FEATURE] new`, and offer the option only while
     |    ServerSupport.supports(it) or observe(it) says so;
     |  - under [harmless: why], if an older server ignoring or refusing it takes nothing from anyone.
     |Never add to a feature that is already released: the servers that have it don't have this. Make a new one.
-    |A method is listed with its parameters, so a new parameter makes a new line, and it is as new as a new method.
-    |Leave the old line where it is and put `- ` before it.
+    |A method is listed with its parameters, so a new parameter makes a new line: record that one here, and put `- `
+    |before the old one, where it is. Ask the feature before sending the parameter, not before calling the method: an
+    |older server still does the rest.
     |
     |${missing.joinToString("\n")}
     """.trimMargin()
 
 /**
- * One section of [RECORD]: `[NAME] after 0.9.21 #0123456789ab` and what follows it.
+ * One section of [RECORD]: `[NAME] new #0123456789ab` and what follows it.
  *
- * @property after the release that was the newest when this feature was added; null for what was released before
- *   features were recorded, and for a reason.
+ * @property isNew whether no release has it yet, so that it may still change.
  * @property lines what clients send.
  * @property gone what they no longer do, marked `-`.
  */
 private class Section(
     val name: String,
-    val after: String?,
+    val isNew: Boolean,
     val recordedFingerprint: String?,
     val lines: List<String>,
     val gone: List<String>,
@@ -156,7 +168,7 @@ private class Section(
     val fingerprint: String
         get() {
             val feature = ServerFeature.entries.firstOrNull { it.name == name }
-            val content = [name, feature?.wireKey, feature?.since, after] + (lines + gone).sorted()
+            val content = [name, feature?.wireKey, feature?.since] + (lines + gone).sorted()
             return MessageDigest
                 .getInstance("SHA-256")
                 .digest(content.joinToString("\n").encodeToByteArray())
@@ -165,29 +177,23 @@ private class Section(
         }
 
     fun whatToDoAboutChange(): String =
-        if (after == currentVersion) {
-            "[$name] is not released yet, so it may still change. Make its heading: [$name] after $after #$fingerprint"
+        if (isNew) {
+            "[$name] is new, so it may still change. Make its heading: [$name] new #$fingerprint"
         } else {
             """
             |[$name] is closed: it says what released servers have, and that can't change any more. Put it back as it was,
             |with the `wireKey` and `since` of its ServerFeature.
             |  - Something new? Never add it here. The app would offer it on a server that has [$name] and not this.
-            |    Make a new ServerFeature without `since`, in a section `[THAT_FEATURE] after $currentVersion`.
+            |    Make a new ServerFeature without `since`, in a section `[THAT_FEATURE] new`.
             |  - A method with a new parameter? The same: that is a new line. Keep the old one here, with `- ` before it.
             |  - Gone from the contract? Keep its line, with `- ` before it.
+            |  - A merge conflict in this heading? A release closed it meanwhile. Take main's section, and make a new
+            |    feature for what your branch adds.
             """.trimMargin()
         }
 }
 
-/** The newest release, or the one being made. */
-private val currentVersion: String =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-        .map { it.resolve("VERSION") }
-        .first { it.isFile }
-        .readText()
-        .trim()
-
-private val HEADING = Regex("""\[(.+)](?: after (\S+))?(?: #(\S+))?""")
+private val HEADING = Regex("""\[(.+)]( new)?(?: #(\S+))?""")
 
 /** [RECORD], section by section; `#` starts a comment. */
 private fun recordedSections(): List<Section> {
@@ -203,12 +209,12 @@ private fun recordedSections(): List<Section> {
             if (line.startsWith("[")) sections += line to mutableListOf() else sections.last().second += line
         }
     return sections.map { [heading, lines] ->
-        val [name, after, fingerprint] =
+        val [name, marker, fingerprint] =
             checkNotNull(HEADING.matchEntire(heading)) { "Not a heading: $heading" }.destructured
         val [gone, sent] = lines.partition { it.startsWith("- ") }
         Section(
             name = name,
-            after = after.ifEmpty { null },
+            isNew = marker.isNotEmpty(),
             recordedFingerprint = fingerprint.ifEmpty { null },
             lines = sent,
             gone = gone.map { it.removePrefix("- ") },

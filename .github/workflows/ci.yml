@@ -126,6 +126,10 @@ jobs:
           bash tools/scripts/check-docker-debian-release.test.sh
           bash tools/scripts/check-docker-debian-release.sh
 
+      # The Release workflow runs this script on what it is about to ship, so a break has to show here.
+      - name: Test the script that closes released features
+        run: bash tools/scripts/close-released-features.test.sh
+
       # Release's iOS lanes run revoke_ci_dev_certs.py (to stay under Apple's certificate cap) and
       # submit_testflight_beta.py (to send each build to external testers) against App Store
       # Connect. Run their offline tests here so script edits cannot break a release silently.
