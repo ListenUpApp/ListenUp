@@ -64,7 +64,7 @@ class FakeDownloadRepositoryTest :
         test("markCompleted sets state and downloadedBytes equals totalBytes") {
             runTest {
                 val fake = FakeDownloadRepository(initial = [entity("file-1")])
-                fake.markCompleted("file-1", localPath = "/tmp/file-1.mp3", completedAt = 500L)
+                fake.markCompleted("file-1", localPath = "/tmp/file-1.mp3", sizeBytes = 1000L, completedAt = 500L)
                 fake.observeForBook(BookId("book-1")).test {
                     val completed = awaitItem().single()
                     completed.status shouldBe DownloadStatus.COMPLETED

@@ -360,6 +360,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            ShortcutActions.OPEN_PLAYER -> {
+                intent.getStringExtra(ShortcutActions.EXTRA_BOOK_ID)?.let { bookId ->
+                    shortcutActionManager.setPendingAction(ShortcutAction.OpenPlayer(bookId))
+                }
+            }
+
+            ShortcutActions.OPEN_LIBRARY -> {
+                shortcutActionManager.setPendingAction(ShortcutAction.OpenLibrary)
+            }
+
             ShortcutActions.SEARCH -> {
                 logger.debug { "Received SEARCH shortcut action" }
                 shortcutActionManager.setPendingAction(ShortcutAction.Search)

@@ -13,6 +13,7 @@ import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.local.db.heldRefusal
+import com.calypsan.listenup.client.data.repository.FinishedDownloadStore
 import com.calypsan.listenup.client.data.repository.isBookAlreadyDownloaded
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
@@ -55,6 +56,8 @@ class DownloadManager internal constructor(
     private val transfers: BookTransfers,
 ) : DownloadService {
     override val supportsDownloads: Boolean = true
+
+    private val finishedDownloads = FinishedDownloadStore(downloadDao, downloadRepository, fileManager)
 
     companion object {
         private const val STORAGE_BUFFER_MULTIPLIER = 1.1 // 10% buffer for download size estimates
@@ -253,42 +256,10 @@ class DownloadManager internal constructor(
      */
     override suspend fun wasExplicitlyDeleted(bookId: BookId): Boolean = downloadDao.hasDeletedRecords(bookId.value)
 
-    /**
-     * Get local file path for an audio file (if downloaded).
-     * Returns null if not downloaded or file missing.
-     * If file was deleted externally, cleans up database entry.
-     */
-    override suspend fun getLocalPath(audioFileId: String): String? {
-        val path = downloadDao.getLocalPath(audioFileId) ?: return null
+    override suspend fun getLocalPath(audioFileId: String): String? = getLocalPaths([audioFileId])[audioFileId]
 
-        // Verify file still exists
-        if (fileManager.fileExists(path)) return path
-
-        // File was deleted externally - clean up database to stay consistent
-        logger.warn { "Downloaded file missing, cleaning up: $audioFileId" }
-        downloadDao.updateError(audioFileId, "File missing - deleted externally")
-        return null
-    }
-
-    /**
-     * Batched [getLocalPath]: one DB round trip via [DownloadRepository.getLocalPaths] instead of
-     * one per file, then the same on-disk existence check + externally-deleted cleanup per
-     * candidate as [getLocalPath].
-     */
-    override suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String> {
-        if (audioFileIds.isEmpty()) return emptyMap()
-        val completed = downloadRepository.getLocalPaths(audioFileIds)
-        return buildMap {
-            for ([audioFileId, path] in completed) {
-                if (fileManager.fileExists(path)) {
-                    put(audioFileId, path)
-                } else {
-                    logger.warn { "Downloaded file missing, cleaning up: $audioFileId" }
-                    downloadDao.updateError(audioFileId, "File missing - deleted externally")
-                }
-            }
-        }
-    }
+    override suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String> =
+        finishedDownloads.localPaths(audioFileIds)
 
     /**
      * Resume any incomplete downloads (after sign-in, an app start, or the app returning to the screen). Sweeps orphan
@@ -297,6 +268,8 @@ class DownloadManager internal constructor(
      * app is visible; a start in the background records the refusal and the next foreground schedules it.
      */
     override suspend fun resumeIncompleteDownloads() {
+        // Before the incomplete files are read, so what this finds cut short is resumed with them.
+        finishedDownloads.releaseCutShort()
         val incomplete = downloadDao.getIncomplete()
 
         // Sweep orphaned .tmp partials from prior runs: any .tmp whose audioFileId is not in the

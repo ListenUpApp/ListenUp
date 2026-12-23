@@ -1102,6 +1102,31 @@
             ]
         },
         {
+            "uniqueId": "androidx.core:core-remoteviews",
+            "artifactVersion": "1.1.0",
+            "name": "RemoteViews",
+            "description": "AndroidX RemoteViews Support",
+            "website": "https://developer.android.com/jetpack/androidx/releases/core#1.1.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
             "uniqueId": "androidx.core:core-splashscreen",
             "artifactVersion": "1.2.0",
             "name": "SplashScreen",
@@ -1542,6 +1567,106 @@
             "name": "Fragment Kotlin Extensions",
             "description": "Kotlin extensions for 'fragment' artifact",
             "website": "https://developer.android.com/jetpack/androidx/releases/fragment#1.8.9",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance",
+            "artifactVersion": "1.2.0",
+            "name": "Glance",
+            "description": "Glance allows developers to build layouts for remote surfaces using a Jetpack Compose-style API.",
+            "website": "https://developer.android.com/jetpack/androidx/releases/glance#1.2.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-appwidget",
+            "artifactVersion": "1.2.0",
+            "name": "Glance For App Widgets",
+            "description": "Glance-appwidgets allows developers to build layouts for Android AppWidgets using a Jetpack Compose-style API.",
+            "website": "https://developer.android.com/jetpack/androidx/releases/glance#1.2.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "Apache-2.0"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-appwidget-external-protobuf",
+            "artifactVersion": "1.2.0",
+            "name": "Glance AppWidget External Protobuf",
+            "description": "Repackaged proto-lite dependency for use by galnce",
+            "website": "https://developer.android.com/jetpack/androidx/releases/glance#1.2.0",
+            "developers": [
+                {
+                    "name": "The Android Open Source Project"
+                }
+            ],
+            "organization": {
+                "name": "The Android Open Source Project"
+            },
+            "scm": {
+                "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+                "url": "https://cs.android.com/androidx/platform/frameworks/support"
+            },
+            "licenses": [
+                "BSD-3-Clause"
+            ],
+            "funding": [
+                
+            ]
+        },
+        {
+            "uniqueId": "androidx.glance:glance-appwidget-proto",
+            "artifactVersion": "1.2.0",
+            "name": "Glance AppWidget Protos",
+            "description": "Protos for use with glance app widgets.",
+            "website": "https://developer.android.com/jetpack/androidx/releases/glance#1.2.0",
             "developers": [
                 {
                     "name": "The Android Open Source Project"

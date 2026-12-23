@@ -280,6 +280,25 @@ class DownloadDaoTest :
             }
         }
 
+        test("a finished file's row holds the size of the file, and late progress does not change it") {
+            val db = createInMemoryTestDatabase()
+            val dao = db.downloadDao()
+            try {
+                runTest {
+                    dao.insertAll([entity("file-1", state = DownloadState.DOWNLOADING)])
+
+                    dao.markCompleted("file-1", "/done/file.mp3", sizeBytes = 900L, completedAt = 99L) shouldBe 1
+                    dao.updateProgress("file-1", downloaded = 400L, total = 1000L)
+
+                    val row = dao.getByAudioFileId("file-1")!!
+                    row.totalBytes shouldBe 900L
+                    row.downloadedBytes shouldBe 900L
+                }
+            } finally {
+                db.close()
+            }
+        }
+
         test("markPausedIfNotTerminal records why the row paused, keeping its progress") {
             val db = createInMemoryTestDatabase()
             val dao = db.downloadDao()
@@ -381,7 +400,7 @@ class DownloadDaoTest :
                     dao.insertAll(terminal.map { entity("file-$it", state = it) })
 
                     terminal.forEach { state ->
-                        dao.markCompleted("file-$state", "/late/file.mp3", completedAt = 99L) shouldBe 0
+                        dao.markCompleted("file-$state", "/late/file.mp3", sizeBytes = 1000L, completedAt = 99L) shouldBe 0
                         val row = dao.getByAudioFileId("file-$state")!!
                         row.state shouldBe state
                         row.localPath shouldBe null
@@ -402,7 +421,7 @@ class DownloadDaoTest :
                     dao.insertAll(live.map { entity("file-$it", state = it) })
 
                     live.forEach { state ->
-                        dao.markCompleted("file-$state", "/done/file.mp3", completedAt = 99L) shouldBe 1
+                        dao.markCompleted("file-$state", "/done/file.mp3", sizeBytes = 1000L, completedAt = 99L) shouldBe 1
                         val row = dao.getByAudioFileId("file-$state")!!
                         row.state shouldBe DownloadState.COMPLETED
                         row.localPath shouldBe "/done/file.mp3"

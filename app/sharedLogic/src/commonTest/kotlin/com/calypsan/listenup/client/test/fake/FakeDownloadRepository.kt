@@ -68,6 +68,7 @@ class FakeDownloadRepository(
     override suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ): AppResult<Boolean> = AppResult.Success(true)
 

@@ -102,6 +102,7 @@ internal class DownloadSessionDelegate(
     private val destinationFor: (DownloadTaskTag) -> String,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
+    private val flush: (String) -> Boolean = ::flushToDisk,
     private val sessionIdentifierOf: (NSURLSession) -> String? = { it.configuration.identifier },
 ) : NSObject(),
     NSURLSessionDownloadDelegateProtocol {
@@ -226,10 +227,19 @@ internal class DownloadSessionDelegate(
         }
         resumeData.delete(tag.audioFileId)
         trackedWrite {
+            // The file before the row that calls it finished: the other way round, a power loss could keep the row
+            // and lose the end of the file. A flush the system refuses does not fail a file that has arrived; the
+            // size check before it is played still stands behind it.
+            if (!flush(destination)) {
+                logger.warn { "download: could not flush finished file file=${tag.audioFileId}" }
+            }
             val recorded =
                 repository.markCompleted(
                     tag.audioFileId,
                     storedDownloadPath(destination),
+                    // The file's own size, not the row's total: a server that gives no length leaves the row with the
+                    // library's size, and a file that differs from it would be fetched again at every launch.
+                    size,
                     clock.now().toEpochMilliseconds(),
                 )
             if (recorded is AppResult.Success && !recorded.data) {

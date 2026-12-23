@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's surface in wallpaper colours: M3's surface container, or its nearest tone before Android 14 named it. -->
+<resources>
+    <color name="widget_wallpaper_surface">#FCEAE3</color>
+</resources>

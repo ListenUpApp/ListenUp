@@ -179,6 +179,7 @@ private object ThrowingDownloadRepository2 : DownloadRepository {
     override suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ) = TODO("not used")
 

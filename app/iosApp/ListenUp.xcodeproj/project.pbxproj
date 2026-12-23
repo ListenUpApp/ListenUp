@@ -99,6 +99,13 @@
 			);
 			target = F4A6DB3E2F3EC7F200F9C38D /* ListenUpWidgetsExtension */;
 		};
+		2CD8B17B8CD93251BAA9E462 /* Exceptions for "ListenUp" folder in "ListenUpWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DesignSystem/LayoutTokens.swift,
+			);
+			target = F4A6DB3E2F3EC7F200F9C38D /* ListenUpWidgetsExtension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -116,6 +123,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				2CD8B17B8CD93251BAA9E461 /* Exceptions for "ListenUp" folder in "ListenUp" target */,
+				2CD8B17B8CD93251BAA9E462 /* Exceptions for "ListenUp" folder in "ListenUpWidgetsExtension" target */,
 			);
 			path = ListenUp;
 			sourceTree = "<group>";

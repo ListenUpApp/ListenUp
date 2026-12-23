@@ -35,6 +35,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         KoinHelper.shared.getSignInDecision().start()
     }
 
+    /// The app is about to end, by the listener's swipe or iOS's choice, with whatever it was playing.
+    func applicationWillTerminate(_ application: UIApplication) {
+        NowListeningFeed.shared.appWillTerminate()
+    }
+
     /// A background download session has events for this app; the system waits for `completionHandler`.
     func application(
         _ application: UIApplication,

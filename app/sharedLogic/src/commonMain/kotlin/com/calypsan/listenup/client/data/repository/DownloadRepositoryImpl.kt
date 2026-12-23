@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** SQLite binds one host parameter per `IN (:list)` element; chunk below the ~999 ceiling. */
-private const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 900
+internal const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 900
 
 private val logger = KotlinLogging.logger {}
 
@@ -230,10 +230,16 @@ internal class DownloadRepositoryImpl(
     override suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ): AppResult<Boolean> =
         suspendRunCatching {
-            downloadDao.markCompleted(audioFileId, localPath, completedAt) > 0
+            downloadDao.markCompleted(
+                audioFileId = audioFileId,
+                localPath = localPath,
+                sizeBytes = sizeBytes,
+                completedAt = completedAt,
+            ) > 0
         }
 
     // Conditional pause (B7): a late NonCancellable cleanup from a dying worker must NOT clobber a

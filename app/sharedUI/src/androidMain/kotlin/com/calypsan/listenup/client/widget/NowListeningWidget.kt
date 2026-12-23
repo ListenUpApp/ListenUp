@@ -1,0 +1,180 @@
+package com.calypsan.listenup.client.widget
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.GlanceId
+import androidx.glance.action.Action
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.PreviewSizeMode
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionSendBroadcast
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.provideContent
+import com.calypsan.listenup.client.MainActivity
+import com.calypsan.listenup.client.presentation.nowlistening.NowListening
+import com.calypsan.listenup.client.presentation.nowlistening.NowListeningBook
+import com.calypsan.listenup.client.presentation.player.ChapterName
+import com.calypsan.listenup.client.shortcuts.ShortcutActions
+import com.calypsan.listenup.client.shortcuts.playBookIntent
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/** How long a new widget may take to know its content before it draws the loading shapes instead. */
+private val CONTENT_WITHIN = 3.seconds
+
+/**
+ * The frames the picker may show the preview in. The system draws the largest that fits, so each shape needs one small
+ * enough for a phone with short rows: a Pixel 7's 4×2 is 200dp high, and a 227dp preview fell back to the 2×1.
+ */
+internal val previewSizes: Set<DpSize> =
+    setOf(
+        DpSize(350.dp, 227.dp),
+        DpSize(350.dp, 196.dp),
+        DpSize(276.dp, 196.dp),
+        DpSize(169.dp, 196.dp),
+        DpSize(276.dp, 100.dp),
+        DpSize(130.dp, 100.dp),
+    )
+
+/** The "Now listening" home-screen widget. Draws [WidgetFeed.model], which [WidgetFeed] keeps current. */
+internal class NowListeningWidget :
+    GlanceAppWidget(),
+    KoinComponent {
+    private val feed: WidgetFeed by inject()
+
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override val previewSizeMode: PreviewSizeMode =
+        SizeMode.Responsive(previewSizes)
+
+    override suspend fun provideGlance(
+        context: Context,
+        id: GlanceId,
+    ) {
+        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { feed.usesWallpaperColors.first() } == true
+        val _ = withTimeoutOrNull(CONTENT_WITHIN) { feed.model.filterNotNull().first() }
+        val actions = AppWidgetActions(context)
+        provideContent {
+            // Glance keeps one composition for a while after each drawing, and a later one must show here too.
+            val model by feed.model.collectAsState()
+            WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
+        }
+    }
+
+    /** The picker's preview: an example, never the listener's own book. */
+    override suspend fun providePreview(
+        context: Context,
+        widgetCategory: Int,
+    ) {
+        val model = sampleWidgetModel(loadWidgetStrings())
+        provideContent { WidgetContent(model, actions = null) }
+    }
+}
+
+/** The system's end of [NowListeningWidget]. */
+class NowListeningWidgetReceiver :
+    GlanceAppWidgetReceiver(),
+    KoinComponent {
+    private val host: AndroidWidgetHost by inject()
+
+    override val glanceAppWidget: GlanceAppWidget = NowListeningWidget()
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        host.onWidgetsChanged()
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        host.onWidgetsChanged()
+    }
+}
+
+/** The taps, as intents to [MainActivity] and [WidgetCommandReceiver]. */
+internal class AppWidgetActions(
+    private val context: Context,
+) : WidgetActions {
+    override fun openApp(): Action = open { }
+
+    override fun openPlayer(bookId: String): Action =
+        open {
+            action = ShortcutActions.OPEN_PLAYER
+            putExtra(ShortcutActions.EXTRA_BOOK_ID, bookId)
+        }
+
+    override fun openLibrary(): Action = open { action = ShortcutActions.OPEN_LIBRARY }
+
+    override fun playAndOpen(bookId: String): Action = actionStartActivity(playBookIntent(context, bookId))
+
+    override fun play(bookId: String): Action = actionSendBroadcast(WidgetCommand.Play(bookId).toIntent(context))
+
+    override fun pause(): Action = actionSendBroadcast(WidgetCommand.Pause.toIntent(context))
+
+    private fun open(configure: Intent.() -> Unit): Action =
+        actionStartActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .apply(configure),
+        )
+}
+
+/** An invented book, for the picker. */
+internal fun sampleWidgetModel(strings: WidgetStrings): WidgetModel =
+    WidgetModel(
+        content =
+            NowListening.Listening(
+                book =
+                    NowListeningBook(
+                        bookId = "sample",
+                        title = strings.sampleTitle,
+                        authorNames = strings.sampleAuthor,
+                        coverPath = null,
+                        coverHash = null,
+                        progress = 0.42f,
+                        timeLeftMs = (5.hours + 36.minutes).inWholeMilliseconds,
+                    ),
+                chapter = ChapterName.Titled(strings.sampleChapter),
+                isPlaying = false,
+                upNext = [],
+            ),
+        covers = emptyMap(),
+        strings = strings,
+        usesWallpaperColors = true,
+    )
+
+/**
+ * Gives the picker its live preview (Android 15 and later; before that it shows the provider's picture). Once is
+ * enough: the system keeps it and limits how often it may be set.
+ */
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+internal suspend fun offerWidgetPreview(context: Context) {
+    val provider = ComponentName(context, NowListeningWidgetReceiver::class.java)
+    val info = AppWidgetManager.getInstance(context)?.installedProviders?.firstOrNull { it.provider == provider }
+    if (info == null || info.hasPreview()) return
+    val _ = GlanceAppWidgetManager(context).setWidgetPreviews(NowListeningWidgetReceiver::class)
+}
+
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+private fun AppWidgetProviderInfo.hasPreview(): Boolean =
+    generatedPreviewCategories and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0
