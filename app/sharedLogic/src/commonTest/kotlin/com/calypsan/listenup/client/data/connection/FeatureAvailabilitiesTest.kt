@@ -47,6 +47,15 @@ class FeatureAvailabilitiesTest :
             }
         }
 
+        test("a server that runs the needed version but doesn't list the option is not told to get that version") {
+            runTest {
+                val server = serverRunning("0.9.25").copy(features = setOf(ServerFeature.IMAGE_FRAMING.wireKey))
+                FeatureAvailabilities(FakeServerSupport(server), FakeUserRepository())
+                    .observe(ServerFeature.BEDTIME)
+                    .first() shouldBe tooOld.copy(neededVersion = null, serverVersion = "0.9.25")
+            }
+        }
+
         test("each option names the version it needs itself") {
             runTest {
                 val availabilities = FeatureAvailabilities(FakeServerSupport(serverRunning("0.9.1")), FakeUserRepository())

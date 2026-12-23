@@ -39,8 +39,4 @@ internal class FakeServerSupport(
     override suspend fun setServerAbilities(abilities: ServerAbilities) {
         serverAbilities.value = abilities
     }
-
-    override suspend fun forgetServerAbilities() {
-        serverAbilities.value = null
-    }
 }
