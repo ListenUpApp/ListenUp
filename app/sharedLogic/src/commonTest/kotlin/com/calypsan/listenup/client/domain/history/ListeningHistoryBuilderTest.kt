@@ -84,6 +84,20 @@ class ListeningHistoryBuilderTest :
                 history.days.single().listenedMs shouldBe 30 * MIN
                 history.totals shouldBe ListeningTotals(sittings = 2, listenedMs = 30 * MIN)
             }
+
+            test("the days add up to the total when two books overlap across midnight") {
+                val history =
+                    historyOf(
+                        [
+                            span("orbit", "2026-12-18T23:50:00Z", minutes = 40),
+                            span("road", "2026-12-19T00:05:00Z", minutes = 20, book = ROAD),
+                        ],
+                    )
+
+                history.totals.listenedMs shouldBe 40 * MIN
+                history.days.map { it.date to it.listenedMs } shouldBe
+                    ["2026-12-19" to 20 * MIN, "2026-12-18" to 20 * MIN]
+            }
         }
 
         context("sittings") {

@@ -60,6 +60,9 @@ internal class BookPlaces(
  *
  * Imported spans are grouped apart from this app's own: their end times were worked out by the import, so the gaps
  * around them mean nothing.
+ *
+ * Time is counted once over the whole history, and each span's share goes to the day its sitting began, so the days
+ * add up to the total even when two books overlapped across midnight.
  */
 internal fun buildListeningHistory(
     spans: List<HistorySpan>,
@@ -76,6 +79,7 @@ internal fun buildListeningHistory(
             .map { sitting -> SittingRecord(sitting.toHistorySitting(books, places, thisDevice), sitting.parts) }
             .sortedByDescending { it.sitting.startedAtMs }
     val brief = sittings.filterNot { it.isRealListen }.mapTo(mutableSetOf()) { it.parts.first().id }
+    val shares = countedShares(spans)
     return ListeningHistory(
         today = today,
         timeZone = zone.id,
@@ -86,7 +90,7 @@ internal fun buildListeningHistory(
                     val [short, real] = ofDay.map { it.sitting }.partition { it.key in brief }
                     HistoryDay(
                         date = date,
-                        listenedMs = ofDay.flatMap { it.parts }.listenedMs(),
+                        listenedMs = ofDay.flatMap { it.parts }.sumOf { shares.getValue(it.id) },
                         sittings = real,
                         brief = short,
                     )
@@ -95,6 +99,14 @@ internal fun buildListeningHistory(
         places = places,
         records = records,
     )
+}
+
+/** What each of [spans] adds to a total, by its id, with time that several of them cover counted once. */
+private fun countedShares(spans: List<HistorySpan>): Map<String, Long> {
+    val inEndOrder = spans.sortedWith(compareBy({ it.listen.endedAtMs }, { it.listen.startedAtMs }))
+    return inEndOrder
+        .zip(inEndOrder.map { it.listen }.countedOnce()) { span, counted -> span.id to counted.countedMs }
+        .toMap()
 }
 
 /** What one book's [spans] add up to, by the same rule as the list. */
