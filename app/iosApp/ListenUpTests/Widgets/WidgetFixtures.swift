@@ -16,6 +16,15 @@ final class TemporaryWidgetStore {
         return ((try? FileManager.default.contentsOfDirectory(atPath: covers.path)) ?? []).sorted()
     }
 
+    /// Puts something in the snapshot's place that no write can replace.
+    func blockSnapshot() throws {
+        let file = directory.appending(path: "snapshot.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(
+            at: file.appending(path: "in-the-way", directoryHint: .isDirectory), withIntermediateDirectories: true
+        )
+    }
+
     deinit { try? FileManager.default.removeItem(at: directory) }
 }
 
@@ -27,7 +36,10 @@ extension WidgetBook {
         let shortest = "\(minutesLeft / 60)h \(minutesLeft % 60)m"
         return WidgetBook(
             id: id, title: title, authors: "Mara Ellison", cover: cover, progress: progress,
-            timeLeft: WidgetTimeLeft(full: "\(shortest) to go", short: "\(shortest) left", shortest: shortest)
+            timeLeft: WidgetTimeLeft(
+                full: "\(shortest) to go", short: "\(shortest) left", shortest: shortest,
+                milliseconds: Int64(minutesLeft) * 60_000
+            )
         )
     }
 }

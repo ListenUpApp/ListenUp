@@ -34,7 +34,8 @@ extension WidgetBook {
             timeLeft: WidgetTimeLeft(
                 full: DurationFormatting.timeLeft(ms: book.timeLeftMs),
                 short: String(localized: .bookTimeLeft(shortest)),
-                shortest: shortest
+                shortest: shortest,
+                milliseconds: book.timeLeftMs
             )
         )
     }

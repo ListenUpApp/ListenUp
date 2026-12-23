@@ -95,7 +95,8 @@ enum WidgetSamples {
             timeLeft: WidgetTimeLeft(
                 full: "\(hours) hr, \(minutes) min left",
                 short: "\(hours)h \(minutes)m left",
-                shortest: "\(hours)h \(minutes)m"
+                shortest: "\(hours)h \(minutes)m",
+                milliseconds: Int64(hours * 60 + minutes) * 60_000
             )
         )
     }

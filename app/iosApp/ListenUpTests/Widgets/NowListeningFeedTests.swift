@@ -13,6 +13,7 @@ struct NowListeningFeedTests {
         let files = TemporaryWidgetStore()
         var now = Date(timeIntervalSinceReferenceDate: 0)
         var redraws: [NowListeningFeed.Redraw] = []
+        var speed = 1.0
         var requestedCovers: [String] = []
         var jpeg: Data? = Data([1, 2, 3])
         /// Runs while a cover is on its way.
@@ -27,6 +28,7 @@ struct NowListeningFeedTests {
                     return jpeg
                 },
                 redraw: { [self] in redraws.append($0) },
+                speed: { [self] in speed },
                 now: { [self] in now }
             )
         }
@@ -65,6 +67,59 @@ struct NowListeningFeedTests {
         around.now += NowListeningFeed.playingIsRedrawnAfter
         feed.show(.fixture(.fixture(minutesLeft: 320), isPlaying: true))
         #expect(around.redraws == [.widgets])
+    }
+
+    /// A skip or a scrub inside a chapter changes nothing but the time, yet the listener is looking for it.
+    @Test(arguments: [335, 337])
+    func aMoveWhilePlayingIsRedrawnAtOnce(minutesLeft: Int) {
+        let around = Surroundings()
+        let feed = around.makeFeed()
+        feed.show(.fixture(isPlaying: true))
+        around.redraws = []
+
+        around.now += 20
+        feed.show(.fixture(.fixture(minutesLeft: minutesLeft), isPlaying: true))
+
+        #expect(around.redraws == [.widgets])
+    }
+
+    /// Two minutes of the book in one minute is a move at 1x, and just listening at 2x.
+    @Test func listeningFastIsNotAMove() {
+        let around = Surroundings()
+        around.speed = 2
+        let feed = around.makeFeed()
+        feed.show(.fixture(isPlaying: true))
+        around.redraws = []
+
+        around.now += 60
+        feed.show(.fixture(.fixture(minutesLeft: 334), isPlaying: true))
+
+        #expect(around.redraws.isEmpty)
+    }
+
+    // MARK: - The app ending
+
+    @Test func anAppThatEndsWhilePlayingLeavesTheBookPaused() {
+        let around = Surroundings()
+        let feed = around.makeFeed()
+        feed.show(.fixture(isPlaying: true))
+        around.redraws = []
+
+        feed.appWillTerminate()
+
+        #expect(around.files.store.read()?.content == .fixture(isPlaying: false))
+        #expect(around.redraws == [.widgetsAndControl])
+    }
+
+    @Test func anAppThatEndsAtRestLeavesTheWidgetsAlone() {
+        let around = Surroundings()
+        let feed = around.makeFeed()
+        feed.show(.fixture())
+        around.redraws = []
+
+        feed.appWillTerminate()
+
+        #expect(around.redraws.isEmpty)
     }
 
     /// The redraws that keep "playing" believed come before it stops being believed.
@@ -114,6 +169,33 @@ struct NowListeningFeedTests {
         #expect(around.redraws.last == .widgetsAndControl)
     }
 
+    /// When "signed out" itself cannot be written, the last listener's book must not stay in its place.
+    @Test func aSnapshotThatCannotBeWrittenTakesEverythingWithIt() async throws {
+        let around = Surroundings()
+        let feed = around.makeFeed()
+        let cover = try makeCover("h1")
+        feed.show(.fixture(.fixture(cover: cover.name)), covers: [cover])
+        await awaitUntil { around.files.coverNames == [cover.name] }
+        try around.files.blockSnapshot()
+
+        feed.show(.signedOut)
+
+        #expect(!FileManager.default.fileExists(atPath: around.files.directory.path))
+        #expect(around.redraws.last == .widgetsAndControl)
+        #expect(feed.isSignedOut)
+    }
+
+    @Test func whoIsSignedInIsKnownFromWhatTheLastProcessLeft() {
+        let around = Surroundings()
+        #expect(!around.makeFeed().isSignedOut)
+        around.makeFeed().show(.signedOut)
+
+        let feed = around.makeFeed()
+        #expect(feed.isSignedOut)
+        feed.show(.nothingPlayed)
+        #expect(!feed.isSignedOut)
+    }
+
     @Test func anotherListenersBookReplacesTheLastOnesEntirely() async throws {
         let around = Surroundings()
         let feed = around.makeFeed()
@@ -159,6 +241,26 @@ struct NowListeningFeedTests {
         #expect(around.redraws == [.widgetsAndControl, .widgets])
         #expect(around.requestedCovers == [cover.name])
         #expect(around.files.store.hasCover(cover.name))
+    }
+
+    /// The book's own cover is drawn while the rows' covers are still on their way.
+    @Test func theBooksCoverDoesNotWaitForTheOthers() async throws {
+        let around = Surroundings()
+        let feed = around.makeFeed()
+        let main = try makeCover("h1")
+        let row = try makeCover("h2")
+        var redrawsBeforeTheRow: [NowListeningFeed.Redraw] = []
+        around.whileLoading = {
+            if around.requestedCovers.last == row.name { redrawsBeforeTheRow = around.redraws }
+        }
+
+        feed.show(
+            .fixture(.fixture(cover: main.name), upNext: [.fixture("b2", cover: row.name)]), covers: [main, row]
+        )
+        await awaitUntil { around.redraws.count == 3 }
+
+        #expect(redrawsBeforeTheRow == [.widgetsAndControl, .widgets])
+        #expect(around.redraws == [.widgetsAndControl, .widgets, .widgets])
     }
 
     /// Offline, a cover that cannot be had is asked for again after a while, not every minute of the book.

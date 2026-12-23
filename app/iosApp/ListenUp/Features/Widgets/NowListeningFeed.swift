@@ -22,18 +22,24 @@ final class NowListeningFeed {
     /// "playing" (`WidgetMoment.playingIsTrustedFor`), and free of WidgetKit's daily budget while audio runs.
     static let playingIsRedrawnAfter: TimeInterval = 15 * 60
 
+    /// How much further than the time that passed a playing book must have moved to count as moved by the listener.
+    static let moveIsNoticedFrom: TimeInterval = 10
+
     /// How long a cover that could not be had is left alone: an offline phone must not try every minute of a book.
     static let coverIsRetriedAfter: TimeInterval = 15 * 60
 
     private let store: WidgetSnapshotStore?
     private let loadCover: @MainActor (WidgetCover) async -> Data?
     private let redraw: @MainActor (Redraw) -> Void
+    private let speed: @MainActor () -> Double
     private let now: @MainActor () -> Date
     private let bridge = FlowBridge()
 
     /// The snapshot the widgets have, starting from the one an earlier process left.
     private var written: WidgetSnapshot?
     private var lastRedraw: Date?
+    /// Whether nobody is signed in, as far as has been heard; until this process has heard, as the last one left it.
+    private(set) var isSignedOut: Bool
     /// When each cover the widgets still lack was last asked for.
     private var askedCovers: [String: Date] = [:]
 
@@ -41,13 +47,17 @@ final class NowListeningFeed {
         store: WidgetSnapshotStore?,
         loadCover: @escaping @MainActor (WidgetCover) async -> Data? = { await WidgetCoverImage.jpeg(for: $0) },
         redraw: @escaping @MainActor (Redraw) -> Void = { NowListeningFeed.askSystemToRedraw($0) },
+        speed: @escaping @MainActor () -> Double = { Double(Dependencies.shared.playerObserver.playbackSpeed) },
         now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.store = store
         self.loadCover = loadCover
         self.redraw = redraw
+        self.speed = speed
         self.now = now
-        written = store?.read()
+        let left = store?.read()
+        written = left
+        isSignedOut = left?.content == .signedOut
     }
 
     /// Follows the shared flow for the rest of the process.
@@ -64,7 +74,8 @@ final class NowListeningFeed {
     /// Writes `content` for the widgets, and fetches those of its `covers` they do not have yet.
     func show(_ content: WidgetContent, covers: [WidgetCover] = []) {
         guard let store else { return }
-        let previous = written?.content
+        let previous = written
+        isSignedOut = content == .signedOut
         let snapshot = WidgetSnapshot(content: content, writtenAt: now())
         do {
             try store.write(snapshot)
@@ -77,7 +88,7 @@ final class NowListeningFeed {
             redraw(.widgetsAndControl)
             return
         }
-        redrawIfNeeded(from: previous, to: content)
+        redrawIfNeeded(from: previous, to: snapshot)
         fetchMissing(covers, into: store)
     }
 
@@ -90,17 +101,40 @@ final class NowListeningFeed {
         }
     }
 
-    private func redrawIfNeeded(from previous: WidgetContent?, to content: WidgetContent) {
-        let isOnlyTime = previous.map { $0 == content || content.differsOnlyInTime(from: $0) } ?? false
+    /// iOS is ending the app, which stops its audio: nothing would take a "playing" back.
+    func appWillTerminate() {
+        guard let written, written.content.isPlaying else { return }
+        show(written.content.paused)
+    }
+
+    private func redrawIfNeeded(from previous: WidgetSnapshot?, to snapshot: WidgetSnapshot) {
+        let content = snapshot.content
+        let isUnchanged = previous?.content == content
+        let isOnlyTime = isUnchanged || previous.map { content.differsOnlyInTime(from: $0.content) } ?? false
         if isOnlyTime {
             if content.isPlaying {
-                if let lastRedraw, now().timeIntervalSince(lastRedraw) < Self.playingIsRedrawnAfter { return }
-            } else if previous == content {
+                if !isRedrawDue, !hasBeenMoved(from: previous, to: snapshot) { return }
+            } else if isUnchanged {
                 return
             }
         }
         lastRedraw = now()
         redraw(isOnlyTime ? .widgets : .widgetsAndControl)
+    }
+
+    private var isRedrawDue: Bool {
+        guard let lastRedraw else { return true }
+        return now().timeIntervalSince(lastRedraw) >= Self.playingIsRedrawnAfter
+    }
+
+    /// Whether the listener moved a playing book, by a skip, a scrub or another device, rather than listened to it:
+    /// it went back, or clearly further than the time between the two snapshots.
+    private func hasBeenMoved(from previous: WidgetSnapshot?, to snapshot: WidgetSnapshot) -> Bool {
+        guard let previous, let before = previous.content.listening, let after = snapshot.content.listening
+        else { return false }
+        let moved = TimeInterval(before.book.timeLeft.milliseconds - after.book.timeLeft.milliseconds) / 1_000
+        let listened = snapshot.writtenAt.timeIntervalSince(previous.writtenAt) * speed()
+        return moved < 0 || moved > listened + Self.moveIsNoticedFrom
     }
 
     // MARK: - Covers
@@ -114,7 +148,7 @@ final class NowListeningFeed {
         guard !missing.isEmpty else { return }
         for cover in missing { askedCovers[cover.name] = now() }
         Task {
-            var hasArrived = false
+            var haveOthersArrived = false
             for cover in missing {
                 guard let jpeg = await loadCover(cover) else { continue }
                 askedCovers[cover.name] = nil
@@ -122,12 +156,17 @@ final class NowListeningFeed {
                 guard isShown(cover) else { continue }
                 do {
                     try store.writeCover(jpeg, named: cover.name)
-                    hasArrived = true
+                    // The book itself is what the widget is about, so it does not wait for the rows under it.
+                    if cover.name == written?.content.listening?.book.cover {
+                        redraw(.widgets)
+                    } else {
+                        haveOthersArrived = true
+                    }
                 } catch {
                     Log.error("Could not write a widget's cover", error: error)
                 }
             }
-            if hasArrived { redraw(.widgets) }
+            if haveOthersArrived { redraw(.widgets) }
         }
     }
 

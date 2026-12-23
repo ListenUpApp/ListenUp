@@ -93,7 +93,7 @@ public struct WidgetBook: Codable, Equatable, Sendable, Identifiable {
     fileprivate var withoutTime: WidgetBook {
         var book = self
         book.progress = 0
-        book.timeLeft = WidgetTimeLeft(full: "", short: "", shortest: "")
+        book.timeLeft = WidgetTimeLeft(full: "", short: "", shortest: "", milliseconds: 0)
         return book
     }
 }
@@ -106,10 +106,13 @@ public struct WidgetTimeLeft: Codable, Equatable, Sendable {
     public let short: String
     /// "5h 36m"
     public let shortest: String
+    /// The same as a number, for telling a move from listening.
+    public let milliseconds: Int64
 
-    public init(full: String, short: String, shortest: String) {
+    public init(full: String, short: String, shortest: String, milliseconds: Int64) {
         self.full = full
         self.short = short
         self.shortest = shortest
+        self.milliseconds = milliseconds
     }
 }
