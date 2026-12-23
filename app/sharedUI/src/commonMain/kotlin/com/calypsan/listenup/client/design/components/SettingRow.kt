@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.design.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,12 +21,19 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.Haptics
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.util.isLargeFontScale
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.server_support_learn_more
+import listenup.composeapp.generated.resources.server_support_state_off
+import listenup.composeapp.generated.resources.server_support_state_on
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One segment of a [SectionGroup] (or a bare [SegmentedGroup]): the row paints its own tonal segment,
@@ -62,9 +70,14 @@ import com.calypsan.listenup.client.design.util.isLargeFontScale
  * @param leading Optional custom leading slot; when set it replaces the [icon] tile (e.g. an avatar).
  * @param error Optional line under the subtitle, in the error colour, saying why the row refused a value; it is
  *   a polite live region, so TalkBack reads it when it appears.
- * @param enabled When false, the row's content is drawn at Material's disabled emphasis (38%) and an [onClick]
- *   row is announced as disabled and cannot be tapped — a value shown but governed by another setting.
+ * @param enabled When false, the leading tile and the [trailing] control are drawn at Material's disabled emphasis
+ *   (38%) and an [onClick] row is announced as disabled and cannot be tapped — a value shown but governed by another
+ *   setting. The words stay at full strength: they are still there to be read.
  * @param anchor What names this row as a place to land on ([LandingHost]), or null when nothing leads here.
+ * @param availability Whether the connected server supports the setting. While it doesn't, the row fades like a
+ *   disabled one but stays a button: the reason takes the [subtitle]'s place, and a tap explains instead of [onClick].
+ * @param isSubtitleValue Whether the [subtitle] is the setting's value, which then stays above the reason.
+ * @param optionName What the explanation calls the setting, when the [title] doesn't say it on its own.
  * @param trailing Optional trailing control (pill, switch, value text) — never a disclosure chevron.
  */
 @Composable
@@ -81,29 +94,43 @@ fun SettingRow(
     error: String? = null,
     enabled: Boolean = true,
     anchor: Any? = null,
+    availability: FeatureAvailability = FeatureAvailability.Available,
+    isSubtitleValue: Boolean = false,
+    optionName: String = title,
     trailing: @Composable (() -> Unit)? = null,
 ) {
-    SettingRowFrame(
-        modifier = modifier,
-        icon = icon,
-        accent = accent,
-        danger = danger,
-        onClick = onClick,
-        onClickLabel = onClickLabel,
-        leading = leading,
-        enabled = enabled,
-        anchor = anchor,
-        trailing = trailing,
-    ) {
-        SettingRowText(title = title, subtitle = subtitle, danger = danger, error = error)
+    ExplainedOption(name = optionName, availability = availability) { explain ->
+        val emphasis = if (enabled && explain == null) 1f else DISABLED_CONTENT_ALPHA
+        SettingRowFrame(
+            modifier = modifier,
+            icon = icon,
+            accent = accent,
+            danger = danger,
+            onClick = explain ?: onClick,
+            onClickLabel = if (explain == null) onClickLabel else stringResource(Res.string.server_support_learn_more),
+            leading = leading,
+            enabled = enabled || explain != null,
+            leadingEmphasis = emphasis,
+            anchor = anchor,
+            trailing = trailing?.let { control -> { Box(Modifier.alpha(emphasis)) { control() } } },
+        ) {
+            SettingRowText(
+                title = title,
+                subtitle = subtitle.takeIf { explain == null || isSubtitleValue },
+                reason = availability.reason(),
+                danger = danger,
+                error = error,
+            )
+        }
     }
 }
 
-/** The words of a [SettingRow]. */
+/** The words of a [SettingRow]; [reason] says why it can't be used, on a line of its own. */
 @Composable
 private fun SettingRowText(
     title: String,
     subtitle: String?,
+    reason: String?,
     danger: Boolean = false,
     error: String? = null,
 ) {
@@ -114,9 +141,9 @@ private fun SettingRowText(
             style = MaterialTheme.typography.titleMedium,
             color = landingInk(resting = if (danger) colors.error else colors.onSurface),
         )
-        subtitle?.let { subtitleText ->
+        [subtitle, reason].filterNotNull().forEach { line ->
             Text(
-                text = subtitleText,
+                text = line,
                 style = MaterialTheme.typography.bodyMedium,
                 color = landingInk(resting = colors.onSurfaceVariant),
             )
@@ -137,6 +164,7 @@ private fun SettingRowText(
  * around words of the caller's own, for a row that says more than a title and a subtitle. See [SettingRow] for the
  * parameters.
  *
+ * @param leadingEmphasis How strongly the leading tile is drawn; the trailing control sets its own.
  * @param isControl Whether the whole row is one control that can be used now: a button, or the switch in [modifier].
  */
 @Composable
@@ -149,6 +177,7 @@ internal fun SettingRowFrame(
     onClickLabel: String? = null,
     leading: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
+    leadingEmphasis: Float = 1f,
     anchor: Any? = null,
     isControl: Boolean = onClick != null && enabled,
     trailing: @Composable (() -> Unit)? = null,
@@ -190,11 +219,9 @@ internal fun SettingRowFrame(
     LandingInkScope(anchor) {
         SettingRowLayout(
             modifier =
-                rowModifier
-                    .padding(horizontal = Spacing.lg, vertical = 14.dp)
-                    .alpha(if (enabled) 1f else DISABLED_CONTENT_ALPHA),
+                rowModifier.padding(horizontal = Spacing.lg, vertical = 14.dp),
             trailingShare = if (isLargeFontScale()) LARGE_TEXT_TRAILING_SHARE else 1f,
-            leading = leadingSlot,
+            leading = leadingSlot?.let { tile -> { Box(Modifier.alpha(leadingEmphasis)) { tile() } } },
             trailing = trailing,
             text = text,
         )
@@ -202,7 +229,7 @@ internal fun SettingRowFrame(
 }
 
 /** Material's emphasis for disabled content (m3.material.io/foundations/interaction/states). */
-private const val DISABLED_CONTENT_ALPHA = 0.38f
+internal const val DISABLED_CONTENT_ALPHA = 0.38f
 
 /** The gap between a row's leading tile, its text and its trailing control. */
 private val ROW_GAP = 14.dp
@@ -330,6 +357,8 @@ fun SettingNavigationRow(
  * @param accent Accent colour for the leading tile.
  * @param enabled When false, the row is announced as disabled and cannot be toggled.
  * @param anchor What names this row as a place to land on, as in [SettingRow].
+ * @param availability Whether the connected server supports the setting, as in [SettingRow]. While it doesn't, the row
+ *   is a button that explains, and says On or Off as its state.
  */
 @Composable
 fun SettingToggleRow(
@@ -342,23 +371,46 @@ fun SettingToggleRow(
     accent: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true,
     anchor: Any? = null,
+    availability: FeatureAvailability = FeatureAvailability.Available,
 ) {
     val haptics = LocalHaptics.current
-    SettingRowFrame(
-        icon = icon,
-        accent = accent,
-        anchor = anchor,
-        isControl = enabled,
-        modifier =
-            modifier.switchRow(
-                checked = checked,
-                haptics = haptics,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange,
-            ),
-        trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-    ) {
-        SettingRowText(title = title, subtitle = subtitle)
+    val state = stringResource(if (checked) Res.string.server_support_state_on else Res.string.server_support_state_off)
+    ExplainedOption(name = title, availability = availability) { explain ->
+        val emphasis = if (explain == null) 1f else DISABLED_CONTENT_ALPHA
+        SettingRowFrame(
+            icon = icon,
+            accent = accent,
+            anchor = anchor,
+            onClick = explain,
+            onClickLabel = stringResource(Res.string.server_support_learn_more),
+            leadingEmphasis = emphasis,
+            isControl = enabled || explain != null,
+            modifier =
+                if (explain == null) {
+                    modifier.switchRow(
+                        checked = checked,
+                        haptics = haptics,
+                        enabled = enabled,
+                        onCheckedChange = onCheckedChange,
+                    )
+                } else {
+                    modifier.semantics { stateDescription = state }
+                },
+            trailing = {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = enabled || explain != null,
+                    modifier = Modifier.alpha(emphasis),
+                )
+            },
+        ) {
+            SettingRowText(
+                title = title,
+                subtitle = subtitle.takeIf { explain == null },
+                reason = availability.reason(),
+            )
+        }
     }
 }
 

@@ -1,0 +1,223 @@
+package com.calypsan.listenup.client.design.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.common_ok
+import listenup.composeapp.generated.resources.server_support_explain_admin
+import listenup.composeapp.generated.resources.server_support_explain_connect
+import listenup.composeapp.generated.resources.server_support_explain_connect_title
+import listenup.composeapp.generated.resources.server_support_explain_member
+import listenup.composeapp.generated.resources.server_support_explain_newer
+import listenup.composeapp.generated.resources.server_support_explain_title
+import listenup.composeapp.generated.resources.server_support_explain_version
+import listenup.composeapp.generated.resources.server_support_learn_more
+import listenup.composeapp.generated.resources.server_support_needs_connection
+import listenup.composeapp.generated.resources.server_support_needs_newer
+import listenup.composeapp.generated.resources.server_support_needs_version
+import org.jetbrains.compose.resources.stringResource
+
+/** The height Material gives anything that can be tapped. */
+private val MIN_TOUCH_HEIGHT = 48.dp
+
+/**
+ * The one line under an option the connected server can't do yet, "Needs ListenUp server 0.9.21 or newer"; null
+ * when it can.
+ */
+@Composable
+fun FeatureAvailability.reason(): String? =
+    when (this) {
+        FeatureAvailability.Available -> {
+            null
+        }
+
+        FeatureAvailability.ServerUnknown -> {
+            stringResource(Res.string.server_support_needs_connection)
+        }
+
+        is FeatureAvailability.NeedsNewerServer -> {
+            neededVersion?.let { stringResource(Res.string.server_support_needs_version, it) }
+                ?: stringResource(Res.string.server_support_needs_newer)
+        }
+    }
+
+/**
+ * Hosts the explanation of an option the connected server may not support.
+ *
+ * [content] gets what a tap does while the option is unavailable, open the explanation, or null while the option works.
+ * It is drawn at one place either way, so an option that comes alive while it is on screen keeps its place and its
+ * focus. An explanation still open then closes: what it says is no longer true.
+ *
+ * @param name What the option is called, as its own label says it.
+ */
+@Composable
+fun ExplainedOption(
+    name: String,
+    availability: FeatureAvailability,
+    content: @Composable (explain: (() -> Unit)?) -> Unit,
+) {
+    var isExplaining by rememberSaveable(availability.isAvailable) { mutableStateOf(false) }
+    content(if (availability.isAvailable) null else ({ isExplaining = true }))
+    if (isExplaining) {
+        ServerSupportDialog(name = name, availability = availability, onDismiss = { isExplaining = false })
+    }
+}
+
+/** Says why [name] can't be used on the connected server, and who can change that. Draws nothing when it can. */
+@Composable
+internal fun ServerSupportDialog(
+    name: String,
+    availability: FeatureAvailability,
+    onDismiss: () -> Unit,
+) {
+    val title: String
+    val paragraphs: List<String>
+    when (availability) {
+        FeatureAvailability.Available -> {
+            return
+        }
+
+        FeatureAvailability.ServerUnknown -> {
+            title = stringResource(Res.string.server_support_explain_connect_title)
+            paragraphs = [stringResource(Res.string.server_support_explain_connect, name)]
+        }
+
+        is FeatureAvailability.NeedsNewerServer -> {
+            title = stringResource(Res.string.server_support_explain_title, name)
+            paragraphs = [availability.fact(name), availability.remedy(name)]
+        }
+    }
+    ListenUpAlertDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        confirmText = stringResource(Res.string.common_ok),
+        onConfirm = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            paragraphs.forEach { Text(it) }
+        }
+    }
+}
+
+/** "This server runs ListenUp 0.9.1. Bedtime needs 0.9.21 or newer." */
+@Composable
+private fun FeatureAvailability.NeedsNewerServer.fact(name: String): String =
+    neededVersion?.let { stringResource(Res.string.server_support_explain_version, serverVersion, name, it) }
+        ?: stringResource(Res.string.server_support_explain_newer, serverVersion, name)
+
+/** What to do about it: an admin can update the server, anyone else can ask. */
+@Composable
+private fun FeatureAvailability.NeedsNewerServer.remedy(name: String): String =
+    if (isAdmin) {
+        stringResource(Res.string.server_support_explain_admin, name)
+    } else {
+        stringResource(Res.string.server_support_explain_member)
+    }
+
+/**
+ * A button or field the connected server can't do anything with yet: [control] as it is, disabled, and the reason
+ * under it. Together they are one button that explains, for a finger and for TalkBack alike.
+ *
+ * @param name What the option is called, as its own label says it.
+ * @param control The control, drawn disabled; it is only a picture here, so its own semantics are left out.
+ * @param value The option's value, when the control shows one.
+ */
+@Composable
+fun UnavailableControl(
+    name: String,
+    availability: FeatureAvailability,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    control: @Composable () -> Unit,
+) {
+    val haptics = LocalHaptics.current
+    ExplainedOption(name = name, availability = availability) { explain ->
+        Column(
+            modifier =
+                modifier
+                    .heightIn(min = MIN_TOUCH_HEIGHT)
+                    .clickable(
+                        enabled = explain != null,
+                        onClickLabel = stringResource(Res.string.server_support_learn_more),
+                        role = Role.Button,
+                    ) {
+                        haptics.press()
+                        explain?.invoke()
+                    },
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Box(
+                Modifier.clearAndSetSemantics {
+                    text = AnnotatedString(name)
+                    value?.let { stateDescription = it }
+                },
+            ) {
+                control()
+                // A disabled button swallows the tap it ignores, so nothing under the finger may be the control itself.
+                Box(Modifier.matchParentSize().pointerInput(Unit) {})
+            }
+            availability.reason()?.let { reason ->
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The reason as a menu item, right under the grayed items it belongs to: those can't be tapped, so this one explains
+ * for them.
+ *
+ * @param onExplain Closes the menu and opens the explanation.
+ */
+@Composable
+fun UnavailableReasonMenuItem(
+    availability: FeatureAvailability,
+    onExplain: () -> Unit,
+) {
+    val reason = availability.reason() ?: return
+    val haptics = LocalHaptics.current
+    DropdownMenuItem(
+        text = { Text(reason) },
+        leadingIcon = { Icon(ListenUpIcons.Info, contentDescription = null) },
+        onClick = {
+            haptics.press()
+            onExplain()
+        },
+    )
+}
+
+/** The colours of a grayed field in [UnavailableControl]: the value and the outline fade, the label stays readable. */
+@Composable
+fun unavailableFieldColors(): TextFieldColors =
+    OutlinedTextFieldDefaults.colors(disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant)
