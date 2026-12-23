@@ -167,6 +167,7 @@ BookHardcoverUiState_SealedType
 BookHardcoverViewModel
 BookId
 BookListItem
+BookListeningViewModel
 BookMatchEvent
 BookMatchEvent_SealedType
 BookMatchRecord
@@ -521,6 +522,12 @@ HiddenFrom
 HiddenFromNames
 HiddenFromSummary
 HiddenFrom_SealedType
+HistoryBook
+HistoryBook_SealedType
+HistoryDay
+HistoryDetail
+HistoryPlace
+HistorySitting
 HomeBlock
 HomeBlock_SealedType
 HomeConnectivity
@@ -577,6 +584,7 @@ InviteError_SealedType
 InviteInfo
 InvitePreview
 InviteRepository
+JumpUndo
 JustLookingUi
 KeepOffRemoves
 KeptOffBook
@@ -645,8 +653,14 @@ ListenerAverage
 ListenerRating
 ListenerRatingLimits
 ListeningEventRecorder
+ListeningHistoryEvent
+ListeningHistoryEvent_SealedType
+ListeningHistoryUiState
+ListeningHistoryUiState_SealedType
+ListeningHistoryViewModel
 ListeningNowUiModel
 ListeningNowUiModel_SealedType
+ListeningTotals
 LoadedBook
 LoadedBookPlayhead
 LoadedBookRepository
@@ -1133,6 +1147,8 @@ TimelineFileBoundary
 TimelineFileInput
 TimelineGeometry
 TimelineLane
+TimelinePoint
+TimelinePoint_SealedType
 Timestamp
 TitleSortUtils
 TranscodeError
