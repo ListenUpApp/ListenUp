@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
@@ -16,10 +17,12 @@ import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Implementation of PlaybackPositionRepository using Room.
@@ -37,18 +40,22 @@ import kotlinx.coroutines.sync.withLock
  * plus per-call transactional dispatch over the 15-variant [PlaybackUpdate]
  * sealed hierarchy. Every variant handler runs inside [TransactionRunner.atomically]
  * so each fetch-then-save pair is rollback-safe. Concurrent writes for the same
- * book serialize on a per-book Mutex; different books proceed in parallel.
+ * book serialize on a per-book Mutex; different books proceed in parallel. The lock is taken and
+ * released on [saveDispatcher], never on the caller's thread: Android blocks the main thread on a
+ * save as its playback service is torn down, and a holder that needed that thread would never let go.
  *
  * @property dao Room DAO for position operations
  * @property transactionRunner Runs each variant handler inside a write transaction
  * @property pendingQueue Outbox queue for server-side position writes
  * @property authSession Source of the current user ID for queue ownership
+ * @property saveDispatcher Runs each write from start to finish; tests pass their own, to keep virtual time
  */
 internal class PlaybackPositionRepositoryImpl(
     private val dao: PlaybackPositionDao,
     private val transactionRunner: TransactionRunner,
     private val pendingQueue: PendingOperationQueue,
     private val authSession: AuthSession,
+    private val saveDispatcher: CoroutineDispatcher = IODispatcher,
 ) : PlaybackPositionRepository {
     // ----- Per-book Mutex map ---------------------------------------------------------------
 
@@ -108,18 +115,20 @@ internal class PlaybackPositionRepositoryImpl(
         update: PlaybackUpdate,
     ): AppResult<Unit> =
         suspendRunCatching {
-            mutexFor(bookId).withLock {
-                // The Room merge AND the outbox enqueue commit in ONE transaction — all-or-nothing.
-                // A crash between them can no longer leave the newest position local-only (catch-up
-                // is inbound-only and NewerWins shields the local row, so a lost enqueue would never
-                // reach the server). The drain SIGNAL is deferred to after commit: ticking it inside
-                // the transaction races the drain collector against pre-commit state (see OfflineEditor).
-                val enqueued =
-                    transactionRunner.atomically {
-                        handle(bookId, update)
-                        enqueueIfPositionMoving(bookId, update)
-                    }
-                if (enqueued) pendingQueue.signalEnqueued()
+            withContext(saveDispatcher) {
+                mutexFor(bookId).withLock {
+                    // The Room merge AND the outbox enqueue commit in ONE transaction — all-or-nothing.
+                    // A crash between them can no longer leave the newest position local-only (catch-up
+                    // is inbound-only and NewerWins shields the local row, so a lost enqueue would never
+                    // reach the server). The drain SIGNAL is deferred to after commit: ticking it inside
+                    // the transaction races the drain collector against pre-commit state (see OfflineEditor).
+                    val enqueued =
+                        transactionRunner.atomically {
+                            handle(bookId, update)
+                            enqueueIfPositionMoving(bookId, update)
+                        }
+                    if (enqueued) pendingQueue.signalEnqueued()
+                }
             }
         }
 

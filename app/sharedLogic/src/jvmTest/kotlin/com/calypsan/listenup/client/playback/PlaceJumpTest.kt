@@ -919,6 +919,7 @@ private class JumpRig(
             pendingQueue =
                 PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
             authSession = FakeAuthSession(userId = "u1"),
+            saveDispatcher = testScope.ownDispatcher,
         )
     val server = HeldServer()
 
