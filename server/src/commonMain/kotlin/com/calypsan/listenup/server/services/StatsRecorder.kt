@@ -499,7 +499,8 @@ class StatsRecorder(
      *
      * [earnedOn] is the day of the listen or finish being counted. A milestone the run reached on an earlier day was
      * not earned by it: that is history which arrived another way, such as an import still under way, and is left
-     * unannounced. A late day that joins two runs does earn what the days after it now reach.
+     * unannounced. A late day that joins two runs does earn what the days after it now reach. An imported streak
+     * that reaches a milestone today is announced by listening today, which is true and dated today.
      *
      * A milestone [base] already stands on counts only for listening on the very day the run reached it. A place
      * saved as a book starts makes today a streak day, so a [healStaleStats] during that listen stores the milestone
@@ -507,10 +508,11 @@ class StatsRecorder(
      *
      * The day check gives up catching up later. A milestone is never announced when
      * - its day's listening was saved but its count failed, and the next day's listen counts both;
-     * - its day is first known from a place in another book, and its own listen arrives after the next day's;
+     * - its day is first known from a place in another book, and its own listen arrives once the stored streak is
+     *   past it, which takes the next day's listen, or just a place saved that day and a [healStaleStats];
      * - a time zone change makes the run a day longer, so its day is already past at the next listen.
      *
-     * All three are rare, and a missed milestone is better than an old one announced as news.
+     * These are rare, and a missed milestone is better than an old one announced as news.
      *
      * The stored base streak is not a record of what was announced: the decay heal drops it to 0 the
      * morning after a day with no *synced* listening, and when that day's listening arrives late the

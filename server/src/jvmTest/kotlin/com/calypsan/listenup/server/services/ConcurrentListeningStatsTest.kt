@@ -227,7 +227,7 @@ class ConcurrentListeningStatsTest :
             }
         }
 
-        test("a listen in the middle of an import announces what it earned, not what was imported") {
+        test("a listen in the middle of an import does not announce what the days imported before it reached") {
             withSqlDatabase {
                 val f = ConcurrentListeningFixture(this)
                 runTest {
@@ -298,6 +298,24 @@ class ConcurrentListeningStatsTest :
 
                     f.stats().currentStreakDays shouldBe 7
                     f.streakMilestones().map { it.milestoneValue } shouldBe [7]
+                }
+            }
+        }
+
+        test("listening today announces the milestone of an imported streak that reaches it today") {
+            withSqlDatabase {
+                val f = ConcurrentListeningFixture(this)
+                runTest {
+                    for (day in 0..6) {
+                        f.persist(span("abs:$day", "b1", fromMin = -day * DAY_MIN, toMin = -day * DAY_MIN + 10))
+                    }
+                    f.recorder.record(StatsEvent.BulkRecompute(USER))
+                    f.streakMilestones().shouldBeEmpty()
+
+                    f.listen(span("live", "b1", fromMin = 20, toMin = 30))
+
+                    // True, and dated today: the import made day seven today, and today was listened to.
+                    f.streakMilestones().map { it.milestoneValue to it.occurredAt } shouldBe [7 to BASE_MS + 10 * MINUTE_MS]
                 }
             }
         }
