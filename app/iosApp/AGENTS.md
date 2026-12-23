@@ -131,8 +131,9 @@ Operational rules for building the native iOS client (`CLAUDE.md` is symlinked t
     activate/deactivate. **Playback persistence lifecycle:** save position on pause, on
     seek, *and* on `scenePhase`/background/termination (guarded by `beginBackgroundTask`) —
     never rely on periodic ticks alone. App Intents/Siri/interactive widgets/Control Center
-    controls where they serve audiobooks (`ListenUpActivityKit` currently provides Siri,
-    Shortcuts, and Control Center `LiveActivityIntent`s; no `ActivityAttributes` Lock Screen
+    controls where they serve audiobooks (`ListenUpActivityKit` provides the Siri and Shortcuts
+    `LiveActivityIntent`s, the widgets' and Control Center's `AudioPlaybackIntent`s, and the snapshot
+    `NowListeningFeed` writes to the App Group for them; no `ActivityAttributes` Lock Screen
     Live Activity is implemented yet). **CarPlay is in scope** — the entitlement
     (`com.apple.developer.carplay-audio`, type Audio) was granted 2026-08-05. Its now-playing
     screen is `CPNowPlayingTemplate.shared` rendering straight from the same

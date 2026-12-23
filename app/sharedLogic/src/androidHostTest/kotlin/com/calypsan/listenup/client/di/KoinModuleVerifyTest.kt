@@ -43,6 +43,7 @@ import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -105,6 +106,8 @@ class KoinModuleVerifyTest :
                         SecureStorage::class,
                         // BedtimeSleep's constructor takes the engine's flows, the clock and the zone lookup, all built inline.
                         StateFlow::class,
+                        // ObserveNowListening's sign-in and player states, read off the session and the player inline.
+                        Flow::class,
                         Clock::class,
                         Function0::class,
                         LoadedBookStore::class,

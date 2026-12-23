@@ -11,4 +11,8 @@
 
     <!-- What the assistant functions do, as the system can show it to people (res/xml/app_metadata.xml) -->
     <string name="assistant_functions_description">Find and play your audiobooks, set a sleep timer, change the speed, go to a chapter, and see your listening stats and shelves.</string>
+
+    <!-- The home-screen widget, as the widget picker lists it -->
+    <string name="widget_name">Now listening</string>
+    <string name="widget_description">See your book and play it from here</string>
 </resources>

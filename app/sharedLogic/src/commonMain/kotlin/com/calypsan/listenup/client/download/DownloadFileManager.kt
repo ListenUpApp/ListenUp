@@ -55,7 +55,8 @@ expect class DownloadFileManager {
 
     /**
      * Move a file from source to destination (atomic if possible).
-     * Used to finalize downloads from temp to permanent location.
+     * Used to finalize downloads from temp to permanent location. On Android the bytes are forced onto the storage
+     * first, and false is returned when they cannot be.
      */
     fun moveFile(
         source: Path,

@@ -1,4 +1,5 @@
 import Foundation
+import ListenUpActivityKit
 import ListenupContract
 import Testing
 @preconcurrency import Shared
@@ -206,5 +207,32 @@ struct DeepLinkRouterTests {
         let router = DeepLinkRouter(deepLinkManager: DeepLinkManager())
         router.requestSearch()
         #expect(router.claimShellOutcome(for: UUID()) == .openSearch)
+    }
+
+    // MARK: - Widget taps
+
+    /// A widget's tap is claimed once, by the front window, like any other link.
+    @Test(arguments: [
+        (WidgetTap.book(id: "b1"), DeepLinkRouter.Outcome.openListening(bookId: "b1")),
+        (WidgetTap.play(bookId: "b2"), DeepLinkRouter.Outcome.playBook(id: "b2")),
+        (WidgetTap.library, DeepLinkRouter.Outcome.openLibrary),
+    ])
+    func aWidgetTapReachesTheFrontWindowOnce(tap: WidgetTap, expected: DeepLinkRouter.Outcome) {
+        let router = DeepLinkRouter(deepLinkManager: DeepLinkManager())
+        let front = UUID()
+        router.sceneBecameActive(front)
+
+        router.receive(url: tap.url)
+
+        #expect(router.claimShellOutcome(for: UUID()) == nil)
+        #expect(router.claimShellOutcome(for: front) == expected)
+        #expect(router.claimShellOutcome(for: front) == nil)
+    }
+
+    /// "Sign in" only opens the app, which is already on sign-in: nothing may wait there to happen after it.
+    @Test func aSignInTapLeavesNothingWaiting() {
+        let router = DeepLinkRouter(deepLinkManager: DeepLinkManager())
+        router.receive(url: WidgetTap.signIn.url)
+        #expect(router.outcome == .none)
     }
 }

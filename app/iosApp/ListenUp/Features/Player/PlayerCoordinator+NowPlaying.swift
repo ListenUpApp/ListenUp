@@ -47,7 +47,12 @@ extension NowPlayingInfo {
     /// What the Lock Screen calls the chapter: the shared `ChapterNaming` rule, in the mini player's
     /// words — the book's own title, "Chapter N" when it has none, "Whole book" for a chapterless book.
     static func chapterName(title: String?, number: Int, isWholeBook: Bool) -> String {
-        switch ChapterNaming.shared.of(title: title, number: Int32(number), isWholeBook: isWholeBook).sealedType() {
+        chapterName(ChapterNaming.shared.of(title: title, number: Int32(number), isWholeBook: isWholeBook))
+    }
+
+    /// `name` in the same words.
+    static func chapterName(_ name: any ChapterName) -> String {
+        switch name.sealedType() {
         case .titled(let titled): titled.value.title
         case .untitled(let untitled):
             String(format: String(localized: "player.mini_chapter"), untitled.value.number)

@@ -105,15 +105,19 @@ internal fun backgroundDownloadConfiguration(
  * transfers the system kept running while it was gone, so both are created eagerly, at launch, before
  * the system delivers their events. [delegate] is held strongly by each session until it is
  * invalidated, which never happens while the process lives.
+ *
+ * [configurationFor] is replaced in tests, whose process has no app bundle to own a background session.
  */
 internal class BackgroundDownloadSessions(
     val identifiers: DownloadSessionIdentifiers,
     delegate: NSURLSessionDelegateProtocol,
+    configurationFor: (DownloadSessionIdentifiers, DownloadNetwork) -> NSURLSessionConfiguration =
+        ::backgroundDownloadConfiguration,
 ) {
     private val sessions: Map<DownloadNetwork, NSURLSession> =
         DownloadNetwork.entries.associateWith { network ->
             NSURLSession.sessionWithConfiguration(
-                configuration = backgroundDownloadConfiguration(identifiers, network),
+                configuration = configurationFor(identifiers, network),
                 delegate = delegate,
                 delegateQueue = null,
             )

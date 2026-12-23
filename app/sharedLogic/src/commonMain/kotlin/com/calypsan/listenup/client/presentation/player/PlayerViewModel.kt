@@ -302,6 +302,11 @@ class PlayerViewModel(
         session.playPause()
     }
 
+    /** Pause what plays or is on its way to; a book at rest stays at rest. For a Pause given outside the player. */
+    fun pause() {
+        session.pause()
+    }
+
     /** The one main button's action, decided by [PlayerUiState.Loaded.primary]. */
     fun onPrimary() {
         val loaded = uiState.value as? PlayerUiState.Loaded ?: return

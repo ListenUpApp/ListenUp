@@ -3110,4 +3110,16 @@ One beautiful library.</string>
     <string name="tag_no_books">No books with this tag.</string>
     <string name="tag_title_fallback">Tag</string>
     <string name="tag_unavailable_title">Tag unavailable</string>
+    <string name="widget_pause_book">Pause %1$s</string>
+    <string name="widget_play_book">Play %1$s</string>
+    <string name="widget_sample_author">Mara Ellison</string>
+    <string name="widget_sample_chapter">Perihelion</string>
+    <string name="widget_sample_title">The Long Orbit</string>
+    <string name="widget_sign_in">Sign in to ListenUp</string>
+    <string name="widget_sign_in_hint">The book you are listening to shows here.</string>
+    <string name="widget_sign_in_short">Sign in</string>
+    <string name="widget_start_book">Start a book</string>
+    <string name="widget_start_book_hint">Pick one from your library</string>
+    <string name="widget_summary">%1$s, %2$s, %3$s</string>
+    <string name="widget_summary_no_author">%1$s, %2$s</string>
 </resources>

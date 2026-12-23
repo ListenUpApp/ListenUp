@@ -62,7 +62,7 @@ class BookTransferRunTest :
                 scripts[audioFileId]?.let { return it(setProgress) }
                 val _ = repository().updateProgress(audioFileId, expectedSize, expectedSize)
                 setProgress(expectedSize, expectedSize)
-                val _ = repository().markCompleted(audioFileId, "/books/$bookId/$filename", completedAt = 1L)
+                val _ = repository().markCompleted(audioFileId, "/books/$bookId/$filename", expectedSize, completedAt = 1L)
                 return AppResult.Success(Unit)
             }
         }
@@ -293,7 +293,7 @@ class BookTransferRunTest :
                     downloader.scripts["g0"] = {
                         started.complete(Unit)
                         release.await()
-                        val _ = repository.markCompleted("g0", "/books/b2/g0.mp3", completedAt = 1L)
+                        val _ = repository.markCompleted("g0", "/books/b2/g0.mp3", sizeBytes = 100, completedAt = 1L)
                         AppResult.Success(Unit)
                     }
                     val transferring = async { run.run("b2", RecordingHost()) }
@@ -479,7 +479,7 @@ class BookTransferRunTest :
                     dao.insertAll(rows("f0" to DownloadState.QUEUED))
                     downloader.scripts["f0"] = {
                         dao.insertAll(rows("f0" to DownloadState.DOWNLOADING, "f1" to DownloadState.QUEUED).drop(1))
-                        val _ = repository.markCompleted("f0", "/books/b1/f0.mp3", completedAt = 1L)
+                        val _ = repository.markCompleted("f0", "/books/b1/f0.mp3", sizeBytes = 100, completedAt = 1L)
                         AppResult.Success(Unit)
                     }
 
@@ -500,7 +500,7 @@ class BookTransferRunTest :
                     downloader.scripts["f0"] = {
                         firstStarted.complete(Unit)
                         releaseFirst.await()
-                        val _ = repository.markCompleted("f0", "/books/b1/f0.mp3", completedAt = 1L)
+                        val _ = repository.markCompleted("f0", "/books/b1/f0.mp3", sizeBytes = 100, completedAt = 1L)
                         AppResult.Success(Unit)
                     }
 
@@ -540,7 +540,7 @@ class BookTransferRunTest :
                     var secondStartedAt = -1L
                     downloader.scripts["g0"] = {
                         secondStartedAt = currentTime
-                        val _ = repository.markCompleted("g0", "/books/b2/g0.mp3", completedAt = 1L)
+                        val _ = repository.markCompleted("g0", "/books/b2/g0.mp3", sizeBytes = 100, completedAt = 1L)
                         AppResult.Success(Unit)
                     }
                     val firstHost = RecordingHost()
@@ -567,7 +567,7 @@ class BookTransferRunTest :
                     downloader.scripts["f0"] = {
                         firstStarted.complete(Unit)
                         releaseFirst.await()
-                        val _ = repository.markCompleted("f0", "/books/b1/f0.mp3", completedAt = 1L)
+                        val _ = repository.markCompleted("f0", "/books/b1/f0.mp3", sizeBytes = 100, completedAt = 1L)
                         AppResult.Success(Unit)
                     }
                     val secondHost = RecordingHost()

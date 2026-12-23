@@ -510,7 +510,7 @@ class DownloadRepositoryImplTest :
                             downloadDao.updateProgress("f2", downloaded = (tick + 1) * 100L, total = 2_000L)
                             withContext(Dispatchers.Default) { delay(50) }
                         }
-                        val _ = downloadDao.markCompleted("f2", localPath = "/audio/f2.mp3", completedAt = 1L)
+                        val _ = downloadDao.markCompleted("f2", localPath = "/audio/f2.mp3", sizeBytes = 2_000L, completedAt = 1L)
 
                         awaitItem().single().fileCount shouldBe 2
                         cancelAndIgnoreRemainingEvents()

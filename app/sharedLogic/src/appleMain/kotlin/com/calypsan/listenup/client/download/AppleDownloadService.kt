@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.local.db.heldRefusal
+import com.calypsan.listenup.client.data.repository.FinishedDownloadStore
 import com.calypsan.listenup.client.data.repository.isBookAlreadyDownloaded
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
@@ -38,6 +39,7 @@ import kotlinx.coroutines.sync.withLock
 import platform.Foundation.NSData
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.NSURLSessionDownloadTask
 import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSURLSessionTaskPriorityLow
@@ -101,10 +103,12 @@ class AppleDownloadService internal constructor(
     private val networkMonitor: NetworkMonitor,
     private val identifiers: DownloadSessionIdentifiers = DownloadSessionIdentifiers.current(),
     private val resumeData: ResumeDataStore = ResumeDataStore(appleResumeDataDirectory()),
+    private val configurationFor: (DownloadSessionIdentifiers, DownloadNetwork) -> NSURLSessionConfiguration =
+        ::backgroundDownloadConfiguration,
 ) : DownloadService {
     override val supportsDownloads: Boolean = true
 
-    private val delegate =
+    internal val delegate =
         DownloadSessionDelegate(
             repository = downloadRepository,
             resumeData = resumeData,
@@ -121,8 +125,18 @@ class AppleDownloadService internal constructor(
             scope = scope,
         )
 
+    private val finishedDownloads by lazy {
+        val documentsDir = appleDocumentsDirectory()
+        FinishedDownloadStore(
+            downloadDao = downloadDao,
+            downloadRepository = downloadRepository,
+            fileManager = fileManager,
+            resolvePath = { stored -> resolveDownloadPath(stored, documentsDir) },
+        )
+    }
+
     /** Created on first use, so resolving this service (a Koin graph test does) builds no session. */
-    private val sessions by lazy { BackgroundDownloadSessions(identifiers, delegate) }
+    private val sessions by lazy { BackgroundDownloadSessions(identifiers, delegate, configurationFor) }
 
     /** One change to the transfers at a time: enqueue, pause, cancel, delete and reconcile. */
     private val operations = Mutex()
@@ -151,7 +165,11 @@ class AppleDownloadService internal constructor(
                 .filter { it }
                 .collect { reconcile() }
         }
-        scope.launch { reconcile() }
+        scope.launch {
+            // Before the reconcile, which then fetches again whatever this found cut short.
+            finishedDownloads.releaseCutShort()
+            reconcile()
+        }
     }
 
     /**
@@ -164,36 +182,10 @@ class AppleDownloadService internal constructor(
         delegate.awaitEventsDelivered(identifier)
     }
 
-    override suspend fun getLocalPath(audioFileId: String): String? {
-        val stored = downloadDao.getLocalPath(audioFileId) ?: return null
-        val path = resolveDownloadPath(stored, appleDocumentsDirectory())
-        if (fileManager.fileExists(path)) return path
-        logger.warn { "Downloaded file missing, cleaning up: $audioFileId" }
-        downloadDao.updateError(audioFileId, "File missing - deleted externally")
-        return null
-    }
+    override suspend fun getLocalPath(audioFileId: String): String? = getLocalPaths([audioFileId])[audioFileId]
 
-    /**
-     * Batched [getLocalPath]: one DB round trip via [DownloadRepository.getLocalPaths] instead of
-     * one per file, then the same on-disk existence check + externally-deleted cleanup per
-     * candidate as [getLocalPath].
-     */
-    override suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String> {
-        if (audioFileIds.isEmpty()) return emptyMap()
-        val completed = downloadRepository.getLocalPaths(audioFileIds)
-        val documentsDir = appleDocumentsDirectory()
-        return buildMap {
-            for ([audioFileId, storedPath] in completed) {
-                val path = resolveDownloadPath(storedPath, documentsDir)
-                if (fileManager.fileExists(path)) {
-                    put(audioFileId, path)
-                } else {
-                    logger.warn { "Downloaded file missing, cleaning up: $audioFileId" }
-                    downloadDao.updateError(audioFileId, "File missing - deleted externally")
-                }
-            }
-        }
-    }
+    override suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String> =
+        finishedDownloads.localPaths(audioFileIds)
 
     override suspend fun wasExplicitlyDeleted(bookId: BookId): Boolean = downloadDao.hasDeletedRecords(bookId.value)
 
@@ -377,6 +369,9 @@ class AppleDownloadService internal constructor(
         operations.withLock {
             val live = liveTasks()
             val network = networkFor(localPreferences.wifiOnlyDownloads.value)
+            // A file that has just arrived is flushed to disk before its row says so; its transfer is already gone, so
+            // read too early the row would ask for the file again.
+            delegate.awaitWrites()
             val rows = downloadDao.observeAll().first()
             val plan =
                 reconcileDownloads(
