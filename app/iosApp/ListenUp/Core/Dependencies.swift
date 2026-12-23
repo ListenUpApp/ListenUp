@@ -107,9 +107,9 @@ final class Dependencies: Sendable {
         return observer
     }
 
-    /// What Siri, Shortcuts, Control Center and widgets ask. The answers go through the shared player, which only issues
-    /// instructions: without this device's player to carry them out they wait unread. A process iOS starts for one
-    /// intent shows no screen, so nothing else has connected that player yet.
+    /// What Siri, Shortcuts, Control Center and widgets ask. The answers go through the shared player, which only
+    /// issues instructions: without this device's player to carry them out they wait unread. A process iOS starts for
+    /// one intent shows no screen, so nothing else has connected that player yet.
     var assistantIntents: AssistantIntents {
         Self.onceConnected(connect: { _ = playerObserver }, ask: { KoinHelper.shared.getAssistantIntents() })
     }

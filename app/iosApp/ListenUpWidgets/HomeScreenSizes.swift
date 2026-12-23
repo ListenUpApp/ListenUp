@@ -40,7 +40,7 @@ struct SmallWidget: View {
                 Spacer(minLength: 4)
                 WidgetTitle(book: book, font: title, lines: 1)
                 WidgetDetail(text: book.timeLeft.full, font: .caption)
-                WidgetProgressBar(progress: book.progress).padding(.top, 6)
+                WidgetProgressBar(progress: book.progress).padding(.top, Spacing.xs)
             }
         case .tight:
             VStack(alignment: .leading, spacing: 0) {
@@ -78,7 +78,7 @@ struct SmallWidget: View {
             Spacer(minLength: 4)
             WidgetTitle(book: listening.book, font: .headline, lines: 1)
             WidgetDetail(text: listening.book.timeLeft.short, font: .subheadline)
-            WidgetProgressBar(progress: listening.book.progress).padding(.top, 6)
+            WidgetProgressBar(progress: listening.book.progress).padding(.top, Spacing.xs)
         }
     }
 
@@ -117,8 +117,8 @@ struct SmallWidget: View {
             }
             Spacer(minLength: 4)
             SkeletonBar(width: 104)
-            SkeletonBar(width: 78, height: 10).padding(.top, 6)
-            SkeletonBar(width: .infinity, height: 4).padding(.top, 8)
+            SkeletonBar(width: 78, height: 10).padding(.top, Spacing.xs)
+            SkeletonBar(width: .infinity, height: 4).padding(.top, Spacing.xs)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Open ListenUp to show your book")
@@ -262,12 +262,12 @@ struct LargeWidget: View {
         return VStack(alignment: .leading, spacing: 0) {
             BookSummary(listening: listening).frame(minHeight: 96, maxHeight: 126)
             if !rows.isEmpty {
-                Divider().padding(.top, 20)
+                Divider().padding(.top, Spacing.l)
                 if room != .wordsOnly {
                     Text(verbatim: "Continue listening")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .padding(.top, 10)
+                        .padding(.top, Spacing.s)
                         .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(rows) { book in UpNextRow(book: book, showsCover: room != .wordsOnly) }
@@ -279,7 +279,7 @@ struct LargeWidget: View {
     private func notice(_ notice: WidgetNotice, @ViewBuilder picture: () -> some View) -> some View {
         VStack(spacing: 4) {
             if typeSize.widgetRoom != .wordsOnly {
-                picture().frame(width: 126, height: 126).padding(.bottom, 12)
+                picture().frame(width: 126, height: 126).padding(.bottom, Spacing.s)
             }
             Text(verbatim: notice.title).font(.title3.weight(.semibold))
             Text(verbatim: notice.detail).font(.subheadline).foregroundStyle(.secondary)
@@ -292,7 +292,7 @@ struct LargeWidget: View {
     private var skeleton: some View {
         VStack(alignment: .leading, spacing: 0) {
             SummarySkeleton().frame(minHeight: 96, maxHeight: 126)
-            Divider().padding(.vertical, 20)
+            Divider().padding(.vertical, Spacing.l)
             ForEach(0..<3) { _ in
                 HStack(spacing: 12) {
                     SkeletonCover().frame(width: 40, height: 40)

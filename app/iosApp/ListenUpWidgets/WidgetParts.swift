@@ -17,7 +17,7 @@ struct WidgetCoverView: View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay { art }
-            .clipShape(.rect(cornerRadius: 8, style: .continuous))
+            .clipShape(.rect(cornerRadius: Radius.s, style: .continuous))
             .privacySensitive()
             .accessibilityHidden(true)
     }
@@ -190,7 +190,7 @@ struct SkeletonBar: View {
 /// A grey square standing in for a cover.
 struct SkeletonCover: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
+        RoundedRectangle(cornerRadius: Radius.s, style: .continuous)
             .fill(.fill.tertiary)
             .aspectRatio(1, contentMode: .fit)
     }
