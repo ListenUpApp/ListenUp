@@ -11,12 +11,11 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,7 +31,7 @@ internal class PlaceBefore(
     val bookId: BookId,
 ) {
     /** The read of [saved], to wait for or to learn that it failed. */
-    lateinit var read: Deferred<AppResult<PlaybackPosition?>>
+    val read = CompletableDeferred<AppResult<PlaybackPosition?>>()
 
     /** What this device had saved, or null when it was never started, or not read yet. */
     @Volatile
@@ -86,9 +85,9 @@ internal class PlaceGuard(
                 AppResult.Success(Unit)
             } else {
                 withContext(NonCancellable) {
-                    positionRepository.savePlaybackState(bookId, update).also {
-                        jumpedFrom.value[bookId]?.run { savedSince = rowOf(bookId) }
-                    }
+                    val saved = positionRepository.savePlaybackState(bookId, update)
+                    jumpedFrom.value[bookId]?.let { before -> before.savedSince = rowOf(bookId) }
+                    saved
                 }
             }
         }
@@ -108,9 +107,11 @@ internal class PlaceGuard(
      */
     fun placeBefore(bookId: BookId): PlaceBefore {
         val before = PlaceBefore(bookId)
-        before.read =
-            scope.async(start = CoroutineStart.UNDISPATCHED) {
-                read(bookId).also { read -> before.saved = (read as? AppResult.Success)?.data }
+        val _ =
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                val read = read(bookId)
+                before.saved = (read as? AppResult.Success)?.data
+                before.read.complete(read)
             }
         jumpedFrom.update { it + (bookId to before) }
         return before

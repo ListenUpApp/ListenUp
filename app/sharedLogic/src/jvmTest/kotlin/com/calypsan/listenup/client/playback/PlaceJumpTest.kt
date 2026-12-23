@@ -532,8 +532,8 @@ class PlaceJumpTest :
                                     playing(bookA, PLACE_IN_A)
                                     val undos = mutableListOf(jump.jump(bookB, JUMPED_TO))
                                     [one, two, three].forEach { take(it, undos) }
-                                    (if (newestFirst) undos.reversed() else undos).forEach {
-                                        it.undo()
+                                    (if (newestFirst) undos.reversed() else undos).forEach { undo ->
+                                        undo.undo()
                                         testScope.runCurrent()
                                     }
 

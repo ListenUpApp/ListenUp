@@ -501,7 +501,7 @@ class PlayerSession(
                 }
             }
 
-            else -> {
+            is SessionStage.Engine, is SessionStage.Failed, is SessionStage.Gone -> {
                 loaded
             }
         }
