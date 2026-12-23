@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +62,9 @@ internal class PlaybackBookkeeper(
      * is reset, so it is the one thing that knows what a reading actually describes.
      */
     private var meterBookId: BookId? = null
+
+    /** The timeline of the book being listened to, for the span to close by once the app has forgotten the book. */
+    private var listeningTo: PlaybackTimeline? = null
 
     private var idleJob: Job? = null
     private var positionUpdateJob: Job? = null
@@ -251,6 +255,7 @@ internal class PlaybackBookkeeper(
                     if (transportPlayer.isPlaying) {
                         val positionMs = bookRelativePositionMs()
                         val speed = transportPlayer.playbackParameters.speed
+                        listeningTo = playbackManager.currentTimeline.value
                         progressTracker.onPositionUpdate(bookId = bookId, positionMs = positionMs, speed = speed)
                         // Audio is playing and the book is known: the recorder opens the span here if the play
                         // that should have opened it went by before the book was known.
@@ -331,6 +336,7 @@ internal class PlaybackBookkeeper(
             if (bookId != null && player != null) {
                 val positionMs = bookRelativePositionMs()
                 val speed = player.playbackParameters.speed
+                listeningTo = playbackManager.currentTimeline.value
                 progressTracker.onPlaybackStarted(
                     bookId = bookId,
                     positionMs = positionMs,
@@ -361,11 +367,14 @@ internal class PlaybackBookkeeper(
     /**
      * Closes the listen on the transport player: stops the position loops, saves where it stopped and
      * finalizes the span. A pause does this, and so does a hand-off between the local and cast players.
+     *
+     * A book the app has already let go of had its place saved as it did, so only the span is left to close.
      */
     fun endListen() {
         stopPositionUpdates()
-        val bookId = currentBookId ?: return
+        val heard = listeningTo.also { listeningTo = null }
         val player = host.activeTransportPlayer() ?: return
+        val bookId = currentBookId ?: return closeSpan(heard, player)
         val positionMs = bookRelativePositionMs()
         progressTracker.onPlaybackPaused(
             bookId = bookId,
@@ -377,6 +386,19 @@ internal class PlaybackBookkeeper(
             listeningEventRecorder.onPause(bookId = bookId.value, positionMs = positionMs)
         }
         saveRefinedMeasurement(bookId = bookId, positionMs = positionMs)
+    }
+
+    private fun closeSpan(
+        heard: PlaybackTimeline?,
+        player: Player,
+    ) {
+        val positionMs =
+            heard?.placeStillHeld(
+                transportMediaId = player.currentMediaItem?.mediaId,
+                mediaItemIndex = player.currentMediaItemIndex,
+                positionInItemMs = player.currentPosition,
+            ) ?: return
+        serviceScope.launch { listeningEventRecorder.onPause(bookId = heard.bookId.value, positionMs = positionMs) }
     }
 
     fun cancelJobs() {

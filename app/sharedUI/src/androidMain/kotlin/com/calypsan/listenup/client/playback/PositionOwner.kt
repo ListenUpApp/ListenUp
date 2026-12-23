@@ -24,3 +24,16 @@ internal fun positionOwner(
     val holdsThisBook = timeline.files.any { it.audioFileId == transportMediaId }
     return if (holdsThisBook) activeBookId else null
 }
+
+/**
+ * Where the player stood in this timeline's book, or null once it plays something else.
+ *
+ * An app that closes a book, or takes a jump into it back, forgets it before the player reports that it stopped:
+ * [positionOwner] then knows no book. The timeline the listen began with still says where it ended.
+ */
+internal fun PlaybackTimeline.placeStillHeld(
+    transportMediaId: String?,
+    mediaItemIndex: Int,
+    positionInItemMs: Long,
+): Long? =
+    if (files.any { it.audioFileId == transportMediaId }) toBookPosition(mediaItemIndex, positionInItemMs) else null

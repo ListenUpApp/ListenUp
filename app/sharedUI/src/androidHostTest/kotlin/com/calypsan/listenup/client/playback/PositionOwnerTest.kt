@@ -45,4 +45,17 @@ class PositionOwnerTest :
             positionOwner(bookB, timelineOf(bookB, "b-1"), transportMediaId = null) shouldBe bookB
             positionOwner(bookB, null, transportMediaId = "b-1") shouldBe bookB
         }
+
+        test("a book the app has let go of still says where its listen ended") {
+            val heard = timelineOf(bookA, "a-1", "a-2")
+
+            heard.placeStillHeld("a-2", mediaItemIndex = 1, positionInItemMs = 5_000L) shouldBe 3_605_000L
+        }
+
+        test("a player that has moved to another book, or holds nothing, says nothing about the last listen") {
+            val heard = timelineOf(bookA, "a-1")
+
+            heard.placeStillHeld("b-1", mediaItemIndex = 0, positionInItemMs = 5_000L).shouldBeNull()
+            heard.placeStillHeld(null, mediaItemIndex = 0, positionInItemMs = 0L).shouldBeNull()
+        }
     })
