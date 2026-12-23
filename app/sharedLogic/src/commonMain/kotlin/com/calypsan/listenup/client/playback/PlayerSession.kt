@@ -475,21 +475,49 @@ class PlayerSession(
         if (scope.isOnPlayerThread()) command() else scope.launch { command() }
     }
 
-    private fun loadedOrNull(): PlayerSessionState.Loaded? = state.value as? PlayerSessionState.Loaded
+    /**
+     * What is loaded, as a command must see it. [state] follows the stage a moment later, so a command given right
+     * after another would act on the book as it was: Play right after Undo would resume the book Undo let go of.
+     * Until [state] has caught up, the answer is what it is about to say.
+     */
+    private fun loadedOrNull(): PlayerSessionState.Loaded? {
+        val loaded = state.value as? PlayerSessionState.Loaded
+        return when (val current = stage.value) {
+            null -> {
+                null
+            }
+
+            is SessionStage.Preparing -> {
+                PlayerSessionState.Loaded(current.bookId, PlayerPhase.Preparing, isEngineBound = false)
+            }
+
+            is SessionStage.Idle -> {
+                val hasCaughtUp =
+                    loaded?.bookId == current.bookId && !loaded.isEngineBound && loaded.phase != PlayerPhase.Preparing
+                if (hasCaughtUp) {
+                    loaded
+                } else {
+                    PlayerSessionState.Loaded(current.bookId, PlayerPhase.Restored, isEngineBound = false)
+                }
+            }
+
+            else -> {
+                loaded
+            }
+        }
+    }
 
     // ── Undoing a jump ───────────────────────────────────────────────────────────────────────────────
 
     /** The player as it is now, for [PlaceJump] to come back to; null with nothing loaded. */
     internal val standing: PlayerStanding?
         get() {
-            val current = stage.value ?: return null
-            // [state] follows the stage a moment later: until it has, only the stage is to be believed.
-            val loaded = loadedOrNull()?.takeIf { it.bookId == current.bookId && current !is SessionStage.Preparing }
+            val loaded = loadedOrNull() ?: return null
             return PlayerStanding(
-                bookId = current.bookId,
-                positionMs = engine.positionMs.value.takeIf { loaded?.isEngineBound == true },
-                isPlaying = current is SessionStage.Preparing || loaded?.phase?.isUnderWay == true,
-                isHeld = loaded.resumesOnPlay(current.bookId, current),
+                bookId = loaded.bookId,
+                positionMs = engine.positionMs.value.takeIf { loaded.isEngineBound },
+                isPlaying = loaded.phase.isUnderWay,
+                isHeld = loaded.resumesOnPlay(loaded.bookId, stage.value),
             )
         }
 
@@ -503,7 +531,6 @@ class PlayerSession(
      */
     internal fun moveBackTo(standing: PlayerStanding): Boolean {
         val positionMs = standing.positionMs ?: return false
-        if (stage.value is SessionStage.Preparing) return false
         if (!loadedOrNull().resumesOnPlay(standing.bookId, stage.value)) return false
         callerClaim.release()
         seekEngineTo(positionMs)
@@ -900,9 +927,7 @@ private fun PlayerSessionState.Loaded?.resumesOnPlay(
         isEngineBound &&
         phase !is PlayerPhase.Finished &&
         phase !is PlayerPhase.Failed &&
-        (stage as? SessionStage.Engine)?.halted != true &&
-        // The state follows the stage a moment later: once another book is being prepared, this one is let go of.
-        (stage as? SessionStage.Preparing)?.let { it.bookId == bookId } != false
+        (stage as? SessionStage.Engine)?.halted != true
 
 /**
  * Whether a failure has stopped this engine-bound book: it shows the failure, or a dismissed one halted it. Nothing

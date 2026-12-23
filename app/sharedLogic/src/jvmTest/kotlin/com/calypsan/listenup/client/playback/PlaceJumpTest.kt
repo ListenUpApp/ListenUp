@@ -548,6 +548,29 @@ class PlaceJumpTest :
             }
         }
 
+        test("Play pressed right on top of Undo doesn't start the book Undo let go of") {
+            [true, false].forEach { wasPlaying ->
+                jumpSpec {
+                    savePlace(bookB, PLACE_IN_B)
+                    playing(bookA, PLACE_IN_A)
+                    if (!wasPlaying) session.session.playPause()
+                    testScope.runCurrent()
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+                    heard(4_000)
+                    session.session.playPause()
+                    testScope.runCurrent()
+
+                    undo.undo()
+                    session.session.playPause()
+                    testScope.runCurrent()
+
+                    session.session.currentBookId shouldBe bookA
+                    [place(bookA).positionMs, place(bookB).positionMs] shouldBe [PLACE_IN_A, PLACE_IN_B]
+                }
+            }
+        }
+
         // ── A place another device got to ─────────────────────────────────────────────────────────────
 
         test("Undo goes back to the newer place the server had, not the older one here") {
