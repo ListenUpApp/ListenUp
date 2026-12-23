@@ -27,6 +27,7 @@ import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withTimeout
@@ -213,6 +214,30 @@ class ListeningHistoryRouteTest :
             }
         }
 
+        test("a jump says nothing until it plays, even after the page has gone, nor when it never does") {
+            val jumps = MutableSharedFlow<HistoryJump>()
+            val plays = CompletableDeferred<Boolean>()
+            val queue = ToastQueue()
+            val [_, router, composition] =
+                mountAt("/history", openListeningHistory = FakeHistory(jumps = jumps).open, onActionToast = queue::showAction)
+            try {
+                jumps.jumpTo("never", awaitPlaying = { false }) {}
+                queue.messages.shouldBeEmpty()
+
+                jumps.jumpTo("later", awaitPlaying = plays::await) {}
+                router.navigate(Routes.home)
+                awaitFrame()
+                queue.messages.shouldBeEmpty()
+
+                plays.complete(true)
+                awaitFrame()
+                queue.messages.map { it.text } shouldContainExactly ["Playing from Ch 13 · 0:00"]
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
         test("Back finds a long history where it was left, not at the day in the address") {
             val history = FakeHistory(readyHistory(longHistory(count = 900), openDay = "2025-11-02"))
             // Wide, as the runner's own window is: a page in a narrow frame lays out wide first, then again.
@@ -250,10 +275,11 @@ class ListeningHistoryRouteTest :
 
 private suspend fun MutableSharedFlow<HistoryJump>.jumpTo(
     name: String,
+    awaitPlaying: suspend () -> Boolean = { true },
     onUndo: (String) -> Unit,
 ) {
     withTimeout(2_000) { while (subscriptionCount.value == 0) delay(10) }
-    emit(HistoryJump(place(13, "0:00"), undo = { onUndo(name) }))
+    emit(HistoryJump(place(13, "0:00"), awaitPlaying, undo = { onUndo(name) }))
     awaitFrame()
 }
 

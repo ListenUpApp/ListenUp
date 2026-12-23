@@ -6,12 +6,28 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.core.BookId
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * How much is heard at a new place before it is the listener's place in the book. Until then they are still looking
  * around, and Undo takes them back to where they were before the first of their jumps.
  */
 internal const val HEARD_TO_SETTLE_MS = 60_000L
+
+/**
+ * How far the playhead has moved once a jump is heard. A player that still loads or has stalled reports the place it
+ * was sent to, give or take a few milliseconds.
+ */
+private const val HEARD_TO_TELL_MS = 250L
+
+/** How long a jump may take to play, a server converting the book first included. */
+private val START_WAIT = 2.minutes
 
 /**
  * Plays a book from a place the listener picked out of their history, and can take it back.
@@ -33,6 +49,9 @@ internal class PlaceJump(
 
     /** What can still be undone, oldest first. */
     private val undoPoints = mutableListOf<UndoPoint>()
+
+    /** How many jumps have been made: one that is not the latest any more can't come to play. */
+    private val jumpCount = MutableStateFlow(0)
 
     /**
      * The place in [bookId] that playing it from [toMs] would lose, or null when none would be: it was never started,
@@ -64,7 +83,40 @@ internal class PlaceJump(
         val point = undoPointFor(bookId)
         progressTracker.noteJump(bookId, toMs)
         session.playBook(bookId, toMs)
-        return JumpUndo { if (point in undoPoints) goBackTo(point) }
+        val number = jumpCount.updateAndGet { it + 1 }
+        return JumpUndo(
+            playing = { playsFrom(bookId, toMs) { latest -> latest == number && point in undoPoints } },
+            takeBack = { if (point in undoPoints) goBackTo(point) },
+        )
+    }
+
+    /**
+     * Waits until [bookId] plays from [toMs]: sound has moved on from there, or the book is over because there was
+     * nothing left to play. False once it can't any more: the jump no longer [stands], with another one made since or
+     * an Undo pressed, or another book was played, or nothing has played for [START_WAIT].
+     */
+    private suspend fun playsFrom(
+        bookId: BookId,
+        toMs: Long,
+        stands: (latest: Int) -> Boolean,
+    ): Boolean =
+        withTimeoutOrNull(START_WAIT) {
+            combine(jumpCount, session.state, session.positionMs) { latest, _, positionMs ->
+                when {
+                    !stands(latest) || session.currentBookId != bookId -> false
+                    hasPlayed(bookId, movedMs = abs(positionMs - toMs)) -> true
+                    else -> null
+                }
+            }.filterNotNull().first()
+        } ?: false
+
+    private fun hasPlayed(
+        bookId: BookId,
+        movedMs: Long,
+    ): Boolean {
+        val loaded = session.loadedNow?.takeIf { it.bookId == bookId && it.isEngineBound } ?: return false
+        val isPlaying = loaded.phase == PlayerPhase.Playing || loaded.phase == PlayerPhase.SleepFading
+        return loaded.phase == PlayerPhase.Finished || (isPlaying && movedMs in HEARD_TO_TELL_MS..HEARD_TO_SETTLE_MS)
     }
 
     /** The point the last jump into [bookId] made, while the listener has not settled there since; else a new one. */
@@ -143,11 +195,15 @@ private class UndoPoint(
 private fun PlayerStanding.playheadBeside(place: PlaybackPosition?): Long? =
     positionMs?.takeIf { isPlaying || place == null || abs(it - place.positionMs) <= NEWER_POSITION_TOLERANCE_MS }
 
-/** Takes one jump back: see [PlaceJump]. Only the first [undo] does anything. */
+/** The way back from one jump: see [PlaceJump]. Only the first [undo] does anything. */
 class JumpUndo internal constructor(
+    private val playing: suspend () -> Boolean,
     takeBack: () -> Unit,
 ) {
     private var pending: (() -> Unit)? = takeBack
+
+    /** Waits until the book plays from the place it was sent to. False when it won't: the player says why. */
+    suspend fun awaitPlaying(): Boolean = playing()
 
     /** Put the book back where it was, and the player back to what it was doing. */
     fun undo() {

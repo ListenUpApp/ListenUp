@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.listeninghistory
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.domain.history.ListeningTotals
+import com.calypsan.listenup.client.playback.JumpUndo
 import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryEvent
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryUiState
@@ -14,9 +15,13 @@ import kotlinx.coroutines.flow.mapNotNull
 import org.koin.core.Koin
 import org.koin.core.parameter.parametersOf
 
-/** Playback went to [place]; [undo] takes that back, even after the page that asked has closed. */
+/**
+ * Playback was sent to [place]; [awaitPlaying] waits until it plays from there, and answers false when it never does.
+ * [undo] takes the jump back, even after the page that asked has closed.
+ */
 class HistoryJump(
     val place: HistoryPlace,
+    val awaitPlaying: suspend () -> Boolean,
     val undo: () -> Unit,
 )
 
@@ -57,11 +62,16 @@ fun graphListeningHistory(koin: Koin): OpenListeningHistory =
 
 private fun jumpOf(event: ListeningHistoryEvent): HistoryJump? =
     when (event) {
-        is ListeningHistoryEvent.Jumped -> HistoryJump(event.place, undo = { event.undo.undo() })
+        is ListeningHistoryEvent.Jumped -> jumpTo(event.place, event.undo)
 
         // Only an asking jump announces this, and none here asks.
         is ListeningHistoryEvent.WouldLosePlace -> null
     }
+
+private fun jumpTo(
+    place: HistoryPlace,
+    undo: JumpUndo,
+) = HistoryJump(place, awaitPlaying = { undo.awaitPlaying() }, undo = { undo.undo() })
 
 /** What one book's page says of the listener's time with it. */
 class BookListeningSession(

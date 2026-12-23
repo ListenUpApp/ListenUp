@@ -100,7 +100,12 @@ final class ListeningHistoryObserver {
         case .jumped(let jumped):
             jumpCount += 1
             let place = HistoryText.place(HistorySpot(from: jumped.value.place))
-            VoiceOverAnnouncement.post(String(localized: .historyPlayingFrom(place)))
+            let jump = jumped.value.undo
+            // Said only once it is true: with the server out of reach the player reports that instead.
+            Task {
+                guard (try? await jump.awaitPlaying()) == true else { return }
+                VoiceOverAnnouncement.post(String(localized: .historyPlayingFrom(place)))
+            }
         case .wouldLosePlace(let warning):
             question = JumpQuestion(
                 spot: HistorySpot(from: warning.value.place),

@@ -174,7 +174,7 @@ class ListeningHistorySnapshotExportTest {
         composeRule.setContent {
             Page(isDark = false) {
                 val snackbars = remember { SnackbarHostState() }
-                LaunchedEffect(snackbars) { snackbars.offerJumpUndo(place(14, "0:31")) {} }
+                LaunchedEffect(snackbars) { snackbars.offerJumpUndo(place(14, "0:31"), awaitPlaying = { true }) {} }
                 History(ready(), isOneBook = false)
                 Box(Modifier.fillMaxSize(), Alignment.BottomCenter) { SnackbarHost(snackbars) }
             }

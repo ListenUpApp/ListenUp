@@ -28,7 +28,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -356,6 +358,98 @@ class PlaceJumpTest :
                 testScope.runCurrent()
 
                 place(bookB).run { [positionMs, lastPlayedAt] } shouldBe [PLACE_IN_B, 3_000L]
+            }
+        }
+
+        // ── Whether it plays from there ───────────────────────────────────────────────────────────────
+
+        test("a jump plays once sound has moved on from its place, and not while it only loads or stalls") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                server.hold()
+                val answer = playsFrom(jump.jump(bookB, JUMPED_TO))
+                testScope.runCurrent()
+                answer.isCompleted shouldBe false
+
+                server.release()
+                testScope.runCurrent()
+                answer.isCompleted shouldBe false
+
+                heard(500)
+                answer.await() shouldBe true
+            }
+        }
+
+        test("a jump inside the playing book plays once sound has moved on from its place") {
+            jumpSpec {
+                playing(bookA, PLACE_IN_A)
+                val answer = playsFrom(jump.jump(bookA, JUMPED_TO))
+                testScope.runCurrent()
+                answer.isCompleted shouldBe false
+
+                heard(500)
+                answer.await() shouldBe true
+            }
+        }
+
+        test("a jump to the very end plays, though the book is over at once") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val answer = playsFrom(jump.jump(bookB, BOOK_MS))
+                testScope.runCurrent()
+                tracker.onBookFinished(bookB, BOOK_MS, durationMs = BOOK_MS)
+                player.emitState(PlaybackState.Ended)
+                testScope.runCurrent()
+
+                answer.await() shouldBe true
+            }
+        }
+
+        test("a jump that is undone, overtaken by another, or left for another book never plays") {
+            val overtakenBy: List<JumpRig.(JumpUndo) -> Unit> =
+                [
+                    { it.undo() },
+                    { val _ = jump.jump(bookB, LATER_JUMP_TO) },
+                    { session.session.playBook(bookC, null) },
+                ]
+            overtakenBy.forEach { overtake ->
+                jumpSpec {
+                    savePlace(bookB, PLACE_IN_B)
+                    server.hold()
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    val answer = playsFrom(undo)
+                    testScope.runCurrent()
+
+                    overtake(undo)
+                    server.release()
+                    testScope.runCurrent()
+
+                    answer.await() shouldBe false
+                }
+            }
+        }
+
+        test("undoing an older jump into another book leaves the newest one to play") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                savePlace(bookC, PLACE_IN_B)
+                val older = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                val answer = playsFrom(jump.jump(bookC, JUMPED_TO))
+                older.undo()
+                testScope.runCurrent()
+
+                heard(500)
+                answer.await() shouldBe true
+            }
+        }
+
+        test("a jump that never starts gives up waiting") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                server.hold()
+                playsFrom(jump.jump(bookB, JUMPED_TO)).await() shouldBe false
+                server.release()
             }
         }
 
@@ -1046,6 +1140,9 @@ private class JumpRig(
     fun idle(ms: Long) {
         clockMs += ms
     }
+
+    /** What a screen that offers [undo] is told, once it is. */
+    fun playsFrom(undo: JumpUndo): Deferred<Boolean> = session.scope.async { undo.awaitPlaying() }
 
     /** The place of [bookId] waiting to go to the server. */
     suspend fun queued(bookId: BookId): RecordPositionRequest =

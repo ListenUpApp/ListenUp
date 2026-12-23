@@ -171,7 +171,10 @@ sealed interface ListeningHistoryUiState {
 
 /** What came of [ListeningHistoryViewModel.playFrom]. */
 sealed interface ListeningHistoryEvent {
-    /** It plays from [place]; [undo] takes that back, even after the screen has closed. */
+    /**
+     * The player was sent to [place]. Say so only once [JumpUndo.awaitPlaying] has: the book may never play.
+     * [undo] takes the jump back. Both work after the screen has closed.
+     */
     data class Jumped(
         val place: HistoryPlace,
         val undo: JumpUndo,

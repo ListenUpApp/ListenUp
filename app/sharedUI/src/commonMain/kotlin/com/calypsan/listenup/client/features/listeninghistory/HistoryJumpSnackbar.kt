@@ -18,7 +18,8 @@ import listenup.composeapp.generated.resources.history_undo
 import org.jetbrains.compose.resources.getString
 
 /**
- * Says where each jump landed and offers to take it back. Draws nothing: the snackbar is the app's own.
+ * Says where each jump landed once it plays from there, and offers to take it back. A jump that never plays says
+ * nothing: the player says why. Draws nothing: the snackbar is the app's own.
  *
  * @param messageScope where the snackbar runs. It outlives the screen, and so does the offer: a listener who jumps and
  *   leaves can still take it back.
@@ -33,7 +34,9 @@ internal fun HistoryJumpSnackbar(
         events.collect { event ->
             when (event) {
                 is ListeningHistoryEvent.Jumped -> {
-                    messageScope.launch { snackbars.offerJumpUndo(event.place, event.undo::undo) }
+                    messageScope.launch {
+                        snackbars.offerJumpUndo(event.place, event.undo::awaitPlaying, event.undo::undo)
+                    }
                 }
 
                 // Asked for only by a client that warns before it jumps. Here Undo is the answer.
@@ -43,11 +46,13 @@ internal fun HistoryJumpSnackbar(
     }
 }
 
-/** "Playing from Ch 14 · 0:31", with Undo, which runs [undo]. */
+/** "Playing from Ch 14 · 0:31", once [awaitPlaying] says so, with Undo, which runs [undo]. */
 internal suspend fun SnackbarHostState.offerJumpUndo(
     place: HistoryPlace,
+    awaitPlaying: suspend () -> Boolean,
     undo: () -> Unit,
 ) {
+    if (!awaitPlaying()) return
     val answer =
         showInstead(
             message = getString(Res.string.history_playing_from, placeMessage(place)),

@@ -509,6 +509,9 @@ class PlayerSession(
 
     // ── Undoing a jump ───────────────────────────────────────────────────────────────────────────────
 
+    /** What is loaded and what it is doing, known at once: [state] follows a moment later. */
+    internal val loadedNow: PlayerSessionState.Loaded? get() = loadedOrNull()
+
     /** The player as it is now, for [PlaceJump] to come back to; null with nothing loaded. */
     internal val standing: PlayerStanding?
         get() {

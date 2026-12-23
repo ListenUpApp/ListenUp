@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.nav.DAY_QUERY_KEY
@@ -15,12 +16,14 @@ import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.web.nav.lastRouteChange
 import com.calypsan.listenup.web.nav.rememberSession
 import com.calypsan.listenup.web.nav.savedScrollFor
+import kotlinx.coroutines.CoroutineScope
 
 /** What outlives a visit to a history page: the toast its last jump left, and how each list was laid out. */
 internal class HistoryMemory(
+    scope: CoroutineScope,
     showToast: ShowActionToast,
 ) {
-    val jumpToast = JumpToast(showToast)
+    val jumpToast = JumpToast(scope, showToast)
 
     private val lists = HashMap<String?, HistoryListMemory>()
 
@@ -32,7 +35,8 @@ internal class HistoryMemory(
 @Composable
 internal fun rememberHistoryMemory(onActionToast: ShowActionToast): HistoryMemory {
     val showToast by rememberUpdatedState(onActionToast)
-    return remember { HistoryMemory { text, tone, action -> showToast(text, tone, action) } }
+    val scope = rememberCoroutineScope()
+    return remember { HistoryMemory(scope) { text, tone, action -> showToast(text, tone, action) } }
 }
 
 /** `/history` and `/book/{id}/history`, either of them at one day with `?day=2026-12-15`. */
