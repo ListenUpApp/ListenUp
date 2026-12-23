@@ -32,10 +32,24 @@ class WidgetLayoutTest :
             widgetLayout(DpSize(276.dp, 220.dp), 1f).cover shouldBe 96.dp
         }
 
+        test("the picker's 4 by 2 frame shows the wide shape on phones with short rows too") {
+            for (frame in [DpSize(373.dp, 200.dp), DpSize(350.dp, 227.dp), DpSize(290.dp, 200.dp)]) {
+                val shown = previewSizes.filter { it.width <= frame.width && it.height <= frame.height }
+                val largest = shown.maxBy { it.width.value * it.height.value }
+                widgetLayout(largest, 1f).shape shouldBe WidgetShape.WIDE
+            }
+        }
+
         test("the default size adds author and chapter") {
             val layout = widgetLayout(DpSize(350.dp, 227.dp), 1f)
             [layout.showsAuthor, layout.showsChapter] shouldBe [true, true]
             layout.titleLines shouldBe 2
+        }
+
+        test("a tall widget with nothing up next is the default layout, not a bar adrift in empty space") {
+            val layout = widgetLayout(DpSize(350.dp, 346.dp), 1f, hasUpNext = false)
+            layout.shape shouldBe WidgetShape.WIDE
+            layout.cover shouldBe 120.dp
         }
 
         test("the tall size keeps the chapter beside its smaller cover") {

@@ -25,6 +25,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,6 +44,7 @@ private val sizes =
         "4x1" to DpSize(350.dp, 107.dp),
         "2x2" to DpSize(169.dp, 227.dp),
         "4x2" to DpSize(350.dp, 227.dp),
+        "4x2-short" to DpSize(373.dp, 210.dp),
         "4x3" to DpSize(350.dp, 346.dp),
         "4x4" to DpSize(350.dp, 465.dp),
         "2x1-narrow" to DpSize(130.dp, 102.dp),
@@ -58,6 +60,7 @@ private val states: Map<String, WidgetModel?> =
     mapOf(
         "paused" to widgetModel(listening()),
         "playing" to widgetModel(listening(isPlaying = true)),
+        "only-book" to widgetModel(listening().copy(upNext = [])),
         "long-title" to widgetModel(listening(book = wayOfKings)),
         "nothing-played" to widgetModel(NowListening.NothingPlayed),
         "signed-out" to widgetModel(NowListening.SignedOut),
@@ -87,8 +90,23 @@ class WidgetPicturesTest {
 
     @Test
     fun wallpaperColoursFit() {
+        assumeTrue("colours move nothing, so these are only pictures", pictureFolder != null)
         drawAll("wallpaper") { it?.copy(usesWallpaperColors = true) }
     }
+
+    /** As the Pixel launcher does when a widget is placed: it reported 210dp for a widget it showed 200dp high. */
+    @Test
+    fun aLauncherThatOverstatesTheHeightCutsNothing(): Unit =
+        runBlocking<Unit> {
+            val problems = mutableListOf<String>()
+            for ([state, model] in states) {
+                for ([name, size] in sizes - "smallest") {
+                    val shown = size.copy(height = size.height - if (size.height < 170.dp) 5.dp else 10.dp)
+                    problems += draw(model, size, shownIn = shown).problems().map { "$state-$name: $it" }
+                }
+            }
+            problems.joinToString("\n") shouldBe ""
+        }
 
     @Test
     fun talkBackReadsTheBookTheButtonAndEachRow(): Unit =
@@ -129,7 +147,8 @@ class WidgetPicturesTest {
         adjust: (WidgetModel?) -> WidgetModel? = { it },
     ) = runBlocking<Unit> {
         val problems = mutableListOf<String>()
-        for (isDark in listOf(false, true)) {
+        // Dark moves nothing, so it is drawn only for the pictures: the whole module's tests share one small heap.
+        for (isDark in if (pictureFolder == null) [false] else [false, true]) {
             for ([state, model] in states) {
                 for ([name, size] in sizes) {
                     val view = draw(adjust(model), size, isDark, fontScale)
@@ -147,6 +166,7 @@ class WidgetPicturesTest {
         size: DpSize,
         isDark: Boolean = false,
         fontScale: Float = 1f,
+        shownIn: DpSize = size,
     ): View {
         val base = ApplicationProvider.getApplicationContext<Context>()
         val configuration =
@@ -158,8 +178,8 @@ class WidgetPicturesTest {
         val context = base.createConfigurationContext(configuration)
         val drawn = StillWidget(model).compose(context, size = size)
         val density = context.resources.displayMetrics.density
-        val width = (size.width.value * density).toInt()
-        val height = (size.height.value * density).toInt()
+        val width = (shownIn.width.value * density).toInt()
+        val height = (shownIn.height.value * density).toInt()
         val frame = FrameLayout(context)
         frame.addView(drawn.apply(context, frame), FrameLayout.LayoutParams(width, height))
         frame.measure(

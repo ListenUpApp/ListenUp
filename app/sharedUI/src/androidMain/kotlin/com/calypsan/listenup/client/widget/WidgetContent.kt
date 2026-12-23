@@ -25,6 +25,7 @@ import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -73,7 +74,9 @@ internal fun WidgetContent(
     actions: WidgetActions?,
 ) {
     val fontScale = LocalContext.current.resources.configuration.fontScale
-    val layout = widgetLayout(LocalSize.current, fontScale)
+    val listening = model?.content as? NowListening.Listening
+    val hasUpNext = listening == null || listening.upNext.isNotEmpty()
+    val layout = widgetLayout(LocalSize.current, fontScale, hasUpNext)
     val colors = widgetColors(model?.usesWallpaperColors != false)
     when (val content = model?.content) {
         null -> {
@@ -151,7 +154,7 @@ private class BookScene(
     @Composable
     fun CoverAndButton() {
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            layout.cover?.let { Cover(book, it) }
+            layout.cover?.let { Cover(book, it, fitsHeight = layout.coverFitsHeight) }
             Spacer(GlanceModifier.defaultWeight())
             PlayButton()
         }
@@ -162,7 +165,7 @@ private class BookScene(
         val gap = if (layout.button < 56.dp) NARROW_ROW_GAP else ROW_GAP
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             layout.cover?.let { side ->
-                Cover(book, side)
+                Cover(book, side, fitsHeight = layout.coverFitsHeight)
                 Gap(gap)
             }
             Column(GlanceModifier.defaultWeight()) {
@@ -179,7 +182,7 @@ private class BookScene(
     fun SquareContent() {
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth()) {
-                layout.cover?.let { Cover(book, it) }
+                layout.cover?.let { Cover(book, it, fitsHeight = layout.coverFitsHeight) }
                 Spacer(GlanceModifier.defaultWeight())
                 PlayButton()
             }
@@ -193,14 +196,14 @@ private class BookScene(
     @Composable
     fun WideContent() {
         Column(GlanceModifier.fillMaxSize()) {
-            Row(GlanceModifier.fillMaxWidth()) {
+            // The top gives way, never the button, when the widget is shorter than the launcher said.
+            Row(GlanceModifier.fillMaxWidth().defaultWeight().padding(bottom = LINE_GAP)) {
                 layout.cover?.let { side ->
-                    Cover(book, side)
+                    Cover(book, side, fitsHeight = layout.coverFitsHeight)
                     Gap(WIDE_GAP)
                 }
                 Facts(GlanceModifier.defaultWeight().padding(top = 2.dp))
             }
-            Spacer(GlanceModifier.defaultWeight())
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
                     layout.bar?.let { ProgressBar(it, top = 0.dp) }
@@ -217,7 +220,7 @@ private class BookScene(
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 layout.cover?.let { side ->
-                    Cover(book, side)
+                    Cover(book, side, fitsHeight = layout.coverFitsHeight)
                     Gap(ROW_GAP)
                 }
                 if (layout.isLargeText) {
@@ -387,11 +390,13 @@ private class BookScene(
         }
     }
 
+    /** [of]'s cover, [side] wide; one that [fitsHeight] is as tall as its row, the picture staying square. */
     @Composable
     private fun Cover(
         of: NowListeningBook,
         side: Dp,
         corner: Dp = COVER_CORNER,
+        fitsHeight: Boolean = false,
     ) {
         val density = LocalContext.current.resources.displayMetrics.density
         val source = model.covers[of.bookId]
@@ -407,8 +412,8 @@ private class BookScene(
         Image(
             provider = ImageProvider(picture),
             contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = GlanceModifier.size(side),
+            contentScale = ContentScale.Fit,
+            modifier = GlanceModifier.width(side).run { if (fitsHeight) fillMaxHeight() else height(side) },
         )
     }
 }
@@ -433,6 +438,12 @@ private val BAR_GAP = 4.dp
 
 /** How much of its tile the "start a book" glyph fills. */
 private const val BOOK_IN_TILE = 0.45f
+
+/** The wide invitation's picture beside a cover there: smaller, as two lines of words go under it. */
+private const val INVITE_IN_COVER = 0.8f
+
+/** How much shorter than the launcher said a widget of one row may be. */
+private val ROW_OVERSTATED = 5.dp
 
 /** The rows read as one rounded group: outer corners large, inner ones small. */
 @DrawableRes
@@ -513,7 +524,7 @@ private fun Invitation(
         WidgetShape.ROW -> {
             Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 layout.cover?.let { side ->
-                    invite.picture(minOf(72.dp, side), colors)
+                    invite.picture(minOf(72.dp, side - ROW_OVERSTATED), colors)
                     Gap(WIDE_GAP)
                 }
                 Column { InviteText(invite = invite, colors = colors, layout = layout, hint = true) }
@@ -534,9 +545,13 @@ private fun Invitation(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val side = if (layout.shape == WidgetShape.TALL) 128.dp else 96.dp
-                invite.picture(if (layout.isLargeText) 56.dp else side, colors)
-                Spacer(GlanceModifier.height(18.dp))
+                val isTall = layout.shape == WidgetShape.TALL
+                val side = if (isTall) 128.dp else (layout.cover ?: 120.dp) * INVITE_IN_COVER
+                // Large text needs all of a 4×2; a taller widget keeps a small picture.
+                if (isTall || !layout.isLargeText) {
+                    invite.picture(if (layout.isLargeText) 56.dp else side, colors)
+                    Spacer(GlanceModifier.height(18.dp))
+                }
                 Label(
                     text = invite.title,
                     size = 22.sp,
@@ -584,7 +599,7 @@ private fun LoadingContent(
     layout: WidgetLayout,
     colors: WidgetColors,
 ) {
-    val cover = layout.cover ?: layout.button
+    val cover = (layout.cover ?: layout.button) - if (layout.coverFitsHeight) ROW_OVERSTATED else 0.dp
     Column(GlanceModifier.fillMaxSize()) {
         Row(
             GlanceModifier.fillMaxWidth().defaultWeight(),

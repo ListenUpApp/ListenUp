@@ -36,6 +36,8 @@ internal data class WidgetLayout(
     val verticalMargin: Dp,
     /** The cover's side, or null where large text takes its place. */
     val cover: Dp?,
+    /** Whether the cover takes its row's whole height, and so shrinks with a widget shorter than the launcher said. */
+    val coverFitsHeight: Boolean,
     val button: Dp,
     /** The progress bar's length, or null where there is no room for it. */
     val bar: Dp?,
@@ -80,18 +82,25 @@ private val SMALL_LINE = 16.dp
 
 /** One line of the 2×1's empty-state title at scale 1. */
 private val INVITE_LINE = 18.dp
-private val LINE_GAP = 7.dp
+internal val LINE_GAP = 7.dp
 
-/** Lays the widget out in [size] with text at [fontScale]. Pure. */
+/**
+ * How much shorter than the launcher said a widget of two rows or more may be. The Pixel launcher drew a new one some
+ * 10dp shorter, which cut the foot off its button: what a layout can't give up has to fit without this much.
+ */
+private val OVERSTATED = 10.dp
+
+/** Lays the widget out in [size] with text at [fontScale]; one with nothing up next has no use for [WidgetShape.TALL]. */
 internal fun widgetLayout(
     size: DpSize,
     fontScale: Float,
+    hasUpNext: Boolean = true,
 ): WidgetLayout {
     val isWide = size.width >= WIDE_FROM
     return when {
         size.height < TWO_ROWS_FROM -> if (isWide) row(size, fontScale) else coverAndButton(size, fontScale)
         !isWide -> square(size, fontScale)
-        size.height < TALL_FROM -> wide(size, fontScale)
+        size.height < TALL_FROM || !hasUpNext -> wide(size, fontScale)
         else -> tall(size, fontScale)
     }
 }
@@ -145,7 +154,7 @@ private fun square(
         }
     val timeWraps = isNarrow && isLarge
     val barRoom = if (isLarge) 0.dp else BAR_HEIGHT + LINE_GAP * 2
-    val textRoom = size.height - verticalMargin(size, margin) * 2 - cover - barRoom
+    val textRoom = size.height - verticalMargin(size, margin) * 2 - cover - barRoom - OVERSTATED
     return bare(
         size = size,
         shape = WidgetShape.SQUARE,
@@ -177,6 +186,7 @@ private fun wide(
     return bare(size = size, shape = WidgetShape.WIDE, margin = margin, button = BUTTON)
         .copy(
             cover = cover.coerceAtMost(textRoom),
+            coverFitsHeight = textRoom < cover + OVERSTATED,
             bar = size.width - margin * 2 - WIDE_GAP - BUTTON,
             isLargeText = isLarge,
         ).withFactsIn(textRoom, fontScale)
@@ -191,7 +201,7 @@ private fun tall(
     val cover = 88.dp
     val header = if (isLarge) (TITLE_LINE + SMALL_LINE) * fontScale + LINE_GAP else cover
     val progress = if (isLarge) BAR_HEIGHT + LINE_GAP else BAR_HEIGHT + LINE_GAP + SMALL_LINE * fontScale
-    val room = size.height - verticalMargin(size, margin) * 2 - header - progress - LINE_GAP * 2
+    val room = size.height - verticalMargin(size, margin) * 2 - header - progress - LINE_GAP * 2 - OVERSTATED
     val rowHeight = if (isLarge) TALL_TEXT_ROW * fontScale else ordinaryRow(room)
     val rows = ((room + ROW_SEAM) / (rowHeight + ROW_SEAM)).toInt().coerceIn(0, NowListening.MAX_UP_NEXT)
     val layout =
@@ -251,6 +261,7 @@ private fun bare(
     margin = margin,
     verticalMargin = verticalMargin(size, margin),
     cover = null,
+    coverFitsHeight = shape == WidgetShape.COVER_AND_BUTTON || shape == WidgetShape.ROW,
     button = button.coerceAtLeast(SMALL_BUTTON),
     bar = null,
     titleLines = 1,

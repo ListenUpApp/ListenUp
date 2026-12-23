@@ -39,6 +39,20 @@ import kotlin.time.Duration.Companion.seconds
 /** How long a new widget may take to know its content before it draws the loading shapes instead. */
 private val CONTENT_WITHIN = 3.seconds
 
+/**
+ * The frames the picker may show the preview in. The system draws the largest that fits, so each shape needs one small
+ * enough for a phone with short rows: a Pixel 7's 4×2 is 200dp high, and a 227dp preview fell back to the 2×1.
+ */
+internal val previewSizes: Set<DpSize> =
+    setOf(
+        DpSize(350.dp, 227.dp),
+        DpSize(350.dp, 196.dp),
+        DpSize(276.dp, 196.dp),
+        DpSize(169.dp, 196.dp),
+        DpSize(276.dp, 100.dp),
+        DpSize(130.dp, 100.dp),
+    )
+
 /** The "Now listening" home-screen widget. Draws [WidgetFeed.model], which [WidgetFeed] keeps current. */
 internal class NowListeningWidget :
     GlanceAppWidget(),
@@ -48,7 +62,7 @@ internal class NowListeningWidget :
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override val previewSizeMode: PreviewSizeMode =
-        SizeMode.Responsive(setOf(DpSize(350.dp, 227.dp), DpSize(169.dp, 227.dp), DpSize(169.dp, 107.dp)))
+        SizeMode.Responsive(previewSizes)
 
     override suspend fun provideGlance(
         context: Context,
