@@ -196,6 +196,9 @@ kotlin {
 
             // AppFunctions: the assistant functions in client/appfunctions (Android 16+)
             implementation(libs.androidx.appfunctions)
+
+            // Glance: the home-screen widget in client/widget
+            implementation(libs.androidx.glance.appwidget)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

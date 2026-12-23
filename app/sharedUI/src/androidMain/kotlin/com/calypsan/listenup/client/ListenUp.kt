@@ -99,6 +99,9 @@ import com.calypsan.listenup.client.push.FcmTokenProvider
 import com.calypsan.listenup.client.push.PushNotificationRenderer
 import com.calypsan.listenup.client.sync.AndroidBackgroundSyncScheduler
 import com.calypsan.listenup.client.sync.BackgroundSyncScheduler
+import com.calypsan.listenup.client.widget.WidgetFeed
+import com.calypsan.listenup.client.widget.offerWidgetPreview
+import com.calypsan.listenup.client.widget.widgetModule
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -487,7 +490,7 @@ class ListenUp :
             modules(
                 androidSharedModules() + androidModule + playbackModule + androidPlaybackModule +
                     androidPlaybackPresentationModule() + androidDownloadModule + downloadModule +
-                    assistantFunctionsModule,
+                    assistantFunctionsModule + widgetModule,
             )
         }
 
@@ -562,10 +565,19 @@ class ListenUp :
         }
 
         resumeDownloadsAtEachForeground()
+        keepWidgetsCurrent()
 
         // Recent-book launcher shortcuts follow what the listener last played.
         get<CoroutineScope>().launch {
             get<PlaybackManager>().currentBookId.collect { get<ListenUpShortcutManager>().updateShortcuts() }
+        }
+    }
+
+    /** The home-screen widget follows the player and the library for as long as one is placed. */
+    private fun keepWidgetsCurrent() {
+        get<CoroutineScope>().launch { get<WidgetFeed>().run() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            get<CoroutineScope>().launch { offerWidgetPreview(this@ListenUp) }
         }
     }
 

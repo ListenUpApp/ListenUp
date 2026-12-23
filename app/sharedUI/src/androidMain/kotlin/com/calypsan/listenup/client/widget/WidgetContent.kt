@@ -1,0 +1,624 @@
+package com.calypsan.listenup.client.widget
+
+import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.calypsan.listenup.client.composeapp.R
+import com.calypsan.listenup.client.presentation.nowlistening.NowListening
+import com.calypsan.listenup.client.presentation.nowlistening.NowListeningBook
+
+/** What each tap does. */
+internal interface WidgetActions {
+    /** The app itself: sign-in, or wherever it was. */
+    fun openApp(): Action
+
+    /** The full player on [bookId], not started. */
+    fun openPlayer(bookId: String): Action
+
+    fun openLibrary(): Action
+
+    /** Play [bookId] and open the player on it. */
+    fun playAndOpen(bookId: String): Action
+
+    /** Play [bookId] in place. */
+    fun play(bookId: String): Action
+
+    /** Pause in place. */
+    fun pause(): Action
+}
+
+/**
+ * The "Now listening" widget at whatever size it was given. A null [model] is the first moment, before anything is
+ * known; null [actions] is the picker's preview, which can't be tapped.
+ */
+@Composable
+internal fun WidgetContent(
+    model: WidgetModel?,
+    actions: WidgetActions?,
+) {
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    val layout = widgetLayout(LocalSize.current, fontScale)
+    val colors = widgetColors(model?.usesWallpaperColors != false)
+    when (val content = model?.content) {
+        null -> {
+            Surface(colors, layout, actions?.openApp(), label = null) { LoadingContent(layout, colors) }
+        }
+
+        NowListening.SignedOut -> {
+            Surface(colors, layout, actions?.openApp(), model.strings.signIn) {
+                Invitation(layout, colors, Invite.signIn(model.strings))
+            }
+        }
+
+        NowListening.NothingPlayed -> {
+            Surface(colors, layout, actions?.openLibrary(), model.strings.startBook) {
+                Invitation(layout, colors, Invite.startBook(model.strings))
+            }
+        }
+
+        is NowListening.Listening -> {
+            val scene = BookScene(content, model, layout, colors, actions)
+            Surface(colors, layout, actions?.openPlayer(content.book.bookId), model.strings.summaryOf(content.book)) {
+                when (layout.shape) {
+                    WidgetShape.COVER_AND_BUTTON -> scene.CoverAndButton()
+                    WidgetShape.ROW -> scene.RowContent()
+                    WidgetShape.SQUARE -> scene.SquareContent()
+                    WidgetShape.WIDE -> scene.WideContent()
+                    WidgetShape.TALL -> scene.TallContent()
+                }
+            }
+        }
+    }
+}
+
+/** The widget's surface: one tap target, which TalkBack reads as [label]. */
+@Composable
+private fun Surface(
+    colors: WidgetColors,
+    layout: WidgetLayout,
+    onClick: Action?,
+    label: String?,
+    content: @Composable () -> Unit,
+) {
+    val described = if (label == null) GlanceModifier else GlanceModifier.semantics { contentDescription = label }
+    Box(
+        modifier =
+            GlanceModifier
+                .fillMaxSize()
+                .appWidgetBackground()
+                .then(colors.surface)
+                .then(described)
+                .onTap(onClick)
+                .padding(horizontal = layout.margin, vertical = layout.verticalMargin),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+/** One book drawn in one layout. */
+private class BookScene(
+    private val shown: NowListening.Listening,
+    private val model: WidgetModel,
+    private val layout: WidgetLayout,
+    private val colors: WidgetColors,
+    private val actions: WidgetActions?,
+) {
+    private val book: NowListeningBook get() = shown.book
+
+    @Composable
+    fun CoverAndButton() {
+        Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            layout.cover?.let { Cover(book, it) }
+            Spacer(GlanceModifier.defaultWeight())
+            PlayButton()
+        }
+    }
+
+    @Composable
+    fun RowContent() {
+        val gap = if (layout.button < 56.dp) NARROW_ROW_GAP else ROW_GAP
+        Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            layout.cover?.let {
+                Cover(book, it)
+                Gap(gap)
+            }
+            Column(GlanceModifier.defaultWeight()) {
+                Title()
+                TimeLeft(top = 4.dp)
+                layout.bar?.let { ProgressBar(it, top = 7.dp) }
+            }
+            Gap(gap)
+            PlayButton()
+        }
+    }
+
+    @Composable
+    fun SquareContent() {
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth()) {
+                layout.cover?.let { Cover(book, it) }
+                Spacer(GlanceModifier.defaultWeight())
+                PlayButton()
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            Title()
+            layout.bar?.let { ProgressBar(it, top = 7.dp) }
+            TimeLeft(top = if (layout.bar == null) 0.dp else 7.dp)
+        }
+    }
+
+    @Composable
+    fun WideContent() {
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth()) {
+                layout.cover?.let {
+                    Cover(book, it)
+                    Gap(WIDE_GAP)
+                }
+                Facts(GlanceModifier.defaultWeight().padding(top = 2.dp))
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(GlanceModifier.defaultWeight()) {
+                    layout.bar?.let { ProgressBar(it, top = 0.dp) }
+                    TimeLeft(top = 6.dp)
+                }
+                Gap(WIDE_GAP)
+                PlayButton()
+            }
+        }
+    }
+
+    @Composable
+    fun TallContent() {
+        Column(GlanceModifier.fillMaxSize()) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                layout.cover?.let {
+                    Cover(book, it)
+                    Gap(ROW_GAP)
+                }
+                if (layout.isLargeText) {
+                    Column(GlanceModifier.defaultWeight()) {
+                        Title()
+                        TimeLeft(top = 0.dp)
+                    }
+                } else {
+                    Facts(GlanceModifier.defaultWeight())
+                }
+                Gap(ROW_GAP)
+                PlayButton()
+            }
+            if (layout.isLargeText) {
+                layout.bar?.let { ProgressBar(it, top = 9.dp) }
+                Spacer(GlanceModifier.defaultWeight())
+            } else {
+                Spacer(GlanceModifier.defaultWeight())
+                layout.bar?.let { ProgressBar(it, top = 0.dp) }
+                TimeLeft(top = 6.dp)
+                Spacer(GlanceModifier.defaultWeight())
+            }
+            UpNext()
+        }
+    }
+
+    /** Title, author and chapter, as far as the layout has room. */
+    @Composable
+    private fun Facts(modifier: GlanceModifier) {
+        Column(modifier) {
+            Title()
+            if (layout.showsAuthor && book.authorNames.isNotBlank()) {
+                Label(book.authorNames, 14.sp, colors.onSurfaceVariant, GlanceModifier.padding(top = layout.factGap))
+            }
+            val chapter = shown.chapter
+            if (layout.showsChapter && chapter != null) {
+                Label(
+                    text = model.strings.chapter(chapter),
+                    size = 12.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = GlanceModifier.padding(top = layout.factGap),
+                    weight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun Title() {
+        Label(book.title, 16.sp, colors.onSurface, weight = FontWeight.Medium, maxLines = layout.titleLines)
+    }
+
+    @Composable
+    private fun TimeLeft(top: Dp) {
+        Label(
+            text = book.timeLeft,
+            size = 12.sp,
+            color = colors.onSurfaceVariant,
+            modifier = GlanceModifier.padding(top = top),
+            maxLines = layout.timeLines,
+        )
+    }
+
+    /** Says and does exactly what its glyph shows: never a toggle, which an old picture could turn the wrong way. */
+    @Composable
+    private fun PlayButton() {
+        val strings = model.strings
+        val label = (if (shown.isPlaying) strings.pauseBook else strings.playBook).format(book.title)
+        Box(
+            modifier =
+                GlanceModifier
+                    .size(layout.button)
+                    .semantics { contentDescription = label }
+                    .onTap(if (shown.isPlaying) actions?.pause() else actions?.play(book.bookId)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Shape(
+                if (shown.isPlaying) R.drawable.widget_shape_playing else R.drawable.widget_shape_circle,
+                colors.primary,
+                GlanceModifier.size(layout.button),
+            )
+            Shape(
+                if (shown.isPlaying) R.drawable.widget_ic_pause else R.drawable.widget_ic_play,
+                colors.onPrimary,
+                GlanceModifier.size(26.dp),
+            )
+        }
+    }
+
+    /** M3's flat linear indicator: active track, gap, inactive track, stop dot. Flat, as the wave means live. */
+    @Composable
+    private fun ProgressBar(
+        length: Dp,
+        top: Dp,
+    ) {
+        val active = (length * book.progress).coerceIn(BAR_HEIGHT, length)
+        val rest = length - active - BAR_GAP
+        Row(GlanceModifier.padding(top = top)) {
+            Shape(R.drawable.widget_shape_pill, colors.primary, GlanceModifier.width(active).height(BAR_HEIGHT))
+            if (rest > BAR_GAP) {
+                // Its height too: without one, Android 11 makes a spacer as tall as a line of text.
+                Spacer(GlanceModifier.width(BAR_GAP).height(BAR_HEIGHT))
+                Box(GlanceModifier.width(rest).height(BAR_HEIGHT), contentAlignment = Alignment.CenterEnd) {
+                    Shape(
+                        R.drawable.widget_shape_pill,
+                        colors.secondaryContainer,
+                        GlanceModifier.width(rest).height(BAR_HEIGHT),
+                    )
+                    Shape(R.drawable.widget_shape_stop, colors.primary, GlanceModifier.width(5.dp).height(4.dp))
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun UpNext() {
+        val books = shown.upNext.take(layout.rows)
+        Column(GlanceModifier.fillMaxWidth()) {
+            books.forEachIndexed { index, next ->
+                if (index > 0) Spacer(GlanceModifier.height(ROW_SEAM))
+                UpNextRow(next, rowShape(index, books.size))
+            }
+        }
+    }
+
+    @Composable
+    private fun UpNextRow(
+        next: NowListeningBook,
+        @DrawableRes shape: Int,
+    ) {
+        val label = model.strings.playBook.format(next.title)
+        Row(
+            modifier =
+                GlanceModifier
+                    .fillMaxWidth()
+                    .height(layout.rowHeight)
+                    .background(ImageProvider(shape), colorFilter = ColorFilter.tint(colors.row))
+                    .semantics { contentDescription = label }
+                    .onTap(actions?.playAndOpen(next.bookId))
+                    .padding(start = if (layout.isLargeText) 16.dp else 6.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!layout.isLargeText) {
+                Cover(next, 36.dp, corner = 10.dp)
+                Gap(12.dp)
+            }
+            Column(GlanceModifier.defaultWeight()) {
+                Label(next.title, 14.sp, colors.onSurface, weight = FontWeight.Medium)
+                Label(next.timeLeft, 12.sp, colors.onSurfaceVariant)
+            }
+            if (!layout.isLargeText) {
+                Gap(8.dp)
+                Shape(R.drawable.widget_ic_play, colors.onSurfaceVariant, GlanceModifier.size(20.dp))
+            }
+        }
+    }
+
+    @Composable
+    private fun Cover(
+        of: NowListeningBook,
+        side: Dp,
+        corner: Dp = COVER_CORNER,
+    ) {
+        val density = LocalContext.current.resources.displayMetrics.density
+        val source = model.covers[of.bookId]
+        val picture =
+            remember(source, of.bookId, of.title, of.authorNames, side, density) {
+                coverPicture(of, source, (side.value * density).toInt(), corner.value * density)
+            }
+        Image(
+            provider = ImageProvider(picture),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.size(side),
+        )
+    }
+}
+
+private fun coverPicture(
+    book: NowListeningBook,
+    source: Bitmap?,
+    sidePx: Int,
+    radiusPx: Float,
+): Bitmap =
+    source?.let { squareCover(it, sidePx, radiusPx) }
+        ?: generatedCover(book.bookId, book.title, book.authorNames, sidePx, radiusPx)
+
+private val COVER_CORNER = 12.dp
+private val BAR_GAP = 4.dp
+
+/** The rows read as one rounded group: outer corners large, inner ones small. */
+@DrawableRes
+private fun rowShape(
+    index: Int,
+    count: Int,
+): Int =
+    when {
+        count == 1 -> R.drawable.widget_shape_row_only
+        index == 0 -> R.drawable.widget_shape_row_first
+        index == count - 1 -> R.drawable.widget_shape_row_last
+        else -> R.drawable.widget_shape_row_middle
+    }
+
+/** What an empty widget invites the listener to do. */
+private class Invite(
+    val title: String,
+    /** The title where there is room for two words. */
+    val shortTitle: String,
+    val hint: String,
+    /** Whether the 2×2 has room for the hint under the title. */
+    val hintFitsSquare: Boolean,
+    val picture: @Composable (side: Dp, colors: WidgetColors) -> Unit,
+) {
+    companion object {
+        fun startBook(strings: WidgetStrings) =
+            Invite(strings.startBook, strings.startBook, strings.startBookHint, hintFitsSquare = true) { side, colors ->
+                Box(GlanceModifier.size(side), contentAlignment = Alignment.Center) {
+                    Shape(R.drawable.widget_shape_tile, colors.secondaryContainer, GlanceModifier.size(side))
+                    Shape(R.drawable.widget_ic_book, colors.onSecondaryContainer, GlanceModifier.size(side * 0.45f))
+                }
+            }
+
+        fun signIn(strings: WidgetStrings) =
+            Invite(strings.signIn, strings.signInShort, strings.signInHint, hintFitsSquare = false) { side, _ ->
+                Image(ImageProvider(R.drawable.widget_app_mark), null, GlanceModifier.size(side))
+            }
+    }
+}
+
+@Composable
+private fun Invitation(
+    layout: WidgetLayout,
+    colors: WidgetColors,
+    invite: Invite,
+) {
+    when (layout.shape) {
+        WidgetShape.COVER_AND_BUTTON -> {
+            Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                if (!layout.isLargeText) {
+                    invite.picture(minOf(56.dp, layout.cover ?: 56.dp), colors)
+                    Gap(12.dp)
+                }
+                Label(
+                    text = invite.shortTitle,
+                    size = 14.sp,
+                    color = colors.onSurface,
+                    weight = FontWeight.Medium,
+                    maxLines = layout.titleLines,
+                )
+            }
+        }
+
+        WidgetShape.ROW -> {
+            Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                layout.cover?.let {
+                    invite.picture(minOf(72.dp, it), colors)
+                    Gap(WIDE_GAP)
+                }
+                Column { InviteText(invite, colors, layout, hint = true) }
+            }
+        }
+
+        WidgetShape.SQUARE -> {
+            Column(GlanceModifier.fillMaxSize()) {
+                invite.picture(layout.cover ?: 72.dp, colors)
+                Spacer(GlanceModifier.defaultWeight())
+                InviteText(invite, colors, layout, hint = invite.hintFitsSquare)
+            }
+        }
+
+        WidgetShape.WIDE, WidgetShape.TALL -> {
+            Column(
+                GlanceModifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val side = if (layout.shape == WidgetShape.TALL) 128.dp else 96.dp
+                invite.picture(if (layout.isLargeText) 56.dp else side, colors)
+                Spacer(GlanceModifier.height(18.dp))
+                Label(invite.title, 22.sp, colors.onSurface, weight = FontWeight.Medium, align = TextAlign.Center)
+                Label(
+                    text = invite.hint,
+                    size = 14.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = GlanceModifier.padding(top = 4.dp),
+                    maxLines = 2,
+                    align = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InviteText(
+    invite: Invite,
+    colors: WidgetColors,
+    layout: WidgetLayout,
+    hint: Boolean,
+) {
+    // Where large text wraps even the time left, only the short title is sure to fit.
+    val title = if (layout.timeLines > 1) invite.shortTitle else invite.title
+    Label(title, 16.sp, colors.onSurface, weight = FontWeight.Medium, maxLines = 2)
+    if (hint && !layout.isLargeText) {
+        Label(invite.hint, 14.sp, colors.onSurfaceVariant, GlanceModifier.padding(top = 4.dp), maxLines = 2)
+    }
+}
+
+/** The first moment after the widget is placed: the shapes of what is coming, in place of a spinner. */
+@Composable
+private fun LoadingContent(
+    layout: WidgetLayout,
+    colors: WidgetColors,
+) {
+    val cover = layout.cover ?: layout.button
+    Column(GlanceModifier.fillMaxSize()) {
+        Row(
+            GlanceModifier.fillMaxWidth().defaultWeight(),
+            verticalAlignment =
+                if (layout.shape == WidgetShape.COVER_AND_BUTTON || layout.shape == WidgetShape.ROW) {
+                    Alignment.CenterVertically
+                } else {
+                    Alignment.Top
+                },
+        ) {
+            Shape(R.drawable.widget_shape_tile, colors.row, GlanceModifier.size(cover))
+            if (layout.shape == WidgetShape.COVER_AND_BUTTON || layout.shape == WidgetShape.SQUARE) {
+                Spacer(GlanceModifier.defaultWeight())
+            } else {
+                Gap(ROW_GAP)
+                Column(GlanceModifier.defaultWeight()) { SkeletonLines(colors) }
+            }
+            if (layout.shape != WidgetShape.WIDE) SkeletonButton(layout, colors)
+        }
+        if (layout.shape == WidgetShape.SQUARE) SkeletonLines(colors)
+        if (layout.shape == WidgetShape.WIDE) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Shape(
+                    R.drawable.widget_shape_pill,
+                    colors.row,
+                    GlanceModifier.width(layout.bar ?: 0.dp).height(BAR_HEIGHT),
+                )
+                Spacer(GlanceModifier.defaultWeight())
+                SkeletonButton(layout, colors)
+            }
+        }
+        repeat(layout.rows) { index ->
+            if (index > 0) Spacer(GlanceModifier.height(ROW_SEAM))
+            Shape(
+                rowShape(index, layout.rows),
+                colors.row,
+                GlanceModifier.fillMaxWidth().height(layout.rowHeight),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SkeletonButton(
+    layout: WidgetLayout,
+    colors: WidgetColors,
+) {
+    Shape(R.drawable.widget_shape_circle, colors.row, GlanceModifier.size(layout.button))
+}
+
+@Composable
+private fun ColumnScope.SkeletonLines(colors: WidgetColors) {
+    Shape(R.drawable.widget_shape_pill, colors.row, GlanceModifier.width(96.dp).height(14.dp))
+    Spacer(GlanceModifier.height(10.dp))
+    Shape(R.drawable.widget_shape_pill, colors.row, GlanceModifier.width(64.dp).height(11.dp))
+}
+
+private fun GlanceModifier.onTap(action: Action?): GlanceModifier = if (action == null) this else clickable(action)
+
+/** A white drawable in one of the widget's colours; silent to TalkBack. */
+@Composable
+private fun Shape(
+    @DrawableRes drawable: Int,
+    color: ColorProvider,
+    modifier: GlanceModifier,
+) {
+    Image(
+        provider = ImageProvider(drawable),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        colorFilter = ColorFilter.tint(color),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun Label(
+    text: String,
+    size: TextUnit,
+    color: ColorProvider,
+    modifier: GlanceModifier = GlanceModifier,
+    weight: FontWeight = FontWeight.Normal,
+    maxLines: Int = 1,
+    align: TextAlign = TextAlign.Start,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = TextStyle(color = color, fontSize = size, fontWeight = weight, textAlign = align),
+        maxLines = maxLines,
+    )
+}
+
+@Composable
+private fun Gap(width: Dp) {
+    Spacer(GlanceModifier.width(width))
+}
