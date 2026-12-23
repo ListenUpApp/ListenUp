@@ -82,7 +82,7 @@ extension View {
             }
     }
 
-    /// The people-facing destinations: profiles and See All Activity.
+    /// The people-facing destinations: profiles, the listener's own history, and See All Activity.
     func socialDestinations() -> some View {
         self
             .navigationDestination(for: ActivityFeedDestination.self) { _ in
@@ -90,6 +90,9 @@ extension View {
             }
             .navigationDestination(for: UserProfileDestination.self) { _ in
                 UserProfileView()
+            }
+            .navigationDestination(for: ListeningHistoryDestination.self) { destination in
+                ListeningHistoryView(bookId: destination.bookId, openAt: destination.openAt)
             }
             .navigationDestination(for: ProfileDestination.self) { destination in
                 ProfileDestinationView(userId: destination.userId)
