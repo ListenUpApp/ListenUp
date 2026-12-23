@@ -755,7 +755,6 @@ private enum class JumpStart { A_PLAYING, B_PLAYING, B_PAUSED }
 /** What can happen between a jump and its Undo. */
 private enum class JumpStep {
     JUMP_AGAIN,
-    JUMP_ELSEWHERE,
     JUMP_INTO_OTHER,
     PLAY_IT,
     PLAY_OTHER,
@@ -811,8 +810,7 @@ private suspend fun JumpRig.take(
     undos: MutableList<JumpUndo>,
 ) {
     when (step) {
-        JumpStep.JUMP_AGAIN -> undos += jump.jump(bookB, JUMPED_TO)
-        JumpStep.JUMP_ELSEWHERE -> undos += jump.jump(bookB, LATER_JUMP_TO)
+        JumpStep.JUMP_AGAIN -> undos += jump.jump(bookB, LATER_JUMP_TO)
         JumpStep.JUMP_INTO_OTHER -> undos += jump.jump(bookA, JUMPED_TO)
         JumpStep.PLAY_IT -> session.session.playBook(bookB, null)
         JumpStep.PLAY_OTHER -> session.session.playBook(bookA, null)
