@@ -18,6 +18,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,9 +35,15 @@ private val logger = KotlinLogging.logger {}
 internal class PlaceBefore(
     val bookId: BookId,
 ) {
+    private val ownRow = MutableStateFlow<AppResult<PlaybackPosition?>?>(null)
+
     /** The device's own row as the jump began, or why it couldn't be read; null until it has been. */
-    @Volatile
-    var read: AppResult<PlaybackPosition?>? = null
+    var read: AppResult<PlaybackPosition?>? by ownRow::value
+
+    /** Waits until [read] is known. */
+    suspend fun awaitRead() {
+        val _ = ownRow.filterNotNull().first()
+    }
 
     /** What this device had saved, or null when it was never started, or not read yet. */
     val saved: PlaybackPosition? get() = (read as? AppResult.Success)?.data

@@ -36,6 +36,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -198,6 +199,21 @@ class PlaceJumpTest :
 
                     undo.canUndo() shouldBe case.offered
                 }
+            }
+        }
+
+        test("a jump of under a minute inside the playing book offers Undo on an older server too") {
+            jumpSpec {
+                support.supported.value = emptySet()
+                playing(bookA, PLACE_IN_A)
+
+                val undo = jump.jump(bookA, PLACE_IN_A - 30_000)
+                // A screen hears of it at once, on the main thread, and may well be ahead of the read.
+                val isOffered = session.scope.async(Dispatchers.Unconfined) { undo.awaitPlaying() && undo.canUndo() }
+                testScope.runCurrent()
+                heard(1_000)
+
+                isOffered.await() shouldBe true
             }
         }
 

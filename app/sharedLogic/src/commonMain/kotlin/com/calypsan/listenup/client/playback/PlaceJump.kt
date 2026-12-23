@@ -94,7 +94,11 @@ internal class PlaceJump(
         session.playBook(bookId, toMs)
         val number = jumpCount.updateAndGet { it + 1 }
         return JumpUndo(
-            playing = { playsFrom(bookId, toMs) { latest -> latest == number && point in undoPoints } },
+            playing = {
+                // A jump inside the playing book may play before its old place has been read, and Undo hangs on that.
+                point.kept.awaitRead()
+                playsFrom(bookId, toMs) { latest -> latest == number && point in undoPoints }
+            },
             offered = { point in undoPoints && canPutBack(point.kept) },
             spent = { awaitSpent(point) },
             takeBack = { if (point in undoPoints && isOwn(point)) goBackTo(point) },
