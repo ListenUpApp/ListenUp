@@ -85,6 +85,7 @@ fun fixedSettings(
     hardcoverRow: HardcoverRowState? = null,
     canCurateLibrary: Boolean = false,
     downloadLogs: (() -> Unit)? = null,
+    close: () -> Unit = {},
 ): OpenSettings =
     {
         SettingsSession(
@@ -106,6 +107,6 @@ fun fixedSettings(
             onIgnoreTitleArticles = onIgnoreTitleArticles,
             onHideSingleBookSeries = onHideSingleBookSeries,
             downloadLogs = downloadLogs,
-            close = {},
+            close = close,
         )
     }

@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.web.lifecycle.onTabHiding
 import org.jetbrains.compose.web.attributes.AttrsScope
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.dom.Input
@@ -50,9 +52,9 @@ fun DateField(
 /**
  * A time of day: the browser's own `<input type=time>`, drawn in the reader's locale, over [minuteOfDay].
  *
- * [onSettled] runs once, when the reader is done — leaves the field or presses Enter — and only with a time they
- * changed. Typing `10:45` over `22:00` passes through 13:00 and 22:45, which nobody meant. A time left half typed goes
- * back to [minuteOfDay].
+ * [onSettled] runs once, when the reader is done, and only with a time they changed: they leave the field or press
+ * Enter, or the page or the tab goes with them still in it, as after a phone's time picker. Typing `10:45` over `22:00`
+ * passes through 13:00 and 22:45, which nobody meant. A time left half typed goes back to [minuteOfDay].
  */
 @Composable
 fun TimeField(
@@ -100,8 +102,8 @@ private sealed interface TypedText {
  * even the value they already report — resets the part being typed; writing the empty string a half-typed one reports
  * clears every part. A controlled input writes after every key.
  *
- * [onTyped] runs after each change. [onSettled] runs when the reader leaves the field or presses Enter in it, changed
- * or not.
+ * [onTyped] runs after each change. [onSettled] runs when the reader leaves the field or presses Enter in it, and when
+ * the tab is hidden or the field goes with the reader still in it: changed or not, and perhaps twice for one text.
  */
 @Composable
 private fun TemporalInput(
@@ -127,9 +129,17 @@ private fun TemporalInput(
         report(element)
         onSettled()
     }
+    val settleIfEditing by rememberUpdatedState { element: HTMLInputElement -> if (isEditing) settle(element) }
     Input(type = type) {
         classes("f-input")
         attrs()
+        ref { element ->
+            val stopWatchingTab = onTabHiding { settleIfEditing(element) }
+            onDispose {
+                stopWatchingTab()
+                settleIfEditing(element)
+            }
+        }
         onFocus { event ->
             isEditing = true
             reported = (event.target as HTMLInputElement).typedText()

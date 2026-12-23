@@ -15,12 +15,14 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.browser.document
+import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.asList
+import org.w3c.dom.events.Event
 
 /** Bedtime's stock hours, 22:00 to 07:00. */
 private val STOCK = BedtimeWindow(22 * 60, 7 * 60)
@@ -38,11 +40,15 @@ private class BedtimeStore(
     private val isEchoing: Boolean = true,
 ) {
     var window by mutableStateOf(initial)
+
+    /** False once the reader has gone to another page. */
+    var isOnScreen by mutableStateOf(true)
     val saved = mutableListOf<Pair<Int, Int>>()
 
     fun mountIn(mounts: MountRegistry): HTMLElement =
         mounts.mount {
             val scope = rememberCoroutineScope()
+            if (!isOnScreen) return@mount
             testSettingsPage(
                 state = SettingsUiState(isLoading = false, bedtime = BedtimeSettings.DEFAULT.copy(enabled = true, window = window)),
                 onBedtimeWindow = { start, end ->
@@ -71,7 +77,7 @@ private fun HTMLElement.problemWith(input: HTMLInputElement): String? = querySel
  * Types a time part by part: the hour, the minutes, then `a` for AM. Every time here is a morning one, so a field drawn
  * on a 24-hour clock, which has no last part, takes the same keys.
  */
-private suspend fun HTMLInputElement.typeTime(vararg keys: String) {
+internal suspend fun HTMLInputElement.typeTime(vararg keys: String) {
     // Focusing it again would go back to its first part.
     if (document.activeElement != this) focus()
     keys.forEach { key ->
@@ -89,6 +95,33 @@ private suspend fun HTMLInputElement.leave() {
 }
 
 /**
+ * Runs [takeDown] with no field told that it lost the focus. Chromium tells one it is removing; a browser need not, and
+ * then the page going is all the field hears.
+ */
+internal inline fun withoutBlur(takeDown: () -> Unit) {
+    val swallow: (Event) -> Unit = { it.stopImmediatePropagation() }
+    window.addEventListener("blur", swallow, true)
+    try {
+        takeDown()
+    } finally {
+        window.removeEventListener("blur", swallow, true)
+    }
+}
+
+/** Says the tab is [state], `hidden` or `visible`, as the browser does: a tab under test is always visible. */
+private fun turnTab(state: String) {
+    val visibility = js("({ configurable: true })")
+    visibility.value = state
+    js("Object").defineProperty(document, "visibilityState", visibility)
+    val _ = document.dispatchEvent(Event("visibilitychange"))
+}
+
+/** Gives the document its own visibility back. */
+private fun stopTurningTab() {
+    val _ = js("Reflect").deleteProperty(document, "visibilityState")
+}
+
+/**
  * Typing Bedtime's hours, with the browser's real keyboard. While someone types `10:45 AM` over `10:00 PM` the field
  * passes through 13:00 and 22:45, each a complete time, and none of them is what was meant.
  */
@@ -98,6 +131,7 @@ class BedtimeHoursTest :
         afterTest {
             (document.activeElement as? HTMLElement)?.blur()
             mounts.disposeAll()
+            stopTurningTab()
         }
 
         test("a time typed part by part is saved once, when the field is left") {
@@ -235,6 +269,69 @@ class BedtimeHoursTest :
             withTimeout(TAB_OUT_TIMEOUT_MS) { while (document.activeElement == starts) pressRealKey("Tab") }
 
             document.activeElement shouldBe host.ends()
+            store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
+        }
+
+        // A phone's time picker closes with the focus still in the field, so what comes next is often not a blur.
+        test("going to another page with the focus still in the field saves what is typed, once") {
+            val store = BedtimeStore()
+            val host = store.mountIn(mounts)
+
+            host.starts().typeTime("1", "0", "4", "5", "a")
+            store.isOnScreen = false
+            awaitFrame()
+
+            store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
+        }
+
+        test("going to another page saves what is typed even where the browser does not say the field lost the focus") {
+            val store = BedtimeStore()
+            val host = store.mountIn(mounts)
+
+            host.starts().typeTime("1", "0", "4", "5", "a")
+            withoutBlur {
+                store.isOnScreen = false
+                awaitFrame()
+            }
+
+            store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
+        }
+
+        test("going to another page with a time half typed saves nothing") {
+            val store = BedtimeStore()
+            val host = store.mountIn(mounts)
+
+            host.starts().typeTime("Backspace")
+            store.isOnScreen = false
+            awaitFrame()
+
+            store.saved.shouldBeEmpty()
+        }
+
+        test("a tab hidden mid-field saves what is typed, and coming back to leave the field does not save it again") {
+            val store = BedtimeStore()
+            val host = store.mountIn(mounts)
+
+            host.starts().typeTime("1", "0", "4", "5", "a")
+            turnTab("hidden")
+            store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
+            awaitFrame()
+            turnTab("visible")
+            host.starts().leave()
+
+            store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
+            host.starts().value shouldBe "10:45"
+        }
+
+        test("a closing tab saves what is typed, once, though it says twice that it is going") {
+            val store = BedtimeStore()
+            val host = store.mountIn(mounts)
+
+            host.starts().typeTime("1", "0", "4", "5", "a")
+            val _ = window.dispatchEvent(Event("pagehide"))
+            store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
+            turnTab("hidden")
+
             store.saved shouldBe [TEN_FORTY_FIVE to STOCK.endMinute]
         }
     })
