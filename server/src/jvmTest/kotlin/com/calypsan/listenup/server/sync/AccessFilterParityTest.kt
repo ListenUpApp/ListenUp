@@ -92,12 +92,12 @@ private class GatedReads<T : Any>(
             .sortedBy { it.revision }
 
     /**
-     * What the digest counts. An admin's excludes deleted rows; a member's counts a deleted row whose book,
-     * collection or home they can still see, because the per-row rule does not look at the row's own deletion.
+     * What the digest counts: the live rows this caller may see. A client's own digest skips the rows it has
+     * tombstoned, so counting one here would tell that client it had drifted at every reconcile.
      */
     private val digested =
         domain.rows
-            .filter { if (role.isAdmin()) !it.deleted else it.visibleTo(userId) }
+            .filter { !it.deleted && (role.isAdmin() || it.visibleTo(userId)) }
             .sortedBy { it.id }
 
     suspend fun assertMatchRule(world: AccessWorld) {

@@ -89,8 +89,8 @@ interface SyncableRepo<T : Any> {
     ): Page<T>
 
     /**
-     * Returns a [DomainDigest] over all rows with `revision <= cursor`,
-     * soft-deleted rows included — the cheap drift-detection probe.
+     * Returns a [DomainDigest] over the live rows with `revision <= cursor`,
+     * soft-deleted rows left out — the cheap drift-detection probe.
      */
     suspend fun digest(
         userId: String?,

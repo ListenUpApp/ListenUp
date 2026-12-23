@@ -11,11 +11,12 @@ import com.calypsan.listenup.server.io.hashBytesSha256
  * `pullSince` / `digest` overrides of every access-scoped aggregate (books, library folders,
  * collections, collection grants, collection books).
  *
- * Each read names the row under consideration [GATED_ROW] and ANDs a [SqlFragment] access condition about that
- * row — the single visibility definition owned by [com.calypsan.listenup.server.api.BookAccessPolicy] — into a
- * `WHERE` that also carries the row-selection clause, then runs the whole thing over the SQLDelight
- * [SqlDriver] with raw bind values. Asking about each row keeps a page's cost independent of library size;
- * a list of every visible id would be rebuilt for every page.
+ * Each read names the row under consideration [GATED_ROW] and ANDs a [SqlFragment] access condition
+ * about that row — the single visibility definition owned by
+ * [com.calypsan.listenup.server.api.BookAccessPolicy] — into a `WHERE` that also carries the
+ * row-selection clause, then runs the whole thing over the SQLDelight [SqlDriver] with raw bind
+ * values. Asking about each row keeps a page's cost independent of library size; a list of every
+ * visible id would be rebuilt for every page.
  *
  * **Bind-arg ordering is security-relevant and load-bearing.** The placeholders bind, in order:
  *  1. every [predicate] arg (the row-selection clause) — the revision cursor for a
@@ -23,9 +24,10 @@ import com.calypsan.listenup.server.io.hashBytesSha256
  *  2. then every [rowFilter] arg, in its existing order,
  *  3. then the optional trailing `LIMIT ?` ([limit]).
  *
- * A wrong order would silently bind a value to the wrong placeholder — e.g. the cursor into the access condition's
- * `owner_id = ?` — and a member could then see another user's or an inaccessible row. The single
- * implementation here means that ordering is defined once, not re-derived per aggregate.
+ * A wrong order would silently bind a value to the wrong placeholder — e.g. the cursor into the
+ * access condition's `owner_id = ?` — and a member could then see another user's or an inaccessible
+ * row. The single implementation here means that ordering is defined once, not re-derived per
+ * aggregate.
  *
  * Bind indices are **0-based** to match the SQLDelight JDBC convention (the generated queries
  * bind from `parameterIndex = 0`; the driver adds 1 internally).
@@ -40,22 +42,26 @@ import com.calypsan.listenup.server.io.hashBytesSha256
  *   pull page, `"candidate.revision <= ?"` for a digest slice, `"candidate.id IN (?, …)"` for a targeted
  *   fetch. The column names are code-controlled, never user input.
  * @param rowFilter the access condition on [GATED_ROW], with its ordered raw args; `null` when the
- *   caller is unconstrained (an admin, or a targeted fetch by an all-seeing role) — the access clause is then omitted entirely and every matched row (tombstones included) returns.
+ *   caller is unconstrained (an admin, or a targeted fetch by an all-seeing role) — the access clause
+ *   is then omitted entirely and only [predicate] and [includeTombstones] decide what returns.
  * @param ascendingByRevision when true, append `ORDER BY revision ASC` (the pull-page ordering;
  *   the digest slice and the targeted fetch are unordered — sorted by id in Kotlin if needed).
  * @param limit the page cap; when non-null a trailing `LIMIT ?` is appended and the value bound
  *   last (the pull path), null for the unbounded digest slice and targeted fetch.
- * @param includeTombstones when true, a tombstone (`deleted_at IS NOT NULL`) passes the access
- *   gate regardless of [rowFilter] — the member needs to learn what to remove even for a row it
- *   can no longer "access" (a deleted book is never accessible). This
- *   mirrors the firehose's tombstone-ungated rule (`isBookEventHidden` lets every `SyncEvent.Deleted` through) so catch-up and the live tail agree. This is an
- *   *id-selection* rule: it lets the tombstoned row through ungated, and it leaks no content —
- *   content safety is guaranteed downstream by [SqlSyncableRepository.minimizeTombstone], which
- *   projects every tombstoned payload to identity + sync-discipline fields (id/revision/deleted_at
- *   + timestamps) before it leaves [SqlSyncableRepository.pullSince] /
- *   [SqlSyncableRepository.pullByIds]. Set true on the pull path (catch-up must deliver
- *   deletions), false on the digest path (which counts only rows [rowFilter] admits). Only
- *   meaningful when [rowFilter] is non-null; with no access clause, every matched row already returns.
+ * @param includeTombstones what happens to deleted rows (`deleted_at IS NOT NULL`), whatever
+ *   [rowFilter] says about them.
+ *
+ *   True on the pull and targeted-fetch paths: every deleted row returns. The member needs to learn
+ *   what to remove even for a row it can no longer "access" (a deleted book is never accessible).
+ *   This mirrors the firehose's tombstone-ungated rule (`isBookEventHidden` lets every
+ *   `SyncEvent.Deleted` through) so catch-up and the live tail agree. It is an *id-selection* rule
+ *   and leaks no content: [SqlSyncableRepository.minimizeTombstone] projects every tombstoned payload
+ *   to identity + sync-discipline fields (id/revision/deleted_at + timestamps) before it leaves
+ *   [SqlSyncableRepository.pullSince] / [SqlSyncableRepository.pullByIds].
+ *
+ *   False on the digest path: no deleted row returns, even one [rowFilter] admits (a deleted tag on a
+ *   book the member still sees). Access conditions need not look at the row's own `deleted_at`, so the
+ *   exclusion lives here, once for every domain.
  */
 internal fun SqlDriver.selectIdRevAccessFiltered(
     table: String,
@@ -73,6 +79,7 @@ internal fun SqlDriver.selectIdRevAccessFiltered(
                 if (includeTombstones) append(" OR $GATED_ROW.deleted_at IS NOT NULL")
                 append(")")
             }
+            if (!includeTombstones) append(" AND $GATED_ROW.deleted_at IS NULL")
             if (ascendingByRevision) append(" ORDER BY $GATED_ROW.revision ASC")
             if (limit != null) append(" LIMIT ?")
         }

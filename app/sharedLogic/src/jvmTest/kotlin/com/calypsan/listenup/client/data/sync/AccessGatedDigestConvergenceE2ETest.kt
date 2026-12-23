@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.dto.auth.UserRole
+import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.api.sync.BookTagSyncPayload
 import com.calypsan.listenup.client.data.local.db.BookEntityMapper
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.sync.domains.bookTagsDomain
 import com.calypsan.listenup.client.data.sync.domains.booksDomain
 import com.calypsan.listenup.client.data.sync.domains.toHandler
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
@@ -19,32 +22,33 @@ import com.calypsan.listenup.server.services.ContributorRepository
 import com.calypsan.listenup.server.services.GenreRepository
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.SeriesRepository
+import com.calypsan.listenup.server.sync.BookTagRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import app.cash.sqldelight.db.SqlDriver
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.nio.file.Files
 import kotlinx.coroutines.test.runTest
 
 /**
- * F1 — the deferred correctness item from the sync-core reviews.
+ * A member's client digest and the server's digest for that member must both leave deleted rows out.
  *
- * For an access-gated domain the client digest is tombstone-INCLUSIVE while the server's
- * *member* digest is access-filtered and therefore tombstone-EXCLUSIVE (a deleted or
- * inaccessible row falls out of `bookRowFilter`, which requires `deleted_at IS NULL`).
- * After the client tombstones a row (via a delivered deletion, or the `AccessGate` prune on
- * revoke) the two digests can never converge, so `reconcileAll` re-derives the whole domain
- * (`repairDrift → catchUpTransient`) on EVERY reconcile edge, forever, for any member who ever
- * witnessed a deletion.
+ * If only one side counts a deleted row, the two digests can never converge after a deletion or an
+ * `AccessGate` prune, so `reconcileAll` re-derives the whole domain (`repairDrift → catchUpTransient`)
+ * on EVERY reconcile edge, forever, for any member who ever witnessed one.
  *
- * These tests reproduce non-convergence on `books` (the reference gated domain) against the
- * REAL server repository + access policy, and prove:
+ * These tests check convergence against the REAL server repositories + access policy, on `books` (the
+ * reference gated domain) and on `book_tags`, and prove:
  *  1. a delivered deletion converges (client digest EQUALS the server member digest);
  *  2. a share revoke (`AccessGate` prune) converges the same way;
  *  3. the access-filtered catch-up delivers the tombstone for a MISSED live deletion, so a
- *     member who was offline during the delete can still learn to remove the row and converge.
+ *     member who was offline during the delete can still learn to remove the row and converge;
+ *  4. a tag removed from a book the member still sees converges — the access rule for a tag asks only
+ *     about its book, so unlike a deleted book the deleted tag row is still "accessible".
  *
  * The convergence assertion is `clientDigest == serverMemberDigest` at the same cursor — the
  * exact comparison `SyncReconciler.reconcileOne` performs, so equality means `reconcileAll` is a
@@ -183,11 +187,73 @@ class AccessGatedDigestConvergenceE2ETest :
                 }
             }
         }
+
+        test("removed tag on a visible book: the member catches up, and both book_tags digests drop the row") {
+            withBooksServerAndClient { server, clientDb ->
+                runTest {
+                    val member = "m1"
+                    server.seedAccessibleBook(bookId = "b1", collectionId = "c1", ownerId = member)
+                    server.seedTag("kept")
+                    server.seedTag("removed")
+                    server.bookTagRepo.upsert(bookTag("b1", "kept")).shouldBeInstanceOf<AppResult.Success<*>>()
+                    server.bookTagRepo.upsert(bookTag("b1", "removed")).shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    val filter = server.policy.bookKeyedRowFilter(member, UserRole.MEMBER).shouldNotBeNull()
+                    val handler =
+                        bookTagsDomain(clientDb).toHandler(RoomTransactionRunner(clientDb), ClientSyncDomainRegistry())
+
+                    suspend fun catchUpFrom(cursor: Long): Long? {
+                        val page = server.bookTagRepo.pullSince(member, cursor, limit = 100, rowFilter = filter)
+                        page.items.forEach { row ->
+                            handler
+                                .onCatchUpItem(row, isTombstone = row.deletedAt != null)
+                                .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                        }
+                        return page.nextCursor
+                    }
+
+                    val cursor = catchUpFrom(0L).shouldNotBeNull()
+                    clientDb
+                        .bookTagDao()
+                        .findByKey("b1", "removed")
+                        .shouldNotBeNull()
+                        .deletedAt
+                        .shouldBeNull()
+
+                    server.bookTagRepo.softDelete("b1", "removed").shouldBeInstanceOf<AppResult.Success<Unit>>()
+                    val _ = catchUpFrom(cursor)
+                    clientDb
+                        .bookTagDao()
+                        .findByKey("b1", "removed")
+                        .shouldNotBeNull()
+                        .deletedAt
+                        .shouldNotBeNull()
+
+                    val clientDigest =
+                        DigestComputer.compute(Long.MAX_VALUE, handler.localDigestRows(Long.MAX_VALUE).shouldNotBeNull())
+                    clientDigest.count shouldBe 1
+                    server.bookTagRepo.digest(member, Long.MAX_VALUE, filter) shouldBe clientDigest
+                }
+            }
+        }
     })
 
-/** The server side wired for a single convergence run: the real books repo + access policy over a migrated DB. */
+private fun bookTag(
+    bookId: String,
+    tagId: String,
+) = BookTagSyncPayload(
+    id = "$bookId:$tagId",
+    bookId = bookId,
+    tagId = tagId,
+    createdAt = 1L,
+    revision = 0L,
+    deletedAt = null,
+)
+
+/** The server side of one convergence run: the real book and book-tag repos + access policy over a migrated DB. */
 private class BooksServerHarness(
     val bookRepo: BookRepository,
+    val bookTagRepo: BookTagRepository,
     val policy: BookAccessPolicy,
     val driver: SqlDriver,
 ) {
@@ -231,6 +297,16 @@ private class BooksServerHarness(
         )
     }
 
+    /** Seeds the live tag [tagId] a junction row can name. */
+    fun seedTag(tagId: String) {
+        driver.execute(
+            null,
+            "INSERT INTO tags(id, name, slug, revision, created_at, updated_at) " +
+                "VALUES ('$tagId', '$tagId', '$tagId', ${revisionSeed++}, 1, 1)",
+            0,
+        )
+    }
+
     /** Removes the book→collection membership (a share revoke) so the book leaves the member's accessible set. */
     fun revokeMembership(
         bookId: String,
@@ -270,10 +346,11 @@ private fun withBooksServerAndClient(block: (BooksServerHarness, ListenUpDatabas
             seriesRepository = SeriesRepository(sqlDb, bus, SyncRegistry()),
             genreRepository = GenreRepository(sqlDb, bus, SyncRegistry()),
         )
+    val bookTagRepo = BookTagRepository(sqlDb, bus, registry, driver = driver)
     val policy = BookAccessPolicy(sqlDb, driver)
     val clientDb = createInMemoryTestDatabase()
     try {
-        block(BooksServerHarness(bookRepo, policy, driver), clientDb)
+        block(BooksServerHarness(bookRepo, bookTagRepo, policy, driver), clientDb)
     } finally {
         clientDb.close()
     }

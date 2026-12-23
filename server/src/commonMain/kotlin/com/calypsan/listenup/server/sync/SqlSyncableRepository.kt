@@ -739,7 +739,7 @@ abstract class SqlSyncableRepository<T : Any, ID : Any>(
                             rowFilter = rowFilter,
                             ascendingByRevision = false,
                             limit = null,
-                            // No blanket pass for tombstones here: the digest counts only what the filter admits.
+                            // The client's digest skips the rows it has tombstoned, so this one must too.
                             includeTombstones = false,
                         )
                     }
