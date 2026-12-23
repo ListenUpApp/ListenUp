@@ -2,9 +2,15 @@ package com.calypsan.listenup.client.download
 
 import com.calypsan.listenup.client.core.safePathSegment
 import android.content.Context
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Android implementation of DownloadFileManager.
@@ -14,9 +20,12 @@ import java.io.File
  * - Recursive deletion (no kotlinx-io equivalent)
  * - Storage calculation with walkTopDown (no kotlinx-io equivalent)
  * - Available space query (platform-specific)
+ *
+ * [flushToDisk] forces a file, or a directory's entries, out of memory and onto the storage.
  */
 actual class DownloadFileManager(
     private val context: Context,
+    private val flushToDisk: (Path) -> Unit = ::forceToStorage,
 ) {
     private val downloadDir: Path
         get() {
@@ -86,11 +95,24 @@ actual class DownloadFileManager(
         destination: Path,
     ): Boolean =
         try {
+            // The bytes before the name: a rename survives a power loss that takes data still waiting in memory, and
+            // leaves a file that looks finished and is cut short.
+            flushToDisk(source)
             SystemFileSystem.atomicMove(source, destination)
+            flushRename(destination)
             true
         } catch (_: Exception) {
             false
         }
+
+    /** Best effort: the file is whole and in place, and one that lost its name to a power loss is downloaded again. */
+    private fun flushRename(destination: Path) {
+        try {
+            destination.parent?.let(flushToDisk)
+        } catch (e: IOException) {
+            logger.warn(e) { "download: could not flush the rename of ${destination.name}" }
+        }
+    }
 
     actual fun getAvailableSpace(): Long = context.filesDir.usableSpace
 
@@ -114,4 +136,8 @@ actual class DownloadFileManager(
             }
         return deleted
     }
+}
+
+private fun forceToStorage(path: Path) {
+    FileChannel.open(File(path.toString()).toPath(), StandardOpenOption.READ).use { it.force(true) }
 }

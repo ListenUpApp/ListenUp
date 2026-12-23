@@ -226,6 +226,12 @@ internal class DownloadSessionDelegate(
         }
         resumeData.delete(tag.audioFileId)
         trackedWrite {
+            // The file before the row that calls it finished: the other way round, a power loss could keep the row
+            // and lose the end of the file. A flush the system refuses does not fail a file that has arrived; the
+            // size check before it is played still stands behind it.
+            if (!flushToDisk(destination)) {
+                logger.warn { "download: could not flush finished file file=${tag.audioFileId}" }
+            }
             val recorded =
                 repository.markCompleted(
                     tag.audioFileId,

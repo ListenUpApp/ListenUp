@@ -42,16 +42,15 @@ interface DownloadService {
 
     /**
      * Get local file path for an audio file if downloaded.
-     * Returns null if not downloaded or file missing.
+     * Returns null if not downloaded, or if the file is missing or cut short.
      */
     suspend fun getLocalPath(audioFileId: String): String?
 
     /**
      * Batched [getLocalPath]: local paths for every downloaded-and-verified file among
-     * [audioFileIds], in one query round trip instead of N — the same completeness, on-disk
-     * file-existence check, and externally-deleted cleanup as calling [getLocalPath] once per id.
-     * An id absent from the result is not downloaded, not completed, or was cleaned up because its
-     * file is missing on disk.
+     * [audioFileIds], batched instead of one query per id. An id absent from the result is not
+     * downloaded, not completed, or was taken back because its file on disk is missing or cut short;
+     * the caller streams it.
      */
     suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String>
 

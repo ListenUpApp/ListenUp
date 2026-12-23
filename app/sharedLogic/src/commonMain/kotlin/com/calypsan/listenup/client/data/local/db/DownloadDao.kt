@@ -22,6 +22,11 @@ private const val CLAIMABLE_FOR_RUN =
     "state = 'QUEUED' OR (state = 'PAUSED' AND (pauseReason IS NULL OR pauseReason IN ('NETWORK_LOST', 'INTERRUPTED'))) " +
         "OR (state = 'FAILED' AND retryCount < :maxRetries)"
 
+/** The [AudioFileLocalPath] columns of a finished download. The size subquery goes through the `bookId` index. */
+private const val LOCAL_PATH_COLUMNS =
+    "audioFileId, localPath, totalBytes, (SELECT size FROM audio_files " +
+        "WHERE audio_files.bookId = downloads.bookId AND audio_files.id = downloads.audioFileId) AS librarySize"
+
 @Dao
 internal interface DownloadDao {
     // Observe
@@ -69,8 +74,27 @@ internal interface DownloadDao {
      * round trip instead of N. Same completeness predicate as [getLocalPath] (`state = 'COMPLETED'`)
      * — an id with no COMPLETED row is simply absent from the result, not returned as a null row.
      */
-    @Query("SELECT audioFileId, localPath FROM downloads WHERE audioFileId IN (:audioFileIds) AND state = 'COMPLETED'")
+    @Query(
+        "SELECT " + LOCAL_PATH_COLUMNS + " FROM downloads " +
+            "WHERE audioFileId IN (:audioFileIds) AND state = 'COMPLETED'",
+    )
     suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath>
+
+    /** [getLocalPaths] for every COMPLETED download, of every book. */
+    @Query("SELECT " + LOCAL_PATH_COLUMNS + " FROM downloads WHERE state = 'COMPLETED'")
+    suspend fun getAllLocalPaths(): List<AudioFileLocalPath>
+
+    /**
+     * Take back [audioFileId], recorded COMPLETED although its file was cut short: PAUSED as
+     * [DownloadPauseReason.INTERRUPTED] with nothing saved and a fresh retry budget, which the next run downloads
+     * again from the start. Returns 1 when this call released it, 0 when the row had already moved on.
+     */
+    @Query(
+        "UPDATE downloads SET state = 'PAUSED', pauseReason = 'INTERRUPTED', localPath = NULL, " +
+            "downloadedBytes = 0, completedAt = NULL, retryCount = 0 " +
+            "WHERE audioFileId = :audioFileId AND state = 'COMPLETED'",
+    )
+    suspend fun releaseCutShort(audioFileId: String): Int
 
     /**
      * Move a finished download from [fromAudioFileId] onto [toAudioFileId], at [fileIndex]. Returns the number of rows
@@ -287,18 +311,6 @@ internal interface DownloadDao {
         code: String,
     )
 
-    @Query("UPDATE downloads SET state = :newState WHERE bookId = :bookId AND state != :excludeState")
-    suspend fun updateStateForBookExcluding(
-        bookId: String,
-        newState: DownloadState,
-        excludeState: DownloadState,
-    )
-
-    suspend fun updateStateForBook(
-        bookId: String,
-        state: DownloadState,
-    ) = updateStateForBookExcluding(bookId, state, DownloadState.COMPLETED)
-
     // Update progress
     @Query("UPDATE downloads SET downloadedBytes = :downloaded, totalBytes = :total WHERE audioFileId = :audioFileId")
     suspend fun updateProgress(
@@ -395,10 +407,13 @@ internal interface DownloadDao {
 }
 
 /**
- * Row shape for [DownloadDao.getLocalPaths]: one (audioFileId, localPath) pair per COMPLETED
- * download among the requested ids.
+ * Row shape for [DownloadDao.getLocalPaths]: where each COMPLETED download was saved, and the sizes a whole file may
+ * have. [totalBytes] is what the server sent when it was downloaded, [librarySize] what the library says now (null when
+ * the library no longer has the file).
  */
 internal data class AudioFileLocalPath(
     val audioFileId: String,
     val localPath: String?,
+    val totalBytes: Long,
+    val librarySize: Long?,
 )

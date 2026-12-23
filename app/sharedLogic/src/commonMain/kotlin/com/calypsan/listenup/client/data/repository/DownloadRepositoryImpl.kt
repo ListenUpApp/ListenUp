@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** SQLite binds one host parameter per `IN (:list)` element; chunk below the ~999 ceiling. */
-private const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 900
+internal const val SQLITE_IN_CLAUSE_CHUNK_SIZE = 900
 
 private val logger = KotlinLogging.logger {}
 
