@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.navigation.popFrom
 import com.calypsan.listenup.client.navigation.BookDetail
 import com.calypsan.listenup.client.navigation.CreateShelf
 import com.calypsan.listenup.client.navigation.EditProfile
+import com.calypsan.listenup.client.navigation.ListeningHistory
 import com.calypsan.listenup.client.navigation.ShelfDetail
 import com.calypsan.listenup.client.navigation.UserProfile
 import com.calypsan.listenup.client.presentation.profile.EditProfileViewModel
@@ -48,6 +49,9 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
             },
             onCreateShelfClick = {
                 backStack.add(CreateShelf)
+            },
+            onHistoryClick = {
+                backStack.add(ListeningHistory())
             },
             refreshKey = profileRefreshKey,
         )

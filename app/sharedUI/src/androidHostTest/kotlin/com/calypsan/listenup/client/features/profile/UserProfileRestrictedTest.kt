@@ -70,6 +70,7 @@ class UserProfileRestrictedTest {
                             onBookClick = {},
                             onShelfClick = {},
                             onCreateShelfClick = {},
+                            onHistoryClick = {},
                         )
                     }
                 }
