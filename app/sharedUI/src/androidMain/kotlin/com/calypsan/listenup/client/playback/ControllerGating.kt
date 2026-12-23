@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import android.os.Process
+import android.service.media.MediaBrowserService.BrowserRoot
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -16,9 +17,9 @@ import androidx.media3.session.SessionCommand
  * device can attempt to bind. This enum drives which command set, custom layout, and
  * browse-tree access each controller receives once it connects.
  *
- * Precedence (in [controllerTrustOf]): [OWN_APP] > [AUTO_OR_AUTOMOTIVE] > [MEDIA_NOTIFICATION]
- * > [TRUSTED_SYSTEM] > [UNKNOWN]. Our own notification controller would match both
- * [OWN_APP] and [MEDIA_NOTIFICATION]; [OWN_APP] wins and the outcome is identical.
+ * Precedence (in [controllerTrustOf]): [MEDIA_NOTIFICATION] > [OWN_APP] > [AUTO_OR_AUTOMOTIVE]
+ * > [TRUSTED_SYSTEM] > [UNKNOWN]. Our notification's controller matches [OWN_APP] too, but what it is given Media3
+ * also gives Android's media controls, which must not reach the library: see [asksWhatToResume].
  */
 internal enum class ControllerTrust {
     /** Same UID as the host app — full command set, custom layout, library browse. */
@@ -48,9 +49,9 @@ internal fun controllerTrustOf(
     isTrusted: Boolean,
 ): ControllerTrust =
     when {
+        isMediaNotification -> ControllerTrust.MEDIA_NOTIFICATION
         isOwnApp -> ControllerTrust.OWN_APP
         isAutoOrAutomotive -> ControllerTrust.AUTO_OR_AUTOMOTIVE
-        isMediaNotification -> ControllerTrust.MEDIA_NOTIFICATION
         isTrusted -> ControllerTrust.TRUSTED_SYSTEM
         else -> ControllerTrust.UNKNOWN
     }
@@ -72,6 +73,17 @@ internal fun MediaSession.classifyController(controller: MediaSession.Controller
         isMediaNotification = isMediaNotificationController(controller),
         isTrusted = controller.isTrusted,
     )
+
+/**
+ * Whether this is Android's media controls asking what they could resume, which must be turned away.
+ *
+ * Once told that a book can be resumed, they keep its title, author and cover on the lock screen after our notification
+ * goes, and an app has no way to take them back: after sign-out they would show the last account's book. Android 11
+ * takes the connection alone for a yes, so only a refused connection says no. While our notification is up Media3
+ * answers in our place, and refuses because [ControllerTrust.MEDIA_NOTIFICATION] is given no library to connect to.
+ */
+internal fun MediaSession.ControllerInfo.asksWhatToResume(): Boolean =
+    packageName == "com.android.systemui" && connectionHints.getBoolean(BrowserRoot.EXTRA_RECENT)
 
 /**
  * Transport (player) commands granted to a controller at [trust] — play, pause, seek.

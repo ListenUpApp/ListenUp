@@ -88,6 +88,8 @@ internal class ListenUpSessionCallback(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): MediaSession.ConnectionResult {
+        if (controller.asksWhatToResume()) return MediaSession.ConnectionResult.reject()
+
         val customCommands =
             AudiobookNotificationProvider.getCustomCommands() +
                 listOf(CustomActions.cycleSpeedCommand(), CustomActions.seekToBookPositionCommand())
@@ -528,8 +530,10 @@ internal class ListenUpSessionCallback(
      * distinguishes why the system is asking: `false` means it only wants the item/metadata to
      * populate a resumption notification (e.g. right after a reboot), with no immediate
      * intention to start audio; `true` means the user actually pressed play and playback should
-     * start once resolved. Only the second prepares the book: the first gives the player nothing
-     * ([SessionMediaResolver.describeResumption]).
+     * start once resolved.
+     *
+     * The first is always answered with nothing, for the reasons [asksWhatToResume] gives. It also gives the player
+     * nothing, so preparing the book for it would leave the app sure the player holds one.
      */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -537,13 +541,14 @@ internal class ListenUpSessionCallback(
         isForPlayback: Boolean,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         logger.info { "Playback resumption requested (isForPlayback=$isForPlayback)" }
+        if (!isForPlayback) {
+            return Futures.immediateFailedFuture(IllegalStateException("No book is named ahead of a Play"))
+        }
 
         return CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    val answer =
-                        if (isForPlayback) mediaResolver.resolveResumption() else mediaResolver.describeResumption()
-                    when (val outcome = answer) {
+                    when (val outcome = mediaResolver.resolveResumption()) {
                         is ResumptionOutcome.Ready -> completer.set(outcome.items)
                         is ResumptionOutcome.Refused -> completer.setException(IllegalStateException(outcome.message))
                     }

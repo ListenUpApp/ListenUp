@@ -2,8 +2,11 @@ package com.calypsan.listenup.client.playback
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
+import android.service.media.MediaBrowserService.BrowserRoot
 import androidx.media3.common.Player
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -17,6 +20,7 @@ import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.automotive.CoverUri
+import com.calypsan.listenup.client.automotive.CustomActions
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.auth.SignInDecision
@@ -134,43 +138,53 @@ class ListenUpSessionCallbackTest {
         (outcome.exceptionOrNull() is ExecutionException) shouldBe true
     }
 
-    // After a restart the system asks what could be resumed, to draw its resume card, and hands nothing to the
-    // player. Loading the book for that question left the app sure the player held it: the next Play, from the
-    // widget or the app, played an empty playlist.
+    // Do not answer this with the book. Told once that a book can be resumed, Android's media controls keep its title,
+    // author and cover on the lock screen after our notification goes, and no call takes them back: the book would
+    // still be there after sign-out, for whoever picks up the phone. Nor may the question load the book: the app
+    // would believe the player holds it, and the next Play would play an empty playlist.
     @Test
-    fun `asking what could be resumed describes the loaded book and loads nothing`() {
+    fun `asked what could be resumed, it names no book and loads none`() {
         val prepared = mutableListOf<BookId>()
         val callback =
             resumptionCallback(
                 loadedBookId = BookId("loaded"),
                 prepared = prepared,
-                browseTreeProvider = browseTreeWith(book("loaded", title = "Dusk", authors = ["Mara Ellison"])),
-            )
-
-        val [item] = callback.resume(isForPlayback = false).mediaItems
-
-        prepared.shouldBeEmpty()
-        item.mediaMetadata.run {
-            [title, subtitle] shouldBe ["Dusk", "Mara Ellison"]
-            // SystemUI may not open our covers, and on Android 11 crashes trying to.
-            artworkUri shouldBe null
-            // Media3 refuses to pass on an item that leaves either unsaid.
-            [isBrowsable, isPlayable] shouldBe [false, true]
-        }
-    }
-
-    @Test
-    fun `a book held for review is not offered to resume`() {
-        val callback =
-            resumptionCallback(
-                loadedBookId = BookId("held"),
-                prepared = mutableListOf(),
-                browseTreeProvider = browseTreeWith(book("held"), held = [BookId("held")]),
+                browseTreeProvider = browseTreeWith(book("loaded")),
             )
 
         val outcome = runCatching { callback.resume(isForPlayback = false) }
 
         (outcome.exceptionOrNull() is ExecutionException) shouldBe true
+        prepared.shouldBeEmpty()
+    }
+
+    // Android 11 takes a mere connection for "this can be resumed" and never reads the answer, so the same promise
+    // needs the connection itself refused. Only that one: the system's other connections drive the media controls.
+    @Test
+    fun `the system may connect to control playback, but not to ask what could be resumed`() {
+        val callback = callbackWith(player = null, bookPositionMs = 0L, timeline = null)
+        val asksWhatToResume = Bundle().apply { putBoolean(BrowserRoot.EXTRA_RECENT, true) }
+
+        callback.accepts("com.android.systemui", asksWhatToResume) shouldBe false
+        callback.accepts("com.android.systemui", Bundle.EMPTY) shouldBe true
+        callback.accepts("com.google.android.projection.gearhead", asksWhatToResume) shouldBe true
+    }
+
+    // While our notification is up, Media3 answers the system's connections itself, with whatever our notification's
+    // own controller was given. The library's root there is what let Android 11 connect and keep the last book.
+    @Test
+    fun `the notification controls playback and opens no library`() {
+        val callback = callbackWith(player = null, bookPositionMs = 0L, timeline = null)
+        val session = MediaSession.Builder(context, sessionPlayer).build()
+        val hints = Bundle().apply { putBoolean(MediaController.KEY_MEDIA_NOTIFICATION_CONTROLLER_FLAG, true) }
+        val notification = testControllerInfo(context.packageName, hints, uid = Process.myUid(), libraryVersion = 1)
+
+        session.isMediaNotificationController(notification) shouldBe true
+        val commands = callback.onConnect(session, notification).availableSessionCommands
+        session.release()
+
+        commands.contains(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT) shouldBe false
+        commands.contains(CustomActions.cycleSpeedCommand()) shouldBe true
     }
 
     // ── A start from the car, the Assistant or the resume card switches books cleanly ──
@@ -848,20 +862,35 @@ class ListenUpSessionCallbackTest {
         }
     }
 
-    private fun testControllerInfo(): MediaSession.ControllerInfo =
+    private fun ListenUpSessionCallback.accepts(
+        packageName: String,
+        hints: Bundle,
+    ): Boolean {
+        val session = MediaSession.Builder(context, sessionPlayer).build()
+        try {
+            return onConnect(session, testControllerInfo(packageName, hints)).isAccepted
+        } finally {
+            session.release()
+        }
+    }
+
+    private fun testControllerInfo(
+        packageName: String = "com.calypsan.listenup.test",
+        hints: Bundle = Bundle.EMPTY,
+        uid: Int = 0,
+        libraryVersion: Int = 0,
+    ): MediaSession.ControllerInfo =
         MediaSession.ControllerInfo.createTestOnlyControllerInfo(
-            "com.calypsan.listenup.test",
+            packageName,
             // pid =
             0,
-            // uid =
-            0,
-            // libraryVersion =
-            0,
+            uid,
+            libraryVersion,
             // interfaceVersion =
             0,
             // trusted =
             true,
-            Bundle.EMPTY,
+            hints,
             // isPackageNameVerified =
             true,
         )
@@ -1072,14 +1101,11 @@ class ListenUpSessionCallbackTest {
             strings = SystemStringsHolder(),
         )
 
-    private fun browseTreeWith(
-        book: BookListItem,
-        held: Set<BookId> = emptySet(),
-    ): BrowseTreeProvider {
+    private fun browseTreeWith(book: BookListItem): BrowseTreeProvider {
         val books = mock<BookRepository>()
         everySuspend { books.getBookListItem(book.id.value) } returns book
         val inbox = mock<InboxRepository>()
-        every { inbox.observeHeldBookIds() } returns flowOf(held)
+        every { inbox.observeHeldBookIds() } returns flowOf(emptySet())
         return BrowseTreeProvider(
             homeRepository = mock<HomeRepository>(),
             bookRepository = books,

@@ -23,9 +23,10 @@ class ControllerGatingTest :
         )
 
         [
-            Case("own-app wins when all flags are set", true, true, true, true, ControllerTrust.OWN_APP),
+            Case("our own notification is a notification first", true, true, true, true, ControllerTrust.MEDIA_NOTIFICATION),
+            Case("own-app wins over auto-or-automotive and trusted", true, true, false, true, ControllerTrust.OWN_APP),
             Case("own-app alone", true, false, false, false, ControllerTrust.OWN_APP),
-            Case("auto-or-automotive wins over notification and trusted", false, true, true, true, ControllerTrust.AUTO_OR_AUTOMOTIVE),
+            Case("auto-or-automotive wins over trusted", false, true, false, true, ControllerTrust.AUTO_OR_AUTOMOTIVE),
             Case("auto-or-automotive alone", false, true, false, false, ControllerTrust.AUTO_OR_AUTOMOTIVE),
             Case("notification wins over trusted", false, false, true, true, ControllerTrust.MEDIA_NOTIFICATION),
             Case("notification alone", false, false, true, false, ControllerTrust.MEDIA_NOTIFICATION),
