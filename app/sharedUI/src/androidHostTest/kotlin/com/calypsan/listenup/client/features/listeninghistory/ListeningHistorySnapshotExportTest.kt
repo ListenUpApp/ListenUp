@@ -50,6 +50,9 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.calypsan.listenup.client.design.components.StandingOffer
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -173,12 +176,19 @@ class ListeningHistorySnapshotExportTest {
     fun jump() {
         composeRule.setContent {
             Page(isDark = false) {
-                val snackbars = remember { SnackbarHostState() }
-                LaunchedEffect(snackbars) {
-                    snackbars.offerJumpUndo(place(14, "0:31"), awaitPlaying = { true }, canUndo = { true }) {}
+                val standing = viewModel { StandingOffer() }
+                LaunchedEffect(standing) {
+                    standing.offerJumpUndo(
+                        place = place(14, "0:31"),
+                        messages = SnackbarHostState(),
+                        awaitPlaying = { true },
+                        canUndo = { true },
+                        awaitSpent = { awaitCancellation() },
+                        undo = {},
+                    )
                 }
                 History(ready(), isOneBook = false)
-                Box(Modifier.fillMaxSize(), Alignment.BottomCenter) { SnackbarHost(snackbars) }
+                Box(Modifier.fillMaxSize(), Alignment.BottomCenter) { SnackbarHost(standing.snackbars) }
             }
         }
         save("Jump")

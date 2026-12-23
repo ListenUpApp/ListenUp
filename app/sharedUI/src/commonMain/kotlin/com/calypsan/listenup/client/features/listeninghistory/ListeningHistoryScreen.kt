@@ -32,7 +32,6 @@ import com.calypsan.listenup.client.domain.history.HistoryDetail
 import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryUiState
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
-import kotlinx.coroutines.CoroutineScope
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.history_detail_a11y
 import listenup.composeapp.generated.resources.history_title
@@ -63,7 +62,6 @@ internal data class ListeningHistoryActions(
  * The listener's history by day, or one book's when [bookId] is set.
  *
  * @param openAt the day to open at, ISO-8601, or null for the newest.
- * @param messageScope a scope that outlives this screen, for the snackbar that takes a jump back.
  */
 @Composable
 fun ListeningHistoryScreen(
@@ -72,11 +70,10 @@ fun ListeningHistoryScreen(
     onBack: () -> Unit,
     onOpenBookHistory: (bookId: String) -> Unit,
     onGoToLibrary: () -> Unit,
-    messageScope: CoroutineScope,
     viewModel: ListeningHistoryViewModel = koinViewModel(parameters = { parametersOf(bookId, openAt) }),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HistoryJumpSnackbar(events = viewModel.events, messageScope = messageScope)
+    HistoryJumpSnackbar(events = viewModel.events)
     ListeningHistoryContent(
         state = state,
         isOneBook = bookId != null,

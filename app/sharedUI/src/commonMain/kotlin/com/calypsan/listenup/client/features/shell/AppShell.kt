@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.shell
 
+import com.calypsan.listenup.client.design.components.StandingOfferHost
 import com.calypsan.listenup.client.design.LocalCompositionProbe
 import com.calypsan.listenup.client.features.nowplaying.morph.morphNavigationSlide
 import androidx.compose.foundation.layout.imePadding
@@ -51,8 +52,6 @@ import com.calypsan.listenup.client.domain.model.SearchHitType
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorUiEvent
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorViewModel
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import com.calypsan.listenup.client.features.permission.rememberPostNotificationsPermission
 import com.calypsan.listenup.client.features.shell.components.SignOutConfirmationHost
 import com.calypsan.listenup.client.features.shell.components.rememberSignOutConfirmation
@@ -135,7 +134,6 @@ fun AppShell(
     val syncIndicatorViewModel: SyncIndicatorViewModel = koinViewModel()
     val notificationBellViewModel: NotificationBellViewModel = koinViewModel()
     val inboxBadgeViewModel: InboxBadgeViewModel = koinViewModel()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     // Request POST_NOTIFICATIONS once at the post-auth entry point. The composable is
     // fire-and-forget: it prompts exactly once per session and has no effect on playback
@@ -374,7 +372,7 @@ fun AppShell(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = { StandingOfferHost() },
             bottomBar = {
                 ShellBottomBar(nowPlayingContent = nowPlayingContent) {
                     AppNavigationSuite(
@@ -406,7 +404,7 @@ fun AppShell(
                 modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
                 contentWindowInsets = railContentInsets(),
-                snackbarHost = { SnackbarHost(snackbarHostState) },
+                snackbarHost = { StandingOfferHost() },
                 content = landingContent,
             )
         }
