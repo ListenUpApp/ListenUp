@@ -954,6 +954,7 @@ private class FakeProgressTracker(
             positionRepository = repo,
             scope = CoroutineScope(Dispatchers.Unconfined),
             errorBus = ErrorBus(),
+            saveDispatcher = Dispatchers.Unconfined,
         ) {}
 
     init {

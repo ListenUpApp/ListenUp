@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
@@ -46,7 +47,14 @@ class PlayerSessionFailedSwitchTest :
             lateinit var manager: PlaybackManagerImpl
             val session =
                 PlayerSessionRig(testScope, storedBookId = bookA.value) { scope ->
-                    val tracker = ProgressTracker(FakeDownloadRepository(), positions, scope, ErrorBus())
+                    val tracker =
+                        ProgressTracker(
+                            downloadRepository = FakeDownloadRepository(),
+                            positionRepository = positions,
+                            scope = scope,
+                            errorBus = ErrorBus(),
+                            saveDispatcher = scope.ownDispatcher,
+                        )
                     // Android's wiring: the service, not the manager, persists transitions.
                     manager = realPlaybackManager(db, tracker, scope, persistTransitionsViaReporter = false)
                     ManagedPlayerEngine(
@@ -104,7 +112,13 @@ class PlayerSessionFailedSwitchTest :
             val session =
                 PlayerSessionRig(testScope, storedBookId = bookA.value) { scope ->
                     val tracker =
-                        ProgressTracker(FakeDownloadRepository(), FakePlaybackPositionRepository(), scope, ErrorBus())
+                        ProgressTracker(
+                            downloadRepository = FakeDownloadRepository(),
+                            positionRepository = FakePlaybackPositionRepository(),
+                            scope = scope,
+                            errorBus = ErrorBus(),
+                            saveDispatcher = scope.ownDispatcher,
+                        )
                     manager = realPlaybackManager(db, tracker, scope, persistTransitionsViaReporter = true)
                     ManagedPlayerEngine(
                         playbackManager = manager,

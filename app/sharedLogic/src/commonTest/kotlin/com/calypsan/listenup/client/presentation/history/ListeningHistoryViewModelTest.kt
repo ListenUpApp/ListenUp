@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.history
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.activity.ListenSpan
@@ -307,7 +308,14 @@ private class HistoryRig(
 ) {
     val history = FakeListeningHistoryRepository()
     val player = PlayerSessionRig(testScope)
-    private val tracker = ProgressTracker(FakeDownloadRepository(), player.positions, player.scope, ErrorBus())
+    private val tracker =
+        ProgressTracker(
+            downloadRepository = FakeDownloadRepository(),
+            positionRepository = player.positions,
+            scope = player.scope,
+            errorBus = ErrorBus(),
+            saveDispatcher = player.scope.ownDispatcher,
+        )
     private val jump = PlaceJump(player.session, tracker, player.positions, FakeServerPlaces())
 
     fun viewModel(

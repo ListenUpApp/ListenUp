@@ -108,6 +108,7 @@ private fun makeTracker(repo: PlaybackPositionRepository): ProgressTracker =
         positionRepository = repo,
         scope = CoroutineScope(Dispatchers.Unconfined),
         errorBus = ErrorBus(),
+        saveDispatcher = Dispatchers.Unconfined,
     ) {}
 
 /**

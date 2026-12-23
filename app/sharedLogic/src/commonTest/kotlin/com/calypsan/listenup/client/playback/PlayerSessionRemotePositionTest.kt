@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
@@ -305,6 +306,7 @@ class PlayerSessionRemotePositionTest :
                         positionRepository = rig.positions,
                         scope = rig.scope,
                         errorBus = ErrorBus(),
+                        saveDispatcher = rig.scope.ownDispatcher,
                     )
                 try {
                     pausedAtOneHour(rig)

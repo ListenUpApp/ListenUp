@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
@@ -11,6 +12,7 @@ import com.calypsan.listenup.domain.FinishedPolicy
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +66,11 @@ open class ProgressTracker(
      * session-start/pause/finish timestamps are deterministic.
      */
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    /**
+     * Runs the reads and saves of the listener's places, in order. Never the main thread: Android blocks that on a
+     * save as its service is torn down (see [PlaceGuard]). Tests pass their own, to keep virtual time.
+     */
+    saveDispatcher: CoroutineDispatcher = IODispatcher.limitedParallelism(1),
 ) {
     val sessionState: StateFlow<SessionState>
         field = MutableStateFlow<SessionState>(SessionState.Idle)
@@ -75,7 +82,13 @@ open class ProgressTracker(
     private val rewoundStarts = atomic(emptyMap<BookId, RewoundStart>())
 
     /** Every save goes through here, and so does undoing a jump (see [PlaceJump]). */
-    internal val places = PlaceGuard(positionRepository, scope, errorBus)
+    internal val places =
+        PlaceGuard(
+            positionRepository = positionRepository,
+            scope = scope,
+            errorBus = errorBus,
+            turns = saveDispatcher,
+        )
 
     /** How long each book has been playing in the listens that have ended; [heardMs] adds the one under way. */
     private val heardBefore = atomic(emptyMap<BookId, Long>())
@@ -184,7 +197,7 @@ open class ProgressTracker(
         // This ensures even brief playback sessions are tracked.
         // Uses PlaybackStarted (not PeriodicUpdate) so the handler can insert a new row
         // when none exists (never-played book first-play).
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             startRelistenIfPlayingAgain(bookId, positionMs, durationMs)
             when (
                 val r =
@@ -248,7 +261,7 @@ open class ProgressTracker(
         }
         // A book loaded paused at its rewound start (web and desktop report the load as a pause) keeps the note.
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             // Save position immediately
             savePosition(bookId, placeMs, speed)
         }
@@ -308,7 +321,7 @@ open class ProgressTracker(
         speed: Float,
     ) {
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
             savePosition(bookId = bookId, positionMs = placeMs, speed = speed, isPeriodicTick = true)
@@ -415,7 +428,7 @@ open class ProgressTracker(
             }
         }
 
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
@@ -454,7 +467,7 @@ open class ProgressTracker(
             }
         }
 
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
@@ -484,7 +497,7 @@ open class ProgressTracker(
         positionMs: Long,
         newBoostDb: Float,
     ) {
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
@@ -521,7 +534,7 @@ open class ProgressTracker(
         positionMs: Long,
         defaultBoostDb: Float,
     ) {
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
@@ -544,7 +557,7 @@ open class ProgressTracker(
         positionMs: Long,
         gainDb: Float,
     ) {
-        scope.launch {
+        scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
@@ -653,7 +666,7 @@ open class ProgressTracker(
     ) {
         closeListen()
         sessionState.update { _ -> SessionState.Idle }
-        scope.launch { finishBook(bookId, finalPositionMs) }
+        scope.launch(places.askedNow(bookId)) { finishBook(bookId, finalPositionMs) }
     }
 
     /** Record [bookId] finished at [finalPositionMs], suspending until the write has landed. */

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.test.fake.FakePlaybackController
@@ -58,6 +59,7 @@ class ManagedPlayerEngineTest :
                     positionRepository = positions,
                     scope = scope,
                     errorBus = ErrorBus(),
+                    saveDispatcher = scope.ownDispatcher,
                 )
             val engine =
                 ManagedPlayerEngine(

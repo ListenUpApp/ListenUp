@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
@@ -9,13 +10,14 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.concurrent.Volatile
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,23 +32,34 @@ private val logger = KotlinLogging.logger {}
 internal class PlaceBefore(
     val bookId: BookId,
 ) {
-    /** The read of [saved], to wait for or to learn that it failed. */
-    val read = CompletableDeferred<AppResult<PlaybackPosition?>>()
+    /** The device's own row as the jump began, or why it couldn't be read; null until it has been. */
+    @Volatile
+    var read: AppResult<PlaybackPosition?>? = null
 
     /** What this device had saved, or null when it was never started, or not read yet. */
-    @Volatile
-    var saved: PlaybackPosition? = null
+    val saved: PlaybackPosition? get() = (read as? AppResult.Success)?.data
 
     /** A newer place another device got to, which this one had not heard of when the jump began. */
     @Volatile
     var fromElsewhere: PlaybackPosition? = null
 
-    /** The last place saved here since the jump, which tells the jump's own saves from another device's. */
+    /** The last place this player had saved in the book as the jump began. */
     @Volatile
-    var savedSince: PlaybackPosition? = null
+    var lastSaved: PlaybackPosition? = null
+
+    /** Whether this player has saved a place in the book since the jump. */
+    @Volatile
+    var hasSavedSince = false
 
     /** The place to go back to. */
     val place: PlaybackPosition? get() = fromElsewhere ?: saved
+}
+
+/** How many times the book had been put back when a save for it was asked for: see [PlaceGuard.askedNow]. */
+private class AskedAfter(
+    val putBacks: Int,
+) : AbstractCoroutineContextElement(AskedAfter) {
+    companion object Key : CoroutineContext.Key<AskedAfter>
 }
 
 /**
@@ -54,49 +67,72 @@ internal class PlaceBefore(
  *
  * The player reports the end of a listen in its own time, so its last saves can land after the undo. They belong to the
  * listen that was undone: from [putBack] until the book next starts ([started]), a save for it is dropped.
+ *
+ * Reads, saves and put-backs take turns, in the order they are asked for. A turn runs on [turns] from start to finish
+ * and never on the caller's thread: Android blocks the main thread on a save as its service is torn down, and a turn
+ * that needed that thread to finish would never end.
+ *
+ * @property turns runs what it is given in order.
  */
 internal class PlaceGuard(
     private val positionRepository: PlaybackPositionRepository,
     private val scope: CoroutineScope,
     private val errorBus: ErrorBus,
+    private val turns: CoroutineDispatcher,
 ) {
-    private val writes = Mutex()
+    private val turn = Mutex()
 
     /** Books put back by [putBack] that have not started again since. */
     private val setAside = atomic(emptySet<BookId>())
 
-    /** The newest put-back of each book; a read waits for it. */
-    private val putBacks = atomic(emptyMap<BookId, Job>())
+    /** How many times each book has been put back. */
+    private val putBacks = atomic(emptyMap<BookId, Int>())
 
     /** The place each book had before the newest jump into it, while that jump can still be undone. */
     private val jumpedFrom = atomic(emptyMap<BookId, PlaceBefore>())
 
     /**
-     * Save [update] for [bookId], or drop it when the book is set aside. A save that has begun is finished, even when
-     * its caller is cancelled: half a save would leave a place here that nobody could account for.
+     * The last place this player saved in each book since the first jump into it, which tells its own saves from
+     * another device's place and from the listener marking the book finished. Touched only during a turn.
+     */
+    private val lastSaved = mutableMapOf<BookId, PlaybackPosition?>()
+
+    private suspend fun <T> inTurn(block: suspend () -> T): T = withContext(turns) { turn.withLock { block() } }
+
+    /**
+     * Marks the saves made in this context as asked for now. What the player reported before an undo belongs to the
+     * jump, even when its save only gets here afterwards.
+     */
+    fun askedNow(bookId: BookId): CoroutineContext = AskedAfter(putBacksOf(bookId))
+
+    private fun putBacksOf(bookId: BookId): Int = putBacks.value[bookId] ?: 0
+
+    /**
+     * Save [update] for [bookId], or drop it when the listen it belongs to was undone. A save that has begun is
+     * finished, even when its caller is cancelled: half a save would leave a place here that nobody could account for.
      */
     suspend fun save(
         bookId: BookId,
         update: PlaybackUpdate,
-    ): AppResult<Unit> =
-        writes.withLock {
-            if (bookId in setAside.value) {
+    ): AppResult<Unit> {
+        val askedAfter = currentCoroutineContext()[AskedAfter]?.putBacks ?: putBacksOf(bookId)
+        return inTurn {
+            if (bookId in setAside.value || askedAfter < putBacksOf(bookId)) {
                 logger.info { "Dropped a save for ${bookId.value}: the listen it belongs to was undone" }
                 AppResult.Success(Unit)
             } else {
                 withContext(NonCancellable) {
-                    val saved = positionRepository.savePlaybackState(bookId, update)
-                    jumpedFrom.value[bookId]?.let { before -> before.savedSince = rowOf(bookId) }
-                    saved
+                    positionRepository.savePlaybackState(bookId, update).onSuccess {
+                        if (bookId in lastSaved) lastSaved[bookId] = rowOf(bookId)
+                        jumpedFrom.value[bookId]?.hasSavedSince = true
+                    }
                 }
             }
         }
-
-    /** [bookId]'s row, once every save asked for so far, and any put-back under way, has landed. */
-    suspend fun read(bookId: BookId): AppResult<PlaybackPosition?> {
-        putBacks.value[bookId]?.join()
-        return writes.withLock { positionRepository.get(bookId) }
     }
+
+    /** [bookId]'s row, once every save and put-back asked for so far has landed. */
+    suspend fun read(bookId: BookId): AppResult<PlaybackPosition?> = inTurn { positionRepository.get(bookId) }
 
     /** Playback of [bookId] really starts here: what the player reports about it from now on is saved. */
     fun started(bookId: BookId) = setAside.update { it - bookId }
@@ -107,13 +143,11 @@ internal class PlaceGuard(
      */
     fun placeBefore(bookId: BookId): PlaceBefore {
         val before = PlaceBefore(bookId)
-        val _ =
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                val read = read(bookId)
-                before.saved = (read as? AppResult.Success)?.data
-                before.read.complete(read)
-            }
         jumpedFrom.update { it + (bookId to before) }
+        inTurnLater {
+            before.lastSaved = lastSaved.getOrPut(bookId) { null }
+            before.read = positionRepository.get(bookId)
+        }
         return before
     }
 
@@ -121,17 +155,17 @@ internal class PlaceGuard(
      * Another jump goes into the book of [before], which still stands for the listener's place there, unless the row
      * was written by something other than this player since: another device, or the listener marking the book finished.
      */
-    fun checkStillCurrent(before: PlaceBefore) {
-        val _ =
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                writes.withLock {
-                    val row = rowOf(before.bookId) ?: return@withLock
-                    if (!row.isSamePlaceAs(before.place) && !row.isSamePlaceAs(before.savedSince)) {
-                        before.fromElsewhere = row
-                    }
-                }
-            }
-    }
+    fun checkStillCurrent(before: PlaceBefore) =
+        inTurnLater {
+            val row = rowOf(before.bookId)
+            if (row != null && !isLeftByJump(row, before)) before.fromElsewhere = row
+        }
+
+    /** Whether [row] is as the jump of [before] found it or left it; if not, something newer than the jump wrote it. */
+    private fun isLeftByJump(
+        row: PlaybackPosition,
+        before: PlaceBefore,
+    ): Boolean = [before.place, before.saved, lastSaved[before.bookId]].any(row::isSamePlaceAs)
 
     /**
      * The preparer is starting [bookId] and found [local] in Room and [server] on the server. When one is newer than
@@ -143,7 +177,7 @@ internal class PlaceGuard(
         local: PlaybackPosition?,
         server: PlaybackPositionSyncPayload?,
     ) {
-        val before = jumpedFrom.value[bookId]?.takeIf { it.savedSince == null } ?: return
+        val before = jumpedFrom.value[bookId]?.takeUnless { it.hasSavedSince } ?: return
         val newest = newerPlace(local, server?.toPlace()) ?: return
         if (newerPlace(before.place, newest) !== newest) return
         // The server doesn't carry the day a book was started; this device's stands.
@@ -152,8 +186,9 @@ internal class PlaceGuard(
 
     /**
      * Return the book of [before] to its place, or to [livePositionMs] in it when the playhead was ahead of what was
-     * saved. Nothing is written when nothing has changed since the jump. Unless the player [keepsPlaying] the book,
-     * nothing it still reports is saved until the book next starts. If the place can't be put back, the saves stand.
+     * saved. Nothing is written when nothing has changed since the jump, or when another device or the listener has
+     * written a newer place. Whatever the player reported so far is no longer saved, and unless it [keepsPlaying] the
+     * book, nor is anything it still reports until the book next starts. If the place can't be put back, those stand.
      */
     fun putBack(
         before: PlaceBefore,
@@ -161,41 +196,43 @@ internal class PlaceGuard(
         keepsPlaying: Boolean = false,
     ) {
         val bookId = before.bookId
+        putBacks.update { it + (bookId to (it[bookId] ?: 0) + 1) }
         if (!keepsPlaying) setAside.update { it + bookId }
         jumpedFrom.update { if (it[bookId] === before) it - bookId else it }
-        val job =
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                val read = before.read.await()
-                val put =
-                    if (read is AppResult.Failure && before.fromElsewhere == null) {
-                        read
-                    } else {
-                        writes.withLock { write(before, livePositionMs) }
-                    }
-                when (put) {
-                    is AppResult.Success -> {
-                        logger.info { "Jump undone: ${bookId.value} is back at its place" }
-                    }
-
-                    is AppResult.Failure -> {
-                        started(bookId)
-                        errorBus.emit(put.error)
-                    }
-                }
+        inTurnLater {
+            val put = write(before, livePositionMs)
+            if (put is AppResult.Failure) {
+                started(bookId)
+                errorBus.emit(put.error)
             }
-        putBacks.update { it + (bookId to job) }
+        }
     }
 
     private suspend fun write(
         before: PlaceBefore,
         livePositionMs: Long?,
     ): AppResult<Unit> {
+        val bookId = before.bookId
+        (before.read as? AppResult.Failure)?.takeIf { before.fromElsewhere == null }?.let { return it }
         val place = before.place?.run { copy(positionMs = livePositionMs ?: positionMs) }
-        val row = rowOf(before.bookId)
+        val row = rowOf(bookId)
         // A place only the server knows yet needs no writing either: while the row stands as it did, sync brings it.
         val isUntouched = row.isSameRowAs(place) || (livePositionMs == null && row.isSameRowAs(before.saved))
         if (isUntouched) return AppResult.Success(Unit)
-        return positionRepository.savePlaybackState(before.bookId, PlaybackUpdate.PutBack(place))
+        if (row != null && !isLeftByJump(row, before)) {
+            logger.info { "Undo came too late for ${bookId.value}: it has a newer place, which stands" }
+            return AppResult.Success(Unit)
+        }
+        return positionRepository.savePlaybackState(bookId, PlaybackUpdate.PutBack(place)).onSuccess {
+            // A playhead is this player's own. Anything else is as much its own as it was before the jump.
+            lastSaved[bookId] = if (livePositionMs != null) rowOf(bookId) else before.lastSaved
+            logger.info { "Jump undone: ${bookId.value} is back at its place" }
+        }
+    }
+
+    /** Runs [block] when its turn comes, which is ahead of anything asked for after this call. */
+    private fun inTurnLater(block: suspend () -> Unit) {
+        val _ = scope.launch(turns) { turn.withLock { block() } }
     }
 
     private suspend fun rowOf(bookId: BookId): PlaybackPosition? =
