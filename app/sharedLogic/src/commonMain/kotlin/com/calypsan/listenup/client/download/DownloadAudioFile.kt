@@ -10,6 +10,7 @@ import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -18,6 +19,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.io.buffered
@@ -53,14 +55,13 @@ private const val PROGRESS_BYTES_INTERVAL = 256 * 1024L // 256KB — emit progre
  *
  * Features:
  * - Signed URL resolution via [PlaybackService.prepare]
- * - Resume support (Range headers)
+ * - Resume support (Range headers); a partial of the full size or more starts over
  * - Progress updates via [setProgress] lambda
  * - Cancellation handling via [isStopped] lambda
  * - [DownloadError.InsufficientStorage] when a write to the temp file fails while the device has
  *   less free space ([availableBytes]) than the download still needs — decided where the bytes are
  *   written, never by reading an error message
  */
-@Suppress("CyclomaticComplexMethod", "CognitiveComplexMethod")
 internal suspend fun downloadAudioFile(
     audioFileId: String,
     bookId: String,
@@ -77,146 +78,197 @@ internal suspend fun downloadAudioFile(
 ): AppResult<Unit> =
     suspendRunCatching {
         withContext(IODispatcher) {
+            val [destPath, tempPath] = fileManager.downloadPaths(bookId, audioFileId, filename)
+            val savedBytes = resumableBytes(tempPath, expectedSize)
             // Resolve the signed download URL from PlaybackService.prepare.
             // The download HTTP client uses a defaultRequest base URL, so the URL must be
             // RELATIVE (e.g. /api/v1/audio/{book}/{fileId}?u=&exp=&sig=).
-            val resolved =
-                resolveDownloadUrl(
-                    bookId = bookId,
+            val url = resolveDownloadUrl(bookId, audioFileId, prepareRepository).url
+            val fetchFrom: suspend (Long) -> Long = { startByte ->
+                fetchToTemp(
+                    url = url,
+                    startByte = startByte,
+                    tempPath = tempPath,
                     audioFileId = audioFileId,
-                    prepareRepository = prepareRepository,
+                    expectedSize = expectedSize,
+                    httpClient = httpClient,
+                    repository = repository,
+                    isStopped = isStopped,
+                    setProgress = setProgress,
+                    yieldToPlayback = yieldToPlayback,
+                    availableBytes = availableBytes,
                 )
-            val url = resolved.url
-
-            val [destPath, tempPath] = fileManager.downloadPaths(bookId, audioFileId, filename)
-
-            // Resume support: if a partial tempFile exists, send Range header.
-            val startByte =
-                if (SystemFileSystem.exists(tempPath)) {
-                    SystemFileSystem.metadataOrNull(tempPath)?.size ?: 0L
-                } else {
-                    0L
+            }
+            val sizeBytes =
+                try {
+                    fetchFrom(savedBytes)
+                } catch (e: ResponseException) {
+                    if (e.response.status != HttpStatusCode.RequestedRangeNotSatisfiable) throw e
+                    // The partial reaches the end of the server's file or past it, so it can never be resumed:
+                    // kept, every later try would be refused the same way.
+                    logger.warn { "download: partial cannot be resumed, starting over file=$audioFileId" }
+                    SystemFileSystem.delete(tempPath)
+                    fetchFrom(0L)
                 }
 
-            httpClient
-                .prepareGet(url) {
-                    if (startByte > 0) {
-                        header(HttpHeaders.Range, "bytes=$startByte-")
-                        logger.debug { "Resuming download from byte $startByte" }
-                    }
-                }.execute { response ->
-                    // HttpResponseValidator (installed by ApiClientFactory) raises typed exceptions on
-                    // non-2xx; we only see successful or partial-content responses here. Status code 206
-                    // is success per RFC 7233; treat it the same as 200.
-
-                    // Range-honored guard: we only send a Range header when startByte > 0. A 200 OK back
-                    // means the server (or an intervening proxy) IGNORED the Range and is streaming the
-                    // WHOLE body. Appending that full body onto the partial temp would yield a corrupt
-                    // startByte+fullSize file. Truncate the temp and restart cleanly from byte 0 instead.
-                    val serverIgnoredRange = startByte > 0 && response.status != HttpStatusCode.PartialContent
-                    if (serverIgnoredRange) {
-                        logger.warn {
-                            "Server ignored Range for $audioFileId (status ${response.status.value}); " +
-                                "restarting from byte 0 to avoid a corrupt append"
-                        }
-                        SystemFileSystem.delete(tempPath)
-                    }
-                    val effectiveStartByte = if (serverIgnoredRange) 0L else startByte
-
-                    val contentLength = response.contentLength() ?: -1L
-                    val totalSize =
-                        if (effectiveStartByte > 0 && response.status == HttpStatusCode.PartialContent) {
-                            effectiveStartByte + contentLength
-                        } else {
-                            contentLength
-                        }
-
-                    // Update total size in DB up front so the UI shows progress against the right denominator.
-                    if (totalSize > 0) {
-                        // Progress write is best-effort UI feedback; a dropped update is corrected by the next tick.
-                        val _ = repository.updateProgress(audioFileId, effectiveStartByte, totalSize)
-                    }
-
-                    // Stream the body into the temp file. Append mode iff we're genuinely resuming.
-                    val channel = response.bodyAsChannel()
-                    var totalBytesRead = effectiveStartByte
-                    val bytesStillNeeded = { if (totalSize > 0) totalSize - totalBytesRead else BUFFER_SIZE.toLong() }
-                    val sink =
-                        writingToDisk(bytesStillNeeded(), availableBytes) {
-                            SystemFileSystem.sink(tempPath, append = effectiveStartByte > 0).buffered()
-                        }
-                    try {
-                        val buffer = ByteArray(BUFFER_SIZE)
-                        var lastProgressUpdate = 0L
-                        var lastProgressBytes = effectiveStartByte
-
-                        while (!channel.isClosedForRead) {
-                            if (isStopped()) {
-                                throw CancellationException("Download stopped")
-                            }
-                            // Soft-pause between chunks while playback is buffering a stream, so the
-                            // stream gets the bandwidth. Keeps the connection + partial file warm
-                            // (no cancel). The caller bounds how long this can suspend.
-                            yieldToPlayback()
-
-                            val read = channel.readAvailable(buffer, 0, buffer.size)
-                            if (read <= 0) continue
-                            writingToDisk(bytesStillNeeded(), availableBytes) { sink.write(buffer, 0, read) }
-                            totalBytesRead += read
-
-                            val now = currentEpochMilliseconds()
-                            val sinceLastProgress = totalBytesRead - lastProgressBytes
-                            if (now - lastProgressUpdate > PROGRESS_INTERVAL_MS ||
-                                sinceLastProgress >= PROGRESS_BYTES_INTERVAL
-                            ) {
-                                if (totalSize > 0) {
-                                    val _ = repository.updateProgress(audioFileId, totalBytesRead, totalSize)
-                                }
-                                setProgress(totalBytesRead, totalSize)
-                                lastProgressUpdate = now
-                                lastProgressBytes = totalBytesRead
-                            }
-                        }
-                    } finally {
-                        writingToDisk(bytesStillNeeded(), availableBytes) { sink.close() }
-                    }
-
-                    // Integrity gate. Prefer the caller's [expectedSize]; fall back to the server's
-                    // advertised total ([totalSize], from Content-Length, adjusted for resume). A
-                    // download we cannot verify against ANY known size is a FAILURE — a stream that
-                    // closes early without a transport error would otherwise be atomicMove'd and
-                    // markCompleted'd at a bogus 100%.
-                    val writtenSize = SystemFileSystem.metadataOrNull(tempPath)?.size ?: 0L
-                    val verificationTarget = if (expectedSize > 0) expectedSize else totalSize
-                    if (verificationTarget > 0) {
-                        if (writtenSize != verificationTarget) {
-                            SystemFileSystem.delete(tempPath)
-                            throw downloadFailure(
-                                "Size mismatch for $audioFileId: expected $verificationTarget, got $writtenSize",
-                            )
-                        }
-                    } else {
-                        SystemFileSystem.delete(tempPath)
-                        throw downloadFailure(
-                            "Download for $audioFileId is unverifiable (no expected size and no " +
-                                "Content-Length); failing rather than finalizing a possibly-truncated file",
-                        )
-                    }
-
-                    // Move temp to final destination via FileManager.
-                    if (!fileManager.moveFile(tempPath, destPath)) {
-                        throw downloadFailure("Failed to move temp file to destination")
-                    }
-
-                    recordCompletion(
-                        repository = repository,
-                        audioFileId = audioFileId,
-                        destPath = destPath,
-                        filename = filename,
-                    )
+            // Together, whatever stops the run: between the two, a stop would leave a finished file that no row
+            // knows of, to be downloaded again. A row cancelled or deleted meanwhile still wins in the second.
+            withContext(NonCancellable) {
+                if (!fileManager.moveFile(tempPath, destPath)) {
+                    // Storage that refused the flush may have lost the bytes and not say so again, so they are not
+                    // trusted by the next try, which starts over.
+                    SystemFileSystem.delete(tempPath, mustExist = false)
+                    throw downloadFailure("Failed to move temp file to destination")
                 }
+                recordCompletion(
+                    repository = repository,
+                    audioFileId = audioFileId,
+                    destPath = destPath,
+                    sizeBytes = sizeBytes,
+                    filename = filename,
+                )
+            }
         }
     }
+
+/**
+ * How many bytes of [tempPath] a download can go on from. A partial that has reached [expectedSize] is deleted and
+ * starts over, because a power cut can keep a file's length and lose its last bytes, which nothing would notice later.
+ */
+private fun resumableBytes(
+    tempPath: Path,
+    expectedSize: Long,
+): Long {
+    val savedBytes = SystemFileSystem.metadataOrNull(tempPath)?.size ?: 0L
+    if (expectedSize <= 0 || savedBytes < expectedSize) return savedBytes
+    SystemFileSystem.delete(tempPath)
+    return 0L
+}
+
+/**
+ * Fetches the file from [startByte] on into [tempPath], and returns its size once it is known to be whole. A file of
+ * the wrong size, or of one that cannot be checked, is deleted and fails.
+ */
+@Suppress("CyclomaticComplexMethod", "CognitiveComplexMethod")
+private suspend fun fetchToTemp(
+    url: String,
+    startByte: Long,
+    tempPath: Path,
+    audioFileId: String,
+    expectedSize: Long,
+    httpClient: HttpClient,
+    repository: DownloadRepository,
+    isStopped: () -> Boolean,
+    setProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    yieldToPlayback: suspend () -> Unit,
+    availableBytes: () -> Long,
+): Long =
+    httpClient
+        .prepareGet(url) {
+            if (startByte > 0) {
+                header(HttpHeaders.Range, "bytes=$startByte-")
+                logger.debug { "Resuming download from byte $startByte" }
+            }
+        }.execute { response ->
+            // HttpResponseValidator (installed by ApiClientFactory) raises typed exceptions on
+            // non-2xx; we only see successful or partial-content responses here. Status code 206
+            // is success per RFC 7233; treat it the same as 200.
+
+            // Range-honored guard: we only send a Range header when startByte > 0. A 200 OK back
+            // means the server (or an intervening proxy) IGNORED the Range and is streaming the
+            // WHOLE body. Appending that full body onto the partial temp would yield a corrupt
+            // startByte+fullSize file. Truncate the temp and restart cleanly from byte 0 instead.
+            val serverIgnoredRange = startByte > 0 && response.status != HttpStatusCode.PartialContent
+            if (serverIgnoredRange) {
+                logger.warn {
+                    "Server ignored Range for $audioFileId (status ${response.status.value}); " +
+                        "restarting from byte 0 to avoid a corrupt append"
+                }
+                SystemFileSystem.delete(tempPath)
+            }
+            val effectiveStartByte = if (serverIgnoredRange) 0L else startByte
+
+            val contentLength = response.contentLength() ?: -1L
+            val totalSize =
+                if (effectiveStartByte > 0 && response.status == HttpStatusCode.PartialContent) {
+                    effectiveStartByte + contentLength
+                } else {
+                    contentLength
+                }
+
+            // Update total size in DB up front so the UI shows progress against the right denominator.
+            if (totalSize > 0) {
+                // Progress write is best-effort UI feedback; a dropped update is corrected by the next tick.
+                val _ = repository.updateProgress(audioFileId, effectiveStartByte, totalSize)
+            }
+
+            // Stream the body into the temp file. Append mode iff we're genuinely resuming.
+            val channel = response.bodyAsChannel()
+            var totalBytesRead = effectiveStartByte
+            val bytesStillNeeded = { if (totalSize > 0) totalSize - totalBytesRead else BUFFER_SIZE.toLong() }
+            val sink =
+                writingToDisk(bytesStillNeeded(), availableBytes) {
+                    SystemFileSystem.sink(tempPath, append = effectiveStartByte > 0).buffered()
+                }
+            try {
+                val buffer = ByteArray(BUFFER_SIZE)
+                var lastProgressUpdate = 0L
+                var lastProgressBytes = effectiveStartByte
+
+                while (!channel.isClosedForRead) {
+                    if (isStopped()) {
+                        throw CancellationException("Download stopped")
+                    }
+                    // Soft-pause between chunks while playback is buffering a stream, so the
+                    // stream gets the bandwidth. Keeps the connection + partial file warm
+                    // (no cancel). The caller bounds how long this can suspend.
+                    yieldToPlayback()
+
+                    val read = channel.readAvailable(buffer, 0, buffer.size)
+                    if (read <= 0) continue
+                    writingToDisk(bytesStillNeeded(), availableBytes) { sink.write(buffer, 0, read) }
+                    totalBytesRead += read
+
+                    val now = currentEpochMilliseconds()
+                    val sinceLastProgress = totalBytesRead - lastProgressBytes
+                    if (now - lastProgressUpdate > PROGRESS_INTERVAL_MS ||
+                        sinceLastProgress >= PROGRESS_BYTES_INTERVAL
+                    ) {
+                        if (totalSize > 0) {
+                            val _ = repository.updateProgress(audioFileId, totalBytesRead, totalSize)
+                        }
+                        setProgress(totalBytesRead, totalSize)
+                        lastProgressUpdate = now
+                        lastProgressBytes = totalBytesRead
+                    }
+                }
+            } finally {
+                writingToDisk(bytesStillNeeded(), availableBytes) { sink.close() }
+            }
+
+            // Integrity gate. Prefer the caller's [expectedSize]; fall back to the server's
+            // advertised total ([totalSize], from Content-Length, adjusted for resume). A
+            // download we cannot verify against ANY known size is a FAILURE — a stream that
+            // closes early without a transport error would otherwise be atomicMove'd and
+            // markCompleted'd at a bogus 100%.
+            val writtenSize = SystemFileSystem.metadataOrNull(tempPath)?.size ?: 0L
+            val verificationTarget = if (expectedSize > 0) expectedSize else totalSize
+            if (verificationTarget > 0) {
+                if (writtenSize != verificationTarget) {
+                    SystemFileSystem.delete(tempPath)
+                    throw downloadFailure(
+                        "Size mismatch for $audioFileId: expected $verificationTarget, got $writtenSize",
+                    )
+                }
+            } else {
+                SystemFileSystem.delete(tempPath)
+                throw downloadFailure(
+                    "Download for $audioFileId is unverifiable (no expected size and no " +
+                        "Content-Length); failing rather than finalizing a possibly-truncated file",
+                )
+            }
+            writtenSize
+        }
 
 /**
  * Runs one write to the temp file. A write the platform refuses while fewer than
@@ -252,6 +304,7 @@ private suspend fun recordCompletion(
     repository: DownloadRepository,
     audioFileId: String,
     destPath: Path,
+    sizeBytes: Long,
     filename: String,
 ) {
     when (
@@ -259,6 +312,7 @@ private suspend fun recordCompletion(
             repository.markCompleted(
                 audioFileId = audioFileId,
                 localPath = destPath.toString(),
+                sizeBytes = sizeBytes,
                 completedAt = currentEpochMilliseconds(),
             )
     ) {

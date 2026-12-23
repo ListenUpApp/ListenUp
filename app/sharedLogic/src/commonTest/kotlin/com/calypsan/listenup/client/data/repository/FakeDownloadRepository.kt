@@ -99,13 +99,21 @@ internal open class FakeDownloadRepository(
         downloadedBytes: Long,
         totalBytes: Long,
     ): AppResult<Unit> {
-        update(audioFileId) { it.copy(downloadedBytes = downloadedBytes, totalBytes = totalBytes) }
+        // Mirror the production guarded DAO query: a finished row keeps the size of its file.
+        update(audioFileId) { entry ->
+            if (entry.state == DownloadState.COMPLETED) {
+                entry
+            } else {
+                entry.copy(downloadedBytes = downloadedBytes, totalBytes = totalBytes)
+            }
+        }
         return AppResult.Success(Unit)
     }
 
     override suspend fun markCompleted(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
     ): AppResult<Boolean> {
         markCompletedFailure?.let { return AppResult.Failure(it) }
@@ -120,7 +128,8 @@ internal open class FakeDownloadRepository(
                     state = DownloadState.COMPLETED,
                     localPath = localPath,
                     completedAt = completedAt,
-                    downloadedBytes = entry.totalBytes,
+                    totalBytes = sizeBytes,
+                    downloadedBytes = sizeBytes,
                 )
             }
         }

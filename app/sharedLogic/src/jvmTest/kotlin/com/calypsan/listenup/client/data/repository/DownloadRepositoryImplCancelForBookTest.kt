@@ -129,6 +129,10 @@ private class FailingUpdateStateDownloadDao(
 
     override suspend fun getLocalPaths(audioFileIds: List<String>): List<AudioFileLocalPath> = []
 
+    override suspend fun getRefetchableLocalPaths(): List<AudioFileLocalPath> = []
+
+    override suspend fun releaseCutShort(audioFileId: String): Int = error("not needed by cancelForBook")
+
     override suspend fun insert(download: DownloadEntity) = error("not needed by cancelForBook")
 
     override suspend fun insertAll(downloads: List<DownloadEntity>) = error("not needed by cancelForBook")
@@ -171,12 +175,6 @@ private class FailingUpdateStateDownloadDao(
 
     override suspend fun releaseOrphan(audioFileId: String): Int = error("not needed by cancelForBook")
 
-    override suspend fun updateStateForBookExcluding(
-        bookId: String,
-        newState: DownloadState,
-        excludeState: DownloadState,
-    ) = error("not needed by cancelForBook")
-
     override suspend fun updateProgress(
         audioFileId: String,
         downloaded: Long,
@@ -186,6 +184,7 @@ private class FailingUpdateStateDownloadDao(
     override suspend fun markCompletedWithState(
         audioFileId: String,
         localPath: String,
+        sizeBytes: Long,
         completedAt: Long,
         state: DownloadState,
     ): Int = error("not needed by cancelForBook")
