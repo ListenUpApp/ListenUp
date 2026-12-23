@@ -80,17 +80,22 @@ fun <T> List<T>.groupIntoSittings(spanOf: (T) -> ListenSpan): List<Sitting<T>> =
         .sortedByDescending { it.endedAtMs }
 
 /** Splits one person's time with one book, oldest first, wherever the idle gap exceeds [RealListen.SITTING_GAP_MS]. */
-private fun <T> List<Pair<T, ListenSpan>>.splitAtGaps(): List<List<Pair<T, ListenSpan>>> =
-    fold(mutableListOf<MutableList<Pair<T, ListenSpan>>>()) { sittings, listen ->
+private fun <T> List<Pair<T, ListenSpan>>.splitAtGaps(): List<List<Pair<T, ListenSpan>>> {
+    val sittings = mutableListOf<MutableList<Pair<T, ListenSpan>>>()
+    var latestEndMs = 0L
+    for (listen in this) {
+        val span = listen.second
         val current = sittings.lastOrNull()
-        val lastEnd = current?.maxOf { [_, span] -> span.endedAtMs }
-        if (current != null && lastEnd != null && listen.second.startedAtMs - lastEnd <= RealListen.SITTING_GAP_MS) {
+        if (current != null && span.startedAtMs - latestEndMs <= RealListen.SITTING_GAP_MS) {
             current += listen
+            latestEndMs = maxOf(latestEndMs, span.endedAtMs)
         } else {
             sittings += mutableListOf(listen)
+            latestEndMs = span.endedAtMs
         }
-        sittings
     }
+    return sittings
+}
 
 private fun <T> List<Pair<T, ListenSpan>>.toSitting(): Sitting<T> {
     val spans = map { [_, span] -> span }
