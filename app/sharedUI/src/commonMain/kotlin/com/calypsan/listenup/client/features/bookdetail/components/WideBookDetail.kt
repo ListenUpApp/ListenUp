@@ -64,6 +64,7 @@ fun WideBookDetail(
     isPreparing: Boolean = false,
     /** Book Detail's last-match row, at the top of the main column. */
     lastMatchRow: @Composable (Modifier) -> Unit = {},
+    listeningRow: @Composable (Modifier) -> Unit = {},
     /** Scroll the Readers card into view once, on arrival. */
     landOnReaders: Boolean = false,
 ) {
@@ -129,6 +130,7 @@ fun WideBookDetail(
                 isPreparing = isPreparing,
                 onShowCast = { castRole = it },
                 summary = readers.summary,
+                listeningRow = listeningRow,
                 onOpenReaders = {
                     scope.launch { readersRequester.bringIntoView() }
                     focusReadersHeading = true
@@ -179,6 +181,7 @@ private fun WideHero(
     isPreparing: Boolean,
     onShowCast: (CastRole) -> Unit,
     summary: ReadersSummary?,
+    listeningRow: @Composable (Modifier) -> Unit,
     onOpenReaders: () -> Unit,
 ) {
     val book = state.book
@@ -242,6 +245,7 @@ private fun WideHero(
                     onAddToShelf = actions.onAddToShelfClick,
                 )
             }
+            if (!state.isHeld) listeningRow(Modifier.padding(top = Spacing.lg))
         },
         social = {
             // Hidden for a held book, as its Readers section is.
