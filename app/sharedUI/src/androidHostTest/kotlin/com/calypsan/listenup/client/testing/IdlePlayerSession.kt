@@ -61,7 +61,7 @@ internal fun idlePlayerSession(scope: CoroutineScope): PlayerSession =
  * An engine holding nothing that refuses every load: these screens never play. (`NativePlayerEngine`'s
  * constructor is internal to `:app:sharedLogic`, so this module brings its own.)
  */
-private object IdlePlayerEngine : PlayerEngine {
+internal object IdlePlayerEngine : PlayerEngine {
     override val loadedBookId: StateFlow<BookId?> = MutableStateFlow(null)
     override val phase: StateFlow<EnginePhase> = MutableStateFlow(EnginePhase.IDLE)
     override val positionMs: StateFlow<Long> = MutableStateFlow(0L)

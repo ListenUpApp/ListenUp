@@ -21,6 +21,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -30,6 +32,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class) // getCompleted: the answer has to be there already
 class PlaybackStarterTest :
     FunSpec({
         test("a book that starts playing answers Success with its id") {
@@ -38,7 +41,7 @@ class PlaybackStarterTest :
                     rig.withBook("b1")
                     runCurrent()
 
-                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Success(BookId("b1"))
+                    starter.playAndAwait(BookId("b1")) shouldBe playing("b1")
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 }
             }
@@ -57,7 +60,7 @@ class PlaybackStarterTest :
                     answer.isCompleted shouldBe false
 
                     gate.complete(Unit)
-                    answer.await() shouldBe AppResult.Success(BookId("b1"))
+                    answer.await() shouldBe playing("b1")
                 }
             }
         }
@@ -99,7 +102,7 @@ class PlaybackStarterTest :
                     rig.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.UnsupportedFormat())
 
                     rig.engine.loadResult = AppResult.Success(EngineLoad(ServerConversion.COVERED))
-                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Success(BookId("b1"))
+                    starter.playAndAwait(BookId("b1")) shouldBe playing("b1")
                 }
             }
         }
@@ -111,7 +114,7 @@ class PlaybackStarterTest :
                     rig.engine.loadSuspension = { CompletableDeferred<Unit>().await() }
                     runCurrent()
 
-                    var answered: AppResult<BookId>? = null
+                    var answered: AppResult<StartEnding>? = null
                     val caller = launch { answered = starter.playAndAwait(BookId("b1")) }
                     runCurrent()
                     caller.cancel()
@@ -269,33 +272,108 @@ class PlaybackStarterTest :
             }
         }
 
-        test("a requested book whose load another book's start supersedes never answers Success") {
-            runTest {
-                withRig { rig, starter ->
-                    rig.withBook("x")
-                    rig.withBook("y")
-                    val gate = CompletableDeferred<Unit>()
-                    rig.engine.loadSuspension = { gate.await() }
+        test("a requested book whose load another book's start supersedes answers at once that it was taken over") {
+            waitingForALoad { rig, answer, gate ->
+                rig.withBook("x")
+                rig.session.playBook(BookId("x"), startAtMs = null)
+                runCurrent()
+
+                answer.getCompleted() shouldBe takenOver("y")
+
+                gate.complete(Unit)
+                runCurrent()
+                rig.loaded.bookId shouldBe BookId("x")
+                rig.loaded.phase shouldBe PlayerPhase.Playing
+            }
+        }
+
+        test("a requested book another caller's start replaces was taken over") {
+            waitingForALoad { rig, answer, _ ->
+                rig.withBook("x")
+                rig.session.playBookFor(CallerStart(BookId("x")))
+                runCurrent()
+
+                answer.getCompleted() shouldBe takenOver("y")
+            }
+        }
+
+        test("a requested book replaced by one the player starts itself, as from the car, was taken over") {
+            buffering { rig, answer ->
+                rig.withBook("x")
+                engineStartsItself(rig, "x")
+
+                answer.getCompleted() shouldBe takenOver("y")
+            }
+        }
+
+        test("a book paused while it loads was taken over, and is answered at once") {
+            waitingForALoad { rig, answer, _ ->
+                rig.session.pause()
+                runCurrent()
+
+                answer.getCompleted() shouldBe takenOver("y")
+            }
+        }
+
+        test("a book paused while it buffers was taken over, by Pause or by the one play and pause button") {
+            for (pause in [PlayerSession::pause, PlayerSession::playPause]) {
+                buffering { rig, answer ->
+                    pause(rig.session)
                     runCurrent()
 
-                    val answer =
-                        async(start = CoroutineStart.UNDISPATCHED) {
-                            starter.playAndAwait(BookId("y"), within = 10.seconds)
-                        }
-                    runCurrent()
-                    rig.session.playBook(BookId("x"), startAtMs = null)
-                    gate.complete(Unit)
-                    runCurrent()
-                    rig.loaded.phase shouldBe PlayerPhase.Playing
-
-                    answer
-                        .await()
-                        .shouldBeInstanceOf<AppResult.Failure>()
-                        .error
-                        .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
-                    rig.loaded.bookId shouldBe BookId("x")
-                    rig.loaded.phase shouldBe PlayerPhase.Playing
+                    answer.getCompleted() shouldBe takenOver("y")
                 }
+            }
+        }
+
+        test("a book closed while it loads was taken over") {
+            waitingForALoad { rig, answer, _ ->
+                rig.session.closeBook()
+                runCurrent()
+
+                answer.getCompleted() shouldBe takenOver("y")
+            }
+        }
+
+        test("the listener's own Play of the book is no takeover: the answer waits, and is that it plays") {
+            waitingForALoad { rig, answer, gate ->
+                rig.session.playBook(BookId("y"), startAtMs = null)
+                rig.session.playBook(BookId("y"), startAtMs = 5_000)
+                runCurrent()
+                answer.isCompleted shouldBe false
+
+                gate.complete(Unit)
+                runCurrent()
+
+                answer.getCompleted() shouldBe playing("y")
+            }
+        }
+
+        test("a book the listener played as well, then paused, was taken over") {
+            waitingForALoad { rig, answer, _ ->
+                rig.session.playBook(BookId("y"), startAtMs = null)
+                rig.session.pause()
+                runCurrent()
+
+                answer.getCompleted() shouldBe takenOver("y")
+            }
+        }
+
+        test("one caller giving up is no takeover for another who waits for the same book") {
+            buffering { rig, first ->
+                rig.engine.phaseAfterPlay = EnginePhase.BUFFERING
+                val second =
+                    async(start = CoroutineStart.UNDISPATCHED) { rig.starter().playAndAwait(BookId("y"), within = 20.seconds) }
+
+                first.await().shouldBeInstanceOf<AppResult.Failure>()
+                runCurrent()
+                second.isCompleted shouldBe false
+
+                second
+                    .await()
+                    .shouldBeInstanceOf<AppResult.Failure>()
+                    .error
+                    .shouldBeInstanceOf<PlaybackError.CouldNotStart>()
             }
         }
 
@@ -309,7 +387,7 @@ class PlaybackStarterTest :
                     runCurrent()
                     rig.loaded.phase shouldBe PlayerPhase.Paused
 
-                    starter.playAndAwait(BookId("b1")) shouldBe AppResult.Success(BookId("b1"))
+                    starter.playAndAwait(BookId("b1")) shouldBe playing("b1")
                     rig.engine.loads.size shouldBe 1
                 }
             }
@@ -461,7 +539,7 @@ class PlaybackStarterTest :
                     runCurrent()
                     rig.engine.calls.clear()
 
-                    answer.await().shouldBeInstanceOf<AppResult.Failure>()
+                    answer.await() shouldBe takenOver("b1")
                     runCurrent()
 
                     rig.engine.calls shouldNotContain "pause"
@@ -490,7 +568,7 @@ class PlaybackStarterTest :
                     runCurrent()
                     rig.engine.calls.clear()
 
-                    first.await().shouldBeInstanceOf<AppResult.Failure>()
+                    first.await() shouldBe takenOver("b1")
                     runCurrent()
                     rig.engine.calls shouldNotContain "pause"
                     rig.engine.phase.value shouldBe EnginePhase.BUFFERING
@@ -520,7 +598,7 @@ class PlaybackStarterTest :
                     engineStartsItself(rig, "b1")
                     rig.engine.calls.clear()
 
-                    answer.await().shouldBeInstanceOf<AppResult.Failure>()
+                    answer.await() shouldBe takenOver("b1")
                     runCurrent()
 
                     rig.engine.calls shouldNotContain "pause"
@@ -597,7 +675,7 @@ class PlaybackStarterTest :
                     rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "recent")]
                     runCurrent()
 
-                    starter.resumeAndAwait() shouldBe AppResult.Success(BookId("loaded"))
+                    starter.resumeAndAwait() shouldBe playing("loaded")
                     rig.loaded.bookId shouldBe BookId("loaded")
                 }
             }
@@ -610,7 +688,7 @@ class PlaybackStarterTest :
                     rig.home.continueListeningBooks = [testContinueListeningBook(bookId = "recent")]
                     runCurrent()
 
-                    starter.resumeAndAwait() shouldBe AppResult.Success(BookId("recent"))
+                    starter.resumeAndAwait() shouldBe playing("recent")
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 }
             }
@@ -639,6 +717,10 @@ class PlaybackStarterTest :
         }
     })
 
+private fun playing(id: String) = AppResult.Success(StartEnding.Playing(BookId(id)))
+
+private fun takenOver(id: String) = AppResult.Success(StartEnding.TakenOver(BookId(id)))
+
 private val xPlaying = PlayerSessionState.Loaded(BookId("x"), PlayerPhase.Playing, isEngineBound = true)
 
 /** [id] loaded, played by the listener and paused, so a later Play resumes it without a load. */
@@ -666,6 +748,34 @@ private fun TestScope.engineStartsItself(
     rig.loaded.phase shouldBe PlayerPhase.Buffering
 }
 
+/** Runs [body] while a caller waits up to 10 s for book "y", whose load ends when the gate is completed. */
+private suspend fun waitingForALoad(
+    body: suspend TestScope.(PlayerSessionRig, Deferred<AppResult<StartEnding>>, CompletableDeferred<Unit>) -> Unit,
+) {
+    val gate = CompletableDeferred<Unit>()
+    waitingForY(setUp = { it.engine.loadSuspension = { gate.await() } }) { rig, answer -> body(rig, answer, gate) }
+}
+
+/** Runs [body] while a caller waits up to 10 s for book "y", which is loaded and buffers. */
+private suspend fun buffering(body: suspend TestScope.(PlayerSessionRig, Deferred<AppResult<StartEnding>>) -> Unit) =
+    waitingForY(setUp = { it.engine.phaseAfterLoad = EnginePhase.BUFFERING }, body)
+
+private suspend fun waitingForY(
+    setUp: (PlayerSessionRig) -> Unit,
+    body: suspend TestScope.(PlayerSessionRig, Deferred<AppResult<StartEnding>>) -> Unit,
+) = runTest {
+    withRig { rig, starter ->
+        rig.withBook("y")
+        setUp(rig)
+        runCurrent()
+        val answer =
+            async(start = CoroutineStart.UNDISPATCHED) { starter.playAndAwait(BookId("y"), within = 10.seconds) }
+        runCurrent()
+        answer.isCompleted shouldBe false
+        body(rig, answer)
+    }
+}
+
 /** Runs [body] over a [PlayerSessionRig] and a [PlaybackStarter] on its session, closing the rig after. */
 private suspend fun TestScope.withRig(
     storedBookId: String? = null,
@@ -674,19 +784,21 @@ private suspend fun TestScope.withRig(
 ) {
     val rig = PlayerSessionRig(this, storedBookId = storedBookId)
     try {
-        val starter =
-            PlaybackStarter(
-                session = rig.session,
-                loadedBooks = rig.loadedBooks,
-                homeRepository = home ?: rig.home,
-                bookRepository = rig.books,
-                inboxRepository = rig.inbox,
-            )
-        body(rig, starter)
+        body(rig, rig.starter(home ?: rig.home))
     } finally {
         rig.close()
     }
 }
+
+/** A [PlaybackStarter] on this rig's session. */
+private fun PlayerSessionRig.starter(home: HomeRepository = this.home) =
+    PlaybackStarter(
+        session = session,
+        loadedBooks = loadedBooks,
+        homeRepository = home,
+        bookRepository = books,
+        inboxRepository = inbox,
+    )
 
 /** A [HomeRepository] whose Continue Listening read always fails with [error]. */
 private class FailingHomeRepository(

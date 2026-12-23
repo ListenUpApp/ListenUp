@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.widget
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.playback.StartEnding
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
@@ -119,7 +120,7 @@ class WidgetCommandsTest :
 
 private class CommandRig(
     clock: TimeSource,
-    outcome: AppResult<BookId> = AppResult.Success(BookId("orbit")),
+    outcome: AppResult<StartEnding> = AppResult.Success(StartEnding.Playing(BookId("orbit"))),
     nowListening: Flow<NowListening> = flowOf(listening()),
     startTakesAllItsTime: Boolean = false,
     everythingHangs: Boolean = false,
@@ -150,7 +151,7 @@ private class CommandRig(
 }
 
 private class FakeWidgetPlayer(
-    private val outcome: AppResult<BookId>,
+    private val outcome: AppResult<StartEnding>,
     private val takesAllItsTime: Boolean,
 ) : WidgetPlayer {
     val played = mutableListOf<BookId>()
@@ -159,7 +160,7 @@ private class FakeWidgetPlayer(
     override suspend fun play(
         bookId: BookId,
         within: Duration,
-    ): AppResult<BookId> {
+    ): AppResult<StartEnding> {
         played += bookId
         if (takesAllItsTime) delay(within)
         return outcome
