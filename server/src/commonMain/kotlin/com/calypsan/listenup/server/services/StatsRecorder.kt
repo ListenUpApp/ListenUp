@@ -152,7 +152,7 @@ class StatsRecorder(
     private suspend fun recordBookCompleted(event: StatsEvent.BookCompleted) {
         val finishedAtMs = event.occurredAt.toEpochMilliseconds()
         val startedAtMs = event.startedAt?.toEpochMilliseconds()
-        withdrawUndoneRelisten(event.userId, event.bookId, finishedAtMs)
+        event.undo?.let { withdrawUndoneRelisten(event, it) }
         // The coverage rule decides append-vs-merge on `book_reads`; the re-derive then reads the new
         // count. booksFinished is a pure function of `book_reads`, so a merge leaves it unchanged.
         val appended =
@@ -392,25 +392,20 @@ class StatsRecorder(
     }
 
     /**
-     * Takes back the re-listen a client has undone, if this finish is one put back: a finish at the very moment of a
-     * read already here, sent after a re-listen began, says the re-listen never was. Its `STARTED_BOOK` is withdrawn
-     * and its listen-through forgotten, as is what still waits to go to Hardcover. What was listened to stands.
-     *
-     * A re-listen that is itself finished has a finish of its own, later than its start, and is left alone: a client
-     * that sent it with the old day has been corrected by now ([endsRelisten]). So is an import's finish: it replays
-     * history and undoes nothing.
+     * Takes back the re-listen begun since the day of [finish], which its listener has undone: its `STARTED_BOOK` is
+     * withdrawn and its listen-through forgotten, as is what still waits to go to Hardcover. What was listened to
+     * stands. A re-listen that holds a real listen on another device than the [undo]'s went on there, and stands too.
      *
      * Best-effort — see [recordBookRestarted]'s KDoc.
      */
     private suspend fun withdrawUndoneRelisten(
-        userId: String,
-        bookId: String,
-        finishedAtMs: Long,
+        finish: StatsEvent.BookCompleted,
+        undo: RelistenUndo,
     ) {
-        if (currentCoroutineContext()[StatsCascadeDeferred.Key] != null) return
+        val userId = finish.userId
+        val bookId = finish.bookId
         runCatchingCancellable {
-            if (!bookReadsRepository.hasReadFinishedAt(userId, bookId, finishedAtMs)) return
-            val undone = suspendTransaction(sql) { forgetRelistenSince(userId, bookId, finishedAtMs) }
+            val undone = suspendTransaction(sql) { forgetRelistenSince(finish, undo) }
             if (undone != null) {
                 undone.announcements.forEach { activityRecorder.withdraw(it) }
                 pushToHardcover(userId, "withdrawn start") { onStartWithdrawn(userId, bookId, undone.startedAtMs) }
@@ -422,14 +417,28 @@ class StatsRecorder(
 
     /** The non-suspend body of [withdrawUndoneRelisten]'s transaction: `null` when no re-listen was undone. */
     private fun forgetRelistenSince(
-        userId: String,
-        bookId: String,
-        finishedAtMs: Long,
+        finish: StatsEvent.BookCompleted,
+        undo: RelistenUndo,
     ): UndoneRelisten? {
+        val userId = finish.userId
+        val bookId = finish.bookId
         val startedAtMs =
             sql.listenThroughsQueries
-                .selectRelistenSince(user_id = userId, book_id = bookId, finished_at = finishedAtMs)
-                .executeAsOneOrNull() ?: return null
+                .selectRelistenSince(
+                    user_id = userId,
+                    book_id = bookId,
+                    finished_at = finish.occurredAt.toEpochMilliseconds(),
+                ).executeAsOneOrNull() ?: return null
+        val elsewhere =
+            sql.listeningEventsQueries
+                .selectSpansOnOtherDevicesEndedAfter(
+                    userId = userId,
+                    bookId = bookId,
+                    sinceMs = startedAtMs,
+                    deviceLabel = undo.deviceLabel,
+                ) { startedAt, endedAt -> listenSpanOf(userId)(bookId, startedAt, endedAt) }
+                .executeAsList()
+        if (elsewhere.holdRealListen()) return null
         val _ =
             sql.listenThroughsQueries.deleteListenThrough(user_id = userId, book_id = bookId, started_at = startedAtMs)
         return UndoneRelisten(
@@ -482,18 +491,15 @@ class StatsRecorder(
         val awaiting =
             sql.listenThroughsQueries.selectAwaitingRealStart(user_id = userId, book_id = bookId).executeAsOneOrNull()
                 ?: return null
-        val listenedMs =
+        val spans =
             sql.listeningEventsQueries
                 .selectSpansForBookEndedAfter(
                     userId = userId,
                     bookId = bookId,
                     sinceMs = awaiting.started_at,
-                ) { startedAt, endedAt ->
-                    ListenSpan(userId = userId, bookId = bookId, startedAtMs = startedAt, endedAtMs = endedAt)
-                }.executeAsList()
-                .countedOnce()
-                .sumOf { it.countedMs }
-        if (listenedMs < RealListen.THRESHOLD_MS) return null
+                ) { startedAt, endedAt -> listenSpanOf(userId)(bookId, startedAt, endedAt) }
+                .executeAsList()
+        if (!spans.holdRealListen()) return null
         val claimed =
             sql.listenThroughsQueries
                 .markRealStarted(
@@ -637,6 +643,9 @@ class StatsRecorder(
             deletedAt = null,
         )
 }
+
+/** Whether these spans hold a real listen between them, two devices at once counted once. */
+private fun List<ListenSpan>.holdRealListen(): Boolean = countedOnce().sumOf { it.countedMs } >= RealListen.THRESHOLD_MS
 
 /** A re-listen that was undone: when it had begun, and the live activities that announced it. */
 private data class UndoneRelisten(

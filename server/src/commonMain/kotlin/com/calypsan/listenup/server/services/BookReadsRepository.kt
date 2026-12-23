@@ -63,9 +63,9 @@ class BookReadsRepository(
      * same read. That move may go backward: a reader who re-dates a finish to the day they picked is
      * correcting the one read they made, and that day is the truth about it.
      *
-     * A finish at the very moment of a read already here, the latest or an earlier one, is that read sent again: a
-     * client undoing a jump into a finished book puts its finish back, whatever was heard since. It merges into it.
-     * (A finish that ends a real re-listen never gets here with an old read's day: see [endsRelisten].)
+     * A finish at the very moment of a read already here, the latest or an earlier one, is that read sent again, and
+     * merges into it: a jump into a finished book was undone, or the reader marked it finished on that day once more.
+     * (A finish that ends a re-listen never gets here with an old read's day: see [endsRelisten].)
      *
      * The first-ever finish always appends; when the book's duration is unknown or zero the coverage can't be
      * assessed, so it appends (matching the pre-rule always-append behavior).
@@ -90,17 +90,7 @@ class BookReadsRepository(
             val mergeIntoId: String? =
                 db.bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull()
                     ?: db.bookReadsQueries.latestFinishForUserBook(userId, bookId).executeAsOneOrNull()?.let { last ->
-                        val duration = db.booksQueries.durationForBook(bookId).executeAsOneOrNull()
-                        val coverage =
-                            db.listeningEventsQueries
-                                .sumPositionDeltaForBookSince(
-                                    userId = userId,
-                                    bookId = bookId,
-                                    sinceMs = last.finished_at,
-                                ).executeAsOne()
-                        val isNewRead =
-                            duration == null || duration <= 0 ||
-                                coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
+                        val isNewRead = db.isReReadSince(userId, bookId, sinceMs = last.finished_at)
                         if (isNewRead) null else last.id
                     }
             if (mergeIntoId == null) {
@@ -121,16 +111,6 @@ class BookReadsRepository(
             mergeIntoId == null
         }
     }
-
-    /** Whether [userId] has a ListenUp read of [bookId] finished at exactly [finishedAtMs]: that finish, sent again. */
-    suspend fun hasReadFinishedAt(
-        userId: String,
-        bookId: String,
-        finishedAtMs: Long,
-    ): Boolean =
-        suspendTransaction(db) {
-            db.bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull() != null
-        }
 
     /** All completions of [bookId] across all users, newest-first — pulled Hardcover reads included (see [BookReadRow.source]). */
     suspend fun finishesForBook(bookId: String): List<BookReadRow> =
@@ -162,13 +142,10 @@ class BookReadsRepository(
 }
 
 /**
- * Whether [userId], finishing [bookId] now, ends a re-listen they really made, though the finish was sent with the day
- * of a read already here ([sentFinishedAtMs]).
- *
- * Two clients send that. One undoes a jump into a finished book, so the re-listen never was. The other learned of a
- * re-listen begun on another device, kept the old finish day, and sends it with the new finish. Only the listening
- * tells them apart: the re-listen is real once [RE_READ_COVERAGE_THRESHOLD] of the book was covered since it began. An
- * undo stays far below that, except in a book of a few minutes. When the book's length is not known it is an undo.
+ * Whether [userId], finishing [bookId] now, ends a re-listen, though the finish was sent with the day of a read already
+ * here ([sentFinishedAtMs]). A client that learned of a re-listen begun on another device can still hold the old finish
+ * day, and sends it with the new finish. A reader who marks the book finished on that same day once more, without
+ * having listened to it again, means the day they say.
  *
  * Runs inside the caller's transaction.
  */
@@ -180,12 +157,22 @@ internal fun ListenUpDatabase.endsRelisten(
     if (bookReadsQueries.readFinishedAt(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() == null) return false
     val begunAtMs =
         listenThroughsQueries.selectRelistenSince(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() ?: return false
-    val duration = booksQueries.durationForBook(bookId).executeAsOneOrNull() ?: return false
-    val covered =
+    return isReReadSince(userId, bookId, sinceMs = begunAtMs)
+}
+
+/** The re-read coverage rule: whether what [userId] heard of [bookId] since [sinceMs] makes a finish now a new read. */
+private fun ListenUpDatabase.isReReadSince(
+    userId: String,
+    bookId: String,
+    sinceMs: Long,
+): Boolean {
+    val duration = booksQueries.durationForBook(bookId).executeAsOneOrNull()
+    if (duration == null || duration <= 0) return true
+    val coverage =
         listeningEventsQueries
-            .sumPositionDeltaForBookFrom(fromMs = begunAtMs, userId = userId, bookId = bookId)
+            .sumPositionDeltaForBookSince(userId = userId, bookId = bookId, sinceMs = sinceMs)
             .executeAsOne()
-    return duration > 0 && covered >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
+    return coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
 }
 
 /**

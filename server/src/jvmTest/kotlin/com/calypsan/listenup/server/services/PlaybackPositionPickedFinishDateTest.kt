@@ -49,6 +49,8 @@ private val SEP_30 = LocalDate(2026, 9, 30).atStartOfDayIn(EDMONTON).toEpochMill
 /** The day they said they started: Sep 1, sent the same way. */
 private val SEP_1 = LocalDate(2026, 9, 1).atStartOfDayIn(EDMONTON).toEpochMilliseconds()
 
+private const val PHONE = "Phone"
+private const val TABLET = "Tablet"
 private const val ONE_MINUTE_MS = 60_000L
 private const val THREE_DAYS_MS = 3L * 24 * 60 * 60 * 1000
 
@@ -120,7 +122,8 @@ private class FinishRig(
         lastPlayedAt: Long,
         finishedAt: Long? = null,
         startedAt: Long? = null,
-    ) = positions.recordPosition(
+        undoneOn: String? = null,
+    ) = positions.recordPositionDetailed(
         userId = USER,
         bookId = BOOK,
         positionMs = if (finished) 99_000L else 0L,
@@ -130,6 +133,7 @@ private class FinishRig(
         currentChapterId = null,
         finishedAt = finishedAt,
         startedAt = startedAt,
+        undo = undoneOn?.let(::RelistenUndo),
     )
 
     /** The listener hears [heardMs] of the book, ending now. */
@@ -137,6 +141,7 @@ private class FinishRig(
         id: String,
         heardMs: Long,
         fromPositionMs: Long = 0L,
+        on: String = PHONE,
     ) {
         val now = clock.now().toEpochMilliseconds()
         val _ =
@@ -150,7 +155,7 @@ private class FinishRig(
                     endedAt = now,
                     playbackSpeed = 1.0f,
                     tz = "America/Edmonton",
-                    deviceLabel = null,
+                    deviceLabel = on,
                     revision = 0L,
                     updatedAt = 0L,
                     createdAt = 0L,
@@ -419,7 +424,7 @@ class PlaybackPositionPickedFinishDateTest :
         // Undoing a jump into a finished book: the jump opened a re-listen, and the undo sends the old finish back.
         suspend fun FinishRig.jumpInAndUndo(finishedAt: Long) {
             record(finished = false, lastPlayedAt = PRESSED_AT + ONE_MINUTE_MS)
-            record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = finishedAt)
+            record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = finishedAt, undoneOn = PHONE)
         }
 
         test("putting a finish back after a jump into the book is the same read, and tells no one") {
@@ -481,7 +486,7 @@ class PlaybackPositionPickedFinishDateTest :
 
                     jumpInAndUndo(finishedAt)
                     // The same undo sent again, as after a dropped connection.
-                    record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = finishedAt)
+                    record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = finishedAt, undoneOn = PHONE)
 
                     readsFinishedAt() shouldBe [finishedAt]
                     finishedActivitiesAt() shouldBe []
@@ -540,7 +545,7 @@ class PlaybackPositionPickedFinishDateTest :
                 startedActivities() shouldBe [jumpedAt to true]
                 queuedStarts() shouldBe 1
 
-                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT)
+                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT, undoneOn = PHONE)
 
                 startedActivities() shouldBe []
                 withdrawnActivities() shouldBe 1
@@ -556,7 +561,7 @@ class PlaybackPositionPickedFinishDateTest :
                 bookLasts(10 * ONE_MINUTE_MS)
                 record(finished = true, lastPlayedAt = PRESSED_AT)
                 val jumpedAt = jumpInAndListen(30_000L)
-                record(finished = true, lastPlayedAt = jumpedAt + 80_000L, finishedAt = PRESSED_AT)
+                record(finished = true, lastPlayedAt = jumpedAt + 80_000L, finishedAt = PRESSED_AT, undoneOn = PHONE)
                 clock.instant = Instant.fromEpochMilliseconds(jumpedAt + 90_000L)
 
                 listen("the rest of it, sent late", heardMs = 50_000L)
@@ -625,27 +630,103 @@ class PlaybackPositionPickedFinishDateTest :
                     listen("after jump ${jump + 2}", heardMs = 59_000L, fromPositionMs = jump * ONE_MINUTE_MS)
                 }
 
-                record(finished = true, lastPlayedAt = now + 1, finishedAt = PRESSED_AT)
+                record(finished = true, lastPlayedAt = now + 1, finishedAt = PRESSED_AT, undoneOn = PHONE)
 
                 readsFinishedAt() shouldBe [PRESSED_AT]
                 startedActivities() shouldBe []
             }
         }
 
-        test("a listen that was under way before the jump counts only from the jump on") {
+        test("an undo in a book shorter than what was heard of it is still an undo") {
             finishTest {
-                bookLasts(10 * ONE_MINUTE_MS)
+                bookLasts(ONE_MINUTE_MS)
                 record(finished = true, lastPlayedAt = PRESSED_AT)
-                val jumpedAt = PRESSED_AT + 9 * ONE_MINUTE_MS
-                clock.instant = Instant.fromEpochMilliseconds(jumpedAt)
-                record(finished = false, lastPlayedAt = jumpedAt)
-                clock.instant = Instant.fromEpochMilliseconds(jumpedAt + 1_000L)
-                listen("nine minutes, one second of them after the jump", heardMs = 9 * ONE_MINUTE_MS)
+                val jumpedAt = jumpInAndListen(76_000L)
 
-                record(finished = true, lastPlayedAt = jumpedAt + 2_000L, finishedAt = PRESSED_AT)
+                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT, undoneOn = PHONE)
 
                 readsFinishedAt() shouldBe [PRESSED_AT]
                 startedActivities() shouldBe []
+            }
+        }
+
+        test("an undo sent twice, as it was or with a newer stamp, changes nothing more") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val jumpedAt = jumpInAndListen(76_000L)
+
+                [76_001L, 76_001L, 77_000L].forEach { afterJump ->
+                    record(finished = true, lastPlayedAt = jumpedAt + afterJump, finishedAt = PRESSED_AT, undoneOn = PHONE)
+                }
+
+                readsFinishedAt() shouldBe [PRESSED_AT]
+                withdrawnActivities() shouldBe 1
+                finishedActivitiesAt() shouldBe [PRESSED_AT]
+            }
+        }
+
+        test("an undo that arrives after newer listening on another device loses to it") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                val jumpedAt = jumpInAndListen(76_000L)
+                record(finished = false, lastPlayedAt = jumpedAt + 80_000L)
+
+                record(finished = true, lastPlayedAt = jumpedAt + 77_000L, finishedAt = PRESSED_AT, undoneOn = PHONE)
+
+                positions.getPosition(USER, BOOK).shouldNotBeNull().finished shouldBe false
+                startedActivities() shouldBe [jumpedAt to true]
+            }
+        }
+
+        test("an undo takes back the start unless another device has really listened since") {
+            [ONE_MINUTE_MS to 1, ONE_MINUTE_MS - 1 to 0].forEach { [heardOnTablet, startsLeft] ->
+                finishTest {
+                    connectHardcover()
+                    bookLasts(10 * ONE_MINUTE_MS)
+                    record(finished = true, lastPlayedAt = PRESSED_AT)
+                    val tabletFrom = jumpInAndListen(76_000L) + 76_000L
+                    clock.instant = Instant.fromEpochMilliseconds(tabletFrom + heardOnTablet)
+                    listen("on the tablet", heardOnTablet, on = TABLET)
+
+                    record(finished = true, lastPlayedAt = tabletFrom + 61_000L, finishedAt = PRESSED_AT, undoneOn = PHONE)
+
+                    startedActivities().size shouldBe startsLeft
+                    queuedStarts() shouldBe startsLeft
+                    readsFinishedAt() shouldBe [PRESSED_AT]
+                }
+            }
+        }
+
+        test("marking a book finished again on the day picked before keeps that day") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                listen("the whole book, on the day it was marked", heardMs = 10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
+                record(finished = false, lastPlayedAt = PRESSED_AT + ONE_MINUTE_MS)
+
+                record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = SEP_30, startedAt = SEP_1)
+
+                readsFinishedAt() shouldBe [SEP_30]
+                positions.getPosition(USER, BOOK).shouldNotBeNull().finishedAt shouldBe SEP_30
+            }
+        }
+
+        // Not how it should be: the re-listen was real, but nothing proved it when its finish came.
+        test("today, a re-listen whose listening arrives after its finish is merged into the old read") {
+            finishTest {
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT)
+                record(finished = false, lastPlayedAt = PRESSED_AT + ONE_MINUTE_MS)
+                val finishedAgainAt = PRESSED_AT + 11 * ONE_MINUTE_MS
+                clock.instant = Instant.fromEpochMilliseconds(finishedAgainAt)
+                record(finished = true, lastPlayedAt = finishedAgainAt)
+
+                listen("the whole book again, sent late", heardMs = 10 * ONE_MINUTE_MS)
+
+                readsFinishedAt() shouldBe [finishedAgainAt]
+                finishedActivitiesAt() shouldBe [PRESSED_AT]
             }
         }
 
@@ -655,10 +736,12 @@ class PlaybackPositionPickedFinishDateTest :
                     connectHardcover()
                     bookLasts(10 * ONE_MINUTE_MS)
                     record(finished = true, lastPlayedAt = PRESSED_AT)
-                    val finishedAgainAt = jumpInAndListen(2 * ONE_MINUTE_MS) + 2 * ONE_MINUTE_MS
+                    val jumpedAt = jumpInAndListen(2 * ONE_MINUTE_MS)
+                    val finishedAgainAt = jumpedAt + 2 * ONE_MINUTE_MS
 
                     record(finished = true, lastPlayedAt = finishedAgainAt, finishedAt = sentDay)
 
+                    startedActivities() shouldBe [jumpedAt to true]
                     readsFinishedAt() shouldBe [sentDay ?: finishedAgainAt]
                     finishedActivitiesAt() shouldBe [PRESSED_AT]
                     queuedFinishes() shouldBe [PRESSED_AT]
@@ -671,7 +754,7 @@ class PlaybackPositionPickedFinishDateTest :
                 bookLasts(10 * ONE_MINUTE_MS)
                 record(finished = true, lastPlayedAt = PRESSED_AT)
                 val jumpedAt = jumpInAndListen(76_000L)
-                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT)
+                record(finished = true, lastPlayedAt = jumpedAt + 76_001L, finishedAt = PRESSED_AT, undoneOn = PHONE)
                 val startedAt = jumpedAt + 10 * ONE_MINUTE_MS
                 clock.instant = Instant.fromEpochMilliseconds(startedAt)
                 record(finished = false, lastPlayedAt = startedAt)

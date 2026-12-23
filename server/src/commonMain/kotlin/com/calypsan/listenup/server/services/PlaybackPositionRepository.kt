@@ -295,6 +295,8 @@ class PlaybackPositionRepository(
      * [recordPosition], also saying whether this write was [accepted][RecordPositionResult.accepted]
      * or lost to an equal-or-newer stored `lastPlayedAt` — the answer the RPC surface returns so a
      * client can tell a superseded write from a landed one.
+     *
+     * [undo] says that this finish is an old one put back after a jump into the finished book.
      */
     suspend fun recordPositionDetailed(
         userId: String,
@@ -312,6 +314,7 @@ class PlaybackPositionRepository(
         startedBookOccurredAt: Long? = null,
         startedAt: Long? = null,
         finishedCardDismissedAt: Long? = null,
+        undo: RelistenUndo? = null,
     ): AppResult<RecordPositionResult> {
         val now = clock.now().toEpochMilliseconds()
         // Clamp #1 (persisted): a device with a clock set into the future must not be able to plant
@@ -403,7 +406,7 @@ class PlaybackPositionRepository(
                         createdAt = 0L,
                         deletedAt = null,
                     )
-                val payload = datedByItsOwnFinish(userId = userId, sent = sent, stored = existing)
+                val payload = datedByItsOwnFinish(userId = userId, sent = sent, stored = existing, undo = undo)
                 val written =
                     when (val result = upsert(payload, clientOpId = null, userId = userId)) {
                         is AppResult.Success -> result.data
@@ -421,21 +424,24 @@ class PlaybackPositionRepository(
                         startedAtMs = resolvedStartedAt,
                         restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
                         updatePresence = true,
+                        undo = undo,
                     )
             }
         }
     }
 
     /**
-     * [sent] as it is, unless it is a finish that came with the day of the old one though the book has really been
-     * listened to again since ([endsRelisten]). Then it gets its own day: when it was last played, or the day the place
-     * already [stored] has if that stands finished, since the client goes on sending the old one.
+     * [sent] as it is, unless it is a finish that came with the day of the old one though the book has been listened to
+     * again since ([endsRelisten]). Then it gets its own day: when it was last played, or the day the place already
+     * [stored] has if that stands finished, since the client goes on sending the old one. An [undo] means the old day.
      */
     private suspend fun datedByItsOwnFinish(
         userId: String,
         sent: PlaybackPositionSyncPayload,
         stored: PlaybackPositionSyncPayload?,
+        undo: RelistenUndo?,
     ): PlaybackPositionSyncPayload {
+        if (undo != null) return sent
         val sentDay = sent.finishedAt?.takeIf { sent.finished } ?: return sent
         if (!suspendTransaction(db) { db.endsRelisten(userId, sent.bookId, sentDay) }) return sent
         return sent.copy(finishedAt = stored?.takeIf { it.finished }?.finishedAt ?: sent.lastPlayedAt)
