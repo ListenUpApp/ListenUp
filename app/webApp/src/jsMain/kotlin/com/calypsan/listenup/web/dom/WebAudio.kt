@@ -1,6 +1,7 @@
 package com.calypsan.listenup.web.dom
 
 import org.w3c.dom.HTMLAudioElement
+import org.w3c.dom.events.Event
 import kotlin.js.Promise
 
 /**
@@ -26,7 +27,7 @@ internal external interface WebGainNode : WebAudioNode {
 
 /** As much of the browser's `AudioContext` as a gain stage needs. */
 internal external interface WebAudioContext {
-    /** `"suspended"`, `"running"` or `"closed"`. */
+    /** `"suspended"`, `"running"` or `"closed"`, and in Safari `"interrupted"` while a call or Siri has the audio. */
     val state: String
 
     val destination: dynamic
@@ -38,6 +39,16 @@ internal external interface WebAudioContext {
     fun resume(): Promise<Unit>
 
     fun close(): Promise<Unit>
+
+    fun addEventListener(
+        type: String,
+        listener: (Event) -> Unit,
+    )
+
+    fun removeEventListener(
+        type: String,
+        listener: (Event) -> Unit,
+    )
 }
 
 /**

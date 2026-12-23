@@ -8,6 +8,8 @@ import com.calypsan.listenup.client.playback.AudioSegment
 import com.calypsan.listenup.client.playback.PLAYBACK_DROP_GRACE
 import com.calypsan.listenup.client.playback.PlaybackState
 import com.calypsan.listenup.domain.FinishedPolicy
+import com.calypsan.listenup.web.dom.WebAudioContext
+import com.calypsan.listenup.web.dom.browserAudioContext
 import kotlinx.browser.document
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -152,13 +154,14 @@ private const val MS_PER_SECOND = 1000.0
  *
  * [element] is a parameter only so a spec can pause it from outside, the way the browser does when headphones
  * are unplugged. It is never added to the document: audio needs no layout box, and an element in the tree
- * invites CSS — and the next person's `querySelector` — to reach it. [fetchHlsLibrary] is a
- * parameter for the same reason: a spec cannot make this browser lose a download.
+ * invites CSS — and the next person's `querySelector` — to reach it. [fetchHlsLibrary] and [openAudioContext] are
+ * parameters for the same reason: a spec cannot make this browser lose a download or suspend its audio.
  */
 internal class HtmlAudioPlayer(
     stallScope: CoroutineScope = MainScope(),
     private val element: HTMLAudioElement = document.createElement("audio") as HTMLAudioElement,
     private val fetchHlsLibrary: suspend () -> HlsLibrary? = ::loadHlsLibrary,
+    openAudioContext: () -> WebAudioContext? = ::browserAudioContext,
 ) : AudioPlayer {
     override val state: StateFlow<PlaybackState>
         field = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -188,7 +191,7 @@ internal class HtmlAudioPlayer(
      * `element.volume`: a fade that wrote it directly would wipe out the boost, and a boost that
      * wrote it directly would cancel a fade mid-descent. See [WebGainStage].
      */
-    private val gainStage = WebGainStage(element)
+    private val gainStage = WebGainStage(element, openAudioContext)
 
     /**
      * Where inside the current segment playback is meant to be, re-asserted once the element has
@@ -575,6 +578,7 @@ internal class HtmlAudioPlayer(
      * Chrome, and [applyPendingOffset] calls this from a media event, well outside any tap.
      */
     private fun startPlayback() {
+        gainStage.playbackStarted()
         val started = element.play().unsafeCast<Promise<Unit>?>() ?: return
         val _ = started.catch { reason -> onPlayRejected(reason) }
     }
