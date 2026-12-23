@@ -40,7 +40,7 @@ class StoredKeysHaveAnOwnerRule :
                     const val TWO_KEY: String = "two"
                     suspend fun f() = storage.readCredential("three")
                 }
-                """,
+                """.trimIndent(),
             ) shouldBe setOf("one", "two", "three")
             storedKeysIn("""const val KEY_X = "x"""") shouldBe emptySet()
         }

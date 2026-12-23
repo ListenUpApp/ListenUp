@@ -17,8 +17,7 @@ import java.io.File
 class DownloadFileManagerHomeTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private fun files(home: ProfileHome) =
-        DownloadFileManager(context, ProfileStoragePaths(AndroidStoragePaths(context), home))
+    private fun files(home: ProfileHome) = DownloadFileManager(context, ProfileStoragePaths(AndroidStoragePaths(context), home))
 
     @Test
     fun `the original home keeps downloads where they already are`() {

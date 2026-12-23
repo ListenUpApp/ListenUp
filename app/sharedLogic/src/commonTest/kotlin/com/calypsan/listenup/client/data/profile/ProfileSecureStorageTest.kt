@@ -76,8 +76,7 @@ class ProfileSecureStorageTest :
             runTest {
                 val outage =
                     object : SecureStorage by InMemorySecureStorage() {
-                        override suspend fun readCredential(key: String): String? =
-                            throw SecureStorageUnavailableException(key)
+                        override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
                     }
 
                 shouldThrow<SecureStorageUnavailableException> {
