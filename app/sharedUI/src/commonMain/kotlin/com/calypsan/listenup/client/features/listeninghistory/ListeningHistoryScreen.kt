@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.TwoPaneMinWidth
@@ -109,6 +110,8 @@ internal fun ListeningHistoryContent(
             ListenUpTopAppBar(
                 title = stringResource(if (isOneBook) Res.string.history_your_listening else Res.string.history_title),
                 subtitle = if (isOneBook) (state as? ListeningHistoryUiState.Ready)?.bookLine() else null,
+                // A long title gives way: the totals at the end say what no other line does.
+                subtitleOverflow = TextOverflow.MiddleEllipsis,
                 onBack = actions.onBack,
             )
         },

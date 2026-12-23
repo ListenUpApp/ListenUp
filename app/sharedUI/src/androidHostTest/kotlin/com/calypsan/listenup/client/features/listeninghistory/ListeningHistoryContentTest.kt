@@ -29,6 +29,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
@@ -171,6 +173,17 @@ class ListeningHistoryContentTest {
         composeRule.onNodeWithText("The Long Orbit · 7 sittings · 3h 54m").assertIsDisplayed()
         composeRule.onNodeWithText("9:41–10:38$PM", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("1.5× · on iPad", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `a title too long for its line gives way to the totals after it`() {
+        show(ready(), isOneBook = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNodeWithText("The Long Orbit · 7 sittings · 3h 54m")
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { val _ = it(layouts) }
+
+        layouts.single().layoutInput.overflow shouldBe TextOverflow.MiddleEllipsis
     }
 
     // A long history
