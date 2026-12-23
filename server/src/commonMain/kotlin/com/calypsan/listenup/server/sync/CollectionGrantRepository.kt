@@ -29,7 +29,7 @@ private const val PRINCIPAL_TYPE_USER = "USER"
  *
  * **Access-filtered sync.** A member's grant catch-up/digest must exclude grants they cannot
  * see (notably their own default ALL_BOOKS grant), so the firehose arrives with a non-null
- * [SqlFragment] `extraWhere` (the `visibleCollectionGrantIdsSql` rule). The base
+ * [SqlFragment] `rowFilter` (the `collectionGrantRowFilter` rule). The base
  * [SqlSyncableRepository] splices it engine-neutrally over the injected [SqlDriver]; this class
  * only wires that driver and overrides [rootTableName] to `collection_grants` (the stored table,
  * distinct from the `collection_shares` wire domain). The unfiltered (admin / null) path takes

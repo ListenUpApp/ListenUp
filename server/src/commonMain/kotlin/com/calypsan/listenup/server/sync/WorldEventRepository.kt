@@ -44,7 +44,7 @@ import kotlinx.coroutines.currentCoroutineContext
  * **Arrival order wins**, as for every syncable domain: a write is a full overwrite and the base stamps
  * `updated_at` with the server's clock.
  *
- * **Access-gated** by home and anchor: [driver] carries the caller's visibility subquery into the filtered pull.
+ * **Access-gated** by home and anchor: [driver] carries the caller's visibility condition into the filtered pull.
  */
 class WorldEventRepository(
     db: ListenUpDatabase,
@@ -508,21 +508,21 @@ class WorldEventRepository(
      * The scoped `AccessChanged` delta asks this domain by **book id** (`TargetedMatch.BOOK_ID`). An event is
      * touched by a book it is homed on, a book it is anchored to, or any book of the series it is homed on, so
      * this resolves the asked-about books to every event they touch (tombstones included), then lets the base
-     * answer by event id — still access-filtered by [extraWhere], so a hidden event never comes back and the
+     * answer by event id — still access-filtered by [rowFilter], so a hidden event never comes back and the
      * client tombstones it.
      */
     override suspend fun pullByIds(
         userId: String?,
         matchColumn: String,
         matchValues: List<String>,
-        extraWhere: SqlFragment?,
+        rowFilter: SqlFragment?,
     ): Page<WorldEventSyncPayload> {
         if (matchColumn != BOOK_ID_COLUMN) {
             return super.pullByIds(
                 userId = userId,
                 matchColumn = matchColumn,
                 matchValues = matchValues,
-                extraWhere = extraWhere,
+                rowFilter = rowFilter,
             )
         }
         val eventIds =
@@ -537,7 +537,7 @@ class WorldEventRepository(
         val items = mutableListOf<WorldEventSyncPayload>()
         for (chunk in eventIds.chunked(PULL_BY_ID_CHUNK)) {
             items +=
-                super.pullByIds(userId = userId, matchColumn = "id", matchValues = chunk, extraWhere = extraWhere).items
+                super.pullByIds(userId = userId, matchColumn = "id", matchValues = chunk, rowFilter = rowFilter).items
         }
         return Page(items = items, nextCursor = null, hasMore = false)
     }

@@ -72,13 +72,13 @@ class PullByIdsAccessTest :
                     f.collectionRepo.upsert(pbiCollection("private-col", owner = "stranger"))
                     f.collectionBookRepo.upsert(pbiMembership("private-col", "private-book"))
 
-                    val extra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
+                    val extra = f.policy.bookRowFilter("member", UserRole.MEMBER)
                     val page =
                         f.bookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
                             matchValues = ["public-book", "private-book"],
-                            extraWhere = extra,
+                            rowFilter = extra,
                         )
                     val ids = page.items.map { it.id }
 
@@ -99,13 +99,13 @@ class PullByIdsAccessTest :
                     f.pbiMakePublic("doomed-book", memberId = "member")
                     f.bookRepo.softDelete(BookId("doomed-book"))
 
-                    val extra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
+                    val extra = f.policy.bookRowFilter("member", UserRole.MEMBER)
                     val page =
                         f.bookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
                             matchValues = ["doomed-book"],
-                            extraWhere = extra,
+                            rowFilter = extra,
                         )
 
                     // A soft-deleted row is not "accessible", but includeTombstones delivers it so the
@@ -127,13 +127,13 @@ class PullByIdsAccessTest :
                     f.collectionRepo.upsert(pbiCollection("private-col", owner = "stranger"))
                     f.collectionBookRepo.upsert(pbiMembership("private-col", "private-book"))
 
-                    val adminExtra = f.policy.accessibleBookIdsSql("admin", UserRole.ADMIN)
+                    val adminExtra = f.policy.bookRowFilter("admin", UserRole.ADMIN)
                     val page =
                         f.bookRepo.pullByIds(
                             userId = "admin",
                             matchColumn = "id",
                             matchValues = ["public-book", "private-book"],
-                            extraWhere = adminExtra,
+                            rowFilter = adminExtra,
                         )
 
                     page.items.map { it.id } shouldContainExactlyInAnyOrder ["public-book", "private-book"]
@@ -154,7 +154,7 @@ class PullByIdsAccessTest :
                             userId = "member",
                             matchColumn = "id",
                             matchValues = ["tag-x"],
-                            extraWhere = null,
+                            rowFilter = null,
                         )
                     page.items.map { it.id } shouldContain "tag-x"
                 }
@@ -172,7 +172,7 @@ class PullByIdsAccessTest :
                             userId = "member",
                             matchColumn = "id",
                             matchValues = ["tag-d"],
-                            extraWhere = null,
+                            rowFilter = null,
                         )
                     // The soft-deleted row comes back (minimized) so a heal of a server-deleted entity
                     // learns to tombstone the local phantom rather than resurrecting it.
@@ -191,7 +191,7 @@ class PullByIdsAccessTest :
                             userId = "member",
                             matchColumn = "book_id",
                             matchValues = ["tag-x"],
-                            extraWhere = null,
+                            rowFilter = null,
                         )
                     // Ungated domains are only queried by "id"; anything else answers empty, never 500s.
                     page.items shouldBe []
@@ -212,13 +212,13 @@ class PullByIdsAccessTest :
                     f.collectionRepo.upsert(pbiCollection("private-col", owner = "stranger"))
                     f.collectionBookRepo.upsert(pbiMembership("private-col", "private-book"))
 
-                    val extra = f.policy.accessibleCollectionBookIdsSql("member", UserRole.MEMBER)
+                    val extra = f.policy.collectionBookRowFilter("member", UserRole.MEMBER)
                     val page =
                         f.collectionBookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "collection_id",
                             matchValues = ["owned-col", "private-col"],
-                            extraWhere = extra,
+                            rowFilter = extra,
                         )
 
                     val memberships = page.items.map { it.collectionId to it.bookId }

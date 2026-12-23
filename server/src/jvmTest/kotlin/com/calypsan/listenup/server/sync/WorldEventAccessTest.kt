@@ -54,13 +54,13 @@ class WorldEventAccessTest :
                     val filter = accessFilterFor("world_events", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
                     repo
-                        .pullSince(userId = "viewer", cursor = 0L, limit = 50, extraWhere = filter)
+                        .pullSince(userId = "viewer", cursor = 0L, limit = 50, rowFilter = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("unanchored", "at-open")
-                    repo.digest(userId = "viewer", cursor = Long.MAX_VALUE, extraWhere = filter).count shouldBe 2
+                    repo.digest(userId = "viewer", cursor = Long.MAX_VALUE, rowFilter = filter).count shouldBe 2
                     repo
-                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open", "hidden"], extraWhere = filter)
+                        .pullByIds(userId = "viewer", matchColumn = "book_id", matchValues = ["open", "hidden"], rowFilter = filter)
                         .items
                         .map { it.id }
                         .toSet() shouldBe setOf("unanchored", "at-open")
@@ -161,7 +161,7 @@ class WorldEventAccessTest :
                     repo.applyBatch([WorldEventOp.Delete(WorldEventId("gone"))], ACTOR)
                     val filter = accessFilterFor("world_events", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
-                    val tombstone = repo.pullSince(userId = "viewer", cursor = 0L, limit = 50, extraWhere = filter).items.single()
+                    val tombstone = repo.pullSince(userId = "viewer", cursor = 0L, limit = 50, rowFilter = filter).items.single()
                     tombstone.deletedAt.shouldNotBeNull()
                     tombstone.text shouldBe ""
                     tombstone.type shouldBe WorldEventType.UNKNOWN

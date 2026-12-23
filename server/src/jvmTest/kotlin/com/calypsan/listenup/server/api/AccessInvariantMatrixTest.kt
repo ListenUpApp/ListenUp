@@ -59,8 +59,8 @@ class AccessInvariantMatrixTest :
 
         /** The member's access-filtered live book-id set — the ids a real catch-up would deliver. */
         suspend fun CollectionAccessHarness.visibleLiveBooks(userId: String): List<String> {
-            val extra: SqlFragment? = bookAccessPolicy.accessibleBookIdsSql(userId, UserRole.MEMBER)
-            val page = bookRepo.pullSince(userId, cursor = 0L, limit = 1000, extraWhere = extra)
+            val extra: SqlFragment? = bookAccessPolicy.bookRowFilter(userId, UserRole.MEMBER)
+            val page = bookRepo.pullSince(userId, cursor = 0L, limit = 1000, rowFilter = extra)
             return page.items.filter { it.deletedAt == null }.map { it.id }
         }
 
@@ -195,11 +195,11 @@ class AccessInvariantMatrixTest :
 
                     // Catch-up delivers the tombstone (so the member converges), but no LIVE row remains;
                     // the digest excludes it going forward.
-                    val extra = h.bookAccessPolicy.accessibleBookIdsSql("m", UserRole.MEMBER)
-                    val page = h.bookRepo.pullSince("m", cursor = 0L, limit = 1000, extraWhere = extra)
+                    val extra = h.bookAccessPolicy.bookRowFilter("m", UserRole.MEMBER)
+                    val page = h.bookRepo.pullSince("m", cursor = 0L, limit = 1000, rowFilter = extra)
                     page.items.filter { it.deletedAt == null }.map { it.id } shouldNotContain "B"
                     page.items.any { it.id == "B" && it.deletedAt != null }.shouldBeTrue()
-                    h.bookRepo.digest("m", cursor = 1_000_000L, extraWhere = extra).count shouldBe 0
+                    h.bookRepo.digest("m", cursor = 1_000_000L, rowFilter = extra).count shouldBe 0
                 }
             }
         }

@@ -51,7 +51,7 @@ class BookTagRepository(
     /**
      * Required for the ACCESS-FILTERED read path. This domain's rows are `(bookId, …)` pairs, so
      * the generic filtered `pullSince`/`pullByIds`/`digest` splice the caller's visible-book
-     * subquery through this driver — without it the domain would serve every junction on the
+     * condition through this driver — without it the domain would serve every junction on the
      * server to every member.
      */
     override val driver: SqlDriver,
