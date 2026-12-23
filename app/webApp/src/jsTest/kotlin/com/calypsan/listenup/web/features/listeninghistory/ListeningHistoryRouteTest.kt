@@ -214,6 +214,30 @@ class ListeningHistoryRouteTest :
             }
         }
 
+        test("a jump that can't be undone says where it went, and no more") {
+            val jumps = MutableSharedFlow<HistoryJump>()
+            val told = mutableListOf<String>()
+            val queue = ToastQueue()
+            val [_, router, composition] =
+                mountAt(
+                    "/history",
+                    openListeningHistory = FakeHistory(jumps = jumps).open,
+                    onToast = { told += it },
+                    onActionToast = queue::showAction,
+                )
+            try {
+                jumps.jumpTo("first")
+                jumps.jumpTo("into a finished book", canUndo = false)
+
+                told shouldContainExactly ["Playing from Ch 13 · 0:00"]
+                // The first jump's Undo goes, as it does for any later jump.
+                queue.messages.shouldBeEmpty()
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
         test("a jump says nothing until it plays, even after the page has gone, nor when it never does") {
             val jumps = MutableSharedFlow<HistoryJump>()
             val plays = CompletableDeferred<Boolean>()
@@ -276,10 +300,11 @@ class ListeningHistoryRouteTest :
 private suspend fun MutableSharedFlow<HistoryJump>.jumpTo(
     name: String,
     awaitPlaying: suspend () -> Boolean = { true },
-    onUndo: (String) -> Unit,
+    canUndo: Boolean = true,
+    onUndo: (String) -> Unit = {},
 ) {
     withTimeout(2_000) { while (subscriptionCount.value == 0) delay(10) }
-    emit(HistoryJump(place(13, "0:00"), awaitPlaying, undo = { onUndo(name) }))
+    emit(HistoryJump(place(13, "0:00"), awaitPlaying, canUndo = { canUndo }, undo = { onUndo(name) }))
     awaitFrame()
 }
 

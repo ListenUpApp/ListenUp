@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.calypsan.listenup.client.domain.history.HistoryPlace
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -33,10 +34,25 @@ class HistoryJumpSnackbarTest {
             MaterialTheme { SnackbarHost(snackbars) }
         }
 
+    private fun offer(
+        place: HistoryPlace,
+        awaitPlaying: suspend () -> Boolean = { true },
+        canUndo: Boolean = true,
+        undo: () -> Unit = {},
+    ) = scope.launch { snackbars.offerJumpUndo(place, awaitPlaying, canUndo = { canUndo }, undo) }
+
+    @Test
+    fun `a jump that can't be undone says where it went, and no more`() {
+        showHost()
+        offer(place(14, "0:31"), canUndo = false)
+        composeRule.onNodeWithText("Playing from Ch 14 · 0:31").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
     @Test
     fun `Undo takes the jump back`() {
         showHost()
-        scope.launch { snackbars.offerJumpUndo(place(14, "0:31"), awaitPlaying = { true }) { undone += "first" } }
+        offer(place(14, "0:31")) { undone += "first" }
         composeRule.onNodeWithText("Playing from Ch 14 · 0:31").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.runOnIdle { undone shouldBe ["first"] }
@@ -46,8 +62,8 @@ class HistoryJumpSnackbarTest {
     fun `nothing is said until the jump plays, nor when it never does`() {
         val plays = CompletableDeferred<Boolean>()
         showHost()
-        scope.launch { snackbars.offerJumpUndo(place(14, "0:31"), awaitPlaying = { false }) {} }
-        scope.launch { snackbars.offerJumpUndo(place(null, "1:30:30"), awaitPlaying = plays::await) {} }
+        offer(place(14, "0:31"), awaitPlaying = { false }) {}
+        offer(place(null, "1:30:30"), awaitPlaying = plays::await) {}
         composeRule.onNodeWithText("Playing from", substring = true).assertDoesNotExist()
         plays.complete(true)
         composeRule.onNodeWithText("Playing from 1:30:30").assertIsDisplayed()
@@ -56,9 +72,9 @@ class HistoryJumpSnackbarTest {
     @Test
     fun `a second jump's offer replaces the first's, and undoes the second alone`() {
         showHost()
-        scope.launch { snackbars.offerJumpUndo(place(14, "0:31"), awaitPlaying = { true }) { undone += "first" } }
+        offer(place(14, "0:31")) { undone += "first" }
         composeRule.waitForIdle()
-        scope.launch { snackbars.offerJumpUndo(place(null, "1:30:30"), awaitPlaying = { true }) { undone += "second" } }
+        offer(place(null, "1:30:30")) { undone += "second" }
         composeRule.onNodeWithText("Playing from 1:30:30").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
         composeRule.runOnIdle { undone shouldBe ["second"] }

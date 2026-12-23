@@ -28,6 +28,7 @@ import com.calypsan.listenup.client.presentation.discover.ActivityFeedViewModel
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakeServerPlaces
@@ -179,7 +180,7 @@ class DiscoverPresentationModuleVerifyTest :
                             single {
                                 val downloads = FakeDownloadRepository()
                                 val tracker = ProgressTracker(downloads, player.positions, player.scope, ErrorBus())
-                                PlaceJump(player.session, tracker, player.positions, FakeServerPlaces())
+                                PlaceJump(player.session, tracker, player.positions, FakeServerPlaces(), FakeServerSupport())
                             }
                         },
                     )

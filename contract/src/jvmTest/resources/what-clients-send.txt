@@ -221,6 +221,10 @@ ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
 ReadingOrderService.removeReadingOrderEntry(id, entryId)
 ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
 
+[UNDO_RELISTEN] after 0.9.21 #d92605bef11a
+RecordPositionRequest.deviceLabel
+RecordPositionRequest.undoesRelisten
+
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
 UserPermissionsPatch.canContributeStoryWorld
 UserPermissionsPatch.canCurateLibrary

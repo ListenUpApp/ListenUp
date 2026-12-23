@@ -82,7 +82,9 @@ internal val playerModule =
             )
         }
         // Plays from a place in the listening history, and takes it back. Lives as long as the player, so Undo does too.
-        single { PlaceJump(session = get(), progressTracker = get(), positions = get(), server = get()) }
+        single {
+            PlaceJump(session = get(), progressTracker = get(), positions = get(), server = get(), support = get())
+        }
         // Starts a book for an assistant's function, which has no screen, and answers once it plays.
         single {
             PlaybackStarter(

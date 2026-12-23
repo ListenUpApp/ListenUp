@@ -95,7 +95,7 @@ internal fun RouteContent(
     onHeroBookIdChange: (String) -> Unit,
 ) {
     // Held here, above every page: Undo outlives the page that jumped, and Back finds a long list as it was laid out.
-    val historyMemory = rememberHistoryMemory(onActionToast)
+    val historyMemory = rememberHistoryMemory(onActionToast, onToast)
     val shelfRoute = shelfRouteOf(route.segments)
     val bulkEditIds = route.bulkEditIds()
     val feeds = FeedSelection(graph.openMultiSelect, onHeroBookIdChange, onToast)

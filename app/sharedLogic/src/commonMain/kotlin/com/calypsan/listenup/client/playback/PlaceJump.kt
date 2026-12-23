@@ -1,9 +1,11 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.minutes
@@ -44,6 +46,7 @@ internal class PlaceJump(
     private val progressTracker: ProgressTracker,
     private val positions: PlaybackPositionRepository,
     private val server: PlaybackPrepareRepository,
+    private val support: ServerSupport,
 ) {
     private val places: PlaceGuard get() = progressTracker.places
 
@@ -86,6 +89,7 @@ internal class PlaceJump(
         val number = jumpCount.updateAndGet { it + 1 }
         return JumpUndo(
             playing = { playsFrom(bookId, toMs) { latest -> latest == number && point in undoPoints } },
+            offered = { point in undoPoints && canPutBack(point.kept) },
             takeBack = { if (point in undoPoints) goBackTo(point) },
         )
     }
@@ -109,6 +113,13 @@ internal class PlaceJump(
                 }
             }.filterNotNull().first()
         } ?: false
+
+    /**
+     * Whether the server takes [kept] back for what it is. Any place that is not a finish is an ordinary save to it; one
+     * that couldn't be told yet may be a finish.
+     */
+    private fun canPutBack(kept: PlaceBefore): Boolean =
+        support.supports(ServerFeature.UNDO_RELISTEN) || (kept.read != null && kept.place?.isFinished != true)
 
     private fun hasPlayed(
         bookId: BookId,
@@ -198,12 +209,19 @@ private fun PlayerStanding.playheadBeside(place: PlaybackPosition?): Long? =
 /** The way back from one jump: see [PlaceJump]. Only the first [undo] does anything. */
 class JumpUndo internal constructor(
     private val playing: suspend () -> Boolean,
+    private val offered: () -> Boolean,
     takeBack: () -> Unit,
 ) {
     private var pending: (() -> Unit)? = takeBack
 
     /** Waits until the book plays from the place it was sent to. False when it won't: the player says why. */
     suspend fun awaitPlaying(): Boolean = playing()
+
+    /**
+     * Whether to offer [undo]: false when the connected server would take it for something else. Ask once
+     * [awaitPlaying] has answered, since only then is the place to go back to known for certain.
+     */
+    fun canUndo(): Boolean = offered()
 
     /** Put the book back where it was, and the player back to what it was doing. */
     fun undo() {

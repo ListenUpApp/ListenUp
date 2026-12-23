@@ -35,7 +35,12 @@ internal fun HistoryJumpSnackbar(
             when (event) {
                 is ListeningHistoryEvent.Jumped -> {
                     messageScope.launch {
-                        snackbars.offerJumpUndo(event.place, event.undo::awaitPlaying, event.undo::undo)
+                        snackbars.offerJumpUndo(
+                            place = event.place,
+                            awaitPlaying = event.undo::awaitPlaying,
+                            canUndo = event.undo::canUndo,
+                            undo = event.undo::undo,
+                        )
                     }
                 }
 
@@ -46,16 +51,22 @@ internal fun HistoryJumpSnackbar(
     }
 }
 
-/** "Playing from Ch 14 · 0:31", once [awaitPlaying] says so, with Undo, which runs [undo]. */
+/** "Playing from Ch 14 · 0:31", once [awaitPlaying] says so. With Undo, which runs [undo], if it then [canUndo]. */
 internal suspend fun SnackbarHostState.offerJumpUndo(
     place: HistoryPlace,
     awaitPlaying: suspend () -> Boolean,
+    canUndo: () -> Boolean,
     undo: () -> Unit,
 ) {
     if (!awaitPlaying()) return
+    val message = getString(Res.string.history_playing_from, placeMessage(place))
+    if (!canUndo()) {
+        val _ = showInstead(message)
+        return
+    }
     val answer =
         showInstead(
-            message = getString(Res.string.history_playing_from, placeMessage(place)),
+            message = message,
             actionLabel = getString(Res.string.history_undo),
             duration = SnackbarDuration.Long,
         )

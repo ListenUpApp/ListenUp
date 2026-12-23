@@ -107,4 +107,10 @@ enum class ServerFeature(
 
     /** Adding, removing and moving the books in a reading order. Its methods changed in 0.9.21. */
     EDIT_READING_ORDER("editReadingOrder", since = V0_9_21),
+
+    /**
+     * Undoing a jump into a finished book. A server without it takes the finish that is put back for a second one, and
+     * nothing removes that again.
+     */
+    UNDO_RELISTEN("undoRelisten"),
 }

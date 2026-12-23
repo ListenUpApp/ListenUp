@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedPlayback
 import com.calypsan.listenup.api.dto.RecordPositionRequest
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
@@ -19,6 +20,7 @@ import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakePlayer
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.assertions.withClue
@@ -170,6 +172,41 @@ class PlaceJumpTest :
 
                 place(bookB).run { [positionMs, isFinished, finishedAt, startedAt] } shouldBe
                     [BOOK_MS, true, 5_000L, 2_000L]
+            }
+        }
+
+        // A server that was never asked supports nothing, as one too old for the feature does.
+        [
+            UndoOffer("a server that can't undo a re-listen", canUndoRelisten = false, isFinished = true, offered = false),
+            UndoOffer("a server that can't undo a re-listen", canUndoRelisten = false, isFinished = false, offered = true),
+            UndoOffer("a server that can", canUndoRelisten = true, isFinished = true, offered = true),
+            UndoOffer("a server that can", canUndoRelisten = true, isFinished = false, offered = true),
+        ].forEach { case ->
+            test("with ${case.server}, a jump into ${case.book} ${case.answer}") {
+                jumpSpec {
+                    if (!case.canUndoRelisten) support.supported.value = emptySet()
+                    savePlace(bookB, PLACE_IN_B, finishedAt = 5_000L.takeIf { case.isFinished })
+                    playing(bookA, PLACE_IN_A)
+
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+
+                    undo.canUndo() shouldBe case.offered
+                }
+            }
+        }
+
+        test("a book finished on another device is a finish to put back too") {
+            jumpSpec {
+                support.supported.value = ServerFeature.entries.toSet() - ServerFeature.UNDO_RELISTEN
+                savePlace(bookB, PLACE_IN_B)
+                server.places[bookB] = serverPlace(BOOK_MS, lastPlayedAt = NEWEST, finishedAt = 9_000L)
+                playing(bookA, PLACE_IN_A)
+
+                val undo = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+
+                undo.canUndo() shouldBe false
             }
         }
 
@@ -1008,6 +1045,17 @@ private class HeldServer(
     override suspend fun getPosition(bookId: BookId): AppResult<PlaybackPositionSyncPayload?> = AppResult.Success(places[bookId])
 }
 
+/** Whether a jump into a book offers Undo, by what the server can do and whether the book was finished. */
+private class UndoOffer(
+    val server: String,
+    val canUndoRelisten: Boolean,
+    val isFinished: Boolean,
+    val offered: Boolean,
+) {
+    val book get() = if (isFinished) "a finished book" else "an unfinished book"
+    val answer get() = if (offered) "offers Undo" else "offers none"
+}
+
 private fun serverPlace(
     positionMs: Long,
     lastPlayedAt: Long,
@@ -1118,7 +1166,8 @@ private class JumpRig(
             },
             positionRepository = positions,
         )
-    val jump = PlaceJump(session.session, tracker, positions, server)
+    val support = FakeServerSupport()
+    val jump = PlaceJump(session.session, tracker, positions, server, support)
 
     /** [bookId] plays, and has got to [positionMs]. */
     fun playing(

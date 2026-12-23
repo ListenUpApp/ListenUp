@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.history
 
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.ownDispatcher
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
@@ -316,7 +317,7 @@ private class HistoryRig(
             errorBus = ErrorBus(),
             saveDispatcher = player.scope.ownDispatcher,
         )
-    private val jump = PlaceJump(player.session, tracker, player.positions, FakeServerPlaces())
+    private val jump = PlaceJump(player.session, tracker, player.positions, FakeServerPlaces(), FakeServerSupport())
 
     fun viewModel(
         bookId: String? = null,

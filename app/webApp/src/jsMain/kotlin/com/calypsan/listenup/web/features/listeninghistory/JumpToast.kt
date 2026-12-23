@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 
 /**
  * "Playing from Ch 13 · 0:00", with Undo: what follows each jump from the history once it plays. A jump that never
- * plays gets none: the player says why.
+ * plays gets none: the player says why. One that can't be undone is only told, by a toast that leaves by itself.
  *
  * One for the whole app rather than one a page, because Undo still works after the page that made the jump has gone,
  * so the toast stays when the page does not. A newer jump takes the older toast down first: the queue folds a toast
@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 internal class JumpToast(
     private val scope: CoroutineScope,
     private val show: ShowActionToast,
+    private val tell: (String) -> Unit,
 ) {
     private var dismiss: DismissToast = {}
     private var waiting: Job? = null
@@ -32,9 +33,11 @@ internal class JumpToast(
     }
 
     private fun say(jump: HistoryJump) {
+        val text = HistoryWords.playingFrom(jump.place)
+        if (!jump.canUndo()) return tell(text)
         dismiss =
             show(
-                text = HistoryWords.playingFrom(jump.place),
+                text = text,
                 tone = ToastTone.Notice,
                 action = ToastAction(HistoryWords.UNDO, jump.undo),
             )

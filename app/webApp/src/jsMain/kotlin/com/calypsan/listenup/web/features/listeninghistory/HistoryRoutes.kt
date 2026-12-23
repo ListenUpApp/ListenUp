@@ -22,8 +22,9 @@ import kotlinx.coroutines.CoroutineScope
 internal class HistoryMemory(
     scope: CoroutineScope,
     showToast: ShowActionToast,
+    tell: (String) -> Unit,
 ) {
-    val jumpToast = JumpToast(scope, showToast)
+    val jumpToast = JumpToast(scope, showToast, tell)
 
     private val lists = HashMap<String?, HistoryListMemory>()
 
@@ -33,10 +34,14 @@ internal class HistoryMemory(
 
 /** The shell's one [HistoryMemory]. */
 @Composable
-internal fun rememberHistoryMemory(onActionToast: ShowActionToast): HistoryMemory {
+internal fun rememberHistoryMemory(
+    onActionToast: ShowActionToast,
+    onToast: (String) -> Unit,
+): HistoryMemory {
     val showToast by rememberUpdatedState(onActionToast)
+    val tell by rememberUpdatedState(onToast)
     val scope = rememberCoroutineScope()
-    return remember { HistoryMemory(scope) { text, tone, action -> showToast(text, tone, action) } }
+    return remember { HistoryMemory(scope, { text, tone, action -> showToast(text, tone, action) }) { tell(it) } }
 }
 
 /** `/history` and `/book/{id}/history`, either of them at one day with `?day=2026-12-15`. */
