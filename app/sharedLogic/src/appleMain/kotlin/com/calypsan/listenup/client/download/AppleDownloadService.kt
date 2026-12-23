@@ -39,6 +39,7 @@ import kotlinx.coroutines.sync.withLock
 import platform.Foundation.NSData
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.NSURLSessionDownloadTask
 import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSURLSessionTaskPriorityLow
@@ -102,10 +103,12 @@ class AppleDownloadService internal constructor(
     private val networkMonitor: NetworkMonitor,
     private val identifiers: DownloadSessionIdentifiers = DownloadSessionIdentifiers.current(),
     private val resumeData: ResumeDataStore = ResumeDataStore(appleResumeDataDirectory()),
+    private val configurationFor: (DownloadSessionIdentifiers, DownloadNetwork) -> NSURLSessionConfiguration =
+        ::backgroundDownloadConfiguration,
 ) : DownloadService {
     override val supportsDownloads: Boolean = true
 
-    private val delegate =
+    internal val delegate =
         DownloadSessionDelegate(
             repository = downloadRepository,
             resumeData = resumeData,
@@ -133,7 +136,7 @@ class AppleDownloadService internal constructor(
     }
 
     /** Created on first use, so resolving this service (a Koin graph test does) builds no session. */
-    private val sessions by lazy { BackgroundDownloadSessions(identifiers, delegate) }
+    private val sessions by lazy { BackgroundDownloadSessions(identifiers, delegate, configurationFor) }
 
     /** One change to the transfers at a time: enqueue, pause, cancel, delete and reconcile. */
     private val operations = Mutex()
