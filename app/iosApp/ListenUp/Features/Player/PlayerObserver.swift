@@ -117,7 +117,9 @@ struct PlayerSnapshot: Equatable {
     var isBuffering = false
     var isPreparing = false
     /// A failure, or a known reason the book can't play: the error surfaces show it with the primary action.
-    var isErrored = false
+    var isErrored: Bool { sharedErrorMessage != nil }
+    /// The shared error's own words, as Android says them outside the app.
+    var sharedErrorMessage: String?
     var errorCode: String?
     /// The error's card title (`player.title_<code>`), falling back to the error's own message.
     var errorMessage: String?
@@ -285,7 +287,7 @@ struct PlayerSnapshot: Equatable {
     }
 
     private mutating func applyError(_ error: any AppError) {
-        isErrored = true
+        sharedErrorMessage = error.message
         errorCode = error.code
         errorMessage = Self.title(for: error)
     }
@@ -423,6 +425,7 @@ final class PlayerObserver {
     var isPlaying: Bool { snapshot.isPlaying }
     var isBuffering: Bool { snapshot.isBuffering }
     var isPreparing: Bool { snapshot.isPreparing }
+    var isErrored: Bool { snapshot.isErrored }
     /// Audio is playing or buffering toward playing: a tap pauses.
     var isPlaybackActive: Bool { snapshot.isPlaying || snapshot.isBuffering }
     var primary: PlayerPrimary { snapshot.primary }
@@ -503,6 +506,8 @@ final class PlayerObserver {
         viewModel?.playBook(bookId: BookId(value: bookId), startAtMs: startAtMs)
     }
     func togglePlayback() { viewModel?.playPause() }
+    /// Pauses what plays or is on its way to; a book at rest stays at rest, where `togglePlayback` would start it.
+    func pause() { viewModel?.pause() }
     /// The one main button: play/pause, or Retry / Sign in / Open Inbox / Close as the state decides.
     func primaryAction() { viewModel?.onPrimary() }
     /// The mini player's main button: the shared primary, or the sleep fade's Keep Listening, which cancels the timer

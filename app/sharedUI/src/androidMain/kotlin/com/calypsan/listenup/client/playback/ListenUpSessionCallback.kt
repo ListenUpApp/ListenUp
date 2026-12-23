@@ -76,6 +76,8 @@ internal class ListenUpSessionCallback(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ): MediaSession.ConnectionResult {
+        if (controller.asksWhatToResume()) return MediaSession.ConnectionResult.reject()
+
         val customCommands =
             AudiobookNotificationProvider.getCustomCommands() +
                 listOf(CustomActions.cycleSpeedCommand(), CustomActions.seekToBookPositionCommand())
@@ -479,14 +481,15 @@ internal class ListenUpSessionCallback(
      * distinguishes why the system is asking: `false` means it only wants the item/metadata to
      * populate a resumption notification (e.g. right after a reboot), with no immediate
      * intention to start audio; `true` means the user actually pressed play and playback should
-     * start once resolved. Our preparation work — reading this device's loaded book and resolving
-     * its start position — is needed to answer either request, so both are prepared alike. They differ
-     * in that with `false`, where nobody pressed anything, a refusal isn't explained and a resumption
-     * with `true` takes its place.
+     * start once resolved.
      *
-     * Neither takes the place of a start in flight ([StartsInFlight.resumeWith]). Media3 asks for one at
-     * every Play on an empty player, a Play right after a book was tapped included. It is cancelled, and
-     * Media3 then presses Play on the player regardless, so the tapped book plays as soon as it is ready.
+     * The first is always answered with nothing, for the reasons [asksWhatToResume] gives. It also gives the player
+     * nothing, so preparing the book for it would leave the app sure the player holds one. Nobody pressed anything, so
+     * it isn't explained, and a start in flight goes on.
+     *
+     * The second doesn't take the place of a start in flight either ([StartsInFlight.resumeWith]). Media3 asks for one
+     * at every Play on an empty player, a Play right after a book was tapped included. It is cancelled, and Media3 then
+     * presses Play on the player regardless, so the tapped book plays as soon as it is ready.
      */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -494,11 +497,14 @@ internal class ListenUpSessionCallback(
         isForPlayback: Boolean,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         logger.info { "Playback resumption requested (isForPlayback=$isForPlayback)" }
+        if (!isForPlayback) {
+            return Futures.immediateFailedFuture(IllegalStateException("No book is named ahead of a Play"))
+        }
 
         return answerStart(
             tag = "PlaybackResumption",
-            launchAnswer = { startsInFlight.resumeWith(isForPlayback, it) },
-            tellWhyNot = { if (isForPlayback) mediaSession.sendError(controller, it) },
+            launchAnswer = startsInFlight::resumeWith,
+            tellWhyNot = { mediaSession.sendError(controller, it) },
             resolve = { mediaResolver.resolveResumption() },
             answer = { it.becomeQueue(C.INDEX_UNSET, C.TIME_UNSET, requestItemCount = 1) },
         )

@@ -5,7 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import com.calypsan.listenup.client.composeapp.R
 import androidx.core.app.NotificationCompat
-import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.notifications.NotificationChannels
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -46,7 +46,7 @@ internal class PlaybackRefusalNotifier(
      * duplicated here. Silently does nothing when the listener has denied notifications — a
      * degraded path, not a crash.
      */
-    fun notifyRefused(error: PlaybackError) {
+    fun notifyRefused(error: AppError) {
         val manager = notificationManager ?: return
         val launchIntent =
             context.packageManager?.getLaunchIntentForPackage(context.packageName) ?: run {

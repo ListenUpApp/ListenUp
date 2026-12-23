@@ -22,6 +22,16 @@ public protocol PlaybackControlling: Sendable {
     /// answered as `play(bookId:)` answers, or nil when there is nothing to resume.
     func resume() async throws -> StartedBook?
 
+    /// Play a book from a widget or Control Center, answered as `play(bookId:)` answers. Returns once the widgets'
+    /// snapshot says so too, because iOS redraws them the moment the intent ends.
+    func playInPlace(bookId: String) async throws
+
+    /// Pause what plays or is about to, and return once the widgets' snapshot says so. Nothing playing stays as it is.
+    func pauseInPlace() async
+
+    /// Show the Library, for "Start a book" in Control Center.
+    func openLibrary()
+
     /// Whether a book is loaded or loading in the player (playing, paused, buffering or preparing).
     /// `false` when the player is idle or its last load failed — the sleep-timer intent then resumes
     /// the most recent book first, because a timer has nothing to count down against otherwise.

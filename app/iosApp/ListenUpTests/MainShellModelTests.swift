@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+@preconcurrency import Shared
 @testable import ListenUp
 
 @Suite("Main shell navigation")
@@ -33,6 +34,62 @@ struct MainShellModelTests {
     @Test func anUnknownSizeClassKeepsTheTabBar() {
         #expect(!MainShellModel.usesSidebar(horizontalSizeClass: nil, verticalSizeClass: .regular))
         #expect(!MainShellModel.usesSidebar(horizontalSizeClass: .regular, verticalSizeClass: nil))
+    }
+
+    // MARK: - A widget's tap
+
+    /// After a cold start the shared player says which book it holds only a moment later.
+    @Test func aTapOnABookStillBeingRestoredShowsThePlayer() async {
+        let shell = MainShellModel()
+        let player = PlayerObserver.detached(PlayerUiStateNothingLoaded.shared)
+        let restored = PlayerUiStateLoaded.fixture()
+
+        let tap = Task { await shell.showListening("book-1", in: player) }
+        await Task.yield()
+        #expect(!shell.isPlayerPresented)
+        player.replaceDetachedState(restored, progress: PlayerProgressRow())
+        await tap.value
+
+        #expect(shell.isPlayerPresented)
+        #expect(shell.path(for: shell.selectedTab).isEmpty)
+    }
+
+    @Test func aTapOnAnotherBookThanTheLoadedOneShowsItsPage() async {
+        let shell = MainShellModel()
+        await shell.showListening("another", in: .detached(PlayerUiStateLoaded.fixture()))
+        #expect(!shell.isPlayerPresented)
+        #expect(shell.path(for: shell.selectedTab).count == 1)
+    }
+
+    @Test func aPlayerThatRestoresNothingIsWaitedForOnlyAMoment() async {
+        let player = PlayerObserver.detached(PlayerUiStateNothingLoaded.shared)
+        let isHeld = await player.holdsSoon("b1", within: .milliseconds(50))
+        #expect(!isHeld)
+    }
+
+    // MARK: - A book played from a widget
+
+    @Test func aBookPlayedFromAWidgetShowsThePlayerOnceItIsLoaded() {
+        let shell = MainShellModel()
+        shell.showPlayer(for: "b2", loadedBookId: "b1")
+        #expect(!shell.isPlayerPresented)
+        shell.playerHolds("b2")
+        #expect(shell.isPlayerPresented)
+    }
+
+    @Test func aBookAlreadyLoadedShowsThePlayerAtOnce() {
+        let shell = MainShellModel()
+        shell.showPlayer(for: "b1", loadedBookId: "b1")
+        #expect(shell.isPlayerPresented)
+    }
+
+    /// Someone who went elsewhere while the book loaded is not pulled back to the player.
+    @Test func goingElsewhereCallsOffTheWaitingPlayer() {
+        let shell = MainShellModel()
+        shell.showPlayer(for: "b2", loadedBookId: nil)
+        shell.select(.library)
+        shell.playerHolds("b2")
+        #expect(!shell.isPlayerPresented)
     }
 
     // MARK: - Focus after the player closes

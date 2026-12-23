@@ -45,7 +45,7 @@ public struct SkipBackwardIntent: LiveActivityIntent {
 }
 
 /// Resumes the user's most-recently-played in-progress audiobook — "Resume my book
-/// in ListenUp" (no book name) and the Control Center / Lock Screen resume button.
+/// in ListenUp" (no book name).
 ///
 /// Resumes through the shared `PlaybackControlling` seam, which plays the loaded book, else the
 /// latest book in progress (the same "Continue Listening" source the Home screen renders), and
@@ -54,8 +54,8 @@ public struct SkipBackwardIntent: LiveActivityIntent {
 /// user-facing error.
 ///
 /// A `LiveActivityIntent` (not `AudioPlaybackIntent`): like the other package controls,
-/// `perform()` runs in the app's process, so the Control Center button reaches the real
-/// player. `openAppWhenRun` opens the app so cold-start playback can foreground the player.
+/// `perform()` runs in the app's process, where the player is. `openAppWhenRun` opens the app on the
+/// player; the widgets' and Control Center's Play (`PlayWidgetBookIntent`) stays where the listener is.
 public struct ResumePlaybackIntent: LiveActivityIntent {
     public static let title: LocalizedStringResource = "Resume Audiobook"
     public static let openAppWhenRun = true

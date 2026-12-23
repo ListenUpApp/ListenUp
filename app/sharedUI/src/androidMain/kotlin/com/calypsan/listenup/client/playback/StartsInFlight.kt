@@ -34,24 +34,11 @@ internal class StartsInFlight(
      * Runs [answer] for a resumption of the loaded book, unless a start is in flight: then it is cancelled from the
      * outset and the start goes on. Media3 asks for one at every Play on an empty player, so a Play while a book is
      * still being prepared means that book, not the one loaded before it.
-     *
-     * With [isForPlayback] it is a start itself, and replaces a resumption that only draws the system's resume card.
      */
-    fun resumeWith(
-        isForPlayback: Boolean,
-        answer: suspend CoroutineScope.() -> Unit,
-    ): Job =
-        when {
-            latestStart?.isActive == true -> {
-                scope.launch(start = CoroutineStart.LAZY, block = answer).apply { cancel() }
-            }
-
-            isForPlayback -> {
-                replaceWith(answer)
-            }
-
-            else -> {
-                scope.launch(block = answer)
-            }
+    fun resumeWith(answer: suspend CoroutineScope.() -> Unit): Job =
+        if (latestStart?.isActive == true) {
+            scope.launch(start = CoroutineStart.LAZY, block = answer).apply { cancel() }
+        } else {
+            replaceWith(answer)
         }
 }

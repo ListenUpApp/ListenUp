@@ -4,6 +4,7 @@ import WidgetKit
 @main
 struct ListenUpWidgetBundle: WidgetBundle {
     var body: some Widget {
-        ResumeAudiobookControl()
+        NowListeningWidget()
+        NowListeningControl()
     }
 }

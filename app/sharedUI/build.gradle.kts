@@ -196,6 +196,9 @@ kotlin {
 
             // AppFunctions: the assistant functions in client/appfunctions (Android 16+)
             implementation(libs.androidx.appfunctions)
+
+            // Glance: the home-screen widget in client/widget
+            implementation(libs.androidx.glance.appwidget)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -280,6 +283,8 @@ kotlin {
 tasks.withType<Test>().configureEach {
     if (name == "testAndroidHostTest") {
         useJUnitPlatform()
+        // Kover's line data and Robolectric's Android versions stay for the whole run: 530 MB live, over the 512m default.
+        maxHeapSize = "1g"
         forwardKotestFilterProperties()
     }
 }
