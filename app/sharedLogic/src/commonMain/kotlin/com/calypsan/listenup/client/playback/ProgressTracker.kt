@@ -12,15 +12,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 import kotlin.time.Clock
 
@@ -79,11 +74,11 @@ open class ProgressTracker(
     /** Per book, the auto-rewound start the preparer last handed out — see [noteStartOffset]. */
     private val rewoundStarts = atomic(emptyMap<BookId, RewoundStart>())
 
-    /**
-     * Books whose place was put back by [putBack] and that have not started again since. The player reports the end of
-     * a listen in its own time, so its last saves can land after the undo; they belong to the listen that was undone.
-     */
-    private val setAside = atomic(emptySet<BookId>())
+    /** Every save goes through here, and so does undoing a jump (see [PlaceJump]). */
+    internal val places = PlaceGuard(positionRepository, scope, errorBus)
+
+    /** How long each book has been playing in the listens that have ended; [heardMs] adds the one under way. */
+    private val heardBefore = atomic(emptyMap<BookId, Long>())
 
     /**
      * The preparer is starting [bookId] at [startMs], backed up by auto-rewind from the saved [resumedFromMs]
@@ -93,7 +88,7 @@ open class ProgressTracker(
      * the row's unchanged lastPlayedAt, and every process death before the next save rewound the book again
      * from it on the next start.
      *
-     * The book starts again here, so what the player reports about it from now on is saved (see [putBack]).
+     * The book starts again here, so what the player reports about it from now on is saved (see [PlaceGuard]).
      */
     internal fun noteStartOffset(
         bookId: BookId,
@@ -103,7 +98,7 @@ open class ProgressTracker(
         rewoundStarts.update { notes ->
             if (resumedFromMs == startMs) notes - bookId else notes + (bookId to RewoundStart(startMs, resumedFromMs))
         }
-        setAside.update { it - bookId }
+        places.started(bookId)
     }
 
     /** Forgets every rewound start: playback was torn down, so no start is pending. */
@@ -111,66 +106,23 @@ open class ProgressTracker(
         rewoundStarts.value = emptyMap()
     }
 
-    /** Orders this tracker's writes, so an undone jump can tell the saves before it from the ones after. */
-    private val writes = Mutex()
+    /** How long [bookId] has been playing on this device since the app started, in clock time. */
+    internal fun heardMs(bookId: BookId): Long {
+        val underWay = (sessionState.value as? SessionState.Active)?.takeIf { it.bookId == bookId }
+        return (heardBefore.value[bookId] ?: 0L) + (underWay?.playedForMs(nowMillis()) ?: 0L)
+    }
 
-    /** Every save this tracker makes. One for a book that was set aside is dropped. */
+    /** Adds the listen under way to [heardMs], as it ends or another one takes over from it. */
+    private fun closeListen() {
+        val ending = sessionState.value as? SessionState.Active ?: return
+        val playedMs = ending.playedForMs(nowMillis())
+        heardBefore.update { it + (ending.bookId to (it[ending.bookId] ?: 0L) + playedMs) }
+    }
+
     private suspend fun save(
         bookId: BookId,
         update: PlaybackUpdate,
-    ): AppResult<Unit> =
-        writes.withLock {
-            if (bookId in setAside.value) {
-                logger.info { "Dropped a save for ${bookId.value}: the listen it belongs to was undone" }
-                AppResult.Success(Unit)
-            } else {
-                positionRepository.savePlaybackState(bookId, update)
-            }
-        }
-
-    /**
-     * Where [bookId] stands now, before anything the caller starts next can move it: the read takes its turn ahead
-     * of every save asked for after this call.
-     */
-    internal fun placeNow(bookId: BookId): Deferred<AppResult<PlaybackPosition?>> =
-        scope.async(start = CoroutineStart.UNDISPATCHED) { writes.withLock { positionRepository.get(bookId) } }
-
-    /**
-     * Undo a jump into [bookId]: return it to [place], or to [livePositionMs] in it when the engine's playhead was
-     * ahead of what was saved. From this call until the book next starts ([noteStartOffset]), nothing the player still
-     * reports about it is saved. If the place can't be put back, the player's saves stand.
-     */
-    internal fun putBack(
-        bookId: BookId,
-        place: Deferred<AppResult<PlaybackPosition?>>,
-        livePositionMs: Long?,
-    ) {
-        setAside.update { it + bookId }
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val put =
-                when (val saved = place.await()) {
-                    is AppResult.Success -> {
-                        val undone =
-                            PlaybackUpdate.PutBack(saved.data?.run { copy(positionMs = livePositionMs ?: positionMs) })
-                        writes.withLock { positionRepository.savePlaybackState(bookId, undone) }
-                    }
-
-                    is AppResult.Failure -> {
-                        saved
-                    }
-                }
-            when (put) {
-                is AppResult.Success -> {
-                    logger.info { "Jump undone: ${bookId.value} is back at its place" }
-                }
-
-                is AppResult.Failure -> {
-                    setAside.update { it - bookId }
-                    errorBus.emit(put.error)
-                }
-            }
-        }
-    }
+    ): AppResult<Unit> = places.save(bookId, update)
 
     /**
      * The position to save for [bookId] at [positionMs]: the position the rewind backed up from while the player
@@ -214,6 +166,7 @@ open class ProgressTracker(
         durationMs: Long,
     ) {
         val now = nowMillis()
+        closeListen()
         sessionState.value =
             SessionState.Active(
                 bookId = bookId,
@@ -272,6 +225,7 @@ open class ProgressTracker(
 
         // Atomic transition: Active(matching bookId) -> Paused; else no-op
         val priorState = sessionState.value // capture for transition logging
+        if ((priorState as? SessionState.Active)?.bookId == bookId) closeListen()
         sessionState.update { current ->
             if (current is SessionState.Active && current.bookId == bookId) {
                 SessionState.Paused(
@@ -623,6 +577,7 @@ open class ProgressTracker(
     ) {
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
         if (isInEndCredits(positionMs, durationMs)) {
+            closeListen()
             sessionState.update { _ -> SessionState.Idle }
             finishBook(bookId, finalPositionMs = durationMs)
             return
@@ -650,7 +605,7 @@ open class ProgressTracker(
      * @return Position to resume from, or null if never played
      */
     open suspend fun getResumePosition(bookId: BookId): PlaybackPosition? {
-        val result = positionRepository.get(bookId)
+        val result = places.read(bookId)
         return if (result is AppResult.Success) result.data else null
     }
 
@@ -696,6 +651,7 @@ open class ProgressTracker(
         bookId: BookId,
         finalPositionMs: Long,
     ) {
+        closeListen()
         sessionState.update { _ -> SessionState.Idle }
         scope.launch { finishBook(bookId, finalPositionMs) }
     }
@@ -787,3 +743,6 @@ private data class RewoundStart(
     /** Whether a player reporting [positionMs] still sits at this start. */
     fun isAt(positionMs: Long): Boolean = abs(positionMs - startMs) <= START_MATCH_TOLERANCE_MS
 }
+
+/** How long this listen has lasted at [nowMs]; never negative, whatever the clock did. */
+private fun SessionState.Active.playedForMs(nowMs: Long): Long = (nowMs - playbackStartedAt).coerceAtLeast(0L)

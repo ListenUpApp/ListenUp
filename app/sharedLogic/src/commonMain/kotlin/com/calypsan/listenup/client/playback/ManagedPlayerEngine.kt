@@ -103,7 +103,10 @@ internal class ManagedPlayerEngine(
 
     override fun abandonLoad() = startGate.withdraw()
 
-    override fun play() = playbackController.play()
+    override fun play() {
+        playbackManager.currentBookId.value?.let(progressTracker.places::started)
+        playbackController.play()
+    }
 
     override fun pause() = playbackController.pause()
 

@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
+import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.test.fake.FakePlaybackBandwidthCoordinator
@@ -81,6 +82,7 @@ internal fun realPlaybackManager(
     tracker: ProgressTracker,
     scope: CoroutineScope,
     persistTransitionsViaReporter: Boolean,
+    prepareRepository: PlaybackPrepareRepository = testPlaybackPrepareRepository("af-a", "af-b", "af-c"),
 ): PlaybackManagerImpl {
     val tokenProvider: AudioTokenProvider = mock()
     everySuspend { tokenProvider.prepareForPlayback() } returns Unit
@@ -110,7 +112,7 @@ internal fun realPlaybackManager(
                 tokenProvider = tokenProvider,
                 deviceContext = DeviceContext(type = DeviceType.Phone),
                 downloadService = downloadService,
-                prepareRepository = testPlaybackPrepareRepository("af-a", "af-b", "af-c"),
+                prepareRepository = prepareRepository,
                 channel = RpcChannel.forTest(mock<BookService>()),
                 scope = scope,
                 bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),

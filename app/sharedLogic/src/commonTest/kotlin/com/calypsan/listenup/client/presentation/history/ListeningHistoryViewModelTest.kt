@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.threeChapters
 import com.calypsan.listenup.client.test.SimulatedFailure
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
+import com.calypsan.listenup.client.test.fake.FakeServerPlaces
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -286,7 +287,7 @@ private class HistoryRig(
     val history = FakeListeningHistoryRepository()
     val player = PlayerSessionRig(testScope)
     private val tracker = ProgressTracker(FakeDownloadRepository(), player.positions, player.scope, ErrorBus())
-    private val jump = PlaceJump(player.session, tracker, player.positions)
+    private val jump = PlaceJump(player.session, tracker, player.positions, FakeServerPlaces())
 
     fun viewModel(
         bookId: String? = null,

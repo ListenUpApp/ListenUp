@@ -249,6 +249,7 @@ class PlaybackPreparer internal constructor(
             buildResult.serverResumePosition
                 ?: if (timeline.isFullyDownloaded) fetchAuthoritativePosition(bookId) else null
         val resolved = resolveResumePosition(savedPosition, serverPosition)
+        progressTracker.places.foundPlaces(bookId, local = savedPosition, server = serverPosition)
 
         val resumePositionMs =
             startPositionMs(

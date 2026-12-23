@@ -479,27 +479,31 @@ class PlayerSession(
 
     // ── Undoing a jump ───────────────────────────────────────────────────────────────────────────────
 
-    /** What the player shows now, for [PlaceJump] to come back to; null with nothing loaded. */
+    /** The player as it is now, for [PlaceJump] to come back to; null with nothing loaded. */
     internal val standing: PlayerStanding?
-        get() =
-            loadedOrNull()?.let { loaded ->
-                PlayerStanding(
-                    bookId = loaded.bookId,
-                    positionMs = engine.positionMs.value.takeIf { loaded.isEngineBound },
-                    isPlaying = loaded.phase.isUnderWay,
-                    isHeld = loaded.resumesOnPlay(loaded.bookId, stage.value),
-                )
-            }
+        get() {
+            val current = stage.value ?: return null
+            // [state] follows the stage a moment later: until it has, only the stage is to be believed.
+            val loaded = loadedOrNull()?.takeIf { it.bookId == current.bookId && current !is SessionStage.Preparing }
+            return PlayerStanding(
+                bookId = current.bookId,
+                positionMs = engine.positionMs.value.takeIf { loaded?.isEngineBound == true },
+                isPlaying = current is SessionStage.Preparing || loaded?.phase?.isUnderWay == true,
+                isHeld = loaded.resumesOnPlay(current.bookId, current),
+            )
+        }
 
     /** The book the player was last given, known at once: [state], which [standing] reads, follows a moment later. */
     internal val currentBookId: BookId? get() = stage.value?.bookId
 
     /**
-     * Move the book the engine holds back to [standing], playing or paused as it was. Answers false, having done
-     * nothing, when the engine no longer holds it ready to play.
+     * Move the book the engine holds back to [standing]. It is paused if it was paused then, and never started: a
+     * listener who paused it since the jump wants it quiet. Answers false, having done nothing, when the engine no
+     * longer holds the book ready to play.
      */
     internal fun moveBackTo(standing: PlayerStanding): Boolean {
         val positionMs = standing.positionMs ?: return false
+        if (stage.value is SessionStage.Preparing) return false
         if (!loadedOrNull().resumesOnPlay(standing.bookId, stage.value)) return false
         callerClaim.release()
         seekEngineTo(positionMs)
@@ -507,9 +511,20 @@ class PlayerSession(
         return true
     }
 
-    /** Let go of whatever plays and show [bookId] at rest: paused at its saved place, ready for Play. */
-    internal fun restOn(bookId: BookId) {
+    /**
+     * Go back to [bookId] at its saved place: playing it when [isPlaying], else at rest, ready for Play. It is always
+     * loaded afresh, even when the engine holds it or is loading it: what the engine has is the jump's place.
+     */
+    internal fun returnTo(
+        bookId: BookId,
+        isPlaying: Boolean,
+    ) {
         callerClaim.release()
+        if (isPlaying) {
+            if (engine.loadedBookId.value == bookId) engine.pause()
+            retries.asked(bookId, PlaybackStart.Resume)
+            return startLoad(bookId, PlaybackStart.Resume)
+        }
         retries.takenBack()
         cancelLoad()
         if (stage.value?.bookId != bookId) sleep.cancelFade()
