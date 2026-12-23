@@ -658,8 +658,9 @@ internal class PlaybackPositionRepositoryImpl(
     ) {
         val existing = dao.get(bookId)
         val now = currentEpochMilliseconds()
-        // Preserve original finishedAt on re-finish — first-completion timestamp is sticky.
-        val finishedAt = existing?.finishedAt ?: now
+        // A book that stands finished keeps its day. One being listened to again can still hold the day of its old
+        // finish, when the re-listen began on another device: that day is not this finish's.
+        val finishedAt = existing?.takeIf { it.isFinished }?.finishedAt ?: now
         val startedAt = existing?.startedAt ?: now
         val merged =
             existing?.copy(

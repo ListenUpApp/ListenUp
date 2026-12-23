@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
@@ -13,6 +15,7 @@ import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -121,6 +124,39 @@ class PlaybackPositionFinishTest :
 
                         second.finishedAt shouldBe firstFinishedAt
                         second.positionMs shouldBe 150_000L
+                    }
+                } finally {
+                    db.close()
+                }
+            }
+
+            test("a re-listen begun on another device is finished today, not on the day of the old finish") {
+                val db = createInMemoryTestDatabase()
+                try {
+                    runTest {
+                        val repo = repoAgainst(db)
+                        val bookId = BookId("b1")
+                        // The server never clears the old day, so a device told of the re-listen still holds it.
+                        db.playbackPositionDao().save(playedEntity(bookId).copy(finishedAt = 900L))
+
+                        repo
+                            .savePlaybackState(bookId, PlaybackUpdate.BookFinished(finalPositionMs = 123_000L))
+                            .shouldBeInstanceOf<AppResult.Success<*>>()
+
+                        val stored = db.playbackPositionDao().get(bookId).shouldNotBeNull()
+                        stored.finishedAt.shouldNotBeNull() shouldBeGreaterThan 900L
+                        val sent =
+                            contractJson.decodeFromString(
+                                RecordPositionRequest.serializer(),
+                                db
+                                    .pendingOperationV2Dao()
+                                    .observePending()
+                                    .first()
+                                    .single()
+                                    .payload,
+                            )
+                        sent.finished shouldBe true
+                        sent.finishedAt shouldBe stored.finishedAt
                     }
                 } finally {
                     db.close()
