@@ -23,6 +23,19 @@ internal data class MoveOccupancy(
 )
 
 /**
+ * What the database says about a book that is to be moved, and about the path it is to move to, at one
+ * moment. [folderId] and [rootRelPath] are where the book is stored, [targetHolder] is the book whose row
+ * holds the target path, live or tombstoned (the book itself when it is staying there), and [nestedPaths]
+ * are the live books beneath the path the move takes files from.
+ */
+internal data class MoveStanding(
+    val folderId: FolderId,
+    val rootRelPath: String,
+    val targetHolder: BookId?,
+    val nestedPaths: List<String>,
+)
+
+/**
  * Path resolution, inode move detection, and DB-side path-move operations for [BookRepository].
  *
  * Consolidates the disk-occupancy checks shared by single-book and batched scan ingest
@@ -164,13 +177,33 @@ internal class BookLocationManager(
         }
     }
 
-    /** The paths of the live books nested beneath [rootRelPath] in [id]'s library folder. */
-    suspend fun livePathsBeneath(
+    /**
+     * How the database stands to moving [id] from [fromRootRelPath] to [toRootRelPath] in its library
+     * folder, read in one transaction. Null when the book is gone or tombstoned.
+     */
+    suspend fun moveStanding(
         id: BookId,
-        rootRelPath: String,
-    ): List<String> =
-        suspendTransaction(db) {
-            db.booksQueries.selectLivePathsBeneath(id = id.value, path = rootRelPath).executeAsList()
+        fromRootRelPath: String,
+        toRootRelPath: String,
+    ): MoveStanding? =
+        suspendTransaction<MoveStanding?>(db) {
+            val book =
+                db.booksQueries
+                    .selectById(id.value)
+                    .executeAsOneOrNull()
+                    ?.takeIf { it.deleted_at == null }
+                    ?: return@suspendTransaction null
+            MoveStanding(
+                folderId = FolderId(book.folder_id),
+                rootRelPath = book.root_rel_path,
+                targetHolder =
+                    db.booksQueries
+                        .selectIdByNaturalKey(folder_id = book.folder_id, root_rel_path = toRootRelPath)
+                        .executeAsOneOrNull()
+                        ?.let(::BookId),
+                nestedPaths =
+                    db.booksQueries.selectLivePathsBeneath(id = id.value, path = fromRootRelPath).executeAsList(),
+            )
         }
 
     private fun isDirectoryOnDisk(

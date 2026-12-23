@@ -575,11 +575,12 @@ class BookRepository(
         renamedAudioFilename: String? = null,
     ): AppResult<Unit> = locationManager.moveRootRelPath(id, newRootRelPath, renamedAudioFilename)
 
-    /** The paths of the live books nested beneath [rootRelPath] in [id]'s library folder. */
-    internal suspend fun livePathsBeneath(
+    /** How the database stands to moving [id] between two paths of its library folder, or null when the book is gone or tombstoned. */
+    internal suspend fun moveStanding(
         id: BookId,
-        rootRelPath: String,
-    ): List<String> = locationManager.livePathsBeneath(id, rootRelPath)
+        fromRootRelPath: String,
+        toRootRelPath: String,
+    ): MoveStanding? = locationManager.moveStanding(id, fromRootRelPath, toRootRelPath)
 
     override suspend fun touchRevisions(ids: List<BookId>): AppResult<Unit> {
         if (ids.isEmpty()) return AppResult.Success(Unit)

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.organize
 
+import com.calypsan.listenup.core.FolderId
 import kotlinx.io.files.Path
 
 /**
@@ -50,7 +51,8 @@ data class MovePlan(
  * ambiguous source-and-destination-both-exist move.
  *
  * [fromRootRelPath] is the book's stored `root_rel_path` at plan time — [fromDir] relative to its
- * library folder root — which bounds the executor's empty-ancestor cleanup at that root.
+ * library folder root — which bounds the executor's empty-ancestor cleanup at that root. Together with
+ * [folderId], the library folder the book is in, it is also what the executor holds the database to.
  *
  * [toRootRelPath] is the value [MoveManifestExecutor] writes back to `books.root_rel_path` (for an
  * in-place rename, the path it already had), and [audioRename] the filename it writes back
@@ -58,6 +60,7 @@ data class MovePlan(
  */
 data class MovePlanEntry(
     val bookId: String,
+    val folderId: FolderId,
     val fromDir: Path,
     val fromRootRelPath: String,
     val toDir: Path,

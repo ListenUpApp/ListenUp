@@ -349,8 +349,10 @@ class MoveManifestExecutorTest :
                     val executor = MoveManifestExecutor(broker, repo, LibraryLayoutLock())
                     executor.execute(entry) shouldBe AppResult.Success(Unit)
 
-                    // The crash-resume shape: the same entry again, every op already applied. The
-                    // ancestors are gone, so each prune op must skip rather than fail.
+                    // The crash-resume shape: the same entry again, every op already applied but the
+                    // path not yet rewritten. The ancestors are gone, so each prune op must skip
+                    // rather than fail.
+                    val _ = sql.booksQueries.updateRootRelPath(root_rel_path = oldBookPath, revision = 99L, updated_at = 0L, id = "b1")
                     executor.execute(entry) shouldBe AppResult.Success(Unit)
 
                     val newDir = libraryRoot.resolve("Brandon Sanderson/The Way of Kings")

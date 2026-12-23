@@ -23,8 +23,8 @@ private val logger = loggerFor<MoveManifestExecutor>()
  * `book_audio_files.filename` — in a single narrow DB transaction ([BookRepository.moveRootRelPath]).
  *
  * **Only the book's own files move.** The plan lists nothing else ([BookOwnership] has the rule), and
- * because a plan can wait a long time for its turn, the list is checked once more against the books
- * catalogued since. Every folder the move needs is an explicit step too, created parents first; the
+ * because a plan can wait a long time for its turn, the move is checked once more against the database as
+ * it is now. Every folder the move needs is an explicit step too, created parents first; the
  * broker makes none of its own accord. Folders at the source go only when the move emptied them:
  * those the files were in, the book's own, and every ancestor below the library folder root
  * ([ancestorPruneOps], shared with Delete Book).
@@ -34,8 +34,9 @@ private val logger = loggerFor<MoveManifestExecutor>()
  * disk move (not via a rescan), the book's identity — positions, collections, provenance — is
  * untouched by design.
  *
- * **A move that can be seen to fail never starts.** With anything already in the way of any file, the
- * whole move is refused, and disk and database stay as they were.
+ * **A move that can be seen to fail never starts.** With anything already in the way of any file, or a
+ * database that no longer agrees with the plan, the whole move is refused, and disk and database stay as
+ * they were.
  *
  * **When a move fails halfway** for a cause nothing showed beforehand, the files that arrived stay
  * where they are, the database keeps the old path, and the failure is returned. The next plan for the
@@ -61,7 +62,7 @@ class MoveManifestExecutor(
     /** Moves [entry]'s files on disk, then rewrites the book's stored path. See the class KDoc for the ordering guarantee. */
     suspend fun execute(entry: MovePlanEntry): AppResult<Unit> =
         layoutLock.withLock {
-            refuseIfNowAnotherBooks(entry)?.let { return@withLock it }
+            refuseIfTheDatabaseDisagrees(entry)?.let { return@withLock it }
             refuseIfSomethingIsInTheWay(entry)?.let { return@withLock it }
             val moveResult = broker.executeManifest(manifestFor(entry))
             if (moveResult is AppResult.Failure) {
@@ -81,20 +82,38 @@ class MoveManifestExecutor(
         }
 
     /**
-     * The refusal of an [entry] that would take a file which has become another book's since the
-     * plan was made, or null. A pass over a large library runs for a long time after it was planned,
-     * and a scan may catalogue a new book inside a waiting one's folder meanwhile. The layout lock is
-     * held, so no scan can do that between this check and the move.
+     * The refusal of an [entry] the database no longer agrees with, or null. A pass over a large library
+     * runs for a long time after it was planned. Meanwhile an edit can move a waiting book, a scan can
+     * catalogue a new one inside its folder, and a restore can replace every row. The layout lock is
+     * held, so no scan or other move can do that between this check and the move.
      */
-    private suspend fun refuseIfNowAnotherBooks(entry: MovePlanEntry): AppResult.Failure? {
-        val nestedBooks =
-            bookRepository
-                .livePathsBeneath(BookId(entry.bookId), entry.fromRootRelPath)
-                .map { Path(entry.fromDir, it.removePrefix("${entry.fromRootRelPath}/")) }
-        val taken = entry.files.firstOrNull { move -> nestedBooks.any { move.from.isUnder(it) } } ?: return null
+    private suspend fun refuseIfTheDatabaseDisagrees(entry: MovePlanEntry): AppResult.Failure? {
+        val bookId = BookId(entry.bookId)
+        val standing = bookRepository.moveStanding(bookId, entry.fromRootRelPath, entry.toRootRelPath)
+        val reason =
+            when {
+                standing == null -> {
+                    "book ${entry.bookId} is no longer in the library"
+                }
+
+                standing.folderId != entry.folderId || standing.rootRelPath != entry.fromRootRelPath -> {
+                    "book ${entry.bookId} is no longer stored at ${entry.fromDir}"
+                }
+
+                standing.targetHolder != null && standing.targetHolder != bookId -> {
+                    "${entry.toDir} is held by book ${standing.targetHolder.value}"
+                }
+
+                else -> {
+                    val nestedBooks =
+                        standing.nestedPaths.map { Path(entry.fromDir, it.removePrefix("${entry.fromRootRelPath}/")) }
+                    val taken =
+                        entry.files.firstOrNull { move -> nestedBooks.any { move.from.isUnder(it) } } ?: return null
+                    "${taken.from} belongs to another book"
+                }
+            }
         return AppResult.Failure(
-            LibraryWriteError
-                .Unavailable(debugInfo = "${taken.from} belongs to another book since this move was planned"),
+            LibraryWriteError.Unavailable(debugInfo = "the library changed since this move was planned: $reason"),
         )
     }
 

@@ -209,6 +209,7 @@ class OrganizePlanBuilder(
         if (source !in ownership.filesOf(book, folderRoot)) return null
         return MovePlanEntry(
             bookId = book.id,
+            folderId = book.folderId,
             fromDir = dir,
             fromRootRelPath = book.rootRelPath,
             toDir = dir,
@@ -252,6 +253,7 @@ class OrganizePlanBuilder(
         val targetsByAudioFile = audioMoves.values.associate { it.from to it.to }
         return MovePlanEntry(
             bookId = book.id,
+            folderId = book.folderId,
             fromDir = fromDir,
             fromRootRelPath = book.rootRelPath,
             toDir = toDir,

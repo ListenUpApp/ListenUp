@@ -547,7 +547,7 @@ private class Organizer(
 }
 
 /** Every regular file in the library, by path relative to its root, with its text. Links are left out. */
-private fun ScannedLibrary.tree(): Map<String, String> =
+internal fun ScannedLibrary.tree(): Map<String, String> =
     Files.walk(fixture.root).use { paths ->
         paths
             .filter { Files.isRegularFile(it) }
@@ -555,7 +555,7 @@ private fun ScannedLibrary.tree(): Map<String, String> =
             .associate { fixture.root.relativize(it).toString() to it.readText() }
     }
 
-private fun ScannedLibrary.addLibraryFolder(
+internal fun ScannedLibrary.addLibraryFolder(
     id: String,
     relPath: String,
 ) {
