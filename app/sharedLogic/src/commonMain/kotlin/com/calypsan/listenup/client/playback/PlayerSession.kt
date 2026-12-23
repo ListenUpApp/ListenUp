@@ -82,6 +82,9 @@ class PlayerSession(
     /** Where a not-prepared book will start when Play is pressed: picked, moved from, or the saved place. */
     private val pendingStart = MutableStateFlow<PlaybackStart>(PlaybackStart.Resume)
 
+    /** Where the last load began, for a load called off before it got there. Touched only on the player scope. */
+    private var loadingFrom: PlaybackStart = PlaybackStart.Resume
+
     private val readout =
         PlayerReadout(
             engine = engine,
@@ -370,6 +373,7 @@ class PlayerSession(
         val myGeneration = generation
         preparingBookId.value = bookId
         stage.value = SessionStage.Preparing(bookId, myGeneration)
+        loadingFrom = start
         pendingStart.value = PlaybackStart.Resume
         sleep.onBookChanged(bookId)
         engine.beginLoad(bookId)
@@ -428,9 +432,17 @@ class PlayerSession(
             if (!callerClaim.takeBack(start)) return@onPlayer
             val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
-            if (phase == PlayerPhase.Preparing) stage.value = SessionStage.Idle(bookId).also { cancelLoad() }
+            if (phase == PlayerPhase.Preparing) callOffLoad(bookId)
             if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
         }
+    }
+
+    /** Stop [bookId]'s load before it plays. The book stays loaded, and Play starts it where the load would have. */
+    private fun callOffLoad(bookId: BookId) {
+        // A place picked while it loaded is already pending, and wins over the one it was loading at.
+        if (pendingStart.value == PlaybackStart.Resume) pendingStart.value = loadingFrom
+        cancelLoad()
+        stage.value = SessionStage.Idle(bookId)
     }
 
     // ── Resume of a held book ────────────────────────────────────────────────────────────────────────
@@ -542,6 +554,24 @@ class PlayerSession(
                 PlayerPhase.Preparing -> {
                     // A load is in flight; its result decides.
                 }
+            }
+        }
+    }
+
+    /**
+     * Pause what plays or is on its way to; a book at rest stays at rest. For a command that says Pause and may be old
+     * by the time it is given, as a home-screen widget's, where [playPause] would start the book. A load in flight is
+     * called off, so nothing plays after the listener said Pause.
+     */
+    fun pause() {
+        onPlayer {
+            val loaded = loadedOrNull() ?: return@onPlayer
+            if (loaded.phase == PlayerPhase.Preparing) {
+                callerClaim.release()
+                retries.takenBack()
+                callOffLoad(loaded.bookId)
+            } else if (loaded.phase.isUnderWay) {
+                playPause()
             }
         }
     }

@@ -80,6 +80,14 @@ sealed interface ShortcutAction {
 
     /** Opens the admin's Hardcover API token setting (from a server-wide Hardcover notification). */
     data object NavigateToAdminHardcoverToken : ShortcutAction
+
+    /** Open the full player on [bookId] without starting it, or its page when the player holds something else. */
+    data class OpenPlayer(
+        val bookId: String,
+    ) : ShortcutAction
+
+    /** Open the library. */
+    data object OpenLibrary : ShortcutAction
 }
 
 /**

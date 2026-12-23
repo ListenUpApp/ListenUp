@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
+import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeDismissalStore
@@ -12,6 +13,7 @@ import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.SleepTimerManager
+import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerSheetState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.core.SecureStorage
@@ -87,6 +89,18 @@ internal val playerModule =
                 loadedBooks = get(),
                 homeRepository = get(),
                 bookRepository = get(),
+                inboxRepository = get(),
+            )
+        }
+        // What the home-screen widgets show.
+        single {
+            ObserveNowListening(
+                authStates = get<AuthSession>().authState,
+                playerStates = get<PlayerSession>().state,
+                playhead = get(),
+                homeRepository = get(),
+                bookRepository = get(),
+                positionRepository = get(),
                 inboxRepository = get(),
             )
         }

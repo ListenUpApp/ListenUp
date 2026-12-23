@@ -161,6 +161,54 @@ class ShortcutActionHandlingTest :
             }
         }
 
+        test("OpenPlayer opens the player on the book it holds, and never starts it") {
+            runTest {
+                val harness = Harness(recentBooks = [], activeBookId = "b1")
+
+                harness.handle(ShortcutAction.OpenPlayer(bookId = "b1"))
+
+                harness.playback.events shouldBe ["expand"]
+                harness.stack shouldBe [Shell]
+            }
+        }
+
+        test("OpenPlayer waits for a cold start to restore the book") {
+            runTest {
+                val harness = Harness(recentBooks = [])
+
+                val handling = launch { harness.handle(ShortcutAction.OpenPlayer(bookId = "b1")) }
+                runCurrent()
+                harness.playback.activeBookIdFlow.value = "b1"
+                handling.join()
+
+                harness.playback.events shouldBe ["expand"]
+            }
+        }
+
+        test("OpenPlayer shows the book's page when the player holds another book, or none") {
+            [null, "b0"].forEach { loaded ->
+                runTest {
+                    val harness = Harness(recentBooks = [], activeBookId = loaded)
+
+                    harness.handle(ShortcutAction.OpenPlayer(bookId = "b1"))
+
+                    harness.playback.events shouldBe ["collapse"]
+                    harness.stack shouldBe [Shell, BookDetail("b1")]
+                }
+            }
+        }
+
+        test("OpenLibrary lands on the Library tab with the player closed") {
+            runTest {
+                val harness = Harness(recentBooks = [])
+
+                harness.handle(ShortcutAction.OpenLibrary)
+
+                harness.playback.events shouldBe ["collapse"]
+                harness.selectedDestinations shouldBe [ShellDestination.Library]
+            }
+        }
+
         test("SleepTimer with no recent book sets no timer and lands on the Library") {
             runTest {
                 val harness = Harness(recentBooks = [])

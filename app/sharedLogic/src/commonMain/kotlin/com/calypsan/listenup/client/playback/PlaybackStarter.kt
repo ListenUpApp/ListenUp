@@ -38,9 +38,11 @@ internal val HEADLESS_START_BOUND: Duration = 15.seconds
  * a start the bound outlasts, or whose caller is cancelled first, is called off rather than left to begin where it
  * would be refused.
  *
- * iOS has no such window: its App Intents play inside the app, with its own audio session, so a start that outlasts the
- * bound may still begin. [playAndReport] and [resumeAndReport] answer within the bound just the same, but report a
- * start still on its way ([StartProgress.StillStarting]) and leave it to play when ready.
+ * iOS has a window of another kind: its App Intents play inside the app, but a process iOS woke for one may be suspended
+ * as soon as the intent answers, unless audio runs by then or the app has asked for background time. [playAndReport] and
+ * [resumeAndReport] answer within the bound just the same, but report a start still on its way
+ * ([StartProgress.StillStarting]) and leave it to play when ready; the iOS app then holds background time until it plays
+ * or fails (`PlaybackController.swift`).
  */
 class PlaybackStarter(
     private val session: PlayerSession,

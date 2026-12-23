@@ -109,7 +109,11 @@ extension AppIntentsTests {
 
     @Test func thePlayersPlayAndResumeAnswerWhatPlays() async throws {
         let answers = FakeAssistantAnswers()
-        let controller = PlaybackController { answers }
+        let controller = PlaybackController(
+            answers: { answers },
+            player: { .detached(PlayerUiStateNothingLoaded.shared) },
+            keepRunning: { $0.cancel() }
+        )
 
         #expect(try await controller.play(bookId: "b1") == StartedBook(
             bookId: "b1", spokenTitle: "Dune", isStillStarting: false
@@ -120,6 +124,108 @@ extension AppIntentsTests {
             bookId: "b2", spokenTitle: String(localized: "intents.the_audiobook"), isStillStarting: true
         ))
         #expect(answers.requests == ["play b1", "resume", "resume"])
+    }
+
+    /// In a process iOS woke for one intent, nothing else has connected the player that carries the answers out.
+    @Test func thePlayerIsConnectedBeforeTheAssistantIsAsked() {
+        var steps: [String] = []
+
+        let answer = Dependencies.onceConnected(
+            connect: { steps.append("connect") },
+            ask: {
+                steps.append("ask")
+                return "answers"
+            }
+        )
+
+        #expect(answer == "answers")
+        #expect(steps == ["connect", "ask"])
+    }
+
+    /// A start that outlasts its intent holds the app until the book plays; a book already playing holds nothing.
+    @Test func onlyASlowStartKeepsTheAppRunningAndOnlyUntilItPlays() async throws {
+        let answers = FakeAssistantAnswers()
+        let player = PlayerObserver.detached(PlayerUiStateNothingLoaded.shared)
+        let held = HeldStarts()
+        let controller = PlaybackController(
+            answers: { answers }, player: { player }, keepRunning: { held.tasks.append($0) }
+        )
+
+        _ = try await controller.play(bookId: "b1")
+        #expect(held.tasks.isEmpty)
+
+        answers.started = AssistantStart(bookId: "b1", bookTitle: "Dune", isStillStarting: true, refusal: nil)
+        _ = try await controller.play(bookId: "b1")
+        let settled = try #require(held.tasks.first)
+        player.replaceDetachedState(
+            PlayerUiStateLoaded.fixture(phase: PlayerPhasePlaying.shared), progress: PlayerProgressRow()
+        )
+        await settled.value
+        #expect(held.tasks.count == 1)
+    }
+
+    /// A start that fails lets the app go too.
+    @Test func aStartThatFailsStopsKeepingTheAppRunning() async throws {
+        let answers = FakeAssistantAnswers()
+        answers.started = AssistantStart(bookId: "b1", bookTitle: "Dune", isStillStarting: true, refusal: nil)
+        let error = PlaybackErrorConnectionLost(correlationId: nil, debugInfo: nil)
+        let failed = PlayerObserver.detached(
+            PlayerUiStateLoaded.fixture(phase: PlayerPhaseFailed(error: error), primary: PrimaryControlRetry.shared)
+        )
+        let held = HeldStarts()
+        let controller = PlaybackController(
+            answers: { answers }, player: { failed }, keepRunning: { held.tasks.append($0) }
+        )
+
+        _ = try await controller.play(bookId: "b1")
+
+        await held.tasks.first?.value
+        #expect(held.tasks.count == 1)
+    }
+
+    // MARK: - Words and values that need no player
+
+    @Test func bookEntityCarriesIdTitleAuthorSeries() {
+        let entity = BookEntity(
+            id: "book-1",
+            title: "Dungeon Crawler Carl",
+            seriesTitle: "Dungeon Crawler Carl",
+            author: "Matt Dinniman"
+        )
+
+        #expect(entity.id == "book-1")
+        #expect(entity.title == "Dungeon Crawler Carl")
+        #expect(entity.author == "Matt Dinniman")
+        #expect(entity.seriesTitle == "Dungeon Crawler Carl")
+    }
+
+    /// `id` is the stable book id — the value Shortcuts persists and later
+    /// re-hydrates through `entities(for:)`.
+    @Test func bookEntityIdIsStableBookId() {
+        let entity = BookEntity(id: "abc-123", title: "Title", author: "Author")
+        #expect(entity.id == "abc-123")
+    }
+
+    @Test func aRefusalIsToldInTheSharedErrorsOwnWords() {
+        let refusal = IntentRefusal(message: "The speed must be from 0.5 to 3.0.")
+
+        #expect(refusal.errorDescription == "The speed must be from 0.5 to 3.0.")
+        #expect(String(localized: refusal.localizedStringResource) == "The speed must be from 0.5 to 3.0.")
+    }
+
+    @Test func aWeekWithNoStreakIsToldWithoutOne() {
+        let week = ListeningStatsEntity(currentStreakDays: 0, longestStreakDays: 3, secondsThisWeek: 0, topGenres: [])
+
+        #expect(!String(localized: week.summary).contains("streak"))
+        #expect(String(localized: week.summary).hasPrefix("You listened"))
+    }
+
+    @Test func anUntitledBookIsAddedToAShelfAsTheAudiobook() {
+        let added = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: false)
+        let already = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: true)
+
+        #expect(String(localized: added) == "Added the audiobook to Want to Read.")
+        #expect(String(localized: already) == "The audiobook is already on Want to Read.")
     }
 
     @Test func thePlayersSleepTimerThrowsTheSharedRefusalOrNamesItsBook() async throws {
@@ -136,4 +242,9 @@ extension AppIntentsTests {
         #expect(title == "Dune")
         #expect(answers.requests == ["sleep nil true nil", "sleep 20 false b7"])
     }
+}
+
+/// The starts a controller asked the app to stay awake for.
+private final class HeldStarts {
+    var tasks: [Task<Void, Never>] = []
 }

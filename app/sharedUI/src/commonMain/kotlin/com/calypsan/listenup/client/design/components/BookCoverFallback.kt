@@ -37,6 +37,10 @@ private val fallbackGradients: List<Triple<Color, Color, Color>> =
         Triple(Color(0xFF2A2118), Color(0xFF4A3A28), Color(0xFFF3E6D2)),
     ]
 
+/** The generated cover's colours for [seed] (the title, unless the caller has a better key): top, bottom and ink. */
+internal fun coverFallbackPalette(seed: String): Triple<Color, Color, Color> =
+    fallbackGradients[seed.hashCode().mod(fallbackGradients.size)]
+
 /**
  * The canonical "no cover yet" placeholder — a deterministic gradient with the book's title and
  * author, used wherever a cover image is unavailable or not downloaded. Scales its type with size and
@@ -49,7 +53,7 @@ fun BookCoverFallback(
     modifier: Modifier = Modifier,
     seed: String = title,
 ) {
-    val palette = remember(seed) { fallbackGradients[seed.hashCode().mod(fallbackGradients.size)] }
+    val palette = remember(seed) { coverFallbackPalette(seed) }
     val [top, bottom, ink] = palette
     // The radii here draw a generated book face (outer edge, inset frame), not UI chrome, so they
     // stay literal rather than following the theme's shape scale.

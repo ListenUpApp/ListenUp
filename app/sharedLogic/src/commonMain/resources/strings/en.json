@@ -3139,5 +3139,19 @@
     "stats_title": "Listening Stats",
     "stats_top_genres": "Top Genres",
     "the_audiobook": "the audiobook"
+  },
+  "widget": {
+    "pause_book": "Pause %1$s",
+    "play_book": "Play %1$s",
+    "sample_author": "Mara Ellison",
+    "sample_chapter": "Perihelion",
+    "sample_title": "The Long Orbit",
+    "sign_in": "Sign in to ListenUp",
+    "sign_in_hint": "The book you are listening to shows here.",
+    "sign_in_short": "Sign in",
+    "start_book": "Start a book",
+    "start_book_hint": "Pick one from your library",
+    "summary": "%1$s, %2$s, %3$s",
+    "summary_no_author": "%1$s, %2$s"
   }
 }

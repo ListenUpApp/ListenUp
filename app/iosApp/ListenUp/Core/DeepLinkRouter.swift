@@ -1,3 +1,4 @@
+import ListenUpActivityKit
 import ListenupContract
 import SwiftUI
 @preconcurrency import Shared
@@ -17,6 +18,12 @@ final class DeepLinkRouter {
         case openBook(id: String)
         /// The Search App Shortcut: show Search with the cursor in its field.
         case openSearch
+        /// A widget's tap: show that book's player when it is loaded, else its page.
+        case openListening(bookId: String)
+        /// A widget's Continue Listening row: play that book and show the player.
+        case playBook(id: String)
+        /// "Start a book" on a widget or in Control Center.
+        case openLibrary
         case wrongServer
         case notConnected
     }
@@ -52,6 +59,7 @@ final class DeepLinkRouter {
     /// Decode an incoming universal-link URL and stash it on the shared
     /// seam; the `pendingTarget` binding above drives `resolve`.
     func receive(url: URL) {
+        if let tap = WidgetTap(url: url) { return receive(tap) }
         // Redact the query when logging — it carries the invite `code` (a bearer secret)
         // and the server URL. Host + path (`link.listenup.audio/o`) is enough to trace delivery.
         let safe = "\(url.host ?? "?")\(url.path)"
@@ -61,6 +69,16 @@ final class DeepLinkRouter {
         }
         Log.info("DeepLink: decoded a share target from \(safe)")
         deepLinkManager.setPendingTarget(target: target)
+    }
+
+    /// Holds a widget's tap until the front window's shell claims it. "Sign in" holds nothing: the app opens there.
+    func receive(_ tap: WidgetTap) {
+        switch tap {
+        case .book(let id): deliver(.openListening(bookId: id))
+        case .play(let bookId): deliver(.playBook(id: bookId))
+        case .library: deliver(.openLibrary)
+        case .signIn: break
+        }
     }
 
     /// Clear the outcome + the shared pending target after the UI has consumed it.
@@ -96,7 +114,7 @@ final class DeepLinkRouter {
     /// shell observes this router). Invites are never claimed here: the root presents them.
     func claimShellOutcome(for sceneID: UUID) -> Outcome? {
         switch outcome {
-        case .openBook, .openSearch, .wrongServer, .notConnected: break
+        case .openBook, .openSearch, .openListening, .playBook, .openLibrary, .wrongServer, .notConnected: break
         case .none, .claimInvite: return nil
         }
         guard FrontWindow.receives(sceneID, frontSceneID: frontSceneID) else { return nil }
