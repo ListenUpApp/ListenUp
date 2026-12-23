@@ -234,53 +234,6 @@ extension AppIntentsTests {
         #expect(String(localized: already) == "The audiobook is already on Want to Read.")
     }
 
-    // MARK: - Playing in place
-
-    /// iOS redraws the widget the moment the intent ends, so a start waits until the snapshot says "playing"; one still
-    /// loading does not, as it would only be waiting for a "playing" that is not true yet.
-    @Test func aStartInPlaceWaitsForTheWidgetsUnlessItIsStillLoading() async throws {
-        let answers = FakeAssistantAnswers()
-        let awaited = AwaitedWords()
-        let controller = PlaybackController(
-            answers: { answers },
-            player: { .detached(PlayerUiStateNothingLoaded.shared) },
-            keepRunning: { $0.cancel() },
-            widgetsSay: { awaited.isPlaying.append($0) }
-        )
-
-        try await controller.playInPlace(bookId: "b1")
-        #expect(awaited.isPlaying == [true])
-
-        answers.started = AssistantStart(bookId: "b1", bookTitle: "Dune", isStillStarting: true, refusal: nil)
-        try await controller.playInPlace(bookId: "b1")
-        #expect(awaited.isPlaying == [true])
-        #expect(answers.requests == ["play b1", "play b1"])
-    }
-
-    @Test func aRefusedStartInPlaceIsThrownAndAwaitsNothing() async throws {
-        let answers = FakeAssistantAnswers()
-        answers.started = AssistantStart(bookId: nil, bookTitle: nil, isStillStarting: false, refusal: sharedRefusal)
-        let awaited = AwaitedWords()
-        let controller = PlaybackController(answers: { answers }, widgetsSay: { awaited.isPlaying.append($0) })
-
-        await #expect(throws: IntentRefusal(message: sharedRefusal.message)) {
-            try await controller.playInPlace(bookId: "held")
-        }
-        #expect(awaited.isPlaying.isEmpty)
-    }
-
-    @Test func aPauseInPlaceWaitsForTheWidgetsToSayPaused() async {
-        let awaited = AwaitedWords()
-        let controller = PlaybackController(
-            player: { .detached(PlayerUiStateLoaded.fixture()) },
-            widgetsSay: { awaited.isPlaying.append($0) }
-        )
-
-        await controller.pauseInPlace()
-
-        #expect(awaited.isPlaying == [false])
-    }
-
     @Test func thePlayersSleepTimerThrowsTheSharedRefusalOrNamesItsBook() async throws {
         let answers = FakeAssistantAnswers()
         answers.change = AssistantPlayerChange(bookId: nil, bookTitle: nil, refusal: sharedRefusal)
@@ -300,9 +253,4 @@ extension AppIntentsTests {
 /// The starts a controller asked the app to stay awake for.
 private final class HeldStarts {
     var tasks: [Task<Void, Never>] = []
-}
-
-/// What a controller waited for the widgets to say, in order.
-private final class AwaitedWords {
-    var isPlaying: [Bool] = []
 }

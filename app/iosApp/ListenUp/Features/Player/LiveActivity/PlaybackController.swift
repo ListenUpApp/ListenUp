@@ -17,6 +17,12 @@ final class PlaybackController: PlaybackControlling {
     private let keepRunning: @MainActor @Sendable (Task<Void, Never>) -> Void
     /// Returns once the widgets' snapshot says whether a book plays, or soon after if it never does.
     private let widgetsSay: @MainActor @Sendable (_ isPlaying: Bool) async -> Void
+    /// Pauses the player, never starts it.
+    private let pausePlayer: @MainActor @Sendable () -> Void
+    /// Tells the listener, outside the app, why a widget's Play did not start its book; nil takes that back.
+    private let sayWhyNot: @MainActor @Sendable (_ message: String?) async -> Void
+    private let showLibrary: @MainActor @Sendable () -> Void
+    private let isSignedOut: @MainActor @Sendable () -> Bool
 
     init(
         answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = { Dependencies.shared.assistantIntents },
@@ -26,12 +32,22 @@ final class PlaybackController: PlaybackControlling {
         },
         widgetsSay: @escaping @MainActor @Sendable (_ isPlaying: Bool) async -> Void = { isPlaying in
             await NowListeningFeed.shared.waitUntilWritten(isPlaying: isPlaying)
-        }
+        },
+        pausePlayer: @escaping @MainActor @Sendable () -> Void = { Dependencies.shared.playerObserver.pause() },
+        sayWhyNot: @escaping @MainActor @Sendable (_ message: String?) async -> Void = { message in
+            await PlaybackRefusalNotice.show(message)
+        },
+        showLibrary: @escaping @MainActor @Sendable () -> Void = { DeepLinkRouter.shared.receive(.library) },
+        isSignedOut: @escaping @MainActor @Sendable () -> Bool = { NowListeningFeed.shared.isSignedOut }
     ) {
         self.answers = answers
         self.currentPlayer = player
         self.keepRunning = keepRunning
         self.widgetsSay = widgetsSay
+        self.pausePlayer = pausePlayer
+        self.sayWhyNot = sayWhyNot
+        self.showLibrary = showLibrary
+        self.isSignedOut = isSignedOut
     }
 
     private var player: PlayerObserver { currentPlayer() }
@@ -45,41 +61,65 @@ final class PlaybackController: PlaybackControlling {
 
     /// "Play <book> in ListenUp": answered once the book plays, or still starting, through the shared starter.
     func play(bookId: String) async throws -> StartedBook {
+        let answer = try await startAnswer(bookId)
+        return started(answer, bookId: bookId) { self.untilSettled() }
+    }
+
+    private func startAnswer(_ bookId: String) async throws -> AssistantStart {
         let answer = try await answers().playBook(bookId: bookId)
         try refuse(answer.refusal)
-        return started(answer, bookId: bookId)
+        return answer
     }
 
     func resume() async throws -> StartedBook? {
         let answer = try await answers().resume()
         try refuse(answer.refusal)
-        return answer.bookId.map { started(answer, bookId: $0) }
+        return answer.bookId.map { started(answer, bookId: $0) { self.untilSettled() } }
     }
 
-    /// A refusal has nowhere to be said on a widget, which goes on showing the book paused: it is logged, and iOS is
-    /// told the tap failed.
+    /// A widget has nowhere to say why its book did not start, so the listener is told as Android tells them: in a
+    /// notification, whether the start is refused now or fails after the intent has answered.
     func playInPlace(bookId: String) async throws {
+        // A widget iOS had not redrawn yet must not play the last listener's book, nor say anything about it.
+        guard !isSignedOut() else { return }
         do {
-            let start = try await play(bookId: bookId)
-            if !start.isStillStarting { await widgetsSay(true) }
+            let answer = try await startAnswer(bookId)
+            let start = started(answer, bookId: bookId) { self.untilSettledAndTold() }
+            guard !start.isStillStarting else { return }
+            await sayWhyNot(nil)
+            await widgetsSay(true)
         } catch {
             Log.error("A widget's Play did not start its book", error: error)
+            if let refusal = error as? IntentRefusal { await sayWhyNot(refusal.message) }
             throw error
         }
     }
 
     func pauseInPlace() async {
-        if player.isPlaybackActive || player.isPreparing { player.togglePlayback() }
+        pausePlayer()
         await widgetsSay(false)
     }
 
-    func openLibrary() { DeepLinkRouter.shared.receive(.library) }
+    /// Signed out, the app opens on sign-in, and nothing may be left waiting there to happen after it.
+    func openLibrary() {
+        if !isSignedOut() { showLibrary() }
+    }
 
-    /// Ends once the player plays, or has failed to.
+    /// Ends once the start has come to something.
     private func untilSettled() -> Task<Void, Never> {
         let player = player
         return Task {
-            for await isSettled in Observations({ player.isPlaying || player.isErrored }) where isSettled { break }
+            for await isSettled in Observations({ player.hasSettledStart }) where isSettled { break }
+        }
+    }
+
+    /// `untilSettled`, and until the listener has been told how it went.
+    private func untilSettledAndTold() -> Task<Void, Never> {
+        let player = player
+        let settled = untilSettled()
+        return Task {
+            await withTaskCancellationHandler { await settled.value } onCancel: { settled.cancel() }
+            if !Task.isCancelled { await sayWhyNot(player.sharedErrorMessage) }
         }
     }
 
@@ -96,8 +136,11 @@ final class PlaybackController: PlaybackControlling {
         }
     }
 
-    /// The shared starter's answer for `bookId`, as Siri tells it.
-    private func started(_ answer: AssistantStart, bookId: String) -> StartedBook {
+    /// The shared starter's answer for `bookId`, as Siri tells it. A start still on its way keeps the app running for
+    /// as long as `untilSettled` takes.
+    private func started(
+        _ answer: AssistantStart, bookId: String, untilSettled: () -> Task<Void, Never>
+    ) -> StartedBook {
         if answer.isStillStarting { keepRunning(untilSettled()) }
         return StartedBook(
             bookId: bookId,
