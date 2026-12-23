@@ -23,8 +23,13 @@ import com.calypsan.listenup.client.design.components.coverFallbackPalette
 import com.calypsan.listenup.client.presentation.nowlistening.NowListeningBook
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Longest side, in pixels, a cover is kept decoded at: the largest slot (120dp) at 3x. A widget's pictures may use at
@@ -32,36 +37,88 @@ import java.io.File
  */
 internal const val WIDGET_COVER_PX = 360
 
-/** The widget's covers from this device's copies. Keeps the shown books' decoded, so a minute's step reads no files. */
+/** How long a cover the server did not send is left alone: an offline phone must not ask at every minute of a book. */
+private val ASK_AGAIN_AFTER = 10.minutes
+
+/** How long sync may take to drop the old picture after storing a cover's new hash (BookMirrorApply.upsert). */
+private val SYNC_DROPS_WITHIN = 2.seconds
+
+/** The widget's covers from this device's copies. Keeps the shown books' decoded, so a minute's step decodes nothing. */
 internal class WidgetCovers(
     private val locator: CoverFileLocator,
     private val fetcher: CoverFetcher,
     private val dispatcher: CoroutineDispatcher,
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) : CoverSource {
-    private var held: Map<CoverKey, Bitmap> = emptyMap()
-    private val asked = mutableSetOf<CoverKey>()
+    private var held: Map<String, HeldCover> = emptyMap()
+    private val asked = mutableMapOf<CoverKey, TimeMark>()
 
     override suspend fun load(books: List<NowListeningBook>): Map<String, Bitmap> =
         withContext(dispatcher) {
             held =
                 buildMap {
                     for (book in books) {
-                        val cover = held[book.key] ?: decode(book) ?: continue
-                        put(book.key, cover)
+                        val cover = current(book) ?: continue
+                        put(book.bookId, cover)
                     }
                 }
-            held.mapKeys { [key, _] -> key.bookId }
+            held.mapValues { it.value.picture }
         }
 
-    /** Asks for each cover once: a phone that is offline must not try again every minute of a book. */
-    override suspend fun fetchMissing(books: List<NowListeningBook>): Boolean =
-        books
-            .filter { it.coverHash != null && it.key !in held && asked.add(it.key) }
-            .map { fetcher.download(BookId(it.bookId)) }
-            .any { it is AppResult.Success && it.data }
+    override suspend fun fetchMissing(books: List<NowListeningBook>): Boolean {
+        val replaced = droppedBySync(books)
+        val missing = books.filter { it.coverHash != null && (it.bookId !in held || it in replaced) && it.isDue() }
+        val arrived =
+            missing.map { book ->
+                val answer = fetcher.download(BookId(book.bookId))
+                // Only now: a download called off by the widget's next change was never answered.
+                asked[book.key] = clock.markNow()
+                answer is AppResult.Success && answer.data
+            }
+        return replaced.isNotEmpty() || arrived.any { it }
+    }
 
-    private fun decode(book: NowListeningBook): Bitmap? = decodeCover(locator.coverFile(book.bookId))
+    /** What is held for [book] while its file is the one it was read from, or the file as it is now. */
+    private fun current(book: NowListeningBook): HeldCover? {
+        val file = locator.coverFile(book.bookId)
+        val stamp = file.stamp() ?: return null
+        val known = held[book.bookId]
+        if (known?.stamp == stamp) return known
+        return decodeCover(file)?.let { HeldCover(it, stamp, book.coverHash) }
+    }
+
+    /**
+     * The [books] whose cover changed on the server and whose old picture sync has dropped by now. The first drawing
+     * after such a change can still find the old picture. One that sync leaves in place is the listener's own, not
+     * uploaded yet, and is kept.
+     */
+    private suspend fun droppedBySync(books: List<NowListeningBook>): List<NowListeningBook> {
+        val changed = books.filter { book -> held[book.bookId]?.let { it.coverHash != book.coverHash } == true }
+        if (changed.isEmpty()) return []
+        delay(SYNC_DROPS_WITHIN)
+        val stamps = withContext(dispatcher) { changed.associate { it.bookId to locator.coverFile(it.bookId).stamp() } }
+        val [kept, dropped] = changed.partition { held.getValue(it.bookId).stamp == stamps[it.bookId] }
+        held = held + kept.associate { it.bookId to held.getValue(it.bookId).copy(coverHash = it.coverHash) }
+        return dropped
+    }
+
+    private fun NowListeningBook.isDue(): Boolean = asked[key]?.let { it.elapsedNow() >= ASK_AGAIN_AFTER } != false
 }
+
+/** A decoded cover, the file it was read from, and the server's hash it was read under. */
+private data class HeldCover(
+    val picture: Bitmap,
+    val stamp: FileStamp,
+    val coverHash: String?,
+)
+
+/** Tells one file at a path from the next one put there. */
+private data class FileStamp(
+    val modifiedAt: Long,
+    val size: Long,
+)
+
+private fun File.stamp(): FileStamp? = if (exists()) FileStamp(lastModified(), length()) else null
 
 private data class CoverKey(
     val bookId: String,
@@ -72,7 +129,6 @@ private val NowListeningBook.key: CoverKey get() = CoverKey(bookId, coverHash)
 
 /** [file] decoded no smaller than it will be drawn and then scaled to [WIDGET_COVER_PX], or null if it is no picture. */
 private fun decodeCover(file: File): Bitmap? {
-    if (!file.exists()) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.path, bounds)
     val side = minOf(bounds.outWidth, bounds.outHeight)
