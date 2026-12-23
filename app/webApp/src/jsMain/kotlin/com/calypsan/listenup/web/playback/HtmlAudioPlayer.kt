@@ -130,6 +130,10 @@ internal fun mediaElementFailure(
         }
     }
 
+/** hls.js never arrived: the network dropped it, or a server upgrade replaced the file this open tab asks for. */
+private fun hlsLibraryNotLoaded(): AppError =
+    PlaybackError.ConnectionLost(debugInfo = "hls.js could not be downloaded.")
+
 private const val MS_PER_SECOND = 1000.0
 
 /**
@@ -148,11 +152,13 @@ private const val MS_PER_SECOND = 1000.0
  *
  * [element] is a parameter only so a spec can pause it from outside, the way the browser does when headphones
  * are unplugged. It is never added to the document: audio needs no layout box, and an element in the tree
- * invites CSS — and the next person's `querySelector` — to reach it.
+ * invites CSS — and the next person's `querySelector` — to reach it. [fetchHlsLibrary] is a
+ * parameter for the same reason: a spec cannot make this browser lose a download.
  */
 internal class HtmlAudioPlayer(
     stallScope: CoroutineScope = MainScope(),
     private val element: HTMLAudioElement = document.createElement("audio") as HTMLAudioElement,
+    private val fetchHlsLibrary: suspend () -> HlsLibrary? = ::loadHlsLibrary,
 ) : AudioPlayer {
     override val state: StateFlow<PlaybackState>
         field = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -273,7 +279,7 @@ internal class HtmlAudioPlayer(
         }
         // Fetched before anything is re-pointed, and only for a book that has an HLS segment at all:
         // a directly-playable book never downloads hls.js.
-        if (hlsLibrary == null && segments.any { sourceFor(it) is SegmentSource.Hls }) hlsLibrary = loadHlsLibrary()
+        if (hlsLibrary == null && segments.any { sourceFor(it) is SegmentSource.Hls }) hlsLibrary = fetchHlsLibrary()
         this.segments = segments
         durationMs.value = segments.sumOf { it.durationMs }
         positionMs.value = 0
@@ -511,19 +517,29 @@ internal class HtmlAudioPlayer(
             }
 
             is SegmentSource.Hls -> {
-                try {
-                    hlsHandle =
-                        attachHls(
-                            library = hlsLibrary,
-                            element = element,
-                            url = source.url,
-                            onFatalError = ::reportHlsError,
-                            onFragmentLoaded = stallWatch::progressed,
-                        )
-                } catch (_: IllegalStateException) {
-                    state.value =
-                        PlaybackState.Error(PlaybackError.UnsupportedFormat(debugInfo = "no MSE and no native HLS"))
-                    return
+                val attachment =
+                    attachHls(
+                        library = hlsLibrary,
+                        element = element,
+                        url = source.url,
+                        onFatalError = ::reportHlsError,
+                        onFragmentLoaded = stallWatch::progressed,
+                    )
+                when (attachment) {
+                    is HlsAttachment.Attached -> {
+                        hlsHandle = attachment.handle
+                    }
+
+                    HlsAttachment.LibraryNotLoaded -> {
+                        state.value = PlaybackState.Error(hlsLibraryNotLoaded())
+                        return
+                    }
+
+                    HlsAttachment.Unsupported -> {
+                        state.value =
+                            PlaybackState.Error(PlaybackError.UnsupportedFormat(debugInfo = "no MSE and no native HLS"))
+                        return
+                    }
                 }
             }
         }
@@ -750,9 +766,18 @@ internal class HtmlAudioPlayer(
         if (released || detached) return
         endListen()
         val error = element.error
-        // Only a network stall is typed retryable; a codec the browser cannot decode will fail
-        // identically every time. describe() only ever feeds debugInfo.
-        state.value = PlaybackState.Error(mediaElementFailure(error?.code, describe(error)))
+        state.value =
+            PlaybackState.Error(
+                // A browser may claim HLS it cannot play, as Chromium long did: without hls.js it takes the
+                // playlist, then calls it an unknown format. The missing download is the failure, and can be retried.
+                if (hlsHandle != null && hlsLibrary == null) {
+                    hlsLibraryNotLoaded()
+                } else {
+                    // Only a network stall is typed retryable; a codec the browser cannot decode will fail
+                    // identically every time. describe() only ever feeds debugInfo.
+                    mediaElementFailure(error?.code, describe(error))
+                },
+            )
     }
 
     private fun describe(error: MediaError?): String =
