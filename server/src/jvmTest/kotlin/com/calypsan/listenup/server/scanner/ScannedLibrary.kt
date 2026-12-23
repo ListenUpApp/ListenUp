@@ -39,7 +39,7 @@ internal class ScannedLibrary(
     val databases: SqlTestDatabases,
     scope: CoroutineScope,
 ) {
-    val repo = databases.bookRepository()
+    val repo = databases.newBookRepository()
     val persister = databases.persister(repo, scope)
     private val locator = AudioFileLocator(databases.sql)
 
@@ -94,7 +94,7 @@ internal fun scannedLibrary(
     }
 }
 
-private fun SqlTestDatabases.bookRepository(): BookRepository {
+internal fun SqlTestDatabases.newBookRepository(): BookRepository {
     val bus = ChangeBus()
     val registry = SyncRegistry()
     return BookRepository(

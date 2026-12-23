@@ -89,6 +89,11 @@ SELECT * FROM books WHERE id IN :ids;
 selectIdByNaturalKey:
 SELECT id FROM books WHERE folder_id = :folder_id AND root_rel_path = :root_rel_path;
 
+-- Every natural key held in these folders, tombstoned rows included as in selectIdByNaturalKey: a whole-library
+-- plan asks about so many paths that it reads them all once and answers from memory.
+selectNaturalKeysInFolders:
+SELECT id, folder_id, root_rel_path FROM books WHERE folder_id IN :folder_ids;
+
 -- Bulk natural-key resolve (folder_id + a batch of root_rel_paths) → (id, root_rel_path).
 -- The batched counterpart to selectIdByNaturalKey: BookFinder.findExistingByPaths runs this
 -- ONCE per scan so the per-book existence lookup is in-memory, not a read txn per book.

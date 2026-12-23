@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.scanner.FileType
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.io.isUnder
 import com.calypsan.listenup.server.io.relativeTo
 import com.calypsan.listenup.server.librarywrite.resolvedForContainment
@@ -36,27 +37,26 @@ private const val SIZES_PER_QUERY = 500
 internal class SingleBookOwnership(
     private val sql: ListenUpDatabase,
 ) : BookOwnership {
-    private val library by lazy { sql.readLibraryOwnership() }
+    private val library = LoadOnce { sql.readLibraryOwnership() }
 
     /** Where each live library folder is, resolved, by its id. */
-    private val folders: Map<String, LibraryFolder> by lazy {
-        sql.libraryFoldersQueries
-            .selectLiveFolderRoots()
-            .executeAsList()
-            .mapNotNull { folder ->
-                resolvedForContainment(Path(folder.root_path))?.let {
-                    folder.id to LibraryFolder(Path(folder.root_path), it)
-                }
-            }.toMap()
-    }
+    private val folders =
+        LoadOnce {
+            suspendTransaction(sql) { sql.libraryFoldersQueries.selectLiveFolderRoots().executeAsList() }
+                .mapNotNull { folder ->
+                    resolvedForContainment(Path(folder.root_path))?.let {
+                        folder.id to LibraryFolder(Path(folder.root_path), it)
+                    }
+                }.toMap()
+        }
 
-    override fun filesOf(
+    override suspend fun filesOf(
         book: BookSyncPayload,
         folderRoot: String,
         arrivedAt: Path?,
     ): List<Path> {
         val location = resolvedForContainment(Path(folderRoot, book.rootRelPath)) ?: return []
-        val nested = placesWithin(location) + placesWithin(book.folderId.value, book.rootRelPath)
+        val nested = placesAtOrBeneath(positionsOf(location) + FolderPosition(book.folderId.value, book.rootRelPath))
         // Knowing of more books can only take files away, so when there are none already, that is the answer.
         val files = ownershipOver(nested).filesOf(book, folderRoot, arrivedAt)
         if (files.isEmpty()) return files
@@ -70,62 +70,82 @@ internal class SingleBookOwnership(
         val isAllBesideAudio =
             files.mapNotNull { it.parent }.distinct().all { folder -> audioSizes.keys.any { it.isUnder(folder) } }
         if (!isAllRecorded || !isAllBesideAudio) {
-            return library.filesOf(book, folderRoot, arrivedAt)
+            return library.get().filesOf(book, folderRoot, arrivedAt)
         }
         val suspects = placesWithAudioOfSize(audioSizes.values.filterNotNull().distinct(), book.id)
         return if (suspects.isEmpty()) files else ownershipOver(nested + suspects).filesOf(book, folderRoot, arrivedAt)
     }
 
     /** A path where nothing exists yet can only be another book's by name; one that exists may be reached through a link too. */
-    override fun isTakenFrom(
+    override suspend fun isTakenFrom(
         book: BookSyncPayload,
         path: Path,
     ): Boolean {
         val location = resolvedForContainment(path) ?: return false
-        return ownershipOver(placesWithin(location)).isTakenFrom(book, path) ||
-            (SystemFileSystem.exists(path) && library.isTakenFrom(book, path))
+        return ownershipOver(placesAtOrBeneath(positionsOf(location))).isTakenFrom(book, path) ||
+            (SystemFileSystem.exists(path) && library.get().isTakenFrom(book, path))
     }
 
-    private fun ownershipOver(places: List<LibraryOwnership.Place>): BookOwnership =
-        LibraryOwnership(places, folders.values.map { it.location }.toSet())
+    private suspend fun ownershipOver(places: List<LibraryOwnership.Place>): BookOwnership =
+        LibraryOwnership(
+            places,
+            folders
+                .get()
+                .values
+                .map { it.location }
+                .toSet(),
+        )
 
-    /** The live books stored at or under [location], by whichever library folders contain it. */
-    private fun placesWithin(location: Path): List<LibraryOwnership.Place> =
-        folders.entries.flatMap { [id, folder] ->
-            val relPath = location.relativeTo(folder.location)
+    /** What [location] is called in each library folder that contains it. */
+    private suspend fun positionsOf(location: Path): List<FolderPosition> =
+        folders.get().entries.mapNotNull { [id, folder] ->
             // Empty is the library folder's own root, which no book owns whatever else is there.
-            if (relPath.isNullOrEmpty()) [] else placesWithin(id, relPath)
+            location.relativeTo(folder.location)?.takeIf { it.isNotEmpty() }?.let { FolderPosition(id, it) }
         }
 
-    private fun placesWithin(
-        folderId: String,
-        relPath: String,
-    ): List<LibraryOwnership.Place> =
-        sql.booksQueries
-            .selectLivePlacesAtOrBeneath(folder_id = folderId, path = relPath)
-            .executeAsList()
-            .mapNotNull { placeOf(it.id, it.folder_id, it.root_rel_path) }
+    /** The live books stored at or under any of [positions]. */
+    private suspend fun placesAtOrBeneath(positions: List<FolderPosition>): List<LibraryOwnership.Place> =
+        suspendTransaction(sql) {
+            positions.flatMap {
+                sql.booksQueries.selectLivePlacesAtOrBeneath(folder_id = it.folderId, path = it.relPath).executeAsList()
+            }
+        }.mapNotNull { placeOf(it.id, it.folder_id, it.root_rel_path) }
 
-    private fun placesWithAudioOfSize(
+    private suspend fun placesWithAudioOfSize(
         sizes: List<Long>,
         otherThan: String,
     ): List<LibraryOwnership.Place> =
-        sizes.chunked(SIZES_PER_QUERY).flatMap { chunk ->
-            sql.booksQueries
-                .selectLivePlacesWithAudioOfSize(sizes = chunk, id = otherThan)
-                .executeAsList()
-                .mapNotNull { placeOf(it.id, it.folder_id, it.root_rel_path) }
-        }
+        suspendTransaction(sql) {
+            sizes.chunked(SIZES_PER_QUERY).flatMap { chunk ->
+                sql.booksQueries.selectLivePlacesWithAudioOfSize(sizes = chunk, id = otherThan).executeAsList()
+            }
+        }.mapNotNull { placeOf(it.id, it.folder_id, it.root_rel_path) }
 
-    private fun placeOf(
+    private suspend fun placeOf(
         bookId: String,
         folderId: String,
         rootRelPath: String,
-    ): LibraryOwnership.Place? = folders[folderId]?.let { LibraryOwnership.Place(bookId, Path(it.root, rootRelPath)) }
+    ): LibraryOwnership.Place? =
+        folders.get()[folderId]?.let { LibraryOwnership.Place(bookId, Path(it.root, rootRelPath)) }
 
     /** A library folder's [root] as stored, and the [location] it resolves to. */
     private data class LibraryFolder(
         val root: Path,
         val location: Path,
     )
+
+    /** A path inside one library folder, as the database spells it. */
+    private data class FolderPosition(
+        val folderId: String,
+        val relPath: String,
+    )
+}
+
+/** A value read by [load] when it is first asked for, and kept. For one coroutine: two at once could load it twice. */
+private class LoadOnce<T : Any>(
+    private val load: suspend () -> T,
+) {
+    private var loaded: T? = null
+
+    suspend fun get(): T = loaded ?: load().also { loaded = it }
 }

@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.organize
 
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
@@ -45,41 +46,61 @@ private val logger = loggerFor<OrganizePlanBuilder>()
 class OrganizePlanBuilder(
     private val sql: ListenUpDatabase,
 ) {
-    /** Plans a full reorganization of [libraryId] under [settings]. Read-only — no filesystem or DB writes. */
+    /**
+     * Plans a full reorganization of [libraryId] under [settings]. Read-only — no filesystem or DB writes.
+     *
+     * Everything the database has to say is read first, in one transaction, and the plan is made from that
+     * once the transaction is over. Looking up a whole library on a network drive can take minutes, and
+     * an open transaction would hold up a restore for all of them. The answers are those of one moment,
+     * and [MoveManifestExecutor] checks each entry against the database again when its turn comes.
+     */
     suspend fun build(
         libraryId: LibraryId,
         settings: OrganizerSettings,
     ): MovePlan {
-        val ownership = withContext(sqlIoDispatcher) { sql.readLibraryOwnership() }
-        return suspendTransaction(sql) {
-            val bookIds =
-                sql.booksQueries
-                    .selectLiveIdsAndPathsForLibrary(libraryId.value)
-                    .executeAsList()
-                    .map { it.id }
-                    .sorted()
-            if (bookIds.isEmpty()) return@suspendTransaction MovePlan([])
-
-            val payloads = sql.readBookPayloads(bookIds).sortedBy { it.id }
-            val folderRoots =
-                sql.libraryFoldersQueries
-                    .selectByIds(payloads.map { it.folderId.value }.distinct())
-                    .executeAsList()
-                    .associate { it.id to it.root_path }
+        val snapshot = suspendTransaction(sql) { readSnapshot(libraryId) }
+        if (snapshot.books.isEmpty()) return MovePlan([])
+        return withContext(sqlIoDispatcher) {
+            val ownership = snapshot.layout.resolved()
             val plannedTargets = mutableSetOf<Path>()
             MovePlan(
-                payloads.mapNotNull { book ->
-                    val folderRoot = folderRoots[book.folderId.value] ?: return@mapNotNull null
+                snapshot.books.mapNotNull { book ->
+                    val folderRoot = snapshot.folderRoots[book.folderId.value] ?: return@mapNotNull null
                     planBook(
                         book = book,
                         folderRoot = folderRoot,
                         settings = settings,
                         ownership = ownership,
+                        recordedPaths = snapshot,
                         plannedTargets = plannedTargets,
                     )?.also { plannedTargets += it.toDir }
                 },
             )
         }
+    }
+
+    private fun readSnapshot(libraryId: LibraryId): LibrarySnapshot {
+        val bookIds =
+            sql.booksQueries
+                .selectLiveIdsAndPathsForLibrary(libraryId.value)
+                .executeAsList()
+                .map { it.id }
+        val books = sql.readBookPayloads(bookIds).sortedBy { it.id }
+        val folderIds = books.map { it.folderId.value }.distinct()
+        return LibrarySnapshot(
+            books = books,
+            folderRoots =
+                sql.libraryFoldersQueries
+                    .selectByIds(folderIds)
+                    .executeAsList()
+                    .associate { it.id to it.root_path },
+            layout = sql.readRecordedLayout(),
+            bookIdsByPath =
+                sql.booksQueries
+                    .selectNaturalKeysInFolders(folderIds)
+                    .executeAsList()
+                    .associate { (it.folder_id to it.root_rel_path) to it.id },
+        )
     }
 
     /**
@@ -99,8 +120,8 @@ class OrganizePlanBuilder(
      * Plans a single book's relocation — the metadata-edit hook's replan. Returns null when the
      * book is missing/tombstoned, or there is nothing to do for it. The rules are exactly [build]'s,
      * so the two paths never disagree about what "organized" means. This runs after every edit, so a
-     * book that turns out to be conformant costs no look at any other book or at the disk. The plan is
-     * made outside a transaction, because it can have to wait for the disk.
+     * book that turns out to be conformant costs no look at any other book or at the disk. No
+     * transaction is open while it looks at the disk, which it can have to wait for.
      */
     suspend fun buildForBook(
         bookId: BookId,
@@ -119,17 +140,19 @@ class OrganizePlanBuilder(
                 folderRoot = folderRoot,
                 settings = settings,
                 ownership = SingleBookOwnership(sql),
+                recordedPaths = ::holderOf,
                 plannedTargets = [],
             )
         }
     }
 
     /** [book]'s entry, or null when it is conformant or may not be moved. [plannedTargets] are the folders this plan has already given out. */
-    private fun planBook(
+    private suspend fun planBook(
         book: BookSyncPayload,
         folderRoot: String,
         settings: OrganizerSettings,
         ownership: BookOwnership,
+        recordedPaths: RecordedPaths,
         plannedTargets: Set<Path>,
     ): MovePlanEntry? {
         val canonical = OrganizerPathPlanner.planFor(book.toOrganizeFacts(), settings)
@@ -141,7 +164,11 @@ class OrganizePlanBuilder(
                 .first { candidate ->
                     val dir = Path(folderRoot, candidate)
                     candidate == book.rootRelPath ||
-                        (dir !in plannedTargets && !isOccupied(book, candidate) && !ownership.isTakenFrom(book, dir))
+                        (
+                            dir !in plannedTargets &&
+                                recordedPaths.holderOf(book.folderId, candidate).let { it == null || it == book.id } &&
+                                !ownership.isTakenFrom(book, dir)
+                        )
                 }
         return if (target == book.rootRelPath) {
             renameInPlace(book, folderRoot, ownership)
@@ -151,15 +178,15 @@ class OrganizePlanBuilder(
         }
     }
 
-    /** True when a DIFFERENT book holds `(folder, relPath)` as its natural key, which a tombstoned one does too. */
-    private fun isOccupied(
-        book: BookSyncPayload,
+    private suspend fun holderOf(
+        folderId: FolderId,
         relPath: String,
-    ): Boolean =
-        sql.booksQueries
-            .selectIdByNaturalKey(folder_id = book.folderId.value, root_rel_path = relPath)
-            .executeAsOneOrNull()
-            ?.let { it != book.id } == true
+    ): String? =
+        suspendTransaction(sql) {
+            sql.booksQueries
+                .selectIdByNaturalKey(folder_id = folderId.value, root_rel_path = relPath)
+                .executeAsOneOrNull()
+        }
 
     /**
      * The in-place-rename entry for a book already at its canonical folder, or null when its
@@ -170,7 +197,7 @@ class OrganizePlanBuilder(
      * file onto itself would hand the broker a set of `MoveFile(x, x)` ops, and a move whose source
      * and destination both exist is exactly the ambiguity it refuses rather than guesses at.
      */
-    private fun renameInPlace(
+    private suspend fun renameInPlace(
         book: BookSyncPayload,
         folderRoot: String,
         ownership: BookOwnership,
@@ -193,7 +220,7 @@ class OrganizePlanBuilder(
     }
 
     /** The entry that moves [book]'s own files to [target], or null when that would move nothing or strand its audio. */
-    private fun relocate(
+    private suspend fun relocate(
         book: BookSyncPayload,
         folderRoot: String,
         target: String,
@@ -235,6 +262,28 @@ class OrganizePlanBuilder(
             audioRename = rename,
         )
     }
+}
+
+/** Which book's row holds a path, live or tombstoned: the unique natural key counts both. */
+private fun interface RecordedPaths {
+    /** The id of the book recorded at [relPath] in the library folder [folderId], or null when the path is free. */
+    suspend fun holderOf(
+        folderId: FolderId,
+        relPath: String,
+    ): String?
+}
+
+/** What the database says about one library, and about every place its plan has to keep clear of, at one moment. */
+private class LibrarySnapshot(
+    val books: List<BookSyncPayload>,
+    val folderRoots: Map<String, String>,
+    val layout: RecordedLayout,
+    private val bookIdsByPath: Map<Pair<String, String>, String>,
+) : RecordedPaths {
+    override suspend fun holderOf(
+        folderId: FolderId,
+        relPath: String,
+    ): String? = bookIdsByPath[folderId.value to relPath]
 }
 
 /** True when an earlier run already made this move: the source is gone and a file of [size] bytes is at the destination. */

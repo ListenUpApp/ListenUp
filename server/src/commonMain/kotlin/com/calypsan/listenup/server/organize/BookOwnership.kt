@@ -2,11 +2,14 @@ package com.calypsan.listenup.server.organize
 
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.sqlIoDispatcher
+import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.io.isSymlink
 import com.calypsan.listenup.server.librarywrite.FinalLink
 import com.calypsan.listenup.server.librarywrite.resolvedForContainment
 import com.calypsan.listenup.server.services.liveBookPlaces
 import com.calypsan.listenup.server.services.readLiveBookPlaces
+import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
@@ -32,7 +35,7 @@ internal interface BookOwnership {
      * [arrivedAt]: where the book is moving to can lie inside its present folder, and what is there
      * has already arrived.
      */
-    fun filesOf(
+    suspend fun filesOf(
         book: BookSyncPayload,
         folderRoot: String,
         arrivedAt: Path? = null,
@@ -42,7 +45,7 @@ internal interface BookOwnership {
      * True when [path] is the path of a live book other than [book], or the root of a library folder.
      * One that cannot be resolved is nobody's, and the broker refuses to write there.
      */
-    fun isTakenFrom(
+    suspend fun isTakenFrom(
         book: BookSyncPayload,
         path: Path,
     ): Boolean
@@ -71,7 +74,7 @@ internal class LibraryOwnership(
             }
         }
 
-    override fun filesOf(
+    override suspend fun filesOf(
         book: BookSyncPayload,
         folderRoot: String,
         arrivedAt: Path?,
@@ -89,7 +92,7 @@ internal class LibraryOwnership(
         )
     }
 
-    override fun isTakenFrom(
+    override suspend fun isTakenFrom(
         book: BookSyncPayload,
         path: Path,
     ): Boolean = resolvedForContainment(path)?.let { isHeldByAnother(book.id, it) } == true
@@ -141,17 +144,28 @@ internal class LibraryOwnership(
     ): Boolean = location in libraryRoots || bookIdsByPath[location].orEmpty().any { it != bookId }
 }
 
-/**
- * Ownership over every live book and library folder on the server, as they are now. It looks each one
- * up on disk, so call it outside a transaction: a slow drive would hold the database up meanwhile.
- */
-internal fun ListenUpDatabase.readLibraryOwnership(): LibraryOwnership =
-    LibraryOwnership(
-        places = transactionWithResult { readLiveBookPlaces() }.map { LibraryOwnership.Place(it.bookId, it.path) },
-        libraryRoots =
-            libraryFoldersQueries
-                .selectLiveRootPaths()
-                .executeAsList()
-                .mapNotNull { resolvedForContainment(Path(it)) }
-                .toSet(),
+/** Every live book's place and every library folder's root, as the database has them. */
+internal class RecordedLayout(
+    private val places: List<LibraryOwnership.Place>,
+    private val libraryRoots: List<Path>,
+) {
+    /** Ownership over this layout. It looks every path up on disk, so never call it inside a transaction. */
+    fun resolved(): LibraryOwnership =
+        LibraryOwnership(places, libraryRoots.mapNotNull { resolvedForContainment(it) }.toSet())
+}
+
+/** The [RecordedLayout] of every library on the server, for a caller already inside a transaction. */
+internal fun ListenUpDatabase.readRecordedLayout(): RecordedLayout =
+    RecordedLayout(
+        places = readLiveBookPlaces().map { LibraryOwnership.Place(it.bookId, it.path) },
+        libraryRoots = libraryFoldersQueries.selectLiveRootPaths().executeAsList().map { Path(it) },
     )
+
+/**
+ * Ownership over every live book and library folder on the server, as they are now. The transaction is
+ * over before the disk is asked anything, because a slow drive would hold the database up meanwhile.
+ */
+internal suspend fun ListenUpDatabase.readLibraryOwnership(): LibraryOwnership {
+    val layout = suspendTransaction(this) { readRecordedLayout() }
+    return withContext(sqlIoDispatcher) { layout.resolved() }
+}

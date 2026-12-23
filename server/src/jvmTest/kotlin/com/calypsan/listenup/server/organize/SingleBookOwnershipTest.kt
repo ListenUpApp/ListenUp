@@ -70,7 +70,7 @@ class SingleBookOwnershipTest :
                     }
                 }
                 withClue("the layouts must include books that keep something from each other, or this proves nothing") {
-                    fun namesOf(relPath: String): List<String> {
+                    suspend fun namesOf(relPath: String): List<String> {
                         val book = books.single { it.rootRelPath == relPath }
                         return library.filesOf(book, root(book)).map { it.name }
                     }
