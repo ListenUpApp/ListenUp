@@ -42,6 +42,16 @@ class OrganizeRunState {
             id
         }
 
+    /** Forgets [id], a run that was registered but never started, so that another can [begin]. Nobody has seen its id. */
+    suspend fun release(id: OrganizeRunId) {
+        mutex.withLock {
+            if (runId == id) {
+                runId = null
+                events = null
+            }
+        }
+    }
+
     /** Appends [event] to [id]'s history; marks the run finished when it's the terminal [OrganizeRunEvent.Completed]. */
     suspend fun emit(
         id: OrganizeRunId,
