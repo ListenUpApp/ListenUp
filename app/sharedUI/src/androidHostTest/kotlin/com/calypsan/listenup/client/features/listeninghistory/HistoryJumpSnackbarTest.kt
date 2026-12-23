@@ -63,7 +63,9 @@ class HistoryJumpSnackbarTest {
     }
 
     @After
-    fun stop() = scope.cancel()
+    fun stop() {
+        scope.cancel()
+    }
 
     /** The app's two snackbars, over a screen with a mini player. */
     @Composable

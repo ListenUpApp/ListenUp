@@ -285,14 +285,7 @@ private fun AuthenticatedNavigation(
             isReaderShowing = isReaderShowing,
         )
 
-    // Pop the banner-pushed re-auth Login entry the moment the session is restored,
-    // landing the user back on the shell exactly where they left off.
-    val currentAuthState by authSession.authState.collectAsStateWithLifecycle()
-    LaunchedEffect(currentAuthState) {
-        if (currentAuthState is AuthState.Authenticated && backStack.lastOrNull() == Login) {
-            backStack.popFrom(Login)
-        }
-    }
+    PopLoginOnceSignedIn(authSession, backStack)
 
     // Track shell tab state here so it survives navigation to detail screens
     var currentShellDestination by rememberSaveable(stateSaver = shellDestinationSaver) {
@@ -422,6 +415,23 @@ private fun AuthenticatedNavigation(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Pops the re-auth Login entry the connection banner pushed the moment the session is restored, landing the user back
+ * on the shell exactly where they left off.
+ */
+@Composable
+private fun PopLoginOnceSignedIn(
+    authSession: AuthSession,
+    backStack: NavBackStack<NavKey>,
+) {
+    val currentAuthState by authSession.authState.collectAsStateWithLifecycle()
+    LaunchedEffect(currentAuthState) {
+        if (currentAuthState is AuthState.Authenticated && backStack.lastOrNull() == Login) {
+            backStack.popFrom(Login)
         }
     }
 }

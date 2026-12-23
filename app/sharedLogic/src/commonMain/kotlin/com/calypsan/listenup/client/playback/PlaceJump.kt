@@ -251,7 +251,9 @@ class JumpUndo internal constructor(
      * Waits until [undo] can't do what it says any more, so that an offer of it goes: the book has left the library, or
      * the listener has signed out, which connecting to another server does too.
      */
-    suspend fun awaitSpent() = spent()
+    suspend fun awaitSpent() {
+        spent()
+    }
 
     /** Put the book back where it was, and the player back to what it was doing. */
     fun undo() {

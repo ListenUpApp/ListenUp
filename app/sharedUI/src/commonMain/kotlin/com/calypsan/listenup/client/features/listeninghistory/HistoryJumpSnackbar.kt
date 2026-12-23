@@ -71,15 +71,22 @@ internal fun StandingOffer.offerJumpUndo(
         return@replaceWith
     }
     val label = getString(Res.string.history_undo)
-    val answer =
+    val given =
         merge(
             flow {
-                emit(showSnackbar(message, label, withDismissAction = true, duration = SnackbarDuration.Indefinite))
+                val answer =
+                    showSnackbar(
+                        message = message,
+                        actionLabel = label,
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Indefinite,
+                    )
+                emit(answer)
             },
             flow {
                 awaitSpent()
                 emit(SnackbarResult.Dismissed)
             },
         ).first()
-    if (answer == SnackbarResult.ActionPerformed) undo()
+    if (given == SnackbarResult.ActionPerformed) undo()
 }

@@ -68,8 +68,14 @@ private fun recentBooks(
     val [sessions, startsAndFinishes] = rows.partition { it.type == ActivityType.LISTENING_SESSION }
     val realListens =
         sessions
-            .groupIntoSittings { sessionSpan(userId, it.bookId, endedAtMs = it.occurredAt, durationMs = it.durationMs) }
-            .filter { it.isRealListen }
+            .groupIntoSittings { session ->
+                sessionSpan(
+                    userId = userId,
+                    bookId = session.bookId,
+                    endedAtMs = session.occurredAt,
+                    durationMs = session.durationMs,
+                )
+            }.filter { it.isRealListen }
             .flatMap { it.parts }
     return (startsAndFinishes + realListens)
         .sortedWith(compareByDescending<BookListenRow> { it.occurredAt }.thenBy { it.bookId })

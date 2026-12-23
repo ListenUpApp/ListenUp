@@ -103,5 +103,5 @@ private fun ActivityUiModel.isBooklessFleetingListen(): Boolean =
 private fun ActivityUiModel.listenSpan(): ListenSpan? {
     val book = bookId ?: return null
     if (type != ActivityType.LISTENING_SESSION) return null
-    return sessionSpan(userId, book, endedAtMs = occurredAt, durationMs = durationMs)
+    return sessionSpan(userId = userId, bookId = book, endedAtMs = occurredAt, durationMs = durationMs)
 }
