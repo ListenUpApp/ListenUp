@@ -48,12 +48,14 @@ import com.calypsan.listenup.client.domain.model.AdminUserInfo
 import com.calypsan.listenup.client.presentation.admin.imports.BookSearchState
 import com.calypsan.listenup.core.BookId
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.import_accept
 import listenup.composeapp.generated.resources.import_book_assigned
 import listenup.composeapp.generated.resources.import_book_search_cancel
 import listenup.composeapp.generated.resources.import_book_search_hint
 import listenup.composeapp.generated.resources.import_book_search_no_results
 import listenup.composeapp.generated.resources.import_book_skip
 import listenup.composeapp.generated.resources.import_search_and_assign
+import listenup.composeapp.generated.resources.import_suggested_name
 import listenup.composeapp.generated.resources.import_user_assign
 import listenup.composeapp.generated.resources.import_user_assigned_to
 import listenup.composeapp.generated.resources.import_user_needs_review
@@ -100,6 +102,9 @@ internal fun UserMatchCard(
             if (matched) {
                 AssignedToRow(label = assignedUser?.displayableName ?: assignedUserId.value)
             } else if (!isSkipped) {
+                listenupUsers.find { it.id == match.suggestedUserId?.value }?.let { suggested ->
+                    SuggestedUserRow(name = suggested.displayableName, onAccept = { onAssign(suggested) })
+                }
                 UnresolvedUserActions(
                     listenupUsers = listenupUsers,
                     onAssign = onAssign,
@@ -191,6 +196,29 @@ private fun AssignedToRow(label: String) {
             text = stringResource(Res.string.import_user_assigned_to, label),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+}
+
+/** The account the server matched to this user, with one tap to take it. Nothing is assigned until then. */
+@Composable
+private fun SuggestedUserRow(
+    name: String,
+    onAccept: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(Res.string.import_suggested_name, name),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(10.dp))
+        ListenUpButton(
+            text = stringResource(Res.string.import_accept),
+            onClick = onAccept,
+            leadingIcon = ListenUpIcons.Check,
+            fillMaxWidth = false,
         )
     }
 }
