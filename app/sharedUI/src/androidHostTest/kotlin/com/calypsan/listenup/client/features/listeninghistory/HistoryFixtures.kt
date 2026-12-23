@@ -187,6 +187,8 @@ internal val oddDays: List<HistoryDay> =
                     34,
                     place(null, "0:00"),
                     place(null, "34:00"),
+                    speed = 1.5f,
+                    devices = ["iPad"],
                 ),
                 sitting("held", glassOrchard, "2026-12-10", "12:05", "12:23", 18, place(1, "0:00"), place(1, "18:00")),
             ],

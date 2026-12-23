@@ -198,15 +198,17 @@ internal fun SittingRow(
     }
 }
 
-/** When and how it was heard, then from where to where. Large text gives each fact a line of its own. */
+/**
+ * When and how it was heard, then from where to where. Large text gives each fact a line of its own. Of a book that is
+ * gone only the time is left to say.
+ */
 @Composable
 private fun listLines(
     sitting: HistorySitting,
     time: String,
 ): List<String> {
-    val facts = [time] + sitting.circumstances()
-    val places = if (sitting.book is HistoryBook.InLibrary) [sitting.placeRange()] else []
-    return factLines(facts) + places
+    if (sitting.book is HistoryBook.Removed) return [time]
+    return factLines([time] + sitting.circumstances()) + sitting.placeRange()
 }
 
 /** The lines of a row that leads with its time: from where to where, then how it was heard. */

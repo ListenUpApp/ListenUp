@@ -145,6 +145,7 @@ class ListeningHistoryContentTest {
         composeRule
             .onNodeWithContentDescription("A book no longer in your library, 5:40–6:14$PM, 34 minutes")
             .assertHasNoClickAction()
+        composeRule.onNodeWithText("5:40–6:14$PM", useUnmergedTree = true).assertExists()
     }
 
     @Test
