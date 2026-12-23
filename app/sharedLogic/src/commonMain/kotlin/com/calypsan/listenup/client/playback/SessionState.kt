@@ -27,12 +27,16 @@ sealed interface SessionState {
         val speed: Float,
     ) : SessionState
 
-    /** Paused. Same fields as Active plus pausedAt. */
+    /**
+     * Paused. The book rests at [positionMs] and has done since [restingSince]: where and when it was paused, or
+     * where and when the listener last moved the playhead without playing on.
+     */
     data class Paused(
         val bookId: BookId,
         val playbackStartPositionMs: Long,
         val playbackStartedAt: Long,
-        val pausedAt: Long,
+        val positionMs: Long,
+        val restingSince: Long,
         val speed: Float,
     ) : SessionState
 }

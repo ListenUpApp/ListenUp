@@ -33,6 +33,47 @@ internal interface PlaybackBookkeeperHost {
     fun stopService()
 }
 
+/** The listening span as [PlaybackBookkeeper] moves it. See [ListeningEventRecorder], which it is in production. */
+internal interface ListeningSpans {
+    suspend fun onPlay(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+    )
+
+    suspend fun onPeriodicTick(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+    )
+
+    suspend fun onPause(
+        bookId: BookId,
+        positionMs: Long,
+    )
+}
+
+/** Adapts the shared recorder, whose constructor is internal to its module, so a test can stand in for it. */
+internal fun ListeningEventRecorder.asListeningSpans(): ListeningSpans =
+    object : ListeningSpans {
+        override suspend fun onPlay(
+            bookId: BookId,
+            positionMs: Long,
+            speed: Float,
+        ) = this@asListeningSpans.onPlay(bookId.value, positionMs, speed)
+
+        override suspend fun onPeriodicTick(
+            bookId: BookId,
+            positionMs: Long,
+            speed: Float,
+        ) = this@asListeningSpans.onPeriodicTick(bookId.value, positionMs, speed)
+
+        override suspend fun onPause(
+            bookId: BookId,
+            positionMs: Long,
+        ) = this@asListeningSpans.onPause(bookId.value, positionMs)
+    }
+
 /**
  * Owns progress persistence, listening-span open/close, R128 gain tracking, position polling loops,
  * and tiered idle timeouts for [PlaybackService].
@@ -46,7 +87,7 @@ internal class PlaybackBookkeeper(
     private val playbackManager: PlaybackManager,
     private val playbackStateWriter: PlaybackStateWriter,
     private val progressTracker: ProgressTracker,
-    private val listeningEventRecorder: ListeningEventRecorder,
+    private val listeningSpans: ListeningSpans,
     private val sleepTimerManager: SleepTimerManager,
     private val refusalNotifier: PlaybackRefusalNotifier,
 ) {
@@ -193,10 +234,29 @@ internal class PlaybackBookkeeper(
     fun saveCurrentPositionBlocking() {
         val bookId = currentBookId ?: return
         val positionMs = bookRelativePositionMs()
+        val durationMs = bookDurationMs()
         runBlocking(NonCancellable) {
-            progressTracker.savePositionNow(bookId, positionMs, bookDurationMs())
+            if (isStartUnreported(bookId)) {
+                progressTracker.onPlaybackStartedNow(
+                    bookId = bookId,
+                    positionMs = positionMs,
+                    speed = transportSpeed(),
+                    durationMs = durationMs,
+                )
+            }
+            progressTracker.savePositionNow(bookId, positionMs, durationMs)
         }
     }
+
+    /**
+     * Whether [bookId] is sounding but the tracker was never told it started. A resume from outside the app after the
+     * process died can play before the book is known, so [handleIsPlayingChanged] had no book to report. Until it is
+     * reported, the tracker takes the book for one at rest and refuses to let its place count as listening.
+     */
+    private fun isStartUnreported(bookId: BookId): Boolean =
+        transport.isSounding && !progressTracker.isListeningTo(bookId)
+
+    private fun transportSpeed(): Float = host.activeTransportPlayer()?.run { playbackParameters.speed } ?: 1.0f
 
     fun startIdleTimer(
         timeout: Duration,
@@ -251,14 +311,18 @@ internal class PlaybackBookkeeper(
                     if (transportPlayer.isPlaying) {
                         val positionMs = bookRelativePositionMs()
                         val speed = transportPlayer.playbackParameters.speed
+                        if (isStartUnreported(bookId)) {
+                            progressTracker.onPlaybackStarted(
+                                bookId = bookId,
+                                positionMs = positionMs,
+                                speed = speed,
+                                durationMs = bookDurationMs(),
+                            )
+                        }
                         progressTracker.onPositionUpdate(bookId = bookId, positionMs = positionMs, speed = speed)
                         // Audio is playing and the book is known: the recorder opens the span here if the play
                         // that should have opened it went by before the book was known.
-                        listeningEventRecorder.onPeriodicTick(
-                            bookId = bookId.value,
-                            positionMs = positionMs,
-                            playbackSpeed = speed,
-                        )
+                        listeningSpans.onPeriodicTick(bookId = bookId, positionMs = positionMs, speed = speed)
                     }
                 }
             }
@@ -325,8 +389,8 @@ internal class PlaybackBookkeeper(
 
             if (bookId == null) {
                 // A resume from outside the app after the process died can play before the book is known.
-                // The first position tick that knows it opens the listening span instead.
-                logger.info { "Playing before the book is known — the listening span opens on the first tick" }
+                // The first position tick that knows it reports the start and opens the listening span instead.
+                logger.info { "Playing before the book is known — the first tick that knows it reports the start" }
             }
             if (bookId != null && player != null) {
                 val positionMs = bookRelativePositionMs()
@@ -338,11 +402,7 @@ internal class PlaybackBookkeeper(
                     durationMs = bookDurationMs(),
                 )
                 serviceScope.launch {
-                    listeningEventRecorder.onPlay(
-                        bookId = bookId.value,
-                        positionMs = positionMs,
-                        playbackSpeed = speed,
-                    )
+                    listeningSpans.onPlay(bookId = bookId, positionMs = positionMs, speed = speed)
                 }
             }
         } else {
@@ -374,7 +434,7 @@ internal class PlaybackBookkeeper(
             durationMs = bookDurationMs(),
         )
         serviceScope.launch {
-            listeningEventRecorder.onPause(bookId = bookId.value, positionMs = positionMs)
+            listeningSpans.onPause(bookId = bookId, positionMs = positionMs)
         }
         saveRefinedMeasurement(bookId = bookId, positionMs = positionMs)
     }

@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.PreparedAudioFile
 import com.calypsan.listenup.api.dto.PreparedPlayback as ContractPreparedPlayback
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
@@ -30,12 +31,14 @@ fun buildProgressTracker(
     scope: CoroutineScope = CoroutineScope(Job()),
     positionRepository: PlaybackPositionRepository = defaultPositionRepository(),
     errorBus: ErrorBus = ErrorBus(),
+    nowMillis: () -> Long = ::currentEpochMilliseconds,
 ): ProgressTracker =
     ProgressTracker(
         downloadRepository = mock<DownloadRepository>(),
         positionRepository = positionRepository,
         scope = scope,
         errorBus = errorBus,
+        nowMillis = nowMillis,
     )
 
 /**

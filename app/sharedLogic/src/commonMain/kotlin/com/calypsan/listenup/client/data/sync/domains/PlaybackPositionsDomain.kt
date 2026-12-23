@@ -61,10 +61,13 @@ internal fun playbackPositionsDomain(database: ListenUpDatabase): MirroredDomain
  * fields, and a listener who resets a book to the account default sends `false` deliberately.
  * Preserving the local value would make that reset unable to cross devices.
  *
- * `finishedAt` and `measuredGainDb` are *null-preserving* rather than verbatim: a null means
- * "this device doesn't know", not "erase it", so an echo from a device that never finished the
- * book — or never measured its loudness — cannot wipe what another device recorded. This mirrors
- * the server's own COALESCE on both columns (`PlaybackPositions.sq` `update`).
+ * `measuredGainDb` is *null-preserving* rather than verbatim: a null means "this device doesn't
+ * know", not "erase it", so an echo from a device that never measured the book's loudness cannot
+ * wipe what another device recorded.
+ *
+ * `finishedAt` belongs to the finish. A finished payload that carries no date keeps the one stored
+ * here; an unfinished payload clears it, because the book was restarted and its next finish gets a
+ * date of its own. Both rules mirror the server's (`PlaybackPositions.sq` `update`).
  *
  * `finishedCardDismissedAt` only ever rises — the larger value wins, and a stale row still raises it
  * ([ConflictPolicy.NewerWins.onSuperseded]) — because a dismissal is not listening and carries no newer `lastPlayedAt`.
@@ -93,7 +96,7 @@ internal class PlaybackPositionMirrorApply(
                 syncedAt = existing?.syncedAt,
                 lastPlayedAt = payload.lastPlayedAt,
                 isFinished = payload.finished,
-                finishedAt = payload.finishedAt ?: existing?.finishedAt,
+                finishedAt = if (payload.finished) payload.finishedAt ?: existing?.finishedAt else null,
                 startedAt = existing?.startedAt,
                 revision = payload.revision,
                 deletedAt = payload.deletedAt,

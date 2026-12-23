@@ -75,6 +75,12 @@ internal class ActiveTransport(
     var casting: Boolean = false
         private set
 
+    /**
+     * Whether audio is sounding on the transport, by its own events. It stays true between telling the player to pause
+     * and the player reporting that it has, which the player's `isPlaying` does not.
+     */
+    val isSounding: Boolean get() = refusalTracker.isAudioSounding
+
     /** Decides what an is-playing event from [source] does, and records it when it is the transport's news. */
     fun onIsPlayingChanged(
         source: TransportSource,

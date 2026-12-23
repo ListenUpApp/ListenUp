@@ -30,6 +30,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
+private const val FIRST_FINISH = 1_730_000_000_000L
+private const val SECOND_FINISH = 1_730_300_000_000L
+
 class PlaybackPositionRepositoryTest :
     FunSpec({
 
@@ -92,6 +95,39 @@ class PlaybackPositionRepositoryTest :
                     stored.positionMs shouldBe 99_000L
                     stored.playbackSpeed shouldBe 1.25f
                     stored.currentChapterId shouldBe "chap-2"
+                }
+            }
+        }
+
+        test("an unfinished write clears the finish date, and the next finish gets its own") {
+            withSqlDatabase {
+                val repo = PlaybackPositionRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
+
+                suspend fun dateAfter(
+                    lastPlayedAt: Long,
+                    finished: Boolean,
+                    finishedAt: Long?,
+                ): Long? {
+                    repo
+                        .recordPosition(
+                            userId = "u1",
+                            bookId = "book-1",
+                            positionMs = 0L,
+                            lastPlayedAt = lastPlayedAt,
+                            finished = finished,
+                            playbackSpeed = 1.0f,
+                            currentChapterId = null,
+                            finishedAt = finishedAt,
+                        ).shouldBeInstanceOf<AppResult.Success<*>>()
+                    return repo.getPosition("u1", "book-1").shouldNotBeNull().finishedAt
+                }
+
+                runTest {
+                    dateAfter(FIRST_FINISH, finished = true, finishedAt = FIRST_FINISH) shouldBe FIRST_FINISH
+                    dateAfter(FIRST_FINISH + 1L, finished = false, finishedAt = null) shouldBe null
+                    // A device that last heard of the old finish may still name it on an unfinished write.
+                    dateAfter(FIRST_FINISH + 2L, finished = false, finishedAt = FIRST_FINISH) shouldBe null
+                    dateAfter(SECOND_FINISH, finished = true, finishedAt = SECOND_FINISH) shouldBe SECOND_FINISH
                 }
             }
         }
