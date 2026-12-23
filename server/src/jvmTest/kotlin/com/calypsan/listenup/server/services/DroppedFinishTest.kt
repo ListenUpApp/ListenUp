@@ -124,6 +124,34 @@ class DroppedFinishTest :
             }
         }
 
+        test("a finish is recorded even when the listener can't be taken off the listening-now list") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    f.failOnce { "DELETE FROM active_sessions" in it }
+                    f.savePlace(finished = true)
+
+                    f.shouldHaveOneFinish(at = NOW_MS)
+                }
+            }
+        }
+
+        test("an import's recompute that lands as a finish is saved does not swallow it") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    f.giveLength(BOOK)
+                    f.duringNextSave { f.recorder.record(StatsEvent.BulkRecompute(USER)) }
+                    f.savePlace(finished = true)
+                    f.recorder.record(StatsEvent.BulkRecompute(USER))
+
+                    f.shouldHaveOneFinish(at = NOW_MS)
+                }
+            }
+        }
+
     })
 
 private const val USER = "u1"

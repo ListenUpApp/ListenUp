@@ -212,7 +212,7 @@ class ConcurrentListeningStatsTest :
             withSqlDatabase {
                 val f = ConcurrentListeningFixture(this)
                 runTest {
-                    f.recorder.recordSession(USER) {
+                    f.recorder.commitAndRecord(USER) {
                         val waiting =
                             launch(start = CoroutineStart.UNDISPATCHED) {
                                 f.listen(span("dropped", "b1", fromMin = 0, toMin = 10))

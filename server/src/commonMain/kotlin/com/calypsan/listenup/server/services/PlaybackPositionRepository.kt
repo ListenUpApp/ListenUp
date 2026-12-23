@@ -17,9 +17,7 @@ import com.calypsan.listenup.server.sync.SqlSyncableRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.SyncableSubstrateQueries
 import com.calypsan.listenup.server.util.KeyedMutex
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -331,8 +329,8 @@ class PlaybackPositionRepository(
         return saveLock.withLock("$userId:$bookId") {
             // Once it is this write's turn, a caller who goes away can't stop it half way. A phone often drops its
             // connection as a book ends, and its retry finds the place already saved, so a finish cut off here
-            // would never be recorded. Only the wait for the lock can be given up on: nothing is saved yet then.
-            withContext(NonCancellable) {
+            // would never be recorded. Only the wait for its turn can be given up on: nothing is saved yet then.
+            cascade.saveAndFire(userId = userId, finishes = finished) save@{
                 val existing = getPosition(userId, bookId)
                 // Clamp #2 (comparison-only, never rewrites the stored row): a row poisoned before this
                 // clamp existed — or written by any path that bypasses it — can carry a raw `lastPlayedAt`
@@ -348,11 +346,11 @@ class PlaybackPositionRepository(
                     val stored =
                         when (val raised = raiseDismissal(existing, clampedDismissal, userId)) {
                             is AppResult.Success -> raised.data
-                            is AppResult.Failure -> return@withContext raised
+                            is AppResult.Failure -> return@save raised to null
                         }
-                    return@withContext AppResult.Success(
+                    return@save AppResult.Success(
                         RecordPositionResult(position = stored, accepted = false, serverNowMs = now),
-                    )
+                    ) to null
                 }
 
                 val id = existing?.id ?: Uuid.random().toString()
@@ -379,11 +377,10 @@ class PlaybackPositionRepository(
                 val written =
                     when (val result = upsert(payload, clientOpId = null, userId = userId)) {
                         is AppResult.Success -> result.data
-                        is AppResult.Failure -> return@withContext result
+                        is AppResult.Failure -> return@save result to null
                     }
-                // De-nested cascade (post-commit). Each event routes through StatsRecorder,
-                // which runs its own fixed ordering in its own transactions.
-                cascade.fire(
+                // Fired after the commit, each step in its own transactions: see the class KDoc.
+                AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
                     PositionCascadeEvent(
                         userId = userId,
                         bookId = bookId,
@@ -394,9 +391,7 @@ class PlaybackPositionRepository(
                         startedAtMs = resolvedStartedAt,
                         restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
                         updatePresence = true,
-                    ),
-                )
-                AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now))
+                    )
             }
         }
     }

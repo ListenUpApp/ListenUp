@@ -77,27 +77,28 @@ class StatsRecorder(
     }
 
     /**
-     * Saves one closed span through [commit] and records what it returns, with no other stats write for
-     * [userId] in between.
+     * Saves something through [commit] and records the event it returns, with no other stats write for [userId] in
+     * between.
      *
-     * The stored total must not take in a span before its own cascade reads it as the base: a
-     * [healStaleStats] landing between the two would, and the milestone that span crossed would then look
-     * already passed and never be announced. [commit] returns its result and the span to count, or `null`
-     * when there is nothing new to count. It must not call back into this recorder: the lock is not reentrant.
+     * Nothing else may count the new row before its own cascade does. A [healStaleStats] landing between the two
+     * would take a span into the stored total, and the milestone it crossed would then look already passed. A
+     * [StatsEvent.BulkRecompute] landing there would give a finished place its read, and the finish would then look
+     * like a replay of it and never be announced. [commit] returns its result and the event to record, or `null`
+     * when there is nothing new. It must not call back into this recorder: the lock is not reentrant.
      *
      * Once the lock is held, a caller who goes away can't stop it half way. A phone often drops its connection just
      * as a listen closes, and its retry finds the span already saved, so a count cut off there would never be made
      * up. It is local database work and nothing else, so it is short. A caller who goes away while waiting for the
      * lock has saved nothing yet, and simply leaves.
      */
-    suspend fun <T> recordSession(
+    suspend fun <T> commitAndRecord(
         userId: String,
-        commit: suspend () -> Pair<T, ListeningEventSyncPayload?>,
+        commit: suspend () -> Pair<T, StatsEvent?>,
     ): T =
         userLock.withLock(userId) {
             withContext(NonCancellable) {
-                val [result, newSpan] = commit()
-                if (newSpan != null) recordLocked(StatsEvent.ListeningSessionClosed(userId = userId, span = newSpan))
+                val [result, event] = commit()
+                if (event != null) recordLocked(event)
                 result
             }
         }
@@ -120,7 +121,7 @@ class StatsRecorder(
      * Every derived field is compared, not only the ones the clock moves, so a row written under an older
      * counting rule (time on two devices at once used to count twice) is corrected too.
      *
-     * Announces no milestone. Live listening is always counted by its own cascade ([recordSession]), so a total
+     * Announces no milestone. Live listening is always counted by its own cascade ([commitAndRecord]), so a total
      * found too low here is history that arrived another way: an import whose recompute has yet to run or never
      * did, or a listen whose cascade a crash cut off. Those can't be told apart, and an old milestone announced
      * as news is worse than a missed one.

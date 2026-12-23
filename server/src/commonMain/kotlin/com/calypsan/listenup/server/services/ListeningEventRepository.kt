@@ -45,7 +45,7 @@ data class ImportListeningEventWrite(
  * value class returns `"ListeningEventId(value=foo)"`, which would corrupt every column the id is
  * written to.
  *
- * **Hooks.** [upsert] commits through [StatsRecorder.recordSession], which runs the
+ * **Hooks.** [upsert] commits through [StatsRecorder.commitAndRecord], which runs the
  * [StatsEvent.ListeningSessionClosed] cascade on first insert — the single choke-point that
  * materializes `user_stats`, refreshes `public_profiles`, and
  * records the `LISTENING_SESSION` activity. It is **de-nested**: the event row commits in
@@ -90,7 +90,7 @@ class ListeningEventRepository(
 
     /**
      * Overrides the base upsert to count the span ([StatsEvent.ListeningSessionClosed]) after the event
-     * row commits, holding the recorder's per-user lock across both ([StatsRecorder.recordSession]). See the
+     * row commits, holding the recorder's per-user lock across both ([StatsRecorder.commitAndRecord]). See the
      * class KDoc for why this is de-nested (sequential, post-commit) rather than nested in one transaction.
      *
      * The stats hook fires only when the event row did not already exist: the pending-op queue
@@ -107,7 +107,7 @@ class ListeningEventRepository(
         // Without a user, no stats hook can fire — keep the plain path.
         if (userId == null) return super.upsert(value, clientOpId, userId)
 
-        val commit: suspend () -> Pair<AppResult<ListeningEventSyncPayload>, ListeningEventSyncPayload?> = {
+        val commit: suspend () -> Pair<AppResult<ListeningEventSyncPayload>, StatsEvent?> = {
             val [alreadyExisted, result] =
                 firstInsertLock.withLock(userId) {
                     val ownerId =
@@ -125,9 +125,10 @@ class ListeningEventRepository(
                         (ownerId != null) to super.upsert(value, clientOpId, userId)
                     }
                 }
-            result to value.takeIf { result is AppResult.Success && !alreadyExisted }
+            val isNewSpan = result is AppResult.Success && !alreadyExisted
+            result to if (isNewSpan) StatsEvent.ListeningSessionClosed(userId = userId, span = value) else null
         }
-        return statsRecorder?.recordSession(userId, commit) ?: commit().first
+        return statsRecorder?.commitAndRecord(userId, commit) ?: commit().first
     }
 
     private fun notFoundFor(id: String): AppResult<ListeningEventSyncPayload> =
