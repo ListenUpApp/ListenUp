@@ -12,7 +12,7 @@ struct KotlinListeningAssistant: ListeningAssistant {
     private let answers: @MainActor @Sendable () -> any AssistantAnswering
 
     init(answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = {
-        KoinHelper.shared.getAssistantIntents()
+        Dependencies.shared.assistantIntents
     }) {
         self.answers = answers
     }

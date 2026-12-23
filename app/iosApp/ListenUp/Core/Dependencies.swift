@@ -107,6 +107,19 @@ final class Dependencies: Sendable {
         return observer
     }
 
+    /// What Siri, Shortcuts, Control Center and widgets ask. The answers go through the shared player, which only issues
+    /// instructions: without this device's player to carry them out they wait unread. A process iOS starts for one
+    /// intent shows no screen, so nothing else has connected that player yet.
+    var assistantIntents: AssistantIntents {
+        Self.onceConnected(connect: { _ = playerObserver }, ask: { KoinHelper.shared.getAssistantIntents() })
+    }
+
+    /// `ask`'s answer, with the player connected before it is asked.
+    static func onceConnected<Answers>(connect: () -> Void, ask: () -> Answers) -> Answers {
+        connect()
+        return ask()
+    }
+
     // MARK: - Detail ViewModels (fresh instance per screen)
 
     /// Parametrized VM — a fresh instance per pending-approval session (carries userId/email + its SSE job).
