@@ -1,10 +1,12 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedPlayback
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
+import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
@@ -18,6 +20,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -42,6 +45,9 @@ private const val LATER_JUMP_TO = 2_500_000L
 
 /** Further on in the book, where another device got to. */
 private const val PLACE_ON_TABLET = 1_900_000L
+
+/** When another device last played a book that nothing here can be newer than. */
+private const val NEWEST = Long.MAX_VALUE / 2
 
 private val bookA = BookId("book-a")
 private val bookB = BookId("book-b")
@@ -520,29 +526,16 @@ class PlaceJumpTest :
             }
         }
 
-        test("no order of taps loses a place in either book") {
-            val steps = JumpStep.entries
-            for (one in steps) {
-                for (two in steps) {
-                    for (three in steps) {
-                        [true, false].forEach { newestFirst ->
-                            withClue("jump into B, $one, $two, $three, then every Undo, newest first: $newestFirst") {
-                                jumpSpec {
-                                    savePlace(bookB, PLACE_IN_B)
-                                    playing(bookA, PLACE_IN_A)
-                                    val undos = mutableListOf(jump.jump(bookB, JUMPED_TO))
-                                    [one, two, three].forEach { take(it, undos) }
-                                    (if (newestFirst) undos.reversed() else undos).forEach { undo ->
-                                        undo.undo()
-                                        testScope.runCurrent()
-                                    }
-
-                                    [place(bookA).positionMs, place(bookB).positionMs] shouldBe [PLACE_IN_A, PLACE_IN_B]
-                                    savesAgain(bookB)
-                                    savesAgain(bookA)
-                                }
-                            }
-                        }
+        JumpStart.entries.forEach { start ->
+            test("no order of taps loses a place in either book, from $start") {
+                runTest {
+                    // One database for them all: opening it takes about as long as one order does.
+                    val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
+                    seedBooks(db)
+                    try {
+                        tapOrders(start).forEach { order -> withClue(order) { withRig(db) { tapInOrder(order) } } }
+                    } finally {
+                        db.close()
                     }
                 }
             }
@@ -644,7 +637,7 @@ class PlaceJumpTest :
                 playing(bookA, PLACE_IN_A)
                 session.session.playPause()
                 testScope.runCurrent()
-                savePlace(bookA, PLACE_ON_TABLET, lastPlayedAt = Long.MAX_VALUE / 2)
+                savePlace(bookA, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
                 testScope.runCurrent()
                 jump.placeLostBy(bookA, JUMPED_TO) shouldBe PLACE_ON_TABLET
                 val undo = jump.jump(bookA, JUMPED_TO)
@@ -654,6 +647,69 @@ class PlaceJumpTest :
                 testScope.runCurrent()
 
                 place(bookA).positionMs shouldBe PLACE_ON_TABLET
+            }
+        }
+
+        test("a newer place another device got to while the book was paused after the jump stands, and Undo is too late") {
+            [bookA, bookB].forEach { wasPlaying ->
+                jumpSpec {
+                    savePlace(bookB, PLACE_IN_B)
+                    playing(wasPlaying, if (wasPlaying == bookA) PLACE_IN_A else PLACE_IN_B)
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+                    heard(10_000)
+                    session.session.playPause()
+                    testScope.runCurrent()
+                    savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+                    testScope.runCurrent()
+
+                    undo.undo()
+                    testScope.runCurrent()
+
+                    place(bookB).run { [positionMs, lastPlayedAt] } shouldBe [PLACE_ON_TABLET, NEWEST]
+                    session.session.currentBookId shouldBe wasPlaying
+                }
+            }
+        }
+
+        test("a book marked finished after the jump stays finished") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                playing(bookA, PLACE_IN_A)
+                val undo = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                heard(10_000)
+                session.session.playPause()
+                testScope.runCurrent()
+                positions.markComplete(bookB, startedAt = null, finishedAt = 5_000L)
+
+                undo.undo()
+                testScope.runCurrent()
+
+                place(bookB).run { [isFinished, finishedAt] } shouldBe [true, 5_000L]
+                session.session.currentBookId shouldBe bookA
+            }
+        }
+
+        test("a jump, Undo and the same again, faster than the first jump's save, leaves a paused book where it was") {
+            [true, false].forEach { serviceSaves ->
+                jumpSpec(serviceSaves) {
+                    playing(bookB, PLACE_IN_B)
+                    tracker.onPlaybackPaused(bookB, PLACE_IN_B, speed = 1f, durationMs = BOOK_MS)
+                    session.session.playPause()
+                    testScope.runCurrent()
+
+                    val first = jump.jump(bookB, JUMPED_TO)
+                    tracker.onPlaybackStarted(bookB, JUMPED_TO, speed = 1f, durationMs = BOOK_MS)
+                    first.undo()
+                    val second = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+                    second.undo()
+                    testScope.runCurrent()
+
+                    place(bookB).positionMs shouldBe PLACE_IN_B
+                    session.session.positionMs.value shouldBe PLACE_IN_B
+                }
             }
         }
 
@@ -693,10 +749,64 @@ class PlaceJumpTest :
         }
     })
 
-/** What a listener can do between a jump and its Undo. */
-private enum class JumpStep { JUMP_AGAIN, JUMP_ELSEWHERE, JUMP_INTO_OTHER, PLAY_IT, PLAY_OTHER, SETTLE, UNDO_OLDEST, UNDO_NEWEST }
+/** What the player has as the listener jumps into B. */
+private enum class JumpStart { A_PLAYING, B_PLAYING, B_PAUSED }
 
-private fun JumpRig.take(
+/** What can happen between a jump and its Undo. */
+private enum class JumpStep {
+    JUMP_AGAIN,
+    JUMP_ELSEWHERE,
+    JUMP_INTO_OTHER,
+    PLAY_IT,
+    PLAY_OTHER,
+    PAUSE,
+    SETTLE,
+    NEWER_PLACE_ARRIVES,
+    UNDO_OLDEST,
+    UNDO_NEWEST,
+}
+
+/** A jump into B from [start], then [one] and [two], then every Undo there is, the newest or the oldest first. */
+private data class TapOrder(
+    val start: JumpStart,
+    val one: JumpStep,
+    val two: JumpStep,
+    val newestFirst: Boolean,
+)
+
+/** Every two steps from [start]. An Undo as the second would only repeat the ones that follow, which vary in order. */
+private fun tapOrders(start: JumpStart): List<TapOrder> {
+    val seconds = JumpStep.entries - JumpStep.UNDO_OLDEST - JumpStep.UNDO_NEWEST
+    return JumpStep.entries.flatMap { one ->
+        seconds.map { two -> TapOrder(start, one, two, newestFirst = (one.ordinal + two.ordinal) % 2 == 0) }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun JumpRig.tapInOrder(order: TapOrder) {
+    savePlace(bookA, PLACE_IN_A)
+    savePlace(bookB, PLACE_IN_B)
+    if (order.start == JumpStart.A_PLAYING) playing(bookA, PLACE_IN_A) else playing(bookB, PLACE_IN_B)
+    if (order.start == JumpStart.B_PAUSED) session.session.playPause()
+    testScope.runCurrent()
+
+    val undos = mutableListOf(jump.jump(bookB, JUMPED_TO))
+    [order.one, order.two].forEach { take(it, undos) }
+    (if (order.newestFirst) undos.reversed() else undos).forEach { undo ->
+        undo.undo()
+        testScope.runCurrent()
+    }
+
+    place(bookA).positionMs shouldBe PLACE_IN_A
+    // Listening on here after another device's place arrived is newer than it, so either place may be the one that stands.
+    val hasNewerPlace = JumpStep.NEWER_PLACE_ARRIVES in [order.one, order.two]
+    place(bookB).positionMs shouldBeIn if (hasNewerPlace) [PLACE_IN_B, PLACE_ON_TABLET] else [PLACE_IN_B]
+    savesAgain(bookB)
+    savesAgain(bookA)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun JumpRig.take(
     step: JumpStep,
     undos: MutableList<JumpUndo>,
 ) {
@@ -706,7 +816,9 @@ private fun JumpRig.take(
         JumpStep.JUMP_INTO_OTHER -> undos += jump.jump(bookA, JUMPED_TO)
         JumpStep.PLAY_IT -> session.session.playBook(bookB, null)
         JumpStep.PLAY_OTHER -> session.session.playBook(bookA, null)
+        JumpStep.PAUSE -> if (session.session.standing?.isPlaying == true) session.session.playPause()
         JumpStep.SETTLE -> testScope.runCurrent()
+        JumpStep.NEWER_PLACE_ARRIVES -> savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
         JumpStep.UNDO_OLDEST -> undos.first().undo()
         JumpStep.UNDO_NEWEST -> undos.last().undo()
     }
@@ -759,19 +871,35 @@ private fun serverPlace(
     deletedAt = null,
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 private fun jumpSpec(
     serviceSaves: Boolean = false,
     block: suspend JumpRig.() -> Unit,
 ) = runTest {
-    val rig = JumpRig(this, serviceSaves)
+    val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
     try {
-        [bookA, bookB, bookC].forEach { rig.withBook(it) }
+        seedBooks(db)
+        withRig(db, serviceSaves, block)
+    } finally {
+        db.close()
+    }
+}
+
+private suspend fun seedBooks(db: ListenUpDatabase) =
+    [bookA, bookB, bookC].forEach { seedPlayableBook(db, it, it.value.replace("book-", "af-")) }
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun TestScope.withRig(
+    db: ListenUpDatabase,
+    serviceSaves: Boolean = false,
+    block: suspend JumpRig.() -> Unit,
+) {
+    val rig = JumpRig(this, db, serviceSaves)
+    try {
+        [bookA, bookB, bookC].forEach { rig.session.withBook(it.value, durationMs = BOOK_MS) }
         runCurrent()
         rig.block()
     } finally {
         rig.session.close()
-        rig.db.close()
     }
 }
 
@@ -782,9 +910,9 @@ private fun jumpSpec(
 @OptIn(ExperimentalCoroutinesApi::class)
 private class JumpRig(
     val testScope: TestScope,
+    val db: ListenUpDatabase,
     serviceSaves: Boolean = false,
 ) {
-    val db = createInMemoryTestDatabase(StandardTestDispatcher(testScope.testScheduler))
     val player = FakePlayer()
     val positions =
         PlaybackPositionRepositoryImpl(
@@ -804,7 +932,15 @@ private class JumpRig(
         PlayerSessionRig(
             testScope = testScope,
             playerEngine = { scope ->
-                tracker = ProgressTracker(FakeDownloadRepository(), positions, scope, ErrorBus(), nowMillis = { clockMs })
+                tracker =
+                    ProgressTracker(
+                        downloadRepository = FakeDownloadRepository(),
+                        positionRepository = positions,
+                        scope = scope,
+                        errorBus = ErrorBus(),
+                        nowMillis = { clockMs },
+                        saveDispatcher = scope.ownDispatcher,
+                    )
                 manager =
                     realPlaybackManager(
                         db = db,
@@ -825,11 +961,6 @@ private class JumpRig(
             positionRepository = positions,
         )
     val jump = PlaceJump(session.session, tracker, positions, server)
-
-    suspend fun withBook(bookId: BookId) {
-        seedPlayableBook(db, bookId, bookId.value.replace("book-", "af-"))
-        session.withBook(bookId.value, durationMs = BOOK_MS)
-    }
 
     /** [bookId] plays, and has got to [positionMs]. */
     fun playing(
