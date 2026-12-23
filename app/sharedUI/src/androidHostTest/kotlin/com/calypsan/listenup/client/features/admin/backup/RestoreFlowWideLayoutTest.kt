@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.calypsan.listenup.api.error.BackupError
 import com.calypsan.listenup.client.presentation.admin.RestoreBackupUiState
 import com.calypsan.listenup.client.presentation.admin.RestoreFromFileUiState
 import com.calypsan.listenup.client.testing.Windows
@@ -65,6 +66,14 @@ class RestoreFlowWideLayoutTest {
         composeRule.onNodeWithText("Review").assertDoesNotExist()
     }
 
+    @Test
+    @Config(qualifiers = Windows.PHONE)
+    fun `a restore the busy server did not start says that nothing was changed`() {
+        setReviewContent(RestoreBackupUiState.Idle(error = BackupError.DatabaseBusy()))
+
+        composeRule.onNodeWithText("Nothing was changed. Try again in a moment.", substring = true).assertExists()
+    }
+
     private fun setFromFileContent() {
         composeRule.setContent {
             MaterialTheme {
@@ -73,12 +82,12 @@ class RestoreFlowWideLayoutTest {
         }
     }
 
-    private fun setReviewContent() {
+    private fun setReviewContent(state: RestoreBackupUiState = RestoreBackupUiState.Idle()) {
         composeRule.setContent {
             MaterialTheme {
                 RestoreBackupContent(
                     backupId = "backup-2026-09-01",
-                    state = RestoreBackupUiState.Idle(),
+                    state = state,
                     progress = null,
                     onRestoreClick = {},
                     onConfirmRestore = {},

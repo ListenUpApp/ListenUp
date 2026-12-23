@@ -147,11 +147,14 @@ class CloseUnderLoadTest :
 
         test("a restore that cannot get the database to itself fails and changes nothing") {
             DatabaseUnderLoad().use { load ->
-                val restore = load.backUp()
+                val events = MutableSharedFlow<BackupEvent>(replay = 64)
+                val restore = load.backUp(events)
                 val held = load.holdWrite()
 
                 val outcome = load.scope.async { restore.run() }.orHang("the restore")
-                outcome.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<BackupError.RestoreFailed>()
+                outcome.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<BackupError.DatabaseBusy>()
+                // Nothing was swapped, so nothing may be announced as put back.
+                events.replayCache.filterIsInstance<BackupEvent.RolledBack>().shouldBeEmpty()
 
                 held.release()
                 held.result.orHang("the running transaction") shouldBe "saved"
@@ -256,6 +259,16 @@ class CloseUnderLoadTest :
             }
         }
 
+        test("shutdown does not wait for a swap that was abandoned, and work stays refused") {
+            DatabaseUnderLoad().use { load ->
+                load.handle.closePool() shouldBe true
+                load.handle.abandonSwap()
+
+                shouldThrow<DatabaseClosedException> { load.insert("late") }
+                measureTime { load.handle.close() } shouldBeLessThan 2.seconds
+            }
+        }
+
         test("a swap still waiting for running work when the server shuts down does not begin") {
             DatabaseUnderLoad().use { load ->
                 val held = load.holdWrite()
@@ -281,7 +294,7 @@ class CloseUnderLoadTest :
             DatabaseUnderLoad(wrapDriver = failing).use { load ->
                 val restore = load.backUp()
 
-                val outcome = runCatching { restore.run() }.getOrNull()
+                val outcome = restore.run()
 
                 suspendTransaction(load.db) { load.insert("later") }
                 load.rows() shouldContainExactly ["later"]

@@ -24,9 +24,6 @@ private val logger = loggerFor<RestoreOrchestrator>()
 
 private const val ROLLBACK_DB_NAME = "listenup.db"
 
-/** Shown to the admin, after "the old database was put back:". */
-private const val BUSY_REASON = "the server was still saving other changes. Try again in a moment."
-
 /**
  * Orchestrates a live in-process restore: validate → drain → extract → copy image dirs aside → close
  * pool → safety-copy the db (nothing can write now) → swap db file in place → migrate → reopen pool →
@@ -87,22 +84,13 @@ class RestoreOrchestrator(
                 // 3. Extract snapshot to staging (slow; the database is untouched and still serving)
                 extractToStaging(archivePath)?.let { return@withContext AppResult.Failure(it) }
 
-                // 4. Image directories aside — only when this restore replaces them; a database-only restore
-                // leaves them in place, so there is nothing to roll back. A stale database copy from an earlier
+                // 4. Image directories aside. A stale database copy from an earlier
                 // attempt must not survive into this one, or rollback could swap it in.
                 SystemFileSystem.createDirectories(paths.rollbackDir)
                 val rollbackDb = Path(paths.rollbackDir, ROLLBACK_DB_NAME)
                 SystemFileSystem.delete(rollbackDb, mustExist = false)
                 SystemFileSystem.delete(partialOf(rollbackDb), mustExist = false)
-                val asideDirs =
-                    if (manifest.includesImages) {
-                        ManagedImageDirs.ALL.mapNotNull { name ->
-                            copyDirAside(paths.imageDir(name), Path(paths.rollbackDir, name))
-                                ?.let { aside -> aside to paths.imageDir(name) }
-                        }
-                    } else {
-                        []
-                    }
+                val asideDirs = copyImagesAside(manifest)
 
                 // 5. Swap — NonCancellable so a cancellation mid-swap cannot leave the
                 // pool closed forever. Once closePool() is called the swap MUST run to a
@@ -217,8 +205,7 @@ class RestoreOrchestrator(
     private fun abandonBusy(): AppResult.Failure {
         logger.warn { "restore: abandoned, the database is still busy; nothing was changed" }
         discardWorkingDirs()
-        eventBus.tryEmit(BackupEvent.RolledBack(BUSY_REASON))
-        return AppResult.Failure(BackupError.RestoreFailed(rolledBack = true, debugInfo = BUSY_REASON))
+        return AppResult.Failure(BackupError.DatabaseBusy())
     }
 
     /**
@@ -249,6 +236,18 @@ class RestoreOrchestrator(
         } catch (e: Throwable) {
             deleteRecursively(paths.stagingDir)
             throw e
+        }
+    }
+
+    /**
+     * Copies the image directories aside, each paired with the live one it came from. Only when this restore
+     * replaces them: a database-only restore leaves them in place, so there is nothing to roll back.
+     */
+    private fun copyImagesAside(manifest: BackupManifest): List<Pair<Path, Path>> {
+        if (!manifest.includesImages) return []
+        return ManagedImageDirs.ALL.mapNotNull { name ->
+            copyDirAside(paths.imageDir(name), Path(paths.rollbackDir, name))
+                ?.let { aside -> aside to paths.imageDir(name) }
         }
     }
 
