@@ -37,7 +37,7 @@ struct ProfileActionsTests {
     @Test func listeningHistoryComesFirstAndOpensAllOfIt() async throws {
         let hosted = await host()
         defer { hosted.close() }
-        let first = try #require(hosted.stops.first(where: \.isButton), "\(hosted.tree)")
+        let first = try #require(hosted.stops.first { $0.isButton }, "\(hosted.tree)")
         #expect(first.label == "Listening History", "\(hosted.tree)")
         #expect(hosted.activate(labelled: "Listening History"), "\(hosted.tree)")
         await hosted.settle()
