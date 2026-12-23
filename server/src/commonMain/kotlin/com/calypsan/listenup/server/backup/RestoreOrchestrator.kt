@@ -92,9 +92,8 @@ class RestoreOrchestrator(
                 // attempt must not survive into this one, or rollback could swap it in.
                 SystemFileSystem.createDirectories(paths.rollbackDir)
                 val rollbackDb = Path(paths.rollbackDir, ROLLBACK_DB_NAME)
-                val rollbackDbPartial = Path(paths.rollbackDir, "$ROLLBACK_DB_NAME.partial")
                 SystemFileSystem.delete(rollbackDb, mustExist = false)
-                SystemFileSystem.delete(rollbackDbPartial, mustExist = false)
+                SystemFileSystem.delete(partialOf(rollbackDb), mustExist = false)
                 val asideDirs =
                     if (manifest.includesImages) {
                         ManagedImageDirs.ALL.mapNotNull { name ->
@@ -111,62 +110,28 @@ class RestoreOrchestrator(
                 // cancellation can propagate.
                 withContext(NonCancellable) {
                     eventBus.tryEmit(BackupEvent.Swapping)
-                    if (!dbHandle.closePool()) return@withContext abandonBusy()
-                    // Deliberate: inside NonCancellable every throwable, an explicit cancellation included,
-                    // must roll back and reopen the pool — see the catch below.
-                    @Suppress("SuspendFunSwallowedCancellation")
-                    try {
-                        // Read once nothing can write: a client may have seen any revision committed before.
-                        val revisionBeforeRestore = dbHandle.revisionCounter()
-                        // Safety copy of the database as it stands now that the driver refuses work. Written
-                        // to a .partial name and renamed only when complete, so rollback never sees half a copy.
-                        dbHandle.vacuumInto(rollbackDbPartial.toString())
-                        swapFile(rollbackDbPartial, rollbackDb)
+                    val migratedTo =
+                        try {
+                            if (!dbHandle.closePool()) return@withContext abandonBusy()
+                            swapInBackup(manifest, rollbackDb)
+                        } catch (e: Exception) {
+                            // Inside NonCancellable there is no cooperative cancellation to preserve;
+                            // any throwable (incl. an explicit CancellationException) must trigger
+                            // rollback so the pool is always reopened.
+                            return@withContext rolledBack(e, rollbackDb, asideDirs)
+                        }
 
-                        swapFile(Path(paths.stagingDir, "listenup.db"), paths.dbFile)
-                        deleteDbSidecars()
-                        swapStagedImages(manifest)
-
-                        // 6. migrate the swapped-in db forward to the current schema while the pool is
-                        // still closed (the migration runs on its own admin connection), so no request or
-                        // worker ever queries an old-schema file with today's SQL.
-                        eventBus.tryEmit(BackupEvent.Migrating)
-                        val migratedTo = dbHandle.migrate() ?: manifest.schemaVersion
-                        dbHandle.restampRevisionsAbove(revisionBeforeRestore ?: 0L)
-                        dbHandle.reopenPool()
-                        runAfterRestore()
-
-                        eventBus.tryEmit(BackupEvent.RestoreComplete(manifest.includesImages))
-
-                        // Every restored row now sorts above anything a client has seen, so catch-up takes
-                        // it. Rows a client holds that the backup never had are found only by a digest
-                        // reconcile: broadcast the accelerator so every connected client re-derives,
-                        // exactly like ImportApplier's bulk path.
-                        changeBus.broadcastControl(SyncControl.LibraryDataChanged)
-
-                        discardWorkingDirs()
-
-                        AppResult.Success(
-                            RestoreResult(
-                                restoredFrom = id,
-                                includedImages = manifest.includesImages,
-                                schemaMigratedFrom = manifest.schemaVersion,
-                                schemaMigratedTo = migratedTo,
-                            ),
-                        )
-                    } catch (e: Exception) {
-                        // Inside NonCancellable there is no cooperative cancellation to preserve;
-                        // any throwable (incl. an explicit CancellationException) must trigger
-                        // rollback so the pool is always reopened.
-                        logger.error(e) { "restore swap/migrate failed — rolling back to safety copy" }
-                        rollback(
-                            rollbackDb = rollbackDb,
-                            asideDirs = asideDirs,
-                        )
-                        deleteRecursively(paths.stagingDir)
-                        eventBus.tryEmit(BackupEvent.RolledBack(e.message ?: "restore failed"))
-                        AppResult.Failure(BackupError.RestoreFailed(rolledBack = true, debugInfo = e.message))
-                    }
+                    // The restored database is open and taking writes. Nothing from here on may roll back:
+                    // that would swap the file from under them.
+                    finishRestore(manifest)
+                    AppResult.Success(
+                        RestoreResult(
+                            restoredFrom = id,
+                            includedImages = manifest.includesImages,
+                            schemaMigratedFrom = manifest.schemaVersion,
+                            schemaMigratedTo = migratedTo,
+                        ),
+                    )
                 }
             } finally {
                 maintenance.exit()
@@ -174,15 +139,74 @@ class RestoreOrchestrator(
         }
 
     /**
+     * Puts the staged backup in place of the closed live database, keeping a safety copy at [rollbackDb], and
+     * reopens the pool on it as its last step. Returns the schema version the backup was migrated to.
+     */
+    private fun swapInBackup(
+        manifest: BackupManifest,
+        rollbackDb: Path,
+    ): String {
+        // Read once nothing can write: a client may have seen any revision committed before.
+        val revisionBeforeRestore = dbHandle.revisionCounter()
+        // Safety copy of the database as it stands now that the driver refuses work. Written
+        // to a .partial name and renamed only when complete, so rollback never sees half a copy.
+        dbHandle.vacuumInto(partialOf(rollbackDb).toString())
+        swapFile(partialOf(rollbackDb), rollbackDb)
+
+        swapFile(Path(paths.stagingDir, "listenup.db"), paths.dbFile)
+        deleteDbSidecars()
+        swapStagedImages(manifest)
+
+        // 6. migrate the swapped-in db forward to the current schema while the pool is
+        // still closed (the migration runs on its own admin connection), so no request or
+        // worker ever queries an old-schema file with today's SQL.
+        eventBus.tryEmit(BackupEvent.Migrating)
+        val migratedTo = dbHandle.migrate() ?: manifest.schemaVersion
+        dbHandle.restampRevisionsAbove(revisionBeforeRestore ?: 0L)
+        dbHandle.reopenPool()
+        return migratedTo
+    }
+
+    private fun partialOf(rollbackDb: Path) = Path("$rollbackDb.partial")
+
+    /** Follows a completed swap: the [afterRestore] steps, telling every client, and clearing the working files. */
+    private suspend fun finishRestore(manifest: BackupManifest) {
+        runAfterRestore()
+
+        eventBus.tryEmit(BackupEvent.RestoreComplete(manifest.includesImages))
+
+        // Every restored row now sorts above anything a client has seen, so catch-up takes
+        // it. Rows a client holds that the backup never had are found only by a digest
+        // reconcile: broadcast the accelerator so every connected client re-derives,
+        // exactly like ImportApplier's bulk path.
+        changeBus.broadcastControl(SyncControl.LibraryDataChanged)
+
+        discardWorkingDirs()
+    }
+
+    /** Undoes a swap that failed with [cause] and reports the restore as failed, the previous data back in place. */
+    private fun rolledBack(
+        cause: Exception,
+        rollbackDb: Path,
+        asideDirs: List<Pair<Path, Path>>,
+    ): AppResult.Failure {
+        logger.error(cause) { "restore swap/migrate failed — rolling back to safety copy" }
+        rollback(rollbackDb = rollbackDb, asideDirs = asideDirs)
+        deleteRecursively(paths.stagingDir)
+        eventBus.tryEmit(BackupEvent.RolledBack(cause.message ?: "restore failed"))
+        return AppResult.Failure(BackupError.RestoreFailed(rolledBack = true, debugInfo = cause.message))
+    }
+
+    /**
      * Runs each [AfterRestore] in turn over the restored database. One that fails is logged and skipped: the
-     * restore itself succeeded, and rolling it back would not repair the follow-up.
+     * restore itself succeeded, and rolling it back would not repair the follow-up. It runs under
+     * [NonCancellable], so a cancellation is the step's own (a timeout, say) and counts as its failure.
      */
     private suspend fun runAfterRestore() {
         for (step in afterRestore) {
+            @Suppress("SuspendFunSwallowedCancellation") // Deliberate: see above.
             try {
                 step.afterRestore()
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
                 logger.error(e) { "restore follow-up ${step::class.simpleName.orEmpty()} failed — the restore stands" }
             }
@@ -306,6 +330,7 @@ class RestoreOrchestrator(
                 dbHandle.reopenPool()
             } catch (e: Exception) {
                 logger.error(e) { "failed to reopen pool after rollback — server may be unavailable" }
+                dbHandle.abandonSwap()
             }
         }
     }

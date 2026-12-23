@@ -1,13 +1,16 @@
 package com.calypsan.listenup.server.db
 
+import app.cash.sqldelight.db.SqlDriver
 import com.calypsan.listenup.api.dto.backup.BackupEvent
 import com.calypsan.listenup.api.dto.backup.RestoreResult
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BackupId
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.backup.BackupArchive
 import com.calypsan.listenup.server.backup.BackupPaths
 import com.calypsan.listenup.server.backup.MaintenanceState
 import com.calypsan.listenup.server.backup.RestoreOrchestrator
+import com.calypsan.listenup.server.db.sqldelight.DriverFactory
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.io.deleteRecursively
@@ -38,8 +41,11 @@ internal val HANG_LIMIT = 20.seconds
  *
  * Everything started through it runs in a detached [scope]: a thread blocked for good in the driver
  * cannot be cancelled, and as a child of the test it would hang the test it is meant to fail.
+ * [wrapDriver] lets a test stand between the server and the first real driver.
  */
-internal class DatabaseUnderLoad : AutoCloseable {
+internal class DatabaseUnderLoad(
+    wrapDriver: (SqlDriver) -> SqlDriver = { it },
+) : AutoCloseable {
     val home = Path(SystemTemporaryDirectory, "db-under-load-${Random.nextLong().toString(16)}")
     val handle: DatabaseHandle
     val db: ListenUpDatabase
@@ -47,7 +53,10 @@ internal class DatabaseUnderLoad : AutoCloseable {
 
     init {
         SystemFileSystem.createDirectories(home)
-        handle = DatabaseFactory.init(DatabaseConfig("jdbc:sqlite:${Path(home, "listenup.db")}"))
+        val dbPath = Path(home, "listenup.db").toString()
+        val _ = MigrationRunner(dbPath).migrate()
+        val driver = SwappableSqlDriver(wrapDriver(DriverFactory().createDriver(dbPath)))
+        handle = DatabaseHandle(sqlDriver = driver, dbPath = dbPath)
         db = ListenUpDatabase(handle.sqlDriver)
         openAdminConnection(handle.dbPath, readOnly = false).use { it.execute("CREATE TABLE t(v TEXT)") }
     }
@@ -91,6 +100,7 @@ internal class DatabaseUnderLoad : AutoCloseable {
     /** Takes a backup of the database as it stands, and returns what restores it. */
     suspend fun backUp(
         eventBus: MutableSharedFlow<BackupEvent> = MutableSharedFlow(extraBufferCapacity = 64),
+        afterRestore: List<AfterRestore> = [],
     ): Restore {
         val paths = BackupPaths(home)
         val archive =
@@ -111,6 +121,7 @@ internal class DatabaseUnderLoad : AutoCloseable {
                 maintenance = MaintenanceState(),
                 eventBus = eventBus,
                 changeBus = ChangeBus(),
+                afterRestore = afterRestore,
             )
         return Restore { orchestrator.restore(BackupId("backup")) }
     }

@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.backup.BackupEvent
 import com.calypsan.listenup.api.dto.backup.RestoreResult
 import com.calypsan.listenup.api.error.BackupError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.server.backup.AfterRestore
 import com.calypsan.listenup.server.db.sqldelight.DriverFactory
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.sqlIoDispatcher
@@ -27,6 +28,7 @@ import kotlin.time.TimeSource
 import kotlin.time.measureTime
 import kotlin.time.measureTimedValue
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -267,6 +269,41 @@ class CloseUnderLoadTest :
 
                 swapping.orHang("the swap") shouldBe false
                 closing.orHang("the close")
+            }
+        }
+
+        test("a restore whose old driver cannot be closed fails, and the server keeps working") {
+            val failing: (SqlDriver) -> SqlDriver = { real ->
+                object : SqlDriver by real {
+                    override fun close() = error("the driver will not close")
+                }
+            }
+            DatabaseUnderLoad(wrapDriver = failing).use { load ->
+                val restore = load.backUp()
+
+                val outcome = runCatching { restore.run() }.getOrNull()
+
+                suspendTransaction(load.db) { load.insert("later") }
+                load.rows() shouldContainExactly ["later"]
+                outcome.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<BackupError.RestoreFailed>()
+                load.handle.close()
+            }
+        }
+
+        test("a follow-up that is cancelled leaves the restore standing, and what was written since") {
+            DatabaseUnderLoad().use { load ->
+                load.insert("from-backup")
+                val writeThenCancel =
+                    AfterRestore {
+                        load.insert("written-since")
+                        throw CancellationException("the follow-up gave up")
+                    }
+                val restore = load.backUp(afterRestore = [writeThenCancel])
+
+                restore.run().shouldBeInstanceOf<AppResult.Success<RestoreResult>>()
+
+                load.rows() shouldContainExactly ["from-backup", "written-since"]
+                load.handle.close()
             }
         }
     })
