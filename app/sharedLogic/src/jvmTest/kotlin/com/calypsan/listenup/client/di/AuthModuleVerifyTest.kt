@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
@@ -37,6 +38,7 @@ import org.koin.test.verify.verify
  *    AuthSessionStore observes the registration-policy stream on it.
  *  - [AssistantAccessPreference] — owned by `settingsModule` (LogoutUseCase turns
  *    assistants off on sign-out).
+ *  - [ServerAbilitiesStore] — owned by `settingsModule` (LogoutUseCase forgets what the server can do).
  */
 @OptIn(KoinExperimentalAPI::class)
 class AuthModuleVerifyTest :
@@ -64,6 +66,7 @@ class AuthModuleVerifyTest :
                         com.calypsan.listenup.client.data.remote.RpcCacheInvalidator::class,
                         kotlinx.coroutines.CoroutineScope::class,
                         AssistantAccessPreference::class,
+                        ServerAbilitiesStore::class,
                     ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }

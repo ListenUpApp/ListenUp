@@ -381,6 +381,17 @@ ListenUp ships on Android (Compose), iOS (SwiftUI over Swift Export) and web (Co
 - Bug fixes are not exempt. A fix that touches a screen surfaces every gap on that screen on the other platforms, and the PR closes them.
 - Why: "we'll do it later" has meant "never" often enough that iOS and web accumulated gaps nobody planned. Parity is the definition of done and a release gate, not a nice-to-have.
 
+## Never Offer What the Server Can't Do
+
+People update the app and their server on different days. Never offer an option that the app or the connected server
+can't support, on any platform.
+
+- Every new request field, parameter, method or service names its `ServerFeature` or a written reason why an older
+  server does no harm, in `contract/src/jvmTest/resources/what-clients-send.txt`. `WhatClientsSendTest` fails the
+  build until it does.
+- The client offers it only while `ServerSupport.supports(...)` or `observe(...)` says so. Unknown means no.
+- "Success" from an older server proves nothing: it ignores fields it doesn't know.
+
 ## What Done Looks Like
 
 Working software that has been tested. Clean, readable code that the next person can understand. A codebase that is better than you found it. Features that serve the people using them, not the people building them. A rubric rule that was violated is now complied with. A test that didn't exist now does.

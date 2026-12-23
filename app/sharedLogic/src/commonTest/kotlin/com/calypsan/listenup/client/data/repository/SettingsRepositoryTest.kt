@@ -571,6 +571,7 @@ class SettingsRepositoryTest :
                 val storage = createMockStorage()
                 val repository = createRepository(storage = storage)
                 everySuspend { storage.save("connected_server_id", "abc-123") } returns Unit
+                everySuspend { storage.delete(any()) } returns Unit
                 everySuspend { storage.readCredential("connected_server_id") } returns "abc-123"
 
                 repository.setConnectedServerId("abc-123")
@@ -583,7 +584,7 @@ class SettingsRepositoryTest :
             runTest {
                 val storage = createMockStorage()
                 val repository = createRepository(storage = storage)
-                everySuspend { storage.delete("connected_server_id") } returns Unit
+                everySuspend { storage.delete(any()) } returns Unit
 
                 repository.setConnectedServerId(null)
 

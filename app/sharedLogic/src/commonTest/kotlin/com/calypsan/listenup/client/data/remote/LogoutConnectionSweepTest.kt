@@ -79,6 +79,7 @@ class LogoutConnectionSweepTest :
                             },
                         playbackStateProvider = EnginePlaybackStateProvider(FakePlayerEngine()),
                         assistantAccess = FakeAssistantAccessPreference(),
+                        forgetServerAbilities = {},
                     )
 
                 useCase()

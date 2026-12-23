@@ -5,7 +5,10 @@ internal data class Semver(
     val major: Int,
     val minor: Int,
     val patch: Int,
-) {
+) : Comparable<Semver> {
+    override fun compareTo(other: Semver): Int =
+        compareValuesBy(this, other, Semver::major, Semver::minor, Semver::patch)
+
     companion object {
         fun parseOrNull(raw: String): Semver? {
             // Parse POSITIONALLY and fail on the first non-numeric required segment. A previous

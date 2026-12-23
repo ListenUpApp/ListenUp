@@ -70,7 +70,7 @@ private fun KClass<*>.hasGeneratedSerializer(): Boolean {
 private fun KType.unwrapFlow(): KType = if (classifier == Flow::class) arguments.single().type ?: this else this
 
 /** Every `@Rpc` interface compiled into `:contract`, found by walking the classes beside [MatchingService]. */
-private fun rpcServices(): List<KClass<*>> {
+internal fun rpcServices(): List<KClass<*>> {
     val source = MatchingService::class.java.protectionDomain.codeSource
     val root = File(source.location.toURI())
     val classNames =
