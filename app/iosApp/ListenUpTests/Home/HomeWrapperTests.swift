@@ -117,6 +117,7 @@ struct HomeWrapperTests {
         #expect(mapped.days[0].dayOffset == 0)
         #expect(mapped.days[0].isoDayOfWeek == 3)
         #expect(mapped.days[1].isoDayOfWeek == 2)
+        #expect(mapped.days.map(\.date) == ["2026-12-16", "2026-12-15"])
         #expect(mapped.days[0].seconds == 1_800)
         #expect(mapped.days[1].seconds == 3_600)
         // maxDaySeconds is the KMP computed scaling helper (max across buckets).

@@ -31,15 +31,20 @@ struct HomeTextTests {
         #expect(HomeStatsText.bestStreak(days: 1) == "Best streak 1 day")
     }
 
-    @Test func theChartSummaryReadsOldestToToday() {
-        let days = [
-            DayBar(dayOffset: 0, isoDayOfWeek: 3, seconds: 4_800),
-            DayBar(dayOffset: 1, isoDayOfWeek: 2, seconds: 0)
-        ]
-            + (2...6).map { DayBar(dayOffset: $0, isoDayOfWeek: 1, seconds: 600) }
-        let summary = HomeStatsText.chartSummary(days: days)
-        #expect(summary.hasPrefix("Listening per day, oldest to today: "))
-        #expect(summary.hasSuffix("today 1 hour, 20 minutes"))
+    @Test func aBarSaysItsDayInFullAndWhatItOpens() {
+        let weekdays = Calendar.autoupdatingCurrent.standaloneWeekdaySymbols
+        let tuesday = DayBar(dayOffset: 1, isoDayOfWeek: 2, seconds: 6_360)
+        #expect(DailyListeningChart.spokenLabel(for: tuesday) == "\(weekdays[2]), 1 hour 46 minutes. Open this day")
+        let sunday = DayBar(dayOffset: 3, isoDayOfWeek: 7, seconds: 0)
+        #expect(DailyListeningChart.spokenLabel(for: sunday) == "\(weekdays[0]), nothing")
+        let today = DayBar(dayOffset: 0, isoDayOfWeek: 3, seconds: 45)
+        #expect(DailyListeningChart.spokenLabel(for: today) == "Today, 45 seconds. Open this day")
+    }
+
+    @Test func aBarIsItsShareOfTheTallestAndNeverVanishes() {
+        #expect(DailyListeningChart.barHeight(seconds: 5_400, topSeconds: 5_400) == 120)
+        #expect(DailyListeningChart.barHeight(seconds: 2_700, topSeconds: 5_400) == 60)
+        #expect(DailyListeningChart.barHeight(seconds: 1, topSeconds: 5_400) == 6)
     }
 
     @Test func aShelfSaysHowManyBooksAndHowLong() {

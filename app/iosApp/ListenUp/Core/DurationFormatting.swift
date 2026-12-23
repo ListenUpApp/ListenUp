@@ -24,16 +24,6 @@ enum DurationFormatting {
             : String(format: "%d:%02d", minutes, seconds)
     }
 
-    /// A human, VoiceOver-friendly duration like "2 hr, 5 min", or the localized
-    /// "no listening" placeholder for zero. Foundation-localized — unlike the
-    /// deterministic formatters above.
-    static func accessibleHoursMinutes(seconds: Int) -> String {
-        guard seconds > 0 else { return String(localized: "home.no_listening") }
-        return Duration.seconds(seconds).formatted(
-            .units(allowed: [.hours, .minutes], width: .wide)
-        )
-    }
-
     /// "45 hr, 30 min" in the reader's locale — the length Home's hero and Book Detail print.
     static func abbreviated(ms: Int64) -> String {
         Duration.milliseconds(max(0, ms)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
