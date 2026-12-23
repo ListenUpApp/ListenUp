@@ -253,12 +253,7 @@ struct MainTabView: View {
         switch claimed {
         case .openBook(let id): shell.open(BookDestination(id: id))
         case .openSearch: shell.focusSearch()
-        case .openListening(let bookId):
-            if deps.playerObserver.currentBookId == bookId {
-                shell.showPlayer()
-            } else {
-                shell.open(BookDestination(id: bookId))
-            }
+        case .openListening(let bookId): Task { await shell.showListening(bookId, in: deps.playerObserver) }
         case .playBook(let id):
             deps.playerObserver.play(bookId: id)
             shell.showPlayer(for: id, loadedBookId: deps.playerObserver.currentBookId)

@@ -170,6 +170,15 @@ final class MainShellModel {
         isPlayerPresented = true
     }
 
+    /// A widget's tap: the player when it holds that book, or restores it in a moment, else the book's page.
+    func showListening(_ bookId: String, in player: PlayerObserver) async {
+        if await player.holdsSoon(bookId) {
+            showPlayer()
+        } else {
+            open(BookDestination(id: bookId))
+        }
+    }
+
     /// Shows the full player once it holds `bookId`, which is now when that is `loadedBookId`.
     func showPlayer(for bookId: String, loadedBookId: String?) {
         bookToShowPlaying = bookId
