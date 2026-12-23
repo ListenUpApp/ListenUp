@@ -164,10 +164,7 @@ fun TransportBar(
     val tinted = line is MiniPlayerLine.Problem && line.isTinted
     Div(attrs = {
         classes("tport")
-        ref { bar ->
-            val stop = bar.publishHeightAs("--player-h")
-            onDispose { stop() }
-        }
+        publishHeightAs("--player-h")
         if (tinted) classes("problem")
         // The book the bar shows: what its arrival motion is keyed on (see [BookSwitch]).
         attr("data-book", state.book.id)

@@ -203,12 +203,7 @@ fun ToastHost(
     Div(attrs = {
         classes("toastwrap")
         // The page docks its bars above the toasts, which may stand for good. A dialog's own toasts are inside it.
-        if (holder == null) {
-            ref { wrap ->
-                val stop = wrap.publishHeightAs("--toasts-h")
-                onDispose { stop() }
-            }
-        }
+        if (holder == null) publishHeightAs("--toasts-h")
     }) {
         if (moved.isNotEmpty()) Div(attrs = { classes("toasts") }) { items(moved, false) }
         Div(attrs = {
