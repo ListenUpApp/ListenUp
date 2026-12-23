@@ -528,4 +528,12 @@ extension AppIntentsTests {
         intent.assistant = assistant
         #expect(try await intent.perform().value?.count == 10)
     }
+
+    // MARK: - Widget buttons
+
+    /// Neither widget button may bring the app to the front: that they do not is what the widget is for.
+    @Test func theWidgetsButtonsStayInTheBackground() {
+        #expect(PlayWidgetBookIntent.supportedModes == .background)
+        #expect(PauseWidgetBookIntent.supportedModes == .background)
+    }
 }

@@ -206,12 +206,6 @@ extension AppIntentsTests {
         #expect(entity.id == "abc-123")
     }
 
-    /// Neither widget button may bring the app to the front: that they do not is what the widget is for.
-    @Test func theWidgetsButtonsStayInTheBackground() {
-        #expect(PlayWidgetBookIntent.supportedModes == .background)
-        #expect(PauseWidgetBookIntent.supportedModes == .background)
-    }
-
     @Test func aRefusalIsToldInTheSharedErrorsOwnWords() {
         let refusal = IntentRefusal(message: "The speed must be from 0.5 to 3.0.")
 
