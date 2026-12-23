@@ -1,13 +1,6 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.core.resubscribeOnFailure
-import com.calypsan.listenup.client.domain.model.AuthState
-import com.calypsan.listenup.client.domain.model.BookDownloadStatus
-import com.calypsan.listenup.client.domain.repository.AuthSession
-import com.calypsan.listenup.client.domain.repository.BookAvailability
-import com.calypsan.listenup.client.domain.repository.InboxRepository
-import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.CoroutineScope
@@ -43,12 +36,8 @@ internal class PlayerStateDerivation(
     restoring: StateFlow<Boolean>,
     stageBookId: Flow<BookId?>,
     positionRepository: PlaybackPositionRepository,
-    private val availability: BookAvailability,
-    private val inboxRepository: InboxRepository,
-    private val networkMonitor: NetworkMonitor,
-    private val authSession: AuthSession,
+    unavailableReasons: UnavailableReasons,
     sleepTimer: SleepTimerManager,
-    private val offlineCopiesSupported: Boolean,
     scope: CoroutineScope,
 ) {
     private val phaseInputs: Flow<PhaseInputs?> =
@@ -62,7 +51,7 @@ internal class PlayerStateDerivation(
                     flow = engineFacts,
                     // The flag alone is right here: ProgressTracker.isInEndCredits sets it for a book left in its credits.
                     flow2 = positionRepository.observe(id).map { it?.isFinished == true },
-                    flow3 = unavailableReason(id),
+                    flow3 = unavailableReasons.observe(id),
                     flow4 = sleepTimer.state.map { it is SleepTimerState.FadingOut },
                 ) { [phase, error, engineBook], finished, unavailable, fading ->
                     PhaseInputs(
@@ -158,24 +147,6 @@ internal class PlayerStateDerivation(
             }
         return Derived(state, nextDrop)
     }
-
-    /** Why [bookId] can't play right now, before Play is pressed, or null. */
-    fun unavailableReason(bookId: BookId): Flow<AppError?> =
-        combine(
-            flow = inboxRepository.observeHeldBookIds().map { bookId in it },
-            flow2 = authSession.authState.map { it is AuthState.SessionLapsed },
-            flow3 = availability.observe(bookId),
-            flow4 = networkMonitor.onlineFlow,
-        ) { held, lapsed, available, online ->
-            unavailableReasonOf(
-                isHeld = held,
-                isSessionLapsed = lapsed,
-                hasDownloadedAudio = available.downloadStatus is BookDownloadStatus.Completed,
-                canPlay = available.canPlay,
-                isDeviceOnline = online,
-                offlineCopiesSupported = offlineCopiesSupported,
-            )
-        }.distinctUntilChanged()
 
     private fun PhaseInputs.withLiveEngineFacts() =
         copy(

@@ -24,11 +24,8 @@ import com.calypsan.listenup.client.automotive.paginate
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.automotive.refreshNode
 import com.calypsan.listenup.client.automotive.toSessionError
-import com.calypsan.listenup.client.domain.repository.HomeRepository
-import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.localization.SystemStrings
 import com.calypsan.listenup.client.localization.SystemStringsHolder
-import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -54,29 +51,15 @@ private const val MAX_SEARCH_CACHE_SIZE = 5
 internal class ListenUpSessionCallback(
     private val context: Context,
     private val playbackManager: PlaybackManager,
-    browseTreeProvider: BrowseTreeProvider,
-    voiceIntentResolver: VoiceIntentResolver,
-    homeRepository: HomeRepository,
+    private val browseTree: BrowseTreeProvider,
+    private val mediaResolver: SessionMediaResolver,
     private val carSignIn: CarSignIn,
-    loadedBookRepository: LoadedBookRepository,
     private val serviceScope: CoroutineScope,
     transport: PlaybackTransport,
     private val uriPermissionGranter: UriPermissionGranter,
     private val strings: SystemStringsHolder,
     private val skipIntervals: SkipIntervalsHolder,
 ) : MediaLibrarySession.Callback {
-    private val browseTree = browseTreeProvider
-
-    private val mediaResolver =
-        SessionMediaResolver(
-            playbackManager = playbackManager,
-            browseTreeProvider = browseTreeProvider,
-            voiceIntentResolver = voiceIntentResolver,
-            homeRepository = homeRepository,
-            loadedBookRepository = loadedBookRepository,
-            transport = transport,
-        )
-
     private val customCommandHandler =
         SessionCustomCommandHandler(
             playbackManager = playbackManager,

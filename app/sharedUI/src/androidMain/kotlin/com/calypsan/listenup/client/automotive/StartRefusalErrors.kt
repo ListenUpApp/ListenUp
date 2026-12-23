@@ -2,8 +2,10 @@ package com.calypsan.listenup.client.automotive
 
 import androidx.media3.session.SessionError
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.localization.SystemStrings
 import com.calypsan.listenup.client.playback.StartRefusal
 import com.calypsan.listenup.client.presentation.error.localizedString
@@ -27,8 +29,15 @@ private fun AppError.sessionErrorCode(): Int =
         // A rule refused the book, and asking again changes nothing until an admin releases it.
         is BookError.HeldForReview -> SessionError.ERROR_PERMISSION_DENIED
 
-        // In practice a server that can't be reached or audio that isn't there, which is what IO, "file or network", is.
-        is PlaybackError.CouldNotStart -> SessionError.ERROR_IO
+        // What the browse tree's sign-in wall answers too: the cure is on the phone.
+        is AuthError.SessionExpired -> SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED
+
+        // A server that can't be reached or audio that isn't there, which is what IO, "file or network", is.
+        is PlaybackError.OfflineNotDownloaded,
+        is PlaybackError.ServerUnreachable,
+        is PlaybackError.CouldNotStart,
+        is TransportError,
+        -> SessionError.ERROR_IO
 
         else -> SessionError.ERROR_UNKNOWN
     }

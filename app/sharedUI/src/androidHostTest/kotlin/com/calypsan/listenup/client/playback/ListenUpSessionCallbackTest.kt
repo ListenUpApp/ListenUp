@@ -43,6 +43,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
+import com.calypsan.listenup.client.testing.testFailedStartReasons
 import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.BookId
 import com.google.common.util.concurrent.ListenableFuture
@@ -68,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -240,6 +242,46 @@ class ListenUpSessionCallbackTest {
             StartRequest.SET.isRefused([tapOn("book1")]) shouldBe true
 
             asking.awaitErrors() shouldBe [SessionError.ERROR_PERMISSION_DENIED to held.message]
+        }
+    }
+
+    // The player on the phone names what is in the way of the book it couldn't load. A driver who is offline
+    // heard only that the book couldn't be started, which says nothing about what to do.
+    @Test
+    fun `a book that can't be started is refused for what stands in its way`() {
+        val lapsed = AuthState.SessionLapsed(UserId("u1"))
+        [
+            testFailedStartReasons(isOnline = false) to (SessionError.ERROR_IO to OFFLINE),
+            testFailedStartReasons(isServerReachable = false) to (SessionError.ERROR_IO to SERVER_UNREACHABLE),
+            testFailedStartReasons(authState = lapsed) to
+                (SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED to SESSION_EXPIRED),
+        ].forEach { [reasons, told] ->
+            withControllers(startCallback(failedStartReasons = reasons)) {
+                StartRequest.SET.isRefused([tapOn("book1")]) shouldBe true
+
+                asking.awaitErrors() shouldBe [told]
+            }
+        }
+    }
+
+    @Test
+    fun `a start with nothing standing in its way that fails anyway is refused with its own error`() {
+        val unreachable = AppResult.Failure(PlaybackError.ServerUnreachable())
+        withControllers(startCallback(answer = unreachable)) {
+            StartRequest.SET.isRefused([tapOn("book1")]) shouldBe true
+
+            asking.awaitErrors() shouldBe [SessionError.ERROR_IO to SERVER_UNREACHABLE]
+        }
+    }
+
+    @Test
+    fun `a reason that never comes doesn't hold up the refusal`() {
+        val never = testFailedStartReasons(held = flow { awaitCancellation() }, isOnline = false)
+        withControllers(startCallback(failedStartReasons = never)) {
+            val refused = measureTime { StartRequest.SET.isRefused([tapOn("book1")]) shouldBe true }
+
+            refused shouldBeLessThan 2.seconds
+            asking.awaitErrors() shouldBe [SessionError.ERROR_IO to COULD_NOT_START]
         }
     }
 
@@ -984,11 +1026,9 @@ class ListenUpSessionCallbackTest {
         ListenUpSessionCallback(
             context = context,
             playbackManager = mock<PlaybackManager>(),
-            browseTreeProvider = unreachedBrowseTreeProvider(),
-            voiceIntentResolver = unreachedVoiceIntentResolver(),
-            homeRepository = mock<HomeRepository>(),
+            browseTree = unreachedBrowseTreeProvider(),
+            mediaResolver = unreachedMediaResolver(),
             carSignIn = rig.carSignIn,
-            loadedBookRepository = FakeLoadedBookRepository(null),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(null, 0L),
             uriPermissionGranter = FakeUriPermissionGranter(),
@@ -1104,7 +1144,7 @@ class ListenUpSessionCallbackTest {
 
     /**
      * Builds the callback with only the two dependencies `onCustomCommand` touches wired for
-     * real — the transport seam and [PlaybackManager]. The other seven are browse, search,
+     * real — the transport seam and [PlaybackManager]. The others are browse, search,
      * voice and persistence collaborators that this path never reaches: those mokkery can
      * mock are mocked with no stubbed answers, and the two final classes it cannot are
      * [unreachable]. Either way a call fails loudly rather than quietly returning a default.
@@ -1127,11 +1167,9 @@ class ListenUpSessionCallbackTest {
         return ListenUpSessionCallback(
             context = context,
             playbackManager = playbackManager,
-            browseTreeProvider = unreachedBrowseTreeProvider(),
-            voiceIntentResolver = unreachedVoiceIntentResolver(),
-            homeRepository = mock<HomeRepository>(),
+            browseTree = unreachedBrowseTreeProvider(),
+            mediaResolver = unreachedMediaResolver(),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
-            loadedBookRepository = FakeLoadedBookRepository(null),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(player, bookPositionMs),
             uriPermissionGranter = uriPermissionGranter,
@@ -1155,6 +1193,7 @@ class ListenUpSessionCallbackTest {
         answer: AppResult<PlaybackManager.PrepareResult> = AppResult.Failure(PlaybackError.CouldNotStart()),
         transport: PlaybackTransport = FakePlaybackTransport(player, 0L),
         homeRepository: HomeRepository = mock<HomeRepository>(),
+        failedStartReasons: FailedStartReasons = testFailedStartReasons(),
         onPrepare: () -> Unit = {},
     ): ListenUpSessionCallback {
         val playbackManager = mock<PlaybackManager>()
@@ -1172,11 +1211,18 @@ class ListenUpSessionCallbackTest {
         return ListenUpSessionCallback(
             context = context,
             playbackManager = playbackManager,
-            browseTreeProvider = unreachedBrowseTreeProvider(),
-            voiceIntentResolver = voiceIntentResolver(searchRepository),
-            homeRepository = homeRepository,
+            browseTree = unreachedBrowseTreeProvider(),
+            mediaResolver =
+                SessionMediaResolver(
+                    playbackManager = playbackManager,
+                    browseTreeProvider = unreachedBrowseTreeProvider(),
+                    voiceIntentResolver = voiceIntentResolver(searchRepository),
+                    homeRepository = homeRepository,
+                    loadedBookRepository = FakeLoadedBookRepository(loadedBookId),
+                    transport = transport,
+                    failedStartReasons = failedStartReasons,
+                ),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
-            loadedBookRepository = FakeLoadedBookRepository(loadedBookId),
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = transport,
             uriPermissionGranter = FakeUriPermissionGranter(),
@@ -1286,8 +1332,8 @@ class ListenUpSessionCallbackTest {
     }
 
     /**
-     * `BrowseTreeProvider` and `VoiceIntentResolver` are final classes mokkery cannot mock,
-     * and Kotlin's non-null intrinsic rules out a placeholder — but both take nothing except
+     * `BrowseTreeProvider`, `VoiceIntentResolver` and `SessionMediaResolver` are final classes mokkery cannot mock,
+     * and Kotlin's non-null intrinsic rules out a placeholder — but they take nothing except
      * repository interfaces, so a real instance over unstubbed mocks is cheap. Neither is
      * reached by `onCustomCommand`; if that ever changes, the unstubbed mocks underneath fail
      * loudly rather than quietly answering.
@@ -1304,7 +1350,17 @@ class ListenUpSessionCallbackTest {
             strings = SystemStringsHolder(),
         )
 
-    private fun unreachedVoiceIntentResolver(): VoiceIntentResolver = voiceIntentResolver(mock<SearchRepository>())
+    /** For the cases that start nothing. */
+    private fun unreachedMediaResolver(): SessionMediaResolver =
+        SessionMediaResolver(
+            playbackManager = mock<PlaybackManager>(),
+            browseTreeProvider = unreachedBrowseTreeProvider(),
+            voiceIntentResolver = voiceIntentResolver(mock<SearchRepository>()),
+            homeRepository = mock<HomeRepository>(),
+            loadedBookRepository = FakeLoadedBookRepository(null),
+            transport = FakePlaybackTransport(null, 0L),
+            failedStartReasons = testFailedStartReasons(),
+        )
 
     private fun voiceIntentResolver(searchRepository: SearchRepository): VoiceIntentResolver =
         VoiceIntentResolver(
@@ -1461,6 +1517,9 @@ private fun settle() {
 
 private const val ANSWER_WITHIN_SEC = 5L
 private const val COULD_NOT_START = "This book couldn't be started."
+private const val OFFLINE = "You're offline, and this book isn't downloaded."
+private const val SERVER_UNREACHABLE = "Can't reach your server."
+private const val SESSION_EXPIRED = "Your session expired. Please sign in again."
 private const val NOTHING_MATCHED = "Nothing in your library matches that."
 
 /** Hands out [player] and records the speeds applied; what the seam does with them is not this suite's subject. */

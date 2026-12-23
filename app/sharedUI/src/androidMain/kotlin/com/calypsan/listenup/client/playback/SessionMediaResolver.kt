@@ -62,6 +62,7 @@ internal class SessionMediaResolver(
     private val homeRepository: HomeRepository,
     private val loadedBookRepository: LoadedBookRepository,
     private val transport: PlaybackTransport,
+    private val failedStartReasons: FailedStartReasons,
 ) {
     /** Resolves a search [query] + optional MediaStore [extras] into browse items. */
     suspend fun search(
@@ -206,8 +207,9 @@ internal class SessionMediaResolver(
 
     /**
      * Prepares [bookId] for a start that has no on-screen surface to report to (Android Auto browse,
-     * voice, media-button resumption), at the book's own saved speed. The choke point's typed refusal
-     * or failure is the reason it is refused — a held book included.
+     * voice, media-button resumption), at the book's own saved speed. A book that can't be prepared is
+     * refused for what stands in its way ([FailedStartReasons]), as the player says it, else for the
+     * choke point's own typed refusal or failure.
      *
      * Another book still playing is paused first, as the in-app switch does before it prepares
      * (`ManagedPlayerEngine.beginLoad`). Preparing hands the manager the new book's timeline while
@@ -228,7 +230,7 @@ internal class SessionMediaResolver(
         val prepared =
             playbackManager.prepareForPlayback(bookId, PlaybackStart.Resume).getOrElse { error ->
                 logger.warn { "$startedBy not started for ${bookId.value}: ${error.code}" }
-                return StartResolution.Refused(StartRefusal.Failed(error))
+                return StartResolution.Refused(StartRefusal.Failed(failedStartReasons.reasonFor(bookId, error)))
             }
         transport.applyResumeSpeed(prepared.resumeSpeed)
         return StartResolution.Ready(items = buildBookMediaItems(prepared), prepared = prepared)
