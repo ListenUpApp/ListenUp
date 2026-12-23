@@ -1,31 +1,42 @@
 # Everything a client can send over RPC: methods with their parameters, request fields, enum values and subtypes.
-# WhatClientsSendTest compares this with the contract and says what to do when a line is missing.
+# WhatClientsSendTest compares this with the contract, and says what to do when it fails.
 #
-#   [A_FEATURE]        offered only while the server supports that ServerFeature
-#   [harmless: why]    an older server ignoring or refusing it takes nothing from anyone
-#   [v0.9.0]           the oldest server considered has it; closed, nothing is ever added
+#   [A_FEATURE] #fingerprint                offered only while the server supports that ServerFeature; closed
+#   [A_FEATURE] after 0.9.21 #fingerprint   the same, added when 0.9.21 was the newest release; the next one closes it
+#   [harmless: why]                         an older server ignoring or refusing it takes nothing from anyone
+#   [v0.9.0] #fingerprint                   the oldest server considered has it; closed
+#   - a line                                clients no longer send it
+#
+# Closed: released servers have exactly this. What is new needs a new feature, and an old method with a new parameter
+# is new.
+#
+# Not here, because they are plain strings in Kotlin too. Whoever adds a VALUE to one of these has to think of the
+# older server without this list: the type in NotificationService.updatePreference, UpdateProfileRequest.avatarType,
+# BookContributorInput.role, ExternalRef.provider, the regions (AdminServerSettingsPatch.metadataRegion,
+# MetadataLocale, BookFindRequest, BookMatchApply, ExternalRef, MatchingService.reviewBookMatch), the domains of
+# SyncStreamService, and DeviceInfo.deviceType and platform.
 
-[NOTIFICATIONS]
+[NOTIFICATIONS] #937edfb5b25b
 NotificationPreference.inApp
 NotificationPreference.push
 NotificationService.getPreferences()
 NotificationService.markRead(notificationId)
 NotificationService.updatePreference(type, preference)
 
-[HOLD_NEW_BOOKS]
+[HOLD_NEW_BOOKS] #fb7939e8be62
 AdminServerSettingsPatch.holdNewBooksForReview
 
-[CHAPTER_HEADINGS]
+[CHAPTER_HEADINGS] #6443f24c917f
 ChapterInput.bookTitle
 ChapterInput.partTitle
 
-[TIER_LABELS]
+[TIER_LABELS] #f66ca65dc042
 BookService.setBookTierLabels(id, bookTierLabel, partTierLabel)
 
-[DELETE_BOOK]
+[DELETE_BOOK] #ad11558f0dc1
 BookService.deleteBook(id)
 
-[ORGANIZE_FILES]
+[ORGANIZE_FILES] #327d1e775e11
 OrganizeAuthorForm.FIRST_LAST
 OrganizeAuthorForm.LAST_FIRST
 OrganizePreset.AUTHOR_SERIES_TITLE
@@ -45,18 +56,18 @@ OrganizeSettingsDto.authorForm
 OrganizeSettingsDto.preset
 OrganizeSettingsDto.seriesPrefix
 
-[SCAN_ISSUES]
+[SCAN_ISSUES] #a6f4671b9b1c
 ScannerService.dismissScanIssue(issueId)
 ScannerService.listScanIssues()
 
-[FINISH_DAY]
+[FINISH_DAY] #3fd4c541e53f
 RecordPositionRequest.finishedAt
 
-[BOOK_SPEED_AND_BOOST]
+[BOOK_SPEED_AND_BOOST] #5f99e6a82eff
 RecordPositionRequest.hasCustomBoost
 RecordPositionRequest.hasCustomSpeed
 
-[BOOK_RATINGS]
+[BOOK_RATINGS] #c02eb0ab3959
 BookRatingService.clearRating(bookId)
 BookRatingService.rate(bookId, request)
 BookRatingService.refreshExternalRatings(bookId)
@@ -64,7 +75,7 @@ RateBookRequest.candidateId
 RateBookRequest.halfStars
 RateBookRequest.note
 
-[HARDCOVER]
+[HARDCOVER] #950f90ae7b61
 HardcoverMatchMethod.ASIN
 HardcoverMatchMethod.ISBN
 HardcoverMatchMethod.MANUAL
@@ -88,30 +99,33 @@ HardcoverService.unlinkBook(bookId)
 HardcoverShareMode.AS_I_LISTEN
 HardcoverShareMode.FINISHED_ONLY
 
-[RATING_SOURCES]
+[RATING_SOURCES] #c0341f8bd760
 AdminSettingsService.clearHardcoverApiToken()
 AdminSettingsService.getHardcoverSource()
 AdminSettingsService.getRatingSources()
 AdminSettingsService.setHardcoverApiToken(token)
 AdminSettingsService.setHardcoverMetadataEnabled(enabled)
 AdminSettingsService.setRatingSourceEnabled(source, enabled)
+ExternalRatingSource.AUDIBLE
+ExternalRatingSource.GOODREADS
+ExternalRatingSource.HARDCOVER
 
-[SIGN_OUT_OTHER_DEVICES]
+[SIGN_OUT_OTHER_DEVICES] #1e44cd08fdce
 AuthServiceAuthed.revokeOtherSessions()
 
-[UNDO_MERGE]
+[UNDO_MERGE] #844349a33291
 GenreService.listMergeReceipts(target)
 GenreService.undoGenreMerge(receiptId)
 SeriesService.listMergeReceipts(target)
 SeriesService.undoSeriesMerge(receiptId)
 
-[START_DAY]
+[START_DAY] #fc16b0100bf8
 RecordPositionRequest.startedAt
 
-[METADATA_REGION]
+[METADATA_REGION] #ec65573e1594
 AdminServerSettingsPatch.metadataRegion
 
-[MATCHING]
+[MATCHING] #dbfb98404225
 BookCandidateKey.refs
 BookFindRequest.query
 BookFindRequest.regionOverride
@@ -155,7 +169,7 @@ PersonMatchApply.candidate
 PersonMatchApply.photo
 PersonMatchApply.role
 
-[READING_ORDERS]
+[READING_ORDERS] #e03061b94bdf
 ReadingOrderChoice.UserMade.readingOrderId
 ReadingOrderChoice:ReadingOrderChoice.PublicationOrder
 ReadingOrderChoice:ReadingOrderChoice.SeriesOrder
@@ -166,15 +180,15 @@ ReadingOrderService.createReadingOrder(id, seriesId, name)
 ReadingOrderService.deleteReadingOrder(id)
 ReadingOrderService.renameReadingOrder(id, name)
 
-[SUB_SERIES]
+[SUB_SERIES] #830a0e4808f7
 SeriesService.createSeries(name, parentId)
 SeriesService.reorderChildSeries(parentId, orderedChildIds)
 SeriesService.setSeriesParent(id, parentId)
 
-[CHECK_OUTSIDE_RATINGS]
+[CHECK_OUTSIDE_RATINGS] #1f10d4c6aa5a
 BookRatingService.checkExternalRatings(bookId)
 
-[IMAGE_FRAMING]
+[IMAGE_FRAMING] #83187fb95f83
 ContributorUpdate.imageFrame
 ImageFrame.focusX
 ImageFrame.focusY
@@ -183,26 +197,26 @@ ImageFraming.frame
 ImageFraming.imageVersion
 UpdateProfileRequest.avatarFrame
 
-[DISMISS_FINISHED_CARD]
+[DISMISS_FINISHED_CARD] #8c1182a58839
 RecordPositionRequest.finishedCardDismissedAt
 
-[BEDTIME]
+[BEDTIME] #37609186e9f3
 BedtimePreferencesDto.enabled
 BedtimePreferencesDto.endMinute
 BedtimePreferencesDto.sleepMinutes
 BedtimePreferencesDto.startMinute
 UpdateUserPreferencesRequest.bedtime
 
-[STATS_TIME_ZONE]
+[STATS_TIME_ZONE] #7da1ce971b31
 StatsTimeZone:automatic
 StatsTimeZone:manual
 UpdateUserPreferencesRequest.statsTimeZone
 manual.zoneId
 
-[DEFAULT_SLEEP_TIMER_OFF]
+[DEFAULT_SLEEP_TIMER_OFF] #d6aae034b73e
 UpdateUserPreferencesRequest.clearDefaultSleepTimer
 
-[EDIT_READING_ORDER]
+[EDIT_READING_ORDER] #a37202d00ec7
 ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
 ReadingOrderService.removeReadingOrderEntry(id, entryId)
 ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
@@ -220,6 +234,14 @@ PreparePurpose.download
 PreparePurpose.stream
 
 [harmless: no app offers Story World yet; the first that does needs a ServerFeature]
+EntityKind.CHARACTER
+EntityKind.CONCEPT
+EntityKind.EVENT
+EntityKind.GROUP
+EntityKind.ITEM
+EntityKind.LOCATION
+EntityKind.PEOPLE
+EntityKind.UNKNOWN
 EntityService.deleteEntity(id)
 EntityService.listHistory(entityId)
 EntityService.mergeEntities(source, target)
@@ -239,6 +261,20 @@ WorldEventOp:WorldEventOp.Upsert
 WorldEventService.applyBatch(batch)
 WorldEventService.listHistory(eventId)
 WorldEventService.revert(changeId)
+WorldEventType.ALIAS
+WorldEventType.BELONGS_TO
+WorldEventType.BORN
+WorldEventType.DEPARTS
+WorldEventType.DIES
+WorldEventType.ENTERS_SCENE
+WorldEventType.EXITS_SCENE
+WorldEventType.ITEM_TRANSFER
+WorldEventType.JOINS
+WorldEventType.LEAVES
+WorldEventType.MOVES_TO
+WorldEventType.NOTE
+WorldEventType.RELATIONSHIP_CHANGE
+WorldEventType.UNKNOWN
 WorldEventUpsert.bookId
 WorldEventUpsert.detail
 WorldEventUpsert.homeBookId
@@ -259,7 +295,11 @@ RefreshRequest.clientVersion
 [harmless: without an answer the delete dialog leaves out how many people follow the order]
 ReadingOrderService.followerCount(id)
 
-[v0.9.0]
+[harmless: what an app reads a value it does not know as; it never sends it]
+ContributorRole.UNKNOWN
+ExternalRatingSource.UNKNOWN
+
+[v0.9.0] #88c642047d87
 AdminServerSettingsPatch.pushNotificationsEnabled
 AdminServerSettingsPatch.remoteUrl
 AdminServerSettingsPatch.serverName
@@ -369,6 +409,16 @@ CollectionService.renameCollection(id, name)
 CollectionService.revokeShare(id, sharedWithUserId)
 CollectionService.setBookCollections(bookId, collectionIds)
 CollectionService.shareCollection(id, sharedWithUserId, permission)
+ContributorRole.ADAPTER
+ContributorRole.AFTERWORD
+ContributorRole.AUTHOR
+ContributorRole.EDITOR
+ContributorRole.FOREWORD
+ContributorRole.ILLUSTRATOR
+ContributorRole.INTRODUCTION
+ContributorRole.NARRATOR
+ContributorRole.PRODUCER
+ContributorRole.TRANSLATOR
 ContributorService.deleteContributor(id)
 ContributorService.getContributor(id)
 ContributorService.mergeContributors(source, target)
@@ -466,6 +516,9 @@ RegisterRequest.displayName
 RegisterRequest.email
 RegisterRequest.password
 RegisterRequest.sessionLabel
+RegistrationPolicy.APPROVAL_QUEUE
+RegistrationPolicy.CLOSED
+RegistrationPolicy.OPEN
 ScannerService.lastScanResult()
 ScannerService.observeProgress()
 SeriesService.deleteSeries(id)

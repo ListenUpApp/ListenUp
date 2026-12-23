@@ -87,7 +87,6 @@ class LogoutDuringKeystoreOutageTest {
             libraryResetHelper = mock<LibraryResetHelper> { everySuspend { clearLibraryData(any()) } returns Unit },
             playbackStateProvider = EnginePlaybackStateProvider(FakePlayerEngine()),
             assistantAccess = FakeAssistantAccessPreference(),
-            forgetServerAbilities = {},
         )
 
     @Test

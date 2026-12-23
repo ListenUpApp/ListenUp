@@ -1,9 +1,7 @@
 package com.calypsan.listenup.client.data.connection
 
 import com.calypsan.listenup.api.dto.ServerFeature
-import com.calypsan.listenup.client.domain.version.Semver
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 
 class ServerAbilitiesTest :
@@ -24,17 +22,12 @@ class ServerAbilitiesTest :
             ].forEach { [version, supported] -> (ServerFeature.BEDTIME in server(version)) shouldBe supported }
         }
 
-        test("an advertised feature is supported whatever the version says") {
+        test("a server that says what it can do is taken at its word, whatever its version") {
             (ServerFeature.BEDTIME in server("0.9.20", "bedtime")) shouldBe true
+            (ServerFeature.BEDTIME in server("0.9.22", "deleteBook")) shouldBe false
         }
 
         test("a key this build doesn't know changes nothing") {
             (ServerFeature.BEDTIME in server("0.9.20", "fromTheFuture")) shouldBe false
-        }
-
-        test("every feature's first version can be compared") {
-            ServerFeature.entries
-                .filter { feature -> feature.since?.let { Semver.parseOrNull(it) == null } == true }
-                .shouldBeEmpty()
         }
     })

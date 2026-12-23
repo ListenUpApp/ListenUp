@@ -113,19 +113,6 @@ class ServerSupportMonitorTest :
             }
         }
 
-        test("signing out forgets the answer, after a restart too") {
-            val storage = InMemorySecureStorage()
-            supportTest(storage) {
-                connect()
-                settings.forgetServerAbilities()
-                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
-            }
-            supportTest(storage) {
-                settings.initializeLocalPreferences()
-                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
-            }
-        }
-
         test("an address the app left before it answered is not believed, and the new one is asked") {
             supportTest {
                 val answered = CompletableDeferred<Unit>()
