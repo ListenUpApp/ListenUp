@@ -1,6 +1,11 @@
 package com.calypsan.listenup.server.services
 
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
 import com.calypsan.listenup.api.dto.activity.ActivityType
+import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.hardcover.HARDCOVER_SCOPES
 import com.calypsan.listenup.server.hardcover.HardcoverBookLinkStore
 import com.calypsan.listenup.server.hardcover.HardcoverConnectionStore
@@ -24,7 +29,9 @@ import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlin.time.Duration.Companion.seconds
@@ -102,6 +109,21 @@ class DroppedFinishTest :
                 }
             }
         }
+
+        test("a finish whose totals fail to add up still reaches the reads, the feed and Hardcover, once") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    f.failOnce { "COUNT(*)" in it && "book_reads" in it }
+                    shouldThrow<IllegalStateException> { f.savePlace(finished = true) }
+                    f.savePlace(finished = true)
+
+                    f.shouldHaveOneFinish(at = NOW_MS)
+                }
+            }
+        }
+
     })
 
 private const val USER = "u1"
@@ -116,7 +138,8 @@ private val INTERLEAVE_WAIT = 1.seconds
 private class DroppedFinishFixture(
     dbs: SqlTestDatabases,
 ) {
-    private val sql = dbs.sql
+    private val driver = FailOnceDriver(dbs.driver)
+    private val sql = ListenUpDatabase(driver)
     private val clock = FixedClock(Instant.fromEpochMilliseconds(NOW_MS))
     private val bus = ChangeBus()
     private val registry = SyncRegistry()
@@ -129,38 +152,43 @@ private class DroppedFinishFixture(
     private val positionBus = ChangeBus()
     val reads = BookReadsRepository(db = sql)
     val userStats = UserStatsRepository(db = sql, bus = bus, registry = registry, clock = clock)
+    val recorder =
+        StatsRecorder(
+            sql = sql,
+            userStatsRepo = userStats,
+            bookReadsRepository = reads,
+            publicProfileMaintainer =
+                PublicProfileMaintainer(
+                    sql = sql,
+                    publicProfileRepo = PublicProfileRepository(db = sql, bus = bus, registry = registry),
+                    clock = clock,
+                ),
+            activityRecorder = dbs.activityRecorder(bus = bus),
+            statsBackfill = UserStatsBackfillService(sql = sql, userStatsRepo = userStats, clock = clock),
+            clock = clock,
+            hardcoverPush =
+                HardcoverPushRecorder(
+                    sql = sql,
+                    connections = connections,
+                    outbox = outbox,
+                    links = HardcoverBookLinkStore(sql, clock),
+                    exclusions = HardcoverExclusions(sql),
+                    nudge = HardcoverPushNudge { },
+                    clock = clock,
+                ),
+        )
     val positions =
         PlaybackPositionRepository(
             db = sql,
             bus = positionBus,
             registry = SyncRegistry(),
             clock = clock,
-            statsRecorder =
-                StatsRecorder(
-                    sql = sql,
-                    userStatsRepo = userStats,
-                    bookReadsRepository = reads,
-                    publicProfileMaintainer =
-                        PublicProfileMaintainer(
-                            sql = sql,
-                            publicProfileRepo = PublicProfileRepository(db = sql, bus = bus, registry = registry),
-                            clock = clock,
-                        ),
-                    activityRecorder = dbs.activityRecorder(bus = bus),
-                    statsBackfill = UserStatsBackfillService(sql = sql, userStatsRepo = userStats, clock = clock),
-                    clock = clock,
-                    hardcoverPush =
-                        HardcoverPushRecorder(
-                            sql = sql,
-                            connections = connections,
-                            outbox = outbox,
-                            links = HardcoverBookLinkStore(sql, clock),
-                            exclusions = HardcoverExclusions(sql),
-                            nudge = HardcoverPushNudge { },
-                            clock = clock,
-                        ),
-                ),
+            statsRecorder = recorder,
+            activeSessionRepo = ActiveSessionRepository(db = sql, bus = bus, clock = clock),
         )
+
+    /** Saves places and nothing else, as an import that stopped half way or a much older server did. */
+    val placesOnly = PlaybackPositionRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry(), clock = clock)
 
     init {
         sql.seedTestUser(USER)
@@ -180,9 +208,10 @@ private class DroppedFinishFixture(
         finished: Boolean,
         bookId: String = BOOK,
         at: Long = NOW_MS,
+        into: PlaybackPositionRepository = positions,
     ) {
         val _ =
-            positions
+            into
                 .recordPosition(
                     userId = USER,
                     bookId = bookId,
@@ -204,7 +233,64 @@ private class DroppedFinishFixture(
             }
     }
 
+    /** The next statement whose text matches [statement] throws, once. */
+    fun failOnce(statement: (String) -> Boolean) {
+        driver.failOn = statement
+    }
+
+    /** Gives [bookId] ten hours, so a replay with little listening since its last finish merges into that finish. */
+    fun giveLength(bookId: String) {
+        val _ = sql.booksQueries.updateTotalDuration(total_duration = 36_000_000L, id = bookId)
+    }
+
+    /** One read, one "finished" entry and one Hardcover finish for [BOOK], all dated [at]. */
+    suspend fun shouldHaveOneFinish(at: Long) {
+        val entries = announced(ActivityType.FINISHED_BOOK).filter { it.bookId == BOOK }.map { it.occurredAt }
+        val finishes = reads.finishesForUserBook(USER, BOOK)
+        val queued = queuedForHardcover(BOOK)
+        assertSoftly {
+            finishes shouldBe [at]
+            entries shouldBe [at]
+            queued shouldBe [HardcoverPushPayload.Finish(at)]
+        }
+    }
+
     suspend fun announced(type: String) = activities.page(before = null, limit = 100).filter { it.type == type }
 
     suspend fun queuedForHardcover(bookId: String) = outbox.pendingFor(USER).filter { it.bookId == bookId }.map { it.payload }
+}
+
+/** Fails the first statement [failOn] matches, as a database that is closing or full does. */
+private class FailOnceDriver(
+    private val delegate: SqlDriver,
+) : SqlDriver by delegate {
+    @Volatile
+    var failOn: ((String) -> Boolean)? = null
+
+    override fun execute(
+        identifier: Int?,
+        sql: String,
+        parameters: Int,
+        binders: (SqlPreparedStatement.() -> Unit)?,
+    ): QueryResult<Long> {
+        failIfAsked(sql)
+        return delegate.execute(identifier, sql, parameters, binders)
+    }
+
+    override fun <R> executeQuery(
+        identifier: Int?,
+        sql: String,
+        mapper: (SqlCursor) -> QueryResult<R>,
+        parameters: Int,
+        binders: (SqlPreparedStatement.() -> Unit)?,
+    ): QueryResult<R> {
+        failIfAsked(sql)
+        return delegate.executeQuery(identifier, sql, mapper, parameters, binders)
+    }
+
+    private fun failIfAsked(sql: String) {
+        if (failOn?.invoke(sql) != true) return
+        failOn = null
+        error("the database refused: $sql")
+    }
 }

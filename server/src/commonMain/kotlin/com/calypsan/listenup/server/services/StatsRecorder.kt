@@ -26,7 +26,8 @@ private val log = loggerFor<StatsRecorder>()
 /**
  * The single server-side write choke-point for every stats-affecting trigger. [record] runs ONE
  * fixed ordering per [StatsEvent]: durable source rows (`listening_events` / `book_reads`) →
- * `user_stats` → the `public_profiles` projection (always LAST) → activity emission. Because
+ * `user_stats` → the `public_profiles` projection (always LAST) → activity emission. A finish alone is
+ * announced before the totals: see [recordBookCompleted]. Because
  * [PublicProfileMaintainer.refresh] always runs after the source rows for the same event, the
  * "all-time works, windowed fails" undercount class is impossible by construction.
  *
@@ -140,9 +141,10 @@ class StatsRecorder(
 
     /**
      * `book_reads` (via the coverage rule — append a new read or merge a below-threshold replay) →
-     * re-derived `user_stats` (booksFinished counted from `book_reads`) → `public_profiles.refresh()` →
      * the `FINISHED_BOOK` activity, dated [StatsEvent.BookCompleted.occurredAt] and raised only when the
-     * finish appended a new read — a merged replay is the same read, already announced. The re-derive and the
+     * finish appended a new read — a merged replay is the same read, already announced → the Hardcover push →
+     * re-derived `user_stats` (booksFinished counted from `book_reads`) → `public_profiles.refresh()` →
+     * streak milestones. The re-derive and the
      * projection refresh are skipped under [StatsCascadeDeferred] — a bulk import writes the source row
      * per row but defers the recompute to one terminal [StatsEvent.BulkRecompute].
      */
@@ -158,6 +160,16 @@ class StatsRecorder(
                 finishedAtMs = finishedAtMs,
                 startedAtMs = startedAtMs,
             )
+        // Announced once per read, like the Hardcover push: a merged replay is the read already announced. Both come
+        // before the totals, which any later event works out again: a retry finds the read and adds nothing to it.
+        if (appended) {
+            activityRecorder.record(
+                userId = event.userId,
+                type = ActivityType.FINISHED_BOOK,
+                bookId = event.bookId,
+                occurredAt = finishedAtMs,
+            )
+        }
         closeAwaitingListenThrough(event.userId, event.bookId, finishedAtMs)
         // Only a genuinely new read reaches Hardcover: a merged replay is the same read, already pushed.
         if (appended) {
@@ -187,15 +199,6 @@ class StatsRecorder(
                 derived = derived,
                 earnedOn = localDayOf(finishedAtMs, tz),
                 tz = tz,
-            )
-        }
-        // Announced once per read, like the Hardcover push: a merged replay is the read already announced.
-        if (appended) {
-            activityRecorder.record(
-                userId = event.userId,
-                type = ActivityType.FINISHED_BOOK,
-                bookId = event.bookId,
-                occurredAt = finishedAtMs,
             )
         }
         reconcileSittings(event.userId, event.bookId)
