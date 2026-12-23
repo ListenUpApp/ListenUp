@@ -160,6 +160,29 @@ private class FinishRig(
             )
     }
 
+    /** The book stands finished, last played at [PRESSED_AT], but nothing ever recorded the read. */
+    fun finishedWithoutRead(finishedAt: Long?) =
+        sql.playbackPositionsQueries.insert(
+            id = "pos-1",
+            user_id = USER,
+            book_id = BOOK,
+            position_ms = 99_000L,
+            last_played_at = PRESSED_AT,
+            finished = 1L,
+            playback_speed = 1.0,
+            volume_boost_db = 0.0,
+            measured_gain_db = null,
+            finished_at = finishedAt,
+            has_custom_speed = 0L,
+            has_custom_boost = 0L,
+            current_chapter_id = null,
+            revision = 1L,
+            created_at = PRESSED_AT,
+            updated_at = PRESSED_AT,
+            deleted_at = null,
+            client_op_id = null,
+        )
+
     fun bookLasts(durationMs: Long) = sql.booksQueries.updateTotalDuration(total_duration = durationMs, id = BOOK)
 
     suspend fun activityCount(): Int = activities.page(before = null, limit = 50).size
@@ -272,26 +295,7 @@ class PlaybackPositionPickedFinishDateTest :
         test("a stats rebuild that recovers a lost finish dates it by the position's finish day") {
             finishTest {
                 // A finished position whose completion cascade never ran (a crash between the two).
-                sql.playbackPositionsQueries.insert(
-                    id = "pos-1",
-                    user_id = USER,
-                    book_id = BOOK,
-                    position_ms = 99_000L,
-                    last_played_at = PRESSED_AT,
-                    finished = 1L,
-                    playback_speed = 1.0,
-                    volume_boost_db = 0.0,
-                    measured_gain_db = null,
-                    finished_at = SEP_30,
-                    has_custom_speed = 0L,
-                    has_custom_boost = 0L,
-                    current_chapter_id = null,
-                    revision = 1L,
-                    created_at = PRESSED_AT,
-                    updated_at = PRESSED_AT,
-                    deleted_at = null,
-                    client_op_id = null,
-                )
+                finishedWithoutRead(finishedAt = SEP_30)
 
                 reconcileBookReadsFromPositions(sql, USER, nowMs = PRESSED_AT)
 
@@ -441,6 +445,43 @@ class PlaybackPositionPickedFinishDateTest :
 
                 readsFinishedAt() shouldBe reads
                 [activityCount(), queuedFinishes().size] shouldBe before
+            }
+        }
+
+        test("putting back a finish that never had a read gives it one, and tells no one") {
+            // Dated, and from before finishes kept a day of their own: a client then sends the last day it was played.
+            [SEP_30, null].forEach { storedDay ->
+                finishTest {
+                    connectHardcover()
+                    finishedWithoutRead(finishedAt = storedDay)
+                    val finishedAt = storedDay ?: PRESSED_AT
+
+                    jumpInAndUndo(finishedAt)
+                    // The same undo sent again, as after a dropped connection.
+                    record(finished = true, lastPlayedAt = PRESSED_AT + 2 * ONE_MINUTE_MS, finishedAt = finishedAt)
+
+                    readsFinishedAt() shouldBe [finishedAt]
+                    finishedActivitiesAt() shouldBe []
+                    queuedFinishes() shouldBe []
+                }
+            }
+        }
+
+        test("listening again to a finished book that never had a read is a new read, and announced") {
+            finishTest {
+                connectHardcover()
+                bookLasts(10 * ONE_MINUTE_MS)
+                finishedWithoutRead(finishedAt = SEP_30)
+                record(finished = false, lastPlayedAt = PRESSED_AT + ONE_MINUTE_MS)
+                clock.instant = Instant.fromEpochMilliseconds(PRESSED_AT + 20 * ONE_MINUTE_MS)
+                listen("the whole book again", heardMs = 10 * ONE_MINUTE_MS)
+                val finishedAgainAt = PRESSED_AT + 20 * ONE_MINUTE_MS
+
+                record(finished = true, lastPlayedAt = finishedAgainAt)
+
+                readsFinishedAt() shouldBe [finishedAgainAt, SEP_30]
+                finishedActivitiesAt() shouldBe [finishedAgainAt]
+                queuedFinishes() shouldBe [finishedAgainAt]
             }
         }
 

@@ -368,6 +368,20 @@ class PlaybackPositionRepository(
                     ) to lostFinish
                 }
 
+                // Reopening a finished book writes over its finish. Its read must be on record first, or an undo that
+                // sends the finish back would pass for the first one, and be announced.
+                if (existing != null && existing.finished && !finished) {
+                    suspendTransaction(db) {
+                        db.keepReadOfFinish(
+                            userId = userId,
+                            bookId = bookId,
+                            finishedAt = existing.finishedAt,
+                            lastPlayedAt = existing.lastPlayedAt,
+                            nowMs = now,
+                        )
+                    }
+                }
+
                 val id = existing?.id ?: Uuid.random().toString()
                 val payload =
                     PlaybackPositionSyncPayload(
