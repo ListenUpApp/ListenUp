@@ -55,7 +55,7 @@ private const val PROGRESS_BYTES_INTERVAL = 256 * 1024L // 256KB — emit progre
  *
  * Features:
  * - Signed URL resolution via [PlaybackService.prepare]
- * - Resume support (Range headers); a partial that is already whole is only moved into place
+ * - Resume support (Range headers); a partial of the full size or more starts over
  * - Progress updates via [setProgress] lambda
  * - Cancellation handling via [isStopped] lambda
  * - [DownloadError.InsufficientStorage] when a write to the temp file fails while the device has
@@ -80,40 +80,35 @@ internal suspend fun downloadAudioFile(
         withContext(IODispatcher) {
             val [destPath, tempPath] = fileManager.downloadPaths(bookId, audioFileId, filename)
             val savedBytes = resumableBytes(tempPath, expectedSize)
+            // Resolve the signed download URL from PlaybackService.prepare.
+            // The download HTTP client uses a defaultRequest base URL, so the URL must be
+            // RELATIVE (e.g. /api/v1/audio/{book}/{fileId}?u=&exp=&sig=).
+            val url = resolveDownloadUrl(bookId, audioFileId, prepareRepository).url
+            val fetchFrom: suspend (Long) -> Long = { startByte ->
+                fetchToTemp(
+                    url = url,
+                    startByte = startByte,
+                    tempPath = tempPath,
+                    audioFileId = audioFileId,
+                    expectedSize = expectedSize,
+                    httpClient = httpClient,
+                    repository = repository,
+                    isStopped = isStopped,
+                    setProgress = setProgress,
+                    yieldToPlayback = yieldToPlayback,
+                    availableBytes = availableBytes,
+                )
+            }
             val sizeBytes =
-                if (expectedSize > 0 && savedBytes == expectedSize) {
-                    // An earlier try got every byte and was interrupted before the file had its name.
-                    savedBytes
-                } else {
-                    // Resolve the signed download URL from PlaybackService.prepare.
-                    // The download HTTP client uses a defaultRequest base URL, so the URL must be
-                    // RELATIVE (e.g. /api/v1/audio/{book}/{fileId}?u=&exp=&sig=).
-                    val url = resolveDownloadUrl(bookId, audioFileId, prepareRepository).url
-                    val fetchFrom: suspend (Long) -> Long = { startByte ->
-                        fetchToTemp(
-                            url = url,
-                            startByte = startByte,
-                            tempPath = tempPath,
-                            audioFileId = audioFileId,
-                            expectedSize = expectedSize,
-                            httpClient = httpClient,
-                            repository = repository,
-                            isStopped = isStopped,
-                            setProgress = setProgress,
-                            yieldToPlayback = yieldToPlayback,
-                            availableBytes = availableBytes,
-                        )
-                    }
-                    try {
-                        fetchFrom(savedBytes)
-                    } catch (e: ResponseException) {
-                        if (e.response.status != HttpStatusCode.RequestedRangeNotSatisfiable) throw e
-                        // The partial reaches the end of the server's file or past it, so it can never be resumed:
-                        // kept, every later try would be refused the same way.
-                        logger.warn { "download: partial cannot be resumed, starting over file=$audioFileId" }
-                        SystemFileSystem.delete(tempPath)
-                        fetchFrom(0L)
-                    }
+                try {
+                    fetchFrom(savedBytes)
+                } catch (e: ResponseException) {
+                    if (e.response.status != HttpStatusCode.RequestedRangeNotSatisfiable) throw e
+                    // The partial reaches the end of the server's file or past it, so it can never be resumed:
+                    // kept, every later try would be refused the same way.
+                    logger.warn { "download: partial cannot be resumed, starting over file=$audioFileId" }
+                    SystemFileSystem.delete(tempPath)
+                    fetchFrom(0L)
                 }
 
             // Together, whatever stops the run: between the two, a stop would leave a finished file that no row
@@ -136,13 +131,16 @@ internal suspend fun downloadAudioFile(
         }
     }
 
-/** How much of the file [tempPath] already holds. A partial larger than [expectedSize] is not it, and is deleted. */
+/**
+ * How many bytes of [tempPath] a download can go on from. A partial that has reached [expectedSize] is deleted and
+ * starts over, because a power cut can keep a file's length and lose its last bytes, which nothing would notice later.
+ */
 private fun resumableBytes(
     tempPath: Path,
     expectedSize: Long,
 ): Long {
     val savedBytes = SystemFileSystem.metadataOrNull(tempPath)?.size ?: 0L
-    if (expectedSize <= 0 || savedBytes <= expectedSize) return savedBytes
+    if (expectedSize <= 0 || savedBytes < expectedSize) return savedBytes
     SystemFileSystem.delete(tempPath)
     return 0L
 }

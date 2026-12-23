@@ -448,12 +448,12 @@ class DownloadAudioFileTest :
 
         // ---- A partial that already holds the whole file, or more ----
 
-        test("a partial that is already whole is moved into place without asking the server for more") {
+        test("a partial that already has every byte is not trusted: the file starts over from the first one") {
             interrupted(savedBytes = 1000) {
                 download(expectedSize = 1000L).shouldBeInstanceOf<AppResult.Success<Unit>>()
 
-                ranges shouldBe []
-                finishedBytes() shouldBe ByteArray(1000) { SAVED }.toList()
+                ranges shouldBe [null]
+                finishedBytes() shouldBe ByteArray(1000) { SENT }.toList()
                 repository.entities.single().state shouldBe DownloadState.COMPLETED
             }
         }
