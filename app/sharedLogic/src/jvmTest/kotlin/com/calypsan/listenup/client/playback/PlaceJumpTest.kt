@@ -209,11 +209,11 @@ class PlaceJumpTest :
 
                 val undo = jump.jump(bookA, PLACE_IN_A - 30_000)
                 // A screen hears of it at once, on the main thread, and may well be ahead of the read.
-                val isOffered = session.scope.async(Dispatchers.Unconfined) { undo.awaitPlaying() && undo.canUndo() }
+                val offered = session.scope.async(Dispatchers.Unconfined) { undo.awaitPlaying() && undo.canUndo() }
                 testScope.runCurrent()
                 heard(1_000)
 
-                isOffered.await() shouldBe true
+                offered.await() shouldBe true
             }
         }
 
@@ -1164,15 +1164,45 @@ private suspend fun JumpRig.take(
     undos: MutableList<JumpUndo>,
 ) {
     when (step) {
-        JumpStep.JUMP_AGAIN -> undos += jump.jump(bookB, LATER_JUMP_TO)
-        JumpStep.JUMP_INTO_OTHER -> undos += jump.jump(bookA, JUMPED_TO)
-        JumpStep.PLAY_IT -> session.session.playBook(bookB, null)
-        JumpStep.PLAY_OTHER -> session.session.playBook(bookA, null)
-        JumpStep.PAUSE -> if (session.session.standing?.isPlaying == true) session.session.playPause()
-        JumpStep.SETTLE -> testScope.runCurrent()
-        JumpStep.NEWER_PLACE_ARRIVES -> savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
-        JumpStep.UNDO_OLDEST -> undos.first().undo()
-        JumpStep.UNDO_NEWEST -> undos.last().undo()
+        JumpStep.JUMP_AGAIN -> {
+            undos += jump.jump(bookB, LATER_JUMP_TO)
+        }
+
+        JumpStep.JUMP_INTO_OTHER -> {
+            undos += jump.jump(bookA, JUMPED_TO)
+        }
+
+        JumpStep.PLAY_IT -> {
+            session.session.playBook(bookB, null)
+        }
+
+        JumpStep.PLAY_OTHER -> {
+            session.session.playBook(bookA, null)
+        }
+
+        JumpStep.PAUSE -> {
+            if (session.session.wayBack.standing
+                    ?.isPlaying == true
+            ) {
+                session.session.playPause()
+            }
+        }
+
+        JumpStep.SETTLE -> {
+            testScope.runCurrent()
+        }
+
+        JumpStep.NEWER_PLACE_ARRIVES -> {
+            savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+        }
+
+        JumpStep.UNDO_OLDEST -> {
+            undos.first().undo()
+        }
+
+        JumpStep.UNDO_NEWEST -> {
+            undos.last().undo()
+        }
     }
 }
 

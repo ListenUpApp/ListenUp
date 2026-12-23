@@ -70,7 +70,7 @@ internal class PlaceJump(
         bookId: BookId,
         toMs: Long,
     ): Long? {
-        val standing = session.standing?.takeIf { it.bookId == bookId }
+        val standing = session.wayBack.standing?.takeIf { it.bookId == bookId }
         val here = (positions.get(bookId) as? AppResult.Success)?.data
         // A book playing here is wherever it is playing.
         val elsewhere =
@@ -139,10 +139,10 @@ internal class PlaceJump(
     private suspend fun awaitSpent(point: UndoPoint) {
         val _ =
             combine(
-                books.observeIsBookLive(point.bookId.value).resubscribeOnFailure("placeJump.book"),
-                authSession.authState,
-                session.signOuts,
-                places.observeOvertaken(point.kept).resubscribeOnFailure("placeJump.place"),
+                flow = books.observeIsBookLive(point.bookId.value).resubscribeOnFailure("placeJump.book"),
+                flow2 = authSession.authState,
+                flow3 = session.signOuts,
+                flow4 = places.observeOvertaken(point.kept).resubscribeOnFailure("placeJump.place"),
             ) { isLive, _, _, isOvertaken -> isLive && isOwn(point) && !isOvertaken }.first { !it }
     }
 
@@ -161,7 +161,7 @@ internal class PlaceJump(
 
     /** The point the last jump into [bookId] made, while the listener has not settled there since; else a new one. */
     private fun undoPointFor(bookId: BookId): UndoPoint {
-        val standing = session.standing
+        val standing = session.wayBack.standing
         val heardMs = progressTracker.heardMs(bookId)
         undoPoints.removeAll { !isOwn(it) }
         val open = undoPoints.lastOrNull { it.bookId == bookId && heardMs - it.heardMs < HEARD_TO_SETTLE_MS }
@@ -189,12 +189,12 @@ internal class PlaceJump(
 
         val isStillLoaded = session.currentBookId == point.bookId
         val playheadMs = point.playheadMs
-        val movedBack = point.heldStanding?.let(session::moveBackTo) == true
+        val movedBack = point.heldStanding?.let(session.wayBack::moveBackTo) == true
         places.putBack(point.kept, livePositionMs = playheadMs, keepsPlaying = movedBack) { isOwn(point) }
         // Once the listener has moved on to another book, the player is theirs: only the place goes back.
         if (movedBack || !isStillLoaded) return
         val before = point.playerBefore
-        session.returnTo(before?.bookId ?: point.bookId, isPlaying = before?.isPlaying == true)
+        session.wayBack.returnTo(before?.bookId ?: point.bookId, isPlaying = before?.isPlaying == true)
     }
 }
 
