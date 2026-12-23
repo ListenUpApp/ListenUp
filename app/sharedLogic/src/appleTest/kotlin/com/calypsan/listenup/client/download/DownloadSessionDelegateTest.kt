@@ -60,6 +60,10 @@ class DownloadSessionDelegateTest :
                 val stored = rig.repository.row()
                 stored.state shouldBe DownloadState.COMPLETED
                 stored.localPath shouldBe "audiobooks/b1/f1.m4b"
+                // The row expected 100 bytes and the server gave no length: what arrived is what counts.
+                stored.totalBytes shouldBe "audio-bytes".length.toLong()
+                // On the disk before the row says finished: a power loss must not keep the row and lose the end.
+                rig.flushed shouldBe [rig.destination to DownloadState.DOWNLOADING]
                 NSFileManager.defaultManager.fileExistsAtPath(rig.destination) shouldBe true
             }
         }
@@ -235,6 +239,9 @@ private class Rig(
     val destination = "$root/audiobooks/b1/f1.m4b"
     val repository = CountingRepository(initial)
     val resumeData = ResumeDataStore("$root/resume")
+
+    /** Every file flushed to the disk, and what its row said at the time. */
+    val flushed = mutableListOf<Pair<String, DownloadState>>()
     val delegate =
         DownloadSessionDelegate(
             repository = repository,
@@ -242,6 +249,10 @@ private class Rig(
             identifiers = identifiers,
             destinationFor = { destination },
             scope = scope,
+            flush = { path ->
+                flushed += path to repository.row().state
+                true
+            },
             sessionIdentifierOf = { identifiers.anyNetwork },
         )
 
