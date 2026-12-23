@@ -111,7 +111,7 @@ internal interface ActivityDao {
         revision: Long,
     )
 
-    /** Soft-delete (tombstone) an activity by id — the mirror's catch-up tombstone path. */
+    /** Soft-delete (tombstone) an activity by id — the mirror's tombstone path, live and at catch-up. */
     @Query("UPDATE activities SET deletedAt = :deletedAt, revision = :revision WHERE id = :id")
     suspend fun softDelete(
         id: String,
