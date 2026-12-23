@@ -9890,6 +9890,17 @@
         }
       }
     },
+    "car.nothing_matched": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in your library matches that."
+          }
+        }
+      }
+    },
     "car.sign_in_action": {
       "extractionState": "manual",
       "localizations": {

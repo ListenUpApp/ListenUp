@@ -584,10 +584,7 @@ class PlaybackService :
         super.onDestroy()
     }
 
-    /**
-     * Apply restored playback speed to ExoPlayer.
-     * Extracted to keep resolveMediaItems and onPlaybackResumption within complexity limits.
-     */
+    /** Applies a book's saved speed to the local player, for the starts [SessionMediaResolver] resolves. */
     override fun applyResumeSpeed(speed: Float) {
         player?.setPlaybackSpeed(speed)
     }

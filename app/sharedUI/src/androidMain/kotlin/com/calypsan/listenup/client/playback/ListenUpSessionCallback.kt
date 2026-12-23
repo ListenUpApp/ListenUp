@@ -3,12 +3,14 @@ package com.calypsan.listenup.client.playback
 import android.content.Context
 import android.os.Bundle
 import androidx.concurrent.futures.CallbackToFutureAdapter
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.calypsan.listenup.client.automotive.AutoBrowseErrors
 import com.calypsan.listenup.client.automotive.BrowseTree
@@ -21,6 +23,7 @@ import com.calypsan.listenup.client.automotive.isLastPage
 import com.calypsan.listenup.client.automotive.paginate
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.automotive.refreshNode
+import com.calypsan.listenup.client.automotive.toSessionError
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.localization.SystemStrings
@@ -431,7 +434,7 @@ internal class ListenUpSessionCallback(
      *
      * Resolves book IDs from media items and prepares full playback timeline via
      * [SessionMediaResolver.resolveMediaItems]. Also handles voice search via
-     * `requestMetadata.searchQuery` (Media3 pattern).
+     * `requestMetadata.searchQuery` (Media3 pattern). Refused as [answerStart] says.
      */
     override fun onAddMediaItems(
         mediaSession: MediaSession,
@@ -440,20 +443,12 @@ internal class ListenUpSessionCallback(
     ): ListenableFuture<List<MediaItem>> {
         logger.info { "onAddMediaItems: ${mediaItems.size} items" }
 
-        return CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
-                try {
-                    val [resolvedItems, _] = mediaResolver.resolveMediaItems(mediaItems)
-                    completer.set(resolvedItems)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Failed to resolve media items" }
-                    completer.setException(e)
-                }
-            }
-            "AddMediaItems"
-        }
+        return answerStart(
+            tag = "AddMediaItems",
+            tellWhyNot = { mediaSession.sendError(controller, it) },
+            resolve = { mediaResolver.resolveMediaItems(mediaItems) },
+            answer = { it.items },
+        )
     }
 
     /**
@@ -469,7 +464,7 @@ internal class ListenUpSessionCallback(
      * byte-identical to before this override existed.
      *
      * Otherwise (Auto tap-to-play / voice search), the start index/position is decided by
-     * [autoStartPosition] — see its KDoc for the full contract.
+     * [autoStartPosition] — see its KDoc for the full contract. Refused as [answerStart] says.
      */
     override fun onSetMediaItems(
         mediaSession: MediaSession,
@@ -480,41 +475,12 @@ internal class ListenUpSessionCallback(
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         logger.info { "onSetMediaItems: ${mediaItems.size} items, startIndex=$startIndex" }
 
-        return CallbackToFutureAdapter.getFuture { completer ->
-            serviceScope.launch {
-                try {
-                    val [resolvedItems, prepareResult] = mediaResolver.resolveMediaItems(mediaItems)
-
-                    // The queue is this book's now. currentBookId is what every progress
-                    // write is keyed on, and only the VM used to set it — so a book started
-                    // from Auto, the Assistant or a media button saved its position onto
-                    // whatever the app happened to activate last.
-                    prepareResult?.let { playbackManager.activateBook(it.timeline.bookId) }
-
-                    val [resolvedStartIndex, resolvedStartPositionMs] =
-                        autoStartPosition(
-                            requestedStartIndex = startIndex,
-                            requestedStartPositionMs = startPositionMs,
-                            requestItemCount = mediaItems.size,
-                            resumeTimeline = prepareResult?.timeline,
-                            resumePositionMs = prepareResult?.resumePositionMs ?: 0L,
-                        )
-                    completer.set(
-                        MediaSession.MediaItemsWithStartPosition(
-                            resolvedItems,
-                            resolvedStartIndex,
-                            resolvedStartPositionMs,
-                        ),
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(e) { "Failed to resolve media items for onSetMediaItems" }
-                    completer.setException(e)
-                }
-            }
-            "SetMediaItems"
-        }
+        return answerStart(
+            tag = "SetMediaItems",
+            tellWhyNot = { mediaSession.sendError(controller, it) },
+            resolve = { mediaResolver.resolveMediaItems(mediaItems) },
+            answer = { it.becomeQueue(startIndex, startPositionMs, requestItemCount = mediaItems.size) },
+        )
     }
 
     /**
@@ -529,8 +495,8 @@ internal class ListenUpSessionCallback(
      * populate a resumption notification (e.g. right after a reboot), with no immediate
      * intention to start audio; `true` means the user actually pressed play and playback should
      * start once resolved. Our preparation work — reading this device's loaded book and resolving
-     * its start position — is needed to answer either request, so this implementation is
-     * identical for both flag values.
+     * its start position — is needed to answer either request, so both are prepared alike; only a
+     * refusal differs, because with `false` nobody is waiting to be told why.
      */
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -539,22 +505,75 @@ internal class ListenUpSessionCallback(
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         logger.info { "Playback resumption requested (isForPlayback=$isForPlayback)" }
 
-        return CallbackToFutureAdapter.getFuture { completer ->
+        return answerStart(
+            tag = "PlaybackResumption",
+            tellWhyNot = { if (isForPlayback) mediaSession.sendError(controller, it) },
+            resolve = { mediaResolver.resolveResumption() },
+            answer = { it.becomeQueue(C.INDEX_UNSET, C.TIME_UNSET, requestItemCount = 1) },
+        )
+    }
+
+    /**
+     * Answers a request to start something with what [answer] makes of what [resolve] found, or refuses it.
+     *
+     * A refusal **fails** the future, never completes it with nothing: Media3 takes any success as the new queue, so an
+     * empty one takes the loaded book off the car's screen, while a failure leaves the player as it was. The failure
+     * carries no words to the listener (a legacy controller, as every head unit is, isn't even told of it), so the
+     * reason follows through [tellWhyNot]. It follows rather than leads so that nothing about finding or sending the
+     * words can hold up or lose the answer.
+     */
+    private fun <T : Any> answerStart(
+        tag: String,
+        tellWhyNot: (SessionError) -> Unit,
+        resolve: suspend () -> StartResolution,
+        answer: (StartResolution.Ready) -> T,
+    ): ListenableFuture<T> =
+        CallbackToFutureAdapter.getFuture { completer ->
             serviceScope.launch {
                 try {
-                    when (val outcome = mediaResolver.resolveResumption()) {
-                        is ResumptionOutcome.Ready -> completer.set(outcome.items)
-                        is ResumptionOutcome.Refused -> completer.setException(IllegalStateException(outcome.message))
+                    when (val resolution = resolve()) {
+                        is StartResolution.Ready -> {
+                            completer.set(answer(resolution))
+                        }
+
+                        is StartResolution.Refused -> {
+                            val reason = resolution.reason
+                            completer.setException(IllegalStateException("$tag refused: $reason"))
+                            if (reason is StartRefusal.Tellable) tellWhyNot(reason.toSessionError(copy))
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logger.error(e) { "Playback resumption failed" }
+                    logger.error(e) { "Could not answer $tag" }
                     completer.setException(e)
                 }
             }
-            "PlaybackResumption"
+            tag
         }
+
+    /**
+     * These items as the player's new queue, starting where [autoStartPosition] says.
+     *
+     * The queue is the prepared book's from here on. `currentBookId` is what every progress write is keyed on (and what
+     * `PlayerSession` adopts), and no screen sees these starts to set it: a book started from Auto, the Assistant or a
+     * media button used to save its position onto whatever the app happened to activate last.
+     */
+    private fun StartResolution.Ready.becomeQueue(
+        requestedStartIndex: Int,
+        requestedStartPositionMs: Long,
+        requestItemCount: Int,
+    ): MediaSession.MediaItemsWithStartPosition {
+        prepared?.let { playbackManager.activateBook(it.timeline.bookId) }
+        val [startIndex, startPositionMs] =
+            autoStartPosition(
+                requestedStartIndex = requestedStartIndex,
+                requestedStartPositionMs = requestedStartPositionMs,
+                requestItemCount = requestItemCount,
+                resumeTimeline = prepared?.timeline,
+                resumePositionMs = prepared?.resumePositionMs ?: 0L,
+            )
+        return MediaSession.MediaItemsWithStartPosition(items, startIndex, startPositionMs)
     }
 
     // ========== Custom Commands ==========

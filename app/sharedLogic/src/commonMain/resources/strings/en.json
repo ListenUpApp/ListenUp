@@ -2479,6 +2479,7 @@
     "book_subtitle": "%1$s - %2$s",
     "sign_in_action": "Sign in to ListenUp",
     "sign_in_message": "Sign in to ListenUp on your phone.",
+    "nothing_matched": "Nothing in your library matches that.",
     "back_seconds": "Back %1$ss",
     "forward_seconds": "Forward %1$ss"
   },

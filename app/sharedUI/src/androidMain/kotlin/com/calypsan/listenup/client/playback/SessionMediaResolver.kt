@@ -4,9 +4,9 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.session.MediaSession
+import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.result.getOrElse
 import com.calypsan.listenup.api.result.getOrNull
-import com.calypsan.listenup.api.result.valueOrNull
 import com.calypsan.listenup.client.automotive.BrowseTree
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
 import com.calypsan.listenup.client.domain.repository.HomeRepository
@@ -20,14 +20,35 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val logger = KotlinLogging.logger {}
 
-internal sealed interface ResumptionOutcome {
+/** What a start with no screen of its own (the car, the Assistant, a headset, the resume card) resolved to. */
+internal sealed interface StartResolution {
+    /** [items] to play. [prepared] is the book they belong to, or null when the request named no book. */
     data class Ready(
-        val items: MediaSession.MediaItemsWithStartPosition,
-    ) : ResumptionOutcome
+        val items: List<MediaItem>,
+        val prepared: PlaybackManager.PrepareResult?,
+    ) : StartResolution
 
+    /** Nothing to play, because of [reason]. */
     data class Refused(
-        val message: String,
-    ) : ResumptionOutcome
+        val reason: StartRefusal,
+    ) : StartResolution
+}
+
+/** Why a start with no screen of its own can't happen. */
+internal sealed interface StartRefusal {
+    /** Resumption was asked for and no book is loaded: nothing went wrong, so there is nothing to tell the listener. */
+    data object NothingLoaded : StartRefusal
+
+    /** A reason the listener is waiting to hear: they asked for a book and it isn't coming. */
+    sealed interface Tellable : StartRefusal
+
+    /** What the listener asked for names no book they can play. */
+    data object NothingMatched : Tellable
+
+    /** The book, or the listener's place in the library, couldn't be loaded: [error]. */
+    data class Failed(
+        val error: AppError,
+    ) : Tellable
 }
 
 /**
@@ -93,100 +114,61 @@ internal class SessionMediaResolver(
     }
 
     /**
-     * Resolves controller-requested [MediaItem]s (voice-search queries and/or book mediaIds)
-     * to the actual playable [MediaItem]s Media3 needs, applying the restored playback speed
-     * as each book resolves. Shared by [ListenUpSessionCallback.onAddMediaItems] and
+     * Resolves controller-requested [MediaItem]s (voice-search queries and/or book mediaIds) to the actual playable
+     * [MediaItem]s Media3 needs. Shared by [ListenUpSessionCallback.onAddMediaItems] and
      * [ListenUpSessionCallback.onSetMediaItems].
+     *
+     * Refused, for the first item's reason, only when something was asked for and none of it resolved. An empty
+     * request is a controller clearing the queue, and is ready as it is.
      */
-    suspend fun resolveMediaItems(mediaItems: List<MediaItem>): Pair<List<MediaItem>, PlaybackManager.PrepareResult?> {
-        val resolvedItems = mutableListOf<MediaItem>()
-        var lastPrepareResult: PlaybackManager.PrepareResult? = null
+    suspend fun resolveMediaItems(mediaItems: List<MediaItem>): StartResolution {
+        val resolutions = mediaItems.map { resolveMediaItem(it) }
+        val ready = resolutions.filterIsInstance<StartResolution.Ready>()
+        val refused = resolutions.firstOrNull { it is StartResolution.Refused }
+        if (ready.isEmpty() && refused != null) return refused
 
-        for (item in mediaItems) {
-            // Check for voice search query (Media3 pattern)
-            val searchQuery = item.requestMetadata.searchQuery
-            if (searchQuery != null) {
-                logger.info { "Voice search detected: query='$searchQuery'" }
-                val [voiceItems, voicePrepareResult] = handleVoiceSearch(item)
-                resolvedItems.addAll(voiceItems)
-                if (voicePrepareResult != null) lastPrepareResult = voicePrepareResult
-                continue
-            }
-
-            val bookId = BrowseTree.extractBookId(item.mediaId)
-            if (bookId != null) {
-                // Prepare playback for this book
-                val prepareResult = prepareForSilentStart(BookId(bookId), "Browse selection")
-                if (prepareResult != null) {
-                    // Apply the restored playback speed to ExoPlayer
-                    transport.applyResumeSpeed(prepareResult.resumeSpeed)
-                    resolvedItems.addAll(buildBookMediaItems(prepareResult))
-                    lastPrepareResult = prepareResult
-                }
-            } else {
-                // Not a book ID, pass through as-is
-                resolvedItems.add(item)
-            }
-        }
-
-        return resolvedItems to lastPrepareResult
-    }
-
-    /** Resolves system playback resumption against the loaded book repository. */
-    suspend fun resolveResumption(): ResumptionOutcome {
-        // The system resumes the loaded book: with nothing loaded, refuse, so a book the
-        // reader closed is not resurrected by the resumption card after a reboot.
-        val bookId = loadedBookRepository.loadedBookId()
-        if (bookId == null) {
-            logger.info { "Nothing is loaded; refusing playback resumption" }
-            return ResumptionOutcome.Refused("Nothing is loaded")
-        }
-
-        logger.info { "Resuming book: ${bookId.value}" }
-
-        // Prepare playback for the book
-        val prepareResult = prepareForSilentStart(bookId, "Resumption")
-        if (prepareResult == null) {
-            logger.error { "Failed to prepare book for resumption" }
-            return ResumptionOutcome.Refused("Failed to prepare book")
-        }
-
-        // Same reason as onSetMediaItems: resumption is a play path no screen sees, so nothing
-        // else sets the book progress is keyed on; it is also what PlayerSession adopts.
-        playbackManager.activateBook(bookId)
-
-        val resolvedMediaItems = buildBookMediaItems(prepareResult)
-
-        // Apply the restored playback speed to ExoPlayer
-        transport.applyResumeSpeed(prepareResult.resumeSpeed)
-        // Resolve start position
-        val startPosition = prepareResult.timeline.resolve(prepareResult.resumePositionMs)
-
-        return ResumptionOutcome.Ready(
-            MediaSession.MediaItemsWithStartPosition(
-                resolvedMediaItems,
-                startPosition.mediaItemIndex,
-                startPosition.positionInFileMs,
-            ),
+        return StartResolution.Ready(
+            items = ready.flatMap { it.items },
+            prepared = ready.mapNotNull { it.prepared }.lastOrNull(),
         )
     }
 
+    private suspend fun resolveMediaItem(item: MediaItem): StartResolution {
+        // Voice search arrives as a query on the item (Media3 pattern)
+        val searchQuery = item.requestMetadata.searchQuery
+        if (searchQuery != null) return resolveVoiceSearch(searchQuery, item.requestMetadata.extras)
+
+        // Not a book ID: pass the item through as-is
+        val bookId =
+            BrowseTree.extractBookId(item.mediaId)
+                ?: return StartResolution.Ready(items = [item], prepared = null)
+        return resolveBook(BookId(bookId), "Browse selection")
+    }
+
     /**
-     * Handle voice search from Android Auto / Google Assistant.
-     *
-     * Extracts search query and extras from MediaItem's requestMetadata,
-     * resolves through VoiceIntentResolver, and returns playable media items alongside the
-     * resolved book's [PlaybackManager.PrepareResult] (null when nothing resolved).
+     * Resolves system playback resumption to this device's loaded book. With nothing loaded it is refused, so a book
+     * the reader closed is not resurrected by the resumption card after a reboot.
      */
-    private suspend fun handleVoiceSearch(item: MediaItem): Pair<List<MediaItem>, PlaybackManager.PrepareResult?> {
-        val searchQuery = item.requestMetadata.searchQuery ?: return emptyList<MediaItem>() to null
-        val hints = extractVoiceHints(item.requestMetadata.extras)
+    suspend fun resolveResumption(): StartResolution {
+        val bookId = loadedBookRepository.loadedBookId()
+        if (bookId == null) {
+            logger.info { "Nothing is loaded; refusing playback resumption" }
+            return StartResolution.Refused(StartRefusal.NothingLoaded)
+        }
+        return resolveBook(bookId, "Resumption")
+    }
+
+    /** Resolves a voice search from Android Auto / Google Assistant to the one book it best names. */
+    private suspend fun resolveVoiceSearch(
+        searchQuery: String,
+        extras: Bundle?,
+    ): StartResolution {
+        val hints = extractVoiceHints(extras)
         logger.debug { "Voice hints: ${hints.logLine()}" }
 
         val intent = voiceIntentResolver.resolve(searchQuery, hints)
-        logger.debug { "Resolved voice intent: $intent" }
+        logger.info { "Voice search '$searchQuery' resolved to: $intent" }
 
-        // Convert intent to book ID
         val bookId =
             when (intent) {
                 is PlaybackIntent.PlayBook -> {
@@ -196,8 +178,8 @@ internal class SessionMediaResolver(
                 is PlaybackIntent.Resume -> {
                     homeRepository
                         .getContinueListening(1)
-                        .getOrNull()
-                        ?.firstOrNull()
+                        .getOrElse { return StartResolution.Refused(StartRefusal.Failed(it)) }
+                        .firstOrNull()
                         ?.bookId
                 }
 
@@ -211,32 +193,21 @@ internal class SessionMediaResolver(
                 }
 
                 is PlaybackIntent.NotFound -> {
-                    logger.warn { "No match found for voice query: ${intent.originalQuery}" }
                     null
                 }
             }
 
         if (bookId == null) {
-            logger.warn { "Could not resolve book ID from voice intent: $intent" }
-            return emptyList<MediaItem>() to null
+            logger.warn { "No book to play for voice query: $searchQuery" }
+            return StartResolution.Refused(StartRefusal.NothingMatched)
         }
-
-        logger.info { "Playing book from voice search: $bookId" }
-
-        // Prepare playback for the book
-        val prepareResult = prepareForSilentStart(BookId(bookId), "Voice playback")
-        if (prepareResult == null) {
-            logger.error { "Failed to prepare book for voice playback: $bookId" }
-            return emptyList<MediaItem>() to null
-        }
-
-        return buildBookMediaItems(prepareResult) to prepareResult
+        return resolveBook(BookId(bookId), "Voice playback")
     }
 
     /**
-     * Prepare [bookId] for a start that has no on-screen surface to report to (Android Auto browse,
-     * voice, media-button resumption): the [PlaybackManager.PrepareResult], or null with the choke
-     * point's typed refusal or failure logged — a held book included.
+     * Prepares [bookId] for a start that has no on-screen surface to report to (Android Auto browse,
+     * voice, media-button resumption), at the book's own saved speed. The choke point's typed refusal
+     * or failure is the reason it is refused — a held book included.
      *
      * Another book still playing is paused first, as the in-app switch does before it prepares
      * (`ManagedPlayerEngine.beginLoad`). Preparing hands the manager the new book's timeline while
@@ -245,16 +216,22 @@ internal class SessionMediaResolver(
      * everything since its last periodic save lost. Paused here, on the main thread, the local
      * player reports it at once, while everything still names the outgoing book; a cast receiver
      * that reports late is caught by the recorder, which closes the outgoing span at its own last
-     * known position whatever book the pause names.
+     * known position whatever book the pause names. If the new book then can't be prepared, the
+     * outgoing one stays loaded and paused, a press of Play away.
      */
-    private suspend fun prepareForSilentStart(
+    private suspend fun resolveBook(
         bookId: BookId,
         startedBy: String,
-    ): PlaybackManager.PrepareResult? {
+    ): StartResolution {
+        logger.info { "$startedBy: preparing ${bookId.value}" }
         silenceOutgoingBook(incoming = bookId)
-        return playbackManager.prepareForPlayback(bookId, PlaybackStart.Resume).valueOrNull {
-            logger.warn { "$startedBy not started for ${bookId.value}: ${it.code}" }
-        }
+        val prepared =
+            playbackManager.prepareForPlayback(bookId, PlaybackStart.Resume).getOrElse { error ->
+                logger.warn { "$startedBy not started for ${bookId.value}: ${error.code}" }
+                return StartResolution.Refused(StartRefusal.Failed(error))
+            }
+        transport.applyResumeSpeed(prepared.resumeSpeed)
+        return StartResolution.Ready(items = buildBookMediaItems(prepared), prepared = prepared)
     }
 
     private fun silenceOutgoingBook(incoming: BookId) {
