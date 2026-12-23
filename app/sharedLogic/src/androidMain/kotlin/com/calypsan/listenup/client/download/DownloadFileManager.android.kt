@@ -105,7 +105,10 @@ actual class DownloadFileManager(
             false
         }
 
-    /** Best effort: the file is whole and in place, and one that lost its name to a power loss is downloaded again. */
+    /**
+     * Best effort: the file is whole and in place. A power loss that takes the new name leaves the bytes under the old
+     * one, and the row finds its file missing when it is played.
+     */
     private fun flushRename(destination: Path) {
         try {
             destination.parent?.let(flushToDisk)

@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.local.images.StoragePaths
+import com.calypsan.listenup.client.data.remote.installListenUpErrorHandling
 import com.calypsan.listenup.client.data.repository.FakeDownloadRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -23,6 +24,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -440,6 +446,70 @@ class DownloadAudioFileTest :
             }
         }
 
+        // ---- A partial that already holds the whole file, or more ----
+
+        test("a partial that is already whole is moved into place without asking the server for more") {
+            interrupted(savedBytes = 1000) {
+                download(expectedSize = 1000L).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                ranges shouldBe []
+                finishedBytes() shouldBe ByteArray(1000) { SAVED }.toList()
+                repository.entities.single().state shouldBe DownloadState.COMPLETED
+            }
+        }
+
+        test("a whole partial of a file nobody knows the size of is fetched again, not refused on every try") {
+            interrupted(savedBytes = 1000) {
+                download(expectedSize = 0L).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                ranges shouldBe ["bytes=1000-", null]
+                finishedBytes() shouldBe ByteArray(1000) { SENT }.toList()
+            }
+        }
+
+        test("a partial larger than the file starts over from the first byte") {
+            interrupted(savedBytes = 1200) {
+                download(expectedSize = 1000L).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                ranges shouldBe [null]
+                finishedBytes() shouldBe ByteArray(1000) { SENT }.toList()
+            }
+        }
+
+        test("a file that cannot be moved into place leaves nothing behind that stops the next try") {
+            interrupted(savedBytes = 400) {
+                onMove = { false }
+                download(expectedSize = 1000L).shouldBeInstanceOf<AppResult.Failure>()
+                SystemFileSystem.exists(tempPath) shouldBe false
+
+                onMove = { true }
+                download(expectedSize = 1000L).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                finishedBytes() shouldBe ByteArray(1000) { SENT }.toList()
+            }
+        }
+
+        // ---- A stop while the finished file is being flushed and moved ----
+
+        test("a stop that comes while the finished file is moved into place still records it") {
+            interrupted(savedBytes = 1000) {
+                downloadStoppedDuringMove()
+
+                repository.entities.single().state shouldBe DownloadState.COMPLETED
+                finishedBytes().size shouldBe 1000
+            }
+        }
+
+        listOf(DownloadState.CANCELLED, DownloadState.DELETED).forEach { choice ->
+            test("a row that turns $choice while its file is moved into place stays so, and the file goes") {
+                interrupted(savedBytes = 1000) {
+                    downloadStoppedDuringMove { repository.seed(repository.entities.single().copy(state = choice)) }
+
+                    repository.entities.single().state shouldBe choice
+                    SystemFileSystem.exists(finalPath) shouldBe false
+                }
+            }
+        }
+
         // ---- A write the disk refuses is told apart from a network failure where it happens ----
         //
         // The temp path is made a directory, so opening the file for writing fails with an
@@ -517,6 +587,106 @@ private fun readyPrepareRepo(
             ),
         ),
     )
+
+private const val SAVED: Byte = 0x41
+private const val SENT: Byte = 0x42
+
+/** A download whose earlier try left a partial, against a server that answers ranges as RFC 9110 §14.2 says. */
+private class InterruptedDownload(
+    root: File,
+    savedBytes: Int,
+) {
+    /** What the platform does when asked to move the finished file; false for a move that fails. */
+    var onMove: () -> Boolean = { true }
+
+    /** The Range header of every request made, null for one without. */
+    val ranges = mutableListOf<String?>()
+    val repository = StoppableRepository()
+
+    private val files =
+        object : DownloadFileManager(
+            object : StoragePaths {
+                override val filesDir: Path = Path(root.absolutePath)
+            },
+        ) {
+            override fun moveFile(
+                source: Path,
+                destination: Path,
+            ): Boolean = onMove() && super.moveFile(source, destination)
+        }
+    val tempPath = files.getAudioFilePath("book-1", "file-1", "file-1.mp3", isTemp = true)
+    val finalPath = files.getAudioFilePath("book-1", "file-1", "file-1.mp3", isTemp = false)
+
+    private val client =
+        HttpClient(
+            MockEngine { request ->
+                val range = request.headers[HttpHeaders.Range]
+                ranges += range
+                val start = if (range == null) 0 else range.removePrefix("bytes=").trimEnd('-').toInt()
+                val length = headersOf(HttpHeaders.ContentLength, "${1000 - start}")
+                when {
+                    range == null -> respond(ByteArray(1000) { SENT }, HttpStatusCode.OK, length)
+                    start >= 1000 -> respond("", HttpStatusCode.RequestedRangeNotSatisfiable)
+                    else -> respond(ByteArray(1000 - start) { SENT }, HttpStatusCode.PartialContent, length)
+                }
+            },
+        ) { installListenUpErrorHandling() }
+
+    init {
+        SystemFileSystem.sink(tempPath).buffered().use { it.write(ByteArray(savedBytes) { SAVED }) }
+    }
+
+    fun finishedBytes(): List<Byte> = File(finalPath.toString()).readBytes().toList()
+
+    suspend fun download(expectedSize: Long): AppResult<Unit> =
+        downloadAudioFile(
+            audioFileId = "file-1",
+            bookId = "book-1",
+            filename = "file-1.mp3",
+            expectedSize = expectedSize,
+            httpClient = client,
+            repository = repository,
+            fileManager = files,
+            prepareRepository = readyPrepareRepo("book-1", "file-1"),
+        )
+
+    /** Runs the download and has its host stop it, after [first], while the finished file is moved into place. */
+    suspend fun downloadStoppedDuringMove(first: () -> Unit = {}) =
+        coroutineScope {
+            val job = launch(start = CoroutineStart.LAZY) { val _ = download(expectedSize = 1000L) }
+            onMove = {
+                first()
+                job.cancel()
+                true
+            }
+            job.join()
+        }
+}
+
+/** Like the database, refuses a write from a coroutine that has been stopped. */
+private class StoppableRepository : FakeDownloadRepository(initial = [downloadEntity(audioFileId = "file-1")]) {
+    override suspend fun markCompleted(
+        audioFileId: String,
+        localPath: String,
+        sizeBytes: Long,
+        completedAt: Long,
+    ): AppResult<Boolean> {
+        currentCoroutineContext().ensureActive()
+        return super.markCompleted(audioFileId, localPath, sizeBytes, completedAt)
+    }
+}
+
+private suspend fun interrupted(
+    savedBytes: Int,
+    block: suspend InterruptedDownload.() -> Unit,
+) {
+    val root = tempDir()
+    try {
+        InterruptedDownload(root, savedBytes).block()
+    } finally {
+        root.deleteRecursively()
+    }
+}
 
 // FakePlaybackPrepareRepository is defined in DownloadWorkerLogicTest.kt
 // (same package, internal visibility) — reused here.
