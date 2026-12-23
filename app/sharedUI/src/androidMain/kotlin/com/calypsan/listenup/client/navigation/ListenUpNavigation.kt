@@ -85,6 +85,7 @@ import com.calypsan.listenup.client.navigation.entries.adminEntries
 import com.calypsan.listenup.client.navigation.entries.bookEntries
 import com.calypsan.listenup.client.navigation.entries.contributorEntries
 import com.calypsan.listenup.client.navigation.entries.librarySetupEntry
+import com.calypsan.listenup.client.navigation.entries.listeningHistoryEntry
 import com.calypsan.listenup.client.navigation.entries.matchEntries
 import com.calypsan.listenup.client.navigation.entries.notificationEntries
 import com.calypsan.listenup.client.navigation.entries.profileEntries
@@ -486,6 +487,10 @@ private fun authenticatedNavEntries(
                 holdsUnsavedWork = shell.holdsUnsavedWork,
             ),
         onPlayBook = { bookId -> nowPlayingViewModel.playBook(BookId(bookId)) },
+        onOpenLibrary = {
+            shell.onDestinationChange(ShellDestination.Library)
+            backStack.popBackTo(Shell)
+        },
     )
     // Re-auth entry pushed by the shell banner's "Sign in" action while SessionLapsed.
     // Back returns to the shell — sign-in is never forced (M3). On success, AuthState flips
@@ -531,6 +536,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
     onProfileRefreshed: () -> Unit,
     onNotificationAction: (ShortcutAction) -> Unit,
     onPlayBook: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
 ) {
     bookEntries(
         backStack = backStack,
@@ -552,6 +558,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
         profileRefreshKey = profileRefreshKey,
         onProfileRefreshed = onProfileRefreshed,
     )
+    listeningHistoryEntry(backStack = backStack, scope = scope, onOpenLibrary = onOpenLibrary)
     shelfEntries(backStack)
     discoverEntries(backStack)
     notificationEntries(backStack = backStack, onAction = onNotificationAction)

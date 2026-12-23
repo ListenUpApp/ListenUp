@@ -56,6 +56,12 @@ internal fun MutableList<NavKey>.popFrom(screen: NavKey) {
     if (index > 0) subList(index, size).clear()
 }
 
+/** Closes everything above [screen], so that it is what shows. A screen that isn't open changes nothing. */
+internal fun MutableList<NavKey>.popBackTo(screen: NavKey) {
+    val index = lastIndexOf(screen)
+    if (index >= 0) subList(index + 1, size).clear()
+}
+
 /**
  * Opens the page of the series [seriesId] showing its reading order [orderId], without following it.
  *
