@@ -425,6 +425,25 @@ class PlaybackPositionPickedFinishDateTest :
             }
         }
 
+        test("putting back a finish older than the newest read is still the same read, and tells no one") {
+            finishTest {
+                connectHardcover()
+                bookLasts(10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT - 30 * ONE_MINUTE_MS)
+                listen("the whole book again", heardMs = 10 * ONE_MINUTE_MS)
+                record(finished = false, lastPlayedAt = PRESSED_AT - 10 * ONE_MINUTE_MS)
+                record(finished = true, lastPlayedAt = PRESSED_AT, finishedAt = SEP_30)
+                val reads = [PRESSED_AT - 30 * ONE_MINUTE_MS, SEP_30]
+                readsFinishedAt() shouldBe reads
+                val before = [activityCount(), queuedFinishes().size]
+
+                jumpInAndUndo(finishedAt = SEP_30)
+
+                readsFinishedAt() shouldBe reads
+                [activityCount(), queuedFinishes().size] shouldBe before
+            }
+        }
+
         test("putting a finish back is the same read when the book's length is not known") {
             finishTest {
                 bookLasts(0L)
