@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.rpcChannel
@@ -230,6 +231,7 @@ internal val clientAuthModule: Module
                     // Bound by every platform's playback module; iOS reads it off its engine.
                     playbackStateProvider = get(),
                     assistantAccess = get(),
+                    forgetServerAbilities = get<ServerAbilitiesStore>()::forgetServerAbilities,
                     playerSession = getOrNull<PlayerSession>(),
                 )
             }

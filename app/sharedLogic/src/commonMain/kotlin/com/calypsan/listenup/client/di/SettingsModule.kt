@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.connection.FallbackTrust
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SyncedPlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
@@ -48,6 +49,7 @@ internal val settingsModule: Module =
         single<LibrarySync> { get<SettingsRepositoryImpl>() }
         single<LibraryPreferences> { get<SettingsRepositoryImpl>() }
         single<LocalPreferences> { get<SettingsRepositoryImpl>() }
+        single<ServerAbilitiesStore> { get<SettingsRepositoryImpl>() }
         single<LoadedBookStore> { get<SettingsRepositoryImpl>() }
         single<AssistantAccessPreference> { get<SettingsRepositoryImpl>() }
 

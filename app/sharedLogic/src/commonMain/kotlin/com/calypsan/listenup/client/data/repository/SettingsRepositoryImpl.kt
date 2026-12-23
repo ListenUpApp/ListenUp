@@ -4,6 +4,9 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.core.ServerUrl
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.client.data.connection.ServerAbilities
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import kotlinx.coroutines.NonCancellable
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlin.time.TimeSource
+import kotlinx.serialization.SerializationException
 
 private val logger = KotlinLogging.logger {}
 
@@ -58,7 +62,8 @@ internal class SettingsRepositoryImpl(
     com.calypsan.listenup.client.domain.repository.LibraryPreferences,
     com.calypsan.listenup.client.domain.repository.LocalPreferences,
     com.calypsan.listenup.client.domain.repository.LoadedBookStore,
-    com.calypsan.listenup.client.domain.repository.AssistantAccessPreference {
+    com.calypsan.listenup.client.domain.repository.AssistantAccessPreference,
+    ServerAbilitiesStore {
     // Deferred to first suspend-method use; never read at construction time.
     private val authSession by authSession
 
@@ -86,6 +91,9 @@ internal class SettingsRepositoryImpl(
         field = MutableStateFlow(null)
 
     override val peerServerApi: StateFlow<String?>
+        field = MutableStateFlow(null)
+
+    override val serverAbilities: StateFlow<ServerAbilities?>
         field = MutableStateFlow(null)
 
     override val outdatedDismissedFor: StateFlow<Pair<String, String>?>
@@ -129,6 +137,7 @@ internal class SettingsRepositoryImpl(
         // Connection health (peer version + outdated-hint dismissal)
         private const val KEY_PEER_SERVER_VERSION = "peer_server_version"
         private const val KEY_PEER_SERVER_API = "peer_server_api"
+        private const val KEY_SERVER_ABILITIES = "server_abilities"
         private const val KEY_OUTDATED_DISMISSED = "outdated_dismissed"
     }
 
@@ -179,7 +188,7 @@ internal class SettingsRepositoryImpl(
         if (hostChanged) {
             logger.info { "setServerUrl: host changed; clearing credentials and stale URL pairing" }
             authSession.clearAuthTokens()
-            secureStorage.delete(KEY_CONNECTED_SERVER_ID)
+            forgetConnectedServer()
             secureStorage.delete(KEY_ACTIVE_URL)
             secureStorage.delete(KEY_REMOTE_URL)
             // So a new address that can't be stored leaves no address, rather than the old server's.
@@ -266,9 +275,30 @@ internal class SettingsRepositoryImpl(
     override suspend fun setConnectedServerId(id: String?) {
         if (id != null) {
             secureStorage.save(KEY_CONNECTED_SERVER_ID, id)
+            if (serverAbilities.value?.instanceId != id) forgetServerAbilities()
         } else {
-            secureStorage.delete(KEY_CONNECTED_SERVER_ID)
+            forgetConnectedServer()
         }
+    }
+
+    private suspend fun forgetConnectedServer() {
+        secureStorage.delete(KEY_CONNECTED_SERVER_ID)
+        forgetServerAbilities()
+    }
+
+    override suspend fun forgetServerAbilities() {
+        serverAbilities.value = null
+        secureStorage.delete(KEY_SERVER_ABILITIES)
+    }
+
+    override suspend fun setServerAbilities(abilities: ServerAbilities) {
+        val connectedId = getConnectedServerId()
+        if (connectedId != null && connectedId != abilities.instanceId) return
+        serverAbilities.value = abilities
+        secureStorage.save(
+            KEY_SERVER_ABILITIES,
+            contractJson.encodeToString(ServerAbilities.serializer(), abilities),
+        )
     }
 
     override suspend fun getConnectedServerId(): String? = secureStorage.readCredential(KEY_CONNECTED_SERVER_ID)
@@ -300,6 +330,7 @@ internal class SettingsRepositoryImpl(
      */
     override suspend fun clearAll() {
         secureStorage.clear()
+        serverAbilities.value = null
         authSession.initializeAuthState()
         publishActiveUrl()
     }
@@ -320,7 +351,7 @@ internal class SettingsRepositoryImpl(
         authSession.clearPendingRegistration()
         forgetServerAddress()
         secureStorage.delete(KEY_CONNECTED_LIBRARY_ID)
-        secureStorage.delete(KEY_CONNECTED_SERVER_ID)
+        forgetConnectedServer()
         authSession.initializeAuthState()
     }
 
@@ -420,6 +451,7 @@ internal class SettingsRepositoryImpl(
             secureStorage.readCredential(KEY_WIFI_ONLY_DOWNLOADS)?.toBooleanStrictOrNull() != false
         hapticFeedbackEnabled.value =
             secureStorage.readCredential(KEY_HAPTIC_FEEDBACK)?.toBooleanStrictOrNull() != false
+        serverAbilities.value = storedServerAbilities()
         peerServerVersion.value = secureStorage.readCredential(KEY_PEER_SERVER_VERSION)
         peerServerApi.value = secureStorage.readCredential(KEY_PEER_SERVER_API)
         outdatedDismissedFor.value =
@@ -429,6 +461,17 @@ internal class SettingsRepositoryImpl(
                     clientVersion to serverVersion
                 }
             }
+    }
+
+    /** An answer that can't be decoded counts as none: the server is asked again when the app connects. */
+    private suspend fun storedServerAbilities(): ServerAbilities? {
+        val stored = secureStorage.readCredential(KEY_SERVER_ABILITIES) ?: return null
+        return try {
+            contractJson.decodeFromString(ServerAbilities.serializer(), stored)
+        } catch (e: SerializationException) {
+            logger.warn(e) { "Stored $KEY_SERVER_ABILITIES can't be read; treating it as unset" }
+            null
+        }
     }
 
     override suspend fun setThemeMode(mode: ThemeMode) {

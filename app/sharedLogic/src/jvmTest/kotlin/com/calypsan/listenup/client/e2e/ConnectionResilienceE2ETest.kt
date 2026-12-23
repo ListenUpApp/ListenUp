@@ -1,5 +1,12 @@
 package com.calypsan.listenup.client.e2e
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.domain.repository.ServerSupport
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import com.calypsan.listenup.api.EXPECTED_API_VERSION
 import com.calypsan.listenup.api.VersionHeaders
 import com.calypsan.listenup.api.dto.auth.LoginRequest
@@ -78,6 +85,27 @@ class ConnectionResilienceE2ETest :
                 // response headers off and onPeerVersion persisted them into LocalPreferences.
                 localPreferences.peerServerVersion.value shouldBe appVersion
                 localPreferences.peerServerApi.value shouldBe EXPECTED_API_VERSION
+            }
+        }
+
+        test("the first answer from a real server tells the client everything it supports") {
+            runBlocking {
+                val koin = autoClose(DiWiredClientFixture.start()).koin.koin
+                // Built at app start; the fixture starts Koin lazily.
+                val support = koin.get<ServerSupport>()
+
+                val _ = koin.get<ApiClientFactory>().getClient().get("/healthz")
+
+                val abilities =
+                    withTimeout(10.seconds) {
+                        koin
+                            .get<ServerAbilitiesStore>()
+                            .serverAbilities
+                            .filterNotNull()
+                            .first()
+                    }
+                abilities.features shouldBe ServerFeature.entries.map { it.wireKey }.toSet()
+                support.supports(ServerFeature.BEDTIME) shouldBe true
             }
         }
 

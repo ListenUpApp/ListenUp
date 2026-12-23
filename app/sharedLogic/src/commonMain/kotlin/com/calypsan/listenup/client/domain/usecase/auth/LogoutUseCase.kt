@@ -37,6 +37,7 @@ open class LogoutUseCase(
     private val libraryResetHelper: LibraryResetHelper,
     private val playbackStateProvider: PlaybackStateProvider,
     private val assistantAccess: AssistantAccessPreference,
+    private val forgetServerAbilities: suspend () -> Unit,
     private val playerSession: PlayerSession? = null,
 ) {
     open suspend operator fun invoke() {
@@ -87,7 +88,8 @@ open class LogoutUseCase(
         // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
         // clears the device-local key.
         playerSession?.closeBook()
-        turnAssistantsOff()
+        signOutStep("turn assistant access off") { assistantAccess.setAssistantAccessEnabled(false) }
+        signOutStep("forget what the server can do") { forgetServerAbilities() }
         // 3. Clear library data, including any still-queued pending operations — a
         // signed-out user's unsent edits are deliberately discarded, not carried into
         // the next login (same or different user starts with a clean slate).
@@ -105,16 +107,19 @@ open class LogoutUseCase(
     }
 
     /**
-     * The listener signing out let assistants in, not whoever signs in next, so the switch goes off. A
-     * write that fails is logged rather than stopping the sign-out: the functions are off anyway with nobody signed in.
+     * Resets a device-local setting that must not pass to whoever signs in next: the listener signing out let
+     * assistants in, not they. A write that fails is logged rather than stopping the sign-out.
      */
-    private suspend fun turnAssistantsOff() {
+    private suspend fun signOutStep(
+        what: String,
+        reset: suspend () -> Unit,
+    ) {
         try {
-            assistantAccess.setAssistantAccessEnabled(false)
+            reset()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warn(e) { "Could not turn assistant access off at sign-out" }
+            logger.warn(e) { "Could not $what at sign-out" }
         }
     }
 }
