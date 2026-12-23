@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.organize
 
+import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.organize.OrganizePreset
 import com.calypsan.listenup.api.dto.organize.OrganizeSettingsDto
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
@@ -7,6 +8,8 @@ import com.calypsan.listenup.api.sync.BookAudioFilePayload
 import com.calypsan.listenup.api.sync.BookContributorPayload
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ContributorId
+import com.calypsan.listenup.server.api.LandsAfterTransaction
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
 import com.calypsan.listenup.server.librarywrite.SelfWriteRegistry
@@ -19,12 +22,14 @@ import com.calypsan.listenup.server.services.LibraryLayoutLock
 import com.calypsan.listenup.server.services.ContributorRepository
 import com.calypsan.listenup.server.services.GenreRepository
 import com.calypsan.listenup.server.services.SeriesRepository
+import com.calypsan.listenup.server.services.makeBookServiceAndRepo
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.bookPayloadFixture
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
@@ -266,6 +271,64 @@ class OrganizeOnEditRelocatorTest :
                 }
             }
         }
+
+        // A run that files the book before the edit is written leaves it in the organizer's care, so the edit's own
+        // move follows. One that files it just after leaves a book the edit saw at `messy`: it stays as filed.
+        for ([nth, settledPath] in [1 to "Robin Hobb/Elantris", 2 to "Brandon Sanderson/Elantris"]) {
+            test("an edit never puts back the path a full run just changed (run lands after step $nth of the edit)") {
+                withSqlDatabase {
+                    val libraryRoot = Files.createTempDirectory("listenup-relocate-crossing-")
+                    sql.seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
+                    seedAuthorRow(sql)
+                    seedAuthorRow(sql, id = "c2", name = "Robin Hobb")
+                    val messy = libraryRoot.resolve("messy").also { Files.createDirectories(it) }
+                    Files.writeString(messy.resolve("01.m4b"), "a")
+                    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                    try {
+                        runBlocking {
+                            val organizing = makeBookRepository(this@withSqlDatabase)
+                            organizing.upsert(bookPayload(title = "Elantris", rootRelPath = "messy"))
+                            val filed = "Brandon Sanderson/Elantris"
+                            val crossed =
+                                LandsAfterTransaction(sql, nth) {
+                                    Files.createDirectories(libraryRoot.resolve("Brandon Sanderson"))
+                                    Files.move(messy, libraryRoot.resolve(filed))
+                                    organizing.moveRootRelPath(BookId("b1"), filed).shouldSucceed()
+                                }
+                            val [service, _] =
+                                makeBookServiceAndRepo(
+                                    SqlTestDatabases(sql = crossed, driver = driver),
+                                    organizeRelocator = makeRelocator(this@withSqlDatabase, organizing, scope),
+                                )
+
+                            service
+                                .setBookContributors(
+                                    BookId("b1"),
+                                    [
+                                        BookContributorInput(
+                                            id = ContributorId("c2"),
+                                            name = "Robin Hobb",
+                                            role = "author",
+                                            position = 0,
+                                        ),
+                                    ],
+                                ).shouldSucceed()
+
+                            crossed.hasLanded shouldBe true
+                            eventually(10.seconds) {
+                                sql.booksQueries
+                                    .selectById("b1")
+                                    .executeAsOne()
+                                    .root_rel_path shouldBe settledPath
+                                libraryRoot.resolve(settledPath).toFile().exists() shouldBe true
+                            }
+                        }
+                    } finally {
+                        scope.cancel()
+                    }
+                }
+            }
+        }
     })
 
 /**
@@ -334,13 +397,17 @@ private fun makeBookRepository(db: SqlTestDatabases): BookRepository {
     )
 }
 
-private fun seedAuthorRow(sql: ListenUpDatabase) {
+private fun seedAuthorRow(
+    sql: ListenUpDatabase,
+    id: String = "c1",
+    name: String = "Brandon Sanderson",
+) {
     sql.transaction {
         val _ =
             sql.contributorsQueries.insert(
-                id = "c1",
-                normalized_name = "brandon sanderson",
-                name = "Brandon Sanderson",
+                id = id,
+                normalized_name = name.lowercase(),
+                name = name,
                 sort_name = null,
                 revision = 0L,
                 created_at = 0L,

@@ -204,7 +204,6 @@ private fun withTierRig(body: suspend (BookServiceImpl, BookRepository) -> Unit)
                 contributorRepo = contributorRepo,
                 seriesRepo = seriesRepo,
                 coverStorage = CoverStorage(testBroker()),
-                sql = db.sql,
                 genreRepo = genreRepo,
                 accessPolicy = BookAccessPolicy(db.sql, db.driver),
                 permissionPolicy = PermissionPolicy(db.sql),

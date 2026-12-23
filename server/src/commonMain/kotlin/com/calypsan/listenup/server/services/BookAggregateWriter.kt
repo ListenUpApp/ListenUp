@@ -49,8 +49,8 @@ internal class BookAggregateWriter(
      * collection — the book→collection `collection_books` membership ([writeSystemMembership]) land
      * together or not at all.
      *
-     * Scan writes land their genre junctions here too, inside this transaction, from the ids pre-resolved
-     * into [BookWriteExtras.genreIds]. A null `genreIds` leaves the stored set alone.
+     * Scans and genre edits land their genre junctions here too, inside this transaction, from the ids
+     * pre-resolved into [BookWriteExtras.genreIds]. A null `genreIds` leaves the stored set alone.
      */
     private fun writeReconciledPayload(
         value: BookSyncPayload,
@@ -182,7 +182,7 @@ internal class BookAggregateWriter(
             preserveChapters = preserveChapters,
         )
 
-        // Scan paths only: genre junctions ride INSIDE this transaction from the pre-resolved ids.
+        // Scans and genre edits: genre junctions ride INSIDE this transaction from the pre-resolved ids.
         extras?.genreIds?.let { genreIds -> bookGenreWriter.writeJunctions(value.id, genreIds) }
     }
 
