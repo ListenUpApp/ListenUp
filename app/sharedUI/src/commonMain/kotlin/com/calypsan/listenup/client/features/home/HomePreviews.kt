@@ -240,6 +240,7 @@ private fun StatsCard(
     stats = stats,
     isWide = isWide,
     onOpenLeaderboard = {},
+    onOpenHistory = {},
     onRetry = {},
     modifier = Modifier.padding(horizontal = Spacing.screenMargin),
 )
