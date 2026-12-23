@@ -25,7 +25,7 @@ class DatabaseHandleTest :
             snapshot.exists() shouldBe true
 
             // The driver can be closed and reopened without corrupting the live db.
-            handle.closePool()
+            handle.closePool() shouldBe true
             handle.reopenPool()
             val count =
                 openAdminConnection(handle.dbPath, readOnly = false).use { conn ->
@@ -61,7 +61,7 @@ class DatabaseHandleTest :
             val handle = openHandleWithRow()
             handle.countRowsThroughDriver() shouldBe 1L
 
-            handle.closePool()
+            handle.closePool() shouldBe true
             shouldThrow<IllegalStateException> { handle.countRowsThroughDriver() }
 
             handle.reopenPool()
@@ -72,7 +72,7 @@ class DatabaseHandleTest :
         test("a write through the driver throws while the pool is closed and leaves no row behind") {
             val handle = openHandleWithRow()
 
-            handle.closePool()
+            handle.closePool() shouldBe true
             shouldThrow<IllegalStateException> {
                 handle.sqlDriver.execute(identifier = null, sql = "INSERT INTO t(v) VALUES ('late')", parameters = 0)
             }
@@ -85,7 +85,7 @@ class DatabaseHandleTest :
         test("a transaction cannot begin through the driver while the pool is closed") {
             val handle = openHandleWithRow()
 
-            handle.closePool()
+            handle.closePool() shouldBe true
             shouldThrow<IllegalStateException> { handle.sqlDriver.newTransaction() }
 
             handle.reopenPool()

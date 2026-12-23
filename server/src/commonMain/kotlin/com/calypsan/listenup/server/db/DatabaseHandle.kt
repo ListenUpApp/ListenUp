@@ -2,6 +2,11 @@ package com.calypsan.listenup.server.db
 
 import com.calypsan.listenup.server.db.sqldelight.DriverFactory
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** How long a restore waits for work already in the database before giving up, with nothing changed. */
+private val SWAP_DRAIN_LIMIT = 10.seconds
 
 /**
  * Owns the repos' restore-swappable [SwappableSqlDriver] and the db file path, so the restore
@@ -22,14 +27,21 @@ class DatabaseHandle(
         openAdminConnection(dbPath, readOnly = false).use { it.execute("VACUUM INTO '$escaped'") }
     }
 
-    /** Hard-closes the repos' SQLDelight driver before the db file is swapped. Pair with [reopenPool]. */
-    fun closePool() {
-        sqlDriver.closeUnderlying()
-    }
+    /**
+     * Closes the repos' SQLDelight driver before the db file is swapped, waiting up to [limit] for running
+     * work. Pair with [reopenPool]. Returns false, with the database still open on the same file, when that
+     * work outlasts [limit]: the file must not be swapped.
+     */
+    fun closePool(limit: Duration = SWAP_DRAIN_LIMIT): Boolean = sqlDriver.closeUnderlying(limit)
 
     /** Rebuilds the SQLDelight driver on the (possibly just-swapped) db file; driver identity preserved. */
     fun reopenPool() {
         sqlDriver.installUnderlying(DriverFactory().createDriver(dbPath))
+    }
+
+    /** Ends a swap whose [reopenPool] failed for good: work stays refused, and [close] need not wait for it. */
+    fun abandonSwap() {
+        sqlDriver.abandonSwap()
     }
 
     /** The sync revision counter in the db file as it stands, or null when the row is absent. */
@@ -81,7 +93,7 @@ class DatabaseHandle(
     /** The applied schema version, or null on a fresh/empty db. */
     fun currentSchemaVersion(): String? = MigrationRunner(dbPath).currentSchemaVersion()
 
-    /** Terminal shutdown — closes the SQLDelight driver; nothing reopens. Idempotent. */
+    /** Terminal shutdown, bounded by [SwappableSqlDriver.close]; nothing reopens. Idempotent. */
     fun close() {
         closed = true
         sqlDriver.close()

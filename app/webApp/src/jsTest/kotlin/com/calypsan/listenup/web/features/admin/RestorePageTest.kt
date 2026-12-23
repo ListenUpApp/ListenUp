@@ -2,7 +2,7 @@ package com.calypsan.listenup.web.features.admin
 
 import com.calypsan.listenup.api.dto.backup.BackupEvent
 import com.calypsan.listenup.api.dto.backup.RestoreResult
-import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.api.error.BackupError
 import com.calypsan.listenup.client.presentation.admin.RestoreBackupUiState
 import com.calypsan.listenup.core.BackupId
 import com.calypsan.listenup.web.awaitFrame
@@ -125,9 +125,11 @@ class RestorePageTest :
         }
 
         test("a prior failure is shown on the idle page, and announced") {
-            val host = page(RestoreBackupUiState.Idle(error = InternalError(debugInfo = "boom")))
+            val host = page(RestoreBackupUiState.Idle(error = BackupError.DatabaseBusy()))
 
-            host.querySelector(".rst-err").shouldNotBeNull().getAttribute("role") shouldBe "alert"
+            val alert = host.querySelector(".rst-err").shouldNotBeNull()
+            alert.getAttribute("role") shouldBe "alert"
+            alert.textContent shouldBe BackupError.DatabaseBusy().message
         }
 
         // Leaving is how you miss the outcome, and the server is offline while it happens.

@@ -40,7 +40,7 @@ class RestoreRoundTripTest :
 
             // Restore: close live handles, move the replacement file over the live path (rename = new
             // inode, matching RestoreOrchestrator.swapFile), drop stale WAL sidecars, reopen.
-            liveHandle.closePool()
+            liveHandle.closePool() shouldBe true
             SystemFileSystem.atomicMove(replacementFile, liveFile)
             SystemFileSystem.delete(Path(liveFile.parent!!, "${liveFile.name}-wal"), mustExist = false)
             SystemFileSystem.delete(Path(liveFile.parent!!, "${liveFile.name}-shm"), mustExist = false)

@@ -656,6 +656,7 @@ private fun BackupError.toHttpStatus(): HttpStatusCode =
         is BackupError.IncompatibleSchema -> HttpStatusCode.Conflict
         is BackupError.BackupNotFound -> HttpStatusCode.NotFound
         is BackupError.RestoreInProgress -> HttpStatusCode.ServiceUnavailable
+        is BackupError.DatabaseBusy -> HttpStatusCode.ServiceUnavailable
         is BackupError.RestoreFailed -> HttpStatusCode.InternalServerError
     }
 

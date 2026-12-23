@@ -4,10 +4,12 @@ import com.calypsan.listenup.api.dto.backup.BackupEvent
 import com.calypsan.listenup.api.dto.backup.BackupSummary
 import com.calypsan.listenup.api.dto.backup.RestoreResult
 import com.calypsan.listenup.api.error.BackupError
+import com.calypsan.listenup.api.error.UnknownError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BackupId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 
 class BackupContractTest :
     FunSpec({
@@ -40,6 +42,18 @@ class BackupContractTest :
         test("BackupError subtypes round-trip polymorphically as AppError") {
             val err: AppResult<Unit> = AppResult.Failure(BackupError.RestoreFailed(rolledBack = true))
             contractJson.decodeFromString<AppResult<Unit>>(contractJson.encodeToString(err)) shouldBe err
+        }
+
+        test("an app that does not know DatabaseBusy still shows its message") {
+            val wire = contractJson.encodeToString<AppResult<Unit>>(AppResult.Failure(BackupError.DatabaseBusy()))
+            val asSeenByAnOlderApp = wire.replace("BackupError.DatabaseBusy", "BackupError.NotKnownHere")
+
+            val decoded = contractJson.decodeFromString<AppResult<Unit>>(asSeenByAnOlderApp)
+
+            val error = decoded.shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<UnknownError>()
+            error.message shouldBe BackupError.DatabaseBusy().message
+            error.code shouldBe "BACKUP_DATABASE_BUSY"
+            error.isRetryable shouldBe true
         }
 
         test("BackupEvent variants round-trip polymorphically") {
