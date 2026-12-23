@@ -138,10 +138,14 @@ struct ListeningHistoryScreenTests {
 
     @Test func aWideWindowShowsTheSittingBesideTheList() async throws {
         let observer = commands.observer()
-        observer.open("s1")
-        observer.apply(HistoryFixture.ready(opened: HistoryFixture.detail()))
+        observer.apply(HistoryFixture.ready())
         let hosted = await host(observer, size: CGSize(width: 1_100, height: 1_000))
         defer { hosted.close() }
+        // Opened once the window has its width, as a tap does: before that, neither a sheet nor a pane is right.
+        observer.open("s1")
+        observer.apply(HistoryFixture.ready(opened: HistoryFixture.detail()))
+        await hosted.settle()
+        #expect(hosted.stop(labelled: "Sheet Grabber") == nil, "\(hosted.tree)")
         let row = try #require(hosted.stops(labelContaining: "47 minutes listened").first, "\(hosted.tree)")
         #expect(row.isSelected, "\(hosted.tree)")
         let play = try #require(hosted.stop(labelled: "Play from Where You Stopped"), "\(hosted.tree)")
