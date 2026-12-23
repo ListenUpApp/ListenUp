@@ -188,7 +188,10 @@ internal class PlaceGuard(
      * Return the book of [before] to its place, or to [livePositionMs] in it when the playhead was ahead of what was
      * saved. Nothing is written when nothing has changed since the jump, or when another device or the listener has
      * written a newer place. Whatever the player reported so far is no longer saved, and unless it [keepsPlaying] the
-     * book, nor is anything it still reports until the book next starts. If the place can't be put back, those stand.
+     * book, nor is anything it still reports until the book next starts.
+     *
+     * If the place can't be put back, the error is shown and the player's reports are saved again from then on. The
+     * ones from before the undo stay dropped, so the row keeps the last place saved until the next save.
      */
     fun putBack(
         before: PlaceBefore,
