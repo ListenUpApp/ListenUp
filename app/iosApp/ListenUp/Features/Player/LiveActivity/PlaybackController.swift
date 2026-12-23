@@ -1,5 +1,7 @@
 import ListenUpActivityKit
 import ListenupContract
+import Observation
+import UIKit
 @preconcurrency import Shared
 
 /// The app's `PlaybackControlling` implementation — forwards playback App Intent
@@ -9,16 +11,25 @@ import ListenupContract
 /// Registered with `AppDependencyManager` at launch (see `ListenUpApp`).
 final class PlaybackController: PlaybackControlling {
 
-    private var player: PlayerObserver { Dependencies.shared.playerObserver }
-
     /// The assistant's answers, resolved per call: Koin is started after the dependency is registered.
     private let answers: @MainActor @Sendable () -> any AssistantAnswering
+    private let currentPlayer: @MainActor @Sendable () -> PlayerObserver
+    /// Keeps the app running until the task it is given ends.
+    private let keepRunning: @MainActor @Sendable (Task<Void, Never>) -> Void
 
-    init(answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = {
-        KoinHelper.shared.getAssistantIntents()
-    }) {
+    init(
+        answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = { Dependencies.shared.assistantIntents },
+        player: @escaping @MainActor @Sendable () -> PlayerObserver = { Dependencies.shared.playerObserver },
+        keepRunning: @escaping @MainActor @Sendable (Task<Void, Never>) -> Void = { settled in
+            PlaybackController.holdBackgroundTime(until: settled)
+        }
+    ) {
         self.answers = answers
+        self.currentPlayer = player
+        self.keepRunning = keepRunning
     }
+
+    private var player: PlayerObserver { currentPlayer() }
 
     func togglePlayPause() { player.togglePlayback() }
     func skipForward() { player.skipForward() }
@@ -40,9 +51,32 @@ final class PlaybackController: PlaybackControlling {
         return answer.bookId.map { started(answer, bookId: $0) }
     }
 
+    /// Ends once the player plays, or has failed to.
+    private func untilSettled() -> Task<Void, Never> {
+        let player = player
+        return Task {
+            for await isSettled in Observations({ player.isPlaying || player.isErrored }) where isSettled { break }
+        }
+    }
+
+    /// Asks iOS for time until `settled` ends. iOS may suspend a process it started for an intent as soon as the intent
+    /// answers; once audio runs, the audio background mode takes over.
+    static func holdBackgroundTime(until settled: Task<Void, Never>) {
+        let time = UIApplication.shared.beginBackgroundTask(withName: "start-playback") { settled.cancel() }
+        guard time != .invalid else {
+            settled.cancel()
+            return
+        }
+        Task {
+            await settled.value
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+
     /// The shared starter's answer for `bookId`, as Siri tells it.
     private func started(_ answer: AssistantStart, bookId: String) -> StartedBook {
-        StartedBook(
+        if answer.isStillStarting { keepRunning(untilSettled()) }
+        return StartedBook(
             bookId: bookId,
             spokenTitle: spokenTitle(answer.bookTitle),
             isStillStarting: answer.isStillStarting

@@ -423,6 +423,7 @@ final class PlayerObserver {
     var isPlaying: Bool { snapshot.isPlaying }
     var isBuffering: Bool { snapshot.isBuffering }
     var isPreparing: Bool { snapshot.isPreparing }
+    var isErrored: Bool { snapshot.isErrored }
     /// Audio is playing or buffering toward playing: a tap pauses.
     var isPlaybackActive: Bool { snapshot.isPlaying || snapshot.isBuffering }
     var primary: PlayerPrimary { snapshot.primary }
