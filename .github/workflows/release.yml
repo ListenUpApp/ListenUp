@@ -98,21 +98,41 @@ jobs:
               -e "s|status-beta%20v[0-9]+\.[0-9]+\.[0-9]+-orange|status-beta%20v$CLEAN-orange|" \
               -e "s|alt=\"Beta v[0-9]+\.[0-9]+\.[0-9]+\"|alt=\"Beta v$CLEAN\"|" \
               README.md
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add VERSION README.md
-            # Re-dispatching the same version after a failed lane finds VERSION already bumped: there is
-            # nothing to commit, and that is fine — the tag below this job is what marks a release, and it
-            # is created only once every selected lane has succeeded.
-            if git diff --cached --quiet; then
-              echo "VERSION already says $CLEAN; nothing to commit."
-            else
-              git commit -m "🔖 chore: release v$CLEAN"
-              git push origin HEAD:main
-            fi
             VERSION="$CLEAN"
+            MESSAGE="🔖 chore: release v$VERSION"
           else
             VERSION="$(tr -d '[:space:]' < VERSION)"
+            MESSAGE="🔖 chore: close the features v$VERSION ships"
+          fi
+          # Whatever a server ships with can't grow afterwards, a blank-version release's too. A dry run
+          # ships nothing, so it closes nothing.
+          if [ "${{ inputs.ios_dry_run }}" != "true" ]; then
+            bash tools/scripts/close-released-features.test.sh
+            bash tools/scripts/close-released-features.sh
+          fi
+          git add VERSION README.md contract/src/jvmTest/resources/what-clients-send.txt
+          # Re-dispatching the same version after a failed lane finds VERSION already bumped: there is
+          # nothing to commit, and that is fine — the tag below this job is what marks a release, and it
+          # is created only once every selected lane has succeeded.
+          if git diff --cached --quiet; then
+            echo "Nothing to commit for v$VERSION."
+          elif [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::This release closes new features, which commits to main, so it must be dispatched on main (this run is on ${GITHUB_REF})."
+            exit 1
+          else
+            # Re-running this job checks out the commit it was dispatched on again, without the commit its
+            # first attempt pushed. Build that one instead of making a second that can't be pushed.
+            git fetch --quiet origin main
+            NEXT="$(git rev-list --first-parent HEAD..origin/main | tail -n 1)"
+            if [ -n "$NEXT" ] && [ "$(git rev-parse "$NEXT^{tree}")" = "$(git write-tree)" ]; then
+              echo "An earlier attempt already committed this."
+              git reset --quiet --hard "$NEXT"
+            else
+              git config user.name "github-actions[bot]"
+              git config user.email "github-actions[bot]@users.noreply.github.com"
+              git commit -m "$MESSAGE"
+              git push origin HEAD:main
+            fi
           fi
           SHA="$(git rev-parse HEAD)"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
