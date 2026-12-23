@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.CodecCapability
@@ -647,6 +648,7 @@ class PlaybackPreparerTest :
                             sender = { AppResult.Success(Unit) },
                         ),
                     authSession = FakeAuthSession(userId = "u1"),
+                    deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                 )
             val trackerJob = Job()
             val tracker = buildProgressTracker(scope = CoroutineScope(trackerJob), positionRepository = repository)

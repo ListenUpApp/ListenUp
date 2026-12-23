@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
@@ -69,6 +70,7 @@ private suspend fun placeSavedWhile(underWay: suspend (PlaybackPositionRepositor
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
             authSession = FakeAuthSession(userId = "u1"),
+            deviceInfo = { DeviceInfo(deviceName = "Test phone") },
         )
     // The database is open and the book has a row before anything is timed.
     val _ = positions.savePlaybackState(book, PlaybackUpdate.PlaybackPaused(positionMs = 1L, speed = 1f))

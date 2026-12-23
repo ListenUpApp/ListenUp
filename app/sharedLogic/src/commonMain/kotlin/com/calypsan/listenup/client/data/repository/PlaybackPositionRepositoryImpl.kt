@@ -13,6 +13,8 @@ import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.device.DeviceInfoProvider
+import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
@@ -48,6 +50,7 @@ import kotlinx.coroutines.withContext
  * @property transactionRunner Runs each variant handler inside a write transaction
  * @property pendingQueue Outbox queue for server-side position writes
  * @property authSession Source of the current user ID for queue ownership
+ * @property deviceInfo Names this device to the server when it undoes a re-listen
  * @property saveDispatcher Runs each write from start to finish; tests pass their own, to keep virtual time
  */
 internal class PlaybackPositionRepositoryImpl(
@@ -55,6 +58,7 @@ internal class PlaybackPositionRepositoryImpl(
     private val transactionRunner: TransactionRunner,
     private val pendingQueue: PendingOperationQueue,
     private val authSession: AuthSession,
+    private val deviceInfo: DeviceInfoProvider,
     private val saveDispatcher: CoroutineDispatcher = IODispatcher,
 ) : PlaybackPositionRepository {
     // ----- Per-book Mutex map ---------------------------------------------------------------
@@ -192,7 +196,7 @@ internal class PlaybackPositionRepositoryImpl(
         val entity = dao.get(bookId)
         val request =
             requestFor(bookId = bookId, update = update, entity = entity, now = currentEpochMilliseconds())
-                ?.carryingPickedStartOf(bookId)
+                ?.carryingOverFromQueued(bookId)
                 ?: return false
 
         // signal = false: the row write stays in the transaction, but the drain signal must fire
@@ -211,23 +215,25 @@ internal class PlaybackPositionRepositoryImpl(
     }
 
     /**
-     * This request, keeping the picked start of the queued finish it is about to supersede.
+     * This request, keeping what only the queued finish it is about to supersede can say.
      *
-     * Position writes coalesce, so a later write for the book (a speed change, say) replaces a queued
-     * "Mark as finished" before it drains. The replacement is a fresh snapshot of the row: it carries
-     * the finish and the picked finish day, which the row keeps, but not the picked start, which only
-     * the [PlaybackUpdate.MarkComplete] request ever holds. Without this the start the reader picked
-     * would never reach the server. A request that is no longer a finish (a reset) drops it, as does
-     * one that already carries its own.
+     * Position writes coalesce, so a later write for the book (a speed change, say) replaces a queued finish before it
+     * drains. The replacement is a fresh snapshot of the row: it carries the finish and its day, which the row keeps,
+     * but not the start the reader picked, which only the [PlaybackUpdate.MarkComplete] request ever holds, nor that
+     * the finish undoes a re-listen, which only the [PlaybackUpdate.PutBack] request does. Without this neither would
+     * ever reach the server. A request that is no longer a finish (a reset) drops both.
      */
-    private suspend fun RecordPositionRequest.carryingPickedStartOf(bookId: BookId): RecordPositionRequest {
-        if (!finished || startedAt != null) return this
-        val queued =
-            pendingQueue
-                .queuedPayload(OutboxChannels.Positions, bookId.value, OpKind.Upsert)
-                ?.let { contractJson.decodeFromString(RecordPositionRequest.serializer(), it) }
-                ?: return this
-        return if (queued.finished && queued.startedAt != null) copy(startedAt = queued.startedAt) else this
+    private suspend fun RecordPositionRequest.carryingOverFromQueued(bookId: BookId): RecordPositionRequest {
+        if (!finished) return this
+        val payload =
+            pendingQueue.queuedPayload(OutboxChannels.Positions, bookId.value, OpKind.Upsert) ?: return this
+        val queued = contractJson.decodeFromString(RecordPositionRequest.serializer(), payload)
+        if (!queued.finished) return this
+        return copy(
+            startedAt = startedAt ?: queued.startedAt,
+            undoesRelisten = undoesRelisten || queued.undoesRelisten,
+            deviceLabel = deviceLabel ?: queued.deviceLabel,
+        )
     }
 
     /**
@@ -378,7 +384,7 @@ internal class PlaybackPositionRepositoryImpl(
 
             // The row just put back, at the stamp handlePutBack gave it. No row means nothing to push.
             is PlaybackUpdate.PutBack -> {
-                entity?.let { row -> asItStandsRequest(bookId, row) }
+                entity?.let { row -> putBackRequest(bookId, row) }
             }
 
             // User-command resets: enqueue the post-reset row so the discard/restart
@@ -407,6 +413,16 @@ internal class PlaybackPositionRepositoryImpl(
             lastPlayedAt = row.lastPlayedAt ?: now,
             finished = false,
         )
+
+    /** [row] as it was put back. A finish says so: the server can't tell it from the end of a re-listen. */
+    private fun putBackRequest(
+        bookId: BookId,
+        row: PlaybackPositionEntity,
+    ): RecordPositionRequest {
+        val request = asItStandsRequest(bookId, row)
+        if (!row.isFinished) return request
+        return request.copy(undoesRelisten = true, deviceLabel = deviceInfo.current().displayName())
+    }
 
     /**
      * The row as it stands, at its own lastPlayedAt — never `now`. Dismissing a finish card claims no listening, so it

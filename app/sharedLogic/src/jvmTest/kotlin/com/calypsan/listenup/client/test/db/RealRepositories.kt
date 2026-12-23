@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.test.db
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.ContributorService
 import com.calypsan.listenup.api.ReadingOrderService
@@ -112,6 +113,7 @@ internal fun realPlaybackPositionRepository(
                 sender = PendingOperationSender { AppResult.Success(Unit) },
             ),
         authSession = authSession,
+        deviceInfo = { DeviceInfo(deviceName = "Test phone") },
     )
 
 internal fun realReadingOrderRepository(

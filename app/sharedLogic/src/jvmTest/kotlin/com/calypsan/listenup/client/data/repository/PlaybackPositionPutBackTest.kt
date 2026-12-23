@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.result.AppResult
@@ -44,6 +45,7 @@ class PlaybackPositionPutBackTest :
                             pendingQueue =
                                 PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
                             authSession = FakeAuthSession(userId = "u1"),
+                            deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                         ),
                     )
                 } finally {
@@ -109,6 +111,35 @@ class PlaybackPositionPutBackTest :
 
                 db.row().shouldNotBeNull().run { [isFinished, finishedAt, startedAt] } shouldBe [true, 900L, 500L]
                 db.queued().single().run { [finished, finishedAt] } shouldBe [true, 900L]
+            }
+        }
+
+        test("only a finish put back says that it undoes a re-listen, and on which device") {
+            [900L to "Test phone", null to null].forEach { [finishedAt, undoneOn] ->
+                putBackTest { db, repo ->
+                    db.playbackPositionDao().save(savedRow(finishedAt = finishedAt))
+                    val place = repo.place()
+                    repo.restartBook(book)
+
+                    repo.savePlaybackState(book, PlaybackUpdate.PutBack(place))
+
+                    db.queued().single().run { [undoesRelisten, deviceLabel] } shouldBe [undoneOn != null, undoneOn]
+                }
+            }
+        }
+
+        test("a write that takes the place of a queued undo still says it is one, until the book is started again") {
+            putBackTest { db, repo ->
+                db.playbackPositionDao().save(savedRow(finishedAt = 900L))
+                val place = repo.place()
+                repo.restartBook(book)
+                repo.savePlaybackState(book, PlaybackUpdate.PutBack(place))
+
+                repo.savePlaybackState(book, PlaybackUpdate.Speed(positionMs = 9_000L, speed = 2f, custom = true))
+                db.queued().single().run { [playbackSpeed, undoesRelisten, deviceLabel] } shouldBe [2f, true, "Test phone"]
+
+                repo.restartBook(book)
+                db.queued().single().run { [undoesRelisten, deviceLabel] } shouldBe [false, null]
             }
         }
 
