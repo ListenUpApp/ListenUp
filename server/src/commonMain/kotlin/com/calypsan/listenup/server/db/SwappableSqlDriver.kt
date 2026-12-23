@@ -55,22 +55,36 @@ class SwappableSqlDriver(
 
     private val gate = atomic(Gate.OPEN)
 
-    /** Statements being executed, transactions being begun, and outermost transactions not yet ended. */
+    /** Statements being executed, transactions being begun, outermost transactions not yet ended, and a swap. */
     private val inFlight = atomic(0)
+
+    /** True while a swap counts as in flight, so a shutdown does not end the process halfway through one. */
+    private val swapHeld = atomic(false)
+
+    /** True once [delegate] has been closed, until another is installed: the native one cannot be closed twice. */
+    @Volatile
+    private var delegateClosed = false
 
     /** True while work is accepted; false from the start of a close until a reinstall. */
     val isOpen: Boolean get() = gate.value == Gate.OPEN
 
     /**
      * Closes the live driver ahead of an [installUnderlying], waiting up to [limit] for running work.
-     * Returns false, with the same driver open again, when that work outlasts [limit] or the server is
-     * shutting down.
+     * Returns false, with the same driver open again, when that work outlasts [limit], and with it left to
+     * [close] when the server is shutting down. After true, or a throw from the old driver's own close,
+     * work stays refused until [installUnderlying]; a caller that cannot build a driver calls [abandonSwap].
      */
     fun closeUnderlying(limit: Duration): Boolean {
         gate.compareAndSet(expect = Gate.OPEN, update = Gate.SWAPPING)
         if (gate.value == Gate.SWAPPING && awaitIdle(limit)) {
-            delegate.close()
-            return true
+            // Held before the gate is read again: a shutdown either waits for this swap or stops it here.
+            swapHeld.value = true
+            inFlight.incrementAndGet()
+            if (gate.value == Gate.SWAPPING) {
+                closeDelegate()
+                return true
+            }
+            endSwap()
         }
         gate.compareAndSet(expect = Gate.SWAPPING, update = Gate.OPEN)
         return false
@@ -79,44 +93,73 @@ class SwappableSqlDriver(
     /** Installs a freshly-built driver as the live delegate (after a file swap). */
     fun installUnderlying(new: SqlDriver) {
         delegate = new
+        delegateClosed = false
         gate.compareAndSet(expect = Gate.SWAPPING, update = Gate.OPEN)
+        endSwap()
+    }
+
+    /** Ends a swap that has no driver to install, so a shutdown does not wait for it. Work stays refused. */
+    fun abandonSwap() = endSwap()
+
+    private fun endSwap() {
+        if (swapHeld.compareAndSet(expect = true, update = false)) inFlight.decrementAndGet()
+    }
+
+    private fun closeDelegate() {
+        if (delegateClosed) return
+        delegateClosed = true
+        delegate.close()
     }
 
     /**
-     * Terminal close (app/test teardown): returns within [SHUTDOWN_DRAIN_LIMIT]. Work that outlasts it
+     * Terminal close (app/test teardown): returns within [SHUTDOWN_DRAIN_LIMIT]. A swap in progress is
+     * waited for like any other work, and one that has not begun no longer will. Work that outlasts the limit
      * keeps its connection and the wrapped driver stays open under it, for the exiting process to
      * reclaim: SQLite discards whatever had not committed.
      */
     override fun close() {
         gate.value = Gate.SHUT
         if (awaitIdle(SHUTDOWN_DRAIN_LIMIT)) {
-            delegate.close()
+            closeDelegate()
         } else {
             logger.warn { "database left open at shutdown: work still running after $SHUTDOWN_DRAIN_LIMIT" }
         }
     }
 
+    /**
+     * Waits up to [limit] for a moment with nothing in flight. One such moment is enough: the gate is shut, so
+     * only a caller about to be refused can raise the count again.
+     */
     private fun awaitIdle(limit: Duration): Boolean {
         val deadline = TimeSource.Monotonic.markNow() + limit
-        runBlocking {
-            while (inFlight.value > 0 && deadline.hasNotPassedNow()) delay(DRAIN_POLL)
+        return runBlocking {
+            while (inFlight.value > 0) {
+                if (deadline.hasPassedNow()) return@runBlocking false
+                delay(DRAIN_POLL)
+            }
+            true
         }
-        return inFlight.value == 0
     }
 
     /**
-     * Runs [block] counted as in flight. Counting comes before the gate check, so a close that has shut
-     * the gate either sees this work or has already refused it. A transaction that is running may go on
-     * issuing statements while the close waits for it.
+     * Runs [block] counted as in flight. The gate is checked again once counted, so a close that has shut
+     * it either sees this work or has already refused it. The check before counting keeps callers that go on
+     * being refused out of the count, where enough of them would hold a close up until its limit.
      */
     private inline fun <R> admitted(block: () -> R): R {
+        refuseIfClosing()
         inFlight.incrementAndGet()
         try {
-            if (!isOpen && delegate.currentTransaction() == null) throw DatabaseClosedException()
+            refuseIfClosing()
             return block()
         } finally {
             inFlight.decrementAndGet()
         }
+    }
+
+    /** A transaction that is running may go on issuing statements while a close waits for it. */
+    private fun refuseIfClosing() {
+        if (!isOpen && delegate.currentTransaction() == null) throw DatabaseClosedException()
     }
 
     override fun <R> executeQuery(

@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.error.BackupError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.server.db.sqldelight.DriverFactory
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
+import com.calypsan.listenup.server.db.sqldelight.sqlIoDispatcher
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowAny
@@ -19,9 +20,13 @@ import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlin.time.measureTime
+import kotlin.time.measureTimedValue
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +36,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+
+/** Enough threads refused at once that a close nearly always meets one that is being turned away. */
+private const val HAMMERING_WORKERS = 24
 
 /**
  * What the database promises work that is under way when it closes, for a shutdown or for a restore.
@@ -200,6 +208,65 @@ class CloseUnderLoadTest :
                 }
 
                 load.handle.closePool(limit = 1.seconds) shouldBe true
+            }
+        }
+
+        test("a close never gives up early, however much work it is refusing") {
+            DatabaseUnderLoad().use { load ->
+                val hammering = atomic(true)
+                val workers =
+                    List(HAMMERING_WORKERS) {
+                        load.scope.async(sqlIoDispatcher) {
+                            while (hammering.value) {
+                                runCatching { load.handle.sqlDriver.execute(null, "DELETE FROM t WHERE v = 'none'", 0) }
+                                    .onFailure { if (it !is DatabaseClosedException) throw it }
+                            }
+                        }
+                    }
+                val gaveUp = mutableListOf<Duration>()
+                val until = TimeSource.Monotonic.markNow() + 2.seconds
+                try {
+                    while (until.hasNotPassedNow() && gaveUp.isEmpty()) {
+                        val [closed, took] = measureTimedValue { load.handle.closePool(HANG_LIMIT) }
+                        if (closed) load.handle.reopenPool() else gaveUp += took
+                    }
+                } finally {
+                    hammering.value = false
+                }
+                workers.forEach { it.orHang("a worker") }
+
+                gaveUp.shouldBeEmpty()
+                load.handle.close()
+            }
+        }
+
+        test("shutdown waits for a swap that has begun") {
+            DatabaseUnderLoad().use { load ->
+                load.handle.closePool() shouldBe true
+
+                val closing = load.scope.async { load.handle.close() }
+                delay(300.milliseconds)
+                closing.isCompleted shouldBe false
+
+                load.handle.reopenPool()
+                closing.orHang("the close")
+                shouldThrow<DatabaseClosedException> { load.insert("late") }
+            }
+        }
+
+        test("a swap still waiting for running work when the server shuts down does not begin") {
+            DatabaseUnderLoad().use { load ->
+                val held = load.holdWrite()
+                val swapping = load.scope.async { load.handle.closePool(HANG_LIMIT) }
+                load.awaitRefusing()
+
+                val closing = load.scope.async { load.handle.close() }
+                withTimeout(HANG_LIMIT) { while (!load.handle.isPoolClosed()) delay(1.milliseconds) }
+                delay(100.milliseconds)
+                held.release()
+
+                swapping.orHang("the swap") shouldBe false
+                closing.orHang("the close")
             }
         }
     })
