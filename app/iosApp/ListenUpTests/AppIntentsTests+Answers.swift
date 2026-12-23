@@ -183,6 +183,104 @@ extension AppIntentsTests {
         #expect(held.tasks.count == 1)
     }
 
+    // MARK: - Words and values that need no player
+
+    @Test func bookEntityCarriesIdTitleAuthorSeries() {
+        let entity = BookEntity(
+            id: "book-1",
+            title: "Dungeon Crawler Carl",
+            seriesTitle: "Dungeon Crawler Carl",
+            author: "Matt Dinniman"
+        )
+
+        #expect(entity.id == "book-1")
+        #expect(entity.title == "Dungeon Crawler Carl")
+        #expect(entity.author == "Matt Dinniman")
+        #expect(entity.seriesTitle == "Dungeon Crawler Carl")
+    }
+
+    /// `id` is the stable book id — the value Shortcuts persists and later
+    /// re-hydrates through `entities(for:)`.
+    @Test func bookEntityIdIsStableBookId() {
+        let entity = BookEntity(id: "abc-123", title: "Title", author: "Author")
+        #expect(entity.id == "abc-123")
+    }
+
+    /// Neither widget button may bring the app to the front: that they do not is what the widget is for.
+    @Test func theWidgetsButtonsStayInTheBackground() {
+        #expect(PlayWidgetBookIntent.supportedModes == .background)
+        #expect(PauseWidgetBookIntent.supportedModes == .background)
+    }
+
+    @Test func aRefusalIsToldInTheSharedErrorsOwnWords() {
+        let refusal = IntentRefusal(message: "The speed must be from 0.5 to 3.0.")
+
+        #expect(refusal.errorDescription == "The speed must be from 0.5 to 3.0.")
+        #expect(String(localized: refusal.localizedStringResource) == "The speed must be from 0.5 to 3.0.")
+    }
+
+    @Test func aWeekWithNoStreakIsToldWithoutOne() {
+        let week = ListeningStatsEntity(currentStreakDays: 0, longestStreakDays: 3, secondsThisWeek: 0, topGenres: [])
+
+        #expect(!String(localized: week.summary).contains("streak"))
+        #expect(String(localized: week.summary).hasPrefix("You listened"))
+    }
+
+    @Test func anUntitledBookIsAddedToAShelfAsTheAudiobook() {
+        let added = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: false)
+        let already = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: true)
+
+        #expect(String(localized: added) == "Added the audiobook to Want to Read.")
+        #expect(String(localized: already) == "The audiobook is already on Want to Read.")
+    }
+
+    // MARK: - Playing in place
+
+    /// iOS redraws the widget the moment the intent ends, so a start waits until the snapshot says "playing"; one still
+    /// loading does not, as it would only be waiting for a "playing" that is not true yet.
+    @Test func aStartInPlaceWaitsForTheWidgetsUnlessItIsStillLoading() async throws {
+        let answers = FakeAssistantAnswers()
+        let awaited = AwaitedWords()
+        let controller = PlaybackController(
+            answers: { answers },
+            player: { .detached(PlayerUiStateNothingLoaded.shared) },
+            keepRunning: { $0.cancel() },
+            widgetsSay: { awaited.isPlaying.append($0) }
+        )
+
+        try await controller.playInPlace(bookId: "b1")
+        #expect(awaited.isPlaying == [true])
+
+        answers.started = AssistantStart(bookId: "b1", bookTitle: "Dune", isStillStarting: true, refusal: nil)
+        try await controller.playInPlace(bookId: "b1")
+        #expect(awaited.isPlaying == [true])
+        #expect(answers.requests == ["play b1", "play b1"])
+    }
+
+    @Test func aRefusedStartInPlaceIsThrownAndAwaitsNothing() async throws {
+        let answers = FakeAssistantAnswers()
+        answers.started = AssistantStart(bookId: nil, bookTitle: nil, isStillStarting: false, refusal: sharedRefusal)
+        let awaited = AwaitedWords()
+        let controller = PlaybackController(answers: { answers }, widgetsSay: { awaited.isPlaying.append($0) })
+
+        await #expect(throws: IntentRefusal(message: sharedRefusal.message)) {
+            try await controller.playInPlace(bookId: "held")
+        }
+        #expect(awaited.isPlaying.isEmpty)
+    }
+
+    @Test func aPauseInPlaceWaitsForTheWidgetsToSayPaused() async {
+        let awaited = AwaitedWords()
+        let controller = PlaybackController(
+            player: { .detached(PlayerUiStateLoaded.fixture()) },
+            widgetsSay: { awaited.isPlaying.append($0) }
+        )
+
+        await controller.pauseInPlace()
+
+        #expect(awaited.isPlaying == [false])
+    }
+
     @Test func thePlayersSleepTimerThrowsTheSharedRefusalOrNamesItsBook() async throws {
         let answers = FakeAssistantAnswers()
         answers.change = AssistantPlayerChange(bookId: nil, bookTitle: nil, refusal: sharedRefusal)
@@ -202,4 +300,9 @@ extension AppIntentsTests {
 /// The starts a controller asked the app to stay awake for.
 private final class HeldStarts {
     var tasks: [Task<Void, Never>] = []
+}
+
+/// What a controller waited for the widgets to say, in order.
+private final class AwaitedWords {
+    var isPlaying: [Bool] = []
 }

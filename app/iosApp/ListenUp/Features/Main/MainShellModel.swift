@@ -59,6 +59,8 @@ final class MainShellModel {
     }
     /// Whether the player last closed to go somewhere (a destination, a tab, Search), rather than a plain close.
     private var playerCloseNavigates = false
+    /// A book just told to play from a widget: the player opens once it holds that book, never over the one before it.
+    private var bookToShowPlaying: String?
     /// Set by Show Chapters (⇧⌘C); the player shows its chapters (the panel on a wide window, the sheet otherwise) and
     /// clears it.
     var isChapterListRequested = false
@@ -168,6 +170,19 @@ final class MainShellModel {
         isPlayerPresented = true
     }
 
+    /// Shows the full player once it holds `bookId`, which is now when that is `loadedBookId`.
+    func showPlayer(for bookId: String, loadedBookId: String?) {
+        bookToShowPlaying = bookId
+        playerHolds(loadedBookId)
+    }
+
+    /// The player's book changed: shows the player if that is the book it was waiting for.
+    func playerHolds(_ loadedBookId: String?) {
+        guard let loadedBookId, loadedBookId == bookToShowPlaying else { return }
+        bookToShowPlaying = nil
+        isPlayerPresented = true
+    }
+
     /// ⇧⌘C: show the full player, with its chapters.
     func showPlayerChapters() {
         isPlayerPresented = true
@@ -190,6 +205,7 @@ final class MainShellModel {
     /// Closes the full player on the way somewhere else. Marked even when a caller has already cleared the flag (the
     /// player's Go to book does, before opening the book): the cover's dismissal runs after this either way.
     private func closePlayerToNavigate() {
+        bookToShowPlaying = nil
         playerCloseNavigates = true
         isPlayerPresented = false
     }

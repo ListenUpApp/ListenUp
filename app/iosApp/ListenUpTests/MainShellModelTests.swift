@@ -35,6 +35,31 @@ struct MainShellModelTests {
         #expect(!MainShellModel.usesSidebar(horizontalSizeClass: .regular, verticalSizeClass: nil))
     }
 
+    // MARK: - A book played from a widget
+
+    @Test func aBookPlayedFromAWidgetShowsThePlayerOnceItIsLoaded() {
+        let shell = MainShellModel()
+        shell.showPlayer(for: "b2", loadedBookId: "b1")
+        #expect(!shell.isPlayerPresented)
+        shell.playerHolds("b2")
+        #expect(shell.isPlayerPresented)
+    }
+
+    @Test func aBookAlreadyLoadedShowsThePlayerAtOnce() {
+        let shell = MainShellModel()
+        shell.showPlayer(for: "b1", loadedBookId: "b1")
+        #expect(shell.isPlayerPresented)
+    }
+
+    /// Someone who went elsewhere while the book loaded is not pulled back to the player.
+    @Test func goingElsewhereCallsOffTheWaitingPlayer() {
+        let shell = MainShellModel()
+        shell.showPlayer(for: "b2", loadedBookId: nil)
+        shell.select(.library)
+        shell.playerHolds("b2")
+        #expect(!shell.isPlayerPresented)
+    }
+
     // MARK: - Focus after the player closes
 
     /// A plain close (Collapse, the swipe down, Esc) hands VoiceOver back to the mini player's book.

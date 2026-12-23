@@ -29,6 +29,9 @@ struct ListenUpApp: App {
         ListenUpImagePipeline.install()
         ImageServerBase.shared.startObserving(KoinHelper.shared.getServerConfig())
         Log.info("ListenUp iOS app initialized")
+        // Follow the book for the home-screen and lock-screen widgets, in launches with no window as well: a widget's
+        // own button can be what started this one.
+        NowListeningFeed.shared.start()
         // Make the app's player available to the playback App Intents (Siri, Shortcuts, Control Center).
         AppDependencyManager.shared.add(dependency: PlaybackController() as any PlaybackControlling)
         // Make the assistant's requests (search, Continue Listening, stats, shelves, speed, chapter) available

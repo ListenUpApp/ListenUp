@@ -16,17 +16,23 @@ final class PlaybackController: PlaybackControlling {
     private let currentPlayer: @MainActor @Sendable () -> PlayerObserver
     /// Keeps the app running until the task it is given ends.
     private let keepRunning: @MainActor @Sendable (Task<Void, Never>) -> Void
+    /// Returns once the widgets' snapshot says whether a book plays, or soon after if it never does.
+    private let widgetsSay: @MainActor @Sendable (_ isPlaying: Bool) async -> Void
 
     init(
         answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = { Dependencies.shared.assistantIntents },
         player: @escaping @MainActor @Sendable () -> PlayerObserver = { Dependencies.shared.playerObserver },
         keepRunning: @escaping @MainActor @Sendable (Task<Void, Never>) -> Void = { settled in
             PlaybackController.holdBackgroundTime(until: settled)
+        },
+        widgetsSay: @escaping @MainActor @Sendable (_ isPlaying: Bool) async -> Void = { isPlaying in
+            await NowListeningFeed.shared.waitUntilWritten(isPlaying: isPlaying)
         }
     ) {
         self.answers = answers
         self.currentPlayer = player
         self.keepRunning = keepRunning
+        self.widgetsSay = widgetsSay
     }
 
     private var player: PlayerObserver { currentPlayer() }
@@ -50,6 +56,25 @@ final class PlaybackController: PlaybackControlling {
         try refuse(answer.refusal)
         return answer.bookId.map { started(answer, bookId: $0) }
     }
+
+    /// A refusal has nowhere to be said on a widget, which goes on showing the book paused: it is logged, and iOS is
+    /// told the tap failed.
+    func playInPlace(bookId: String) async throws {
+        do {
+            let start = try await play(bookId: bookId)
+            if !start.isStillStarting { await widgetsSay(true) }
+        } catch {
+            Log.error("A widget's Play did not start its book", error: error)
+            throw error
+        }
+    }
+
+    func pauseInPlace() async {
+        if player.isPlaybackActive || player.isPreparing { player.togglePlayback() }
+        await widgetsSay(false)
+    }
+
+    func openLibrary() { DeepLinkRouter.shared.receive(.library) }
 
     /// Ends once the player plays, or has failed to.
     private func untilSettled() -> Task<Void, Never> {

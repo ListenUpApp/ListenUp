@@ -51,6 +51,13 @@ final class FakePlaybackController: PlaybackControlling {
         calls.append("resume")
         return StartedBook(bookId: resumableBookId, spokenTitle: "Dune", isStillStarting: startsSlowly)
     }
+    func playInPlace(bookId: String) async throws {
+        if let startRefusal { throw startRefusal }
+        playedBookId = bookId
+        calls.append("playInPlace")
+    }
+    func pauseInPlace() async { calls.append("pauseInPlace") }
+    func openLibrary() { calls.append("openLibrary") }
     func setSleepTimer(minutes: Int?, untilEndOfChapter: Bool, resumedBookId: String?) async throws -> String {
         if let sleepTimerRefusal { throw sleepTimerRefusal }
         sleepTimerMinutes = minutes

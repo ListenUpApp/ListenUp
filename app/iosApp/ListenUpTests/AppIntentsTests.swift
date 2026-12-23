@@ -42,29 +42,6 @@ struct AppIntentsTests {
         #expect(installed.skippedForward, "expected the shared slot to hand this fake to the other intent")
     }
 
-    // MARK: - BookEntity mapping
-
-    @Test func bookEntityCarriesIdTitleAuthorSeries() {
-        let entity = BookEntity(
-            id: "book-1",
-            title: "Dungeon Crawler Carl",
-            seriesTitle: "Dungeon Crawler Carl",
-            author: "Matt Dinniman"
-        )
-
-        #expect(entity.id == "book-1")
-        #expect(entity.title == "Dungeon Crawler Carl")
-        #expect(entity.author == "Matt Dinniman")
-        #expect(entity.seriesTitle == "Dungeon Crawler Carl")
-    }
-
-    /// `id` is the stable book id — the value Shortcuts persists and later
-    /// re-hydrates through `entities(for:)`.
-    @Test func bookEntityIdIsStableBookId() {
-        let entity = BookEntity(id: "abc-123", title: "Title", author: "Author")
-        #expect(entity.id == "abc-123")
-    }
-
     // MARK: - Transport intent routing
 
     @Test func togglePlaybackIntentRoutesToTogglePlayPause() async throws {
@@ -272,14 +249,58 @@ struct AppIntentsTests {
         #expect(playback.calls.isEmpty)
     }
 
-    // MARK: - Assistant intents
+    // MARK: - Widget and Control Center intents
 
-    @Test func aRefusalIsToldInTheSharedErrorsOwnWords() {
-        let refusal = IntentRefusal(message: "The speed must be from 0.5 to 3.0.")
+    @Test func theWidgetsPlayStartsItsOwnBookInPlace() async throws {
+        let playback = FakePlaybackController()
+        let intent = PlayWidgetBookIntent(bookId: "book-7")
+        intent.playback = playback
 
-        #expect(refusal.errorDescription == "The speed must be from 0.5 to 3.0.")
-        #expect(String(localized: refusal.localizedStringResource) == "The speed must be from 0.5 to 3.0.")
+        _ = try await intent.perform()
+
+        #expect(playback.calls == ["playInPlace"])
+        #expect(playback.playedBookId == "book-7")
     }
+
+    /// iOS is told a refused tap failed, rather than that the book plays.
+    @Test func theWidgetsPlayPassesOnARefusal() async throws {
+        let playback = FakePlaybackController()
+        let refusal = IntentRefusal(message: "This book is held for review.")
+        playback.startRefusal = refusal
+        let intent = PlayWidgetBookIntent(bookId: "held")
+        intent.playback = playback
+
+        await #expect(throws: refusal) {
+            _ = try await intent.perform()
+        }
+        #expect(playback.playedBookId == nil)
+    }
+
+    @Test func theWidgetsPausePausesInPlace() async throws {
+        let playback = FakePlaybackController()
+        let intent = PauseWidgetBookIntent()
+        intent.playback = playback
+
+        _ = try await intent.perform()
+
+        #expect(playback.calls == ["pauseInPlace"])
+    }
+
+    @Test func theControlPlaysItsBookWhenTurnedOnAndPausesWhenTurnedOff() async throws {
+        let playback = FakePlaybackController()
+        let intent = SetListeningIntent(bookId: "book-7")
+        intent.playback = playback
+
+        intent.value = true
+        _ = try await intent.perform()
+        intent.value = false
+        _ = try await intent.perform()
+
+        #expect(playback.calls == ["playInPlace", "pauseInPlace"])
+        #expect(playback.playedBookId == "book-7")
+    }
+
+    // MARK: - Assistant intents
 
     @Test func searchAudiobooksAsksForThePhraseAndReturnsTheBooks() async throws {
         let assistant = FakeListeningAssistant()
@@ -506,20 +527,5 @@ extension AppIntentsTests {
         intent.query = "book"
         intent.assistant = assistant
         #expect(try await intent.perform().value?.count == 10)
-    }
-
-    @Test func aWeekWithNoStreakIsToldWithoutOne() {
-        let week = ListeningStatsEntity(currentStreakDays: 0, longestStreakDays: 3, secondsThisWeek: 0, topGenres: [])
-
-        #expect(!String(localized: week.summary).contains("streak"))
-        #expect(String(localized: week.summary).hasPrefix("You listened"))
-    }
-
-    @Test func anUntitledBookIsAddedToAShelfAsTheAudiobook() {
-        let added = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: false)
-        let already = AddToShelfIntent.dialog(bookTitle: nil, shelfName: "Want to Read", wasAlreadyOn: true)
-
-        #expect(String(localized: added) == "Added the audiobook to Want to Read.")
-        #expect(String(localized: already) == "The audiobook is already on Want to Read.")
     }
 }

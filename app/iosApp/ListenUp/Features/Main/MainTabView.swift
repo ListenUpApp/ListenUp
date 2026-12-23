@@ -188,6 +188,7 @@ struct MainTabView: View {
         .onChange(of: isMiniPlayerShown) { _, isShown in
             if !isShown { shell.isPlayerPresented = false }
         }
+        .onChange(of: playerObserver?.currentBookId) { _, bookId in shell.playerHolds(bookId) }
         // The shared player's one-shot requests (Go to book, Open Inbox, the PDF, Sign in): the front window claims each.
         .onChange(of: playerObserver?.requests.pending, initial: true) { _, _ in claimPlayerRequest() }
         .onAppear {
@@ -252,6 +253,16 @@ struct MainTabView: View {
         switch claimed {
         case .openBook(let id): shell.open(BookDestination(id: id))
         case .openSearch: shell.focusSearch()
+        case .openListening(let bookId):
+            if deps.playerObserver.currentBookId == bookId {
+                shell.showPlayer()
+            } else {
+                shell.open(BookDestination(id: bookId))
+            }
+        case .playBook(let id):
+            deps.playerObserver.play(bookId: id)
+            shell.showPlayer(for: id, loadedBookId: deps.playerObserver.currentBookId)
+        case .openLibrary: shell.select(.library)
         case .wrongServer: ErrorAlertCenter.shared.post(BookLinkError.wrongServer.alert)
         case .notConnected: ErrorAlertCenter.shared.post(BookLinkError.notConnected.alert)
         case .none, .claimInvite: break
