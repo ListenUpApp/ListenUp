@@ -17,6 +17,7 @@ import org.koin.dsl.module
 val widgetModule =
     module {
         single { AndroidWidgetHost(androidContext()) }
+        single { WakeClock() }
 
         single {
             val preferences = get<LocalPreferences>()

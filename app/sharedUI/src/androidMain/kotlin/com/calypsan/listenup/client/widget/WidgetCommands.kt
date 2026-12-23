@@ -3,7 +3,10 @@ package com.calypsan.listenup.client.widget
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Process
+import android.os.SystemClock
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -18,20 +21,28 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val ACTION_PLAY = "com.calypsan.listenup.action.WIDGET_PLAY"
 private const val ACTION_PAUSE = "com.calypsan.listenup.action.WIDGET_PAUSE"
 private const val ACTION_REFRESH = "com.calypsan.listenup.action.WIDGET_REFRESH"
 
 /**
- * How long a tapped book has to start. A foreground broadcast may run for ten seconds, and Android lets audio start
- * from the background only for the moments after the tap, so a start still on its way by then is called off and said so.
+ * What a tap may spend, counted from the tap. Android gives a foreground broadcast ten seconds, and lets audio start
+ * from the background only for the moments after the tap, so a book not playing by [START_BY] is called off, which
+ * leaves time to say so and to draw.
  */
-private val START_WITHIN = 7.seconds
+private val START_BY = 6.5.seconds
+private val DONE_BY = 8.seconds
 
-/** How long a tap waits to learn who is signed in, and the drawing after it for something to draw. */
+/** How long a tap waits to learn who is signed in. */
 private val LOOKUP_WITHIN = 1.seconds
+
+/** The least that saying why a book did not start gets, however little time is left. */
+private val NOTICE_AT_LEAST = 1.seconds
 
 /** What the widget asks for without opening ListenUp. */
 internal sealed interface WidgetCommand {
@@ -112,26 +123,62 @@ internal class WidgetCommands(
     private val nowListening: Flow<NowListening>,
     private val connectPlayer: suspend () -> Unit,
     private val onRefused: suspend (AppError) -> Unit,
+    private val clock: TimeSource = TimeSource.Monotonic,
     private val redraw: suspend () -> Unit,
 ) {
-    suspend fun run(command: WidgetCommand) {
+    /** Runs [command] within one budget, of which [alreadySpent] went before this call. */
+    suspend fun run(
+        command: WidgetCommand,
+        alreadySpent: Duration = Duration.ZERO,
+    ) {
+        val tappedAt = clock.markNow() - alreadySpent
         when (command) {
-            is WidgetCommand.Play -> play(BookId(command.bookId))
+            is WidgetCommand.Play -> play(BookId(command.bookId), tappedAt)
             WidgetCommand.Pause -> player.pause()
             WidgetCommand.Refresh -> Unit
         }
-        val _ = withTimeoutOrNull(LOOKUP_WITHIN) { redraw() }
+        val _ = withTimeoutOrNull(tappedAt.left(DONE_BY)) { redraw() }
     }
 
-    private suspend fun play(bookId: BookId) {
+    private suspend fun play(
+        bookId: BookId,
+        tappedAt: TimeMark,
+    ) {
         // A widget the launcher had not redrawn yet must not play the last account's book.
-        val now = withTimeoutOrNull(LOOKUP_WITHIN) { nowListening.first() }
+        val now = withTimeoutOrNull(minOf(LOOKUP_WITHIN, tappedAt.left(START_BY))) { nowListening.first() }
         if (now == NowListening.SignedOut) return
-        // The screen and the playback service connect the player; a process this tap woke has neither.
-        connectPlayer()
-        val outcome = player.play(bookId, START_WITHIN)
-        if (outcome is AppResult.Failure) onRefused(outcome.error)
+        val outcome =
+            withTimeoutOrNull(tappedAt.left(START_BY)) {
+                // The screen and the playback service connect the player; a process this tap woke has neither.
+                connectPlayer()
+                player.play(bookId, tappedAt.left(START_BY))
+            } ?: AppResult.Failure(PlaybackError.CouldNotStart(debugInfo = "${bookId.value} not started by $START_BY"))
+        if (outcome is AppResult.Failure) {
+            val _ = withTimeoutOrNull(NOTICE_AT_LEAST) { onRefused(outcome.error) }
+        }
     }
+}
+
+/** What is left of a budget that ends [by] this long after the mark. */
+private fun TimeMark.left(by: Duration): Duration = (by - elapsedNow()).coerceAtLeast(Duration.ZERO)
+
+/**
+ * How long a tap waited for ListenUp to start, when the tap is what started it: Android's limit on a broadcast has been
+ * running since. The process's first broadcast is handed over before anything posted while the app starts, so until
+ * [settle] runs from there, whatever arrives is what woke it.
+ */
+internal class WakeClock(
+    private val processStartedAt: () -> Long = Process::getStartElapsedRealtime,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+) {
+    @Volatile private var hasSettled = false
+
+    /** ListenUp has started: what arrives from here on found it running. */
+    fun settle() {
+        hasSettled = true
+    }
+
+    fun spentStarting(): Duration = if (hasSettled) Duration.ZERO else (now() - processStartedAt()).milliseconds
 }
 
 /**
@@ -143,6 +190,7 @@ class WidgetCommandReceiver :
     BroadcastReceiver(),
     KoinComponent {
     private val commands: WidgetCommands by inject()
+    private val wakeClock: WakeClock by inject()
     private val scope: CoroutineScope by inject()
 
     override fun onReceive(
@@ -150,10 +198,11 @@ class WidgetCommandReceiver :
         intent: Intent,
     ) {
         val command = WidgetCommand.from(intent) ?: return
+        val alreadySpent = wakeClock.spentStarting()
         val pending = goAsync()
         scope.launch {
             try {
-                commands.run(command)
+                commands.run(command, alreadySpent)
             } finally {
                 pending.finish()
             }

@@ -99,6 +99,7 @@ import com.calypsan.listenup.client.push.FcmTokenProvider
 import com.calypsan.listenup.client.push.PushNotificationRenderer
 import com.calypsan.listenup.client.sync.AndroidBackgroundSyncScheduler
 import com.calypsan.listenup.client.sync.BackgroundSyncScheduler
+import com.calypsan.listenup.client.widget.WakeClock
 import com.calypsan.listenup.client.widget.WidgetFeed
 import com.calypsan.listenup.client.widget.offerWidgetPreview
 import com.calypsan.listenup.client.widget.widgetModule
@@ -576,6 +577,7 @@ class ListenUp :
     /** The home-screen widget follows the player and the library for as long as one is placed. */
     private fun keepWidgetsCurrent() {
         get<CoroutineScope>().launch { get<WidgetFeed>().run() }
+        val _ = Handler(Looper.getMainLooper()).post { get<WakeClock>().settle() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             get<CoroutineScope>().launch { offerWidgetPreview(this@ListenUp) }
         }
