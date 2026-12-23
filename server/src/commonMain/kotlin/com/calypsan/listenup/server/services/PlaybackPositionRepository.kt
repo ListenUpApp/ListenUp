@@ -348,9 +348,21 @@ class PlaybackPositionRepository(
                             is AppResult.Success -> raised.data
                             is AppResult.Failure -> return@save raised to null
                         }
+                    val lostFinish =
+                        PositionCascadeEvent(
+                            userId = userId,
+                            bookId = bookId,
+                            finished = true,
+                            priorFinished = false,
+                            existedBefore = true,
+                            completedAtMs = existing.finishedAt ?: existing.lastPlayedAt,
+                            startedAtMs = resolvedStartedAt,
+                            restartedAtMs = existing.lastPlayedAt,
+                            updatePresence = true,
+                        ).takeIf { finished && isFinishWithoutRead(userId, existing, clampedLastPlayedAt) }
                     return@save AppResult.Success(
                         RecordPositionResult(position = stored, accepted = false, serverNowMs = now),
-                    ) to null
+                    ) to lostFinish
                 }
 
                 val id = existing?.id ?: Uuid.random().toString()
@@ -395,6 +407,28 @@ class PlaybackPositionRepository(
             }
         }
     }
+
+    /**
+     * Whether a write that lost to [stored] is the same finish sent again because the first one was cut short: the
+     * database failed, or the server stopped, after the place was saved and before the read was. The retry then
+     * completes it.
+     *
+     * Judged by the read alone, because it is what a finish records first. A book with any ListenUp read is left
+     * alone, so a lost re-read is not recovered: a place saved after an earlier finish looks just like it. Only
+     * the last [FINISH_RETRY_WINDOW_MS] counts, because a phone also sends a stored place back unchanged for other
+     * reasons (dismissing a card), and an old finished book whose import never gave it a read is not news.
+     */
+    private suspend fun isFinishWithoutRead(
+        userId: String,
+        stored: PlaybackPositionSyncPayload,
+        lastPlayedAt: Long,
+    ): Boolean =
+        stored.finished &&
+            stored.lastPlayedAt == lastPlayedAt &&
+            clock.now().toEpochMilliseconds() - lastPlayedAt <= FINISH_RETRY_WINDOW_MS &&
+            !suspendTransaction(db) {
+                db.bookReadsQueries.existsForUserBook(userId, stored.bookId).executeAsOne()
+            }
 
     /**
      * [stored] with [dismissedAt] recorded when it is newer than the dismissal it holds, else [stored] unchanged.
@@ -514,5 +548,8 @@ class PlaybackPositionRepository(
          * `SQLITE_MAX_VARIABLE_NUMBER` (999) with headroom for any fixed bind params.
          */
         const val SQLITE_IN_CHUNK = 900
+
+        /** How long after a finish a retry may still complete it: seven days, for a phone that was long offline. */
+        const val FINISH_RETRY_WINDOW_MS = 7L * 24 * 60 * 60 * 1_000
     }
 }

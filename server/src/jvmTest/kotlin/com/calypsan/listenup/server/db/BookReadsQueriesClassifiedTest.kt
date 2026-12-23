@@ -70,6 +70,8 @@ private val CLASSIFIED: Map<String, ReadsSide> =
 private val READS_CALLERS: Set<String> =
     [
         "com/calypsan/listenup/server/services/BookReadsRepository.kt",
+        // Whether a retried finish still lacks its read; a pulled Hardcover read is not one (existsForUserBook).
+        "com/calypsan/listenup/server/services/PlaybackPositionRepository.kt",
         "com/calypsan/listenup/server/services/PublicProfileMaintainer.kt",
         "com/calypsan/listenup/server/services/UserStatsDerivation.kt",
         // The streak-day definition the derive and the milestone run share (finishedAtForUser).

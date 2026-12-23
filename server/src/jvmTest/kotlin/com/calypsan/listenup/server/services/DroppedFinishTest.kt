@@ -124,6 +124,23 @@ class DroppedFinishTest :
             }
         }
 
+        test("a finish whose read could not be saved is completed when the phone sends it again") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    f.finishSixOtherDays()
+                    f.failOnce { "INSERT INTO book_reads" in it }
+                    shouldThrow<IllegalStateException> { f.savePlace(finished = true) }
+                    f.reads.finishesForUserBook(USER, BOOK).shouldBeEmpty()
+                    repeat(2) { f.savePlace(finished = true) }
+
+                    f.shouldHaveOneFinish(at = NOW_MS)
+                    f.announced(ActivityType.STREAK_MILESTONE).map { it.milestoneValue } shouldBe [7]
+                }
+            }
+        }
+
         test("a finish is recorded even when the listener can't be taken off the listening-now list") {
             withSqlDatabase {
                 val f = DroppedFinishFixture(this)
@@ -152,6 +169,34 @@ class DroppedFinishTest :
             }
         }
 
+        test("an old finish that never had a read stays quiet when a phone sends its place again") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    val longAgo = NOW_MS - 30 * DAY_MS
+                    f.savePlace(finished = true, at = longAgo, into = f.placesOnly)
+                    // A phone sends the stored place back unchanged when its reader dismisses a card, for one.
+                    f.savePlace(finished = true, at = longAgo)
+
+                    f.announced(ActivityType.FINISHED_BOOK).shouldBeEmpty()
+                    f.queuedForHardcover(BOOK).shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a place saved after the finish and sent twice is not a second finish") {
+            withSqlDatabase {
+                val f = DroppedFinishFixture(this)
+                runTest {
+                    f.connectHardcover()
+                    f.savePlace(finished = true)
+                    repeat(2) { f.savePlace(finished = true, at = NOW_MS + 5_000) }
+
+                    f.shouldHaveOneFinish(at = NOW_MS)
+                }
+            }
+        }
     })
 
 private const val USER = "u1"
