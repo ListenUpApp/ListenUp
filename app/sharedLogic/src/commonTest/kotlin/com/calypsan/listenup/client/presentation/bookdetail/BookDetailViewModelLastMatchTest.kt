@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
@@ -157,6 +158,8 @@ class BookDetailViewModelLastMatchTest :
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
                     observeBookOrders = { flowOf(BookOrders()) },
+                    startDayAvailability = flowOf(FeatureAvailability.Available),
+                    finishDayAvailability = flowOf(FeatureAvailability.Available),
                 ).apply { loadBook("book-1") }
             }
         }

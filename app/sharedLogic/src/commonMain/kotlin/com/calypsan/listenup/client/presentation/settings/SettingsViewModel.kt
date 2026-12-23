@@ -1,12 +1,15 @@
 package com.calypsan.listenup.client.presentation.settings
 
 import com.calypsan.listenup.client.core.error.ErrorMapper
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.CancellationException
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.api.dto.auth.Permission
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
@@ -56,6 +59,13 @@ private data class LocalDisplaySettings(
     val wifiOnlyDownloads: Boolean,
 )
 
+/** Which of the synced settings the connected server can keep. */
+private data class SyncedSettingsAvailability(
+    val bedtime: FeatureAvailability,
+    val statsTimeZone: FeatureAvailability,
+    val sleepTimerOff: FeatureAvailability,
+)
+
 /**
  * UI state for the Settings screen.
  *
@@ -79,6 +89,11 @@ data class SettingsUiState(
     // here); null only when the device reports a zone the tz database doesn't know.
     val statsTimeZone: StatsTimeZone = StatsTimeZone.Automatic,
     val deviceZone: TimeZoneEntry? = null,
+    // Whether the connected server can keep these three. One it can't is drawn as unavailable, and writes nothing.
+    val bedtimeAvailability: FeatureAvailability = FeatureAvailability.Available,
+    val statsTimeZoneAvailability: FeatureAvailability = FeatureAvailability.Available,
+    // Only the choice "Off" of the default sleep timer; the lengths have always worked.
+    val sleepTimerOffAvailability: FeatureAvailability = FeatureAvailability.Available,
     // Local settings (device storage) - populated from StateFlows
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorsEnabled: Boolean = true,
@@ -119,6 +134,9 @@ class SettingsViewModel(
     appVersion: String,
     private val errorBus: ErrorBus,
     private val appScope: CoroutineScope,
+    bedtimeAvailability: Flow<FeatureAvailability>,
+    statsTimeZoneAvailability: Flow<FeatureAvailability>,
+    sleepTimerOffAvailability: Flow<FeatureAvailability>,
     private val deviceZoneId: () -> String = { TimeZoneContext.System.currentTimeZone().id },
 ) : ViewModel() {
     /** Whether Settings offers the Categories screen: members with Curate library, and admins. */
@@ -158,7 +176,14 @@ class SettingsViewModel(
             // Synced preferences from the Room-backed repository: a change made on another device
             // (or this one) lands here live, so the screen never needs a re-open to catch up.
             flow4 = userPreferencesRepository.observePreferences(),
-        ) { internal, localDisplay, haptics, synced ->
+            flow5 =
+                combine(
+                    flow = bedtimeAvailability,
+                    flow2 = statsTimeZoneAvailability,
+                    flow3 = sleepTimerOffAvailability,
+                    transform = ::SyncedSettingsAvailability,
+                ),
+        ) { internal, localDisplay, haptics, synced, availability ->
             internal.copy(
                 defaultPlaybackSpeed = synced.defaultPlaybackSpeed,
                 defaultVolumeBoostDb = synced.defaultVolumeBoostDb,
@@ -168,6 +193,9 @@ class SettingsViewModel(
                 bedtime = synced.bedtime,
                 statsTimeZone = synced.statsTimeZone,
                 deviceZone = TimeZoneCatalog.entry(deviceZoneId()),
+                bedtimeAvailability = availability.bedtime,
+                statsTimeZoneAvailability = availability.statsTimeZone,
+                sleepTimerOffAvailability = availability.sleepTimerOff,
                 themeMode = localDisplay.themeMode,
                 dynamicColorsEnabled = localDisplay.dynamicColorsEnabled,
                 autoRewindEnabled = localDisplay.autoRewindEnabled,
@@ -331,9 +359,10 @@ class SettingsViewModel(
 
     /**
      * Set the default sleep timer duration.
-     * Pass null to disable the default sleep timer.
+     * Pass null to disable the default sleep timer, which not every server can keep.
      */
     fun setDefaultSleepTimerMin(minutes: Int?) {
+        if (minutes == null && !state.value.sleepTimerOffAvailability.isAvailable) return
         viewModelScope.launch {
             // The repository's optimistic Room write drives the UI via observePreferences().
             userPreferencesRepository
@@ -378,6 +407,7 @@ class SettingsViewModel(
     }
 
     private fun writeBedtime(bedtime: BedtimeSettings) {
+        if (!state.value.bedtimeAvailability.isAvailable) return
         viewModelScope.launch {
             userPreferencesRepository
                 .setBedtime(bedtime)
@@ -391,6 +421,7 @@ class SettingsViewModel(
      * write has run.
      */
     fun setStatsTimeZone(zone: StatsTimeZone) {
+        if (!state.value.statsTimeZoneAvailability.isAvailable) return
         appScope.launch {
             userPreferencesRepository
                 .setStatsTimeZone(zone)

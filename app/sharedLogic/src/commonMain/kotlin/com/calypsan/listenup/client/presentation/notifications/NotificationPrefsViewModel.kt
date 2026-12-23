@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.NotificationPreferenceDto
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.notifications.NotificationPreference
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.NotificationRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -20,6 +21,7 @@ import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -63,6 +65,8 @@ class NotificationPrefsViewModel(
             permissionsRepository = permissionsRepository,
             userPreferencesRepository = userPreferencesRepository,
             hardcover = hardcoverRepository.observeConnection().stateIn(viewModelScope, WhileSubscribedForUi, null),
+            // No notification depends on the stats time zone.
+            statsTimeZoneAvailability = flowOf(FeatureAvailability.Available),
         )
 
     /** Current preferences state, with the rows this listener has a use for. */

@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.Collection
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.repository.BookAvailability
@@ -94,6 +95,8 @@ class BookDetailViewModel(
     private val playhead: LoadedBookPlayhead,
     private val loadedBookRetry: LoadedBookRetry,
     observeBookOrders: (bookId: String) -> Flow<BookOrders>,
+    startDayAvailability: Flow<FeatureAvailability>,
+    finishDayAvailability: Flow<FeatureAvailability>,
 ) : ViewModel() {
     /**
      * The requested book id. Writing it is the single entry point for switching books; every per-book flow
@@ -156,6 +159,8 @@ class BookDetailViewModel(
                 loaded = loaded,
                 you = you,
             )
+        }.combine(combine(startDayAvailability, finishDayAvailability, ::Pair)) { facts, [startDay, finishDay] ->
+            facts.copy(startDay = startDay, finishDay = finishDay)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BookDetailAmbient())
 
     // The reading orders that hold the requested book, with the id they are for: one book's lines never show on another.

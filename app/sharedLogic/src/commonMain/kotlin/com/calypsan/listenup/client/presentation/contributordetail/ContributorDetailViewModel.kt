@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
@@ -63,6 +65,7 @@ class ContributorDetailViewModel(
     permissionsRepository: PermissionsRepository,
     private val contributorEditRepository: ContributorEditRepository,
     private val errorBus: ErrorBus,
+    photoFramingAvailability: Flow<FeatureAvailability>,
 ) : ViewModel() {
     private val contributorIdFlow = MutableStateFlow<String?>(null)
     private val deleteOverlay = MutableStateFlow<DeleteOverlay>(DeleteOverlay.None)
@@ -174,13 +177,15 @@ class ContributorDetailViewModel(
             flow2 = deleteOverlay,
             flow3 = permissionsRepository.observeCan(Permission.EDIT_METADATA),
             flow4 = permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
-        ) { data, overlay, canEdit, canCurate ->
+            flow5 = photoFramingAvailability,
+        ) { data, overlay, canEdit, canCurate, framing ->
             if (data is ContributorDetailUiState.Ready) {
                 data.copy(
                     isDeleting = overlay is DeleteOverlay.Deleting,
                     deleteError = (overlay as? DeleteOverlay.Failed)?.message,
                     canEditMetadata = canEdit,
                     canCurateLibrary = canCurate,
+                    photoFraming = framing,
                 )
             } else {
                 data
@@ -205,6 +210,7 @@ class ContributorDetailViewModel(
      */
     fun adjustPhoto(frame: ImageFrame) {
         val contributorId = contributorIdFlow.value ?: return
+        if ((state.value as? ContributorDetailUiState.Ready)?.photoFraming?.isAvailable == false) return
         viewModelScope.launch {
             val result = contributorEditRepository.setImageFrame(ContributorId(contributorId), frame)
             if (result is AppResult.Failure) errorBus.emit(result.error)
@@ -341,6 +347,8 @@ sealed interface ContributorDetailUiState {
         val canEditMetadata: Boolean = false,
         /** May delete this contributor (Curate library). */
         val canCurateLibrary: Boolean = false,
+        /** Whether the server can keep how the photo is framed ("Adjust photo"). */
+        val photoFraming: FeatureAvailability = FeatureAvailability.Available,
     ) : ContributorDetailUiState {
         /** Formats the total duration as "${hours}h ${minutes}m" or "${minutes}m". */
         fun formatTotalDuration(): String = DurationFormatter.hoursMinutes(totalDuration)

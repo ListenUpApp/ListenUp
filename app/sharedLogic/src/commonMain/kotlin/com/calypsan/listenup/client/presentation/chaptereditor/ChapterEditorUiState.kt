@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineFileBoundary
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
@@ -39,7 +40,9 @@ sealed interface ChapterEditorUiState {
      * @property fileBoundaries where one audio file ends and the next begins, drawn as faint dividers
      *   on the lane; empty unless this book is the one loaded in the player.
      * @property partSuggestion chapters that look like parts, offered until the reader accepts or
-     *   dismisses it; null when there is nothing to offer.
+     *   dismisses it; null when there is nothing to offer, or the server can't keep parts.
+     * @property headings whether the server can keep part and book titles. While it can't, no marker can be started,
+     *   renamed, moved or removed.
      */
     data class Editing(
         val bookTitle: String,
@@ -54,6 +57,7 @@ sealed interface ChapterEditorUiState {
         val drift: DriftState? = null,
         val fileBoundaries: List<TimelineFileBoundary> = [],
         val partSuggestion: PartSuggestion? = null,
+        val headings: FeatureAvailability = FeatureAvailability.Available,
     ) : ChapterEditorUiState {
         /** True when the book has no chapters at all — the "never stranded" empty state. */
         val isEmpty: Boolean get() = chapters.isEmpty()

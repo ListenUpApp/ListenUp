@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.contributoredit
 
 import com.calypsan.listenup.api.dto.image.ImageFrame
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.client.domain.repository.PendingImageKind
@@ -98,6 +99,8 @@ class ContributorEditViewModelTest :
             val errorBus: ErrorBus = ErrorBus()
             val permissions = FakePermissionsRepository(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
 
+            val photoFraming = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+
             fun build(): ContributorEditViewModel =
                 ContributorEditViewModel(
                     contributorRepository = contributorRepository,
@@ -110,6 +113,7 @@ class ContributorEditViewModelTest :
                     contributorDao = contributorDao,
                     errorBus = errorBus,
                     permissionsRepository = permissions,
+                    photoFramingAvailability = photoFraming,
                 )
         }
 
@@ -1150,6 +1154,32 @@ class ContributorEditViewModelTest :
                 advanceUntilIdle()
 
                 verifySuspend(VerifyMode.exactly(1)) { fixture.updateContributorUseCase.invoke(any()) }
+            }
+        }
+
+        test("on a server that can't keep a frame, none is staged, and the page follows a server update") {
+            runTest {
+                val fixture = createFixture()
+                fixture.photoFraming.value = FeatureAvailability.ServerUnknown
+                everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
+                val viewModel = fixture.build()
+                viewModel.loadContributor("contributor-1")
+                advanceUntilIdle()
+
+                viewModel.onEvent(ContributorEditUiEvent.StageFrame(ImageFrame(0.5, 0.2, 1.5)))
+                advanceUntilIdle()
+
+                val before = viewModel.state.value.shouldBeInstanceOf<ContributorEditUiState.Editing>()
+                before.photoFraming shouldBe FeatureAvailability.ServerUnknown
+                before.hasChanges shouldBe false
+
+                fixture.photoFraming.value = FeatureAvailability.Available
+                advanceUntilIdle()
+                viewModel.onEvent(ContributorEditUiEvent.StageFrame(ImageFrame(0.5, 0.2, 1.5)))
+
+                viewModel.state.value
+                    .shouldBeInstanceOf<ContributorEditUiState.Editing>()
+                    .hasChanges shouldBe true
             }
         }
     })

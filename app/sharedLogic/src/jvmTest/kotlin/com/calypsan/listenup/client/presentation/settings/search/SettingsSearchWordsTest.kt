@@ -211,6 +211,7 @@ private val MEMBER =
         canCurateLibrary = false,
         isBedtimeOn = true,
         hardcover = HardcoverConnection.Connected("maya", since = 1L),
+        isStatsTimeZoneSupported = true,
     )
 
 /** Someone every setting is there for: an admin whose Hardcover account keeps books off. */

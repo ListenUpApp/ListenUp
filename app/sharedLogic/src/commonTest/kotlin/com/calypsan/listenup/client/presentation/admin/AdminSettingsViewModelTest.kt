@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.error.HardcoverError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.client.core.Failure
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ServerSettings
 import com.calypsan.listenup.client.domain.usecase.admin.LoadServerSettingsUseCase
 import com.calypsan.listenup.client.domain.usecase.admin.UpdateServerSettingsUseCase
@@ -21,6 +22,8 @@ import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -71,11 +74,16 @@ class AdminSettingsViewModelTest :
             val loadServerSettingsUseCase: LoadServerSettingsUseCase = mock()
             val updateServerSettingsUseCase: UpdateServerSettingsUseCase = mock()
 
+            val holdNewBooksAvailability = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+            val metadataRegionAvailability = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+
             fun build(): AdminSettingsViewModel =
                 AdminSettingsViewModel(
                     loadServerSettingsUseCase = loadServerSettingsUseCase,
                     updateServerSettingsUseCase = updateServerSettingsUseCase,
                     errorBus = ErrorBus(),
+                    holdNewBooksAvailability = holdNewBooksAvailability,
+                    metadataRegionAvailability = metadataRegionAvailability,
                 )
         }
 
@@ -681,6 +689,26 @@ class AdminSettingsViewModelTest :
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
                 ready.metadataRegion shouldBe "uk"
                 (ready.error?.run { message.contains("Forbidden") } == true) shouldBe true
+            }
+        }
+
+        test("an old server's two missing settings are shown as unavailable and are never sent") {
+            runTest {
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.2", serverVersion = "0.9.1", isAdmin = true)
+                val fixture = createFixture()
+                fixture.holdNewBooksAvailability.value = tooOld
+                fixture.metadataRegionAvailability.value = tooOld
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+                val before = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
+
+                viewModel.setHoldNewBooksForReview(true)
+                viewModel.setMetadataRegion("de")
+                advanceUntilIdle()
+
+                before.holdNewBooksAvailability shouldBe tooOld
+                before.metadataRegionAvailability shouldBe tooOld
+                viewModel.state.value shouldBe before
             }
         }
     })

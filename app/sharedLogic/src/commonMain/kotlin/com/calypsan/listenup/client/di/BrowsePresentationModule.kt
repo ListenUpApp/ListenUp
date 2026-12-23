@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.data.connection.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
@@ -87,6 +89,7 @@ internal val contributorPresentationModule =
                 permissionsRepository = get(),
                 contributorEditRepository = get(),
                 errorBus = get(),
+                photoFramingAvailability = get<FeatureAvailabilities>().observe(ServerFeature.IMAGE_FRAMING),
             )
         }
         factory {
@@ -107,6 +110,7 @@ internal val contributorPresentationModule =
                 contributorDao = get(),
                 errorBus = get(),
                 permissionsRepository = get(),
+                photoFramingAvailability = get<FeatureAvailabilities>().observe(ServerFeature.IMAGE_FRAMING),
             )
         }
     }

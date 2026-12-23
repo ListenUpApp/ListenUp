@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import io.kotest.core.spec.style.FunSpec
+import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -30,6 +31,8 @@ class ProfilePresentationModuleVerifyTest :
             profilePresentationModule.verify(
                 extraTypes =
                     [
+                        // Whether the server supports an option: a flow built in the same definition.
+                        Flow::class,
                         PublicProfileDao::class,
                         ShelfRepository::class,
                         UserRepository::class,

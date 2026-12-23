@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.domain.usecase.contributor.DeleteContributor
 import com.calypsan.listenup.client.domain.usecase.contributor.UpdateContributorUseCase
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
+import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -46,6 +47,8 @@ class ContributorPresentationModuleVerifyTest :
             contributorPresentationModule.verify(
                 extraTypes =
                     [
+                        // Whether the server supports an option: a flow built in the same definition.
+                        Flow::class,
                         PermissionsRepository::class,
                         ContributorRepository::class,
                         PlaybackPositionRepository::class,

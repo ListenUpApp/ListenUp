@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
@@ -232,6 +233,8 @@ internal class BookDetailFixture {
             playhead = FakeLoadedBookPlayhead(playhead),
             loadedBookRetry = loadedBookRetry,
             observeBookOrders = { id -> ordersOf(id).onStart { delay(ordersDelayMs) } },
+            startDayAvailability = flowOf(FeatureAvailability.Available),
+            finishDayAvailability = flowOf(FeatureAvailability.Available),
         )
 }
 

@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.presentation.contributoredit
 
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.edit.EditPhase
 import com.calypsan.listenup.core.ContributorId
 
@@ -48,12 +49,14 @@ sealed interface ContributorEditUiState {
      * Editing [form]. [original] is the form as loaded, the baseline [hasChanges] diffs against.
      * [phase] says what is in flight; Save, a merge and a new photo each start only from
      * [EditPhase.Idle]. [inlineError] is a Save, merge or photo failure, shown with the form intact.
+     * [photoFraming] says whether the server can keep how the photo is framed; replacing the photo always works.
      */
     data class Editing(
         val form: ContributorEditForm,
         val original: ContributorEditForm,
         val phase: EditPhase = EditPhase.Idle,
         val inlineError: AppError? = null,
+        val photoFraming: FeatureAvailability = FeatureAvailability.Available,
     ) : ContributorEditUiState {
         /** Whether anything differs from what was loaded — a field, a picked photo, or a new frame. */
         val hasChanges: Boolean

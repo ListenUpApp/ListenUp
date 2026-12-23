@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.presentation.close
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineFileBoundary
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -36,7 +38,9 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -116,6 +120,7 @@ class ChapterEditorViewModelTest :
             initial: List<Chapter> = chapters(0L, 300_000L, 900_000L),
             saveResult: AppResult<Unit> = AppResult.Success(Unit),
             session: PlayerSession = PlayerSessionRig(TestScope()).session,
+            headings: Flow<FeatureAvailability> = flowOf(FeatureAvailability.Available),
         ): Triple<ChapterEditorViewModel, MutableStateFlow<List<Chapter>>, MutableList<List<ChapterInput>>> {
             val mirror = MutableStateFlow(initial)
             val saved = mutableListOf<List<ChapterInput>>()
@@ -141,6 +146,7 @@ class ChapterEditorViewModelTest :
                     errorBus = ErrorBus(),
                     engine = engine,
                     playerSession = session,
+                    headingsAvailability = headings,
                 )
             return Triple(vm, mirror, saved)
         }
@@ -899,6 +905,34 @@ class ChapterEditorViewModelTest :
                         .filterIsInstance<ChapterOutlineRow.ChapterRow>()
                         .map { it.chapter.id } shouldBe ["c0", "c1"]
                     cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("on a server without part and book titles no marker can be changed, and none is suggested") {
+            val headings = MutableStateFlow<FeatureAvailability>(FeatureAvailability.ServerUnknown)
+            val titled =
+                chapters(0L, 300_000L, 900_000L).mapIndexed { index, chapter ->
+                    if (index == 1) chapter.copy(title = "Part Two", partTitle = "Part Two") else chapter
+                }
+            val [vm, _, _] = rig(initial = titled, headings = headings)
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    val before = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
+                    before.headings shouldBe FeatureAvailability.ServerUnknown
+                    before.partSuggestion shouldBe null
+
+                    vm.startMarker("c0", ChapterMarkerTier.Part, "Part One")
+                    vm.saveMarker("c1", ChapterMarkerTier.Part, "Renamed", toChapterId = "c2")
+                    vm.removeMarker("c1", ChapterMarkerTier.Part)
+                    vm.acceptPartSuggestion()
+                    expectNoEvents()
+
+                    headings.value = FeatureAvailability.Available
+                    awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().headings.isAvailable shouldBe true
+                    vm.startMarker("c0", ChapterMarkerTier.Part, "Part One")
+                    awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().chapters[0].partTitle shouldBe "Part One"
                 }
             }
         }

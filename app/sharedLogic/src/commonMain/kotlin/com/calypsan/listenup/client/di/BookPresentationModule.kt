@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.data.connection.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.bulkedit.BulkEditApplier
 import com.calypsan.listenup.client.domain.model.signedInUserId
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -48,6 +50,8 @@ internal val bookPresentationModule =
                 playhead = get(),
                 loadedBookRetry = get(),
                 observeBookOrders = get<ObserveBookOrdersUseCase>()::invoke,
+                startDayAvailability = get<FeatureAvailabilities>().observe(ServerFeature.START_DAY),
+                finishDayAvailability = get<FeatureAvailabilities>().observe(ServerFeature.FINISH_DAY),
             )
         }
         factory { params ->
@@ -135,6 +139,7 @@ internal val bookPresentationModule =
                 errorBus = get(),
                 engine = get(),
                 playerSession = get(),
+                headingsAvailability = get<FeatureAvailabilities>().observe(ServerFeature.CHAPTER_HEADINGS),
             )
         }
         factory {

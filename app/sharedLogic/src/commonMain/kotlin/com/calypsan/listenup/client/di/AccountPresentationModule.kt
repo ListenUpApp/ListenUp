@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.api.LibraryAdminService
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.data.connection.FeatureAvailabilities
 import com.calypsan.listenup.client.data.remote.rpcChannel
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.download.DownloadFileManager
@@ -48,6 +50,7 @@ internal val profilePresentationModule =
                 profileEditRepository = get(),
                 userRepository = get(),
                 userProfileRepository = get(),
+                photoFramingAvailability = get<FeatureAvailabilities>().observe(ServerFeature.IMAGE_FRAMING),
             )
         }
     }
@@ -104,6 +107,9 @@ internal val settingsPresentationModule =
                 appVersion = get(named("clientVersion")),
                 errorBus = get(),
                 appScope = get(qualifier = named(APP_SCOPE)),
+                bedtimeAvailability = get<FeatureAvailabilities>().observe(ServerFeature.BEDTIME),
+                statsTimeZoneAvailability = get<FeatureAvailabilities>().observe(ServerFeature.STATS_TIME_ZONE),
+                sleepTimerOffAvailability = get<FeatureAvailabilities>().observe(ServerFeature.DEFAULT_SLEEP_TIMER_OFF),
             )
         }
         // Search in Settings: finds a setting by name, description or an everyday word for it.
@@ -113,6 +119,7 @@ internal val settingsPresentationModule =
                 permissionsRepository = get(),
                 hardcoverRepository = get(),
                 userPreferencesRepository = get(),
+                statsTimeZoneAvailability = get<FeatureAvailabilities>().observe(ServerFeature.STATS_TIME_ZONE),
             )
         }
         // Settings → Account → Hardcover: connect, sync, the books that need a match, disconnect.

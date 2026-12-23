@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import dev.mokkery.verifySuspend
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.core.ContributorId
@@ -86,6 +87,7 @@ class ContributorDetailViewModelTest :
                     permissionsRepository = permissions,
                     contributorEditRepository = contributorEditRepository,
                     errorBus = errorBus,
+                    photoFramingAvailability = flowOf(FeatureAvailability.Available),
                 )
         }
 

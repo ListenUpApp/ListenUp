@@ -8,12 +8,19 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.metadata.MetadataLocale
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ExternalRatingSource
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.domain.usecase.admin.LoadServerSettingsUseCase
 import com.calypsan.listenup.client.domain.usecase.admin.UpdateServerSettingsUseCase
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -31,9 +38,17 @@ class AdminSettingsViewModel(
     private val loadServerSettingsUseCase: LoadServerSettingsUseCase,
     private val updateServerSettingsUseCase: UpdateServerSettingsUseCase,
     private val errorBus: ErrorBus,
+    holdNewBooksAvailability: Flow<FeatureAvailability>,
+    metadataRegionAvailability: Flow<FeatureAvailability>,
 ) : ViewModel() {
     val state: StateFlow<AdminSettingsUiState>
         field = MutableStateFlow<AdminSettingsUiState>(AdminSettingsUiState.Loading)
+
+    /** Whether the server can keep the inbox switch and the store region; held live, so settings loaded later know. */
+    private val holdNewBooks: StateFlow<FeatureAvailability> =
+        holdNewBooksAvailability.stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
+    private val metadataRegion: StateFlow<FeatureAvailability> =
+        metadataRegionAvailability.stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     /** Baseline values from the server, used to compute dirty state. */
     private var savedServerName: String = ""
@@ -44,6 +59,12 @@ class AdminSettingsViewModel(
 
     init {
         loadSettings()
+        holdNewBooks
+            .onEach { availability -> updateReady { it.copy(holdNewBooksAvailability = availability) } }
+            .launchIn(viewModelScope)
+        metadataRegion
+            .onEach { availability -> updateReady { it.copy(metadataRegionAvailability = availability) } }
+            .launchIn(viewModelScope)
     }
 
     fun loadSettings() {
@@ -76,6 +97,8 @@ class AdminSettingsViewModel(
                             holdNewBooksForReview = result.data.holdNewBooksForReview,
                             pushNotificationsEnabled = result.data.pushNotificationsEnabled,
                             metadataRegion = result.data.metadataRegion,
+                            holdNewBooksAvailability = holdNewBooks.value,
+                            metadataRegionAvailability = metadataRegion.value,
                         )
                     }
                 }
@@ -145,6 +168,7 @@ class AdminSettingsViewModel(
      * server-confirmed value if the save fails.
      */
     fun setHoldNewBooksForReview(enabled: Boolean) {
+        if (!readyState { holdNewBooksAvailability.isAvailable }) return
         // Optimistically reflect the flip so the switch tracks the tap.
         updateReady { it.copy(holdNewBooksForReview = enabled).withDirty() }
         viewModelScope.launch {
@@ -206,6 +230,7 @@ class AdminSettingsViewModel(
      * reverted to the last server-confirmed store if the save fails.
      */
     fun setMetadataRegion(region: String) {
+        if (!readyState { metadataRegionAvailability.isAvailable }) return
         updateReady { it.copy(metadataRegion = region) }
         viewModelScope.launch {
             when (val result = updateServerSettingsUseCase.updateMetadataRegion(region)) {
@@ -413,6 +438,10 @@ class AdminSettingsViewModel(
         }
     }
 
+    /** Whether the page has loaded and [condition] holds for what it shows. */
+    private inline fun readyState(condition: AdminSettingsUiState.Ready.() -> Boolean): Boolean =
+        (state.value as? AdminSettingsUiState.Ready)?.condition() == true
+
     /**
      * Recompute [AdminSettingsUiState.Ready.isDirty] by comparing the edit-buffer fields
      * against the saved baseline captured from the server.
@@ -455,6 +484,8 @@ sealed interface AdminSettingsUiState {
      * @property areSourcesSettled whether [ratingSources] and [hardcoverSource] have both been asked for and
      *   answered, or failed to: until then those sections may still appear, and nothing on the page can be counted
      *   on to stay where it is. A load that is cancelled settles nothing. It stays true through a later refresh.
+     * @property holdNewBooksAvailability whether the server can keep [holdNewBooksForReview].
+     * @property metadataRegionAvailability whether the server can keep [metadataRegion].
      */
     data class Ready(
         val serverName: String = "",
@@ -469,6 +500,8 @@ sealed interface AdminSettingsUiState {
         val error: AppError? = null,
         val metadataRegion: String = MetadataLocale.DEFAULT.region,
         val areSourcesSettled: Boolean = false,
+        val holdNewBooksAvailability: FeatureAvailability = FeatureAvailability.Available,
+        val metadataRegionAvailability: FeatureAvailability = FeatureAvailability.Available,
     ) : AdminSettingsUiState
 
     /** Terminal state when the initial settings load fails. */

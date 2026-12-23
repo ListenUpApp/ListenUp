@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.settings
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
@@ -13,6 +14,7 @@ import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBrokenReason
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.core.error.ErrorBus
@@ -100,6 +102,10 @@ class SettingsViewModelTest :
                     ),
                 )
 
+            val bedtimeAvailability = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+            val statsTimeZoneAvailability = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+            val sleepTimerOffAvailability = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+
             fun build(
                 syncedPreferences: UserPreferencesRepository = userPreferencesRepository,
                 deviceZoneId: String = "Europe/London",
@@ -119,6 +125,9 @@ class SettingsViewModelTest :
                     errorBus = errorBus,
                     appScope = appScope,
                     deviceZoneId = { deviceZoneId },
+                    bedtimeAvailability = bedtimeAvailability,
+                    statsTimeZoneAvailability = statsTimeZoneAvailability,
+                    sleepTimerOffAvailability = sleepTimerOffAvailability,
                 )
         }
 
@@ -769,6 +778,65 @@ class SettingsViewModelTest :
                 fixture.permissions.granted.value = setOf(Permission.CURATE_LIBRARY)
                 advanceUntilIdle()
                 viewModel.canCurateLibrary.value shouldBe true
+            }
+        }
+
+        // ========== Options the server can't keep ==========
+
+        test("what an old server can't keep is shown as unavailable, and nothing is written") {
+            runTest {
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", serverVersion = "0.9.1", isAdmin = false)
+                val fixture = createFixture()
+                fixture.bedtimeAvailability.value = tooOld
+                fixture.statsTimeZoneAvailability.value = tooOld
+                fixture.sleepTimerOffAvailability.value = tooOld
+                val preferences = FakeUserPreferencesRepository()
+                val before = preferences.observePreferences().first()
+                val vm = fixture.build(syncedPreferences = preferences)
+                advanceUntilIdle()
+
+                vm.setBedtimeEnabled(true)
+                vm.setBedtimeLength(SleepTimerMode.EndOfChapter)
+                vm.setStatsTimeZoneAutomatic(false)
+                vm.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                vm.setDefaultSleepTimerMin(null)
+                advanceUntilIdle()
+
+                vm.state.value.bedtimeAvailability shouldBe tooOld
+                vm.state.value.statsTimeZoneAvailability shouldBe tooOld
+                vm.state.value.sleepTimerOffAvailability shouldBe tooOld
+                preferences.observePreferences().first() shouldBe before
+            }
+        }
+
+        test("only Off needs a newer server: a default sleep timer length is still saved") {
+            runTest {
+                val fixture = createFixture()
+                fixture.sleepTimerOffAvailability.value = FeatureAvailability.ServerUnknown
+                val preferences = FakeUserPreferencesRepository()
+                val vm = fixture.build(syncedPreferences = preferences)
+                advanceUntilIdle()
+
+                vm.setDefaultSleepTimerMin(45)
+                advanceUntilIdle()
+
+                vm.state.value.defaultSleepTimerMin shouldBe 45
+            }
+        }
+
+        test("Bedtime comes alive when the server is updated while Settings is open") {
+            runTest {
+                val fixture = createFixture()
+                fixture.bedtimeAvailability.value = FeatureAvailability.ServerUnknown
+                val vm = fixture.build(syncedPreferences = FakeUserPreferencesRepository())
+                advanceUntilIdle()
+
+                fixture.bedtimeAvailability.value = FeatureAvailability.Available
+                advanceUntilIdle()
+                vm.setBedtimeEnabled(true)
+                advanceUntilIdle()
+
+                vm.state.value.bedtime.enabled shouldBe true
             }
         }
     })
