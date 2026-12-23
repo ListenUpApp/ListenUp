@@ -40,7 +40,9 @@ class DatabaseHandle(
     }
 
     /** Ends a swap whose [reopenPool] failed for good: work stays refused, and [close] need not wait for it. */
-    fun abandonSwap() = sqlDriver.abandonSwap()
+    fun abandonSwap() {
+        sqlDriver.abandonSwap()
+    }
 
     /** The sync revision counter in the db file as it stands, or null when the row is absent. */
     fun revisionCounter(): Long? =

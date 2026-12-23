@@ -99,7 +99,9 @@ class SwappableSqlDriver(
     }
 
     /** Ends a swap that has no driver to install, so a shutdown does not wait for it. Work stays refused. */
-    fun abandonSwap() = endSwap()
+    fun abandonSwap() {
+        endSwap()
+    }
 
     private fun endSwap() {
         if (swapHeld.compareAndSet(expect = true, update = false)) inFlight.decrementAndGet()
