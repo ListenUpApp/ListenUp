@@ -33584,6 +33584,39 @@
         }
       }
     },
+    "widget.sample_author": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mara Ellison"
+          }
+        }
+      }
+    },
+    "widget.sample_chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perihelion"
+          }
+        }
+      }
+    },
+    "widget.sample_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Long Orbit"
+          }
+        }
+      }
+    },
     "widget.sign_in": {
       "extractionState": "manual",
       "localizations": {

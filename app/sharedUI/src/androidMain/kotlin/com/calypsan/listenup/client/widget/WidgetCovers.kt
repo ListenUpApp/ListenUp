@@ -44,10 +44,12 @@ internal class WidgetCovers(
     override suspend fun load(books: List<NowListeningBook>): Map<String, Bitmap> =
         withContext(dispatcher) {
             held =
-                books
-                    .mapNotNull { book ->
-                        book.key.let { key -> (held[key] ?: decode(book))?.let { key to it } }
-                    }.toMap()
+                buildMap {
+                    for (book in books) {
+                        val cover = held[book.key] ?: decode(book) ?: continue
+                        put(book.key, cover)
+                    }
+                }
             held.mapKeys { [key, _] -> key.bookId }
         }
 
@@ -59,14 +61,14 @@ internal class WidgetCovers(
             .any { it is AppResult.Success && it.data }
 
     private fun decode(book: NowListeningBook): Bitmap? = decodeCover(locator.coverFile(book.bookId))
-
-    private val NowListeningBook.key: CoverKey get() = CoverKey(bookId, coverHash)
-
-    private data class CoverKey(
-        val bookId: String,
-        val coverHash: String?,
-    )
 }
+
+private data class CoverKey(
+    val bookId: String,
+    val coverHash: String?,
+)
+
+private val NowListeningBook.key: CoverKey get() = CoverKey(bookId, coverHash)
 
 /** [file] decoded no smaller than it will be drawn and then scaled to [WIDGET_COVER_PX], or null if it is no picture. */
 private fun decodeCover(file: File): Bitmap? {
@@ -126,11 +128,18 @@ internal fun generatedCover(
                 color = ink.copy(alpha = 0.18f).toArgb()
             }
         val inset = side * 0.06f
-        canvas.drawRoundRect(inset, inset, side - inset, side - inset, radiusPx * 0.66f, radiusPx * 0.66f, frame)
+        val frameRadius = radiusPx * 0.66f
+        canvas.drawRoundRect(inset, inset, side - inset, side - inset, frameRadius, frameRadius, frame)
 
-        val titleText = coverText(title, side, sizeFraction = 0.135f, color = ink, maxLines = 3)
+        val titleText = coverText(text = title, side = side, sizeFraction = 0.135f, color = ink, maxLines = 3)
         val authorText =
-            coverText(author.uppercase(), side, sizeFraction = 0.052f, color = ink.copy(alpha = 0.78f), maxLines = 1)
+            coverText(
+                text = author.uppercase(),
+                side = side,
+                sizeFraction = 0.052f,
+                color = ink.copy(alpha = 0.78f),
+                maxLines = 1,
+            )
         val ruleGap = side * 0.045f
         val authorHeight = if (author.isBlank()) 0f else ruleGap * 2 + authorText.height
         canvas.translate((side - titleText.width) / 2, (side - titleText.height - authorHeight) / 2)
@@ -139,7 +148,9 @@ internal fun generatedCover(
             canvas.translate(0f, titleText.height + ruleGap)
             val rule = Paint().apply { color = ink.copy(alpha = 0.45f).toArgb() }
             val middle = titleText.width / 2f
-            canvas.drawRect(middle - side * 0.08f, 0f, middle + side * 0.08f, maxOf(1f, side * 0.012f), rule)
+            val halfRule = side * 0.08f
+            val ruleHeight = maxOf(1f, side * 0.012f)
+            canvas.drawRect(middle - halfRule, 0f, middle + halfRule, ruleHeight, rule)
             canvas.translate(0f, ruleGap)
             authorText.draw(canvas)
         }
@@ -158,8 +169,9 @@ private fun coverText(
             typeface = Typeface.DEFAULT_BOLD
             this.color = color.toArgb()
         }
+    val lineWidth = side * 0.72f
     return StaticLayout.Builder
-        .obtain(text, 0, text.length, paint, (side * 0.72f).toInt())
+        .obtain(text, 0, text.length, paint, lineWidth.toInt())
         .setAlignment(Layout.Alignment.ALIGN_CENTER)
         .setIncludePad(false)
         .setMaxLines(maxLines)

@@ -28,13 +28,13 @@ private val CHECK_AFTER = 10.minutes
 internal class AndroidWidgetHost(
     private val context: Context,
 ) : WidgetHost {
-    final override val isPlaced: StateFlow<Boolean>
+    final override val placed: StateFlow<Boolean>
         field = MutableStateFlow(hasWidgets())
 
     final override val redraws: StateFlow<Int>
         field = MutableStateFlow(0)
 
-    override val isScreenOn: Flow<Boolean> =
+    override val screenOn: Flow<Boolean> =
         callbackFlow {
             val power = context.getSystemService(PowerManager::class.java)
             val receiver =
@@ -55,7 +55,7 @@ internal class AndroidWidgetHost(
 
     /** A widget was placed or removed, or the system asked for a fresh drawing. */
     fun onWidgetsChanged() {
-        isPlaced.value = hasWidgets()
+        placed.value = hasWidgets()
         redraws.update { it + 1 }
     }
 

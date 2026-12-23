@@ -120,7 +120,12 @@ internal fun PlayerPhase.isPausable(): Boolean =
         PlayerPhase.Reconnecting,
         -> true
 
-        else -> false
+        PlayerPhase.Restored,
+        PlayerPhase.Paused,
+        PlayerPhase.Finished,
+        is PlayerPhase.Failed,
+        is PlayerPhase.Unavailable,
+        -> false
     }
 
 /** Carries out a [WidgetCommand], and leaves the widget showing what came of it. */

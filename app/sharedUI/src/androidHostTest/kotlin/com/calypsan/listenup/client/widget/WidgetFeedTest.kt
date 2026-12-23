@@ -34,7 +34,7 @@ class WidgetFeedTest :
             runTest {
                 val rig = Rig(this, placed = false)
                 rig.content.value = listening()
-                rig.host.isPlaced.value = true
+                rig.host.placed.value = true
                 rig.content.value = listening(isPlaying = true)
                 rig.host.drawn shouldContainExactly [listening(), listening(isPlaying = true)]
             }
@@ -60,10 +60,10 @@ class WidgetFeedTest :
                 val start = listening(isPlaying = true)
                 val later = start.copy(book = orbit.copy(progress = 0.5f, timeLeftMs = 1L))
                 rig.content.value = start
-                rig.host.isScreenOn.value = false
+                rig.host.screenOn.value = false
                 rig.content.value = later
                 rig.host.drawn shouldContainExactly [start]
-                rig.host.isScreenOn.value = true
+                rig.host.screenOn.value = true
                 rig.host.drawn shouldContainExactly [start, later]
             }
         }
@@ -72,7 +72,7 @@ class WidgetFeedTest :
             runTest {
                 val rig = Rig(this)
                 rig.content.value = listening(isPlaying = true)
-                rig.host.isScreenOn.value = false
+                rig.host.screenOn.value = false
                 val steps =
                     listOf(
                         listening(isPlaying = true, chapter = ChapterName.Untitled(2)),
@@ -92,7 +92,7 @@ class WidgetFeedTest :
                 rig.content.value = listening()
                 rig.host.isWatched shouldBe false
                 rig.content.value = listening(isPlaying = true)
-                rig.host.isPlaced.value = false
+                rig.host.placed.value = false
                 rig.host.isWatched shouldBe false
                 rig.feed.model.value shouldBe null
             }
@@ -124,12 +124,9 @@ class WidgetFeedTest :
                 rig.content.value = listening()
                 rig.strings = testStrings.copy(playBook = "Speel %1\$s")
                 rig.host.redraws.update { it + 1 }
-                rig.feed.model.value
-                    ?.strings
-                    ?.playBook shouldBe "Speel %1\$s"
+                rig.model().strings.playBook shouldBe "Speel %1\$s"
                 rig.wallpaper.value = false
-                rig.feed.model.value
-                    ?.usesWallpaperColors shouldBe false
+                rig.model().usesWallpaperColors shouldBe false
             }
         }
 
@@ -153,21 +150,30 @@ private class Rig(
     val wallpaper = MutableStateFlow(true)
     val covers = FakeCovers()
     var strings = testStrings
-    val host = FakeHost(placed) { feed.model.value?.content }
+    val host = FakeHost(placed)
     val feed: WidgetFeed =
-        WidgetFeed(content.filterNotNull(), wallpaper, covers, host, loadStrings = { strings })
+        WidgetFeed(
+            nowListening = content.filterNotNull(),
+            usesWallpaperColors = wallpaper,
+            covers = covers,
+            host = host,
+            loadStrings = { strings },
+        )
+
+    fun model(): WidgetModel = checkNotNull(feed.model.value)
 
     init {
+        host.shown = { feed.model.value?.content }
         scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) { feed.run() }
     }
 }
 
 private class FakeHost(
-    placed: Boolean,
-    private val shown: () -> NowListening?,
+    isPlaced: Boolean,
 ) : WidgetHost {
-    override val isPlaced = MutableStateFlow(placed)
-    override val isScreenOn = MutableStateFlow(true)
+    var shown: () -> NowListening? = { null }
+    override val placed = MutableStateFlow(isPlaced)
+    override val screenOn = MutableStateFlow(true)
     override val redraws = MutableStateFlow(0)
     val drawn = mutableListOf<NowListening?>()
     var isWatched = false

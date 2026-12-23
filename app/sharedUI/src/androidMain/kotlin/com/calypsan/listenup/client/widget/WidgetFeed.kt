@@ -9,7 +9,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,9 +21,10 @@ private val logger = KotlinLogging.logger {}
 /** What the phone's home screen offers the widget. A seam over the system so [WidgetFeed] is testable. */
 internal interface WidgetHost {
     /** Whether any widget is on a home screen. */
-    val isPlaced: StateFlow<Boolean>
+    val placed: StateFlow<Boolean>
 
-    val isScreenOn: Flow<Boolean>
+    /** Whether the screen is on. */
+    val screenOn: Flow<Boolean>
 
     /** Counts up when the widget must be drawn afresh though its content is unchanged, as when the language changes. */
     val redraws: StateFlow<Int>
@@ -59,18 +59,17 @@ internal class WidgetFeed(
     private val host: WidgetHost,
     private val loadStrings: suspend () -> WidgetStrings,
 ) {
-    private val shown = MutableStateFlow<WidgetModel?>(null)
-
     /** What the widget draws, or null before anything is known. */
-    val model: StateFlow<WidgetModel?> = shown.asStateFlow()
+    val model: StateFlow<WidgetModel?>
+        field = MutableStateFlow(null)
 
     /** Follows the player and the library until the caller's scope is cancelled. */
     suspend fun run() {
-        host.isPlaced.collectLatest { isPlaced ->
+        host.placed.collectLatest { isPlaced ->
             if (isPlaced) {
                 follow()
             } else {
-                shown.value = null
+                model.value = null
                 host.watchOver(isPlaying = false)
             }
         }
@@ -84,17 +83,21 @@ internal class WidgetFeed(
     }
 
     private suspend fun follow() {
-        combine(nowListening.whileSeen(host.isScreenOn), usesWallpaperColors, host.redraws, ::Triple)
-            .collectLatest { [content, wallpaper, _] ->
-                try {
-                    show(content, wallpaper)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // The next change draws again; a widget that failed once must not stop the ones after it.
-                    logger.warn(e) { "Could not draw the home-screen widget" }
-                }
+        combine(
+            flow = nowListening.whileSeen(host.screenOn),
+            flow2 = usesWallpaperColors,
+            flow3 = host.redraws,
+            transform = ::Triple,
+        ).collectLatest { [content, wallpaper, _] ->
+            try {
+                show(content, wallpaper)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The next change draws again; a widget that failed once must not stop the ones after it.
+                logger.warn(e) { "Could not draw the home-screen widget" }
             }
+        }
     }
 
     private suspend fun show(
@@ -102,21 +105,27 @@ internal class WidgetFeed(
         wallpaper: Boolean,
     ) {
         val books = (content as? NowListening.Listening)?.let { [it.book] + it.upNext }.orEmpty()
-        val model = WidgetModel(content, covers.load(books), loadStrings(), wallpaper)
-        publish(model)
-        if (covers.fetchMissing(books)) publish(model.copy(covers = covers.load(books)))
+        val latest =
+            WidgetModel(
+                content = content,
+                covers = covers.load(books),
+                strings = loadStrings(),
+                usesWallpaperColors = wallpaper,
+            )
+        publish(latest)
+        if (covers.fetchMissing(books)) publish(latest.copy(covers = covers.load(books)))
     }
 
-    private suspend fun publish(model: WidgetModel) {
-        shown.value = model
-        host.watchOver(model.isPlaying)
+    private suspend fun publish(latest: WidgetModel) {
+        model.value = latest
+        host.watchOver(latest.isPlaying)
         host.draw()
     }
 }
 
 /** This content, except that time passing alone ([differsOnlyInTime]) waits for the screen to come on. */
-private fun Flow<NowListening>.whileSeen(isScreenOn: Flow<Boolean>): Flow<NowListening> =
-    combine(isScreenOn, ::Pair)
+private fun Flow<NowListening>.whileSeen(screenOn: Flow<Boolean>): Flow<NowListening> =
+    combine(screenOn, ::Pair)
         .runningFold<Pair<NowListening, Boolean>, NowListening?>(null) { drawn, [latest, isOn] ->
             if (!isOn && drawn?.differsOnlyInTime(latest) == true) drawn else latest
         }.filterNotNull()

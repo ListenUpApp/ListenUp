@@ -104,7 +104,7 @@ private fun coverAndButton(
     val margin = margin(isNarrow)
     val button = if (isNarrow) SMALL_BUTTON else BUTTON
     val room = minOf(size.height - verticalMargin(size, margin) * 2, size.width - margin * 2 - button - LINE_GAP)
-    return bare(size, WidgetShape.COVER_AND_BUTTON, margin, button).copy(
+    return bare(size = size, shape = WidgetShape.COVER_AND_BUTTON, margin = margin, button = button).copy(
         titleLines = if (size.height - verticalMargin(size, margin) * 2 >= INVITE_LINE * 2 * fontScale) 2 else 1,
         isLargeText = fontScale > LARGEST_ORDINARY_TEXT,
         cover = (if (isNarrow) 50.dp else 72.dp).coerceAtMost(room),
@@ -123,7 +123,7 @@ private fun row(
     val button = if (isNarrow) SMALL_BUTTON else BUTTON
     val cover = (if (isNarrow) 60.dp else 75.dp).coerceAtMost(room)
     val hasBar = !isLarge && room >= (TITLE_LINE + SMALL_LINE) * fontScale + LINE_GAP * 2 + BAR_HEIGHT
-    return bare(size, WidgetShape.ROW, margin, button).copy(
+    return bare(size = size, shape = WidgetShape.ROW, margin = margin, button = button).copy(
         cover = cover.takeUnless { isLarge },
         bar = (size.width - margin * 2 - cover - gap * 2 - button).takeIf { hasBar },
         isLargeText = isLarge,
@@ -146,7 +146,12 @@ private fun square(
     val timeWraps = isNarrow && isLarge
     val barRoom = if (isLarge) 0.dp else BAR_HEIGHT + LINE_GAP * 2
     val textRoom = size.height - verticalMargin(size, margin) * 2 - cover - barRoom
-    return bare(size, WidgetShape.SQUARE, margin, if (isNarrow) SMALL_BUTTON else BUTTON).copy(
+    return bare(
+        size = size,
+        shape = WidgetShape.SQUARE,
+        margin = margin,
+        button = if (isNarrow) SMALL_BUTTON else BUTTON,
+    ).copy(
         cover = cover,
         bar = (size.width - margin * 2).takeUnless { isLarge },
         // On a narrow grid large text breaks the time left over two lines, which matter more than the title's second.
@@ -169,7 +174,7 @@ private fun wide(
             size.width < NARROW_ROW -> 96.dp
             else -> 120.dp
         }
-    return bare(size, WidgetShape.WIDE, margin, BUTTON)
+    return bare(size = size, shape = WidgetShape.WIDE, margin = margin, button = BUTTON)
         .copy(
             cover = cover.coerceAtMost(textRoom),
             bar = size.width - margin * 2 - WIDE_GAP - BUTTON,
@@ -190,7 +195,7 @@ private fun tall(
     val rowHeight = if (isLarge) TALL_TEXT_ROW * fontScale else ordinaryRow(room)
     val rows = ((room + ROW_SEAM) / (rowHeight + ROW_SEAM)).toInt().coerceIn(0, NowListening.MAX_UP_NEXT)
     val layout =
-        bare(size, WidgetShape.TALL, margin, BUTTON).copy(
+        bare(size = size, shape = WidgetShape.TALL, margin = margin, button = BUTTON).copy(
             cover = cover.takeUnless { isLarge },
             bar = size.width - margin * 2,
             rows = rows,

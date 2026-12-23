@@ -70,17 +70,25 @@ private val states: Map<String, WidgetModel?> =
 @Config(qualifiers = "xhdpi")
 class WidgetPicturesTest {
     @Test
-    fun everySizeAndStateFitsInLightAndDark(): Unit = drawAll("api35")
+    fun everySizeAndStateFitsInLightAndDark() {
+        drawAll("api35")
+    }
 
     @Test
     @Config(sdk = [30])
-    fun everySizeAndStateFitsOnAndroid11(): Unit = drawAll("api30")
+    fun everySizeAndStateFitsOnAndroid11() {
+        drawAll("api30")
+    }
 
     @Test
-    fun theLargestTextFits(): Unit = drawAll("large-text", fontScale = 2f)
+    fun theLargestTextFits() {
+        drawAll("large-text", fontScale = 2f)
+    }
 
     @Test
-    fun wallpaperColoursFit(): Unit = drawAll("wallpaper") { it?.copy(usesWallpaperColors = true) }
+    fun wallpaperColoursFit() {
+        drawAll("wallpaper") { it?.copy(usesWallpaperColors = true) }
+    }
 
     @Test
     fun talkBackReadsTheBookTheButtonAndEachRow(): Unit =

@@ -20,6 +20,9 @@ internal val testStrings =
         summaryWithoutAuthor = "%1\$s, %2\$s",
         untitledChapter = "Chapter %1\$d",
         wholeBook = "Whole book",
+        sampleTitle = "The Long Orbit",
+        sampleAuthor = "Mara Ellison",
+        sampleChapter = "Perihelion",
     )
 
 internal fun widgetBook(

@@ -3143,6 +3143,9 @@
   "widget": {
     "pause_book": "Pause %1$s",
     "play_book": "Play %1$s",
+    "sample_author": "Mara Ellison",
+    "sample_chapter": "Perihelion",
+    "sample_title": "The Long Orbit",
     "sign_in": "Sign in to ListenUp",
     "sign_in_hint": "The book you are listening to shows here.",
     "sign_in_short": "Sign in",

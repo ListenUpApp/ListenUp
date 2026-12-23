@@ -132,14 +132,14 @@ internal fun sampleWidgetModel(strings: WidgetStrings): WidgetModel =
                 book =
                     NowListeningBook(
                         bookId = "sample",
-                        title = "The Long Orbit",
-                        authorNames = "Mara Ellison",
+                        title = strings.sampleTitle,
+                        authorNames = strings.sampleAuthor,
                         coverPath = null,
                         coverHash = null,
                         progress = 0.42f,
                         timeLeftMs = (5.hours + 36.minutes).inWholeMilliseconds,
                     ),
-                chapter = ChapterName.Titled("Perihelion"),
+                chapter = ChapterName.Titled(strings.sampleChapter),
                 isPlaying = false,
                 upNext = [],
             ),

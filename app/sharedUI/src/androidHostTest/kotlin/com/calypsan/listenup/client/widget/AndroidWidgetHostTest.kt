@@ -47,11 +47,11 @@ class AndroidWidgetHostTest {
     @Test
     fun aWidgetIsNoticedWhenPlaced() {
         val host = AndroidWidgetHost(context)
-        host.isPlaced.value shouldBe false
+        host.placed.value shouldBe false
         shadowOf(AppWidgetManager.getInstance(context))
             .createWidget(NowListeningWidgetReceiver::class.java, com.calypsan.listenup.client.composeapp.R.layout.widget_loading)
         host.onWidgetsChanged()
-        host.isPlaced.value shouldBe true
+        host.placed.value shouldBe true
         host.redraws.value shouldBe 1
     }
 

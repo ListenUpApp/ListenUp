@@ -41,6 +41,7 @@ import androidx.glance.unit.ColorProvider
 import com.calypsan.listenup.client.composeapp.R
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.presentation.nowlistening.NowListeningBook
+import java.util.Locale
 
 /** What each tap does. */
 internal interface WidgetActions {
@@ -76,24 +77,31 @@ internal fun WidgetContent(
     val colors = widgetColors(model?.usesWallpaperColors != false)
     when (val content = model?.content) {
         null -> {
-            Surface(colors, layout, actions?.openApp(), label = null) { LoadingContent(layout, colors) }
+            Surface(colors = colors, layout = layout, onClick = actions?.openApp(), label = null) {
+                LoadingContent(layout, colors)
+            }
         }
 
         NowListening.SignedOut -> {
-            Surface(colors, layout, actions?.openApp(), model.strings.signIn) {
+            Surface(colors = colors, layout = layout, onClick = actions?.openApp(), label = model.strings.signIn) {
                 Invitation(layout, colors, Invite.signIn(model.strings))
             }
         }
 
         NowListening.NothingPlayed -> {
-            Surface(colors, layout, actions?.openLibrary(), model.strings.startBook) {
+            Surface(colors = colors, layout = layout, onClick = actions?.openLibrary(), label = model.strings.startBook) {
                 Invitation(layout, colors, Invite.startBook(model.strings))
             }
         }
 
         is NowListening.Listening -> {
-            val scene = BookScene(content, model, layout, colors, actions)
-            Surface(colors, layout, actions?.openPlayer(content.book.bookId), model.strings.summaryOf(content.book)) {
+            val scene = BookScene(shown = content, model = model, layout = layout, colors = colors, actions = actions)
+            Surface(
+                colors = colors,
+                layout = layout,
+                onClick = actions?.openPlayer(content.book.bookId),
+                label = model.strings.summaryOf(content.book),
+            ) {
                 when (layout.shape) {
                     WidgetShape.COVER_AND_BUTTON -> scene.CoverAndButton()
                     WidgetShape.ROW -> scene.RowContent()
@@ -153,8 +161,8 @@ private class BookScene(
     fun RowContent() {
         val gap = if (layout.button < 56.dp) NARROW_ROW_GAP else ROW_GAP
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            layout.cover?.let {
-                Cover(book, it)
+            layout.cover?.let { side ->
+                Cover(book, side)
                 Gap(gap)
             }
             Column(GlanceModifier.defaultWeight()) {
@@ -186,8 +194,8 @@ private class BookScene(
     fun WideContent() {
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth()) {
-                layout.cover?.let {
-                    Cover(book, it)
+                layout.cover?.let { side ->
+                    Cover(book, side)
                     Gap(WIDE_GAP)
                 }
                 Facts(GlanceModifier.defaultWeight().padding(top = 2.dp))
@@ -208,8 +216,8 @@ private class BookScene(
     fun TallContent() {
         Column(GlanceModifier.fillMaxSize()) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                layout.cover?.let {
-                    Cover(book, it)
+                layout.cover?.let { side ->
+                    Cover(book, side)
                     Gap(ROW_GAP)
                 }
                 if (layout.isLargeText) {
@@ -242,7 +250,12 @@ private class BookScene(
         Column(modifier) {
             Title()
             if (layout.showsAuthor && book.authorNames.isNotBlank()) {
-                Label(book.authorNames, 14.sp, colors.onSurfaceVariant, GlanceModifier.padding(top = layout.factGap))
+                Label(
+                    text = book.authorNames,
+                    size = 14.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = GlanceModifier.padding(top = layout.factGap),
+                )
             }
             val chapter = shown.chapter
             if (layout.showsChapter && chapter != null) {
@@ -259,7 +272,13 @@ private class BookScene(
 
     @Composable
     private fun Title() {
-        Label(book.title, 16.sp, colors.onSurface, weight = FontWeight.Medium, maxLines = layout.titleLines)
+        Label(
+            text = book.title,
+            size = 16.sp,
+            color = colors.onSurface,
+            weight = FontWeight.Medium,
+            maxLines = layout.titleLines,
+        )
     }
 
     @Composable
@@ -277,7 +296,8 @@ private class BookScene(
     @Composable
     private fun PlayButton() {
         val strings = model.strings
-        val label = (if (shown.isPlaying) strings.pauseBook else strings.playBook).format(book.title)
+        val label =
+            (if (shown.isPlaying) strings.pauseBook else strings.playBook).format(Locale.getDefault(), book.title)
         Box(
             modifier =
                 GlanceModifier
@@ -340,7 +360,7 @@ private class BookScene(
         next: NowListeningBook,
         @DrawableRes shape: Int,
     ) {
-        val label = model.strings.playBook.format(next.title)
+        val label = model.strings.playBook.format(Locale.getDefault(), next.title)
         Row(
             modifier =
                 GlanceModifier
@@ -357,7 +377,7 @@ private class BookScene(
                 Gap(12.dp)
             }
             Column(GlanceModifier.defaultWeight()) {
-                Label(next.title, 14.sp, colors.onSurface, weight = FontWeight.Medium)
+                Label(text = next.title, size = 14.sp, color = colors.onSurface, weight = FontWeight.Medium)
                 Label(next.timeLeft, 12.sp, colors.onSurfaceVariant)
             }
             if (!layout.isLargeText) {
@@ -377,7 +397,12 @@ private class BookScene(
         val source = model.covers[of.bookId]
         val picture =
             remember(source, of.bookId, of.title, of.authorNames, side, density) {
-                coverPicture(of, source, (side.value * density).toInt(), corner.value * density)
+                coverPicture(
+                    book = of,
+                    source = source,
+                    sidePx = (side.value * density).toInt(),
+                    radiusPx = corner.value * density,
+                )
             }
         Image(
             provider = ImageProvider(picture),
@@ -395,10 +420,19 @@ private fun coverPicture(
     radiusPx: Float,
 ): Bitmap =
     source?.let { squareCover(it, sidePx, radiusPx) }
-        ?: generatedCover(book.bookId, book.title, book.authorNames, sidePx, radiusPx)
+        ?: generatedCover(
+            bookId = book.bookId,
+            title = book.title,
+            author = book.authorNames,
+            sidePx = sidePx,
+            radiusPx = radiusPx,
+        )
 
 private val COVER_CORNER = 12.dp
 private val BAR_GAP = 4.dp
+
+/** How much of its tile the "start a book" glyph fills. */
+private const val BOOK_IN_TILE = 0.45f
 
 /** The rows read as one rounded group: outer corners large, inner ones small. */
 @DrawableRes
@@ -414,7 +448,7 @@ private fun rowShape(
     }
 
 /** What an empty widget invites the listener to do. */
-private class Invite(
+private data class Invite(
     val title: String,
     /** The title where there is room for two words. */
     val shortTitle: String,
@@ -425,15 +459,29 @@ private class Invite(
 ) {
     companion object {
         fun startBook(strings: WidgetStrings) =
-            Invite(strings.startBook, strings.startBook, strings.startBookHint, hintFitsSquare = true) { side, colors ->
+            Invite(
+                title = strings.startBook,
+                shortTitle = strings.startBook,
+                hint = strings.startBookHint,
+                hintFitsSquare = true,
+            ) { side, colors ->
                 Box(GlanceModifier.size(side), contentAlignment = Alignment.Center) {
                     Shape(R.drawable.widget_shape_tile, colors.secondaryContainer, GlanceModifier.size(side))
-                    Shape(R.drawable.widget_ic_book, colors.onSecondaryContainer, GlanceModifier.size(side * 0.45f))
+                    Shape(
+                        R.drawable.widget_ic_book,
+                        colors.onSecondaryContainer,
+                        GlanceModifier.size(side * BOOK_IN_TILE),
+                    )
                 }
             }
 
         fun signIn(strings: WidgetStrings) =
-            Invite(strings.signIn, strings.signInShort, strings.signInHint, hintFitsSquare = false) { side, _ ->
+            Invite(
+                title = strings.signIn,
+                shortTitle = strings.signInShort,
+                hint = strings.signInHint,
+                hintFitsSquare = false,
+            ) { side, _ ->
                 Image(ImageProvider(R.drawable.widget_app_mark), null, GlanceModifier.size(side))
             }
     }
@@ -464,11 +512,11 @@ private fun Invitation(
 
         WidgetShape.ROW -> {
             Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                layout.cover?.let {
-                    invite.picture(minOf(72.dp, it), colors)
+                layout.cover?.let { side ->
+                    invite.picture(minOf(72.dp, side), colors)
                     Gap(WIDE_GAP)
                 }
-                Column { InviteText(invite, colors, layout, hint = true) }
+                Column { InviteText(invite = invite, colors = colors, layout = layout, hint = true) }
             }
         }
 
@@ -476,7 +524,7 @@ private fun Invitation(
             Column(GlanceModifier.fillMaxSize()) {
                 invite.picture(layout.cover ?: 72.dp, colors)
                 Spacer(GlanceModifier.defaultWeight())
-                InviteText(invite, colors, layout, hint = invite.hintFitsSquare)
+                InviteText(invite = invite, colors = colors, layout = layout, hint = invite.hintFitsSquare)
             }
         }
 
@@ -489,7 +537,13 @@ private fun Invitation(
                 val side = if (layout.shape == WidgetShape.TALL) 128.dp else 96.dp
                 invite.picture(if (layout.isLargeText) 56.dp else side, colors)
                 Spacer(GlanceModifier.height(18.dp))
-                Label(invite.title, 22.sp, colors.onSurface, weight = FontWeight.Medium, align = TextAlign.Center)
+                Label(
+                    text = invite.title,
+                    size = 22.sp,
+                    color = colors.onSurface,
+                    weight = FontWeight.Medium,
+                    align = TextAlign.Center,
+                )
                 Label(
                     text = invite.hint,
                     size = 14.sp,
@@ -512,9 +566,15 @@ private fun InviteText(
 ) {
     // Where large text wraps even the time left, only the short title is sure to fit.
     val title = if (layout.timeLines > 1) invite.shortTitle else invite.title
-    Label(title, 16.sp, colors.onSurface, weight = FontWeight.Medium, maxLines = 2)
+    Label(text = title, size = 16.sp, color = colors.onSurface, weight = FontWeight.Medium, maxLines = 2)
     if (hint && !layout.isLargeText) {
-        Label(invite.hint, 14.sp, colors.onSurfaceVariant, GlanceModifier.padding(top = 4.dp), maxLines = 2)
+        Label(
+            text = invite.hint,
+            size = 14.sp,
+            color = colors.onSurfaceVariant,
+            modifier = GlanceModifier.padding(top = 4.dp),
+            maxLines = 2,
+        )
     }
 }
 
@@ -608,7 +668,7 @@ private fun Label(
     modifier: GlanceModifier = GlanceModifier,
     weight: FontWeight = FontWeight.Normal,
     maxLines: Int = 1,
-    align: TextAlign = TextAlign.Start,
+    align: TextAlign? = null,
 ) {
     Text(
         text = text,
