@@ -32,7 +32,7 @@ private val SLOW_CLOSE = 1.seconds
  */
 internal suspend fun closeProfileGraph(koin: Koin) {
     // The listener's last places and an Undo may still wait their turn. They are edits to send too.
-    koin.getOrNull<ProgressTracker>()?.places?.awaitWaiting()
+    koin.getOrNull<ProgressTracker>()?.run { places.awaitWaiting() }
     sendUnsentEdits(koin)
     koin.get<SyncRepository>().disconnect()
     koin.get<DownloadService>().haltAll()

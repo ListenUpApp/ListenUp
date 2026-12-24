@@ -144,7 +144,9 @@ internal class ProfileDevice : AutoCloseable {
             single<PlayerEngine> { FakePlayerEngine() }
             single<PlaybackStateProvider> { EnginePlaybackStateProvider(get()) }
             single(named(PLAYER_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)) }
-            single(named(PLAYBACK_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)) }
+            single(named(PLAYBACK_SCOPE)) {
+                CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+            }
             single {
                 ProgressTracker(
                     downloadRepository = get(),
