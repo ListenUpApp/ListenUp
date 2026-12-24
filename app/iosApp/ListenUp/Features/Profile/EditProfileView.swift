@@ -35,7 +35,7 @@ struct EditProfileView: View {
     }
 
     @ViewBuilder
-    private func sheet(_ observer: EditProfileObserver) -> some View {
+    func sheet(_ observer: EditProfileObserver) -> some View {
         EditSheetScaffold(
             title: String(localized: "profile.edit_profile_title"),
             hasChanges: observer.isDirty,

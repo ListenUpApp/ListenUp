@@ -143,7 +143,7 @@ struct ChapterEditorView: View {
     }
 
     @ViewBuilder
-    private func editing(_ observer: ChapterEditorObserver, playheadMs: Int64?) -> some View {
+    func editing(_ observer: ChapterEditorObserver, playheadMs: Int64?) -> some View {
         VStack(spacing: 0) {
             if !observer.chapters.isEmpty {
                 ChapterTimelineView(

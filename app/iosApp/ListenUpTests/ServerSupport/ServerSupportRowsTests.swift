@@ -60,6 +60,31 @@ struct ServerSupportRowsTests {
         }
     }
 
+    /// The reason has the row's full width: however wide the value beside the name is, the row grows no taller.
+    @Test(arguments: [
+        UnavailableRow.Control.text("Automatic · London"), .menu("United States"), .date("14 March 2026")
+    ])
+    func aWideValueLeavesTheReasonItsLine(_ wide: UnavailableRow.Control) async throws {
+        let narrow: UnavailableRow.Control = switch wide {
+        case .text: .text("A")
+        case .menu: .menu("A")
+        case .date: .date("A")
+        case .toggle(let isOn): .toggle(isOn: isOn)
+        }
+        var heights: [CGFloat] = []
+        for control in [narrow, wide] {
+            let hosted = await hosted(Form {
+                UnavailableRow(
+                    title: "Time zone", control: control, tile: .settings(systemImage: "globe", tint: .teal),
+                    availability: Self.old, explain: {}
+                )
+            })
+            defer { hosted.close() }
+            heights.append(try #require(hosted.stop(labelled: "Time zone"), "\(hosted.tree)").frame.height)
+        }
+        #expect(abs(heights[1] - heights[0]) < 1, "\(heights)")
+    }
+
     @Test func theExplanationReadsWholeAndCanBeClosed() async throws {
         let words = try #require(ServerSupportExplanation(.label("Bedtime"), Self.old))
         for size in [DynamicTypeSize.large, .accessibility5] {

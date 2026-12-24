@@ -27,7 +27,9 @@ struct ExplainedOption<Content: View>: View {
 
     var body: some View {
         let explain: (() -> Void)? = availability.isAvailable ? nil : { isExplaining = true }
-        content(explain)
+        // The stack holds the sheet's place. In a list the sheet would otherwise belong to whichever content is showing,
+        // and SwiftUI closes it by itself once the option has turned gray on screen.
+        ZStack { content(explain) }
             .serverSupportSheet(name, availability, isPresented: $isExplaining)
     }
 }
