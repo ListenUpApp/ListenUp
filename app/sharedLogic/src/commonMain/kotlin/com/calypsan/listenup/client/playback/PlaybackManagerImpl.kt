@@ -112,8 +112,8 @@ internal class PlaybackManagerImpl(
     // Callback for chapter changes - used by PlaybackService to update notification
     override var onChapterChanged: ((ChapterInfo) -> Unit)? = null
 
-    /** Where the last prepared book will start, so [activateBook] can move the playhead there. */
-    private var preparedStart: Pair<BookId, Long>? = null
+    /** How the last prepared book will start, so [activateBook] can show it. */
+    private var preparedStart: PreparedStart? = null
 
     /**
      * Set the current book ID — call this only when playback is confirmed to proceed.
@@ -122,26 +122,31 @@ internal class PlaybackManagerImpl(
      * moves it until the new book actually plays (the service polls only while audio sounds), so a book whose
      * stream then fails would otherwise keep the previous book's place: shown as its own, replayed by Retry
      * and saved under it by Close.
+     *
+     * So does its speed. Android's player reports only a change of it, and one that was emptied keeps the speed it had:
+     * a book at that same speed would otherwise show the 1.0 that [clearPlayback] left here.
      */
     override fun activateBook(bookId: BookId) {
+        val prepared = preparedStart?.takeIf { it.bookId == bookId }
         val startMs =
-            preparedStart?.takeIf { it.first == bookId }?.second
+            prepared?.positionMs
                 ?: if (currentBookId.value == bookId) currentPositionMs.value else 0L
         currentBookId.value = bookId
         updatePosition(startMs)
+        prepared?.let { playbackSpeed.value = it.speed }
         // A pause window left open by the PREVIOUS book must never leak a transition rewind
         // onto this one's first play, stacking on top of the prepare-time offset already
         // applied for THIS book — see PlaybackProgressReporter.resetAutoRewindWindow KDoc.
         reporter.resetAutoRewindWindow()
     }
 
+    override fun forgetPause() = reporter.resetAutoRewindWindow()
+
     /**
      * Prepare for playback of a book.
      *
      * Steps:
      * 1. Ensure fresh auth token
-    override fun forgetPause() = reporter.resetAutoRewindWindow()
-
      * 2. Get book from database
      * 3. Parse audio files from JSON
      * 4. Build PlaybackTimeline
@@ -160,7 +165,7 @@ internal class PlaybackManagerImpl(
             }
 
         currentTimeline.value = prepared.timeline
-        preparedStart = bookId to prepared.resumePositionMs
+        preparedStart = PreparedStart(bookId, prepared.resumePositionMs, prepared.resumeSpeed)
         // Note: currentBookId is set by caller after reachability checks pass
         totalDurationMs.value = prepared.timeline.totalDurationMs
         chapters.value = prepared.chapters
@@ -623,3 +628,10 @@ internal class PlaybackManagerImpl(
         if (chapterChanged && newChapter != null) onChapterChanged?.invoke(newChapter)
     }
 }
+
+/** The start of a prepared book: from [positionMs], at [speed]. */
+private data class PreparedStart(
+    val bookId: BookId,
+    val positionMs: Long,
+    val speed: Float,
+)
