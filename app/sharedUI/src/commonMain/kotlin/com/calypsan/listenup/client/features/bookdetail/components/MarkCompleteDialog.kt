@@ -195,7 +195,7 @@ private fun DateField(
                 onValueChange = {},
                 label = { Text(label) },
                 enabled = false,
-                singleLine = true,
+                singleLine = false,
                 shape = MaterialTheme.shapes.medium,
                 colors = unavailableFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -210,7 +210,7 @@ private fun DateField(
             onValueChange = {},
             label = { Text(label) },
             readOnly = true,
-            singleLine = true,
+            singleLine = false,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
