@@ -135,6 +135,7 @@ fun playbackModule(
                 registry = get(),
                 statsRecorder = get(),
                 activeSessionRepo = get(),
+                partMarks = get(),
             )
         }
         // UserStatsRepository references StatsRecorder (for lazy window decay), while

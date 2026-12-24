@@ -137,6 +137,8 @@ private val SQ_TABLES =
         "reading_orders",
         "reading_order_books",
         "reading_order_follows",
+        "reading_order_parts",
+        "reading_order_part_marks",
         "genre_merge_receipts",
         "genre_merge_receipt_books",
         "genre_merge_receipt_aliases",

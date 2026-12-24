@@ -80,6 +80,72 @@ internal fun resolveStartedAt(
     nowMs: Long,
 ): Long? = startedAt?.takeIf { it > 0 && it <= finishedAt && it <= nowMs + SKEW_TOLERANCE_MS }
 
+/**
+ * The times on a position that only ever rise, whatever becomes of the place they came with: a missing one says
+ * nothing, and an older one never lowers what is stored. So neither an old app nor a late write can undo them.
+ */
+internal data class RisingTimes(
+    val finishedCardDismissedAt: Long?,
+    val listeningCountsFrom: Long?,
+    val partsQuestionAt: Long?,
+) {
+    /** [position] with each time that is later than its own. */
+    fun raisedIn(position: PlaybackPositionSyncPayload): PlaybackPositionSyncPayload =
+        position.copy(
+            finishedCardDismissedAt = later(position.finishedCardDismissedAt, finishedCardDismissedAt),
+            listeningCountsFrom = later(position.listeningCountsFrom, listeningCountsFrom),
+            partsQuestionAt = later(position.partsQuestionAt, partsQuestionAt),
+        )
+
+    private fun later(
+        stored: Long?,
+        sent: Long?,
+    ): Long? = listOfNotNull(stored, sent).maxOrNull()
+}
+
+/**
+ * A finish on record: the position that holds it, when the reader made it, if that is known, and the time the app sent
+ * for it ([SentFinish.time]).
+ */
+internal data class RecordedFinish(
+    val position: PlaybackPositionSyncPayload,
+    val madeAt: Long?,
+    val sentAt: Long?,
+)
+
+/**
+ * What an app says about when a finish was made ([madeAt]; older apps don't) and the date it gave it ([finishedAt]),
+ * exactly as sent. A clock that runs ahead shows only here: what is stored is cut to this server's own.
+ */
+internal data class SentFinish(
+    val madeAt: Long?,
+    val finishedAt: Long?,
+) {
+    /** The time this finish is known by when it is sent again; null when the app gave none. */
+    val time: Long? get() = (madeAt ?: finishedAt)?.takeIf { it > 0 }
+}
+
+/**
+ * Whether storing this place over [before] records a finish of the book. A book that was open is finished now. For one
+ * that was finished already, only a new finish counts, such as one after listening again on a device that was offline:
+ * every other save of a finished book says `finished` too. An app that says when it was made settles that; otherwise
+ * another finish date does.
+ *
+ * A time ahead of [now] proves nothing: it would be cut to the moment of receipt, and so look new each time the same
+ * finish is sent. Nor does the time the stored finish came with, which is that finish sent again after the clock
+ * caught up.
+ */
+internal fun PlaybackPositionSyncPayload.recordsFinishAfter(
+    before: RecordedFinish?,
+    sent: SentFinish,
+    now: Long,
+): Boolean {
+    if (!finished || before == null) return finished
+    val time = sent.time?.takeIf { it <= now && it != before.sentAt } ?: return false
+    if (sent.madeAt == null) return time != before.position.finishedAt
+    return before.madeAt == null || time > before.madeAt
+}
+
 internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
     PlaybackPositionSyncPayload(
         id = id,
@@ -97,6 +163,9 @@ internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
         hasCustomSpeed = has_custom_speed == 1L,
         hasCustomBoost = has_custom_boost == 1L,
         finishedCardDismissedAt = finished_card_dismissed_at,
+        readingOrderEntryId = reading_order_entry_id,
+        listeningCountsFrom = listening_counts_from,
+        partsQuestionAt = parts_question_at,
         revision = revision,
         updatedAt = updated_at,
         createdAt = created_at,

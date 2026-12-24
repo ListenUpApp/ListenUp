@@ -91,6 +91,13 @@ object SyncDomains {
     val READING_ORDER_FOLLOWS =
         SyncDomainKey("reading_order_follows", ReadingOrderFollowSyncPayload.serializer())
 
+    /** Parts of books in reading orders — per-row access-gated on the book, like [READING_ORDER_BOOKS]. */
+    val READING_ORDER_PARTS = SyncDomainKey("reading_order_parts", ReadingOrderPartSyncPayload.serializer())
+
+    /** What each user marked by hand on a part — user-scoped. */
+    val READING_ORDER_PART_MARKS =
+        SyncDomainKey("reading_order_part_marks", ReadingOrderPartMarkSyncPayload.serializer())
+
     /** Server-materialized public profiles (leaderboard/social read model). */
     val PUBLIC_PROFILES = SyncDomainKey("public_profiles", PublicProfileSyncPayload.serializer())
 
@@ -144,6 +151,8 @@ object SyncDomains {
             READING_ORDERS,
             READING_ORDER_BOOKS,
             READING_ORDER_FOLLOWS,
+            READING_ORDER_PARTS,
+            READING_ORDER_PART_MARKS,
             PUBLIC_PROFILES,
             ACTIVITIES,
             SITTINGS,

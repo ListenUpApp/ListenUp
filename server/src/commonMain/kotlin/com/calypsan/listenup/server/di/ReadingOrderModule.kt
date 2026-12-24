@@ -9,15 +9,18 @@ import com.calypsan.listenup.server.auth.PermissionPolicy
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartMarkRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * Koin module for reading orders (#962): the three syncable repositories and the RPC service.
+ * Koin module for reading orders (#962): the five syncable repositories and the RPC service.
  *
  * The repositories are bound `createdAtStart = true`, like every syncable repository, so they register
- * the `reading_orders`, `reading_order_books` and `reading_order_follows` sync domains at bootstrap and
+ * the `reading_orders`, `reading_order_books`, `reading_order_parts`, `reading_order_part_marks` and
+ * `reading_order_follows` sync domains at bootstrap and
  * `SyncStreamService.listDomains()` is correct on the first request. [ReadingOrderServiceImpl] carries a
  * placeholder [PrincipalProvider] that fails loud; the RPC route binds the caller per request via
  * `copyWith`.
@@ -35,11 +38,22 @@ fun readingOrderModule(): Module =
                 driver = get<SqlDriver>(),
             )
         }
+        single(createdAtStart = true) {
+            ReadingOrderPartRepository(
+                db = get<ListenUpDatabase>(),
+                bus = get(),
+                registry = get(),
+                driver = get<SqlDriver>(),
+            )
+        }
+        single(createdAtStart = true) { ReadingOrderPartMarkRepository(get<ListenUpDatabase>(), get(), get()) }
         single(createdAtStart = true) { ReadingOrderFollowRepository(get<ListenUpDatabase>(), get(), get()) }
         single {
             ReadingOrderServiceImpl(
                 orders = get(),
                 members = get(),
+                parts = get(),
+                marks = get(),
                 follows = get(),
                 seriesRepo = get(),
                 sqlDb = get<ListenUpDatabase>(),

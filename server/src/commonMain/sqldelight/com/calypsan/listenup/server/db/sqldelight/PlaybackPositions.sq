@@ -5,7 +5,9 @@
 -- `finished` is INTEGER 0/1 (mapped to Boolean at the repo boundary).
 -- Column set matches V15__playback_positions.sql plus V56__volume_boost_and_normalization.sql
 -- (volume_boost_db, measured_gain_db) plus V68__playback_position_cross_device_fields.sql
--- (finished_at, has_custom_speed, has_custom_boost), plus V100__finished_card_dismissal.sql (finished_card_dismissed_at).
+-- (finished_at, has_custom_speed, has_custom_boost), plus V100__finished_card_dismissal.sql (finished_card_dismissed_at),
+-- plus V108__reading_order_parts.sql (reading_order_entry_id, listening_counts_from, parts_question_at,
+-- finish_recorded_at, finish_sent_at).
 CREATE TABLE playback_positions (
     id                 TEXT    NOT NULL PRIMARY KEY,
     user_id            TEXT    NOT NULL,
@@ -25,7 +27,12 @@ CREATE TABLE playback_positions (
     created_at         INTEGER NOT NULL,
     updated_at         INTEGER NOT NULL,
     deleted_at         INTEGER,
-    client_op_id       TEXT
+    client_op_id       TEXT,
+    reading_order_entry_id TEXT,
+    listening_counts_from INTEGER,
+    parts_question_at  INTEGER,
+    finish_recorded_at INTEGER,
+    finish_sent_at     INTEGER
 );
 
 CREATE UNIQUE INDEX idx_playback_position_user_book ON playback_positions(user_id, book_id);
@@ -134,7 +141,8 @@ VALUES (
 --
 -- `finished_at` belongs to the finish. A finished write with no date keeps the stored one, for the same
 -- reason; an unfinished write clears it, because the book was restarted and its next finish gets a date
--- of its own.
+-- of its own. `finish_recorded_at`, when that finish was made, goes with it: a finish the reader took back decides
+-- nothing about the book's parts any more. See `setFinishRecordedAt`.
 --
 -- `has_custom_speed` / `has_custom_boost` deliberately do NOT COALESCE — they take the incoming
 -- value verbatim. A false is a real statement ("the listener reset this book to the account
@@ -147,6 +155,8 @@ SET position_ms = :position_ms, last_played_at = :last_played_at, finished = :fi
     playback_speed = :playback_speed, volume_boost_db = :volume_boost_db,
     measured_gain_db = COALESCE(:measured_gain_db, measured_gain_db),
     finished_at = CASE WHEN :finished = 1 THEN COALESCE(:finished_at, finished_at) ELSE NULL END,
+    finish_recorded_at = CASE WHEN :finished = 1 THEN finish_recorded_at ELSE NULL END,
+    finish_sent_at = CASE WHEN :finished = 1 THEN finish_sent_at ELSE NULL END,
     has_custom_speed = :has_custom_speed, has_custom_boost = :has_custom_boost,
     current_chapter_id = :current_chapter_id,
     revision = :revision, updated_at = :updated_at, deleted_at = :deleted_at,
@@ -164,3 +174,27 @@ SELECT EXISTS(SELECT 1 FROM playback_positions WHERE user_id = :userId AND delet
 raiseFinishedCardDismissedAt:
 UPDATE playback_positions SET finished_card_dismissed_at = :at
 WHERE id = :id AND (finished_card_dismissed_at IS NULL OR finished_card_dismissed_at < :at);
+
+-- The part this place was reached in. Kept out of `insert`/`update` only to leave their many callers alone: the
+-- repository calls it with every write, null included, because playing the book itself has to clear it.
+setReadingOrderEntryId:
+UPDATE playback_positions SET reading_order_entry_id = :entry_id WHERE id = :id;
+
+-- The start of counting and the answered question follow the dismissal above: each only ever rises.
+raiseListeningCountsFrom:
+UPDATE playback_positions SET listening_counts_from = :at
+WHERE id = :id AND (listening_counts_from IS NULL OR listening_counts_from < :at);
+
+raisePartsQuestionAt:
+UPDATE playback_positions SET parts_question_at = :at
+WHERE id = :id AND (parts_question_at IS NULL OR parts_question_at < :at);
+
+-- When the finish on record was made, and the time the app sent for it, which may be ahead of this server's clock and
+-- tells the same finish sent again from a new one. Set only with a new finish; `update` keeps them for a book that stays
+-- finished and empties them when it is unfinished.
+setFinishRecordedAt:
+UPDATE playback_positions SET finish_recorded_at = :at, finish_sent_at = :sent_at WHERE id = :id;
+
+finishRecordedAt:
+SELECT finish_recorded_at FROM playback_positions
+WHERE user_id = :user_id AND book_id = :book_id AND finished = 1 AND deleted_at IS NULL;

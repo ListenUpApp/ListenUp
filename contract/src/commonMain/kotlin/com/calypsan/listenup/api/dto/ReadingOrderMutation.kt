@@ -1,6 +1,7 @@
 package com.calypsan.listenup.api.dto
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -100,6 +101,80 @@ sealed interface ReadingOrderBookMutation {
         @SerialName("orderedEntryIds") val orderedEntryIds: List<String>,
     ) : ReadingOrderBookMutation
 }
+
+/**
+ * The offline-first outbox payload for the parts of books in a reading order (#1728), riding the `reading_order_parts`
+ * channel, keyed by the entry id. Rearranging goes through [ReadingOrderBookMutation.Reorder], which names the entries
+ * of both kinds.
+ */
+@Serializable
+sealed interface ReadingOrderPartMutation {
+    /** The part's entry id. */
+    val entryId: String
+
+    /** The order the part is in. */
+    val readingOrderId: String
+
+    /**
+     * Append [part] — maps to [com.calypsan.listenup.api.ReadingOrderService.addReadingOrderPart]. Replaying it is Success.
+     *
+     * @property part the book, the name and the chapters.
+     */
+    @Serializable
+    @SerialName("ReadingOrderPartMutation.Add")
+    data class Add(
+        @SerialName("entryId") override val entryId: String,
+        @SerialName("readingOrderId") override val readingOrderId: String,
+        @SerialName("part") val part: ReadingOrderPart,
+    ) : ReadingOrderPartMutation
+
+    /**
+     * Give it another name or other chapters — maps to
+     * [com.calypsan.listenup.api.ReadingOrderService.changeReadingOrderPart]. Last write wins.
+     *
+     * @property part the whole part as it becomes.
+     */
+    @Serializable
+    @SerialName("ReadingOrderPartMutation.Change")
+    data class Change(
+        @SerialName("entryId") override val entryId: String,
+        @SerialName("readingOrderId") override val readingOrderId: String,
+        @SerialName("part") val part: ReadingOrderPart,
+    ) : ReadingOrderPartMutation
+
+    /** Take it out — maps to [com.calypsan.listenup.api.ReadingOrderService.removeReadingOrderEntry]. Idempotent. */
+    @Serializable
+    @SerialName("ReadingOrderPartMutation.Remove")
+    data class Remove(
+        @SerialName("entryId") override val entryId: String,
+        @SerialName("readingOrderId") override val readingOrderId: String,
+    ) : ReadingOrderPartMutation
+
+    /** Put it back — maps to [com.calypsan.listenup.api.ReadingOrderService.restoreReadingOrderPart]. Idempotent. */
+    @Serializable
+    @SerialName("ReadingOrderPartMutation.Restore")
+    data class Restore(
+        @SerialName("entryId") override val entryId: String,
+        @SerialName("readingOrderId") override val readingOrderId: String,
+    ) : ReadingOrderPartMutation
+}
+
+/**
+ * The offline-first outbox payload for the caller's mark on one part (#1728), riding the `reading_order_part_marks`
+ * channel keyed by the mark's id — maps to [com.calypsan.listenup.api.ReadingOrderService.markReadingOrderPart]. It
+ * carries the whole terminal state, so the queue coalesces a mark and its undo into one.
+ *
+ * @property entryId the part.
+ * @property finishedAt when they marked it as finished, epoch ms, or null.
+ * @property countsFrom only listening from here on counts, epoch ms, or null for all of it.
+ */
+@Serializable
+@SerialName("ReadingOrderPartMarkMutation")
+data class ReadingOrderPartMarkMutation(
+    @SerialName("entryId") val entryId: String,
+    @SerialName("finishedAt") val finishedAt: Long? = null,
+    @SerialName("countsFrom") val countsFrom: Long? = null,
+)
 
 /**
  * The offline-first outbox payload for the caller's choice of order on one series (#962), riding the
