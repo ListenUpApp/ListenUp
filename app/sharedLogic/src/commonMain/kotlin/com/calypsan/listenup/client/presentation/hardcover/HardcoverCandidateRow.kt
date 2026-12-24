@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.hardcover
 
 import com.calypsan.listenup.api.dto.hardcover.HardcoverBookCandidate
+import com.calypsan.listenup.client.core.comparableName
 
 /**
  * One Hardcover search result as Find on Hardcover shows it: what it is ([title], [authors],
@@ -42,6 +43,3 @@ internal fun rankCandidates(
             )
         }.sortedByDescending { it.sharesAuthor }
 }
-
-/** A name with case, spacing and punctuation gone: "Andy  Weir." and "andy weir" compare equal. */
-private fun comparableName(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
