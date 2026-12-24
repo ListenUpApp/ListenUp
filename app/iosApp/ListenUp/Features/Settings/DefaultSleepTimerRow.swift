@@ -3,8 +3,8 @@ import SwiftUI
 /// Settings › Sleep timer › Default timer.
 ///
 /// Every server keeps the lengths, but not every one keeps "Off". On one that can't, the menu still opens: Off is
-/// grayed at its top with the reason right under it. A picker can't gray one of its choices, so there the menu is spelled out.
-/// While no server has been reached the whole row waits.
+/// grayed at its top with the reason right under it. A picker can't gray one of its choices, so there the menu is
+/// spelled out. While no server has been reached the whole row waits.
 struct DefaultSleepTimerRow: View {
     let observer: SettingsObserver
 
