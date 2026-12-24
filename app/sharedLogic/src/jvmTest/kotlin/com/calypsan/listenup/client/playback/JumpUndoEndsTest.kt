@@ -91,6 +91,28 @@ class JumpUndoEndsTest :
                 }
             }
 
+            test("on $platform, a jump inside a finished book that plays on begins a re-listen, and Undo ends it") {
+                jumpSpec(serviceSaves = onAndroid) {
+                    if (onAndroid) startService()
+                    playing(bookA, PLACE_IN_A)
+                    val _ = positions.markComplete(bookA, startedAt = 2_000L, finishedAt = FINISH_DAY)
+                    heard(PLAYED_ON)
+
+                    val undo = jump.jump(bookA, JUMPED_TO)
+                    settle()
+                    heard(PLAYED_ON)
+                    place(bookA).run { [positionMs, isFinished] } shouldBe [JUMPED_TO + PLAYED_ON, false]
+
+                    undo.undo()
+                    settle()
+                    heard(PLAYED_ON)
+
+                    manager.playing.value shouldBe true
+                    place(bookA).run { [positionMs, isFinished, finishedAt, startedAt] } shouldBe
+                        [PLACE_IN_A + 2 * PLAYED_ON, true, FINISH_DAY, 2_000L]
+                }
+            }
+
             test("on $platform, Undo leaves the place a tablet got to before sync brought it, when the book was played") {
                 jumpSpec(serviceSaves = onAndroid) {
                     if (onAndroid) startService()
@@ -187,6 +209,19 @@ class JumpUndoEndsTest :
 
                     session.session.positionMs.value shouldBe JUMPED_TO - autoRewindMs(5 * HEARD_TO_SETTLE_MS)
                 }
+            }
+        }
+
+        test("on the web, a plain seek inside a finished book that plays on leaves it finished") {
+            jumpSpec {
+                playing(bookA, PLACE_IN_A)
+                val _ = positions.markComplete(bookA, startedAt = 2_000L, finishedAt = FINISH_DAY)
+
+                session.session.seekTo(JUMPED_TO)
+                settle()
+                heard(PLAYED_ON)
+
+                place(bookA).run { [positionMs, isFinished] } shouldBe [JUMPED_TO + PLAYED_ON, true]
             }
         }
 
