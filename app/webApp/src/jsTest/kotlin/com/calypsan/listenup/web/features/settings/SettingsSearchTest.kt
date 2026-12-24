@@ -7,6 +7,7 @@ import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.awaitPopstate
 import com.calypsan.listenup.web.contentOverflow
+import com.calypsan.listenup.web.design.awaitLit
 import com.calypsan.listenup.web.design.awaitThat
 import com.calypsan.listenup.web.design.litRow
 import com.calypsan.listenup.web.nav.Router
@@ -147,7 +148,7 @@ class SettingsSearchTest :
             frame.type("bedtime")
             frame.choose("Bedtime")
 
-            awaitThat("Bedtime to light") { frame.litRow() == "bedtime" }
+            frame.awaitLit("bedtime")
             frame.field().value shouldBe ""
             window.location.pathname + window.location.search shouldBe "/settings"
             frame.focused()?.getAttribute("aria-label") shouldBe "Bedtime"
@@ -162,7 +163,7 @@ class SettingsSearchTest :
             frame.type("sign out")
             frame.choose("Sign out all other devices")
 
-            awaitThat("the button's row to light") { frame.litRow() == "sign-out-other-devices" }
+            frame.awaitLit("sign-out-other-devices")
             window.location.pathname + window.location.search shouldBe "/settings/devices"
             frame.findAll("dialog[open]").shouldBeEmpty()
             signedOut shouldBe 0
@@ -185,7 +186,7 @@ class SettingsSearchTest :
                 open = openSettingsApp("/settings", page)
                 page.type("sign out")
                 page.choose("Sign out all other devices")
-                awaitThat("the button's row to light") { page.litRow() == "sign-out-other-devices" }
+                page.awaitLit("sign-out-other-devices")
                 // Longer than the heading is watched for.
                 delay(800)
 
@@ -216,7 +217,7 @@ class SettingsSearchTest :
             frame.type("remote url")
             frame.choose("Remote URL")
 
-            awaitThat("the field's row to light") { frame.litRow() == "remote-url" }
+            frame.awaitLit("remote-url")
             window.location.pathname shouldBe "/admin/settings"
         }
 
@@ -297,7 +298,7 @@ class SettingsSearchTest :
 
             frame.type("bedtime")
             frame.choose("Bedtime")
-            awaitThat("Bedtime to light") { frame.litRow() == "bedtime" }
+            frame.awaitLit("bedtime")
             frame.contentOverflow() shouldBe 0
         }
     })
