@@ -1,4 +1,6 @@
+import AVFoundation
 import Foundation
+import MediaPlayer
 import Testing
 @testable import ListenUp
 
@@ -107,6 +109,18 @@ struct ProfilePlayerCloseTests {
         #expect(harness.coordinator.engineBook == nil)
         #expect(await harness.engine.didRelease)
         #expect(harness.progress.savedNow.contains { $0.0 == "book1" })
+    }
+
+    @Test func closingTakesTheBookOffTheLockScreen() async {
+        let session = MPNowPlayingSession(players: [AVPlayer()])
+        let harness = PlayerHarness(system: SystemIntegration(session: session))
+        await harness.loadAndStart("book1")
+        await awaitObservation { harness.coordinator.isPlaying }
+        #expect(session.nowPlayingInfoCenter.nowPlayingInfo != nil)
+
+        await harness.coordinator.close()
+
+        #expect(session.nowPlayingInfoCenter.nowPlayingInfo == nil)
     }
 
     @Test func aCacheForgetsWhatItHeld() {
