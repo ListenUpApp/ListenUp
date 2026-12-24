@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.Flow
@@ -89,7 +90,7 @@ internal class ServerSupportMonitor(
         val otherVersions = peerVersion.filterNotNull().filter { it != store.serverAbilities.value?.version }
         scope.launch { merge(connections, otherVersions).collect { askAgain() } }
         scope.launch {
-            for (question in questions) askUntilAnswered()
+            questions.consumeEach { askUntilAnswered() }
         }
     }
 

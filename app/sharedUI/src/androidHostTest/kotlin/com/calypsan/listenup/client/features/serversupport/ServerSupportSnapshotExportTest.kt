@@ -1,16 +1,6 @@
 package com.calypsan.listenup.client.features.serversupport
 
 import com.calypsan.listenup.client.testing.setOptionContent
-import android.os.Looper
-import android.os.SystemClock
-import android.view.MotionEvent
-import android.view.View
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import java.time.Duration
-import org.robolectric.Robolectric
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowDialog
 import com.calypsan.listenup.client.features.chaptereditor.chapterMarkerHeaders
 import com.calypsan.listenup.client.features.chaptereditor.ChapterMarkerActions
 import androidx.compose.foundation.layout.padding

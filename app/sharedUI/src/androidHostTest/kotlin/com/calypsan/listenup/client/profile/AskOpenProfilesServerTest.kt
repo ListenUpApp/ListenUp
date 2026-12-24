@@ -35,10 +35,14 @@ class AskOpenProfilesServerTest {
     private var showing by mutableStateOf<String?>(null)
 
     @Before
-    fun setUp() = stopKoin()
+    fun setUp() {
+        stopKoin()
+    }
 
     @After
-    fun tearDown() = stopKoin()
+    fun tearDown() {
+        stopKoin()
+    }
 
     @Test
     fun `after a switch a tap asks the new profile's server`() {

@@ -96,9 +96,9 @@ internal class SyncEngineState {
 
     /** Update the firehose connection state. */
     fun setConnection(state: ConnectionState) {
-        flow.update {
-            val opened = state is ConnectionState.Connected && it.connection !is ConnectionState.Connected
-            it.copy(connection = state, connectionCount = it.connectionCount + if (opened) 1 else 0)
+        flow.update { snapshot ->
+            val opened = state is ConnectionState.Connected && snapshot.connection !is ConnectionState.Connected
+            snapshot.copy(connection = state, connectionCount = snapshot.connectionCount + if (opened) 1 else 0)
         }
     }
 

@@ -99,7 +99,9 @@ fun ExplainedOption(
     name: String,
     availability: FeatureAvailability,
     content: @Composable (explain: (() -> Unit)?) -> Unit,
-) = ExplainedOption(name = ExplainedName.Label(name), availability = availability, content = content)
+) {
+    ExplainedOption(name = ExplainedName.Label(name), availability = availability, content = content)
+}
 
 /**
  * Hosts the explanation of an option the connected server may not support.

@@ -66,8 +66,8 @@ class UnavailableOptionTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
             .assert(
-                SemanticsMatcher("a tap is announced as learn more") {
-                    it.config[SemanticsActions.OnClick].label == "learn more"
+                SemanticsMatcher("a tap is announced as learn more") { node ->
+                    node.config[SemanticsActions.OnClick].label == "learn more"
                 },
             )
     }

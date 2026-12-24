@@ -15,10 +15,10 @@ class MatchingServerTest :
                 val availabilities = ServerFeatureAvailabilities(MatchingServer, FakeUserRepository())
 
                 ServerFeature.entries
-                    .filterNot {
-                        MatchingServer.supports(it) &&
-                            it in MatchingServer.abilities() &&
-                            availabilities.observe(it).first() == FeatureAvailability.Available
+                    .filterNot { feature ->
+                        MatchingServer.supports(feature) &&
+                            feature in MatchingServer.abilities() &&
+                            availabilities.observe(feature).first() == FeatureAvailability.Available
                     }.shouldBeEmpty()
             }
         }

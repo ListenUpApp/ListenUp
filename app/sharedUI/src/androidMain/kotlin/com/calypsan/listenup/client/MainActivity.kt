@@ -481,8 +481,9 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
 
 /** Lets a grayed option in [content] ask the server of the profile that is open what it supports now. */
 @Composable
-internal fun AskOpenProfilesServer(content: @Composable () -> Unit) =
+internal fun AskOpenProfilesServer(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalAskServerAgain provides koinInject<ServerSupportRefresh>()::askAgain,
         content = content,
     )
+}

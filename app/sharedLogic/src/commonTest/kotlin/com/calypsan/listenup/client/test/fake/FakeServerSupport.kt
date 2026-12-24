@@ -33,6 +33,7 @@ internal class FakeServerSupport(
 ) : ServerSupport,
     ServerAbilitiesStore,
     ConnectedServerAnswer {
+    override val serverAbilities = MutableStateFlow(abilities)
     var hasAnswered = true
     private val answersGiven = MutableStateFlow(0)
 
@@ -45,8 +46,6 @@ internal class FakeServerSupport(
         hasAnswered = true
         answersGiven.value++
     }
-
-    override val serverAbilities = MutableStateFlow(abilities)
 
     override fun supports(feature: ServerFeature): Boolean = serverAbilities.value?.contains(feature) == true
 

@@ -55,7 +55,7 @@ private val FASTER = UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.5f)
 /** The real engine, queue and monitor, against a [server] that says which version it runs when a test lets it. */
 private class DrainRig(
     val db: ListenUpDatabase,
-    val scope: CoroutineScope,
+    private val scope: CoroutineScope,
     val settings: SettingsRepositoryImpl,
     val storage: FailingStorage,
 ) {
