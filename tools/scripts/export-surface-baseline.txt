@@ -872,6 +872,7 @@ PrimaryControl_SealedType
 ProfileEditRepository
 ProfileError
 ProfileError_SealedType
+ProfilePinRepository
 ProfileRecentBook
 ProfileShelfSummary
 PushError

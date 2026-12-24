@@ -138,6 +138,8 @@ internal object ControlChannelDetector {
             "RestoreOrchestrator.kt" to setOf("LibraryDataChanged"),
             "AdminSettingsServiceImpl.kt" to setOf("ServerInfoChanged"),
             "UserPreferencesServiceImpl.kt" to setOf("PreferencesChanged"),
+            // A PIN is not synced: its owner's devices fetch it themselves, and only on this nudge or a connect.
+            "ProfilePins.kt" to setOf("PreferencesChanged"),
             "CollectionAccessNotifier.kt" to setOf("AccessChanged"),
             "AdminUserServiceImpl.kt" to setOf("UserDeleted"),
             "ActiveSessionCleanupTask.kt" to setOf("ActiveSessionsChanged"),

@@ -56,6 +56,7 @@ import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.playback.platformCodecCapabilities
@@ -304,7 +305,11 @@ internal val clientSyncModule =
                     // session (logout/session eviction is the existing cleanup path).
                     get<PushRegistrar>().syncRegistration()
                 },
-                refetchPreferences = { val _ = get<UserPreferencesRepository>().getPreferences() },
+                refetchPreferences = {
+                    val _ = get<UserPreferencesRepository>().getPreferences()
+                    // A PIN set on another device sends the same nudge.
+                    val _ = get<ProfilePinRepository>().refresh()
+                },
                 documentStorage = get(),
             )
         }

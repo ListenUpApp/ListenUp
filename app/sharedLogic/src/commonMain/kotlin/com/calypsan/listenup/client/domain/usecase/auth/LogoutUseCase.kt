@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.LibraryResetHelper
+import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
@@ -37,6 +38,7 @@ open class LogoutUseCase(
     private val libraryResetHelper: LibraryResetHelper,
     private val playbackStateProvider: PlaybackStateProvider,
     private val assistantAccess: AssistantAccessPreference,
+    private val profilePin: ProfilePinRepository,
     private val playerSession: PlayerSession? = null,
 ) {
     open suspend operator fun invoke() {
@@ -88,6 +90,8 @@ open class LogoutUseCase(
         // clears the device-local key.
         playerSession?.closeBook()
         turnAssistantsOff()
+        // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
+        profilePin.forgetOnThisDevice()
         // 3. Clear library data, including any still-queued pending operations — a
         // signed-out user's unsent edits are deliberately discarded, not carried into
         // the next login (same or different user starts with a clean slate).

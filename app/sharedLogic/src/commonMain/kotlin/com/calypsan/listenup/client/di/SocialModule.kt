@@ -2,12 +2,14 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.api.ProfileService
 import com.calypsan.listenup.api.SocialService
+import com.calypsan.listenup.client.data.profile.ProfilePinLock
 import com.calypsan.listenup.client.data.remote.rpcChannel
 import com.calypsan.listenup.client.data.repository.ActiveSessionRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ActivityRepositoryImpl
 import com.calypsan.listenup.client.data.repository.BookReadersRepositoryImpl
 import com.calypsan.listenup.client.data.repository.LeaderboardRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ProfileEditRepositoryImpl
+import com.calypsan.listenup.client.data.repository.ProfilePinRepositoryImpl
 import com.calypsan.listenup.client.data.repository.UserProfileRepositoryImpl
 import com.calypsan.listenup.client.data.repository.PermissionsRepositoryImpl
 import com.calypsan.listenup.client.data.repository.UserRepositoryImpl
@@ -17,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.ActivityRepository
 import com.calypsan.listenup.client.domain.repository.BookReadersRepository
 import com.calypsan.listenup.client.domain.repository.LeaderboardRepository
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
+import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -64,6 +67,11 @@ internal val socialModule: Module =
                 offlineEditor = get(),
                 serverSupport = get(),
             )
+        }
+
+        // The signed-in person's PIN. SecureStorage here is the open profile's own.
+        single<ProfilePinRepository> {
+            ProfilePinRepositoryImpl(channel = rpcChannel(), lock = ProfilePinLock(get()), serverSupport = get())
         }
 
         // UserRepository for current user profile data (SOLID: interface in domain, impl in data).

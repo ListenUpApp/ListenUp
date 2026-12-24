@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
+import com.calypsan.listenup.client.test.fake.FakeProfilePinRepository
 import com.calypsan.listenup.core.AndroidSecureStorage
 import com.calypsan.listenup.core.CachingSecureStorage
 import com.calypsan.listenup.core.FakeAndroidKeyStore
@@ -87,6 +88,7 @@ class LogoutDuringKeystoreOutageTest {
             libraryResetHelper = mock<LibraryResetHelper> { everySuspend { clearLibraryData(any()) } returns Unit },
             playbackStateProvider = EnginePlaybackStateProvider(FakePlayerEngine()),
             assistantAccess = FakeAssistantAccessPreference(),
+            profilePin = FakeProfilePinRepository(),
         )
 
     @Test
