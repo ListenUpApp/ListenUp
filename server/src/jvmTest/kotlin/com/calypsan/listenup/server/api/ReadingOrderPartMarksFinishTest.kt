@@ -304,6 +304,50 @@ class ReadingOrderPartMarksFinishTest :
             }
         }
 
+        test("starting a finished book again takes its finish time away and leaves the marks as the finish left them") {
+            finishes {
+                mark("p1", finishedAt = 5, countsFrom = NOW - 9_000)
+                save(NOW - 8_000, finished = true, finishedAt = NOW - DAY)
+                val cleared = markOn("p1")
+                cleared.countsFrom shouldBe null
+
+                save(NOW - 7_000, finished = false)
+
+                finishRecordedAt() shouldBe null
+                positions
+                    .getPosition("jess", "tales")
+                    .shouldNotBeNull()
+                    .finishedAt shouldBe null
+                markOn("p1") shouldBe cleared
+            }
+        }
+
+        test("after a restart the old finish decides nothing: a mark stands, however old, until the next finish") {
+            finishes {
+                save(NOW - 8_000, finished = true)
+                save(NOW - 7_000, finished = false)
+                mark("p1", countsFrom = NOW - 9_000)
+                mark("p2", countsFrom = NOW - 1_000)
+                markOn("p1").countsFrom shouldBe NOW - 9_000
+
+                save(NOW - 6_000, finished = false)
+                markOn("p1").countsFrom shouldBe NOW - 9_000
+                save(NOW - 5_000, finished = true)
+                markOn("p1").countsFrom shouldBe null
+                markOn("p2").countsFrom shouldBe NOW - 1_000
+            }
+        }
+
+        test("an unfinished place that arrives too late takes nothing back") {
+            finishes {
+                save(NOW - 5_000, finished = true)
+                save(NOW - 6_000, finished = false)
+                finishRecordedAt() shouldBe NOW - 5_000
+                mark("p1", countsFrom = NOW - 6_000)
+                markOn("p1").countsFrom shouldBe null
+            }
+        }
+
         test("answering the question about the parts leaves the recorded time alone") {
             finishes {
                 save(NOW - 5_000, finished = true)

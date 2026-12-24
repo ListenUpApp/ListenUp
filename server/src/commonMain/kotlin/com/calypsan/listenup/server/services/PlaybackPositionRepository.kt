@@ -476,6 +476,9 @@ class PlaybackPositionRepository(
      * That time is when the reader acted, [finishRecordedAt] or else the write's own `lastPlayedAt`, and never the day
      * they gave the finish, which can be long ago. A time ahead of this server's clock is now: a fast device clock must
      * not outdo what they say about a part later.
+     *
+     * A place that says the book is unfinished takes that time away with the finish. It never touches the marks: what a
+     * finish cleared stays cleared, and what the reader says from then on stands.
      */
     private fun storePlace(
         value: PlaybackPositionSyncPayload,
@@ -501,8 +504,6 @@ class PlaybackPositionRepository(
                 val madeAt = sentMadeAt ?: min(value.lastPlayedAt, now)
                 val _ = db.playbackPositionsQueries.setFinishRecordedAt(at = madeAt, id = value.id)
                 partMarks?.bookFinished(userId = userId, bookId = value.bookId, finishMadeAt = madeAt, edit = edit)
-            } else if (!value.finished) {
-                val _ = db.playbackPositionsQueries.setFinishRecordedAt(at = null, id = value.id)
             }
             saved
         }

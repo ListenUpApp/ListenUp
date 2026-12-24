@@ -1127,6 +1127,7 @@ internal class DirectPlaybackPositionSender(
                 readingOrderEntryId = request.readingOrderEntryId,
                 listeningCountsFrom = request.listeningCountsFrom,
                 partsQuestionAt = request.partsQuestionAt,
+                finishRecordedAt = request.finishRecordedAt,
             )
         return when (wireResult) {
             is com.calypsan.listenup.api.result.AppResult.Success -> AppResult.Success(Unit)

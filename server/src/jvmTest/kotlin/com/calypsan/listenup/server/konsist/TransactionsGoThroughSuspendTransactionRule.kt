@@ -39,6 +39,8 @@ class TransactionsGoThroughSuspendTransactionRule :
                 "SwappableSqlDriver.kt" to "rolls back a transaction that nobody has used, on the thread that began it",
                 "BookRepository.kt" to
                     "writeSystemMembership only ever runs inside the open transaction of a book write, where this nests",
+                "ReadingOrderPartRepository.kt" to
+                    "matchAgain only ever runs inside the open transaction of a book write, where this nests",
             )
 
         private val DIRECT_TRANSACTION =

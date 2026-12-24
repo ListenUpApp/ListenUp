@@ -140,7 +140,8 @@ VALUES (
 --
 -- `finished_at` belongs to the finish. A finished write with no date keeps the stored one, for the same
 -- reason; an unfinished write clears it, because the book was restarted and its next finish gets a date
--- of its own.
+-- of its own. `finish_recorded_at`, when that finish was made, goes with it: a finish the reader took back decides
+-- nothing about the book's parts any more. See `setFinishRecordedAt`.
 --
 -- `has_custom_speed` / `has_custom_boost` deliberately do NOT COALESCE — they take the incoming
 -- value verbatim. A false is a real statement ("the listener reset this book to the account
@@ -153,6 +154,7 @@ SET position_ms = :position_ms, last_played_at = :last_played_at, finished = :fi
     playback_speed = :playback_speed, volume_boost_db = :volume_boost_db,
     measured_gain_db = COALESCE(:measured_gain_db, measured_gain_db),
     finished_at = CASE WHEN :finished = 1 THEN COALESCE(:finished_at, finished_at) ELSE NULL END,
+    finish_recorded_at = CASE WHEN :finished = 1 THEN finish_recorded_at ELSE NULL END,
     has_custom_speed = :has_custom_speed, has_custom_boost = :has_custom_boost,
     current_chapter_id = :current_chapter_id,
     revision = :revision, updated_at = :updated_at, deleted_at = :deleted_at,
@@ -185,8 +187,8 @@ raisePartsQuestionAt:
 UPDATE playback_positions SET parts_question_at = :at
 WHERE id = :id AND (parts_question_at IS NULL OR parts_question_at < :at);
 
--- When the finish on record was made. Set with a finish, emptied when the book is unfinished, and left alone by every
--- other save.
+-- When the finish on record was made. Set only with a new finish; `update` keeps it for a book that stays finished and
+-- empties it when the book is unfinished.
 setFinishRecordedAt:
 UPDATE playback_positions SET finish_recorded_at = :at WHERE id = :id;
 
