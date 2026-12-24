@@ -318,16 +318,16 @@ class PlaybackPreparer internal constructor(
         )
     }
 
-    /** A finished book starts: over, unless it is to go on from [positionMs]. */
+    /** A finished book starts at [positionMs]: a new listen, unless [start] goes on with the last one. */
     private suspend fun startFinished(
         bookId: BookId,
         start: PlaybackStart,
         positionMs: Long,
     ) {
-        if (start == PlaybackStart.GoOn || (start is PlaybackStart.At && start.isGoingOn)) {
+        if (start.goesOn) {
             progressTracker.noteStillFinished(bookId, positionMs)
         } else {
-            progressTracker.startRelisten(bookId)
+            progressTracker.startRelisten(bookId, positionMs)
         }
     }
 

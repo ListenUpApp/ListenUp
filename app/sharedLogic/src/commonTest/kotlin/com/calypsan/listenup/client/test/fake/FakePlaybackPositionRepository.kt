@@ -284,9 +284,9 @@ class FakePlaybackPositionRepository(
                     )
                 }
 
-                PlaybackUpdate.Restart -> {
+                is PlaybackUpdate.Restart -> {
                     existing?.copy(
-                        positionMs = 0L,
+                        positionMs = update.positionMs,
                         isFinished = false,
                         finishedAtMs = null,
                         startedAtMs = now,

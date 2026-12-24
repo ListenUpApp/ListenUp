@@ -340,7 +340,7 @@ class PlaybackPositionFinishTest :
                         db.playbackPositionDao().softDelete(bookId, deletedAt = 2_000L, revision = 5L)
 
                         repo
-                            .savePlaybackState(bookId, PlaybackUpdate.Restart)
+                            .savePlaybackState(bookId, PlaybackUpdate.Restart(positionMs = 0L))
                             .shouldBeInstanceOf<AppResult.Success<*>>()
 
                         val healed = db.playbackPositionDao().get(bookId).shouldNotBeNull()

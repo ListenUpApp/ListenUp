@@ -459,8 +459,8 @@ private class OneBookPositions(
                     if (isNewer) row.copy(positionMs = update.positionMs, lastPlayedAtMs = update.observedAt) else row
                 }
 
-                PlaybackUpdate.Restart -> {
-                    row.copy(positionMs = 0L, isFinished = false, lastPlayedAtMs = NOW)
+                is PlaybackUpdate.Restart -> {
+                    row.copy(positionMs = update.positionMs, isFinished = false, lastPlayedAtMs = NOW)
                 }
 
                 is PlaybackUpdate.Position,

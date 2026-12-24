@@ -61,20 +61,21 @@ internal class PlaybackPositionRepositoryImpl(
     private val deviceInfo: DeviceInfoProvider,
     private val saveDispatcher: CoroutineDispatcher = IODispatcher,
 ) : PlaybackPositionRepository {
-    // ----- Per-book Mutex map ---------------------------------------------------------------
+    // ----- Per-book writes ------------------------------------------------------------------
 
-    private val mutexMapLock = Mutex()
-    private val mutexes = mutableMapOf<BookId, Mutex>()
+    private val writesMapLock = Mutex()
+    private val writes = mutableMapOf<BookId, BookWrites>()
 
     /**
-     * Returns the [Mutex] guarding writes for [bookId]. Creates and stores a new
-     * Mutex on first access; subsequent accesses for the same book return the same
-     * instance. The map grows monotonically; eviction is a future optimization.
+     * Returns the [BookWrites] of [bookId]. Creates and stores them on first access; subsequent
+     * accesses for the same book return the same instance. The map grows monotonically; eviction
+     * is a future optimization.
      *
-     * Holds [mutexMapLock] only for the duration of [getOrPut] so other books'
-     * Mutex creations don't block on per-book write durations.
+     * Holds [writesMapLock] only for the duration of [getOrPut] so other books don't block on
+     * per-book write durations.
      */
-    private suspend fun mutexFor(bookId: BookId): Mutex = mutexMapLock.withLock { mutexes.getOrPut(bookId) { Mutex() } }
+    private suspend fun writesOf(bookId: BookId): BookWrites =
+        writesMapLock.withLock { writes.getOrPut(bookId) { BookWrites() } }
 
     // ----- Read paths -----------------------------------------------------------------------
 
@@ -110,7 +111,7 @@ internal class PlaybackPositionRepositoryImpl(
         savePlaybackState(bookId, PlaybackUpdate.DiscardProgress)
 
     override suspend fun restartBook(bookId: BookId): AppResult<Unit> =
-        savePlaybackState(bookId, PlaybackUpdate.Restart)
+        savePlaybackState(bookId, PlaybackUpdate.Restart(positionMs = 0L))
 
     // ----- Canonical entry point ------------------------------------------------------------
 
@@ -120,17 +121,25 @@ internal class PlaybackPositionRepositoryImpl(
     ): AppResult<Unit> =
         suspendRunCatching {
             withContext(saveDispatcher) {
-                mutexFor(bookId).withLock {
+                val writes = writesOf(bookId)
+                writes.turn.withLock {
+                    // One reading for the row and the request, which claims the same listening.
+                    val now = currentEpochMilliseconds()
                     // The Room merge AND the outbox enqueue commit in ONE transaction — all-or-nothing.
                     // A crash between them can no longer leave the newest position local-only (catch-up
                     // is inbound-only and NewerWins shields the local row, so a lost enqueue would never
                     // reach the server). The drain SIGNAL is deferred to after commit: ticking it inside
                     // the transaction races the drain collector against pre-commit state (see OfflineEditor).
-                    val enqueued =
+                    val sent =
                         transactionRunner.atomically {
-                            handle(bookId, update) && enqueueIfPositionMoving(bookId, update)
+                            val isWritten =
+                                handle(bookId = bookId, update = update, now = now, newestSentAt = writes.newestSentAt)
+                            if (isWritten) enqueueIfPositionMoving(bookId, update, now) else null
                         }
-                    if (enqueued) pendingQueue.signalEnqueued()
+                    if (sent != null) {
+                        writes.newestSentAt = maxOf(sent.lastPlayedAt, writes.newestSentAt ?: Long.MIN_VALUE)
+                        pendingQueue.signalEnqueued()
+                    }
                 }
             }
         }
@@ -146,24 +155,78 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handle(
         bookId: BookId,
         update: PlaybackUpdate,
+        now: Long,
+        newestSentAt: Long?,
     ): Boolean {
         when (update) {
-            is PlaybackUpdate.Position -> handlePosition(bookId, update)
-            is PlaybackUpdate.Speed -> handleSpeed(bookId, update)
-            is PlaybackUpdate.SpeedReset -> handleSpeedReset(bookId, update)
-            is PlaybackUpdate.VolumeBoost -> handleVolumeBoost(bookId, update)
-            is PlaybackUpdate.BoostReset -> handleBoostReset(bookId, update)
-            is PlaybackUpdate.MeasuredGain -> handleMeasuredGain(bookId, update)
-            is PlaybackUpdate.PlaybackStarted -> handlePlaybackStarted(bookId, update)
-            is PlaybackUpdate.PlaybackPaused -> handlePlaybackPaused(bookId, update)
-            is PlaybackUpdate.PeriodicUpdate -> handlePeriodicUpdate(bookId, update)
-            is PlaybackUpdate.RestingPlace -> return handleRestingPlace(bookId, update)
-            is PlaybackUpdate.BookFinished -> handleBookFinished(bookId, update)
-            is PlaybackUpdate.MarkComplete -> handleMarkComplete(bookId, update)
-            PlaybackUpdate.DiscardProgress -> handleDiscardProgress(bookId)
-            PlaybackUpdate.Restart -> handleRestart(bookId)
-            is PlaybackUpdate.DismissFinishedCard -> handleDismissFinishedCard(bookId, update)
-            is PlaybackUpdate.PutBack -> handlePutBack(bookId, update)
+            is PlaybackUpdate.Position -> {
+                handlePosition(bookId, update, now)
+            }
+
+            is PlaybackUpdate.Speed -> {
+                handleSpeed(bookId, update, now)
+            }
+
+            is PlaybackUpdate.SpeedReset -> {
+                handleSpeedReset(bookId, update, now)
+            }
+
+            is PlaybackUpdate.VolumeBoost -> {
+                handleVolumeBoost(bookId, update, now)
+            }
+
+            is PlaybackUpdate.BoostReset -> {
+                handleBoostReset(bookId, update, now)
+            }
+
+            is PlaybackUpdate.MeasuredGain -> {
+                handleMeasuredGain(bookId, update, now)
+            }
+
+            is PlaybackUpdate.PlaybackStarted -> {
+                handlePlaybackStarted(bookId, update, now)
+            }
+
+            is PlaybackUpdate.PlaybackPaused -> {
+                handlePlaybackPaused(bookId, update, now)
+            }
+
+            is PlaybackUpdate.PeriodicUpdate -> {
+                handlePeriodicUpdate(bookId, update, now)
+            }
+
+            is PlaybackUpdate.RestingPlace -> {
+                return handleRestingPlace(bookId, update, now)
+            }
+
+            is PlaybackUpdate.BookFinished -> {
+                handleBookFinished(bookId, update, now)
+            }
+
+            is PlaybackUpdate.MarkComplete -> {
+                handleMarkComplete(bookId, update, now)
+            }
+
+            PlaybackUpdate.DiscardProgress -> {
+                handleDiscardProgress(bookId, now)
+            }
+
+            is PlaybackUpdate.Restart -> {
+                handleRestart(bookId, update, now)
+            }
+
+            is PlaybackUpdate.DismissFinishedCard -> {
+                handleDismissFinishedCard(bookId, update, now)
+            }
+
+            is PlaybackUpdate.PutBack -> {
+                handlePutBack(
+                    bookId = bookId,
+                    u = update,
+                    now = now,
+                    newestSentAt = newestSentAt,
+                )
+            }
         }
         return true
     }
@@ -172,7 +235,7 @@ internal class PlaybackPositionRepositoryImpl(
 
     /**
      * Enqueues a [RecordPositionRequest] for the position-moving [PlaybackUpdate] variants,
-     * returning `true` when an op was enqueued so the caller can tick the drain signal once the
+     * returning it when an op was enqueued so the caller can tick the drain signal once the
      * enclosing transaction commits.
      *
      * Runs INSIDE the caller's transaction (atomic with the Room merge). The row snapshot it reads
@@ -180,7 +243,7 @@ internal class PlaybackPositionRepositoryImpl(
      * enqueue rolls the whole save back rather than being swallowed — the OfflineEditor pattern.
      * The next position tick re-saves and re-enqueues, so a rolled-back save is never a lost update.
      *
-     * No sign-in user means no server to push to — silently skipped (returns `false`).
+     * No sign-in user means no server to push to — silently skipped (returns `null`).
      *
      * Non-terminal variants carry the row's current `isFinished` onto the wire — a
      * periodic/seek write must never un-finish a finished book on the server. Unfinishing
@@ -189,8 +252,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun enqueueIfPositionMoving(
         bookId: BookId,
         update: PlaybackUpdate,
-    ): Boolean {
-        val userId = authSession.getUserId() ?: return false
+        now: Long,
+    ): RecordPositionRequest? {
+        val userId = authSession.getUserId() ?: return null
         // Post-transaction snapshot of the row handle() just wrote — requestFor reads the
         // wire fields the variant doesn't override (isFinished, speed, boost, measured gain)
         // from it. Deliberately unfiltered (dao.get, not dao.getLive): the snapshot must reflect
@@ -198,9 +262,9 @@ internal class PlaybackPositionRepositoryImpl(
         // variant that doesn't heal it) would look absent here and push a blank-defaults request.
         val entity = dao.get(bookId)
         val request =
-            requestFor(bookId = bookId, update = update, entity = entity, now = currentEpochMilliseconds())
+            requestFor(bookId = bookId, update = update, entity = entity, now = now)
                 ?.carryingOverFromQueued(bookId)
-                ?: return false
+                ?: return null
 
         // signal = false: the row write stays in the transaction, but the drain signal must fire
         // only AFTER commit (savePlaybackState calls signalEnqueued). No swallow: a failed enqueue
@@ -214,7 +278,7 @@ internal class PlaybackPositionRepositoryImpl(
             coalesce = true,
             signal = false,
         )
-        return true
+        return request
     }
 
     /**
@@ -359,7 +423,7 @@ internal class PlaybackPositionRepositoryImpl(
             // request's startedAt is a picked start for a finish, never a reset.
             // No row means nothing to push (null).
             PlaybackUpdate.DiscardProgress,
-            PlaybackUpdate.Restart,
+            is PlaybackUpdate.Restart,
             -> {
                 entity?.let { row -> resetRequest(bookId, row, now) }
             }
@@ -446,13 +510,13 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handlePosition(
         bookId: BookId,
         u: PlaybackUpdate.Position,
+        now: Long,
     ) {
         // Periodic position save during playback. Use updatePositionOnly to preserve
         // hasCustomSpeed + playbackSpeed against concurrent speed-change writers
         // (PlaybackPositionDao.updatePositionOnly contract). A book with no prior row
         // updates 0 rows — insert a fresh blank row in that case only, so the fallback
         // can never race a concurrent speed/boost writer (C-C05).
-        val now = currentEpochMilliseconds()
         if (dao.updatePositionOnly(bookId = bookId, positionMs = u.positionMs, updatedAt = now, lastPlayedAt = now) ==
             0
         ) {
@@ -467,29 +531,36 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handleSpeed(
         bookId: BookId,
         u: PlaybackUpdate.Speed,
+        now: Long,
     ) {
-        dao.save(preferenceRow(bookId, u.positionMs).copy(playbackSpeed = u.speed, hasCustomSpeed = u.custom))
+        dao.save(preferenceRow(bookId, u.positionMs, now).copy(playbackSpeed = u.speed, hasCustomSpeed = u.custom))
     }
 
     private suspend fun handleSpeedReset(
         bookId: BookId,
         u: PlaybackUpdate.SpeedReset,
+        now: Long,
     ) {
-        dao.save(preferenceRow(bookId, u.positionMs).copy(playbackSpeed = u.defaultSpeed, hasCustomSpeed = false))
+        dao.save(preferenceRow(bookId, u.positionMs, now).copy(playbackSpeed = u.defaultSpeed, hasCustomSpeed = false))
     }
 
     private suspend fun handleVolumeBoost(
         bookId: BookId,
         u: PlaybackUpdate.VolumeBoost,
+        now: Long,
     ) {
-        dao.save(preferenceRow(bookId, u.positionMs).copy(volumeBoostDb = u.boostDb, hasCustomBoost = u.custom))
+        dao.save(preferenceRow(bookId, u.positionMs, now).copy(volumeBoostDb = u.boostDb, hasCustomBoost = u.custom))
     }
 
     private suspend fun handleBoostReset(
         bookId: BookId,
         u: PlaybackUpdate.BoostReset,
+        now: Long,
     ) {
-        dao.save(preferenceRow(bookId, u.positionMs).copy(volumeBoostDb = u.defaultBoostDb, hasCustomBoost = false))
+        dao
+            .save(
+                preferenceRow(bookId, u.positionMs, now).copy(volumeBoostDb = u.defaultBoostDb, hasCustomBoost = false),
+            )
     }
 
     // Sets ONLY measuredGainDb among the boost columns — a measurement arriving is not a
@@ -497,8 +568,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handleMeasuredGain(
         bookId: BookId,
         u: PlaybackUpdate.MeasuredGain,
+        now: Long,
     ) {
-        dao.save(preferenceRow(bookId, u.positionMs).copy(measuredGainDb = u.gainDb))
+        dao.save(preferenceRow(bookId, u.positionMs, now).copy(measuredGainDb = u.gainDb))
     }
 
     /**
@@ -512,8 +584,8 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun preferenceRow(
         bookId: BookId,
         playingAtMs: Long?,
+        now: Long,
     ): PlaybackPositionEntity {
-        val now = currentEpochMilliseconds()
         val row = dao.get(bookId) ?: blank(bookId, now).copy(lastPlayedAt = playingAtMs?.let { now })
         return row.copy(positionMs = playingAtMs ?: row.positionMs, updatedAt = now, syncedAt = null)
     }
@@ -521,9 +593,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handlePlaybackStarted(
         bookId: BookId,
         u: PlaybackUpdate.PlaybackStarted,
+        now: Long,
     ) {
         val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
         val merged =
             existing?.copy(
                 positionMs = u.positionMs,
@@ -548,11 +620,11 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handlePlaybackPaused(
         bookId: BookId,
         u: PlaybackUpdate.PlaybackPaused,
+        now: Long,
     ) {
         // Same shape as Position — periodic position flush; speed preserved via
         // updatePositionOnly (per dao contract). See handlePosition for the insert-if-zero
         // fallback rationale (C-C05).
-        val now = currentEpochMilliseconds()
         if (dao.updatePositionOnly(bookId = bookId, positionMs = u.positionMs, updatedAt = now, lastPlayedAt = now) ==
             0
         ) {
@@ -563,9 +635,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handlePeriodicUpdate(
         bookId: BookId,
         u: PlaybackUpdate.PeriodicUpdate,
+        now: Long,
     ) {
         // See handlePosition for the insert-if-zero fallback rationale (C-C05).
-        val now = currentEpochMilliseconds()
         if (dao.updatePositionOnly(bookId = bookId, positionMs = u.positionMs, updatedAt = now, lastPlayedAt = now) ==
             0
         ) {
@@ -577,8 +649,8 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handleRestingPlace(
         bookId: BookId,
         u: PlaybackUpdate.RestingPlace,
+        now: Long,
     ): Boolean {
-        val now = currentEpochMilliseconds()
         if (dao.get(bookId) == null) {
             val observedAt = u.observedAt ?: now
             dao.save(
@@ -604,9 +676,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handleBookFinished(
         bookId: BookId,
         u: PlaybackUpdate.BookFinished,
+        now: Long,
     ) {
         val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
         // A book that stands finished keeps its day. One being listened to again can still hold the day of its old
         // finish, when the re-listen began on another device: that day is not this finish's.
         val finishedAt = existing?.takeIf { it.isFinished }?.finishedAt ?: now
@@ -636,9 +708,9 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handleMarkComplete(
         bookId: BookId,
         u: PlaybackUpdate.MarkComplete,
+        now: Long,
     ) {
         val existing = dao.get(bookId)
-        val now = currentEpochMilliseconds()
         val effectiveFinishedAt = u.finishedAt ?: now
         val effectiveStartedAt = u.startedAt ?: existing?.startedAt ?: now
         val merged =
@@ -665,9 +737,11 @@ internal class PlaybackPositionRepositoryImpl(
         dao.save(merged)
     }
 
-    private suspend fun handleDiscardProgress(bookId: BookId) {
+    private suspend fun handleDiscardProgress(
+        bookId: BookId,
+        now: Long,
+    ) {
         val existing = dao.get(bookId) ?: return // no-op if no row
-        val now = currentEpochMilliseconds()
         dao.save(
             existing.copy(
                 positionMs = 0L,
@@ -680,12 +754,15 @@ internal class PlaybackPositionRepositoryImpl(
         )
     }
 
-    private suspend fun handleRestart(bookId: BookId) {
+    private suspend fun handleRestart(
+        bookId: BookId,
+        u: PlaybackUpdate.Restart,
+        now: Long,
+    ) {
         val existing = dao.get(bookId) ?: return // no-op if no row
-        val now = currentEpochMilliseconds()
         dao.save(
             existing.copy(
-                positionMs = 0L,
+                positionMs = u.positionMs,
                 isFinished = false,
                 finishedAt = null,
                 startedAt = now, // new reading session starts now (matches existing facade)
@@ -702,13 +779,14 @@ internal class PlaybackPositionRepositoryImpl(
     private suspend fun handleDismissFinishedCard(
         bookId: BookId,
         u: PlaybackUpdate.DismissFinishedCard,
+        now: Long,
     ) {
         val existing = dao.get(bookId) ?: return // no-op if no row
         if ((existing.finishedCardDismissedAt ?: Long.MIN_VALUE) >= u.atMs) return
         dao.save(
             existing.copy(
                 finishedCardDismissedAt = u.atMs,
-                updatedAt = currentEpochMilliseconds(),
+                updatedAt = now,
                 syncedAt = null,
             ),
         )
@@ -716,17 +794,20 @@ internal class PlaybackPositionRepositoryImpl(
 
     /**
      * Undo a jump. lastPlayedAt is the conflict key, so it moves past whatever the jump saved, even in the same
-     * millisecond: a stamp from before the jump would lose to it on the server and the undo would come undone. It moves
-     * no further, because undoing is not listening: a place another device got to since the jump is newer, and stands
-     * even when this device has not heard of it yet.
+     * millisecond: a stamp from before the jump would lose to it on the server and the undo would come undone. The
+     * server may have been told a later stamp than the row holds ([newestSentAt]): a change of speed claims the moment
+     * it was made there, and nothing here. It moves no further than past both, because undoing is not listening: a place
+     * another device got to since is newer, and stands even when this device has not heard of it yet.
      */
     private suspend fun handlePutBack(
         bookId: BookId,
         u: PlaybackUpdate.PutBack,
+        now: Long,
+        newestSentAt: Long?,
     ) {
         val existing = dao.get(bookId) ?: return // the jump never got as far as a row
-        val now = currentEpochMilliseconds()
         val place = u.place
+        val jumpSavedAt = maxOf(existing.lastPlayedAt ?: existing.updatedAt, newestSentAt ?: Long.MIN_VALUE)
         dao.save(
             existing.copy(
                 positionMs = place?.positionMs ?: 0L,
@@ -736,7 +817,7 @@ internal class PlaybackPositionRepositoryImpl(
                 finishedAt = place?.run { finishedAtMs ?: effectiveLastPlayedAtMs.takeIf { isFinished } },
                 startedAt = place?.startedAtMs,
                 updatedAt = now,
-                lastPlayedAt = (existing.lastPlayedAt ?: existing.updatedAt) + 1,
+                lastPlayedAt = jumpSavedAt + 1,
                 syncedAt = null,
                 deletedAt = null,
             ),
@@ -766,6 +847,15 @@ internal class PlaybackPositionRepositoryImpl(
             finishedAt = null,
             startedAt = now,
         )
+}
+
+/**
+ * The writes for one book: they take [turn]s, and [newestSentAt] is the latest `lastPlayedAt` any of them has told the
+ * server, read and written only during a turn. It need not outlive the app, since an undo doesn't either.
+ */
+private class BookWrites {
+    val turn = Mutex()
+    var newestSentAt: Long? = null
 }
 
 /**

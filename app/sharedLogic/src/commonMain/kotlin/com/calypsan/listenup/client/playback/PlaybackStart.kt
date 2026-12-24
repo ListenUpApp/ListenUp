@@ -18,8 +18,8 @@ sealed interface PlaybackStart {
     data object GoOn : PlaybackStart
 
     /**
-     * Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber), or, when
-     * [isGoingOn], where a failure broke off their listen, which goes on as before ([GoOn]).
+     * Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber), or where the
+     * engine was. [isGoingOn] when a failure broke off their listen, which goes on from there as before ([GoOn]).
      */
     data class At(
         val positionMs: Long,
@@ -34,6 +34,10 @@ sealed interface PlaybackStart {
         val moves: List<PlaybackMove>,
     ) : PlaybackStart
 }
+
+/** Whether this start goes on with a listen, so that a finished book stays finished. */
+internal val PlaybackStart.goesOn: Boolean
+    get() = this == PlaybackStart.GoOn || (this is PlaybackStart.At && isGoingOn)
 
 /** One relative move, measured from wherever the listener is when it is applied. */
 sealed interface PlaybackMove {
@@ -86,8 +90,14 @@ internal fun PlaybackStart.then(
         }
 
         is PlaybackStart.At -> {
-            PlaybackStart.At(
-                landingMs(fromMs = positionMs, moves = [move], chapters = chapters, durationMs = durationMs),
+            copy(
+                positionMs =
+                    landingMs(
+                        fromMs = positionMs,
+                        moves = [move],
+                        chapters = chapters,
+                        durationMs = durationMs,
+                    ),
             )
         }
     }

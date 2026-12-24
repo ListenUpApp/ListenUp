@@ -109,8 +109,14 @@ sealed interface PlaybackUpdate {
     /** User command: discard progress (reset to 0 + isFinished=false). */
     data object DiscardProgress : PlaybackUpdate
 
-    /** User command: restart book (position=0, isFinished=false; resets startedAt to now — new reading session). */
-    data object Restart : PlaybackUpdate
+    /**
+     * A new listen-through begins at [positionMs]: 0 when the book starts over, or where playback begins, as after a
+     * jump. isFinished=false; resets startedAt to now — new reading session. The place goes with it in one write, or
+     * other devices would have the book at 0 until the next save, and for good if none came.
+     */
+    data class Restart(
+        val positionMs: Long,
+    ) : PlaybackUpdate
 
     /**
      * User command: dismiss Home's "just finished" card for this book on every device (spec S2), at [atMs]. Sets only

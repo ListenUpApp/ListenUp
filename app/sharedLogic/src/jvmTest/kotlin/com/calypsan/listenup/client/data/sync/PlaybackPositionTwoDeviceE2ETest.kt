@@ -168,7 +168,7 @@ class PlaybackPositionTwoDeviceE2ETest :
             withThisDevice {
                 finishedOnDay1()
                 positions
-                    .savePlaybackState(BOOK, PlaybackUpdate.Restart)
+                    .savePlaybackState(BOOK, PlaybackUpdate.Restart(positionMs = 0L))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
                 until("the restart reaches the server") { onServer()?.finished == false }
 

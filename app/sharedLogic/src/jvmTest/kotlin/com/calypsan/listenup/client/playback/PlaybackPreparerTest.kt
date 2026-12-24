@@ -733,7 +733,7 @@ class PlaybackPreparerTest :
             runTest {
                 val rig = deathAfterStart()
                 // Book detail's Start over: the row goes to 0 and the listener presses Play.
-                rig.tracker.startRelisten(bookId)
+                rig.tracker.startRelisten(bookId, positionMs = 0L)
 
                 rig.startThenDie(rig.prepare(PlaybackStart.Resume))
 
@@ -1314,7 +1314,8 @@ class PlaybackPreparerTest :
                     .shouldNotBeNull()
                     .resumePositionMs shouldBe 1_500L
                 advanceUntilIdle()
-                positions.get(bookId).getOrNull()?.isFinished shouldBe false
+                // The prepare alone says where the new listen is, before the player has reported a thing.
+                positions.get(bookId).getOrNull()?.run { [positionMs, isFinished] } shouldBe [1_500L, false]
             }
         }
 

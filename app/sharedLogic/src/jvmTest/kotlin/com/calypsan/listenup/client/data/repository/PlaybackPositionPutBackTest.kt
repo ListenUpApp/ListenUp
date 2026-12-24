@@ -12,6 +12,10 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.longs.shouldBeGreaterThan
@@ -32,6 +36,9 @@ class PlaybackPositionPutBackTest :
             pendingOperationV2Dao().observePending().first().map {
                 contractJson.decodeFromString(RecordPositionRequest.serializer(), it.payload)
             }
+
+        /** What was queued has reached the server, whose answer hasn't come back as a row yet. */
+        suspend fun ListenUpDatabase.sent(): RecordPositionRequest = queued().single().also { pendingOperationV2Dao().deleteAll() }
 
         fun putBackTest(block: suspend (ListenUpDatabase, PlaybackPositionRepositoryImpl) -> Unit) =
             runTest {
@@ -98,6 +105,49 @@ class PlaybackPositionPutBackTest :
                     .lastPlayedAt
                     .shouldNotBeNull() shouldBeGreaterThan ahead
                 db.queued().single().lastPlayedAt shouldBeGreaterThan ahead
+            }
+        }
+
+        test("it is newer than what the server was told, which a change of speed dates later than the row") {
+            putBackTest { db, repo ->
+                db.playbackPositionDao().save(savedRow())
+                val place = repo.place()
+                repo.savePlaybackState(book, PlaybackUpdate.PeriodicUpdate(positionMs = 77_000L, speed = 1.25f))
+                withContext(Dispatchers.Default) { delay(5) }
+                repo.savePlaybackState(book, PlaybackUpdate.Speed(positionMs = 77_000L, speed = 2f, custom = true))
+                val sentAt = db.sent().lastPlayedAt
+                withClue("the row is older") { sentAt shouldBeGreaterThan db.row()?.lastPlayedAt.shouldNotBeNull() }
+
+                repo.savePlaybackState(book, PlaybackUpdate.PutBack(place))
+
+                db.row().shouldNotBeNull().lastPlayedAt shouldBe sentAt + 1
+                db.queued().single().lastPlayedAt shouldBe sentAt + 1
+            }
+        }
+
+        test("a place another device gets to after the last one sent is newer than the undo") {
+            putBackTest { db, repo ->
+                db.playbackPositionDao().save(savedRow())
+                val place = repo.place()
+                repo.savePlaybackState(book, PlaybackUpdate.PeriodicUpdate(positionMs = 77_000L, speed = 1.25f))
+                val sentAt = db.sent().lastPlayedAt
+                withContext(Dispatchers.Default) { delay(5) }
+                val elsewhereAt = System.currentTimeMillis()
+
+                repo.savePlaybackState(book, PlaybackUpdate.PutBack(place))
+
+                val undoneAt = db.queued().single().lastPlayedAt
+                undoneAt shouldBeGreaterThan sentAt
+                elsewhereAt shouldBeGreaterThan undoneAt
+            }
+        }
+
+        test("a place is saved here and sent to the server as of the same moment") {
+            putBackTest { db, repo ->
+                repeat(100) { second ->
+                    repo.savePlaybackState(book, PlaybackUpdate.PeriodicUpdate(positionMs = second * 1_000L, speed = 1f))
+                    db.queued().single().lastPlayedAt shouldBe db.row().shouldNotBeNull().lastPlayedAt
+                }
             }
         }
 

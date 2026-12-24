@@ -281,7 +281,14 @@ open class ProgressTracker(
         durationMs: Long,
     ) {
         val bookId = start.bookId
-        if (!start.isStillFinished) startRelistenIfPlayingAgain(bookId, start.positionMs, durationMs)
+        if (!start.isStillFinished) {
+            startRelistenIfPlayingAgain(
+                bookId = bookId,
+                positionMs = start.positionMs,
+                durationMs = durationMs,
+                savedPositionMs = start.savedPositionMs,
+            )
+        }
         when (
             val r =
                 save(
@@ -371,10 +378,11 @@ open class ProgressTracker(
         bookId: BookId,
         positionMs: Long,
         durationMs: Long,
+        savedPositionMs: Long = positionMs,
     ) {
         if (durationMs <= 0L || FinishedPolicy.isFinished(positionMs, durationMs, flag = false)) return
         val stored = (positionRepository.get(bookId) as? AppResult.Success)?.data ?: return
-        if (stored.isFinished) startRelisten(bookId)
+        if (stored.isFinished) startRelisten(bookId, savedPositionMs)
     }
 
     private fun logPausedTransition(
@@ -828,12 +836,15 @@ open class ProgressTracker(
     }
 
     /**
-     * A re-listen of a finished book is starting: clear the finished flag so this listen-through
+     * A re-listen of a finished book is starting at [positionMs]: clear the finished flag so this listen-through
      * resumes where the listener gets to, instead of taking the re-read branch (start at 0) on
      * every open. The earlier finish stays in the book's reading history on the server.
      */
-    suspend fun startRelisten(bookId: BookId) {
-        when (val r = save(bookId, PlaybackUpdate.Restart)) {
+    suspend fun startRelisten(
+        bookId: BookId,
+        positionMs: Long,
+    ) {
+        when (val r = save(bookId, PlaybackUpdate.Restart(positionMs))) {
             is AppResult.Success -> logger.info { "Re-listen started: ${bookId.value}" }
             is AppResult.Failure -> logger.warn { "Failed to start re-listen for ${bookId.value}: ${r.error.message}" }
         }

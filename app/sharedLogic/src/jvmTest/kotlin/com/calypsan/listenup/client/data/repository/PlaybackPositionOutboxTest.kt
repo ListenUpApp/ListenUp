@@ -193,6 +193,23 @@ class PlaybackPositionOutboxTest :
             }
         }
 
+        test("a re-listen that begins elsewhere than the start is sent there, not finished") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                try {
+                    val repo = repoAgainst(db)
+                    val bookId = BookId("b1")
+                    db.playbackPositionDao().save(playedEntity(bookId).copy(isFinished = true))
+
+                    repo.savePlaybackState(bookId, PlaybackUpdate.Restart(positionMs = 12_000L)).shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    singleQueuedRequest(db).run { [positionMs, finished] } shouldBe [12_000L, false]
+                } finally {
+                    db.close()
+                }
+            }
+        }
+
         test("restartBook enqueues an upsert of the reset position") {
             runTest {
                 val db = createInMemoryTestDatabase()
