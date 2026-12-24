@@ -97,7 +97,9 @@ class ToastQueue {
      * or a sync that fails once per attempt, emits the same `AppError.message` over and over, and
      * three identical lines stacked up tells the reader nothing the first did not. And the stack
      * is capped, because a toast tower is just an error page with worse manners — past
-     * [MAX_VISIBLE] the oldest goes, since the newest failure is the one still happening.
+     * [MAX_VISIBLE] the oldest that offers nothing goes, since the newest failure is the one still
+     * happening. One with a [ToastAction] stays until it is answered: Undo may be the only way back.
+     * So the stack is taller than the cap only while offers fill it.
      *
      * Ignorable: the id is only for a caller that dismisses the toast itself; most let it time out.
      */
@@ -111,7 +113,8 @@ class ToastQueue {
             if (newest.text == text && newest.tone == tone) return newest.id
         }
         val id = nextId++
-        messages = (messages + ToastMessage(id, text, tone, action)).takeLast(MAX_VISIBLE)
+        val retired = if (messages.size < MAX_VISIBLE) null else messages.firstOrNull { it.action == null }
+        messages = messages.filter { it !== retired } + ToastMessage(id, text, tone, action)
         return id
     }
 
@@ -165,7 +168,7 @@ val LocalToastQueue = compositionLocalOf<ToastQueue?> { null }
  * Nothing that carries a [ToastAction] times out, and neither does a [ToastTone.Failure]. Undo after a
  * one-press pick is the only way back from it, and an offer that vanished after seven seconds was gone
  * before a keyboard reader on the next page could reach it, or a screen reader's queue got to it
- * (WCAG 2.2.1); the stack cap in [ToastQueue] is what keeps them from piling up instead. A plain
+ * (WCAG 2.2.1). The stack cap in [ToastQueue] keeps failures from piling up instead, and never takes an offer. A plain
  * [ToastTone.Notice] only confirms what the reader just did, so it still retires itself — but not
  * while the pointer or keyboard focus is on it, since that is someone in the middle of reading it.
  *
