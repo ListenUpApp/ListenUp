@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.profile
 
+import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.dto.image.invalidImageFrame
 import dev.mokkery.verify.VerifyMode
 import com.calypsan.listenup.api.dto.ServerFeature
@@ -55,12 +57,14 @@ class EditProfileViewModelTest :
             }
 
             val availabilities = FakeFeatureAvailabilities()
+            val errorBus = ErrorBus()
 
             fun build(): EditProfileViewModel =
                 EditProfileViewModel(
                     profileEditRepository = profileEditRepository,
                     userRepository = userRepository,
                     userProfileRepository = userProfileRepository,
+                    errorBus = errorBus,
                     availabilities = availabilities,
                 )
         }
@@ -584,14 +588,39 @@ class EditProfileViewModelTest :
 
                 fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
                 advanceUntilIdle()
-                viewModel.events.test {
+                fixture.errorBus.errors.test {
                     viewModel.save()
                     advanceUntilIdle()
-                    awaitItem() shouldBe EditProfileEvent.SaveSucceeded
+                    awaitItem().shouldBeInstanceOf<TransportError.PhotoPositionNotKept>()
                 }
+                viewModel.events.test { awaitItem() shouldBe EditProfileEvent.SaveSucceeded }
 
                 verifySuspend(VerifyMode.not) { fixture.profileEditRepository.setAvatarFrame(any()) }
                 verifySuspend { fixture.profileEditRepository.updateProfile("Alicia", any(), any(), any()) }
+            }
+        }
+
+        test("a save that fails says only that, not that the photo position was left out") {
+            runTest {
+                val fixture =
+                    createFixture().apply {
+                        configure(currentUser = createUser(firstName = "Alice", lastName = "Smith"))
+                        everySuspend { profileEditRepository.updateProfile(any(), any(), any(), any()) } returns
+                            AppResult.Failure(TransportError.NetworkUnavailable())
+                    }
+                val viewModel = fixture.build()
+                keepStateHot(viewModel)
+                advanceUntilIdle()
+                viewModel.stageAvatarReframe(ImageFrame(0.5, 0.2, 2.5))
+                viewModel.setFirstName("Alicia")
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
+                advanceUntilIdle()
+
+                fixture.errorBus.errors.test {
+                    viewModel.save()
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
             }
         }
 
@@ -609,8 +638,11 @@ class EditProfileViewModelTest :
 
                 fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
                 advanceUntilIdle()
-                viewModel.save()
-                advanceUntilIdle()
+                fixture.errorBus.errors.test {
+                    viewModel.save()
+                    advanceUntilIdle()
+                    awaitItem().shouldBeInstanceOf<TransportError.PhotoPositionNotKept>()
+                }
 
                 verifySuspend { fixture.profileEditRepository.uploadAvatar(any(), "image/jpeg", null) }
             }

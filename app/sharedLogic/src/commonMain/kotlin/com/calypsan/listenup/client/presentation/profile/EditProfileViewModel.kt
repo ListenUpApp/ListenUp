@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.profile
 
+import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.api.dto.image.ImageFrame
@@ -7,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.auth.PASSWORD_MIN
 import com.calypsan.listenup.api.dto.profile.PasswordChange
+import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.User
@@ -143,6 +145,7 @@ class EditProfileViewModel(
     private val profileEditRepository: ProfileEditRepository,
     userRepository: UserRepository,
     userProfileRepository: UserProfileRepository,
+    private val errorBus: ErrorBus,
     availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     private val savingFlow = MutableStateFlow(false)
@@ -317,7 +320,8 @@ class EditProfileViewModel(
             // No catch: a cancellation propagates through `finally` (which clears the
             // saving flag) and is never swallowed.
             try {
-                if (!applyAvatarChange(form.avatarChange)) return@launch
+                val keepsFrame = photoFraming.value.isAvailable
+                if (!applyAvatarChange(form.avatarChange, keepsFrame)) return@launch
                 if (!applyProfileChanges(form, user)) return@launch
 
                 // Success — clear transient fields.
@@ -330,12 +334,21 @@ class EditProfileViewModel(
                     )
                 }
                 logger.info { "Profile save succeeded" }
+                if (!keepsFrame && form.avatarChange.hasFrame()) errorBus.emit(TransportError.PhotoPositionNotKept())
                 eventChannel.trySend(EditProfileEvent.SaveSucceeded)
             } finally {
                 savingFlow.value = false
             }
         }
     }
+
+    /** Whether this change says where the photo is centered. */
+    private fun AvatarChange.hasFrame(): Boolean =
+        when (this) {
+            is AvatarChange.Reframe -> true
+            is AvatarChange.Upload -> frame != null
+            AvatarChange.RevertToAuto, AvatarChange.None -> false
+        }
 
     /** True when the user has started typing into any of the three password fields. */
     private fun anyPasswordField(form: FormState): Boolean =
@@ -363,11 +376,13 @@ class EditProfileViewModel(
      * the profile RPC). Returns true to continue, or emits [EditProfileEvent.SaveFailed] and
      * returns false on error.
      *
-     * A frame chosen before the server turned out not to keep one is left out: the photo is then centered, and the
-     * rest of the form is still saved.
+     * Without [keepsFrame], a frame chosen before the server turned out not to keep one is left out: the photo is then
+     * centered, the rest of the form is still saved, and [save] says so.
      */
-    private suspend fun applyAvatarChange(change: AvatarChange): Boolean {
-        val keepsFrame = photoFraming.value.isAvailable
+    private suspend fun applyAvatarChange(
+        change: AvatarChange,
+        keepsFrame: Boolean,
+    ): Boolean {
         val result =
             when (change) {
                 is AvatarChange.Upload -> {
