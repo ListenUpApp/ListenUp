@@ -2,10 +2,9 @@ package com.calypsan.listenup.client.download
 
 import androidx.work.WorkManager
 import androidx.work.await
+import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
-import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookDao
@@ -19,9 +18,10 @@ import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.model.DownloadPauseReason
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
-import com.calypsan.listenup.core.IODispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -256,6 +256,8 @@ class DownloadManager internal constructor(
      */
     override suspend fun wasExplicitlyDeleted(bookId: BookId): Boolean = downloadDao.hasDeletedRecords(bookId.value)
 
+    override suspend fun haltAll() = transfers.haltAll()
+
     override suspend fun getLocalPath(audioFileId: String): String? = getLocalPaths([audioFileId])[audioFileId]
 
     override suspend fun getLocalPaths(audioFileIds: List<String>): Map<String, String> =
@@ -267,8 +269,6 @@ class DownloadManager internal constructor(
      * a run unless it already has one ([BookTransfers.resumeAll]). On Android 14+ a run can only be scheduled while the
      * app is visible; a start in the background records the refusal and the next foreground schedules it.
      */
-    override suspend fun haltAll() = transfers.haltAll()
-
     override suspend fun resumeIncompleteDownloads() {
         // Before the incomplete files are read, so what this finds cut short is resumed with them.
         finishedDownloads.releaseCutShort()

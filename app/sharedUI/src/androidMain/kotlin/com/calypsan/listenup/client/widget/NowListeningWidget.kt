@@ -22,19 +22,20 @@ import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import com.calypsan.listenup.client.MainActivity
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.presentation.nowlistening.NowListeningBook
 import com.calypsan.listenup.client.presentation.player.ChapterName
 import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import com.calypsan.listenup.client.shortcuts.playBookIntent
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /** How long a new widget may take to know its content before it draws the loading shapes instead. */
 private val CONTENT_WITHIN = 3.seconds
@@ -89,11 +90,7 @@ internal class NowListeningWidget :
 }
 
 /** The system's end of [NowListeningWidget]. */
-class NowListeningWidgetReceiver :
-    GlanceAppWidgetReceiver(),
-    KoinComponent {
-    private val host: AndroidWidgetHost by inject()
-
+class NowListeningWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NowListeningWidget()
 
     override fun onUpdate(
@@ -101,13 +98,13 @@ class NowListeningWidgetReceiver :
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        host.onWidgetsChanged()
+        openProfileGraph()?.get<AndroidWidgetHost>()?.onWidgetsChanged()
         super.onUpdate(context, appWidgetManager, appWidgetIds)
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        host.onWidgetsChanged()
+        openProfileGraph()?.get<AndroidWidgetHost>()?.onWidgetsChanged()
     }
 }
 

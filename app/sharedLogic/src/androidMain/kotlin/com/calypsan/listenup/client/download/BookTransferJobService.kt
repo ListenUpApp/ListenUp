@@ -5,13 +5,12 @@ import android.app.job.JobParameters
 import android.app.job.JobService
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.calypsan.listenup.client.di.openProfileGraph
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
-import java.util.concurrent.ConcurrentHashMap
 
 private val logger = KotlinLogging.logger {}
 
@@ -23,13 +22,11 @@ private val logger = KotlinLogging.logger {}
  * (`STOP_REASON_TIMEOUT_ABANDONED`).
  *
  * A stop the system makes ([onStopJob]) cancels the run, which records why and keeps the partial; the job asks to be
- * rescheduled unless the app or the person stopped it.
+ * rescheduled unless the app or the person stopped it. A job that starts between two profiles does nothing: a profile
+ * schedules its own books again when it opens.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-class BookTransferJobService :
-    JobService(),
-    KoinComponent {
-    private val transfers: BookTransfers by inject()
+class BookTransferJobService : JobService() {
 
     /** The runs this service holds, by job id: each host keeps its job's parameters and coroutine alive. */
     private val running = ConcurrentHashMap<Int, JobHost>()
@@ -37,7 +34,12 @@ class BookTransferJobService :
     override fun onStartJob(params: JobParameters): Boolean {
         val bookId = params.extras.getString(JOB_EXTRA_BOOK_ID) ?: return false
         val title = params.extras.getString(JOB_EXTRA_TITLE).orEmpty()
-        val host = JobHost(params)
+        val transfers = openProfileGraph()?.get<BookTransfers>()
+        if (transfers == null) {
+            logger.info { "download: no profile open, job dropped job=${params.jobId}" }
+            return false
+        }
+        val host = JobHost(params, transfers.activeNotificationId)
         host.postNow(transfers.startingNotification(bookId, title))
         running[params.jobId] = host
         host.job =
@@ -73,6 +75,7 @@ class BookTransferJobService :
     /** One job's view of the platform: its notification, its byte count and its stop. */
     internal inner class JobHost(
         private val params: JobParameters,
+        private val notificationId: Int,
     ) : PlatformTransferHost {
         override val transport = DownloadTransport.UIDT
         override val foreground = true
@@ -87,7 +90,7 @@ class BookTransferJobService :
         fun postNow(notification: Notification) {
             setNotification(
                 params,
-                transfers.activeNotificationId,
+                notificationId,
                 notification,
                 JOB_END_NOTIFICATION_POLICY_REMOVE,
             )

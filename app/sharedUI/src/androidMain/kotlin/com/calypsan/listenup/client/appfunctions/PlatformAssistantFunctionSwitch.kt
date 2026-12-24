@@ -3,7 +3,12 @@ package com.calypsan.listenup.client.appfunctions
 import android.content.Context
 import androidx.annotation.RequiresApi
 import androidx.appfunctions.AppFunctionManager
+import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 
 /** Every assistant function [ListenUpAppFunctionEntryPoint] declares, by id; a host test pins the list. */
 @RequiresApi(36)
@@ -20,6 +25,12 @@ internal val ASSISTANT_FUNCTION_IDS: List<String> =
         ListenUpAppFunctionService.FUNCTION_ID_SET_PLAYBACK_SPEED,
         ListenUpAppFunctionService.FUNCTION_ID_GO_TO_CHAPTER,
     ]
+
+/**
+ * Where calls to the system run. The system can keep a call's callback long after its caller was cancelled, and with it
+ * everything the calling coroutine reaches, which is a whole profile. Started here, a call reaches only itself.
+ */
+private val systemCalls = CoroutineScope(SupervisorJob() + Dispatchers.Default + appCoroutineExceptionHandler)
 
 /** [AssistantFunctionSwitch] over the platform's [AppFunctionManager]. */
 @RequiresApi(36)
@@ -38,7 +49,7 @@ internal class PlatformAssistantFunctionSwitch(
         val refusals = mutableListOf<Exception>()
         ASSISTANT_FUNCTION_IDS.forEach { id ->
             try {
-                manager.setAppFunctionEnabled(id, state)
+                systemCalls.async { manager.setAppFunctionEnabled(id, state) }.await()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
