@@ -1109,6 +1109,59 @@ class ContributorEditViewModelTest :
             }
         }
 
+        test("a new photo is still saved once the server can't keep its position, and the user is told it is centered") {
+            runTest {
+                val fixture = createFixture().withStagedImageStubs()
+                val viewModel = fixture.build()
+                viewModel.loadContributor("contributor-1")
+                advanceUntilIdle()
+                viewModel.onEvent(
+                    ContributorEditUiEvent.UploadImage(byteArrayOf(1, 2, 3), "avatar.jpg", ImageFrame(0.5, 0.2, 1.5)),
+                )
+                advanceUntilIdle()
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
+                advanceUntilIdle()
+
+                fixture.errorBus.errors.test {
+                    viewModel.onEvent(ContributorEditUiEvent.Save)
+                    advanceUntilIdle()
+                    awaitItem().shouldBeInstanceOf<TransportError.PhotoPositionNotKept>()
+                    expectNoEvents()
+                }
+
+                verifySuspend { fixture.contributorEditRepository.recordNewPhotoFrame(ContributorId("contributor-1"), any(), null) }
+                verifySuspend { fixture.imageRepository.uploadContributorImage("contributor-1", any(), "avatar.jpg", null) }
+            }
+        }
+
+        test("re-framing the saved photo once the server can't keep it saves the rest, and says only that") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.contributorRepository.getById("contributor-1") } returns
+                    createContributor().copy(imagePath = "contributors/abc.jpg")
+                everySuspend { fixture.updateContributorUseCase.invoke(any()) } returns AppResult.Success(Unit)
+                everySuspend { fixture.contributorEditRepository.setImageFrame(any(), any()) } returns
+                    AppResult.Failure(TransportError.ContractMismatch(detail = "no framing"))
+                val viewModel = fixture.build()
+                viewModel.loadContributor("contributor-1")
+                advanceUntilIdle()
+                viewModel.onEvent(ContributorEditUiEvent.StageFrame(ImageFrame(0.6, 0.4, 2.0)))
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] =
+                    FeatureAvailability.NeedsNewerServer("0.9.2", serverVersion = "0.9.1", isAdmin = false)
+                advanceUntilIdle()
+
+                fixture.errorBus.errors.test {
+                    viewModel.onEvent(ContributorEditUiEvent.Save)
+                    advanceUntilIdle()
+                    awaitItem().shouldBeInstanceOf<TransportError.PhotoPositionNotKept>()
+                    expectNoEvents()
+                }
+
+                viewModel.navActions.test { awaitItem() shouldBe ContributorEditNavAction.SaveSuccess }
+                viewModel.state.value.form.pendingImageFrame shouldBe null
+            }
+        }
+
         test("Save tapped twice during the rename-collision lookup saves once") {
             runTest {
                 val fixture = createFixture()
