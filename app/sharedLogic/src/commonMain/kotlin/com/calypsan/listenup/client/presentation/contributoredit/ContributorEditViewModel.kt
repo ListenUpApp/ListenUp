@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.contributoredit
 
+import com.calypsan.listenup.client.presentation.imageframe.PhotoPosition
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
@@ -499,12 +500,15 @@ class ContributorEditViewModel internal constructor(
 
         when (result) {
             is AppResult.Success -> {
+                val position = PhotoPosition(current.pendingImageFrame, photoFraming.value)
+                val savable = current.copy(pendingImageFrame = position.kept)
                 // Metadata persisted — commit + upload the staged image if the user picked one.
-                (imageHandler.commitAndUploadIfPending(current) as? SaveOutcome.SavedImageNotUploaded)
+                (imageHandler.commitAndUploadIfPending(savable) as? SaveOutcome.SavedImageNotUploaded)
                     ?.let { errorBus.emit(it.toNotice()) }
                 // A re-frame of the saved photo (no new photo staged) is its own offline-first edit.
-                val reframed = imageHandler.applyReframeIfPending(current)
+                val reframed = imageHandler.applyReframeIfPending(savable)
                 if (reframed is AppResult.Failure) errorBus.emit(reframed.error)
+                position.reportLoss(errorBus)
                 updateEditing { editState ->
                     val saved =
                         editState.form.copy(

@@ -176,8 +176,8 @@ sealed interface TransportError : AppError {
     }
 
     /**
-     * A profile was saved, but not where its photo is centered: the connected server can't keep that. Client-local,
-     * raised by the profile form's save outcome, never by the wire.
+     * A form was saved, but not where its photo is centered: the connected server can't keep that. Client-local,
+     * raised by the outcome of saving a form with a photo, never by the wire.
      */
     @Serializable
     @SerialName("TransportError.PhotoPositionNotKept")
