@@ -47,6 +47,13 @@ class BookProgressTest :
             progress.shouldBeInstanceOf<BookProgress.InProgress>().percent shouldBe 39
         }
 
+        test("the percent rule on its own: floored, never 0 or 100, and 1 for an unknown length") {
+            BookProgress.wholePercent(positionMs = 396, durationMs = 1_000) shouldBe 39
+            BookProgress.wholePercent(positionMs = 0, durationMs = 1_000) shouldBe 1
+            BookProgress.wholePercent(positionMs = 1_000, durationMs = 1_000) shouldBe 99
+            BookProgress.wholePercent(positionMs = 5, durationMs = 0) shouldBe 1
+        }
+
         test("a started book never reads 0%: 0.4% reads 1%") {
             val progress = BookProgress.of(positionMs = TEN_HOURS_MS * 4 / 1000, durationMs = TEN_HOURS_MS, finishedFlag = false)
 
