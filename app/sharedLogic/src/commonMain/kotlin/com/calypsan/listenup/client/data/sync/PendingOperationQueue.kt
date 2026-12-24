@@ -171,7 +171,7 @@ private enum class FailureDisposition {
 }
 
 /** A send that failed, and the `clientOpId`s of the ops [setAside] with it, which the wave must no longer send. */
-private class FailedSend(
+private data class FailedSend(
     val disposition: FailureDisposition,
     val setAside: Set<String>,
 )

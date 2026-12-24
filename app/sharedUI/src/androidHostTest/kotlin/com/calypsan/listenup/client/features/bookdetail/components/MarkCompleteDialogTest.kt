@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.features.bookdetail.components
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -108,7 +109,7 @@ class MarkCompleteDialogTest {
     fun `at the largest text on a small phone, a day is shown in full`() {
         composeRule.setOptionContent {
             MarkCompleteDialog(
-                startedAtMs = null,
+                startedAtMs = Instant.parse("2026-12-01T20:00:00Z").toEpochMilliseconds(),
                 onConfirm = { _, _ -> },
                 onDismiss = {},
                 nowMs = Instant.parse("2026-12-24T03:00:00Z").toEpochMilliseconds(),
@@ -121,7 +122,9 @@ class MarkCompleteDialogTest {
 
         val text = layouts.single()
         val widest = (0 until text.lineCount).maxOf { text.getLineRight(it) }
-        assertTrue("the day is $widest wide, in a field of ${day.size.width}", widest <= day.size.width)
+        // The field's own padding and its calendar icon take the rest of the width.
+        val room = day.size.width - with(composeRule.density) { 64.dp.toPx() }
+        assertTrue("the day is $widest wide, in room for $room", widest <= room)
     }
 
     private fun assertAllReachable() {
