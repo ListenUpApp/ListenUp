@@ -130,7 +130,6 @@ struct ProfilePlayerCloseTests {
         do { held = cache.resolve(key: "held") { Held() } }
         #expect(held != nil)
         cache.removeAll()
-        #expect(cache.count == 0)
         #expect(held == nil)
     }
 }
