@@ -101,6 +101,17 @@ class PlaybackPositionPutBackTest :
             }
         }
 
+        test("it is no newer than that, so a place another device got to since is") {
+            putBackTest { db, repo ->
+                db.playbackPositionDao().save(savedRow())
+
+                repo.savePlaybackState(book, PlaybackUpdate.PutBack(repo.place()))
+
+                db.row().shouldNotBeNull().lastPlayedAt shouldBe 1_001L
+                db.queued().single().lastPlayedAt shouldBe 1_001L
+            }
+        }
+
         test("a finished book is finished again on the day it was, with its start") {
             putBackTest { db, repo ->
                 db.playbackPositionDao().save(savedRow(finishedAt = 900L))

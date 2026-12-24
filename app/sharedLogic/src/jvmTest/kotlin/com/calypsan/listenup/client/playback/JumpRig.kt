@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedPlayback
 import com.calypsan.listenup.api.dto.RecordPositionRequest
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
@@ -66,6 +67,9 @@ internal class HeldServer(
     val places = mutableMapOf<BookId, PlaybackPositionSyncPayload>()
     private var held: CompletableDeferred<Unit>? = null
 
+    /** Whether it can't be reached to prepare a book. */
+    var fails = false
+
     fun hold() {
         held = CompletableDeferred()
     }
@@ -81,6 +85,7 @@ internal class HeldServer(
         purpose: PreparePurpose,
     ): AppResult<PreparedPlayback> {
         held?.await()
+        if (fails) return AppResult.Failure(PlaybackError.ConnectionLost())
         return answers.prepare(bookId, forceTranscode, purpose).map { it.copy(resumePosition = places[bookId]) }
     }
 
@@ -110,12 +115,13 @@ internal fun serverPlace(
 internal fun jumpSpec(
     serviceSaves: Boolean = false,
     autoRewinds: Boolean = false,
+    inBrowser: Boolean = false,
     block: suspend JumpRig.() -> Unit,
 ) = runTest {
     val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
     try {
         seedBooks(db)
-        withRig(db, serviceSaves, autoRewinds, block)
+        withRig(db, serviceSaves, autoRewinds, inBrowser, block)
     } finally {
         db.close()
     }
@@ -129,9 +135,10 @@ internal suspend fun TestScope.withRig(
     db: ListenUpDatabase,
     serviceSaves: Boolean = false,
     autoRewinds: Boolean = false,
+    inBrowser: Boolean = false,
     block: suspend JumpRig.() -> Unit,
 ) {
-    val rig = JumpRig(this, db, serviceSaves, autoRewinds)
+    val rig = JumpRig(this, db, serviceSaves, autoRewinds, inBrowser)
     try {
         [bookA, bookB, bookC].forEach { rig.session.withBook(it.value, durationMs = BOOK_MS) }
         runCurrent()
@@ -141,9 +148,24 @@ internal suspend fun TestScope.withRig(
     }
 }
 
+/** The browser's gate, as `HtmlAudioStartGate` has it: the element is emptied at once, and is back at 0. */
+private class BrowserStartGate(
+    private val player: FakePlayer,
+) : PlaybackStartGate {
+    override fun prime() {
+        player.advancePosition(0L)
+        player.emitState(PlaybackState.Buffering)
+    }
+
+    override fun withdraw() = release()
+
+    override fun release() = player.releasePlayer()
+}
+
 /**
  * The web and desktop wiring, where the manager drives the player itself and saves every pause it reports; with
- * [serviceSaves] it saves none of them, as on Android, where the playback service does.
+ * [serviceSaves] it saves none of them, as on Android, where the playback service does. [inBrowser] a load empties the
+ * player before the server is asked, to spend the tap.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class JumpRig(
@@ -151,6 +173,7 @@ internal class JumpRig(
     val db: ListenUpDatabase,
     serviceSaves: Boolean = false,
     autoRewinds: Boolean = false,
+    inBrowser: Boolean = false,
 ) {
     val player = FakePlayer()
     val positions =
@@ -195,7 +218,7 @@ internal class JumpRig(
                 ManagedPlayerEngine(
                     playbackManager = manager,
                     playbackController = AudioPlayerController(player, manager),
-                    startGate = NoPlaybackStartGate,
+                    startGate = if (inBrowser) BrowserStartGate(player) else NoPlaybackStartGate,
                     progressTracker = tracker,
                     outputRoute = NoOutputRoute,
                     scope = scope,

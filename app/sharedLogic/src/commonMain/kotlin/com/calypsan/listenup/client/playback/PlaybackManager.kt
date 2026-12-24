@@ -96,6 +96,13 @@ interface PlaybackManager :
     fun forgetPause()
 
     /**
+     * The player is about to be emptied for another load. Where its book has got to is recorded, and nothing the player
+     * reports from here on is taken for it, until the next [startPlayback]: an emptied player reads 0. Nothing to do where
+     * something else watches the player (Android's service).
+     */
+    fun letGoOfPlayer()
+
+    /**
      * Prepare for playback of a book, through [PlaybackPreparer.prepare] — the playback choke point.
      *
      * @return the [PrepareResult] (timeline + resume position), or a typed failure:

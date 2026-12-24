@@ -122,8 +122,8 @@ sealed interface PlaybackUpdate {
 
     /**
      * Undo a jump: the book goes back to [place], its finish and dates included, or to not started when it had no
-     * place (null). It is the newest word on the book, so it wins over what the jump itself saved, here and on every
-     * other device. Speed and boost are left as they are.
+     * place (null). It wins over what the jump itself saved, here and on every other device, but not over what another
+     * device has saved since. Speed and boost are left as they are.
      */
     data class PutBack(
         val place: PlaybackPosition?,

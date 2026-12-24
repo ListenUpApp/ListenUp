@@ -17,10 +17,12 @@ import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private const val BOOK_MS = 7_200_000L
 
@@ -244,6 +246,71 @@ class PlaceJumpTest :
                 undo.undo()
                 testScope.runCurrent()
                 place(bookB).positionMs shouldBe PLACE_ON_TABLET
+            }
+        }
+
+        listOf<Pair<String, JumpRig.(JumpUndo) -> Unit>>(
+            "Undo" to { it.undo() },
+            "Close" to { session.session.closeBook() },
+            "a server that can't be reached" to {
+                server.fails = true
+                server.release()
+            },
+        ).forEach { [how, end] ->
+            test("in a browser, the playing book keeps its place when the one played next never starts: $how") {
+                jumpSpec(inBrowser = true) {
+                    savePlace(bookB, PLACE_IN_B)
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+                    player.advancePosition(GOT_TO)
+                    testScope.runCurrent()
+                    playing(bookA, PLACE_IN_A)
+
+                    server.hold()
+                    session.session.playBook(bookB, null)
+                    testScope.runCurrent()
+                    end(undo)
+                    testScope.runCurrent()
+                    place(bookA).positionMs shouldBe PLACE_IN_A
+                }
+            }
+        }
+
+        test("in a browser, the last seconds of the playing book are saved as another is asked for") {
+            jumpSpec(inBrowser = true) {
+                playing(bookA, PLACE_IN_A)
+                heard(4_000)
+
+                server.hold()
+                session.session.playBook(bookB, null)
+                testScope.runCurrent()
+
+                place(bookA).positionMs shouldBe PLACE_IN_A + 4_000
+            }
+        }
+
+        test("Undo before the server has answered leaves another device's newer place the newest") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                val undo = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                player.advancePosition(GOT_TO)
+                testScope.runCurrent()
+                playing(bookA, PLACE_IN_A)
+                // The stamps are from the real clock: Undo has to be pressed after the tablet listened.
+                val tabletPlayedAt = place(bookB).lastPlayedAt.shouldNotBeNull() + 5
+                server.places[bookB] = serverPlace(PLACE_ON_TABLET, lastPlayedAt = tabletPlayedAt)
+                withContext(Dispatchers.Default) { delay(20) }
+
+                server.hold()
+                session.session.playBook(bookB, null)
+                testScope.runCurrent()
+                undo.undo()
+                testScope.runCurrent()
+
+                withClue("no answer, so the listener's own place is back") { place(bookB).positionMs shouldBe PLACE_IN_B }
+                tabletPlayedAt shouldBeGreaterThan place(bookB).lastPlayedAt.shouldNotBeNull()
+                tabletPlayedAt shouldBeGreaterThan queued(bookB).lastPlayedAt
             }
         }
 

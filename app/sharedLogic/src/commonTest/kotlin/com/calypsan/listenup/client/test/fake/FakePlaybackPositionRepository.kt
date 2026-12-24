@@ -313,7 +313,7 @@ class FakePlaybackPositionRepository(
                         finishedAtMs = update.place?.finishedAtMs,
                         startedAtMs = update.place?.startedAtMs,
                         updatedAtMs = now,
-                        lastPlayedAtMs = now,
+                        lastPlayedAtMs = existing.effectiveLastPlayedAtMs + 1,
                         syncedAtMs = null,
                     )
                 }

@@ -716,7 +716,9 @@ internal class PlaybackPositionRepositoryImpl(
 
     /**
      * Undo a jump. lastPlayedAt is the conflict key, so it moves past whatever the jump saved, even in the same
-     * millisecond: a stamp from before the jump would lose to it on the server and the undo would come undone.
+     * millisecond: a stamp from before the jump would lose to it on the server and the undo would come undone. It moves
+     * no further, because undoing is not listening: a place another device got to since the jump is newer, and stands
+     * even when this device has not heard of it yet.
      */
     private suspend fun handlePutBack(
         bookId: BookId,
@@ -734,7 +736,7 @@ internal class PlaybackPositionRepositoryImpl(
                 finishedAt = place?.run { finishedAtMs ?: effectiveLastPlayedAtMs.takeIf { isFinished } },
                 startedAt = place?.startedAtMs,
                 updatedAt = now,
-                lastPlayedAt = maxOf(now, (existing.lastPlayedAt ?: 0L) + 1),
+                lastPlayedAt = (existing.lastPlayedAt ?: existing.updatedAt) + 1,
                 syncedAt = null,
                 deletedAt = null,
             ),

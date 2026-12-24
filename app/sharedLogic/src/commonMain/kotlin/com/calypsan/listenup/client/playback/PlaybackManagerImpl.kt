@@ -142,6 +142,16 @@ internal class PlaybackManagerImpl(
 
     override fun forgetPause() = reporter.resetAutoRewindWindow()
 
+    override fun letGoOfPlayer() {
+        val observation = playerObservationJob ?: return
+        observation.cancel()
+        playerObservationJob = null
+        reportStoppedIfRecording()
+        playbackState.value = PlaybackState.Paused
+        setBuffering(false)
+        setPlaying(false)
+    }
+
     /**
      * Prepare for playback of a book.
      *

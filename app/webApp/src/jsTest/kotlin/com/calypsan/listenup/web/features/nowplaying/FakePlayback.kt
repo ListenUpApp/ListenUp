@@ -123,6 +123,8 @@ internal class FakePlaybackManager(
 
     override fun forgetPause() = Unit
 
+    override fun letGoOfPlayer() = Unit
+
     override suspend fun prepareForPlayback(
         bookId: BookId,
         start: PlaybackStart,
