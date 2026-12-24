@@ -198,6 +198,9 @@ internal class PlaybackServiceImpl(
             hasCustomBoost = request.hasCustomBoost,
             startedAt = request.startedAt,
             finishedCardDismissedAt = request.finishedCardDismissedAt,
+            readingOrderEntryId = request.readingOrderEntryId,
+            listeningCountsFrom = request.listeningCountsFrom,
+            partsQuestionAt = request.partsQuestionAt,
         )
     }
 

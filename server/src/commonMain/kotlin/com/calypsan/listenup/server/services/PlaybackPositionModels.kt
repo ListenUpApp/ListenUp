@@ -80,6 +80,29 @@ internal fun resolveStartedAt(
     nowMs: Long,
 ): Long? = startedAt?.takeIf { it > 0 && it <= finishedAt && it <= nowMs + SKEW_TOLERANCE_MS }
 
+/**
+ * The times on a position that only ever rise, whatever becomes of the place they came with: a missing one says
+ * nothing, and an older one never lowers what is stored. So neither an old app nor a late write can undo them.
+ */
+internal data class RisingTimes(
+    val finishedCardDismissedAt: Long?,
+    val listeningCountsFrom: Long?,
+    val partsQuestionAt: Long?,
+) {
+    /** [position] with each time that is later than its own. */
+    fun raisedIn(position: PlaybackPositionSyncPayload): PlaybackPositionSyncPayload =
+        position.copy(
+            finishedCardDismissedAt = later(position.finishedCardDismissedAt, finishedCardDismissedAt),
+            listeningCountsFrom = later(position.listeningCountsFrom, listeningCountsFrom),
+            partsQuestionAt = later(position.partsQuestionAt, partsQuestionAt),
+        )
+
+    private fun later(
+        stored: Long?,
+        sent: Long?,
+    ): Long? = listOfNotNull(stored, sent).maxOrNull()
+}
+
 internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
     PlaybackPositionSyncPayload(
         id = id,
@@ -97,6 +120,9 @@ internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
         hasCustomSpeed = has_custom_speed == 1L,
         hasCustomBoost = has_custom_boost == 1L,
         finishedCardDismissedAt = finished_card_dismissed_at,
+        readingOrderEntryId = reading_order_entry_id,
+        listeningCountsFrom = listening_counts_from,
+        partsQuestionAt = parts_question_at,
         revision = revision,
         updatedAt = updated_at,
         createdAt = created_at,
