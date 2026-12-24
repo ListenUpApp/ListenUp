@@ -11,8 +11,11 @@ import com.calypsan.listenup.core.PlaybackPositionId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.sync.ChangeBus
+import com.calypsan.listenup.server.sync.EntryEdit
 import com.calypsan.listenup.server.sync.FirehoseSuppressed
+import com.calypsan.listenup.server.sync.FrameCapture
 import com.calypsan.listenup.server.sync.IdRev
+import com.calypsan.listenup.server.sync.ReadingOrderPartMarkRepository
 import com.calypsan.listenup.server.sync.SqlSyncableRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.SyncableSubstrateQueries
@@ -55,6 +58,7 @@ class PlaybackPositionRepository(
     clock: Clock = Clock.System,
     statsRecorder: StatsRecorder? = null,
     activeSessionRepo: ActiveSessionRepository? = null,
+    private val partMarks: ReadingOrderPartMarkRepository? = null,
 ) : SqlSyncableRepository<PlaybackPositionSyncPayload, PlaybackPositionId>(
         db = db,
         bus = bus,
@@ -87,7 +91,12 @@ class PlaybackPositionRepository(
             findByBookIds = ::findByBookIds,
             upsertInOpenTransaction = { value, suppressed, userId ->
                 val _ =
-                    upsertInOpenTransaction(value = value, suppressed = suppressed, clientOpId = null, userId = userId)
+                    storePlace(
+                        value = value,
+                        userId = userId,
+                        sent = SentFinish(madeAt = null, finishedAt = value.finishedAt),
+                        edit = EntryEdit(this, suppressed, capture = null),
+                    )
             },
         )
 
@@ -224,6 +233,14 @@ class PlaybackPositionRepository(
         value.finishedCardDismissedAt?.let { at ->
             val _ = db.playbackPositionsQueries.raiseFinishedCardDismissedAt(at = at, id = value.id)
         }
+        value.listeningCountsFrom?.let { at ->
+            val _ = db.playbackPositionsQueries.raiseListeningCountsFrom(at = at, id = value.id)
+        }
+        value.partsQuestionAt?.let { at ->
+            val _ = db.playbackPositionsQueries.raisePartsQuestionAt(at = at, id = value.id)
+        }
+        // Exactly as sent, null included: a write without a part comes from someone playing the book itself.
+        val _ = db.playbackPositionsQueries.setReadingOrderEntryId(entry_id = value.readingOrderEntryId, id = value.id)
     }
 
     /**
@@ -254,7 +271,13 @@ class PlaybackPositionRepository(
      *
      * [finishedCardDismissedAt] is when the reader dismissed Home's "just finished" card. It merges on its own rule
      * (latest wins, null never erases) and lands even when this write loses the `lastPlayedAt` guard — see
-     * [raiseDismissal].
+     * [raiseTimes]. [listeningCountsFrom] (the reader discarded the book's progress) and [partsQuestionAt] (they
+     * answered whether finishing its parts finishes the book) do the same.
+     *
+     * [readingOrderEntryId] is the part in a reading order this place was reached in. It belongs to the place, so it is
+     * stored exactly as given with a write that wins, null included, and dropped with one that loses.
+     *
+     * [finishRecordedAt] is when the reader acted to finish the book; without it a finish was made at [lastPlayedAt].
      */
     suspend fun recordPosition(
         userId: String,
@@ -272,6 +295,10 @@ class PlaybackPositionRepository(
         startedBookOccurredAt: Long? = null,
         startedAt: Long? = null,
         finishedCardDismissedAt: Long? = null,
+        readingOrderEntryId: String? = null,
+        listeningCountsFrom: Long? = null,
+        partsQuestionAt: Long? = null,
+        finishRecordedAt: Long? = null,
     ): AppResult<PlaybackPositionSyncPayload> =
         recordPositionDetailed(
             userId = userId,
@@ -289,6 +316,10 @@ class PlaybackPositionRepository(
             startedBookOccurredAt = startedBookOccurredAt,
             startedAt = startedAt,
             finishedCardDismissedAt = finishedCardDismissedAt,
+            readingOrderEntryId = readingOrderEntryId,
+            listeningCountsFrom = listeningCountsFrom,
+            partsQuestionAt = partsQuestionAt,
+            finishRecordedAt = finishRecordedAt,
         ).map { it.position }
 
     /**
@@ -314,6 +345,10 @@ class PlaybackPositionRepository(
         startedBookOccurredAt: Long? = null,
         startedAt: Long? = null,
         finishedCardDismissedAt: Long? = null,
+        readingOrderEntryId: String? = null,
+        listeningCountsFrom: Long? = null,
+        partsQuestionAt: Long? = null,
+        finishRecordedAt: Long? = null,
         undo: RelistenUndo? = null,
     ): AppResult<RecordPositionResult> {
         val now = clock.now().toEpochMilliseconds()
@@ -327,7 +362,12 @@ class PlaybackPositionRepository(
         val resolvedFinishedAt = resolveFinishedAt(finishedAt, now)
         val resolvedStartedAt = resolveStartedAt(startedAt, finishedAt = resolvedFinishedAt ?: clampedLastPlayedAt, now)
         // Clamped as lastPlayedAt is: a device clock set ahead must not hide every later re-read's card.
-        val clampedDismissal = finishedCardDismissedAt?.let { min(it, now + SKEW_TOLERANCE_MS) }
+        val times =
+            RisingTimes(
+                finishedCardDismissedAt = finishedCardDismissedAt?.let { min(it, now + SKEW_TOLERANCE_MS) },
+                listeningCountsFrom = listeningCountsFrom?.let { min(it, now + SKEW_TOLERANCE_MS) },
+                partsQuestionAt = partsQuestionAt?.let { min(it, now + SKEW_TOLERANCE_MS) },
+            )
 
         return saveLock.withLock("$userId:$bookId") {
             // Once it is this write's turn, a caller who goes away can't stop it half way. A phone often drops its
@@ -348,7 +388,7 @@ class PlaybackPositionRepository(
                 // lastPlayedAt-wins: a stale write is a no-op, returning the stored payload and firing no hooks.
                 if (existing != null && !existingIsPoisoned && existing.lastPlayedAt >= clampedLastPlayedAt) {
                     val stored =
-                        when (val raised = raiseDismissal(existing, clampedDismissal, userId)) {
+                        when (val raised = raiseTimes(existing, times, userId)) {
                             is AppResult.Success -> raised.data
                             is AppResult.Failure -> return@save raised to null
                         }
@@ -400,18 +440,17 @@ class PlaybackPositionRepository(
                         finishedAt = resolvedFinishedAt,
                         hasCustomSpeed = hasCustomSpeed,
                         hasCustomBoost = hasCustomBoost,
-                        finishedCardDismissedAt = clampedDismissal,
+                        finishedCardDismissedAt = times.finishedCardDismissedAt,
+                        readingOrderEntryId = readingOrderEntryId,
+                        listeningCountsFrom = times.listeningCountsFrom,
+                        partsQuestionAt = times.partsQuestionAt,
                         revision = 0L,
                         updatedAt = 0L,
                         createdAt = 0L,
                         deletedAt = null,
                     )
                 val payload = datedByItsOwnFinish(userId = userId, sent = sent, stored = existing, undo = undo)
-                val written =
-                    when (val result = upsert(payload, clientOpId = null, userId = userId)) {
-                        is AppResult.Success -> result.data
-                        is AppResult.Failure -> return@save result to null
-                    }
+                val written = savePlace(payload, userId = userId, sent = SentFinish(finishRecordedAt, finishedAt))
                 // Fired after the commit, each step in its own transactions: see the class KDoc.
                 AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
                     PositionCascadeEvent(
@@ -429,6 +468,71 @@ class PlaybackPositionRepository(
             }
         }
     }
+
+    /** [storePlace] in a transaction of its own. */
+    private suspend fun savePlace(
+        value: PlaybackPositionSyncPayload,
+        userId: String,
+        sent: SentFinish,
+    ): PlaybackPositionSyncPayload {
+        val isSuppressed = isFirehoseSuppressed()
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            storePlace(
+                value = value,
+                userId = userId,
+                sent = sent,
+                edit = EntryEdit(this, isSuppressed, capture),
+            )
+        }
+    }
+
+    /**
+     * Stores [value] as part of [edit]. Every place that can finish a book is stored here, whether it was finished by
+     * hand, by playing, in an old app or by an import. So this is where a finish gets the time it was made, and where
+     * the reader's marks on the book's parts give way to it ([ReadingOrderPartMarkRepository.bookFinished]).
+     *
+     * That time is when the reader acted, [SentFinish.madeAt] or else the write's own `lastPlayedAt`, and never the day
+     * they gave the finish, which can be long ago. A time ahead of this server's clock is now: a fast device clock must
+     * not outdo what they say about a part later.
+     *
+     * A place that says the book is unfinished takes that time away with the finish. It never touches the marks: what a
+     * finish cleared stays cleared, and what the reader says from then on stands.
+     */
+    private fun storePlace(
+        value: PlaybackPositionSyncPayload,
+        userId: String,
+        sent: SentFinish,
+        edit: EntryEdit,
+    ): PlaybackPositionSyncPayload =
+        with(edit.transaction) {
+            // Revision first: it makes this transaction a writer before it reads, so nothing changes underneath it.
+            val revision = nextRevision()
+            val now = clock.now().toEpochMilliseconds()
+            val isNewFinish = value.recordsFinishAfter(finishOnRecord(value.id), sent, now)
+            val [saved, event] =
+                upsertEventInOpenTransaction(
+                    value = value,
+                    suppressed = edit.isSuppressed,
+                    userId = userId,
+                    revision = revision,
+                )
+            if (!edit.isSuppressed) captureAfterCommit(edit.capture, event)
+            if (isNewFinish) {
+                val madeAt = min(sent.madeAt?.takeIf { it > 0 } ?: value.lastPlayedAt, now)
+                val _ = db.playbackPositionsQueries.setFinishRecordedAt(at = madeAt, sent_at = sent.time, id = value.id)
+                partMarks?.bookFinished(userId = userId, bookId = value.bookId, finishMadeAt = madeAt, edit = edit)
+            }
+            saved
+        }
+
+    /** The finish the live position [id] holds, or null when the book is open. Runs in the open transaction. */
+    private fun finishOnRecord(id: String): RecordedFinish? =
+        db.playbackPositionsQueries
+            .selectById(id)
+            .executeAsOneOrNull()
+            ?.takeIf { it.finished == 1L && it.deleted_at == null }
+            ?.let { RecordedFinish(it.toSyncPayload(), madeAt = it.finish_recorded_at, sentAt = it.finish_sent_at) }
 
     /**
      * [sent] as it is, unless it is a finish that came with the day of the old one though the book has been listened to
@@ -472,18 +576,16 @@ class PlaybackPositionRepository(
     }
 
     /**
-     * [stored] with [dismissedAt] recorded when it is newer than the dismissal it holds, else [stored] unchanged.
-     * Dismissing Home's "just finished" card is not listening, so it lands even when the write carrying it loses the
-     * `lastPlayedAt` guard; the upsert bumps the revision so every device hears it. No completion or start hook fires.
+     * [stored] with whichever of [times] are newer than the ones it holds, else [stored] unchanged. None of them is
+     * listening, so they land even when the write carrying them loses the `lastPlayedAt` guard; the upsert bumps the
+     * revision so every device hears it. No completion or start hook fires.
      */
-    private suspend fun raiseDismissal(
+    private suspend fun raiseTimes(
         stored: PlaybackPositionSyncPayload,
-        dismissedAt: Long?,
+        times: RisingTimes,
         userId: String,
     ): AppResult<PlaybackPositionSyncPayload> {
-        if (dismissedAt == null || dismissedAt <= (stored.finishedCardDismissedAt ?: Long.MIN_VALUE)) {
-            return AppResult.Success(stored)
-        }
+        if (times.raisedIn(stored) == stored) return AppResult.Success(stored)
         // Re-read inside the writing transaction: the full-row update must start from the row as it is
         // now, never from [stored] as it was read earlier, or it could roll a newer place back.
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
@@ -495,12 +597,9 @@ class PlaybackPositionRepository(
                         .executeAsOneOrNull()
                         ?.toSyncPayload()
                         ?: return@suspendTransaction stored
-                if (dismissedAt <= (fresh.finishedCardDismissedAt ?: Long.MIN_VALUE)) return@suspendTransaction fresh
-                upsertInOpenTransaction(
-                    value = fresh.copy(finishedCardDismissedAt = dismissedAt),
-                    suppressed = suppressed,
-                    userId = userId,
-                )
+                val raised = times.raisedIn(fresh)
+                if (raised == fresh) return@suspendTransaction fresh
+                upsertInOpenTransaction(value = raised, suppressed = suppressed, userId = userId)
             },
         )
     }

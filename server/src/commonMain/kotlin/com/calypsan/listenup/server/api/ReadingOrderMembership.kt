@@ -1,46 +1,40 @@
 package com.calypsan.listenup.server.api
 
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
-import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
+import com.calypsan.listenup.domain.readingorder.ReadingOrderPartName
 import com.calypsan.listenup.server.auth.UserPrincipal
-import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
-import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
-import com.calypsan.listenup.server.services.SeriesRepository
-import com.calypsan.listenup.server.sync.AlongsideEntries
-import com.calypsan.listenup.server.sync.EntryAppend
-import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
-import com.calypsan.listenup.server.sync.ReadingOrderRepository
+import com.calypsan.listenup.server.sync.EntryOutcome
+import com.calypsan.listenup.server.sync.ReadingOrderEntries
+import com.calypsan.listenup.server.sync.ReadingOrderPartRepository
 
 /** Most entry ids one reorder may name — a bound on the RPC frame. */
 internal const val MAX_ENTRIES_PER_READING_ORDER_REORDER = 5_000
 
 /**
- * The entries half of [ReadingOrderServiceImpl] (#962): subtree-only adds, idempotent removes and the
- * tolerant reorder, each addressing an entry by its own [ReadingOrderEntryId]. Callers have already passed
- * the edit gate, so nothing here checks who may edit.
+ * The entries half of [ReadingOrderServiceImpl] (#962): adding whole books and parts of books, changing and restoring
+ * parts, idempotent removes and the tolerant reorder, each addressing an entry by its own [ReadingOrderEntryId].
+ * Callers have already passed the edit gate, so nothing here checks who may edit.
  *
- * Whatever changes the entries moves the order's own row with them, in the same transaction: its `updatedAt` is
- * what tells every device when the order was last changed. A call that changes nothing leaves it alone.
+ * Any book the caller can see may be in the order, from its series or not. One they can't see is NotFound, so that its
+ * existence never leaks.
  */
 internal class ReadingOrderMembership(
-    private val orders: ReadingOrderRepository,
-    private val members: ReadingOrderBookRepository,
-    private val seriesRepo: SeriesRepository,
-    private val sqlDb: ListenUpDatabase,
+    private val entries: ReadingOrderEntries,
+    private val parts: ReadingOrderPartRepository,
     private val accessPolicy: BookAccessPolicy,
 ) {
     /**
-     * Appends [bookId] to [order] as the entry [entryId]. The book must be one [caller] can see (else
-     * NotFound, so its existence never leaks) and must sit in a series of the order's subtree. Replaying the
-     * same entry, live or removed, changes nothing; an [entryId] taken by another order's or book's entry is
-     * `InvalidInput`; a book already live in the order under another entry is `AlreadyInOrder` — a Success
-     * there would leave the caller's optimistic entry under an id the server never stores. A removed book
-     * comes back as a new entry, at the end. An order deleted since [order] was read is NotFound.
+     * Appends the whole book [bookId] to [order] as the entry [entryId]. Replaying the same entry, live or removed,
+     * changes nothing; an [entryId] taken by any other entry is `InvalidInput`; a book already live in the order under
+     * another entry is `AlreadyInOrder` — a Success there would leave the caller's optimistic entry under an id the
+     * server never stores. A removed book comes back as a new entry, at the end. An order deleted since [order] was
+     * read is NotFound.
      */
     suspend fun add(
         order: ReadingOrderSyncPayload,
@@ -48,43 +42,37 @@ internal class ReadingOrderMembership(
         bookId: BookId,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> {
-        if (!accessPolicy.canAccess(caller.userId.value, caller.role, bookId.value)) {
-            return AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "book=${bookId.value}"))
-        }
-        val subtree = seriesRepo.liveTree().subtreeOf(order.seriesId)
-        val bookSeries =
-            suspendTransaction(sqlDb) {
-                sqlDb.bookSeriesMembershipsQueries.seriesIdsForBook(bookId.value).executeAsList()
-            }
-        if (bookSeries.none { it in subtree }) {
-            return AppResult.Failure(ReadingOrderError.BookOutsideSeries(debugInfo = "book=${bookId.value}"))
-        }
-        val appended =
-            members.appendEntry(
-                orderId = order.id,
-                bookId = bookId.value,
-                entryId = entryId,
-                alongside = touching(order),
-            )
-        return when (appended) {
-            EntryAppend.APPENDED, EntryAppend.REPLAYED -> {
-                AppResult.Success(Unit)
-            }
+        if (!caller.canSee(bookId.value)) return notFound("book=${bookId.value}")
+        return entries.appendBook(order.id, entryId, bookId).toResult(order, entryId)
+    }
 
-            EntryAppend.ALREADY_IN_ORDER -> {
-                AppResult.Failure(ReadingOrderError.AlreadyInOrder(debugInfo = "book=${bookId.value}"))
-            }
+    /** Appends [part] to [order] as the entry [entryId]. As [add], but a part never clashes with another entry's book. */
+    suspend fun addPart(
+        order: ReadingOrderSyncPayload,
+        caller: UserPrincipal,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> =
+        withValidName(caller, part) { entries.appendPart(order.id, entryId, it).toResult(order, entryId) }
 
-            EntryAppend.ORDER_GONE -> {
-                AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "order=${order.id}"))
-            }
+    /** Gives the part [entryId] of [order] the name and chapters of [part]. */
+    suspend fun changePart(
+        order: ReadingOrderSyncPayload,
+        caller: UserPrincipal,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> =
+        withValidName(caller, part) { entries.changePart(order.id, entryId, it).toResult(order, entryId) }
 
-            EntryAppend.ID_TAKEN -> {
-                AppResult.Failure(
-                    ReadingOrderError.InvalidInput(debugInfo = "entry=${entryId.value} names another order or book"),
-                )
-            }
-        }
+    /** Puts the removed part [entryId] back at the end of [order]. */
+    suspend fun restorePart(
+        order: ReadingOrderSyncPayload,
+        caller: UserPrincipal,
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit> {
+        val bookId = parts.findAny(entryId)?.bookId
+        if (bookId == null || !caller.canSee(bookId)) return notFound("entry=${entryId.value}")
+        return entries.restorePart(order.id, entryId).toResult(order, entryId)
     }
 
     /**
@@ -95,7 +83,7 @@ internal class ReadingOrderMembership(
         order: ReadingOrderSyncPayload,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> {
-        val _ = members.removeEntry(order.id, entryId, touching(order))
+        entries.remove(order.id, entryId)
         return AppResult.Success(Unit)
     }
 
@@ -112,14 +100,54 @@ internal class ReadingOrderMembership(
             )
         }
         val requested = orderedEntryIds.map { it.value }
-        members.rewritePositions(order.id, touching(order)) { current ->
-            ReadingOrderArrangement.arrange(current, requested)
-        }
+        entries.rearrange(order.id) { current -> ReadingOrderArrangement.arrange(current, requested) }
         return AppResult.Success(Unit)
     }
 
-    private fun touching(order: ReadingOrderSyncPayload): AlongsideEntries =
-        { suppressed, capture ->
-            with(orders) { touchOrder(ReadingOrderId(order.id), suppressed, capture) }
+    private suspend fun UserPrincipal.canSee(bookId: String): Boolean =
+        accessPolicy.canAccess(userId.value, role, bookId)
+
+    /** Runs [write] with [part] under its valid name, unless [caller] can't see its book or the name isn't valid. */
+    private suspend fun withValidName(
+        caller: UserPrincipal,
+        part: ReadingOrderPart,
+        write: suspend (ReadingOrderPart) -> AppResult<Unit>,
+    ): AppResult<Unit> {
+        if (!caller.canSee(part.bookId.value)) return notFound("book=${part.bookId.value}")
+        val name =
+            ReadingOrderPartName.validate(part.name)
+                ?: return AppResult.Failure(ReadingOrderError.InvalidInput(debugInfo = "part name"))
+        return write(part.copy(name = name))
+    }
+
+    private fun EntryOutcome.toResult(
+        order: ReadingOrderSyncPayload,
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit> {
+        val entry = "entry=${entryId.value} order=${order.id}"
+        return when (this) {
+            EntryOutcome.DONE -> {
+                AppResult.Success(Unit)
+            }
+
+            EntryOutcome.GONE -> {
+                notFound(entry)
+            }
+
+            EntryOutcome.ALREADY_IN_ORDER -> {
+                AppResult.Failure(ReadingOrderError.AlreadyInOrder(debugInfo = entry))
+            }
+
+            EntryOutcome.ID_TAKEN -> {
+                AppResult.Failure(ReadingOrderError.InvalidInput(debugInfo = "$entry names another entry"))
+            }
+
+            EntryOutcome.NO_SUCH_CHAPTERS -> {
+                AppResult.Failure(ReadingOrderError.InvalidInput(debugInfo = "$entry: the book has no such chapters"))
+            }
         }
+    }
+
+    private fun notFound(debugInfo: String): AppResult.Failure =
+        AppResult.Failure(ReadingOrderError.NotFound(debugInfo = debugInfo))
 }

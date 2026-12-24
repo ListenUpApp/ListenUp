@@ -73,7 +73,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
 
-/** Where the player asks for its saves: one thread, as on every platform, so they are asked for in order. */
+/** Where the player's saves are asked for: on one thread, so that a test knows their order. */
 private const val PLAYBACK_SCOPE = "playbackScope"
 
 private const val PASSWORD = "correct-horse-battery"

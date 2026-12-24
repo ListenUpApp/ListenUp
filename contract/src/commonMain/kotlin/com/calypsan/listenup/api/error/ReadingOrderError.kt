@@ -85,7 +85,8 @@ sealed interface ReadingOrderError : AppError {
     }
 
     /**
-     * The book is visible but belongs to no series in the order's subtree.
+     * The book is visible but belongs to no series in the order's subtree. Only servers from before orders took books
+     * from the whole library answer this; it stays because apps still talk to those.
      */
     @Serializable
     @SerialName("ReadingOrderError.BookOutsideSeries")

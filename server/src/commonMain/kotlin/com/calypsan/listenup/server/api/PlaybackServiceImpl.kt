@@ -200,6 +200,10 @@ internal class PlaybackServiceImpl(
             startedAt = request.startedAt,
             finishedCardDismissedAt = request.finishedCardDismissedAt,
             undo = RelistenUndo(request.deviceLabel).takeIf { request.undoesRelisten },
+            readingOrderEntryId = request.readingOrderEntryId,
+            listeningCountsFrom = request.listeningCountsFrom,
+            partsQuestionAt = request.partsQuestionAt,
+            finishRecordedAt = request.finishRecordedAt,
         )
     }
 

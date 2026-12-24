@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.flatMap
@@ -21,10 +22,14 @@ import com.calypsan.listenup.server.auth.isAdmin
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.SeriesRepository
+import com.calypsan.listenup.server.sync.EntryEdit
 import com.calypsan.listenup.server.sync.FirehoseSuppressed
 import com.calypsan.listenup.server.sync.OrderCreate
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
+import com.calypsan.listenup.server.sync.ReadingOrderEntries
 import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartMarkRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import kotlin.time.Clock
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,7 +43,8 @@ import com.calypsan.listenup.server.auth.requirePermission
  * - make an order: [Permission.MAKE_READING_ORDERS] (ROOT/ADMIN implicit);
  * - change one: ROOT/ADMIN, or its maker while the maker still holds the permission ([requireEditor]);
  * - learn how many follow one: whoever may change it, since only they are asked to confirm deleting it;
- * - follow one: anyone — a follow only changes the caller's own Home and Up next.
+ * - follow one: anyone — a follow only changes the caller's own Home and Up next;
+ * - mark a part: anyone who can see its book — a mark only says how far the caller is.
  *
  * An order whose series is not live (deleted, merged away or purged) is dormant: every write to it is
  * [ReadingOrderError.NotFound], and it applies again if its series comes back. No hook runs when a series
@@ -47,6 +53,8 @@ import com.calypsan.listenup.server.auth.requirePermission
 internal class ReadingOrderServiceImpl(
     private val orders: ReadingOrderRepository,
     private val members: ReadingOrderBookRepository,
+    private val parts: ReadingOrderPartRepository,
+    private val marks: ReadingOrderPartMarkRepository,
     private val follows: ReadingOrderFollowRepository,
     private val seriesRepo: SeriesRepository,
     private val sqlDb: ListenUpDatabase,
@@ -55,20 +63,18 @@ internal class ReadingOrderServiceImpl(
     private val principal: PrincipalProvider,
     private val clock: Clock = Clock.System,
 ) : ReadingOrderService {
-    private val membership =
-        ReadingOrderMembership(
-            orders = orders,
-            members = members,
-            seriesRepo = seriesRepo,
-            sqlDb = sqlDb,
-            accessPolicy = accessPolicy,
-        )
+    private val entries =
+        ReadingOrderEntries(db = sqlDb, orders = orders, books = members, parts = parts, marks = marks)
+
+    private val membership = ReadingOrderMembership(entries = entries, parts = parts, accessPolicy = accessPolicy)
 
     /** A copy bound to the authenticated caller — called by the RPC route per request. */
     fun copyWith(principal: PrincipalProvider): ReadingOrderServiceImpl =
         ReadingOrderServiceImpl(
             orders = orders,
             members = members,
+            parts = parts,
+            marks = marks,
             follows = follows,
             seriesRepo = seriesRepo,
             sqlDb = sqlDb,
@@ -154,10 +160,10 @@ internal class ReadingOrderServiceImpl(
                 is EditGate.Allowed -> gate.order
             }
         val suppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null
-        // One transaction: the order, its entries and every user's follow of it go together, so no
+        // One transaction: the order, its entries of both kinds and every user's follow of it go together, so no
         // device ever sees a follow pointing at a deleted order or members of an order that is gone.
         suspendTransaction(sqlDb) {
-            with(members) { tombstoneAllForOrder(order.id, suppressed) }
+            entries.removeAll(order.id, EntryEdit(this, suppressed, capture = null))
             with(follows) { tombstoneFollowsOf(order.id, suppressed) }
             with(orders) { tombstoneOrder(ReadingOrderId(order.id), suppressed) }
         }
@@ -183,6 +189,71 @@ internal class ReadingOrderServiceImpl(
                 )
             }
         }
+
+    override suspend fun addReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> =
+        when (val gate = requireEditor(id)) {
+            is EditGate.Denied -> {
+                gate.failure
+            }
+
+            is EditGate.Allowed -> {
+                membership
+                    .addPart(order = gate.order, caller = gate.caller, entryId = entryId, part = part)
+            }
+        }
+
+    override suspend fun changeReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> =
+        when (val gate = requireEditor(id)) {
+            is EditGate.Denied -> {
+                gate.failure
+            }
+
+            is EditGate.Allowed -> {
+                membership
+                    .changePart(order = gate.order, caller = gate.caller, entryId = entryId, part = part)
+            }
+        }
+
+    override suspend fun restoreReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit> =
+        when (val gate = requireEditor(id)) {
+            is EditGate.Denied -> gate.failure
+            is EditGate.Allowed -> membership.restorePart(gate.order, gate.caller, entryId)
+        }
+
+    @OpenToAllMembers("A mark is the caller's own row; it only says how far they are in a part they can see.")
+    override suspend fun markReadingOrderPart(
+        entryId: ReadingOrderEntryId,
+        finishedAt: Long?,
+        countsFrom: Long?,
+    ): AppResult<Unit> {
+        val caller = principal.current() ?: return notFound(NO_PRINCIPAL)
+        val part = parts.findAny(entryId)
+        val isVisible =
+            part != null &&
+                orders.findLive(part.readingOrderId)?.let { seriesIsLive(it.seriesId) } == true &&
+                accessPolicy.canAccess(caller.userId.value, caller.role, part.bookId)
+        if (!isVisible) return notFound("entry=${entryId.value}")
+        val now = clock.now().toEpochMilliseconds()
+        val isStored =
+            marks.mark(
+                entryId = entryId.value,
+                userId = caller.userId.value,
+                finishedAt = finishedAt?.coerceAtMost(now),
+                countsFrom = countsFrom?.coerceAtMost(now),
+            )
+        return if (isStored) AppResult.Success(Unit) else notFound("entry=${entryId.value}")
+    }
 
     override suspend fun removeReadingOrderEntry(
         id: ReadingOrderId,
@@ -302,6 +373,8 @@ internal class ReadingOrderServiceImpl(
 fun createReadingOrderService(
     orders: ReadingOrderRepository,
     members: ReadingOrderBookRepository,
+    parts: ReadingOrderPartRepository,
+    marks: ReadingOrderPartMarkRepository,
     follows: ReadingOrderFollowRepository,
     seriesRepo: SeriesRepository,
     sqlDb: ListenUpDatabase,
@@ -310,6 +383,8 @@ fun createReadingOrderService(
     ReadingOrderServiceImpl(
         orders = orders,
         members = members,
+        parts = parts,
+        marks = marks,
         follows = follows,
         seriesRepo = seriesRepo,
         sqlDb = sqlDb,

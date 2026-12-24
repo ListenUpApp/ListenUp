@@ -33,6 +33,7 @@ import com.calypsan.listenup.server.sync.BookRatingRepository
 import com.calypsan.listenup.server.sync.BookTagRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import com.calypsan.listenup.server.sync.MoodRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartRepository
 import com.calypsan.listenup.server.sync.TagRepository
 import com.calypsan.listenup.server.cover.CoverContentResolver
 import com.calypsan.listenup.server.cover.CoverDerivativeMaintenance
@@ -150,6 +151,7 @@ fun booksModule(
                 bookMoodRepository = getOrNull<BookMoodRepository>(),
                 entityRepository = getOrNull<EntityRepository>(),
                 worldEventRepository = getOrNull<WorldEventRepository>(),
+                readingOrderPartRepository = getOrNull<ReadingOrderPartRepository>(),
                 orphanParentPurger = get<OrphanParentPurger>(),
                 homeDir = homeDir,
                 coverImageStore = get<CoverImageStore>(),

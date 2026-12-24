@@ -113,4 +113,13 @@ enum class ServerFeature(
      * nothing removes that again.
      */
     UNDO_RELISTEN("undoRelisten"),
+
+    /** Part of a book as an entry in a reading order: making, changing, marking and playing one. */
+    READING_ORDER_PARTS("readingOrderParts"),
+
+    /**
+     * Adding a book from outside a reading order's series. It goes over the same call as any other book, which an older
+     * server refuses, so whoever adds one has to ask for this.
+     */
+    READING_ORDER_GUESTS("readingOrderGuests"),
 }

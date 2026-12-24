@@ -58,6 +58,8 @@ class AccessGateParitySpec :
                         // A membership names a book: an ungated one tells a member which order holds a
                         // book they cannot see (#962).
                         "reading_order_books",
+                        // So does part of one, with its chapters' names (#1728).
+                        "reading_order_parts",
                         // A sitting names who listened to which book.
                         "sittings",
                     )
