@@ -1,6 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.flow.emptyFlow
@@ -84,6 +84,7 @@ internal class BookDetailFixture {
     val inbox = FakeInboxRepository()
     val visibility = FakeBookVisibilityRepository()
     val errorBus = ErrorBus()
+    val availabilities = FakeFeatureAvailabilities()
 
     /** The saved position Room holds for the book; specs push it, and the progress writes move it like Room does. */
     val position = MutableStateFlow<PlaybackPosition?>(null)
@@ -233,8 +234,7 @@ internal class BookDetailFixture {
             playhead = FakeLoadedBookPlayhead(playhead),
             loadedBookRetry = loadedBookRetry,
             observeBookOrders = { id -> ordersOf(id).onStart { delay(ordersDelayMs) } },
-            startDayAvailability = flowOf(FeatureAvailability.Available),
-            finishDayAvailability = flowOf(FeatureAvailability.Available),
+            availabilities = availabilities,
         )
 }
 

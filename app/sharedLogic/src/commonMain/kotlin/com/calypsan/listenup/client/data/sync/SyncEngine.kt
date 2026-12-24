@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AppError
@@ -84,6 +87,9 @@ internal class SyncEngine(
     // AlwaysOnlineNetworkMonitor) so fixtures that don't exercise lapse gating need no change;
     // production wires the live AuthSession.authState via Koin.
     private val authState: StateFlow<AuthState> = AlwaysAuthenticatedAuthState,
+    // Fires when the connected server has said what it supports, for the edits that waited to know. Defaults to never,
+    // like the other fixtures' seams; production wires ConnectedServerAnswer.
+    private val serverAnswers: Flow<Unit> = emptyFlow(),
     private val retryBackoffMillis: Long = DEFAULT_RETRY_BACKOFF_MILLIS,
     private val lifecycleReconcileMinIntervalMs: Long = LIFECYCLE_RECONCILE_MIN_INTERVAL_MS,
 ) {
@@ -905,7 +911,7 @@ internal class SyncEngine(
     }
 
     /**
-     * Wire the two reactive triggers for [PendingOperationQueue.drain]:
+     * Wire the three reactive triggers for [PendingOperationQueue.drain]:
      *
      *  1. Connection state transitions to [ConnectionState.Connected]. The
      *     queue may hold ops that landed while offline (or before sign-in
@@ -913,8 +919,9 @@ internal class SyncEngine(
      *     reach the server" actually work.
      *  2. New op enqueued. If we're already connected, drain immediately;
      *     otherwise the connection-up trigger will pick it up.
+     *  3. The server said what it supports ([serverAnswers]), which lets go the edits held back until it did.
      *
-     * The third trigger — backoff after retryable failure — lives inside
+     * The fourth trigger — backoff after retryable failure — lives inside
      * [runDrain] itself, scheduled per wave.
      *
      * The enqueue trigger uses [PendingOperationQueue.observeEnqueueSignal]'s
@@ -933,22 +940,22 @@ internal class SyncEngine(
             val ready = CompletableDeferred<Unit>()
             connectionUpDrainJob =
                 scope.launch {
-                    state
-                        .observe()
-                        .onSubscription { ready.complete(Unit) }
-                        // Collapse to a Boolean transition before distinctUntilChanged.
-                        // Each delivered sync frame produces a fresh `Connected(lastEventId=X)`
-                        // value; data-class equality treats `Connected(1)` and
-                        // `Connected(2)` as distinct, so `distinctUntilChanged` on the
-                        // raw connection would let every frame through and schedule a
-                        // drain per frame — a DB walk per sync event. We only want to
-                        // fire on the Disconnected/Connecting → Connected edge.
-                        .map { it.connection is ConnectionState.Connected }
-                        .distinctUntilChanged()
-                        .filter { it }
-                        .collect {
-                            runDrain()
-                        }
+                    val connected =
+                        state
+                            .observe()
+                            .onSubscription { ready.complete(Unit) }
+                            // Collapse to a Boolean transition before distinctUntilChanged.
+                            // Each delivered sync frame produces a fresh `Connected(lastEventId=X)`
+                            // value; data-class equality treats `Connected(1)` and
+                            // `Connected(2)` as distinct, so `distinctUntilChanged` on the
+                            // raw connection would let every frame through and schedule a
+                            // drain per frame — a DB walk per sync event. We only want to
+                            // fire on the Disconnected/Connecting → Connected edge.
+                            .map { it.connection is ConnectionState.Connected }
+                            .distinctUntilChanged()
+                            .filter { it }
+                    val answered = serverAnswers.filter { canReachServer() }
+                    merge(connected.map { }, answered).collect { runDrain() }
                 }
             ready.await()
         }
@@ -970,12 +977,14 @@ internal class SyncEngine(
                         // supervisor recover it on the next edge. With a lapsed session every drain wave
                         // would 401 and burn the op's retry budget against a server that can't accept it —
                         // queue semantics unchanged: paused, never cleared; ops drain after re-auth.
-                        .filter { networkMonitor.isOnline() && authState.value is AuthState.Authenticated }
+                        .filter { canReachServer() }
                         .collect { runDrain() }
                 }
             ready.await()
         }
     }
+
+    private fun canReachServer(): Boolean = networkMonitor.isOnline() && authState.value is AuthState.Authenticated
 
     /**
      * Drain [PendingOperationQueue.observeHealRequests]: each entry is an entity whose optimistic
@@ -1096,7 +1105,7 @@ internal class SyncEngine(
      * enqueue, retry). A single [PendingOperationQueue.drain] wave dispatches
      * only one op per (domain, entityId) group, so a per-entity backlog of N
      * queued ops needs N waves to fully drain — loop immediately as long as a
-     * wave made progress (something sent or terminally quarantined) and more
+     * wave made progress ([DrainOutcome.madeProgress]) and more
      * dispatchable ops remain beyond this wave's own retryable failures.
      *
      * Concurrent triggers (connect-up, enqueue, retry) coalesce because
@@ -1133,7 +1142,6 @@ internal class SyncEngine(
             // queue.drain() returns: fetchTransient serializes on catchUpMutex (a leaf lock), which
             // must never be acquired while the queue's own drain mutex is held (non-inversion).
             drainReconciler.reconcileSentEntities(outcome.sentEntities)
-            val madeProgress = outcome.sent > 0 || outcome.terminalFailures > 0
             // Both this wave's server-answered retries AND its parked ops remain dispatchable (still
             // failureCount <= MAX), so subtract both to decide whether genuinely fresh backlog remains. So do
             // the ops held back behind one that is still queued: another wave now would only re-fire that one,
@@ -1141,7 +1149,7 @@ internal class SyncEngine(
             val thisWavesUnsentButDispatchable =
                 outcome.retryableFailures + outcome.parkedFailures + outcome.heldBack
             val backlogBeyondThisWavesFailures = outcome.remainingDispatchable > thisWavesUnsentButDispatchable
-            if (madeProgress && backlogBeyondThisWavesFailures) continue
+            if (outcome.madeProgress && backlogBeyondThisWavesFailures) continue
             // Only server-answered retryable failures earn the backoff timer. Parked ops wait for the
             // reachability edge — busy-looping them against an unreachable server is wasted work.
             if (outcome.hasRetryableFailures) {

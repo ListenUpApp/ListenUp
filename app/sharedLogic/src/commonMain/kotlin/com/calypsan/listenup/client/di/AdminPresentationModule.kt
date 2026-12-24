@@ -1,7 +1,5 @@
 package com.calypsan.listenup.client.di
 
-import com.calypsan.listenup.api.dto.ServerFeature
-import com.calypsan.listenup.client.data.connection.FeatureAvailabilities
 import com.calypsan.listenup.client.presentation.admin.ABSImportHubViewModel
 import com.calypsan.listenup.client.presentation.admin.AdminBackupViewModel
 import com.calypsan.listenup.client.presentation.admin.AdminCategoriesViewModel
@@ -55,8 +53,7 @@ internal val adminPresentationModule =
                 loadServerSettingsUseCase = get(),
                 updateServerSettingsUseCase = get(),
                 errorBus = get(),
-                holdNewBooksAvailability = get<FeatureAvailabilities>().observe(ServerFeature.HOLD_NEW_BOOKS),
-                metadataRegionAvailability = get<FeatureAvailabilities>().observe(ServerFeature.METADATA_REGION),
+                availabilities = get(),
             )
         }
         factory {

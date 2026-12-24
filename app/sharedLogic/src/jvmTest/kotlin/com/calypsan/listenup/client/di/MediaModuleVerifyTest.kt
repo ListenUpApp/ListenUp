@@ -1,6 +1,6 @@
 package com.calypsan.listenup.client.di
 
-import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.DownloadDao
@@ -42,7 +42,7 @@ class MediaModuleVerifyTest :
                 extraTypes =
                     [
                         // What the connected server said it supports.
-                        ServerAbilitiesStore::class,
+                        ConnectedServerAnswer::class,
                         // What the connected server supports: the repositories refuse a write it can't keep.
                         ServerSupport::class,
                         ImageStorage::class,

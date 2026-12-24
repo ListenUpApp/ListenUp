@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.core.error.ErrorBus
@@ -65,7 +67,7 @@ class ContributorDetailViewModel(
     permissionsRepository: PermissionsRepository,
     private val contributorEditRepository: ContributorEditRepository,
     private val errorBus: ErrorBus,
-    photoFramingAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     private val contributorIdFlow = MutableStateFlow<String?>(null)
     private val deleteOverlay = MutableStateFlow<DeleteOverlay>(DeleteOverlay.None)
@@ -177,7 +179,7 @@ class ContributorDetailViewModel(
             flow2 = deleteOverlay,
             flow3 = permissionsRepository.observeCan(Permission.EDIT_METADATA),
             flow4 = permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
-            flow5 = photoFramingAvailability,
+            flow5 = availabilities.observe(ServerFeature.IMAGE_FRAMING),
         ) { data, overlay, canEdit, canCurate, framing ->
             if (data is ContributorDetailUiState.Ready) {
                 data.copy(

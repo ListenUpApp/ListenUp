@@ -7,7 +7,7 @@ import com.calypsan.listenup.api.dto.ContributorUpdate
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.client.data.connection.ServerAbilities
-import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
@@ -25,6 +25,9 @@ import kotlin.time.Instant
 internal sealed interface FittedEdit {
     /** It goes as it was queued. */
     data object Whole : FittedEdit
+
+    /** It can't go before the connected server has said what it supports. */
+    data object NotYet : FittedEdit
 
     /**
      * Some of it would only look saved, because the connected server doesn't keep it.
@@ -45,8 +48,13 @@ internal fun interface OutboxEditFitter {
     suspend fun fit(op: PendingOperation): FittedEdit
 }
 
+/** A server that supports nothing that needs asking about. */
+private val BARE_SERVER = ServerAbilities(instanceId = "", version = "", features = emptySet())
+
 /**
- * Leaves out of a waiting edit what the connected server is known not to support ([supportedBy]).
+ * Leaves out of a waiting edit what the connected server doesn't support ([supportedBy]). Until that server has
+ * answered on this connection, an edit it could be too old for waits, and every other goes at once: an answer from an
+ * earlier connection may be from before the server was updated, or put back.
  *
  * The app doesn't make such edits. One can still be waiting: from before the app knew what servers support, or because
  * the server was put back to an older version since.
@@ -55,28 +63,67 @@ internal fun interface OutboxEditFitter {
  * asking it. The same goes for a picked start or finish day. Settings and chapters are read again.
  */
 internal class ServerOutboxEditFitter(
-    private val server: ServerAbilitiesStore,
+    private val server: ConnectedServerAnswer,
     private val contributorDao: ContributorDao,
     private val publicProfileDao: PublicProfileDao,
     private val positionDao: PlaybackPositionDao,
     private val timeZone: () -> TimeZone = { TimeZoneContext.System.currentTimeZone() },
 ) : OutboxEditFitter {
-    override suspend fun fit(op: PendingOperation): FittedEdit {
-        val abilities = server.serverAbilities.value ?: return FittedEdit.Whole
-        return try {
-            when (op.domainName) {
-                OutboxChannels.Preferences.name -> fitPreferences(op, abilities)
-                OutboxChannels.Books.name -> fitBook(op, abilities)
-                OutboxChannels.Contributors.name -> fitContributor(op, abilities)
-                OutboxChannels.Profile.name -> fitProfile(op, abilities)
-                OutboxChannels.Positions.name -> fitPosition(op, abilities)
-                else -> FittedEdit.Whole
+    override suspend fun fit(op: PendingOperation): FittedEdit =
+        try {
+            val abilities = server.abilities()
+            when {
+                op.isKeptBy(BARE_SERVER) -> FittedEdit.Whole
+                abilities == null -> FittedEdit.NotYet
+                else -> fit(op, abilities)
             }
         } catch (_: SerializationException) {
             // Unreadable here is unreadable to the sender too, and the sender reports it.
             FittedEdit.Whole
         }
-    }
+
+    /** Whether [server] keeps everything this edit carries. */
+    private fun PendingOperation.isKeptBy(server: ServerAbilities): Boolean =
+        when (domainName) {
+            OutboxChannels.Preferences.name -> {
+                OutboxChannels.Preferences.decode(this).let { it.supportedBy(server) == it }
+            }
+
+            OutboxChannels.Books.name -> {
+                val mutation = OutboxChannels.Books.decode(this)
+                mutation !is BookMutation.SetChapters || mutation.chapters.supportedBy(server) == mutation.chapters
+            }
+
+            OutboxChannels.Contributors.name -> {
+                val mutation = OutboxChannels.Contributors.decode(this)
+                mutation !is ContributorMutation.Update || mutation.patch.supportedBy(server) == mutation.patch
+            }
+
+            OutboxChannels.Profile.name -> {
+                OutboxChannels.Profile.decode(this).let { it.supportedBy(server) == it }
+            }
+
+            OutboxChannels.Positions.name -> {
+                OutboxChannels.Positions.decode(this).let { it.supportedBy(server) == it }
+            }
+
+            else -> {
+                true
+            }
+        }
+
+    private suspend fun fit(
+        op: PendingOperation,
+        abilities: ServerAbilities,
+    ): FittedEdit =
+        when (op.domainName) {
+            OutboxChannels.Preferences.name -> fitPreferences(op, abilities)
+            OutboxChannels.Books.name -> fitBook(op, abilities)
+            OutboxChannels.Contributors.name -> fitContributor(op, abilities)
+            OutboxChannels.Profile.name -> fitProfile(op, abilities)
+            OutboxChannels.Positions.name -> fitPosition(op, abilities)
+            else -> FittedEdit.Whole
+        }
 
     private fun fitPreferences(
         op: PendingOperation,

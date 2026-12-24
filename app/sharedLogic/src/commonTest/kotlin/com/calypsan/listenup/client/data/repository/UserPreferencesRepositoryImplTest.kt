@@ -83,6 +83,11 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
 
     override suspend fun pendingHeals(): List<PendingHealEntity> = []
 
+    override suspend fun owesHeal(
+        domainName: String,
+        entityId: String,
+    ): Boolean = false
+
     override suspend fun settleHeal(
         domainName: String,
         entityId: String,

@@ -11,7 +11,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
-class FeatureAvailabilitiesTest :
+class ServerFeatureAvailabilitiesTest :
     FunSpec({
         val tooOld =
             FeatureAvailability.NeedsNewerServer(neededVersion = "0.9.21", serverVersion = "0.9.1", isAdmin = false)
@@ -19,7 +19,7 @@ class FeatureAvailabilitiesTest :
         test("the option comes alive by itself when the server is updated") {
             runTest {
                 val server = FakeServerSupport(serverRunning("0.9.1"))
-                FeatureAvailabilities(server, FakeUserRepository()).observe(ServerFeature.BEDTIME).test {
+                ServerFeatureAvailabilities(server, FakeUserRepository()).observe(ServerFeature.BEDTIME).test {
                     awaitItem() shouldBe tooOld
                     server.setServerAbilities(serverRunning("0.9.21"))
                     awaitItem() shouldBe FeatureAvailability.Available
@@ -30,7 +30,7 @@ class FeatureAvailabilitiesTest :
         test("an admin is told so, and a change of role is followed") {
             runTest {
                 val users = FakeUserRepository(initialIsAdmin = true)
-                val availabilities = FeatureAvailabilities(FakeServerSupport(serverRunning("0.9.1")), users)
+                val availabilities = ServerFeatureAvailabilities(FakeServerSupport(serverRunning("0.9.1")), users)
                 availabilities.observe(ServerFeature.BEDTIME).test {
                     awaitItem() shouldBe tooOld.copy(isAdmin = true)
                     users.admin.value = false
@@ -41,7 +41,7 @@ class FeatureAvailabilitiesTest :
 
         test("a server that was never reached is not called too old") {
             runTest {
-                FeatureAvailabilities(FakeServerSupport(abilities = null), FakeUserRepository())
+                ServerFeatureAvailabilities(FakeServerSupport(abilities = null), FakeUserRepository())
                     .observe(ServerFeature.BEDTIME)
                     .first() shouldBe FeatureAvailability.ServerUnknown
             }
@@ -50,7 +50,7 @@ class FeatureAvailabilitiesTest :
         test("a server that runs the needed version but doesn't list the option is not told to get that version") {
             runTest {
                 val server = serverRunning("0.9.25").copy(features = setOf(ServerFeature.IMAGE_FRAMING.wireKey))
-                FeatureAvailabilities(FakeServerSupport(server), FakeUserRepository())
+                ServerFeatureAvailabilities(FakeServerSupport(server), FakeUserRepository())
                     .observe(ServerFeature.BEDTIME)
                     .first() shouldBe tooOld.copy(neededVersion = null, serverVersion = "0.9.25")
             }
@@ -58,7 +58,7 @@ class FeatureAvailabilitiesTest :
 
         test("each option names the version it needs itself") {
             runTest {
-                val availabilities = FeatureAvailabilities(FakeServerSupport(serverRunning("0.9.1")), FakeUserRepository())
+                val availabilities = ServerFeatureAvailabilities(FakeServerSupport(serverRunning("0.9.1")), FakeUserRepository())
                 [
                     ServerFeature.HOLD_NEW_BOOKS to "0.9.2",
                     ServerFeature.FINISH_DAY to "0.9.4",

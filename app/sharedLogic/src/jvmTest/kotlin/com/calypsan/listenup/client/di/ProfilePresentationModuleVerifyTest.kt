@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
 import com.calypsan.listenup.client.domain.repository.ActivityRepository
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
@@ -7,7 +8,6 @@ import com.calypsan.listenup.client.domain.repository.ShelfRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import io.kotest.core.spec.style.FunSpec
-import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -31,8 +31,8 @@ class ProfilePresentationModuleVerifyTest :
             profilePresentationModule.verify(
                 extraTypes =
                     [
-                        // Whether the server supports an option: a flow built in the same definition.
-                        Flow::class,
+                        // Whether the server supports an option.
+                        FeatureAvailabilities::class,
                         PublicProfileDao::class,
                         ShelfRepository::class,
                         UserRepository::class,

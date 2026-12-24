@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.settings
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.core.error.ErrorMapper
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
@@ -9,7 +11,6 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.api.dto.auth.Permission
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
@@ -134,9 +135,7 @@ class SettingsViewModel(
     appVersion: String,
     private val errorBus: ErrorBus,
     private val appScope: CoroutineScope,
-    bedtimeAvailability: Flow<FeatureAvailability>,
-    statsTimeZoneAvailability: Flow<FeatureAvailability>,
-    sleepTimerOffAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
     private val deviceZoneId: () -> String = { TimeZoneContext.System.currentTimeZone().id },
 ) : ViewModel() {
     /** Whether Settings offers the Categories screen: members with Curate library, and admins. */
@@ -178,9 +177,9 @@ class SettingsViewModel(
             flow4 = userPreferencesRepository.observePreferences(),
             flow5 =
                 combine(
-                    flow = bedtimeAvailability,
-                    flow2 = statsTimeZoneAvailability,
-                    flow3 = sleepTimerOffAvailability,
+                    flow = availabilities.observe(ServerFeature.BEDTIME),
+                    flow2 = availabilities.observe(ServerFeature.STATS_TIME_ZONE),
+                    flow3 = availabilities.observe(ServerFeature.DEFAULT_SLEEP_TIMER_OFF),
                     transform = ::SyncedSettingsAvailability,
                 ),
         ) { internal, localDisplay, haptics, synced, availability ->

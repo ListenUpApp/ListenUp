@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.AdminRepository
@@ -32,7 +33,6 @@ import com.calypsan.listenup.client.domain.usecase.admin.SetRegistrationPolicyUs
 import com.calypsan.listenup.client.domain.usecase.admin.UpdateServerSettingsUseCase
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
-import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -80,8 +80,8 @@ class AdminPresentationModuleVerifyTest :
             adminPresentationModule.verify(
                 extraTypes =
                     [
-                        // Whether the server supports an option: a flow built in the same definition.
-                        Flow::class,
+                        // Whether the server supports an option.
+                        FeatureAvailabilities::class,
                         GetRegistrationPolicyUseCase::class,
                         LoadInvitesUseCase::class,
                         DeleteUserUseCase::class,

@@ -34,6 +34,8 @@ internal sealed interface ConnectionState {
  */
 internal data class EngineSnapshot(
     val connection: ConnectionState = ConnectionState.Disconnected(reason = null),
+    /** How many times the stream has opened: tells one connection from the next, however short the gap between. */
+    val connectionCount: Int = 0,
     val recentErrorCount: Int = 0,
     val lastSuccessAtMillis: Long? = null,
     val pendingQueueDepth: Int = 0,
@@ -94,7 +96,10 @@ internal class SyncEngineState {
 
     /** Update the firehose connection state. */
     fun setConnection(state: ConnectionState) {
-        flow.update { it.copy(connection = state) }
+        flow.update {
+            val opened = state is ConnectionState.Connected && it.connection !is ConnectionState.Connected
+            it.copy(connection = state, connectionCount = it.connectionCount + if (opened) 1 else 0)
+        }
     }
 
     /** Update the pending-operation queue depth. */

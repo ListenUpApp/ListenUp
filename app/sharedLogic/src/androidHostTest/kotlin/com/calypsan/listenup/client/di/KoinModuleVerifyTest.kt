@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.work.WorkManager
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -115,6 +116,7 @@ class KoinModuleVerifyTest :
                         PlaybackPositionRepository::class,
                         HomeRepository::class,
                         BookAvailability::class,
+                        FeatureAvailabilities::class,
                         InboxRepository::class,
                         NetworkMonitor::class,
                         ServerReachability::class,

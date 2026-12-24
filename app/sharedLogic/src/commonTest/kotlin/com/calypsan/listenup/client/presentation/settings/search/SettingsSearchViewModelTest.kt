@@ -1,10 +1,10 @@
 package com.calypsan.listenup.client.presentation.settings.search
 
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.settings.FakeHardcoverRepository
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
@@ -15,7 +15,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -65,7 +64,7 @@ class SettingsSearchViewModelTest :
                     permissionsRepository = permissions,
                     hardcoverRepository = this.hardcover,
                     userPreferencesRepository = preferences,
-                    statsTimeZoneAvailability = flowOf(FeatureAvailability.Available),
+                    availabilities = FakeFeatureAvailabilities(),
                 ).apply { setEntries(ENTRIES) }
         }
 

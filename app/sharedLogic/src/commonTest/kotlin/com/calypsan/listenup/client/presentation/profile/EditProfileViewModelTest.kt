@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.presentation.profile
 
+import com.calypsan.listenup.api.dto.image.invalidImageFrame
+import dev.mokkery.verify.VerifyMode
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.PASSWORD_MIN
@@ -24,7 +28,6 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -51,12 +54,14 @@ class EditProfileViewModelTest :
                 every { userProfileRepository.observeProfile(any()) } returns profileFlow
             }
 
+            val availabilities = FakeFeatureAvailabilities()
+
             fun build(): EditProfileViewModel =
                 EditProfileViewModel(
                     profileEditRepository = profileEditRepository,
                     userRepository = userRepository,
                     userProfileRepository = userProfileRepository,
-                    photoFramingAvailability = flowOf(FeatureAvailability.Available),
+                    availabilities = availabilities,
                 )
         }
 
@@ -558,6 +563,73 @@ class EditProfileViewModelTest :
                 advanceUntilIdle()
 
                 verifySuspend { fixture.profileEditRepository.setAvatarFrame(frame) }
+            }
+        }
+
+        test("a frame chosen before the server went back a version is left out, and the name is still saved") {
+            runTest {
+                val fixture =
+                    createFixture().apply {
+                        configure(currentUser = createUser(firstName = "Alice", lastName = "Smith"))
+                        everySuspend { profileEditRepository.setAvatarFrame(any()) } returns
+                            AppResult.Failure(invalidImageFrame("refused"))
+                        everySuspend { profileEditRepository.updateProfile(any(), any(), any(), any()) } returns
+                            AppResult.Success(Unit)
+                    }
+                val viewModel = fixture.build()
+                keepStateHot(viewModel)
+                advanceUntilIdle()
+                viewModel.stageAvatarReframe(ImageFrame(0.5, 0.2, 2.5))
+                viewModel.setFirstName("Alicia")
+
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
+                advanceUntilIdle()
+                viewModel.events.test {
+                    viewModel.save()
+                    advanceUntilIdle()
+                    awaitItem() shouldBe EditProfileEvent.SaveSucceeded
+                }
+
+                verifySuspend(VerifyMode.not) { fixture.profileEditRepository.setAvatarFrame(any()) }
+                verifySuspend { fixture.profileEditRepository.updateProfile("Alicia", any(), any(), any()) }
+            }
+        }
+
+        test("a photo chosen with a frame the server can no longer keep is still uploaded, centered") {
+            runTest {
+                val fixture =
+                    createFixture().apply {
+                        configure(currentUser = createUser(firstName = "Alice", lastName = "Smith"))
+                        everySuspend { profileEditRepository.uploadAvatar(any(), any(), any()) } returns AppResult.Success(Unit)
+                    }
+                val viewModel = fixture.build()
+                keepStateHot(viewModel)
+                advanceUntilIdle()
+                viewModel.stageAvatarUpload(byteArrayOf(9), "image/jpeg", ImageFrame(0.5, 0.3, 2.0))
+
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
+                advanceUntilIdle()
+                viewModel.save()
+                advanceUntilIdle()
+
+                verifySuspend { fixture.profileEditRepository.uploadAvatar(any(), "image/jpeg", null) }
+            }
+        }
+
+        test("on a server that can't keep a frame, none is staged") {
+            runTest {
+                val fixture = createFixture().apply { configure(currentUser = createUser()) }
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
+                val viewModel = fixture.build()
+                keepStateHot(viewModel)
+                advanceUntilIdle()
+
+                viewModel.stageAvatarReframe(ImageFrame(0.5, 0.2, 2.5))
+                advanceUntilIdle()
+
+                val ready = viewModel.state.value.shouldBeInstanceOf<EditProfileUiState.Ready>()
+                ready.photoFraming shouldBe FeatureAvailability.ServerUnknown
+                ready.isDirty shouldBe false
             }
         }
     })

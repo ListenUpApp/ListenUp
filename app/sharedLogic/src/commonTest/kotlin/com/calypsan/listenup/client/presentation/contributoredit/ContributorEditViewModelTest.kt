@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.contributoredit
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.core.ContributorId
@@ -99,7 +101,7 @@ class ContributorEditViewModelTest :
             val errorBus: ErrorBus = ErrorBus()
             val permissions = FakePermissionsRepository(Permission.EDIT_METADATA, Permission.CURATE_LIBRARY)
 
-            val photoFraming = MutableStateFlow<FeatureAvailability>(FeatureAvailability.Available)
+            val availabilities = FakeFeatureAvailabilities()
 
             fun build(): ContributorEditViewModel =
                 ContributorEditViewModel(
@@ -113,7 +115,7 @@ class ContributorEditViewModelTest :
                     contributorDao = contributorDao,
                     errorBus = errorBus,
                     permissionsRepository = permissions,
-                    photoFramingAvailability = photoFraming,
+                    availabilities = availabilities,
                 )
         }
 
@@ -1160,7 +1162,7 @@ class ContributorEditViewModelTest :
         test("on a server that can't keep a frame, none is staged, and the page follows a server update") {
             runTest {
                 val fixture = createFixture()
-                fixture.photoFraming.value = FeatureAvailability.ServerUnknown
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.ServerUnknown
                 everySuspend { fixture.contributorRepository.getById("contributor-1") } returns createContributor()
                 val viewModel = fixture.build()
                 viewModel.loadContributor("contributor-1")
@@ -1173,7 +1175,7 @@ class ContributorEditViewModelTest :
                 before.photoFraming shouldBe FeatureAvailability.ServerUnknown
                 before.hasChanges shouldBe false
 
-                fixture.photoFraming.value = FeatureAvailability.Available
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = FeatureAvailability.Available
                 advanceUntilIdle()
                 viewModel.onEvent(ContributorEditUiEvent.StageFrame(ImageFrame(0.5, 0.2, 1.5)))
 

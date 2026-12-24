@@ -1,6 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRetry
@@ -141,8 +141,7 @@ class BookDetailViewModelTest :
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
                     observeBookOrders = { flowOf(BookOrders()) },
-                    startDayAvailability = flowOf(FeatureAvailability.Available),
-                    finishDayAvailability = flowOf(FeatureAvailability.Available),
+                    availabilities = FakeFeatureAvailabilities(),
                 )
         }
 

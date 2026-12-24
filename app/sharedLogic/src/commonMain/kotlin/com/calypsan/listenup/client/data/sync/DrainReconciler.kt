@@ -90,10 +90,10 @@ internal class DrainReconciler(
      * revisions are not stale), so no force override is needed.
      *
      * Gated on [PendingOperationQueue.hasQueuedOpFor] so a fresh in-flight edit for the same entity
-     * is never clobbered — its own echo is the authority then, and should it be refused in turn it owes
-     * a heal of its own. A client-only channel (no mirrored handler) heals through [refreshedRouter] — the
-     * refresh that reads that channel's writes back — and settles: the router's refresh is best-effort and the
-     * next lifecycle edge re-runs it. Runs the fetch under [catchUpMutex] like every other server pull. Unlike
+     * is never clobbered. The heal stays owed then: that edit may not touch what this one has to put
+     * back, and the queue asks for the sweep again once it has gone. A client-only channel (no mirrored handler)
+     * heals through [refreshedRouter] — the refresh that reads that channel's writes back — and settles: the router's
+     * refresh is best-effort and the next lifecycle edge re-runs it. Runs the fetch under [catchUpMutex] like every other server pull. Unlike
      * [reconcileSentEntities], this does NOT skip ungated (userScoped/global) domains: the server's
      * by-id read now serves the curation domains, which is exactly where this heal is needed.
      *
@@ -101,13 +101,13 @@ internal class DrainReconciler(
      *   heals in one domain share one. Each heal was owed before the sweep's first read, so that read already has the
      *   server's answer to the refused op. It can miss a newer edit of the same entity that was still queued at the
      *   read and sent before its heal's turn; that edit's echo, or the next digest, brings the row up to date.
-     * @return [HealOutcome.StillOwed] only when the fetch failed, so the heal must run again.
+     * @return [HealOutcome.StillOwed] when an edit is in the way or the fetch failed, so the heal must run again.
      */
     suspend fun healEntity(
         ref: SentEntityRef,
         domainReads: MutableMap<String, AppResult<Set<String>>> = mutableMapOf(),
     ): HealOutcome {
-        if (queue.hasQueuedOpFor(ref.domainName, ref.entityId)) return HealOutcome.Settled
+        if (queue.hasQueuedOpFor(ref.domainName, ref.entityId)) return HealOutcome.StillOwed
         val handler =
             registry.lookup(ref.domainName) ?: run {
                 // A client-only channel has no mirrored handler; its heal is the refresh that reads it back.
@@ -254,6 +254,6 @@ internal enum class HealOutcome {
     /** Server truth was applied, or nothing remains for a heal to do. */
     Settled,
 
-    /** The re-fetch failed; the entity still shows a value the server never accepted. */
+    /** An edit is still queued, or the re-fetch failed; the entity still shows a value the server never accepted. */
     StillOwed,
 }

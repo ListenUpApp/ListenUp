@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.admin
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
@@ -14,7 +16,6 @@ import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.domain.usecase.admin.LoadServerSettingsUseCase
 import com.calypsan.listenup.client.domain.usecase.admin.UpdateServerSettingsUseCase
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,17 +39,20 @@ class AdminSettingsViewModel(
     private val loadServerSettingsUseCase: LoadServerSettingsUseCase,
     private val updateServerSettingsUseCase: UpdateServerSettingsUseCase,
     private val errorBus: ErrorBus,
-    holdNewBooksAvailability: Flow<FeatureAvailability>,
-    metadataRegionAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     val state: StateFlow<AdminSettingsUiState>
         field = MutableStateFlow<AdminSettingsUiState>(AdminSettingsUiState.Loading)
 
     /** Whether the server can keep the inbox switch and the store region; held live, so settings loaded later know. */
     private val holdNewBooks: StateFlow<FeatureAvailability> =
-        holdNewBooksAvailability.stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
+        availabilities
+            .observe(ServerFeature.HOLD_NEW_BOOKS)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
     private val metadataRegion: StateFlow<FeatureAvailability> =
-        metadataRegionAvailability.stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
+        availabilities
+            .observe(ServerFeature.METADATA_REGION)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     /** Baseline values from the server, used to compute dirty state. */
     private var savedServerName: String = ""

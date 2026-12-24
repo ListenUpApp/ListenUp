@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.data.repository
 
+import dev.mokkery.verify.VerifyMode
+import com.calypsan.listenup.client.test.fake.serverRunning
+import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.dto.profile.AvatarUploadResponse
 import com.calypsan.listenup.api.ProfileService
 import com.calypsan.listenup.api.contractJson
@@ -114,6 +117,7 @@ class ProfileEditRepositoryImplTest :
             avatarUploader: AvatarUploader = noOpUploader,
             imageStorage: ImageStorage = mock<ImageStorage>(),
             offlineEditor: OfflineEditor = buildOfflineEditor(),
+            serverSupport: FakeServerSupport = FakeServerSupport(),
         ): ProfileEditRepositoryImpl {
             everySuspend { imageStorage.saveUserAvatar(any(), any()) } returns AppResult.Success(Unit)
             return ProfileEditRepositoryImpl(
@@ -123,7 +127,7 @@ class ProfileEditRepositoryImplTest :
                 avatarUploader = avatarUploader,
                 imageStorage = imageStorage,
                 offlineEditor = offlineEditor,
-                serverSupport = FakeServerSupport(),
+                serverSupport = serverSupport,
             )
         }
 
@@ -325,6 +329,34 @@ class ProfileEditRepositoryImplTest :
                 result.shouldBeInstanceOf<AppResult.Success<Unit>>()
                 verifySuspend { publicProfileDao.upsert(any()) }
                 verifySuspend { imageStorage.saveUserAvatar(userId, bytes) }
+            }
+        }
+
+        test("on a server that keeps no frame, an avatar goes up without one and a new frame is refused unwritten") {
+            runTest {
+                val userDao = mock<UserDao>()
+                val publicProfileDao = mock<PublicProfileDao>()
+                val frames = mutableListOf<ImageFrame?>()
+                everySuspend { userDao.getCurrentUser() } returns userEntity
+                everySuspend { publicProfileDao.findById(userId) } returns null
+                everySuspend { publicProfileDao.upsert(any()) } returns Unit
+                val repo =
+                    repo(
+                        userDao = userDao,
+                        publicProfileDao = publicProfileDao,
+                        avatarUploader = { _, _, frame ->
+                            frames += frame
+                            AppResult.Success(AvatarUploadResponse(1L))
+                        },
+                        serverSupport = FakeServerSupport(serverRunning("0.9.1")),
+                    )
+                val frame = ImageFrame(0.5, 0.2, 1.5)
+
+                repo.uploadAvatar(byteArrayOf(1), "image/jpeg", frame).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                repo.setAvatarFrame(frame).shouldBeInstanceOf<AppResult.Failure>()
+
+                frames shouldBe [null]
+                verifySuspend(VerifyMode.not) { publicProfileDao.updateAvatarFrame(any(), any()) }
             }
         }
     })

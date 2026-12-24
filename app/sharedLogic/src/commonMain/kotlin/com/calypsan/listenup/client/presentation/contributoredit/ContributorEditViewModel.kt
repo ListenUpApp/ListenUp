@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.contributoredit
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.auth.Permission
@@ -68,7 +70,7 @@ private val logger = KotlinLogging.logger {}
  * @property contributorDao DAO for browsing all contributors as merge-target candidates
  * @property errorBus Global error bus for snackbar emissions
  * @param permissionsRepository Whether the signed-in user may merge and unmerge (Curate library)
- * @param photoFramingAvailability Whether the connected server can keep how a photo is framed
+ * @param availabilities Whether the connected server can keep how a photo is framed
  */
 class ContributorEditViewModel internal constructor(
     private val contributorRepository: ContributorRepository,
@@ -81,7 +83,7 @@ class ContributorEditViewModel internal constructor(
     private val contributorDao: ContributorDao,
     private val errorBus: ErrorBus,
     permissionsRepository: PermissionsRepository,
-    photoFramingAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     private val imageHandler =
         ContributorEditImageHandler(
@@ -112,7 +114,9 @@ class ContributorEditViewModel internal constructor(
 
     /** Whether photos can be framed; held live so a form built later starts with it. */
     private val photoFraming: StateFlow<FeatureAvailability> =
-        photoFramingAvailability.stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
+        availabilities
+            .observe(ServerFeature.IMAGE_FRAMING)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     private val navActionsChannel = Channel<ContributorEditNavAction>(Channel.BUFFERED)
     val navActions: Flow<ContributorEditNavAction> = navActionsChannel.receiveAsFlow()

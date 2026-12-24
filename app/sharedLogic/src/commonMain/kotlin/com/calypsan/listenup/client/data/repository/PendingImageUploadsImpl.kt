@@ -1,7 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.dto.ServerFeature
-import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.core.image.photoVersionOf
 import com.calypsan.listenup.api.dto.image.ImageFrame
@@ -69,7 +69,7 @@ internal class PendingImageUploadsImpl(
     private val imageApi: ImageApiContract,
     private val authSession: AuthSession,
     private val contributorDao: ContributorDao,
-    private val server: ServerAbilitiesStore,
+    private val server: ConnectedServerAnswer,
     private val now: () -> Long = ::currentEpochMilliseconds,
 ) : PendingImageUploads {
     private val drainMutex = Mutex()
@@ -129,6 +129,10 @@ internal class PendingImageUploadsImpl(
                         // Nothing was sent and nothing is owed: not counted.
                     }
 
+                    UploadOutcome.Waiting -> {
+                        stillPending++
+                    }
+
                     is UploadOutcome.Refused -> {
                         refused += outcome.refusal
                     }
@@ -152,6 +156,9 @@ internal class PendingImageUploadsImpl(
             // Nothing to send: an unknown kind from a newer build, or a file removed since the save.
             dao.deleteIfUnchanged(row.kind, row.entityId, row.enqueuedAt)
             return UploadOutcome.Dropped
+        }
+        if (kind == PendingImageKind.ContributorImage && mustWaitForAnswer(row.entityId, bytes)) {
+            return UploadOutcome.Waiting
         }
         val result = upload(kind, row.entityId, bytes)
         return when (result) {
@@ -198,6 +205,15 @@ internal class PendingImageUploadsImpl(
         }
 
     /**
+     * Whether the photo goes with a frame, and the connected server hasn't said yet whether it keeps one. Sent now, an
+     * older server would take the photo and lose the frame without a word.
+     */
+    private suspend fun mustWaitForAnswer(
+        contributorId: String,
+        bytes: ByteArray,
+    ): Boolean = server.abilities() == null && stampedFrame(contributorId, bytes) != null
+
+    /**
      * The frame this device stamped for exactly these bytes, or null. A frame and its photo therefore always reach the
      * server in one request and can never land out of order; a frame stamped for other bytes never rides along. Nor
      * does one the server can't keep: the photo is then centered here too.
@@ -206,13 +222,22 @@ internal class PendingImageUploadsImpl(
         contributorId: String,
         bytes: ByteArray,
     ): ImageFrame? {
-        val stamped = contributorDao.getById(contributorId)?.imageFrame ?: return null
-        if (server.serverAbilities.value.lacks(ServerFeature.IMAGE_FRAMING)) {
+        if (server.abilities().lacks(ServerFeature.IMAGE_FRAMING)) {
             contributorDao.updateImageFrame(contributorId, frame = null)
             return null
         }
-        return stamped.takeIf { it.imageVersion == photoVersionOf(bytes) }?.frame
+        return stampedFrame(contributorId, bytes)
     }
+
+    private suspend fun stampedFrame(
+        contributorId: String,
+        bytes: ByteArray,
+    ): ImageFrame? =
+        contributorDao
+            .getById(contributorId)
+            ?.imageFrame
+            ?.takeIf { it.imageVersion == photoVersionOf(bytes) }
+            ?.frame
 
     /** The committed local file for the image, or null when there is none. Read off the main dispatcher. */
     private suspend fun readLocalImage(
@@ -245,6 +270,9 @@ internal class PendingImageUploadsImpl(
         data object Uploaded : UploadOutcome
 
         data object Dropped : UploadOutcome
+
+        /** Not tried: the server has to say first whether it can keep all of it. */
+        data object Waiting : UploadOutcome
 
         /** The upload failed for a reason that may pass ([error]); the image stays queued for the next pass. */
         data class Failed(

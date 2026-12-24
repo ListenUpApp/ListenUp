@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookGenreInput
@@ -499,6 +500,30 @@ class BookEditRepositoryOfflineTest :
                 }
             }
         }
+
+        test("on a server that keeps no part and book titles, neither this device nor the queued edit has them") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                try {
+                    val bookId = BookId("book1")
+                    db.seedBook(bookId, title = "Book")
+                    val repo = db.bookEditRepository(server = FakeServerSupport(serverRunning("0.9.1")))
+                    val plain = ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1000)
+
+                    repo
+                        .setBookChapters(bookId, [plain.copy(partTitle = "Part I", bookTitle = "Book I")])
+                        .shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                    val shown = db.chapterDao().getChaptersForBook(bookId).single()
+                    shown.title shouldBe "One"
+                    shown.partTitle.shouldBeNull()
+                    shown.bookTitle.shouldBeNull()
+                    db.singleQueuedBooksOp().decodeMutation() shouldBe BookMutation.SetChapters([plain])
+                } finally {
+                    db.close()
+                }
+            }
+        }
     })
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -513,6 +538,7 @@ private fun ListenUpDatabase.bookEditRepository(
             dao = pendingOperationV2Dao(),
             sender = PendingOperationSender { AppResult.Success(Unit) },
         ),
+    server: FakeServerSupport = FakeServerSupport(),
 ): BookEditRepository =
     BookEditRepositoryImpl(
         offlineEditor =
@@ -533,7 +559,7 @@ private fun ListenUpDatabase.bookEditRepository(
                 collectionBookDao = collectionBookDao(),
             ),
         bookDao = bookDao(),
-        server = FakeServerSupport(),
+        server = server,
     )
 
 private suspend fun ListenUpDatabase.singleQueuedBooksOp(): PendingOperationV2Entity {

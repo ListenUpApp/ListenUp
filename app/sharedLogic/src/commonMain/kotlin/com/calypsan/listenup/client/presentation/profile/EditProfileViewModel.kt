@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.profile
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -141,7 +143,7 @@ class EditProfileViewModel(
     private val profileEditRepository: ProfileEditRepository,
     userRepository: UserRepository,
     userProfileRepository: UserProfileRepository,
-    photoFramingAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     private val savingFlow = MutableStateFlow(false)
     private val formFlow = MutableStateFlow(FormState())
@@ -149,7 +151,9 @@ class EditProfileViewModel(
 
     /** Whether the server can keep how a photo is framed. Replacing the photo always works. */
     private val photoFraming: StateFlow<FeatureAvailability> =
-        photoFramingAvailability.stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
+        availabilities
+            .observe(ServerFeature.IMAGE_FRAMING)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     private val eventChannel = Channel<EditProfileEvent>(Channel.BUFFERED)
     val events: Flow<EditProfileEvent> = eventChannel.receiveAsFlow()
@@ -358,19 +362,24 @@ class EditProfileViewModel(
      * Apply any staged avatar operation (a separate REST transport that must complete before
      * the profile RPC). Returns true to continue, or emits [EditProfileEvent.SaveFailed] and
      * returns false on error.
+     *
+     * A frame chosen before the server turned out not to keep one is left out: the photo is then centered, and the
+     * rest of the form is still saved.
      */
     private suspend fun applyAvatarChange(change: AvatarChange): Boolean {
+        val keepsFrame = photoFraming.value.isAvailable
         val result =
             when (change) {
                 is AvatarChange.Upload -> {
                     profileEditRepository.uploadAvatar(
                         change.bytes,
                         change.contentType,
-                        change.frame,
+                        change.frame.takeIf { keepsFrame },
                     )
                 }
 
                 is AvatarChange.Reframe -> {
+                    if (!keepsFrame) return true
                     profileEditRepository.setAvatarFrame(change.frame)
                 }
 

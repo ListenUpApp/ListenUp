@@ -73,7 +73,7 @@ internal class BookEditRepositoryImpl(
      * typed [BookError.InvalidInput] with no Room write and no queued op, so the user gets the same
      * immediate rejection they would online.
      *
-     * Part and book titles a server can't keep are left out, and the chapters still saved.
+     * Part and book titles a server can't keep are left out, and the chapters still saved; the editor says so.
      */
     override suspend fun setBookChapters(
         id: BookId,

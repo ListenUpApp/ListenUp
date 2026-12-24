@@ -1,0 +1,248 @@
+package com.calypsan.listenup.client.data.sync
+
+import kotlinx.coroutines.flow.asSharedFlow
+import com.calypsan.listenup.api.sync.SyncFrame
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
+import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
+import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
+import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
+import com.calypsan.listenup.client.data.sync.domains.OpKind
+import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
+import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.domains.RefreshedDomainRouter
+import com.calypsan.listenup.client.data.sync.domains.preferencesDomain
+import com.calypsan.listenup.client.test.db.closeAfterCancelling
+import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.fake.AnsweringServer
+import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.serverRunning
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.serializer
+
+private val notesChannel = OutboxChannel("notes", String.serializer(), setOf(OpKind.Upsert), idempotent = true)
+private val BEDTIME_ON = UpdateUserPreferencesRequest(bedtime = BedtimePreferencesDto(enabled = true))
+private val FASTER = UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.5f)
+
+/** The real engine, queue and monitor, against a [server] that says which version it runs when a test lets it. */
+private class DrainRig(
+    val db: ListenUpDatabase,
+    val scope: CoroutineScope,
+    private val settings: SettingsRepositoryImpl,
+) {
+    val server = AnsweringServer()
+    val sent = CopyOnWriteArrayList<PendingOperation>()
+
+    /** Completes when the server confirms what it was sent. */
+    var confirms = CompletableDeferred(Unit)
+
+    /** How many edits had been sent each time the preferences were read again. */
+    val rereads = CopyOnWriteArrayList<Int>()
+    private val state = SyncEngineState()
+    private val monitor =
+        ServerSupportMonitor(
+            store = settings,
+            peerVersion = settings.peerServerVersion,
+            engineState = state,
+            instanceRepository = server,
+            serverConfig = settings,
+            scope = scope,
+        )
+    val queue =
+        PendingOperationQueue(
+            dao = db.pendingOperationV2Dao(),
+            sender = { op ->
+                sent += op
+                confirms.await()
+                AppResult.Success(Unit)
+            },
+            transactionRunner = RoomTransactionRunner(db),
+            fitter =
+                ServerOutboxEditFitter(
+                    server = monitor,
+                    contributorDao = db.contributorDao(),
+                    publicProfileDao = db.publicProfileDao(),
+                    positionDao = db.playbackPositionDao(),
+                ),
+        )
+
+    suspend fun change(patch: UpdateUserPreferencesRequest) {
+        val payload = contractJson.encodeToString(OutboxChannels.Preferences.serializer, patch)
+        val _ = queue.enqueue(OutboxChannels.Preferences, "u1", OpKind.Update, payload, "u1")
+    }
+
+    suspend fun start() {
+        monitor.start()
+        val registry = ClientSyncDomainRegistry()
+        val store = SyncCursorStore(db.syncCursorDao())
+        SyncEngine(
+            registry = registry,
+            queue = queue,
+            state = state,
+            store = store,
+            catchUp = NothingNew,
+            syncStreamClient = InstantStream(state),
+            reconciler = noopSyncReconciler(registry, store, NothingNew),
+            dispatcher =
+                SyncEventDispatcher(registry = registry, state = state, cursorAdvance = liveFrameCursorAdvance(store)),
+            presenceRefreshSignal = PresenceRefreshSignal(),
+            scope = scope,
+            refreshedRouter = RefreshedDomainRouter([preferencesDomain { rereads += sent.size }]),
+            serverAnswers = monitor.answers,
+        ).start(currentUserId = "u1")
+    }
+
+    fun sentPreferences(): List<UpdateUserPreferencesRequest> =
+        sent
+            .filter { it.domainName == OutboxChannels.Preferences.name }
+            .map { contractJson.decodeFromString(OutboxChannels.Preferences.serializer, it.payload) }
+
+    suspend fun until(condition: suspend () -> Boolean) = withTimeout(10.seconds) { while (!condition()) delay(10.milliseconds) }
+
+    suspend fun isQueueEmpty(): Boolean = db.pendingOperationV2Dao().nextDispatchable(maxAttempts = 5).isEmpty()
+}
+
+private fun drainTest(
+    knownVersion: String?,
+    body: suspend DrainRig.() -> Unit,
+) = runBlocking {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val db = createInMemoryTestDatabase()
+    try {
+        val storage = InMemorySecureStorage()
+        storage.save("server_url", "http://192.168.1.10:8080")
+        val settings = SettingsRepositoryImpl(storage, lazyOf(FakeAuthSession()), allowsFallback = { _, _ -> true })
+        knownVersion?.let { settings.setServerAbilities(serverRunning(it)) }
+        DrainRig(db, scope, settings).body()
+    } finally {
+        db.closeAfterCancelling(scope)
+    }
+}
+
+/** What becomes of waiting edits when the app connects and the server's version isn't the one it knew. */
+class ServerAnswerDrainTest :
+    FunSpec({
+        test("a setting made offline for a newer server waits for the one that comes back, while everything else goes") {
+            drainTest(knownVersion = "0.9.21") {
+                val answered = CompletableDeferred<Unit>()
+                server.answersAfter = answered
+                server.version = "0.9.1"
+                change(BEDTIME_ON)
+                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
+
+                start()
+                until { sent.isNotEmpty() }
+                delay(200.milliseconds)
+                sent.map { it.domainName } shouldContainExactly ["notes"]
+                isQueueEmpty() shouldBe false
+
+                answered.complete(Unit)
+                until { isQueueEmpty() }
+                sentPreferences() shouldBe emptyList()
+                until { rereads.isNotEmpty() }
+            }
+        }
+
+        test("a server updated meanwhile gets the setting its older self couldn't keep, and so does one never asked before") {
+            ["0.9.1", null].forEach { knownVersion ->
+                drainTest(knownVersion) {
+                    server.version = "0.9.21"
+                    change(BEDTIME_ON)
+
+                    start()
+                    until { isQueueEmpty() }
+
+                    sentPreferences() shouldContainExactly [BEDTIME_ON]
+                }
+            }
+        }
+
+        test("an edit behind a dropped one goes right away, and what was dropped is read again after it") {
+            drainTest(knownVersion = "0.9.1") {
+                val answered = CompletableDeferred<Unit>()
+                server.answersAfter = answered
+                server.version = "0.9.1"
+                confirms = CompletableDeferred()
+                change(BEDTIME_ON)
+                change(FASTER)
+
+                // The connection's own wave has passed, so only the answer's is left to do all of this.
+                start()
+                delay(200.milliseconds)
+                sentPreferences() shouldBe emptyList()
+                answered.complete(Unit)
+                until { sent.isNotEmpty() }
+                sentPreferences() shouldContainExactly [FASTER]
+
+                // While the later edit is on its way, a read could bring back what it changes.
+                delay(200.milliseconds)
+                rereads shouldBe emptyList()
+                queue.pendingHeals().size shouldBe 1
+
+                confirms.complete(Unit)
+                until { rereads.isNotEmpty() }
+                until { queue.pendingHeals().isEmpty() }
+            }
+        }
+    })
+
+/** Connects at once and delivers nothing. */
+private class InstantStream(
+    private val state: SyncEngineState,
+) : SyncStreamClient {
+    private val flow = MutableSharedFlow<SyncFrame>()
+    override val frames: SharedFlow<SyncFrame> = flow.asSharedFlow()
+
+    private var seeded: Long? = null
+
+    override fun seedLastEventId(initial: Long?) {
+        seeded = initial
+    }
+
+    override fun connect() {
+        state.setConnection(ConnectionState.Connected(lastEventId = seeded))
+    }
+
+    override fun disconnect() {
+        state.setConnection(ConnectionState.Disconnected(reason = "test"))
+    }
+
+    override fun currentLastEventId(): Long? = seeded
+
+    override suspend fun reseed(newLastEventId: Long?) {
+        disconnect()
+        seeded = newLastEventId
+    }
+
+    override fun reconnectNow() = Unit
+}
+
+private object NothingNew : CatchUp {
+    override suspend fun <T : Any> catchUp(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun <T : Any> catchUpFromZero(handler: SyncDomainHandler<T>): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun catchUpAll(registry: ClientSyncDomainRegistry): AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> = AppResult.Success(emptySet())
+
+    override suspend fun domains(): AppResult<List<String>> = AppResult.Success([])
+}

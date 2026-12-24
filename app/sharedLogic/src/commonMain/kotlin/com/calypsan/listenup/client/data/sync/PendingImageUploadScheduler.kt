@@ -8,6 +8,7 @@ import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -20,8 +21,8 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Starts a pass over the pending image uploads at the moments an upload can newly succeed: when the app
- * starts signed in with the network up, when the device comes back online, and when the server connection
- * comes up. It is the image counterpart of the outbox's drain triggers, kept out of `SyncEngine`.
+ * starts signed in with the network up, when the device comes back online, when the server connection
+ * comes up, and when the server has said what it supports ([serverAnswers]). It is the image counterpart of the outbox's drain triggers, kept out of `SyncEngine`.
  *
  * Each trigger is an edge to "ready", so a long-lived connection does not start a pass per event, and
  * [PendingImageUploadsImpl.drain] itself collapses overlapping triggers into one pass at a time. An
@@ -32,6 +33,7 @@ internal class PendingImageUploadScheduler(
     private val authSession: AuthSession,
     private val networkMonitor: NetworkMonitor,
     private val syncEngineState: SyncEngineState,
+    private val serverAnswers: Flow<Unit>,
     private val errorBus: ErrorBus,
     private val scope: CoroutineScope,
 ) {
@@ -51,7 +53,7 @@ internal class PendingImageUploadScheduler(
                     .map { it.connection is ConnectionState.Connected }
                     .distinctUntilChanged()
                     .filter { it }
-            merge(deviceReady, serverConnected).collect { drainOnce() }
+            merge(deviceReady.map { }, serverConnected.map { }, serverAnswers).collect { drainOnce() }
         }
 
     private suspend fun drainOnce() {

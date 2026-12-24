@@ -680,6 +680,11 @@ private class CountingDao(
 
     override suspend fun pendingHeals() = delegate.pendingHeals()
 
+    override suspend fun owesHeal(
+        domainName: String,
+        entityId: String,
+    ) = delegate.owesHeal(domainName, entityId)
+
     override suspend fun settleHeal(
         domainName: String,
         entityId: String,

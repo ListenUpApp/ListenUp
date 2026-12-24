@@ -1,10 +1,9 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSessionRig
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.ChapterInput
@@ -102,7 +101,7 @@ class ChapterEditorDriftTest :
                         every { timeline } returns MutableStateFlow<PlaybackTimeline?>(null)
                     },
                 playerSession = PlayerSessionRig(TestScope()).session,
-                headingsAvailability = flowOf(FeatureAvailability.Available),
+                availabilities = FakeFeatureAvailabilities(),
             ) to saved
         }
 

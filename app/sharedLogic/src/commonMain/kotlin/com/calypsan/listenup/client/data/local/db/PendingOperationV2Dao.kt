@@ -355,6 +355,13 @@ internal interface PendingOperationV2Dao {
     @Query("SELECT * FROM pending_heal")
     suspend fun pendingHeals(): List<PendingHealEntity>
 
+    /** Whether ([domainName], [entityId]) still owes a heal. */
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_heal WHERE domainName = :domainName AND entityId = :entityId)")
+    suspend fun owesHeal(
+        domainName: String,
+        entityId: String,
+    ): Boolean
+
     /**
      * Settles one heal: deletes its row only while it still holds [requestId], so a request made after the
      * settling heal read the row survives to run again.

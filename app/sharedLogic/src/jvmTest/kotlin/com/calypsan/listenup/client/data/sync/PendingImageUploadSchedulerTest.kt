@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.drop
+import com.calypsan.listenup.client.test.fake.UP_TO_DATE_SERVER
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.SessionId
@@ -100,6 +102,7 @@ class PendingImageUploadSchedulerTest :
             val network = SwitchableNetwork(online)
             val engineState = SyncEngineState()
             val errorBus = ErrorBus()
+            val server = FakeServerSupport()
             val storage =
                 CommonImageStorage(
                     object : StoragePaths {
@@ -113,7 +116,7 @@ class PendingImageUploadSchedulerTest :
                     imageApi = api,
                     authSession = auth,
                     contributorDao = database.contributorDao(),
-                    server = FakeServerSupport(),
+                    server = server,
                 )
             val scheduler =
                 PendingImageUploadScheduler(
@@ -121,6 +124,7 @@ class PendingImageUploadSchedulerTest :
                     authSession = auth,
                     networkMonitor = network,
                     syncEngineState = engineState,
+                    serverAnswers = server.answers.drop(1),
                     errorBus = errorBus,
                     scope = scope,
                 )
@@ -219,6 +223,24 @@ class PendingImageUploadSchedulerTest :
                         awaitItem().shouldBeInstanceOf<AuthError.PermissionDenied>()
                         job.cancel()
                     }
+                } finally {
+                    f.close()
+                }
+            }
+        }
+
+        test("the server saying what it supports triggers a pass") {
+            runTest {
+                val f = Fixture(online = false, scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+                try {
+                    f.savedAndPending()
+
+                    val job = f.scheduler.start()
+                    f.api.uploads shouldBe 0
+                    f.server.answer(UP_TO_DATE_SERVER)
+
+                    f.api.firstUpload.await() shouldBe "b1"
+                    job.cancel()
                 } finally {
                     f.close()
                 }

@@ -44,6 +44,7 @@ private val kinds: List<Kind> =
         Kind(TransportError.DataMalformed(detail = "x"), isCurable = false, isOutOfReach = false),
         Kind(TransportError.ContractMismatch(detail = "x"), isCurable = false, isOutOfReach = false),
         Kind(TransportError.ImageNotUploaded(), isCurable = false, isOutOfReach = false),
+        Kind(TransportError.ChapterTitlesNotKept(), isCurable = false, isOutOfReach = false),
         Kind(TransportError.ImageUploadQueued(), isCurable = false, isOutOfReach = false),
         Kind(AuthError.SessionExpired(), isCurable = false, isOutOfReach = false),
         Kind(BookError.HeldForReview(), isCurable = false, isOutOfReach = false),

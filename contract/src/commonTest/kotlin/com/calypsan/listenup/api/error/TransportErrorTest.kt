@@ -65,4 +65,12 @@ class TransportErrorTest :
             err.isRetryable shouldBe false
             err.withCorrelationId("c-1") shouldBe err.copy(correlationId = "c-1")
         }
+
+        test("ChapterTitlesNotKept says the save went through without the titles, and why") {
+            val err = TransportError.ChapterTitlesNotKept()
+            err.message shouldBe "Saved without the part and book titles. They need a newer ListenUp server."
+            err.code shouldBe "TRANSPORT_CHAPTER_TITLES_NOT_KEPT"
+            err.isRetryable shouldBe false
+            err.withCorrelationId("c-1") shouldBe err.copy(correlationId = "c-1")
+        }
     })

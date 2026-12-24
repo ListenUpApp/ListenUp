@@ -10,7 +10,8 @@ import com.calypsan.listenup.client.data.connection.ServerAbilities
 
 /*
  * What is left of a request for a server that is known to lack some of its fields. Such a server ignores a field it
- * doesn't know and still answers "saved", so the field has to be left out here, and the listener told.
+ * doesn't know and still answers "saved", so the field has to be left out here. The listener learns of it: an edit just
+ * made is refused or says what wasn't kept, and one that was waiting goes back to showing what the server has.
  *
  * A server that was never asked (null) keeps every field: leaving one out on a guess would lose an edit that a newer
  * server takes.

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.test.fake
 
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.data.connection.ServerAbilities
 import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
@@ -24,11 +25,27 @@ internal fun serverRunning(version: String): ServerAbilities =
 /**
  * What the connected server can do, in memory: everything until a test sets [serverAbilities] to an older server
  * ([serverRunning]), or to null for one that was never reached.
+ *
+ * It has said so on this connection too, unless a test sets [hasAnswered] to false; [answer] is the server answering.
  */
 internal class FakeServerSupport(
     abilities: ServerAbilities? = UP_TO_DATE_SERVER,
 ) : ServerSupport,
-    ServerAbilitiesStore {
+    ServerAbilitiesStore,
+    ConnectedServerAnswer {
+    var hasAnswered = true
+    private val answersGiven = MutableStateFlow(0)
+
+    override val answers: Flow<Unit> = answersGiven.map { }
+
+    override fun abilities(): ServerAbilities? = serverAbilities.value.takeIf { hasAnswered }
+
+    fun answer(abilities: ServerAbilities) {
+        serverAbilities.value = abilities
+        hasAnswered = true
+        answersGiven.value++
+    }
+
     override val serverAbilities = MutableStateFlow(abilities)
 
     override fun supports(feature: ServerFeature): Boolean = serverAbilities.value?.contains(feature) == true

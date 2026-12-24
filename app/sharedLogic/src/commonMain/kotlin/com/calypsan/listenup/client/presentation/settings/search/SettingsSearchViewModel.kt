@@ -1,15 +1,15 @@
 package com.calypsan.listenup.client.presentation.settings.search
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.HardcoverRepository
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,7 +29,7 @@ class SettingsSearchViewModel(
     permissionsRepository: PermissionsRepository,
     hardcoverRepository: HardcoverRepository,
     userPreferencesRepository: UserPreferencesRepository,
-    statsTimeZoneAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     /** What is typed in the field, exactly as typed. */
     val query: StateFlow<String>
@@ -50,7 +50,7 @@ class SettingsSearchViewModel(
             permissionsRepository = permissionsRepository,
             userPreferencesRepository = userPreferencesRepository,
             hardcover = hardcover,
-            statsTimeZoneAvailability = statsTimeZoneAvailability,
+            statsTimeZoneAvailability = availabilities.observe(ServerFeature.STATS_TIME_ZONE),
         )
 
     private val searchable =

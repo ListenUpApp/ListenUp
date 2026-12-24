@@ -13,7 +13,6 @@ import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
-import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.connection.ServerAbilities
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
@@ -166,7 +165,7 @@ class ServerOutboxEditFitterTest :
                 repo.setBedtime(BedtimeSettings.DEFAULT.copy(enabled = true)) shouldBe AppResult.Success(Unit)
                 db.userPreferencesDao().get("u1")?.bedtimeEnabled shouldBe true
 
-                server.serverAbilities.value = OLD
+                server.answer(OLD)
                 val _ = queue.drain()
                 DrainReconciler(
                     queue = queue,
@@ -181,17 +180,39 @@ class ServerOutboxEditFitterTest :
             }
         }
 
-        test("nothing is left out before the server has said what it supports, nor for one that supports it") {
+        test("a server that supports it gets the edit whole") {
             val patch = UpdateUserPreferencesRequest(bedtime = BedtimePreferencesDto(enabled = true))
-            [null, serverRunning("0.9.21")].forEach { abilities ->
-                edits(abilities) {
-                    waiting(OutboxChannels.Preferences, "u1", patch)
+            edits(serverRunning("0.9.21")) {
+                waiting(OutboxChannels.Preferences, "u1", patch)
 
-                    val _ = queue.drain()
+                val _ = queue.drain()
 
-                    sentOn(OutboxChannels.Preferences) shouldContainExactly [patch]
-                    owedRereads().shouldBeEmpty()
-                }
+                sentOn(OutboxChannels.Preferences) shouldContainExactly [patch]
+                owedRereads().shouldBeEmpty()
+            }
+        }
+
+        test("until the server has answered, an edit it may be too old for waits with those behind it, and others go") {
+            edits(OLD) {
+                server.hasAnswered = false
+                val bedtime = UpdateUserPreferencesRequest(bedtime = BedtimePreferencesDto(enabled = true))
+                val speed = UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.5f)
+                val website = ContributorMutation.Update(ContributorUpdate(website = "https://x.example"))
+                waiting(OutboxChannels.Preferences, "u1", bedtime)
+                waiting(OutboxChannels.Preferences, "u1", speed)
+                waiting(OutboxChannels.Contributors, "c1", website)
+                waiting(OutboxChannels.Contributors, "c2", ContributorMutation.Update(ContributorUpdate(imageFrame = FRAME)))
+
+                val outcome = queue.drain()
+
+                sent.map { it.entityId } shouldContainExactly ["c1"]
+                outcome.heldBack shouldBe 3
+                outcome.remainingDispatchable shouldBe 3
+
+                server.answer(serverRunning("0.9.21"))
+                val _ = queue.drain()
+                val _ = queue.drain()
+                sentOn(OutboxChannels.Preferences) shouldContainExactly [bedtime, speed]
             }
         }
 
@@ -300,18 +321,23 @@ class ServerOutboxEditFitterTest :
             }
         }
 
-        test("while the server is out of reach the edit keeps waiting whole, for a server updated meanwhile") {
-            edits(OLD) {
-                val patch = ContributorUpdate(website = "https://x.example", imageFrame = FRAME)
-                waiting(OutboxChannels.Contributors, "c1", ContributorMutation.Update(patch))
-                answer = AppResult.Failure(TransportError.NetworkUnavailable())
-                val _ = queue.drain()
+        test("an edit made for a newer server than the one that comes back is not sent whole, nor the other way round") {
+            val patch = ContributorUpdate(website = "https://x.example", imageFrame = FRAME)
+            [
+                Triple(serverRunning("0.9.21"), OLD, patch.copy(imageFrame = null)),
+                Triple(OLD, serverRunning("0.9.21"), patch),
+                Triple(null, OLD, patch.copy(imageFrame = null)),
+            ].forEach { [knownBefore, comesBack, expected] ->
+                edits(knownBefore) {
+                    server.hasAnswered = false
+                    waiting(OutboxChannels.Contributors, "c1", ContributorMutation.Update(patch))
+                    queue.drain().sent shouldBe 0
 
-                server.serverAbilities.value = serverRunning("0.9.9")
-                answer = AppResult.Success(Unit)
-                val _ = queue.drain()
+                    server.answer(comesBack)
+                    queue.drain().sent shouldBe 1
 
-                sentOn(OutboxChannels.Contributors).last() shouldBe ContributorMutation.Update(patch)
+                    sentOn(OutboxChannels.Contributors) shouldContainExactly [ContributorMutation.Update(expected)]
+                }
             }
         }
 

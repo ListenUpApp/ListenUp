@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.presentation.close
@@ -38,9 +41,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -120,7 +121,8 @@ class ChapterEditorViewModelTest :
             initial: List<Chapter> = chapters(0L, 300_000L, 900_000L),
             saveResult: AppResult<Unit> = AppResult.Success(Unit),
             session: PlayerSession = PlayerSessionRig(TestScope()).session,
-            headings: Flow<FeatureAvailability> = flowOf(FeatureAvailability.Available),
+            availabilities: FakeFeatureAvailabilities = FakeFeatureAvailabilities(),
+            errorBus: ErrorBus = ErrorBus(),
         ): Triple<ChapterEditorViewModel, MutableStateFlow<List<Chapter>>, MutableList<List<ChapterInput>>> {
             val mirror = MutableStateFlow(initial)
             val saved = mutableListOf<List<ChapterInput>>()
@@ -143,10 +145,10 @@ class ChapterEditorViewModelTest :
                     bookId = BOOK_ID,
                     bookRepository = books,
                     bookEditRepository = edits,
-                    errorBus = ErrorBus(),
+                    errorBus = errorBus,
                     engine = engine,
                     playerSession = session,
-                    headingsAvailability = headings,
+                    availabilities = availabilities,
                 )
             return Triple(vm, mirror, saved)
         }
@@ -910,12 +912,13 @@ class ChapterEditorViewModelTest :
         }
 
         test("on a server without part and book titles no marker can be changed, and none is suggested") {
-            val headings = MutableStateFlow<FeatureAvailability>(FeatureAvailability.ServerUnknown)
+            val availabilities = FakeFeatureAvailabilities()
+            availabilities[ServerFeature.CHAPTER_HEADINGS] = FeatureAvailability.ServerUnknown
             val titled =
                 chapters(0L, 300_000L, 900_000L).mapIndexed { index, chapter ->
                     if (index == 1) chapter.copy(title = "Part Two", partTitle = "Part Two") else chapter
                 }
-            val [vm, _, _] = rig(initial = titled, headings = headings)
+            val [vm, _, _] = rig(initial = titled, availabilities = availabilities)
             runTest {
                 vm.state.test {
                     awaitItem()
@@ -929,11 +932,57 @@ class ChapterEditorViewModelTest :
                     vm.acceptPartSuggestion()
                     expectNoEvents()
 
-                    headings.value = FeatureAvailability.Available
+                    availabilities[ServerFeature.CHAPTER_HEADINGS] = FeatureAvailability.Available
                     awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().headings.isAvailable shouldBe true
                     vm.startMarker("c0", ChapterMarkerTier.Part, "Part One")
                     awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().chapters[0].partTitle shouldBe "Part One"
                 }
             }
+        }
+
+        test("saving on a server that keeps no part and book titles says they weren't saved") {
+            val availabilities = FakeFeatureAvailabilities()
+            val errorBus = ErrorBus()
+            val titled = chapters(0L, 300_000L, 900_000L).mapIndexed { i, c -> if (i == 0) c.copy(partTitle = "Part I") else c }
+            val [vm, _, _] = rig(initial = titled, availabilities = availabilities, errorBus = errorBus)
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    awaitItem()
+                    availabilities[ServerFeature.CHAPTER_HEADINGS] =
+                        FeatureAvailability.NeedsNewerServer("0.9.2", serverVersion = "0.9.1", isAdmin = false)
+                    awaitItem()
+                    errorBus.errors.test {
+                        vm.save()
+                        awaitItem().shouldBeInstanceOf<TransportError.ChapterTitlesNotKept>()
+                    }
+                    vm.events.test { awaitItem() shouldBe ChapterEditorEvent.Saved }
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("saving says nothing more when there are no titles to lose, or the server keeps them") {
+            val old = FakeFeatureAvailabilities()
+            old[ServerFeature.CHAPTER_HEADINGS] =
+                FeatureAvailability.NeedsNewerServer("0.9.2", serverVersion = "0.9.1", isAdmin = false)
+            val plain = chapters(0L, 300_000L)
+            [plain to old, plain.map { it.copy(partTitle = "Part I") } to FakeFeatureAvailabilities()]
+                .forEach { [chapters, availabilities] ->
+                    val errorBus = ErrorBus()
+                    val [vm, _, _] = rig(initial = chapters, availabilities = availabilities, errorBus = errorBus)
+                    runTest {
+                        vm.state.test {
+                            awaitItem()
+                            awaitItem()
+                            errorBus.errors.test {
+                                vm.save()
+                                vm.events.test { awaitItem() shouldBe ChapterEditorEvent.Saved }
+                                expectNoEvents()
+                            }
+                            cancelAndIgnoreRemainingEvents()
+                        }
+                    }
+                }
         }
     })

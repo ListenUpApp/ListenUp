@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.data.connection.ConnectionHealthStore
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -25,7 +26,6 @@ import com.calypsan.listenup.client.presentation.sync.ManualSyncRefresh
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -69,8 +69,8 @@ class SettingsPresentationModuleVerifyTest :
             settingsPresentationModule.verify(
                 extraTypes =
                     [
-                        // Whether the server supports an option: a flow built in the same definition.
-                        Flow::class,
+                        // Whether the server supports an option.
+                        FeatureAvailabilities::class,
                         LibraryPreferences::class,
                         LocalPreferences::class,
                         UserPreferencesRepository::class,

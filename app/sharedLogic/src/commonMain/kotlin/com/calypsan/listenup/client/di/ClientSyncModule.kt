@@ -24,6 +24,7 @@ import com.calypsan.listenup.client.data.sync.DomainDigestClient
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingImageUploadScheduler
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
 import com.calypsan.listenup.client.data.sync.PresenceRefreshSignal
 import com.calypsan.listenup.client.data.sync.RpcSyncStreamClient
@@ -368,6 +369,7 @@ internal val clientSyncModule =
                 reportConnectionIssue = get<ConnectionHealthStore>()::report,
                 // The §6.5 auth gate: park the firehose + outbox on SessionLapsed, resume on re-auth.
                 authState = get<AuthSession>().authState,
+                serverAnswers = get<ConnectedServerAnswer>().answers,
             )
         }
 
@@ -380,6 +382,7 @@ internal val clientSyncModule =
                 authSession = get(),
                 networkMonitor = get(),
                 syncEngineState = get(),
+                serverAnswers = get<ConnectedServerAnswer>().answers,
                 errorBus = get(),
                 scope = get(qualifier = named(APP_SCOPE)),
             ).apply { val _ = start() } // the watch job lives as long as the app scope

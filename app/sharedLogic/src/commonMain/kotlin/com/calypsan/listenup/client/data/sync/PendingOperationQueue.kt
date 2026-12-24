@@ -79,6 +79,8 @@ internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 100
  *   (see [OutboxChannel.waitsForCreate] and [OutboxChannel.sentAfter]): the ops it held back, and every op behind
  *   one of those. Not failures: they are in [remainingDispatchable], but another wave can't send them until what
  *   they wait for goes, so they are no reason to start one.
+ * @property dropped count of ops taken off the queue unsent, because the connected server supports nothing of them.
+ *   Progress like a sent one: what was queued behind them can go.
  */
 internal data class DrainOutcome(
     val sent: Int,
@@ -88,7 +90,11 @@ internal data class DrainOutcome(
     val remainingDispatchable: Int,
     val sentEntities: List<SentEntityRef> = [],
     val heldBack: Int = 0,
+    val dropped: Int = 0,
 ) {
+    /** True when this wave took at least one op out of the way of those behind it. */
+    val madeProgress: Boolean get() = sent > 0 || dropped > 0 || terminalFailures > 0
+
     /** True when this wave produced a server-answered retryable failure the engine should reschedule on backoff. */
     val hasRetryableFailures: Boolean get() = retryableFailures > 0
 
@@ -109,8 +115,11 @@ internal data class SentEntityRef(
     val entityId: String,
 )
 
-/** What another op waits for, for as long as it is queued. */
+/** What an op waits for: another op, for as long as that is queued, or the server's answer. */
 private sealed interface Awaited {
+    /** The connected server saying what it supports: see [FittedEdit.NotYet]. */
+    data object ServerAnswer : Awaited
+
     /** The create queued on [domainName] under [entityId]. */
     data class Create(
         val domainName: String,
@@ -655,6 +664,7 @@ internal class PendingOperationQueue(
      * op still queued. This is asked as the op's turn comes, not when the wave is read, so an op that goes through
      * earlier in the wave lets those behind it follow at once, and one that fails keeps them back. Once one op has
      * been held for something, the rest of the wave waits for it too, or they would overtake the first.
+     * An op the connected server may be too old for is held the same way until that server has said what it supports.
      *
      * A [PendingOperationSender] that throws instead of returning
      * [AppResult.Failure] is treated as a transient (retryable) failure — never a
@@ -672,6 +682,7 @@ internal class PendingOperationQueue(
             var retryableFailures = 0
             var parkedFailures = 0
             var terminalFailures = 0
+            var dropped = 0
             val sentEntities = mutableListOf<SentEntityRef>()
             val held = mutableListOf<HeldOp>()
             val heldFor = mutableSetOf<Awaited>()
@@ -679,23 +690,26 @@ internal class PendingOperationQueue(
             for (entity in ops) {
                 val awaits = awaitedBy(entity)
                 if (entity.clientOpId in setAside || isDismissed(entity, awaits)) continue
-                val awaited =
+                val op = entity.toDomain()
+                val overtakes =
                     firstStillQueued(
                         awaits = awaits,
                         known = heldFor,
                         before = entity.enqueuedAt,
                         owner = owner,
                     )
+                val fit = if (overtakes == null) fitted(op) else FittedEdit.NotYet
+                val awaited = overtakes ?: Awaited.ServerAnswer.takeIf { fit == FittedEdit.NotYet }
                 if (awaited != null) {
                     heldFor += awaited
                     held += HeldOp(SentEntityRef(entity.domainName, entity.entityId), entity.enqueuedAt, awaited)
                     continue
                 }
-                val op = entity.toDomain()
-                val reduced = fitted(op) as? FittedEdit.Reduced
+                val reduced = fit as? FittedEdit.Reduced
                 if (reduced != null && reduced.payload == null) {
                     logger.info { "Dropped op ${op.clientOpId} (${op.domainName}): the server supports none of it" }
                     finish(op, needsReread = reduced.needsReread)
+                    dropped++
                     continue
                 }
                 when (val result = trySending(entity, op.copy(payload = reduced?.payload ?: op.payload))) {
@@ -775,6 +789,7 @@ internal class PendingOperationQueue(
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
                 heldBack = countHeldBack(held, owner),
+                dropped = dropped,
             )
         }
 
@@ -820,7 +835,10 @@ internal class PendingOperationQueue(
             FittedEdit.Whole
         }
 
-    /** Takes [op] off the queue, and stores the heal owed when this device [needsReread] of what the server has. */
+    /**
+     * Takes [op] off the queue, and stores the heal owed when this device [needsReread] of what the server has. A heal
+     * the entity owed already had to wait for [op], so it is asked for again.
+     */
     private suspend fun finish(
         op: PendingOperation,
         needsReread: Boolean,
@@ -829,7 +847,7 @@ internal class PendingOperationQueue(
             dao.delete(op.clientOpId)
             if (needsReread) requestHeal(op.domainName, op.entityId)
         }
-        if (needsReread) healSignal.update { it + 1 }
+        if (needsReread || dao.owesHeal(op.domainName, op.entityId)) healSignal.update { it + 1 }
     }
 
     /**
@@ -905,6 +923,10 @@ internal class PendingOperationQueue(
         owner: String?,
     ): Boolean =
         when (awaited) {
+            Awaited.ServerAnswer -> {
+                true
+            }
+
             is Awaited.Create -> {
                 dao
                     .opsInSlot(awaited.domainName, awaited.entityId, OpKind.Create.wire)

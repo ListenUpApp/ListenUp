@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.auth.Permission
@@ -9,7 +11,6 @@ import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.Collection
-import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.repository.BookAvailability
@@ -95,8 +96,7 @@ class BookDetailViewModel(
     private val playhead: LoadedBookPlayhead,
     private val loadedBookRetry: LoadedBookRetry,
     observeBookOrders: (bookId: String) -> Flow<BookOrders>,
-    startDayAvailability: Flow<FeatureAvailability>,
-    finishDayAvailability: Flow<FeatureAvailability>,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     /**
      * The requested book id. Writing it is the single entry point for switching books; every per-book flow
@@ -138,6 +138,14 @@ class BookDetailViewModel(
     /** How "Undo last match" ended — said once, as the receipt says it. */
     val lastMatchEvents: Flow<LastMatchEvent> = lastMatchRow.events
 
+    /** Whether the server can keep the start day, then the finish day, of "Mark as finished". */
+    private val finishDays =
+        combine(
+            availabilities.observe(ServerFeature.START_DAY),
+            availabilities.observe(ServerFeature.FINISH_DAY),
+            ::Pair,
+        )
+
     // A StateFlow so a screen coming back sees the last facts at once (no flash of isAdmin = false); it stops
     // with [state], which owns the five-second grace.
     private val ambient: StateFlow<BookDetailAmbient> =
@@ -159,7 +167,7 @@ class BookDetailViewModel(
                 loaded = loaded,
                 you = you,
             )
-        }.combine(combine(startDayAvailability, finishDayAvailability, ::Pair)) { facts, [startDay, finishDay] ->
+        }.combine(finishDays) { facts, [startDay, finishDay] ->
             facts.copy(startDay = startDay, finishDay = finishDay)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BookDetailAmbient())
 
