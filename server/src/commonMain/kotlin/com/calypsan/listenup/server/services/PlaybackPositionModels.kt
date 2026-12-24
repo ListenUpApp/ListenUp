@@ -142,10 +142,8 @@ internal fun PlaybackPositionSyncPayload.recordsFinishAfter(
 ): Boolean {
     if (!finished || before == null) return finished
     val time = sent.time?.takeIf { it <= now && it != before.sentAt } ?: return false
-    return when {
-        sent.madeAt == null -> time != before.position.finishedAt
-        else -> before.madeAt == null || time > before.madeAt
-    }
+    if (sent.madeAt == null) return time != before.position.finishedAt
+    return before.madeAt == null || time > before.madeAt
 }
 
 internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
