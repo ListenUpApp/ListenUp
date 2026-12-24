@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.playback
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.core.BookId
@@ -311,6 +312,27 @@ class PlaceJumpTest :
                 withClue("no answer, so the listener's own place is back") { place(bookB).positionMs shouldBe PLACE_IN_B }
                 tabletPlayedAt shouldBeGreaterThan place(bookB).lastPlayedAt.shouldNotBeNull()
                 tabletPlayedAt shouldBeGreaterThan queued(bookB).lastPlayedAt
+            }
+        }
+
+        test("Retry goes on with a book that was marked finished while it played, and it stays finished") {
+            jumpSpec {
+                playing(bookA, PLACE_IN_A)
+                positions.markComplete(bookA)
+                testScope.runCurrent()
+                player.emitState(PlaybackState.Error(PlaybackError.CouldNotStart()))
+                testScope.runCurrent()
+                session.loaded.phase shouldBe PlayerPhase.Failed(PlaybackError.CouldNotStart())
+
+                session.session.retry()
+                testScope.runCurrent()
+
+                session.loaded.phase shouldBe PlayerPhase.Playing
+                session.session.positionMs.value shouldBe PLACE_IN_A
+                place(bookA).run { [isFinished, positionMs] } shouldBe [true, PLACE_IN_A]
+                heard(20_000)
+                place(bookA).isFinished shouldBe true
+                queued(bookA).finished shouldBe true
             }
         }
 

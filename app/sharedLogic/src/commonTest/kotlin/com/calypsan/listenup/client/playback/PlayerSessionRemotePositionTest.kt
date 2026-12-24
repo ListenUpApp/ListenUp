@@ -183,7 +183,7 @@ class PlayerSessionRemotePositionTest :
                             restart(rig, how)
                             runCurrent()
                             rig.engine.loads.map { it.second } shouldContainExactly
-                                [PlaybackStart.Resume, PlaybackStart.Resume]
+                                [PlaybackStart.Resume, if (how == BarRestart.Retry) PlaybackStart.GoOn else PlaybackStart.Resume]
                         } finally {
                             rig.close()
                         }
@@ -202,7 +202,7 @@ class PlayerSessionRemotePositionTest :
                         runCurrent()
                         rig.engine.loads
                             .last()
-                            .second shouldBe PlaybackStart.At(HOUR)
+                            .second shouldBe PlaybackStart.At(HOUR, isGoingOn = true)
                     } finally {
                         rig.close()
                     }

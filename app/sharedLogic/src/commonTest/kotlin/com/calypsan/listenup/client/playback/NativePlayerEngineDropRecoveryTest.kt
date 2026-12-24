@@ -23,7 +23,7 @@ import kotlinx.coroutines.test.runTest
  */
 class NativePlayerEngineDropRecoveryTest :
     FunSpec({
-        test("a drop mid-listen prepares the book again after a second, from its saved place") {
+        test("a drop mid-listen prepares the book again after a second, to go on from its saved place") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
                 try {
@@ -45,7 +45,7 @@ class NativePlayerEngineDropRecoveryTest :
                         advanceTimeBy(1)
                         runCurrent()
                         awaitItem().shouldBeInstanceOf<EngineCommand.Load>().generation shouldBe 2
-                        starts shouldBe [PlaybackStart.Resume, PlaybackStart.Resume]
+                        starts shouldBe [PlaybackStart.Resume, PlaybackStart.GoOn]
                         engine.error.value shouldBe null
                         engine.phase.value shouldBe EnginePhase.BUFFERING
                     }

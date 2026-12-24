@@ -17,9 +17,13 @@ sealed interface PlaybackStart {
      */
     data object GoOn : PlaybackStart
 
-    /** Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber). */
+    /**
+     * Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber), or, when
+     * [isGoingOn], where a failure broke off their listen, which goes on as before ([GoOn]).
+     */
     data class At(
         val positionMs: Long,
+        val isGoingOn: Boolean = false,
     ) : PlaybackStart
 
     /**

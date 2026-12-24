@@ -104,7 +104,7 @@ internal class HeldBookResume(
         return when {
             !loaded.isEngineBound || pending is PlaybackStart.At -> pending
             playheadMs <= 0 || newerPositionFromElsewhere(loaded.bookId) != null -> PlaybackStart.Resume
-            else -> PlaybackStart.At(playheadMs)
+            else -> PlaybackStart.At(playheadMs, isGoingOn = true)
         }
     }
 

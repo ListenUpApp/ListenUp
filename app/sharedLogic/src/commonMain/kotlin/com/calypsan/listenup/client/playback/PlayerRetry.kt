@@ -118,7 +118,7 @@ internal class PlayerRetry(
             }
 
             is PlayerPhase.Failed -> {
-                if (wasListening) asked(bound.bookId, PlaybackStart.Resume)
+                if (wasListening) asked(bound.bookId, PlaybackStart.GoOn)
                 failed(phase.error)
             }
 

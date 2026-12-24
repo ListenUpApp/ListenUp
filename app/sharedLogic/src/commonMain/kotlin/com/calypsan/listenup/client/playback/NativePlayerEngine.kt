@@ -455,8 +455,10 @@ class NativePlayerEngine internal constructor(
                 failure
             }
         error.value = dropped
-        if (loadedBookId.value != null) restartFrom = PlaybackStart.Resume
-        if (dropped is PlaybackError.ConnectionLost && (isListening || isRecoveryReload)) {
+        // A listen broken off goes on: a book marked finished meanwhile stays finished.
+        val breaksOffListen = isListening || isRecoveryReload
+        if (loadedBookId.value != null) restartFrom = if (breaksOffListen) PlaybackStart.GoOn else PlaybackStart.Resume
+        if (dropped is PlaybackError.ConnectionLost && breaksOffListen) {
             scheduleDropRecovery()
         } else {
             cancelDropRecovery()
@@ -477,8 +479,9 @@ class NativePlayerEngine internal constructor(
             "Direct play of ${bookId.value} failed (${failure.debugInfo ?: failure.code}); preparing a server transcode"
         }
         isTranscoding = true
-        restartFrom = PlaybackStart.Resume
-        prepareAgain(bookId, PlaybackStart.Resume, transcodeFallbackFrom = failure)
+        // The same start again: the first prepare has already decided whether a finished book starts over.
+        restartFrom = PlaybackStart.GoOn
+        prepareAgain(bookId, PlaybackStart.GoOn, transcodeFallbackFrom = failure)
         return true
     }
 

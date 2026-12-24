@@ -324,7 +324,7 @@ class PlaybackPreparer internal constructor(
         start: PlaybackStart,
         positionMs: Long,
     ) {
-        if (start == PlaybackStart.GoOn) {
+        if (start == PlaybackStart.GoOn || (start is PlaybackStart.At && start.isGoingOn)) {
             progressTracker.noteStillFinished(bookId, positionMs)
         } else {
             progressTracker.startRelisten(bookId)

@@ -300,7 +300,7 @@ class PlayerSessionErrorsTest :
                     rig.session.retry()
                     runCurrent()
                     rig.reachability.retryCalls shouldBe 1
-                    rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.Resume)
+                    rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.GoOn)
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 } finally {
                     rig.close()
