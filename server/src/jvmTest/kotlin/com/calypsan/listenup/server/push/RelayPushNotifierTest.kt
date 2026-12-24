@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.push
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
+import com.calypsan.listenup.api.push.PUSH_RECIPIENT_KEY
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
@@ -27,6 +28,7 @@ import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -176,7 +178,29 @@ class RelayPushNotifierTest :
                 // The relay wire protocol speaks lowercase platform tags (validate.ts:
                 // "platform must be android|ios"); rows store the PushPlatform enum name.
                 sentTokens shouldBe setOf("token-android" to "android", "token-ios" to "ios")
-                body["payload"] shouldBe contractJson.encodeToJsonElement(PushPayload.serializer(), payload)
+                val sent = body["payload"]!!.jsonObject
+                sent[PUSH_RECIPIENT_KEY] shouldBe JsonPrimitive("alice")
+                // An app from before the recipient was named still reads the payload.
+                contractJson.decodeFromJsonElement(PushPayload.serializer(), sent) shouldBe payload
+            }
+        }
+
+        test("a push to someone still waiting for an account names nobody") {
+            withSqlDatabase {
+                val recorder = RecordingEngine(mutableListOf(jsonResponse("""{"results":[]}""")))
+                val notifier =
+                    RelayPushNotifier(
+                        db = sql,
+                        relay = relayClientFor(recorder.engine()),
+                        settings = enabledSettings(sql),
+                        clock = FixedClock(fixedNow),
+                    )
+                val payload = PushPayload.RegistrationDecision(userId = "pending", approved = true)
+
+                runTest { notifier.notifyWatchers([PushWatcher(token = "t", platform = "ANDROID")], payload) }
+
+                recorder.bodyJson(recorder.requests.single())["payload"] shouldBe
+                    contractJson.encodeToJsonElement(PushPayload.serializer(), payload)
             }
         }
 

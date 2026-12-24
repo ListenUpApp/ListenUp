@@ -246,6 +246,19 @@ RecordPositionRequest.readingOrderEntryId
 # A guest is added with ReadingOrderService.addBookToReadingOrder, which an older server has but refuses for one.
 [READING_ORDER_GUESTS] new #27a5f58e97a7
 
+[PROFILE_PIN] new #3a8d84eba5cd
+PinProof.AccountPassword.password
+PinProof.CurrentPin.key
+PinProof:PinProof.AccountPassword
+PinProof:PinProof.CurrentPin
+PinRecord.iterations
+PinRecord.salt
+PinRecord.verifier
+ProfileService.getMyPin()
+ProfileService.setMyPin(request)
+SetPinRequest.pin
+SetPinRequest.proof
+
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
 UserPermissionsPatch.canContributeStoryWorld
 UserPermissionsPatch.canCurateLibrary

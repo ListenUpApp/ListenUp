@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.push
 
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.push.PUSH_RECIPIENT_KEY
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
@@ -11,6 +12,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /**
  * [PushNotifier] backed by the ListenUp push relay. Resolves the user's live device tokens,
@@ -44,6 +48,7 @@ class RelayPushNotifier(
             fanOut(
                 tokens = rows.map { PushRelayClient.RelayToken(platform = it.platform.lowercase(), token = it.token) },
                 payload = payload,
+                recipientUserId = userId,
             ) { dead -> suspendTransaction(db) { dead.forEach { val _ = db.pushTokensQueries.deleteByToken(it) } } }
         } catch (e: CancellationException) {
             throw e
@@ -87,13 +92,20 @@ class RelayPushNotifier(
     private suspend fun fanOut(
         tokens: List<PushRelayClient.RelayToken>,
         payload: PushPayload,
+        recipientUserId: String? = null,
         deleteDead: suspend (List<String>) -> Unit,
     ) {
         if (tokens.isEmpty()) {
             log.info { "push skipped: type=${payload::class.simpleName.orEmpty()} — no live tokens for the audience" }
             return
         }
-        val payloadJson = contractJson.encodeToJsonElement(PushPayload.serializer(), payload)
+        val encoded = contractJson.encodeToJsonElement(PushPayload.serializer(), payload).jsonObject
+        val payloadJson =
+            if (recipientUserId == null) {
+                encoded
+            } else {
+                JsonObject(encoded + (PUSH_RECIPIENT_KEY to JsonPrimitive(recipientUserId)))
+            }
         val collapseKey = collapseKeyFor(payload)
 
         val response =

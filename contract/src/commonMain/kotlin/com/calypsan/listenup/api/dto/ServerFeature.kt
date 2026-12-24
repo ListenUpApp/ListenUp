@@ -122,4 +122,7 @@ enum class ServerFeature(
      * server refuses, so whoever adds one has to ask for this.
      */
     READING_ORDER_GUESTS("readingOrderGuests"),
+
+    /** Keeping a PIN on the account, which opens its profile on a shared device. */
+    PROFILE_PIN("profilePin"),
 }

@@ -1,0 +1,16 @@
+-- profile_pins: what is kept of each person's PIN. PLAIN (non-syncable) server-owned table; V109__profile_pins.sql
+-- explains the columns and holds the FK to users.
+CREATE TABLE profile_pins (
+    user_id    TEXT    NOT NULL PRIMARY KEY,
+    salt       TEXT    NOT NULL,
+    iterations INTEGER NOT NULL,
+    verifier   TEXT    NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+selectForUser:
+SELECT * FROM profile_pins WHERE user_id = :user_id;
+
+upsert:
+INSERT OR REPLACE INTO profile_pins (user_id, salt, iterations, verifier, updated_at)
+VALUES (:user_id, :salt, :iterations, :verifier, :updated_at);

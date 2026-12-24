@@ -26,6 +26,10 @@ internal enum class StoredKey(
     SESSION_ID("session_id", PROFILE),
     USER_ID("user_id", PROFILE),
 
+    // The PIN, checked before the profile's database opens
+    PIN_RECORD("pin_record", PROFILE),
+    PIN_WRONG_TRIES("pin_wrong_tries", PROFILE),
+
     // The local copy of the library
     LIBRARY_OWNER_USER_ID("library_owner_user_id", PROFILE),
     LIBRARY_SERVER_ID("library_server_id", PROFILE),

@@ -2,12 +2,14 @@ package com.calypsan.listenup.server.di
 
 import com.calypsan.listenup.api.ProfileService
 import com.calypsan.listenup.server.auth.Argon2Limiter
+import com.calypsan.listenup.server.auth.LoginRateLimiter
 import com.calypsan.listenup.server.auth.PasswordHasher
 import com.calypsan.listenup.server.auth.RefreshTokenGenerator
 import com.calypsan.listenup.server.auth.RefreshTokenHasher
 import com.calypsan.listenup.server.auth.SessionService
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.media.ImageStore
+import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.testing.noOpPublicProfileMaintainer
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
@@ -32,6 +34,8 @@ class ProfileModuleVerifyTest :
                                     single { Argon2Limiter(PasswordHasher()) }
                                     single { sql.noOpPublicProfileMaintainer() }
                                     single<Clock> { Clock.System }
+                                    single { LoginRateLimiter(clock = get()) }
+                                    single { ChangeBus() }
                                     single {
                                         SessionService(sql, RefreshTokenHasher("x".repeat(32).toByteArray()), RefreshTokenGenerator())
                                     }
