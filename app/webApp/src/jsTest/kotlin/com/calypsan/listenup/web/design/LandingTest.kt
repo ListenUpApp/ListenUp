@@ -135,7 +135,8 @@ class LandingTest :
             landing.value = Landing(TARGET, name = "Bedtime")
             val frame = mount()
             val main = frame.find(".shell-main")
-            awaitThat("the row to come up") { frame.litRow() == TARGET && main.scrollTop > 0.0 }
+            frame.awaitLit(TARGET)
+            awaitThat("the row to come up") { main.scrollTop > 0.0 }
 
             main.dispatchEvent(Event("wheel"))
             main.scrollTop = 0.0
@@ -166,7 +167,8 @@ class LandingTest :
             val main = frame.find(".shell-main")
             // Some browsers would hold the row themselves; not all do.
             main.style.setProperty("overflow-anchor", "none")
-            awaitThat("the row to come up") { frame.litRow() == TARGET && main.scrollTop > 0.0 }
+            frame.awaitLit(TARGET)
+            awaitThat("the row to come up") { main.scrollTop > 0.0 }
             val port = frame.rect(main)
             val scrolled = main.scrollTop
             val tall = main.scrollHeight
