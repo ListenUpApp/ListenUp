@@ -222,6 +222,25 @@ ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
 ReadingOrderService.removeReadingOrderEntry(id, entryId)
 ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
 
+[READING_ORDER_PARTS] new #a83bcdeb4f48
+ReadingOrderPart.bookId
+ReadingOrderPart.first
+ReadingOrderPart.last
+ReadingOrderPart.name
+ReadingOrderPartChapter.number
+ReadingOrderPartChapter.startMs
+ReadingOrderPartChapter.title
+ReadingOrderService.addReadingOrderPart(id, entryId, part)
+ReadingOrderService.changeReadingOrderPart(id, entryId, part)
+ReadingOrderService.markReadingOrderPart(entryId, finishedAt, countsFrom)
+ReadingOrderService.restoreReadingOrderPart(id, entryId)
+RecordPositionRequest.listeningCountsFrom
+RecordPositionRequest.partsQuestionAt
+RecordPositionRequest.readingOrderEntryId
+
+# A guest is added with ReadingOrderService.addBookToReadingOrder, which an older server has but refuses for one.
+[READING_ORDER_GUESTS] new #27a5f58e97a7
+
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
 UserPermissionsPatch.canContributeStoryWorld
 UserPermissionsPatch.canCurateLibrary

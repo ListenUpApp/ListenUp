@@ -87,6 +87,23 @@ data class RecordPositionRequest(
      * write's [lastPlayedAt] does: dismissing is not listening. See [PlaybackPositionSyncPayload.finishedCardDismissedAt].
      */
     @SerialName("finishedCardDismissedAt") val finishedCardDismissedAt: Long? = null,
+    /**
+     * The part in a reading order this place was reached in, by its entry id, or null when the book itself was played.
+     * Stored exactly as sent with a place that is accepted. So a write from an app that doesn't know parts clears it,
+     * which is right: that app plays the whole book. See [PlaybackPositionSyncPayload.readingOrderEntryId].
+     */
+    @SerialName("readingOrderEntryId") val readingOrderEntryId: String? = null,
+    /**
+     * Only listening from here on counts for the parts of this book, epoch ms, or null when this write says nothing
+     * about it: discarding the book's progress sets it. Merged as [finishedCardDismissedAt] is.
+     * See [PlaybackPositionSyncPayload.listeningCountsFrom].
+     */
+    @SerialName("listeningCountsFrom") val listeningCountsFrom: Long? = null,
+    /**
+     * When the reader answered whether finishing the parts finishes this book, epoch ms, or null when this write says
+     * nothing about it. Merged as [finishedCardDismissedAt] is. See [PlaybackPositionSyncPayload.partsQuestionAt].
+     */
+    @SerialName("partsQuestionAt") val partsQuestionAt: Long? = null,
 )
 
 /**

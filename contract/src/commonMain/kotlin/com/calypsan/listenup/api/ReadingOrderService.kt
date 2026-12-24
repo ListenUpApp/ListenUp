@@ -1,6 +1,7 @@
 package com.calypsan.listenup.api
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -9,13 +10,13 @@ import com.calypsan.listenup.core.SeriesId
 import kotlinx.rpc.annotations.Rpc
 
 /**
- * RPC contract for reading orders (#962): named, ordered lists of books, each belonging to exactly one
- * series at any level of the hierarchy, and each user's choice of order per series.
+ * RPC contract for reading orders (#962): named, ordered lists of books and parts of books (#1728), each belonging to
+ * exactly one series at any level of the hierarchy, and each user's choice of order per series.
  *
  * Every mutation is idempotent on replay, because every client write goes through the outbox. Orders,
- * their entries and the caller's choices reach clients through the `reading_orders`,
- * `reading_order_books` and `reading_order_follows` sync domains, and the cursored pull is the
- * correctness path. The one read method, [followerCount], answers what no client can work out: a choice
+ * their entries, the caller's choices and the caller's marks on parts reach clients through the `reading_orders`,
+ * `reading_order_books`, `reading_order_parts`, `reading_order_follows` and `reading_order_part_marks` sync domains,
+ * and the cursored pull is the correctness path. The one read method, [followerCount], answers what no client can work out: a choice
  * syncs only to the person who made it.
  *
  * Who may do what:
@@ -23,7 +24,7 @@ import kotlinx.rpc.annotations.Rpc
  *   member without it gets [com.calypsan.listenup.api.error.AuthError.PermissionDenied];
  * - changing one needs ROOT/ADMIN, or being its maker while still holding the permission, else
  *   [com.calypsan.listenup.api.error.ReadingOrderError.Forbidden];
- * - following needs nothing.
+ * - following, and marking a part one can see, need nothing.
  *
  * An order whose series is not live (deleted, merged away or purged) is dormant: every write to it is
  * [com.calypsan.listenup.api.error.ReadingOrderError.NotFound], and it comes back with its series.
@@ -56,9 +57,10 @@ interface ReadingOrderService {
     /**
      * Appends [bookId] to the order as a new entry under the client-minted, opaque [entryId]
      * (SERVER-SYNC-04). Replaying the same entry, live or removed, is Success and changes nothing; an
-     * [entryId] already taken by an entry for another order or book is `InvalidInput`. Fails with
-     * `AlreadyInOrder` when the book is already in the order under another entry, `BookOutsideSeries` when the book is in no series of the order's subtree, and `NotFound`
-     * when the caller can't see the book.
+     * [entryId] already taken by any other entry is `InvalidInput`. Fails with `AlreadyInOrder` when the whole book is
+     * already in the order under another entry, and `NotFound` when the caller can't see the book. The book may be
+     * from outside the order's series; a server without [com.calypsan.listenup.api.dto.ServerFeature.READING_ORDER_GUESTS]
+     * refuses such a guest with `BookOutsideSeries`.
      */
     suspend fun addBookToReadingOrder(
         id: ReadingOrderId,
@@ -66,16 +68,62 @@ interface ReadingOrderService {
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit>
 
-    /** Takes the entry [entryId] out of the order. Removing an unknown or already-removed entry is Success. */
+    /**
+     * Appends [part] to the order as a new entry under the client-minted, opaque [entryId]. Parts may overlap, repeat,
+     * and stand beside their whole book. Replaying the same entry, live or removed, is Success and changes nothing; an
+     * [entryId] already taken by any other entry is `InvalidInput`, and so is a name that isn't valid, or chapters the
+     * book doesn't have exactly as sent, first to last. `NotFound` when the caller can't see the book.
+     */
+    suspend fun addReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit>
+
+    /**
+     * Gives the part [entryId] the name and the chapters of [part], in its place. Everyone's marks on it stay, unless
+     * the old and the new chapters have nothing in common: it is another story then. They also stay when the old
+     * chapters were lost, because the change then says where the same story is now. Fails as [addReadingOrderPart]
+     * does, with `InvalidInput` for another book, and with `NotFound` when the part is no longer in the order.
+     */
+    suspend fun changeReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit>
+
+    /**
+     * Puts the removed part [entryId] back, at the end of the order, under its old id, so that everyone's marks on it
+     * count again: what undoing a removal does. It is a call of its own because [addReadingOrderPart] can't tell an
+     * undo from its own replay. Success when the part is there already. `NotFound` when the order never had it, or the
+     * caller can't see its book.
+     */
+    suspend fun restoreReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit>
+
+    /**
+     * Stores what the caller says about the part [entryId]: that they finished it at [finishedAt], and that only their
+     * listening from [countsFrom] on counts for it. Both replace what was stored, null included, so undoing a mark is
+     * sending the earlier one. A time in the future becomes now. `NotFound` when the caller can't see the part.
+     */
+    suspend fun markReadingOrderPart(
+        entryId: ReadingOrderEntryId,
+        finishedAt: Long?,
+        countsFrom: Long?,
+    ): AppResult<Unit>
+
+    /** Takes the entry [entryId], a whole book or a part, out of the order. Removing an unknown or already-removed entry is Success. */
     suspend fun removeReadingOrderEntry(
         id: ReadingOrderId,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit>
 
     /**
-     * Rearranges the order's entries, tolerantly: the listed live entries in the given order, and every unlisted
+     * Rearranges the order's entries, whole books and parts alike, tolerantly: the listed live entries in the given order, and every unlisted
      * one still right behind the entry it followed, or at the front if it was there. So a caller who can't see
-     * some of the books doesn't move them for everyone who can. Unknown and removed ids are ignored, so a reorder
+     * some of the books, or whose app doesn't know parts, doesn't move them for everyone who can. Unknown and removed ids are ignored, so a reorder
      * queued offline still applies after another device added a book. More than 5,000 ids is `InvalidInput`.
      */
     suspend fun reorderReadingOrder(

@@ -8,7 +8,7 @@ class SyncDomainsSpec :
     FunSpec({
         test("the catalog holds every wire domain exactly once") {
             val names = SyncDomains.all.map { it.name }
-            names shouldHaveSize 30
+            names shouldHaveSize 32
             names.toSet() shouldBe
                 setOf(
                     "books",
@@ -37,6 +37,8 @@ class SyncDomainsSpec :
                     "reading_orders",
                     "reading_order_books",
                     "reading_order_follows",
+                    "reading_order_parts",
+                    "reading_order_part_marks",
                     "public_profiles",
                     "notifications",
                     "entities",
