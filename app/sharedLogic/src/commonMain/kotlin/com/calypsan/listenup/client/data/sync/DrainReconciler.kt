@@ -93,8 +93,8 @@ internal class DrainReconciler(
      * is never clobbered. The heal stays owed then: that edit may not touch what this one has to put
      * back, and the queue asks for the sweep again once it has gone. A client-only channel (no mirrored handler)
      * heals through [refreshedRouter] — the refresh that reads that channel's writes back — and settles: the router's
-     * refresh is best-effort and the next lifecycle edge re-runs it. Runs the fetch under [catchUpMutex] like every other server pull. Unlike
-     * [reconcileSentEntities], this does NOT skip ungated (userScoped/global) domains: the server's
+     * refresh is best-effort and the next lifecycle edge re-runs it. Runs the fetch under [catchUpMutex] like every
+     * other server pull. Unlike [reconcileSentEntities], this does NOT skip ungated (userScoped/global) domains: the server's
      * by-id read now serves the curation domains, which is exactly where this heal is needed.
      *
      * @param domainReads the [TargetedFetch.WholeDomain] reads this sweep has made, by domain, so that several

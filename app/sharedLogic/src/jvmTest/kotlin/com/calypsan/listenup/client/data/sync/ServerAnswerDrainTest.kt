@@ -1,5 +1,13 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.RecordPositionRequest
+import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.core.BookId
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.coroutines.flow.asSharedFlow
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.contractJson
@@ -54,7 +62,7 @@ private class DrainRig(
     /** Completes when the server confirms what it was sent. */
     var confirms = CompletableDeferred(Unit)
 
-    /** How many edits had been sent each time the preferences were read again. */
+    /** How many edits had been sent each time the preferences were read again. Connecting always reads them once. */
     val rereads = CopyOnWriteArrayList<Int>()
     private val state = SyncEngineState()
     private val monitor =
@@ -83,6 +91,21 @@ private class DrainRig(
                     positionDao = db.playbackPositionDao(),
                 ),
         )
+
+    /** The app's own progress writes, for listening while the last known answer still counts. */
+    val positions =
+        PlaybackPositionRepositoryImpl(
+            dao = db.playbackPositionDao(),
+            transactionRunner = RoomTransactionRunner(db),
+            pendingQueue = queue,
+            authSession = FakeAuthSession(userId = "u1"),
+            serverSupport = monitor,
+        )
+
+    fun sentPositions(): List<RecordPositionRequest> =
+        sent
+            .filter { it.domainName == OutboxChannels.Positions.name }
+            .map { contractJson.decodeFromString(OutboxChannels.Positions.serializer, it.payload) }
 
     suspend fun change(patch: UpdateUserPreferencesRequest) {
         val payload = contractJson.encodeToString(OutboxChannels.Preferences.serializer, patch)
@@ -154,6 +177,7 @@ class ServerAnswerDrainTest :
                 sent.map { it.domainName } shouldContainExactly ["notes"]
                 isQueueEmpty() shouldBe false
 
+                rereads.clear()
                 answered.complete(Unit)
                 until { isQueueEmpty() }
                 sentPreferences() shouldBe emptyList()
@@ -175,6 +199,38 @@ class ServerAnswerDrainTest :
             }
         }
 
+        test("listening goes to the server at once while a finish with a picked day waits, and both arrive") {
+            drainTest(knownVersion = "0.9.21") {
+                val answered = CompletableDeferred<Unit>()
+                server.answersAfter = answered
+                server.version = "0.9.1"
+                val pickedDay = LocalDate(2026, 9, 2).atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).toEpochMilliseconds()
+                val listening = BookId("listening")
+                val finished = BookId("finished")
+                val left = PlaybackUpdate.RestingPlace(positionMs = 95_000L, observedAt = 6_000L, finished = false)
+                positions.savePlaybackState(listening, left).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                positions.savePlaybackState(finished, left).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                positions.markComplete(finished, startedAt = null, finishedAt = pickedDay).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                // A place left before the finish changes nothing, though the finish is still waiting.
+                positions.savePlaybackState(finished, left).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                start()
+                until { sent.isNotEmpty() }
+                delay(200.milliseconds)
+                sentPositions().map { it.bookId to it.positionMs } shouldContainExactly ["listening" to 95_000L]
+                db.playbackPositionDao().get(finished)?.finishedAt shouldBe pickedDay
+
+                answered.complete(Unit)
+                until { isQueueEmpty() }
+                val finish = sentPositions().last()
+                finish.bookId shouldBe "finished"
+                finish.finished shouldBe true
+                finish.positionMs shouldBe 95_000L
+                finish.finishedAt shouldBe null
+                db.playbackPositionDao().get(finished)?.finishedAt shouldBe finish.lastPlayedAt
+            }
+        }
+
         test("an edit behind a dropped one goes right away, and what was dropped is read again after it") {
             drainTest(knownVersion = "0.9.1") {
                 val answered = CompletableDeferred<Unit>()
@@ -188,6 +244,7 @@ class ServerAnswerDrainTest :
                 start()
                 delay(200.milliseconds)
                 sentPreferences() shouldBe emptyList()
+                rereads.clear()
                 answered.complete(Unit)
                 until { sent.isNotEmpty() }
                 sentPreferences() shouldContainExactly [FASTER]
