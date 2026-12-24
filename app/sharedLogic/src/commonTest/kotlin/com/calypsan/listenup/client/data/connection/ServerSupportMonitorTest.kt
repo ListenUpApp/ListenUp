@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.data.connection
 
+import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.client.data.profile.ProfileHome
+import com.calypsan.listenup.client.data.profile.ProfileId
+import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.advanceTimeBy
@@ -179,6 +183,27 @@ class ServerSupportMonitorTest :
             }
         }
 
+        test("one person's answer never judges another's server, whoever has the device next") {
+            val device = InMemorySecureStorage()
+            val annas = ProfileSecureStorage(device, ProfileHome.Original)
+            val bens = ProfileSecureStorage(device, ProfileHome.Own(ProfileId("ben")))
+            supportTest(annas) {
+                settings.setConnectedServerId("server-1")
+                connect()
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe true
+            }
+            supportTest(bens) {
+                settings.initializeLocalPreferences()
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
+                // The address is the device's, so moving it moves Anna too.
+                settings.setConnectedServerId("server-2")
+            }
+            supportTest(annas) {
+                settings.initializeLocalPreferences()
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
+            }
+        }
+
         test("a question left open is asked again while connected, with a growing wait") {
             supportTest {
                 server.isUp = false
@@ -323,7 +348,7 @@ private class SupportRig(
 }
 
 private fun supportTest(
-    storage: InMemorySecureStorage = InMemorySecureStorage(),
+    storage: SecureStorage = InMemorySecureStorage(),
     body: suspend SupportRig.() -> Unit,
 ) = runTest {
     storage.save("server_url", ADDRESS)

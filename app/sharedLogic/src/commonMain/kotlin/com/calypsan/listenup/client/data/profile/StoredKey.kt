@@ -46,6 +46,9 @@ internal enum class StoredKey(
     LOADED_BOOK_MIGRATED("loaded_book_migrated", PROFILE),
     BEDTIME_DISMISSED_UNTIL("bedtime_dismissed_until", PROFILE),
 
+    // What this person's server said it can do, which must not judge anyone else's
+    SERVER_ABILITIES("server_abilities", PROFILE),
+
     // The server. One per device until #862.
     SERVER_URL("server_url", DEVICE),
     SERVER_REMOTE_URL("server_remote_url", DEVICE),
@@ -53,7 +56,6 @@ internal enum class StoredKey(
     CONNECTED_SERVER_ID("connected_server_id", DEVICE),
     PEER_SERVER_VERSION("peer_server_version", DEVICE),
     PEER_SERVER_API("peer_server_api", DEVICE),
-    SERVER_ABILITIES("server_abilities", DEVICE),
     OUTDATED_DISMISSED("outdated_dismissed", DEVICE),
     OPEN_REGISTRATION("open_registration", DEVICE),
 

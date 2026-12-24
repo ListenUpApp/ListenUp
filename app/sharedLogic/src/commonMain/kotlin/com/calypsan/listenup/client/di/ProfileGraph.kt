@@ -50,7 +50,7 @@ private suspend fun sendUnsentEdits(koin: Koin) {
     // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere.
     val sent =
         withTimeoutOrNull(SEND_TIMEOUT) {
-            while (queue.drain().sent > 0) logger.debug { "Sent a wave of edits" }
+            while (queue.drain().madeProgress) logger.debug { "Sent a wave of edits" }
         }
     if (sent == null) logger.info { "A closing profile keeps some edits to send next time" }
 }

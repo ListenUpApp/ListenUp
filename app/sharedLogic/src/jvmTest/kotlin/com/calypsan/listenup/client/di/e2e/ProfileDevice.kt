@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di.e2e
 
+import org.koin.core.module.Module
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
@@ -94,14 +95,15 @@ internal class ProfileDevice : AutoCloseable {
             override val onLocalNetworkFlow = MutableStateFlow(true)
         }
 
-    /** The whole client graph for [home], over real files, talking to the server at [url]. */
+    /** The whole client graph for [home], over real files, talking to the server at [url], [extra] taking precedence. */
     fun open(
         home: ProfileHome,
         url: String,
+        extra: Module = module { },
     ): KoinApplication =
         koinApplication {
             allowOverride(true)
-            modules(sharedModules(home) + deviceBindings(url))
+            modules(sharedModules(home) + deviceBindings(url) + extra)
         }.apply { createEagerInstances() }
 
     suspend fun close(profile: KoinApplication) {
@@ -113,9 +115,10 @@ internal class ProfileDevice : AutoCloseable {
     suspend fun <T> use(
         home: ProfileHome,
         url: String,
+        extra: Module = module { },
         block: suspend KoinApplication.() -> T,
     ): T {
-        val profile = open(home, url)
+        val profile = open(home, url, extra)
         try {
             return profile.block()
         } finally {
