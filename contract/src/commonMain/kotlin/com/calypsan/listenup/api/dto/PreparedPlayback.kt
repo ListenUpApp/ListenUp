@@ -88,6 +88,17 @@ data class RecordPositionRequest(
      */
     @SerialName("finishedCardDismissedAt") val finishedCardDismissedAt: Long? = null,
     /**
+     * True when this finish is an old one put back: the listener jumped into a finished book, which began a re-listen,
+     * and has undone the jump. The re-listen never was, so the server takes back what it announced of it, unless
+     * another device has really listened since. False for every other write; a server that predates it ignores it.
+     */
+    @SerialName("undoesRelisten") val undoesRelisten: Boolean = false,
+    /**
+     * With [undoesRelisten], the name of the device that undoes, as [RecordListeningEventRequest.deviceLabel] has it:
+     * that is how its own listening is told from another device's. Null otherwise.
+     */
+    @SerialName("deviceLabel") val deviceLabel: String? = null,
+    /**
      * The part in a reading order this place was reached in, by its entry id, or null when the book itself was played.
      * Stored exactly as sent with a place that is accepted. So a write from an app that doesn't know parts clears it,
      * which is right: that app plays the whole book. See [PlaybackPositionSyncPayload.readingOrderEntryId].

@@ -35,6 +35,7 @@ import com.calypsan.listenup.client.download.NoDownloadsService
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerEngine
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import com.calypsan.listenup.api.sync.BookSyncPayload
@@ -72,6 +73,9 @@ import org.koin.ktor.ext.getKoin
 import java.io.File
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
+
+/** Where the player's saves are asked for: on one thread, so that a test knows their order. */
+private const val PLAYBACK_SCOPE = "playbackScope"
 
 private const val PASSWORD = "correct-horse-battery"
 
@@ -143,6 +147,17 @@ internal class ProfileDevice : AutoCloseable {
             single<PlayerEngine> { FakePlayerEngine() }
             single<PlaybackStateProvider> { EnginePlaybackStateProvider(get()) }
             single(named(PLAYER_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)) }
+            single(named(PLAYBACK_SCOPE)) {
+                CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+            }
+            single {
+                ProgressTracker(
+                    downloadRepository = get(),
+                    positionRepository = get(),
+                    scope = get(named(PLAYBACK_SCOPE)),
+                    errorBus = get(),
+                )
+            }
             single(named(OFFLINE_COPIES)) { true }
             single<DeviceInfoProvider> { DeviceInfoProvider { DeviceInfo() } }
             single(named("playbackAvailable")) { false }

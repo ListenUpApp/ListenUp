@@ -50,11 +50,14 @@ internal class ManagedPlayerEngine(
     /**
      * Silence the outgoing book at once when another one is asked for, so a load that fails does not leave it
      * playing behind the new book's error (what [NativePlayerEngine] does too). The pause comes before the
-     * prime: on the web a pause after it would cancel the tap's standing "play what loads next".
+     * prime: on the web a pause after it would cancel the tap's standing "play what loads next". The prime also empties
+     * the browser's player, whose 0 is no place in the book it held.
      */
     override fun beginLoad(bookId: BookId) {
         val current = playbackManager.currentBookId.value
-        if (current != null && current != bookId && playbackManager.playing.value) playbackController.pause()
+        val silences = current != null && current != bookId && playbackManager.playing.value
+        playbackManager.letGoOfPlayer()
+        if (silences) playbackController.pause()
         startGate.prime()
     }
 
@@ -102,7 +105,15 @@ internal class ManagedPlayerEngine(
 
     override fun abandonLoad() = startGate.withdraw()
 
-    override fun play() = playbackController.play()
+    override fun play() {
+        playbackManager.currentBookId.value?.let(progressTracker.places::started)
+        playbackController.play()
+    }
+
+    override fun playFromHere() {
+        playbackManager.forgetPause()
+        play()
+    }
 
     override fun pause() = playbackController.pause()
 
@@ -154,6 +165,8 @@ internal class ManagedPlayerEngine(
                 wasPlaying = wasPlaying,
             )
         }
+        // A book still loading has no place to drop, and the listen it took over from ends here too.
+        progressTracker.endListen()
         playbackController.stop()
         startGate.release()
         playbackManager.clearPlayback()

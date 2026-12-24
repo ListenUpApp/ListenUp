@@ -63,6 +63,7 @@ fun HomeScreen(
     onShelfClick: (String) -> Unit,
     onCreateShelf: () -> Unit,
     onOpenReaders: (String) -> Unit = onBookClick,
+    onOpenHistory: (date: String?) -> Unit = {},
     onSeeAllShelves: (() -> Unit)? = null,
     onEditSelected: ((List<String>, endSelection: () -> Unit) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(),
@@ -82,6 +83,7 @@ fun HomeScreen(
             onOpenLeaderboard = {
                 landings?.request(ShellLanding.DiscoverLeaderboard) ?: onNavigateToDiscover()
             },
+            onOpenHistory = onOpenHistory,
             onOpenInProgress = {
                 landings?.request(ShellLanding.LibraryInProgress) ?: onNavigateToLibrary()
             },

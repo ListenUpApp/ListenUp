@@ -185,7 +185,7 @@
 /* The Apply bar: pinned to the bottom of the review pane while it scrolls, wrapping rather than
    clipping when the text is large or the column narrow. */
 .luw .bmx-apply {
-  position: sticky; bottom: 0; z-index: 2;
+  position: sticky; bottom: var(--foot, 0px); z-index: 2;
   display: flex; flex-direction: column; gap: var(--sp-8);
   margin: 0 calc(-1 * var(--sp-16)) calc(-1 * var(--sp-16)); padding: var(--sp-12) var(--sp-16);
   border-top: 1px solid var(--line); border-radius: 0 0 var(--r-lg) var(--r-lg);
@@ -208,7 +208,7 @@
    dismissed or the reader leaves — never a timed toast. */
 .luw .bmx-receipt:empty { display: none; }
 .luw .bmx-receipt {
-  position: sticky; bottom: var(--sp-16); z-index: 3; align-self: center;
+  position: sticky; bottom: calc(var(--sp-16) + var(--foot, 0px)); z-index: 3; align-self: center;
   display: flex; align-items: center; gap: var(--sp-12); flex-wrap: wrap;
   width: min(100%, 44rem); margin-top: var(--sp-16); padding: var(--sp-12) var(--sp-16);
   border-radius: var(--r-lg); background: var(--ink); color: var(--paper); box-shadow: var(--shadow-float);

@@ -145,6 +145,14 @@ SELECT started_at, ended_at
 FROM listening_events
 WHERE user_id = :userId AND book_id = :bookId AND ended_at > :sinceMs AND deleted_at IS NULL;
 
+-- The same spans, but only those recorded on a device with another name than :deviceLabel: what tells a re-listen
+-- undone on one device from one that went on elsewhere.
+selectSpansOnOtherDevicesEndedAfter:
+SELECT started_at, ended_at
+FROM listening_events
+WHERE user_id = :userId AND book_id = :bookId AND ended_at > :sinceMs AND device_label IS NOT :deviceLabel
+  AND deleted_at IS NULL;
+
 -- Stats support: the ended-at timestamps of a user's non-deleted events at/after :cutoffMs, ascending.
 -- Feeds the windowed-streak walk (longest consecutive listening-day run within a trailing window).
 selectEndedAtForUserSince:

@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.Flow
  * Room entity for one closed listening span — a single uninterrupted play segment.
  *
  * Each row is append-only and represents an event where the user listened from
- * [startPositionMs] to [endPositionMs] within [bookId]. Pauses, speed changes,
- * seeks, and sleep-timer fires each close the current span and open a new one,
- * so every row has a single [playbackSpeed].
+ * [startPositionMs] to [endPositionMs] within [bookId]. Pauses, seeks and
+ * sleep-timer fires each end a span. A speed change does not: [playbackSpeed] is
+ * the speed the span opened at.
  *
  * [tz] is the IANA timezone name recorded at the time of the event (e.g.
  * `"Europe/London"`); it drives streak day-boundary math on both client and server.

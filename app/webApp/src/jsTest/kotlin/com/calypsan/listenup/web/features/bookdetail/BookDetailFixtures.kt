@@ -28,6 +28,7 @@ import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.Timestamp
 import kotlin.time.Duration.Companion.seconds
+import com.calypsan.listenup.client.domain.history.ListeningTotals
 
 /**
  * A loaded book, for specs about layout, URL contracts and selection.
@@ -331,6 +332,8 @@ internal fun testBookDetailPage(
     onSetHardcoverSynced: (Boolean) -> Unit = {},
     onOpenChapterMap: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
+    listening: ListeningTotals? = null,
+    onOpenListening: () -> Unit = {},
     bookId: String? = null,
     onDeleteBook: () -> Unit = {},
     onClearDeleteError: () -> Unit = {},
@@ -379,6 +382,8 @@ internal fun testBookDetailPage(
         onSetHardcoverSynced = onSetHardcoverSynced,
         onOpenChapterMap = onOpenChapterMap,
         onOpenFiles = onOpenFiles,
+        listening = listening,
+        onOpenListening = onOpenListening,
         bookId = bookId,
         onDeleteBook = onDeleteBook,
         onClearDeleteError = onClearDeleteError,

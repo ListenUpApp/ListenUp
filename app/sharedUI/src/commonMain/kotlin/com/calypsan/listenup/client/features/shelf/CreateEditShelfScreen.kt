@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.shelf
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -273,7 +274,7 @@ private fun ShelfFormPhoneLayout(
                 isLoading = formState.isSaving,
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp + bottomClearance()))
         }
     }
 }
@@ -297,6 +298,7 @@ private fun ShelfFormWideLayout(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .padding(bottom = bottomClearance())
                     .padding(20.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xl),
             verticalAlignment = Alignment.Top,

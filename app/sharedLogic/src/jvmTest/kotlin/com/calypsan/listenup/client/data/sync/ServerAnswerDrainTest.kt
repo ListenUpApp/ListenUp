@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.dto.RecordPositionRequest
@@ -103,6 +104,7 @@ private class DrainRig(
             pendingQueue = queue,
             authSession = FakeAuthSession(userId = "u1"),
             serverSupport = monitor,
+            deviceInfo = { DeviceInfo(deviceName = "Test phone") },
         )
 
     fun sentPositions(): List<RecordPositionRequest> =

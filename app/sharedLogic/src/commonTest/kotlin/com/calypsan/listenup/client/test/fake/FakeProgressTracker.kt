@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.test.fake
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -30,6 +31,7 @@ class FakeProgressTracker(
         positionRepository = positionRepository,
         scope = scope,
         errorBus = ErrorBus(),
+        saveDispatcher = scope.ownDispatcher,
     ) {
     private val _onPlaybackStartedCalls: MutableList<Triple<BookId, Long, Float>> = []
     val onPlaybackStartedCalls: List<Triple<BookId, Long, Float>> get() = _onPlaybackStartedCalls.toList()

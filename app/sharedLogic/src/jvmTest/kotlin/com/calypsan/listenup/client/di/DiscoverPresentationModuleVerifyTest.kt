@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LeaderboardRepository
+import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
@@ -20,11 +21,19 @@ import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
-import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.client.playback.PlaceJump
+import com.calypsan.listenup.client.playback.PlayerSessionRig
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.presentation.discover.ActivityFeedViewModel
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
+import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
+import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
+import com.calypsan.listenup.client.test.fake.FakeServerPlaces
 import com.calypsan.listenup.client.test.fake.FakeServerReachability
+import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -32,10 +41,13 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldNotBe
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
 /**
@@ -147,5 +159,45 @@ class DiscoverPresentationModuleVerifyTest :
                 }
             app.koin.get<DiscoverViewModel>() shouldNotBe null
             app.close()
+        }
+
+        test("the listening history resolves for every book, for one and at a day, and so does a book's row") {
+            val player = PlayerSessionRig(TestScope())
+            val app =
+                koinApplication {
+                    modules(
+                        discoverPresentationModule,
+                        module {
+                            single<ListeningHistoryRepository> {
+                                mock { every { observeTotals(any()) } returns flowOf(null) }
+                            }
+                            single<SyncRepository> {
+                                mock {
+                                    every { buildingInitialLibrary } returns MutableStateFlow(false)
+                                    every { firstCatchUpRunning } returns MutableStateFlow(false)
+                                }
+                            }
+                            single {
+                                val downloads = FakeDownloadRepository()
+                                val tracker = ProgressTracker(downloads, player.positions, player.scope, ErrorBus())
+                                PlaceJump(
+                                    session = player.session,
+                                    progressTracker = tracker,
+                                    positions = player.positions,
+                                    server = FakeServerPlaces(),
+                                    support = FakeServerSupport(),
+                                    books = player.books,
+                                    authSession = player.auth,
+                                )
+                            }
+                        },
+                    )
+                }
+            [null to null, "book-1" to null, null to "2026-12-19"].forEach { [bookId, openAt] ->
+                app.koin.get<ListeningHistoryViewModel> { parametersOf(bookId, openAt) } shouldNotBe null
+            }
+            app.koin.get<BookListeningViewModel> { parametersOf("book-1") } shouldNotBe null
+            app.close()
+            player.close()
         }
     })

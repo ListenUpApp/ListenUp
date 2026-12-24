@@ -88,7 +88,7 @@ open class LogoutUseCase(
         playbackStateProvider.clearPlayback()
         // Close the loaded book: it stops the engine, cancels a sleep timer so none outlives the session, and
         // clears the device-local key.
-        playerSession?.closeBook()
+        playerSession?.signOut()
         turnAssistantsOff()
         // The next person to sign in here has their own PIN, or none. A lapsed session never comes this way and keeps it.
         profilePin.forgetOnThisDevice()

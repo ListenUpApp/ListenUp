@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.contributordetail
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,13 @@ internal fun WideContributorPortfolio(
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
-        contentPadding = PaddingValues(horizontal = Spacing.screenMargin, vertical = Spacing.lg),
+        contentPadding =
+            PaddingValues(
+                start = Spacing.screenMargin,
+                top = Spacing.lg,
+                end = Spacing.screenMargin,
+                bottom = Spacing.lg + bottomClearance(),
+            ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),

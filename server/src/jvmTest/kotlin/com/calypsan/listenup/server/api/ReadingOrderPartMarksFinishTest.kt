@@ -8,6 +8,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.server.services.ImportPositionWrite
 import com.calypsan.listenup.server.services.PlaybackPositionRepository
+import com.calypsan.listenup.server.services.RelistenUndo
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.MutableClock
 import com.calypsan.listenup.server.testing.makeBookAccessible
@@ -65,7 +66,8 @@ private class Finishes(
         finished: Boolean,
         finishedAt: Long? = null,
         recordedAt: Long? = null,
-    ) = positions.recordPosition(
+        isUndo: Boolean = false,
+    ) = positions.recordPositionDetailed(
         userId = "jess",
         bookId = "tales",
         positionMs = 60 * MINUTE,
@@ -75,6 +77,7 @@ private class Finishes(
         currentChapterId = null,
         finishedAt = finishedAt,
         finishRecordedAt = recordedAt,
+        undo = RelistenUndo(deviceLabel = "Jess's phone").takeIf { isUndo },
     )
 
     /** The time the finish on record was made, as the server keeps it. */
@@ -378,6 +381,60 @@ class ReadingOrderPartMarksFinishTest :
                 save(NOW - 5_000, finished = true)
                 markOn("p1").countsFrom shouldBe null
                 markOn("p2").countsFrom shouldBe NOW - 1_000
+            }
+        }
+
+        test("an undo that puts the old finish back leaves the marks made since, and a real finish then clears them") {
+            finishes {
+                save(NOW - 9_000, finished = true, finishedAt = NOW - DAY)
+                mark("p1", countsFrom = NOW - 7_000)
+                val marked = markOn("p1")
+                save(NOW - 6_000, finished = false)
+
+                save(NOW - 5_000, finished = true, finishedAt = NOW - DAY, isUndo = true)
+                markOn("p1") shouldBe marked
+                save(NOW - 4_000, finished = true, finishedAt = NOW - DAY)
+                markOn("p1") shouldBe marked
+
+                save(NOW - 1_000, finished = true, finishedAt = NOW - 1_000)
+                markOn("p1").countsFrom shouldBe null
+            }
+        }
+
+        test("an undo that is the first the server hears of a finish clears older marks, as that finish would have") {
+            finishes {
+                save(NOW - 9_000, finished = false)
+                mark("p1", countsFrom = NOW - 7_000)
+
+                save(NOW - 5_000, finished = true, finishedAt = NOW - 6_000, isUndo = true)
+
+                markOn("p1").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW - 5_000
+            }
+        }
+
+        test("an app that doesn't say when it was made, marking the book finished before its undo was sent, clears too") {
+            finishes {
+                save(NOW - 9_000, finished = true, finishedAt = NOW - DAY)
+                mark("p1", countsFrom = NOW - 7_000)
+                save(NOW - 6_000, finished = false)
+
+                save(NOW - 1_000, finished = true, finishedAt = NOW - 1_000, isUndo = true)
+
+                markOn("p1").countsFrom shouldBe null
+            }
+        }
+
+        test("a book marked finished before its undo was sent is finished now, though the undo's flag came along") {
+            finishes {
+                save(NOW - 9_000, finished = true, finishedAt = NOW - DAY)
+                mark("p1", countsFrom = NOW - 7_000)
+                save(NOW - 6_000, finished = false)
+
+                save(NOW - 1_000, finished = true, finishedAt = NOW, recordedAt = NOW - 1_000, isUndo = true)
+
+                markOn("p1").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW - 1_000
             }
         }
 

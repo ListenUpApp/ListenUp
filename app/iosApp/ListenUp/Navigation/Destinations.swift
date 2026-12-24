@@ -124,6 +124,14 @@ enum SearchSeeAllType: Hashable, Codable {
     }
 }
 
+/// The current user's own listening history, by day.
+struct ListeningHistoryDestination: Hashable, Codable {
+    /// The one book to show, or nil for all of them.
+    var bookId: String?
+    /// The day to open at, ISO-8601, or nil for the top.
+    var openAt: String?
+}
+
 /// The current user's profile.
 struct UserProfileDestination: Hashable, Codable {}
 

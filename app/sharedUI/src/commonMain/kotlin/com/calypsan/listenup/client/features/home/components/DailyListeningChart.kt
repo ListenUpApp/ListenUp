@@ -5,6 +5,12 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -12,11 +18,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -24,26 +33,38 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.design.util.rememberDateFormatter
 import com.calypsan.listenup.client.domain.DayBucket
+import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import com.calypsan.listenup.client.presentation.home.weekChartColumns
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.history_day_a11y
+import listenup.composeapp.generated.resources.history_day_nothing_a11y
 import listenup.composeapp.generated.resources.home_today
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.seconds
 
-/** Test tag on the week chart's canvas; the caller supplies its text alternative. */
+/** Test tag on the week chart's canvas. Its days are read out by the targets over it. */
 internal const val HOME_STATS_CHART_TAG = "home-stats-chart"
 
 /**
  * The day labels the chart draws under its bars, oldest first. Canvas text is invisible to semantics, so the chart
- * states it here; it sits before the caller's modifier, where a `clearAndSetSemantics` cannot swallow it.
+ * states it here for tests to read.
  */
 internal val WeekChartDayLabels = SemanticsPropertyKey<List<String>>("WeekChartDayLabels")
+
+/** One day's column as something to press: tall as the chart, wide as its share of it. */
+internal const val HOME_STATS_DAY_TAG = "home-stats-day"
 
 /** The day labels' type size. */
 internal val WeekChartLabelSize = 11.sp
 
 /** The gap between neighbouring bars. */
 internal val WeekChartBarSpacing = 8.dp
+
+/** The least space between two day labels. */
+private val WeekChartLabelGap = 4.dp
 
 /**
  * 7-day bar chart showing daily listening time.
@@ -54,12 +75,70 @@ internal val WeekChartBarSpacing = 8.dp
  *
  * @param dailyBuckets 7-element list of day buckets, index 0 = today.
  * @param modifier Modifier from parent
+ * @param onOpenDay opens a day's listening, by its ISO-8601 date. A day without any can't be opened.
  */
 @Composable
 fun DailyListeningChart(
     dailyBuckets: List<DayBucket>,
     modifier: Modifier = Modifier,
     chartHeight: Dp = 124.dp,
+    onOpenDay: (date: String) -> Unit = {},
+) {
+    Box(modifier.fillMaxWidth().height(chartHeight)) {
+        WeekBars(dailyBuckets, Modifier.fillMaxSize())
+        WeekDayTargets(dailyBuckets, onOpenDay, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * The week's days as a screen reader hears them and a finger finds them: one full-height target over each bar, oldest
+ * first and mirrored with it. A short bar is as easy to press as a tall one. A day with nothing says so and is no button.
+ */
+@Composable
+private fun WeekDayTargets(
+    dailyBuckets: List<DayBucket>,
+    onOpenDay: (date: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val columns = remember(dailyBuckets) { weekChartColumns(dailyBuckets) }
+    val weekday = rememberDateFormatter("EEEE")
+    val today = stringResource(Res.string.home_today)
+    val haptics = LocalHaptics.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(WeekChartBarSpacing)) {
+        columns.forEach { column ->
+            val day = if (column.isToday) today else weekday(column.date)
+            val label =
+                if (column.totalSeconds > 0) {
+                    stringResource(Res.string.history_day_a11y, day, spokenDuration(column.totalSeconds.seconds))
+                } else {
+                    stringResource(Res.string.history_day_nothing_a11y, day)
+                }
+            val press =
+                if (column.totalSeconds > 0) {
+                    Modifier.clickable(role = Role.Button) {
+                        haptics.press()
+                        onOpenDay(column.date)
+                    }
+                } else {
+                    Modifier
+                }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag(HOME_STATS_DAY_TAG)
+                    .clip(MaterialTheme.shapes.small)
+                    .then(press)
+                    .semantics { contentDescription = label },
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekBars(
+    dailyBuckets: List<DayBucket>,
+    modifier: Modifier = Modifier,
 ) {
     val todayColor = MaterialTheme.colorScheme.primary
     val barColor = MaterialTheme.colorScheme.primaryContainer
@@ -86,16 +165,14 @@ fun DailyListeningChart(
     }
 
     Canvas(
-        // The tag goes first: a caller's clearAndSetSemantics would otherwise swallow it.
         modifier =
             Modifier
                 .testTag(HOME_STATS_CHART_TAG)
                 .semantics { this[WeekChartDayLabels] = dayLabels }
-                .then(modifier)
-                .fillMaxWidth()
-                .height(chartHeight),
+                .then(modifier),
     ) {
-        val labelHeight = 16.dp.toPx()
+        val labelResults = dayLabels.map { textMeasurer.measure(it, labelStyle) }
+        val labelHeight = labelResults.maxOf { it.size.height }.toFloat()
         val plotHeight = size.height - labelHeight - 4.dp.toPx()
         val barCount = chartData.size
         val barSpacing = WeekChartBarSpacing.toPx()
@@ -106,7 +183,6 @@ fun DailyListeningChart(
                 barSpacing = barSpacing,
                 minBarWidth = MinBarWidth.toPx(),
             )
-        val labelResults = dayLabels.map { textMeasurer.measure(it, labelStyle) }
         // A time axis mirrors with the layout (M3): in a right-to-left layout today stands at the left.
         val isRtl = layoutDirection == LayoutDirection.Rtl
         val labelSpans =
@@ -116,6 +192,7 @@ fun DailyListeningChart(
                 barWidth = barWidth,
                 barSpacing = barSpacing,
                 isRtl = isRtl,
+                labelGap = WeekChartLabelGap.toPx(),
             )
 
         val stubSize = emptyDayStubSize(barWidth, EmptyStubMaxWidth.toPx(), EmptyStubHeight.toPx())
@@ -191,7 +268,7 @@ internal fun weekChartBarLeft(
  * Where each day label is drawn, px from the chart's left, given each label's measured width: centred under its bar
  * ([weekChartBarLeft], so mirrored when [isRtl]), but never past either edge of the chart. "Today" under the last bar
  * outgrows a narrow phone's column at large text, so it slides inward to end flush with the chart rather than being
- * cut by the card.
+ * cut by the card, and the label before it makes room, [labelGap] clear of it.
  */
 internal fun weekChartLabelSpans(
     labelWidths: List<Float>,
@@ -199,20 +276,36 @@ internal fun weekChartLabelSpans(
     barWidth: Float,
     barSpacing: Float,
     isRtl: Boolean = false,
-): List<ClosedFloatingPointRange<Float>> =
-    labelWidths.mapIndexed { index, labelWidth ->
-        val barLeft =
-            weekChartBarLeft(
-                index = index,
-                barWidth = barWidth,
-                barSpacing = barSpacing,
-                chartWidth = chartWidth,
-                isRtl = isRtl,
-            )
-        val centred = barLeft + (barWidth - labelWidth) / 2f
-        val left = centred.coerceIn(0f, (chartWidth - labelWidth).coerceAtLeast(0f))
-        left..(left + labelWidth)
-    }
+    labelGap: Float = 0f,
+): List<ClosedFloatingPointRange<Float>> {
+    val spans =
+        labelWidths.mapIndexed { index, labelWidth ->
+            val barLeft =
+                weekChartBarLeft(
+                    index = index,
+                    barWidth = barWidth,
+                    barSpacing = barSpacing,
+                    chartWidth = chartWidth,
+                    isRtl = isRtl,
+                )
+            val centred = barLeft + (barWidth - labelWidth) / 2f
+            val left = centred.coerceIn(0f, (chartWidth - labelWidth).coerceAtLeast(0f))
+            left..(left + labelWidth)
+        }
+    // From today back, as only today's label is wider than its column.
+    return spans
+        .asReversed()
+        .runningReduce { later, span ->
+            val overlap =
+                if (isRtl) {
+                    later.endInclusive + labelGap - span.start
+                } else {
+                    span.endInclusive + labelGap - later.start
+                }
+            val shift = overlap.coerceAtLeast(0f) * if (isRtl) 1f else -1f
+            (span.start + shift)..(span.endInclusive + shift)
+        }.asReversed()
+}
 
 /** How tall an empty day's stub stands on the baseline. */
 private val EmptyStubHeight = 6.dp

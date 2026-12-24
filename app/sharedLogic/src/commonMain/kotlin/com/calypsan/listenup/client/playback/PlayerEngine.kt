@@ -84,6 +84,14 @@ interface PlayerEngine {
 
     fun play()
 
+    /**
+     * Play from exactly where the playhead is, which the listener has just picked. [play] may go back a little first,
+     * after a pause of some length.
+     */
+    fun playFromHere() {
+        play()
+    }
+
     fun pause()
 
     fun seekTo(positionMs: Long)

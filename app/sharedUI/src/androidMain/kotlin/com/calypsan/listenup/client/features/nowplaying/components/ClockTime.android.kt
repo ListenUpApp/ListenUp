@@ -9,9 +9,14 @@ import java.util.TimeZone
 
 /** Android's own time format: it follows Settings › Use 24-hour format and the device locale. */
 @Composable
-actual fun rememberClockTimeFormatter(): (epochMs: Long) -> String {
+actual fun rememberClockTimeFormatter(timeZone: String?): (epochMs: Long) -> String {
     val context = LocalContext.current
-    val format = remember(context) { DateFormat.getTimeFormat(context) }
+    val format =
+        remember(context, timeZone) {
+            val format = DateFormat.getTimeFormat(context)
+            if (timeZone != null) format.timeZone = TimeZone.getTimeZone(timeZone)
+            format
+        }
     return remember(format) { { epochMs -> format.format(Date(epochMs)) } }
 }
 

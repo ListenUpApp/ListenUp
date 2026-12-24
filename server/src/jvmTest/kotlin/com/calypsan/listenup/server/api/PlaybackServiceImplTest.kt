@@ -283,6 +283,61 @@ class PlaybackServiceImplTest :
             }
         }
 
+        test("recordPosition forwards an undone re-listen, and which device undid it") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                sql.seedTestUser("u1")
+                val deps = buildDeps(sql, driver)
+                runTest {
+                    deps.bookRepo.upsert(bookWithThreeFiles("b1"))
+                    deps.makeReachable("b1", "u1")
+                    val service = deps.service(sql, "u1")
+                    val finishedAt = 1_730_000_000_000L
+
+                    suspend fun save(
+                        finished: Boolean,
+                        lastPlayedAt: Long,
+                        undoneOn: String? = null,
+                    ) = service.recordPosition(
+                        RecordPositionRequest(
+                            bookId = "b1",
+                            positionMs = 99_000L,
+                            lastPlayedAt = lastPlayedAt,
+                            finished = finished,
+                            playbackSpeed = 1.0f,
+                            currentChapterId = null,
+                            finishedAt = finishedAt,
+                            undoesRelisten = undoneOn != null,
+                            deviceLabel = undoneOn,
+                        ),
+                    )
+                    save(finished = true, lastPlayedAt = finishedAt)
+                    save(finished = false, lastPlayedAt = finishedAt + 1_000L)
+                    service.recordListeningEvent(
+                        RecordListeningEventRequest(
+                            id = "evt-1",
+                            bookId = "b1",
+                            startPositionMs = 0L,
+                            endPositionMs = 60_000L,
+                            startedAt = finishedAt + 1_000L,
+                            endedAt = finishedAt + 61_000L,
+                            playbackSpeed = 1.0f,
+                            tz = "UTC",
+                            deviceLabel = "Phone",
+                        ),
+                    )
+                    sql.listenThroughsQueries
+                        .selectCurrent("u1", "b1")
+                        .executeAsOneOrNull()
+                        .shouldNotBeNull()
+
+                    save(finished = true, lastPlayedAt = finishedAt + 62_000L, undoneOn = "Phone")
+
+                    sql.listenThroughsQueries.selectCurrent("u1", "b1").executeAsOneOrNull() shouldBe null
+                }
+            }
+        }
+
         test("recordPosition stores the position using the principal's userId, not any request field") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()

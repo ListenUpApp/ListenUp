@@ -10,7 +10,7 @@ import androidx.room3.Upsert
  *
  * Only one span is open at a time (a user listens to one book at a time). The open span is written
  * on playback start, updated on each heartbeat tick, and deleted when the span closes (pause,
- * book-end, speed change, seek). On app restart, every row a prior process left behind is promoted
+ * book-end, seek). On app restart, every row a prior process left behind is promoted
  * to a [ListeningEventEntity] before playback resumes.
  *
  * The one exception to a single row: a span whose finalize kept failing is set aside, and stays

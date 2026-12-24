@@ -64,6 +64,20 @@ data class BookReaders(
 ) : Route
 
 /**
+ * Listening history screen - what the signed-in listener has listened to, day by day.
+ *
+ * Reached from Home's week chart and its History link, from the listener's own profile, and from a book's page.
+ *
+ * @property bookId The one book whose history to show, or null for every book.
+ * @property openAt The day to open at, ISO-8601, or null for the newest.
+ */
+@Serializable
+data class ListeningHistory(
+    val bookId: String? = null,
+    val openAt: String? = null,
+) : Route
+
+/**
  * Book edit screen - edit book metadata and contributors.
  *
  * Allows editing title, subtitle, description, series info, publish year,

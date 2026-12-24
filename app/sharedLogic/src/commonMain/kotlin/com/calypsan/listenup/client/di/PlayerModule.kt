@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeSleep
 import com.calypsan.listenup.client.playback.LoadedBookPlayhead
 import com.calypsan.listenup.client.playback.LoadedBookRetry
+import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -80,6 +81,18 @@ internal val playerModule =
                 playbackPreferences = get(),
                 offlineCopiesSupported = get(named(OFFLINE_COPIES)),
                 scope = get(named(PLAYER_SCOPE)),
+            )
+        }
+        // Plays from a place in the listening history, and takes it back. Lives as long as the player, so Undo does too.
+        single {
+            PlaceJump(
+                session = get(),
+                progressTracker = get(),
+                positions = get(),
+                server = get(),
+                support = get(),
+                books = get(),
+                authSession = get(),
             )
         }
         // Starts a book for an assistant's function, which has no screen, and answers once it plays.

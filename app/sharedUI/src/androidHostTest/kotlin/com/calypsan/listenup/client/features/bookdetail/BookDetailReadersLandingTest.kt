@@ -63,6 +63,7 @@ class BookDetailReadersLandingTest :
                 [
                     PhoneDetailItem.Hero,
                     PhoneDetailItem.Listen,
+                    PhoneDetailItem.YourListening,
                     PhoneDetailItem.Social,
                     PhoneDetailItem.LastMatch,
                     section(BookDetailSection.Chapters),
@@ -72,18 +73,18 @@ class BookDetailReadersLandingTest :
                     section(BookDetailSection.Hardcover),
                     section(BookDetailSection.Details),
                 ]
-            readersItemIndex(items) shouldBe 6
+            readersItemIndex(items) shouldBe 7
         }
 
         // The offline reason sits inside the action unit now (spec §2.9), so it moves nothing.
         test("the admins' scan warning and visibility card each push Readers one further down") {
             readersItemIndex(
                 phoneDetailItems(ready(showScanWarning = true, visibility = BookVisibility.Stranded), hasSocialLine = true),
-            ) shouldBe 8
+            ) shouldBe 9
         }
 
         test("a book that cannot play has no action unit above Readers") {
-            readersItemIndex(phoneDetailItems(ready(isPlaybackAvailable = false), hasSocialLine = true)) shouldBe 5
+            readersItemIndex(phoneDetailItems(ready(isPlaybackAvailable = false), hasSocialLine = true)) shouldBe 6
         }
 
         test("the stage order moves Readers: not started, it follows About, Ratings and Hardcover") {
@@ -96,7 +97,7 @@ class BookDetailReadersLandingTest :
                     BookDetailSection.Chapters,
                     BookDetailSection.Details,
                 ]
-            readersItemIndex(phoneDetailItems(ready(order = notStarted), hasSocialLine = false)) shouldBe 6
+            readersItemIndex(phoneDetailItems(ready(order = notStarted), hasSocialLine = false)) shouldBe 7
         }
 
         test("a held book is triage-only: no social line, rating, Readers or Hardcover, so there is nowhere to land") {

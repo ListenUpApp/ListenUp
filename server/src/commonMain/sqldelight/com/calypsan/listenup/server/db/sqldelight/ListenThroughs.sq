@@ -51,6 +51,17 @@ closeAwaitingListenThrough:
 UPDATE listen_throughs SET real_started_at = :closed_at
 WHERE user_id = :user_id AND book_id = :book_id AND real_started_at IS NULL;
 
+-- The re-listen the user began after a finish at :finished_at, announced or not, or none. An undone jump into a
+-- finished book leaves one behind.
+selectRelistenSince:
+SELECT started_at FROM listen_throughs
+WHERE user_id = :user_id AND book_id = :book_id AND is_reread = 1 AND started_at > :finished_at;
+
+-- Forgets a listen-through that never was: listening that arrives for it later finds nothing to announce.
+deleteListenThrough:
+DELETE FROM listen_throughs
+WHERE user_id = :user_id AND book_id = :book_id AND started_at = :started_at;
+
 -- The user's current listen-through of a book, announced or not, or none (a book already in
 -- progress before listen-throughs existed).
 selectCurrent:

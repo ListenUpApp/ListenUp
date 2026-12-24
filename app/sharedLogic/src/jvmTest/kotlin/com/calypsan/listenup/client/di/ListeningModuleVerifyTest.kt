@@ -1,7 +1,9 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.GenreDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventDao
+import com.calypsan.listenup.client.data.local.db.ListeningHistoryDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.TentativeSpanDao
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
@@ -9,6 +11,7 @@ import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import io.kotest.core.spec.style.FunSpec
@@ -29,6 +32,8 @@ import org.koin.test.verify.verify
  *  - [String] (named `"deviceId"`) — owned by the platform playback modules.
  *  - [PendingOperationQueue] — owned by `clientSyncModule`.
  *  - [TentativeSpanDao] — owned by `persistenceModule` (pulled in by the recorder binding).
+ *  - [ListeningHistoryDao], [ChapterDao] — owned by `persistenceModule` (the listening history).
+ *  - [ImageStorage] — owned by each platform's storage module (the covers in the history).
  *  - [DeviceInfoProvider] — owned by the platform playback modules (recorder binding).
  *  - [UserPreferencesRepository] — owned by `libraryModule` (the stats zone the stats repository counts days in).
  *
@@ -47,6 +52,9 @@ class ListeningModuleVerifyTest :
                         ServerSupport::class,
                         ListeningEventDao::class,
                         TentativeSpanDao::class,
+                        ListeningHistoryDao::class,
+                        ChapterDao::class,
+                        ImageStorage::class,
                         GenreDao::class,
                         PlaybackPositionDao::class,
                         TransactionRunner::class,

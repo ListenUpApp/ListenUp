@@ -284,9 +284,9 @@ class FakePlaybackPositionRepository(
                     )
                 }
 
-                PlaybackUpdate.Restart -> {
+                is PlaybackUpdate.Restart -> {
                     existing?.copy(
-                        positionMs = 0L,
+                        positionMs = update.positionMs,
                         isFinished = false,
                         finishedAtMs = null,
                         startedAtMs = now,
@@ -304,6 +304,18 @@ class FakePlaybackPositionRepository(
                             row.copy(finishedCardDismissedAtMs = update.atMs, updatedAtMs = now, syncedAtMs = null)
                         }
                     }
+                }
+
+                is PlaybackUpdate.PutBack -> {
+                    existing?.copy(
+                        positionMs = update.place?.positionMs ?: 0L,
+                        isFinished = update.place?.isFinished == true,
+                        finishedAtMs = update.place?.finishedAtMs,
+                        startedAtMs = update.place?.startedAtMs,
+                        updatedAtMs = now,
+                        lastPlayedAtMs = existing.effectiveLastPlayedAtMs + 1,
+                        syncedAtMs = null,
+                    )
                 }
             }
         if (merged != null) {

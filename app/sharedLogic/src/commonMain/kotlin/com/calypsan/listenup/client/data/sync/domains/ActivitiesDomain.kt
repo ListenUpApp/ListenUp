@@ -11,10 +11,9 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  * append-only — a row is written exactly once and the existing row is authoritative
  * ([ConflictPolicy.AppendOnly], insert-if-absent in the apply).
  *
- * Firehose `Deleted` is [DeleteSemantics.CatchUpOnly]: the server does not emit activity tombstones over
- * the live tail (the feed is append-only); a defensive frame converges via catch-up, which carries
- * the full payload and soft-deletes by id. Full digest participation. [WriteTier.ServerOwned] —
- * clients never author activities.
+ * Firehose `Deleted` is a [DeleteSemantics.SoftDelete] by id: the server takes back the "started again" of a re-listen
+ * its listener has undone, and an open feed must drop the row then and there, since the cursor moves past the frame.
+ * Full digest participation. [WriteTier.ServerOwned] — clients never author activities.
  *
  * Unlike `listening_events`, the payload CARRIES its `userId` (activities are a cross-user feed, not
  * a per-user stream), so no signed-in-user stamping is needed — the row is written verbatim, and
@@ -37,10 +36,7 @@ internal fun activitiesDomain(database: ListenUpDatabase): MirroredDomain<Activi
         key = SyncDomains.ACTIVITIES,
         apply = ActivityMirrorApply(database),
         conflict = ConflictPolicy.AppendOnly(),
-        deletes =
-            DeleteSemantics.CatchUpOnly(
-                "server never emits activity tombstones on the firehose; catch-up converges them",
-            ),
+        deletes = DeleteSemantics.SoftDelete(database.activityDao()::softDelete),
         digest = fullDigest(database.activityDao()::digestRows),
         writes = WriteTier.ServerOwned,
         accessGate =

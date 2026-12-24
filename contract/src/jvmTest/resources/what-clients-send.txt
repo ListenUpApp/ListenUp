@@ -222,6 +222,10 @@ ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
 ReadingOrderService.removeReadingOrderEntry(id, entryId)
 ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
 
+[UNDO_RELISTEN] new #5fb8db292563
+RecordPositionRequest.deviceLabel
+RecordPositionRequest.undoesRelisten
+
 [READING_ORDER_PARTS] new #0896bbbda12f
 ReadingOrderPart.bookId
 ReadingOrderPart.first

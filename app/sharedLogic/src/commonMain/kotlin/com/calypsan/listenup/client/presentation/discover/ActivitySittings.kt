@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.api.dto.activity.RealListen
 import com.calypsan.listenup.api.dto.activity.Sitting
 import com.calypsan.listenup.api.dto.activity.groupIntoSittings
+import com.calypsan.listenup.client.domain.history.sessionSpan
 
 /**
  * The feed's listening rows as sittings: one line per sitting with a book, and none for a sitting too
@@ -102,5 +103,5 @@ private fun ActivityUiModel.isBooklessFleetingListen(): Boolean =
 private fun ActivityUiModel.listenSpan(): ListenSpan? {
     val book = bookId ?: return null
     if (type != ActivityType.LISTENING_SESSION) return null
-    return ListenSpan(userId = userId, bookId = book, startedAtMs = occurredAt - durationMs, endedAtMs = occurredAt)
+    return sessionSpan(userId = userId, bookId = book, endedAtMs = occurredAt, durationMs = durationMs)
 }

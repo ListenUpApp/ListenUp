@@ -61,12 +61,18 @@ class BookReadsRepository(
      * re-read. A below-threshold replay (e.g. finishing, then rewinding just the last chapter and
      * "finishing" again) instead moves the existing row's `finished_at` to this finish, so it counts as the
      * same read. That move may go backward: a reader who re-dates a finish to the day they picked is
-     * correcting the one read they made, and that day is the truth about it. The first-ever finish always appends; when the book's duration is unknown or zero the
-     * coverage can't be assessed, so it appends (matching the pre-rule always-append behavior).
+     * correcting the one read they made, and that day is the truth about it.
+     *
+     * A finish at the very moment of a read already here, the latest or an earlier one, is that read sent again, and
+     * merges into it: a jump into a finished book was undone, or the reader marked it finished on that day once more.
+     * (A finish that ends a re-listen never gets here with an old read's day: see [endsRelisten].)
+     *
+     * The first-ever finish always appends; when the book's duration is unknown or zero the coverage can't be
+     * assessed, so it appends (matching the pre-rule always-append behavior).
      *
      * The whole decision runs in one transaction so a concurrent completion can't interleave between
      * the coverage read and the write. Returns true when it appended a new read, and false when it
-     * merged into the previous one.
+     * merged into one that was there.
      *
      * [startedAtMs] is the day the reader said they started, when they picked one: the read — new or
      * merged into — keeps it as its start. Null leaves a merged read's start as it was.
@@ -82,20 +88,11 @@ class BookReadsRepository(
             // The id of the existing read to merge this finish into, or null to append a new read. The
             // first-ever finish (no previous row) always appends.
             val mergeIntoId: String? =
-                db.bookReadsQueries.latestFinishForUserBook(userId, bookId).executeAsOneOrNull()?.let { previous ->
-                    val duration = db.booksQueries.durationForBook(bookId).executeAsOneOrNull()
-                    val coverage =
-                        db.listeningEventsQueries
-                            .sumPositionDeltaForBookSince(
-                                userId = userId,
-                                bookId = bookId,
-                                sinceMs = previous.finished_at,
-                            ).executeAsOne()
-                    val isNewRead =
-                        duration == null || duration <= 0 ||
-                            coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
-                    if (isNewRead) null else previous.id
-                }
+                db.bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull()
+                    ?: db.bookReadsQueries.latestFinishForUserBook(userId, bookId).executeAsOneOrNull()?.let { last ->
+                        val isNewRead = db.isReReadSince(userId, bookId, sinceMs = last.finished_at)
+                        if (isNewRead) null else last.id
+                    }
             if (mergeIntoId == null) {
                 val _ =
                     db.bookReadsQueries.insertWithStart(
@@ -142,14 +139,54 @@ class BookReadsRepository(
             finishedAt = finished_at,
             source = source,
         )
-
-    private companion object {
-        /**
-         * A completion counts as a genuine re-read only when the user covered at least this fraction of
-         * the book's duration since their previous finish. Because coverage is derived from the
-         * `listening_events` primitive, this threshold is retroactively tunable — change it and run
-         * `BulkRecompute` to re-settle history.
-         */
-        const val RE_READ_COVERAGE_THRESHOLD = 0.5
-    }
 }
+
+/** Whether [userId] has a read of [bookId] finished at exactly [finishedAtMs]. Runs inside the caller's transaction. */
+internal fun ListenUpDatabase.hasReadFinishedAt(
+    userId: String,
+    bookId: String,
+    finishedAtMs: Long?,
+): Boolean =
+    finishedAtMs != null && bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull() != null
+
+/**
+ * Whether [userId], finishing [bookId] now, ends a re-listen, though the finish was sent with the day of a read already
+ * here ([sentFinishedAtMs]). A client that learned of a re-listen begun on another device can still hold the old finish
+ * day, and sends it with the new finish. A reader who marks the book finished on that same day once more, without
+ * having listened to it again, means the day they say.
+ *
+ * Runs inside the caller's transaction.
+ */
+internal fun ListenUpDatabase.endsRelisten(
+    userId: String,
+    bookId: String,
+    sentFinishedAtMs: Long,
+): Boolean {
+    if (!hasReadFinishedAt(userId, bookId, sentFinishedAtMs)) return false
+    val begunAtMs =
+        listenThroughsQueries.selectRelistenSince(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() ?: return false
+    return isReReadSince(userId, bookId, sinceMs = begunAtMs)
+}
+
+/** The re-read coverage rule: whether what [userId] heard of [bookId] since [sinceMs] makes a finish now a new read. */
+private fun ListenUpDatabase.isReReadSince(
+    userId: String,
+    bookId: String,
+    sinceMs: Long,
+): Boolean {
+    val duration = booksQueries.durationForBook(bookId).executeAsOneOrNull()
+    if (duration == null || duration <= 0) return true
+    val coverage =
+        listeningEventsQueries
+            .sumPositionDeltaForBookSince(userId = userId, bookId = bookId, sinceMs = sinceMs)
+            .executeAsOne()
+    return coverage >= (duration * RE_READ_COVERAGE_THRESHOLD).toLong()
+}
+
+/**
+ * A completion counts as a genuine re-read only when the user covered at least this fraction of
+ * the book's duration since their previous finish. Because coverage is derived from the
+ * `listening_events` primitive, this threshold is retroactively tunable — change it and run
+ * `BulkRecompute` to re-settle history.
+ */
+private const val RE_READ_COVERAGE_THRESHOLD = 0.5

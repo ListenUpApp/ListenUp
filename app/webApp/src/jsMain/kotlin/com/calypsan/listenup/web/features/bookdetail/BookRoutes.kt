@@ -26,6 +26,10 @@ import com.calypsan.listenup.web.features.chaptereditor.parseSelection
 import com.calypsan.listenup.web.features.hardcover.HardcoverMatchRoute
 import com.calypsan.listenup.web.features.hardcover.OpenBookHardcover
 import com.calypsan.listenup.web.features.hardcover.OpenHardcoverMatch
+import com.calypsan.listenup.web.features.listeninghistory.HistoryMemory
+import com.calypsan.listenup.web.features.listeninghistory.ListeningHistoryRoute
+import com.calypsan.listenup.web.features.listeninghistory.OpenBookListening
+import com.calypsan.listenup.web.features.listeninghistory.OpenListeningHistory
 import com.calypsan.listenup.web.features.match.BookMatchReceipt
 import com.calypsan.listenup.web.features.match.BookMatchRoute
 import com.calypsan.listenup.web.features.match.MatchDetailsGraph
@@ -44,6 +48,7 @@ import com.calypsan.listenup.web.nav.LEGACY_TAB_QUERY_KEY
 import com.calypsan.listenup.web.nav.SELECTION_QUERY_KEY
 import com.calypsan.listenup.web.nav.COMPARE_VIEW
 import com.calypsan.listenup.web.nav.HARDCOVER_KEY
+import com.calypsan.listenup.web.nav.HISTORY_KEY
 import com.calypsan.listenup.web.nav.MATCH_KEY
 import com.calypsan.listenup.web.nav.READERS_KEY
 import com.calypsan.listenup.web.nav.Route
@@ -119,6 +124,9 @@ internal fun BookRouteContent(
     openBookRatings: OpenBookRatings,
     openHardcoverMatch: OpenHardcoverMatch,
     openBookHardcover: OpenBookHardcover,
+    openListeningHistory: OpenListeningHistory,
+    openBookListening: OpenBookListening,
+    historyMemory: HistoryMemory,
     playback: PlaybackSession,
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
@@ -169,6 +177,11 @@ internal fun BookRouteContent(
             onOpenBook = { router.navigate(Routes.Book.detail(bookId)) },
             onOpenLibrary = { router.navigate(Routes.library) },
         )
+        return
+    }
+
+    if (subPage == HISTORY_KEY) {
+        ListeningHistoryRoute(route, router, bookId, openListeningHistory, historyMemory)
         return
     }
 
@@ -249,6 +262,7 @@ internal fun BookRouteContent(
         openBookReaders = openBookReaders,
         openBookRatings = openBookRatings,
         openBookHardcover = openBookHardcover,
+        openBookListening = openBookListening,
         playback = playback,
         onToast = onToast,
         onActionToast = onActionToast,
@@ -266,6 +280,7 @@ private fun BookDetailRoute(
     openBookReaders: OpenBookReaders,
     openBookRatings: OpenBookRatings,
     openBookHardcover: OpenBookHardcover,
+    openBookListening: OpenBookListening,
     playback: PlaybackSession,
     onToast: (String) -> Unit,
     onActionToast: ShowActionToast,
@@ -324,6 +339,7 @@ private fun BookDetailRoute(
         }
     }
     val hardcoverSession = rememberSession(bookId) { openBookHardcover(bookId) }
+    val listeningSession = rememberSession(bookId) { openBookListening(bookId) }
     // Sharing suspends (it asks the server who it is), and the press that starts it is not a
     // composition. `rememberCoroutineScope` ties the work to this page: navigate away mid-share and
     // it is cancelled rather than resolving into a toast over a book the reader has left.
@@ -349,6 +365,8 @@ private fun BookDetailRoute(
         onPlayFromChapter = { startMs -> playback.onPlayBook(BookId(bookId), startMs) },
         onOpenChapterMap = { router.navigate(Routes.Book.chapterMap(bookId)) },
         onOpenFiles = { router.navigate(Routes.Book.files(bookId)) },
+        listening = listeningSession.totals.collectAsState().value,
+        onOpenListening = { router.navigate(Routes.Book.history(bookId)) },
         isPreparing = playback.preparingBookId.collectAsState().value == bookId,
         onMarkComplete = detailSession.onMarkComplete,
         onDiscardProgress = detailSession.onDiscardProgress,

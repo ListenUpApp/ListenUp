@@ -45,6 +45,13 @@ interface HardcoverPushHook {
         startedAt: Long? = null,
     )
 
+    /** The listen-through that began at [startedAt] was undone: what still waits to be sent for it is not sent. */
+    suspend fun onStartWithdrawn(
+        userId: String,
+        bookId: String,
+        startedAt: Long,
+    )
+
     /** The hook that pushes nothing. */
     companion object {
         /** Pushes nothing. */
@@ -68,6 +75,12 @@ interface HardcoverPushHook {
                     bookId: String,
                     finishedAt: Long,
                     startedAt: Long?,
+                ) = Unit
+
+                override suspend fun onStartWithdrawn(
+                    userId: String,
+                    bookId: String,
+                    startedAt: Long,
                 ) = Unit
             }
     }
@@ -176,6 +189,14 @@ class HardcoverPushRecorder(
             startedAt = startedAt,
         )
         nudge.nudge(userId)
+    }
+
+    override suspend fun onStartWithdrawn(
+        userId: String,
+        bookId: String,
+        startedAt: Long,
+    ) {
+        outbox.dropListenThrough(userId = userId, bookId = bookId, listenThrough = startedAt)
     }
 
     /**

@@ -178,6 +178,8 @@ class PlaybackErrorHandler(
      *
      * [bookDurationMs] is the whole book's length, or 0 when unknown: a failure in the book's last
      * second ([FinishedPolicy.failureEndsBook]) finishes it rather than surfacing an error.
+     *
+     * [beforeSeek] is told where a recovery is about to send the player, so that is not taken for the listener's seek.
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun handle(
@@ -186,6 +188,7 @@ class PlaybackErrorHandler(
         currentBookId: BookId?,
         bookPositionMs: Long,
         bookDurationMs: Long,
+        beforeSeek: (mediaItemIndex: Int, positionMs: Long) -> Unit,
         onShowError: (AppError) -> Unit,
     ): Boolean {
         // ALWAYS save position first - position is sacred.
@@ -299,6 +302,7 @@ class PlaybackErrorHandler(
                     stuck.prepare()
 
                     if (currentPosition > 0) {
+                        beforeSeek(currentMediaItemIndex, currentPosition)
                         stuck.seekTo(currentMediaItemIndex, currentPosition)
                     }
 

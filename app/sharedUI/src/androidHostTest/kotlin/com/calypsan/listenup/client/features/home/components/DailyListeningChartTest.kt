@@ -122,4 +122,14 @@ class DailyListeningChartTest {
             spans[spans.size - 2].endInclusive shouldBeLessThan today.start
         }
     }
+
+    @Test
+    fun `labels make room for a Today wider than its column, in either direction`() {
+        val widths: List<Float> = [10f, 10f, 40f]
+        // Three columns of 20 with gaps of 5: Today, centred, would cross into the label before it.
+        weekChartLabelSpans(widths, chartWidth = 70f, barWidth = 20f, barSpacing = 5f, labelGap = 4f) shouldBe
+            [2f..12f, 16f..26f, 30f..70f]
+        weekChartLabelSpans(widths, chartWidth = 70f, barWidth = 20f, barSpacing = 5f, isRtl = true, labelGap = 4f) shouldBe
+            [58f..68f, 44f..54f, 0f..40f]
+    }
 }

@@ -98,6 +98,7 @@ class OnBookFinishedPreservesDownloadsTest :
                             positionRepository = positionRepository,
                             scope = CoroutineScope(dispatcher),
                             errorBus = ErrorBus(),
+                            saveDispatcher = dispatcher,
                         )
 
                     tracker.onBookFinished(BookId("b1"), positionMs = 1_000L, durationMs = 1_000L)

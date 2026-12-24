@@ -40,6 +40,7 @@ class ProgressTrackerDoesNotRecordEventsTest :
                             positionRepository = defaultPositionRepository(),
                             scope = CoroutineScope(queryContext),
                             errorBus = ErrorBus(),
+                            saveDispatcher = queryContext,
                         )
 
                     val bookId = BookId("book-1")

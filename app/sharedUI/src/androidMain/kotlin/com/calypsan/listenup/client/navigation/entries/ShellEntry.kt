@@ -37,6 +37,7 @@ import com.calypsan.listenup.client.navigation.BulkEdit
 import com.calypsan.listenup.client.navigation.CreateInvite
 import com.calypsan.listenup.client.navigation.DiscoverActivity
 import com.calypsan.listenup.client.navigation.CreateShelf
+import com.calypsan.listenup.client.navigation.ListeningHistory
 import com.calypsan.listenup.client.navigation.MyShelves
 import com.calypsan.listenup.client.navigation.ContributorDetail
 import com.calypsan.listenup.client.navigation.Notifications
@@ -163,6 +164,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                         onShelfClick = { shelfId -> backStack.add(ShelfDetail(shelfId)) },
                         onCreateShelf = { backStack.add(CreateShelf) },
                         onOpenReaders = { bookId -> backStack.add(BookDetail(bookId, BookDetailFocus.Readers)) },
+                        onOpenHistory = { date -> backStack.add(ListeningHistory(openAt = date)) },
                         onSeeAllShelves = { backStack.add(MyShelves) },
                         onEditSelected = { bookIds, endSelection ->
                             pendingSelectionExit.arm(endSelection)

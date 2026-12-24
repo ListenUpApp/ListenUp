@@ -59,7 +59,7 @@ class AutoRewindSeekTest :
         test("seeks the transport player, never the session player") {
             val player = FakeExoPlayer()
             val transport = FakeTransport(player = player, bookPositionMs = 2_980_000L)
-            val seeker = AutoRewindSeeker(transport) { singleFileTimeline }
+            val seeker = AutoRewindSeeker(transport, beforeSeek = { _, _ -> }) { singleFileTimeline }
 
             seeker.seekBack(5_000L)
 
@@ -72,7 +72,7 @@ class AutoRewindSeekTest :
         test("seeks in book-timeline coordinates, not chapter-relative ones") {
             val player = FakeExoPlayer()
             val transport = FakeTransport(player = player, bookPositionMs = 2_980_000L)
-            val seeker = AutoRewindSeeker(transport) { singleFileTimeline }
+            val seeker = AutoRewindSeeker(transport, beforeSeek = { _, _ -> }) { singleFileTimeline }
 
             val applied = seeker.seekBack(5_000L)
 
@@ -85,7 +85,7 @@ class AutoRewindSeekTest :
         test("resolves the rewound position across a multi-file book") {
             val player = FakeExoPlayer()
             val transport = FakeTransport(player = player, bookPositionMs = 905_000L)
-            val seeker = AutoRewindSeeker(transport) { twoFileTimeline }
+            val seeker = AutoRewindSeeker(transport, beforeSeek = { _, _ -> }) { twoFileTimeline }
 
             val applied = seeker.seekBack(5_000L)
 
@@ -97,7 +97,7 @@ class AutoRewindSeekTest :
         test("clamps at the start of the book rather than seeking negative") {
             val player = FakeExoPlayer()
             val transport = FakeTransport(player = player, bookPositionMs = 2_000L)
-            val seeker = AutoRewindSeeker(transport) { singleFileTimeline }
+            val seeker = AutoRewindSeeker(transport, beforeSeek = { _, _ -> }) { singleFileTimeline }
 
             val applied = seeker.seekBack(30_000L)
 
@@ -108,7 +108,7 @@ class AutoRewindSeekTest :
         test("falls back to a file-relative seek when no timeline is prepared") {
             val player = FakeExoPlayer(stubbedPosition = 40_000L)
             val transport = FakeTransport(player = player, bookPositionMs = 40_000L)
-            val seeker = AutoRewindSeeker(transport) { null }
+            val seeker = AutoRewindSeeker(transport, beforeSeek = { _, _ -> }) { null }
 
             seeker.seekBack(5_000L)
 
@@ -120,7 +120,7 @@ class AutoRewindSeekTest :
 
         test("does nothing when no transport player is available") {
             val transport = FakeTransport(player = null, bookPositionMs = 2_980_000L)
-            val seeker = AutoRewindSeeker(transport) { singleFileTimeline }
+            val seeker = AutoRewindSeeker(transport, beforeSeek = { _, _ -> }) { singleFileTimeline }
 
             seeker.seekBack(5_000L).shouldBeNull()
         }

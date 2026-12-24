@@ -52,6 +52,7 @@ private fun page(
     onOpenShelf: (String) -> Unit = {},
     onRetry: () -> Unit = {},
     onEditProfile: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
 ): HTMLElement {
     val host = document.createElement("div") as HTMLElement
     document.body!!.appendChild(host)
@@ -63,6 +64,7 @@ private fun page(
             onOpenShelf = onOpenShelf,
             onRetry = onRetry,
             onEditProfile = onEditProfile,
+            onOpenHistory = onOpenHistory,
         )
     }
     return host
@@ -89,6 +91,18 @@ class ProfilePageTest :
             val host = page(readyProfile(displayName = "Simon Hull"))
 
             (host.querySelector(".page-t") as HTMLElement).textContent shouldBe "Simon Hull"
+        }
+
+        test("your own profile leads to your listening history, and nobody else's does") {
+            var opened = false
+            val own = page(readyProfile(isOwnProfile = true), onOpenHistory = { opened = true })
+            val row = own.querySelector(".hl-link-row") as HTMLElement
+
+            row.textContent shouldBe "Listening history"
+            row.getAttribute("href") shouldBe "/history"
+            row.click()
+            opened shouldBe true
+            page(readyProfile(isOwnProfile = false)).querySelector(".hl-link-row") shouldBe null
         }
 
         test("the avatar asks for this user's own picture") {

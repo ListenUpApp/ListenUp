@@ -140,6 +140,8 @@ import org.w3c.dom.HTMLDialogElement
 import com.calypsan.listenup.web.features.sync.fixedDeadLetters
 import com.calypsan.listenup.web.features.sync.fixedSyncIndicator
 import com.calypsan.listenup.web.features.shelf.fixedMyShelves
+import com.calypsan.listenup.web.features.listeninghistory.fixedListeningHistory
+import com.calypsan.listenup.web.features.listeninghistory.fixedBookListening
 
 private const val DESKTOP_WIDTH = 1440
 
@@ -216,6 +218,8 @@ private fun Gate(
                 openHome = fixedHome(HomeUiState.Loading),
                 openDiscover = fixedDiscover(),
                 openActivityFeed = fixedActivityFeed(),
+                openListeningHistory = fixedListeningHistory(),
+                openBookListening = fixedBookListening(),
                 openSettings = fixedSettings(),
                 openSettingsSearch = FakeSettingsSearch().open,
                 openLicences = fixedLicences(LicencesUiState.Ready([])),

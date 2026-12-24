@@ -232,13 +232,19 @@ internal val Navigator.features: NavigatorFeatures
 internal external interface TimeOfDayFormat {
     var hour: String?
     var minute: String?
+    var timeZone: String?
 }
 
-/** Hour without padding, minute with it: "11:42 PM" or "23:42" by locale. */
-internal fun timeOfDayFormat(): TimeOfDayFormat =
+/**
+ * Hour without padding, minute with it: "11:42 PM" or "23:42" by locale. In [timeZone] (an IANA id), or the browser's
+ * own when null.
+ */
+internal fun timeOfDayFormat(timeZone: String? = null): TimeOfDayFormat =
     optionBag {
         hour = "numeric"
         minute = "2-digit"
+        // Left out rather than set to null, which `Intl` would read as a zone called "null".
+        timeZone?.let { zone -> this.timeZone = zone }
     }
 
 private external interface LocaleDate {

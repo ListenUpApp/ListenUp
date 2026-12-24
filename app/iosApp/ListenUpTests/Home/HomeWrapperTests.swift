@@ -97,8 +97,8 @@ struct HomeWrapperTests {
             currentStreakDays: 3,
             longestStreakDays: 5,
             dailyBuckets: [
-                DayBucket(dayOffsetFromToday: 0, totalSeconds: 1_800, isoDayOfWeek: 3),
-                DayBucket(dayOffsetFromToday: 1, totalSeconds: 3_600, isoDayOfWeek: 2)
+                DayBucket(dayOffsetFromToday: 0, totalSeconds: 1_800, date: "2026-12-16"),
+                DayBucket(dayOffsetFromToday: 1, totalSeconds: 3_600, date: "2026-12-15")
             ],
             topGenres: [
                 GenreShare(genreName: "Fantasy", totalSeconds: 6_000),
@@ -117,6 +117,7 @@ struct HomeWrapperTests {
         #expect(mapped.days[0].dayOffset == 0)
         #expect(mapped.days[0].isoDayOfWeek == 3)
         #expect(mapped.days[1].isoDayOfWeek == 2)
+        #expect(mapped.days.map(\.date) == ["2026-12-16", "2026-12-15"])
         #expect(mapped.days[0].seconds == 1_800)
         #expect(mapped.days[1].seconds == 3_600)
         // maxDaySeconds is the KMP computed scaling helper (max across buckets).

@@ -304,7 +304,7 @@ class SyncDomainCompletenessSpec :
                 catalog.mirrored
                     .filter { it.deletes is DeleteSemantics.CatchUpOnly }
                     .map { it.key.name }
-                    .toSet() shouldBe setOf("playback_positions", "listening_events", "activities", "user_stats")
+                    .toSet() shouldBe setOf("playback_positions", "listening_events", "user_stats")
 
                 catalog.mirrored
                     .filter { it.digest is DigestParticipation.OptOut }

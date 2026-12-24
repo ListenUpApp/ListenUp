@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.playback.ProgressTracker
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,6 +31,8 @@ private val SLOW_CLOSE = 1.seconds
  * Nobody is signed out. The tokens, the library and any unsent edit stay in the profile's own storage for next time.
  */
 internal suspend fun closeProfileGraph(koin: Koin) {
+    // The listener's last places and an Undo may still wait their turn. They are edits to send too.
+    koin.getOrNull<ProgressTracker>()?.run { places.awaitWaiting() }
     sendUnsentEdits(koin)
     koin.get<SyncRepository>().disconnect()
     koin.get<DownloadService>().haltAll()

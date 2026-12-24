@@ -140,7 +140,7 @@ data class DeviceInfoProbe(
     val clientName: String?,
     /** [DeviceInfo.clientVersion] from the resolved provider. */
     val clientVersion: String?,
-    /** [DeviceInfo.deviceName] from the resolved provider — the truncated user agent. */
+    /** [DeviceInfo.deviceName] from the resolved provider — the browser in words. */
     val deviceName: String?,
 )
 

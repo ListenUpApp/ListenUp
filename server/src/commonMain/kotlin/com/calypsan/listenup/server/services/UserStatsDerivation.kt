@@ -29,22 +29,40 @@ suspend fun reconcileBookReadsFromPositions(
 ) {
     suspendTransaction(sql) {
         sql.playbackPositionsQueries.selectFinishedBooksForUser(userId).executeAsList().forEach { finished ->
-            val alreadyLogged = sql.bookReadsQueries.existsForUserBook(userId, finished.book_id).executeAsOne()
-            if (!alreadyLogged) {
-                val _ =
-                    sql.bookReadsQueries.insert(
-                        id = Uuid.random().toString(),
-                        user_id = userId,
-                        book_id = finished.book_id,
-                        // The day the reader said they finished, when the position kept one — the
-                        // completion cascade that was lost would have dated the read by it too.
-                        finished_at = resolveFinishedAt(finished.finished_at, nowMs) ?: finished.last_played_at,
-                        source = BookReadSource.RECONCILE,
-                        created_at = nowMs,
-                    )
-            }
+            sql.keepReadOfFinish(
+                userId = userId,
+                bookId = finished.book_id,
+                finishedAt = finished.finished_at,
+                lastPlayedAt = finished.last_played_at,
+                nowMs = nowMs,
+            )
         }
     }
+}
+
+/**
+ * Gives [bookId], standing finished for [userId], the read that was never recorded for it, unless it has one. Tells
+ * no one: the finish is old news. Runs inside the caller's transaction.
+ */
+internal fun ListenUpDatabase.keepReadOfFinish(
+    userId: String,
+    bookId: String,
+    finishedAt: Long?,
+    lastPlayedAt: Long,
+    nowMs: Long,
+) {
+    if (bookReadsQueries.existsForUserBook(userId, bookId).executeAsOne()) return
+    val _ =
+        bookReadsQueries.insert(
+            id = Uuid.random().toString(),
+            user_id = userId,
+            book_id = bookId,
+            // The day the reader said they finished, when the position kept one — the
+            // completion cascade that was lost would have dated the read by it too.
+            finished_at = resolveFinishedAt(finishedAt, nowMs) ?: lastPlayedAt,
+            source = BookReadSource.RECONCILE,
+            created_at = nowMs,
+        )
 }
 
 /**

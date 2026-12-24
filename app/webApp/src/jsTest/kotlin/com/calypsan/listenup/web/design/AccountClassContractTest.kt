@@ -184,11 +184,11 @@ private fun notificationPrefShapes(): Map<String, @Composable () -> Unit> =
 private fun profileShapes(): Map<String, @Composable () -> Unit> =
     shapes(
         shape("profile #1: { ProfilePage(readyProfile(), onOpenBook") {
-            ProfilePage(readyProfile(), onOpenBook = {}, onOpenShelf = {}, onRetry = {}, onEditProfile = {})
+            ProfilePage(readyProfile(), onOpenBook = {}, onOpenShelf = {}, onRetry = {}, onEditProfile = {}, onOpenHistory = {})
         },
         // Own profile, for `.prof-edit` — it renders nowhere else.
         shape("profile #2: { ProfilePage(readyProfile(isOwnProfile") {
-            ProfilePage(readyProfile(isOwnProfile = true), {}, {}, {}, {})
+            ProfilePage(readyProfile(isOwnProfile = true), {}, {}, {}, {}, {})
         },
         shape("profile #3: { ProfilePage( state = readyProfile(rece") {
             ProfilePage(
@@ -197,13 +197,14 @@ private fun profileShapes(): Map<String, @Composable () -> Unit> =
                 onOpenShelf = {},
                 onRetry = {},
                 onEditProfile = {},
+                onOpenHistory = {},
             )
         },
         shape("profile #4: { ProfilePage(UserProfileUiState.Error(N") {
-            ProfilePage(UserProfileUiState.Error("No such listener."), {}, {}, {}, {})
+            ProfilePage(UserProfileUiState.Error("No such listener."), {}, {}, {}, {}, {})
         },
         shape("profile #5: { ProfilePage(UserProfileUiState.Loading") {
-            ProfilePage(UserProfileUiState.Loading, {}, {}, {}, {})
+            ProfilePage(UserProfileUiState.Loading, {}, {}, {}, {}, {})
         },
     )
 

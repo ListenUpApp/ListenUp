@@ -295,12 +295,13 @@ class NativePlayerEngine internal constructor(
 
     override fun seekTo(positionMs: Long) {
         this.positionMs.value = positionMs
-        if (restartFrom == null) {
+        val start = restartFrom
+        if (start == null) {
             send(EngineCommand.SeekTo(positionMs))
             return
         }
-        // Swift holds no audio to seek: the fresh prepare starts here instead.
-        restartFrom = PlaybackStart.At(positionMs)
+        // Swift holds no audio to seek: the fresh prepare starts here instead. A listen it goes on with stays one.
+        restartFrom = PlaybackStart.At(positionMs, isGoingOn = start.goesOn)
         if (reprepare?.isActive == true) {
             cancelReprepare()
             play()
@@ -455,8 +456,10 @@ class NativePlayerEngine internal constructor(
                 failure
             }
         error.value = dropped
-        if (loadedBookId.value != null) restartFrom = PlaybackStart.Resume
-        if (dropped is PlaybackError.ConnectionLost && (isListening || isRecoveryReload)) {
+        // A listen broken off goes on: a book marked finished meanwhile stays finished.
+        val breaksOffListen = isListening || isRecoveryReload
+        if (loadedBookId.value != null) restartFrom = if (breaksOffListen) PlaybackStart.GoOn else PlaybackStart.Resume
+        if (dropped is PlaybackError.ConnectionLost && breaksOffListen) {
             scheduleDropRecovery()
         } else {
             cancelDropRecovery()
@@ -477,8 +480,9 @@ class NativePlayerEngine internal constructor(
             "Direct play of ${bookId.value} failed (${failure.debugInfo ?: failure.code}); preparing a server transcode"
         }
         isTranscoding = true
-        restartFrom = PlaybackStart.Resume
-        prepareAgain(bookId, PlaybackStart.Resume, transcodeFallbackFrom = failure)
+        // The same start again: the first prepare has already decided whether a finished book starts over.
+        restartFrom = PlaybackStart.GoOn
+        prepareAgain(bookId, PlaybackStart.GoOn, transcodeFallbackFrom = failure)
         return true
     }
 

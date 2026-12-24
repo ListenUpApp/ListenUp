@@ -13,6 +13,7 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
+import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
 import kotlin.time.Duration.Companion.minutes
@@ -104,6 +105,171 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
+    fun `a book marked finished while it plays stays finished however often it waits for audio`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            repeat(2) {
+                playerPositionMs += LATER_PLACE_MS - SAVED_PLACE_MS
+                soundStops(Player.STATE_BUFFERING)
+                soundReturns()
+            }
+
+            positions.row.isFinished shouldBe true
+        }
+
+    @Test
+    fun `a pause and Play of a book marked finished is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            soundStops(Player.STATE_READY)
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `Play from outside the app after a failure broke off the listen keeps a finished book finished`() =
+        withRig {
+            plays()
+            positions.markFinished()
+            val finished = positions.row
+
+            // The app pauses the player that failed. The headset's Play then reaches the player and not the app.
+            soundStops(Player.STATE_IDLE)
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            brokenOffByFailure = BOOK
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe true
+            positions.row.positionMs shouldBe finished.positionMs
+        }
+
+    @Test
+    fun `Play from outside the app after a failure while paused is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            soundStops(Player.STATE_IDLE)
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a pause and Play while the book waits for audio is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            soundStops(Player.STATE_BUFFERING)
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book moved by the listener is a new start, though it too waits for audio`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            // The player tells of the seek before the stop it causes.
+            isMovedTo(LATER_PLACE_MS)
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book marked finished stays finished when the app rewinds a little after a long wait`() =
+        withRig {
+            plays()
+            positions.markFinished()
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+
+            val _ = autoRewind.seekBack(5.seconds.inWholeMilliseconds)
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+
+            playerPositionMs shouldBe SAVED_PLACE_MS - 5.seconds.inWholeMilliseconds
+            positions.row.isFinished shouldBe true
+        }
+
+    @Test
+    fun `a book marked finished stays finished when a stuck player is freed`() =
+        withRig {
+            plays()
+            positions.markFinished()
+            soundStops(Player.STATE_IDLE)
+
+            recoversFromStuck() shouldBe true
+            seeks shouldBe 1
+            soundReturns()
+
+            positions.row.isFinished shouldBe true
+        }
+
+    @Test
+    fun `a seek of the app's own that came to nothing hides none by the listener`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            bookkeeper.continuity.appSeeks(mediaItemIndex = 0, positionMs = SAVED_PLACE_MS)
+            isMovedTo(LATER_PLACE_MS)
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a seek of the app's own that came to nothing is forgotten once the book has sounded`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            bookkeeper.continuity.appSeeks(mediaItemIndex = 0, positionMs = LATER_PLACE_MS)
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+            isMovedTo(LATER_PLACE_MS)
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book played again from its end is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            soundStops(Player.STATE_ENDED)
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
     fun `a teardown of a book that is loaded but never played claims nothing`() =
         withRig {
             knownBook.value = BOOK
@@ -139,16 +305,39 @@ private class BookkeeperRig(
     val serviceScope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
     val knownBook = MutableStateFlow<BookId?>(null)
     var isPlayerPlaying = false
+    var isPlayWanted = true
+    private var playerState = Player.STATE_READY
     var playerPositionMs = SAVED_PLACE_MS
     val positions = OneBookPositions(isFinished)
 
+    /** The book whose listen a failure broke off, as the app's session tells it. */
+    var brokenOffByFailure: BookId? = null
+
+    /** How often the app itself moved the player. */
+    var seeks = 0
+        private set
+
     private val player =
-        mock<Player>(MockMode.autofill) {
+        mock<ExoPlayer>(MockMode.autofill) {
             every { isPlaying } calls { isPlayerPlaying }
+            every { playWhenReady } calls { isPlayWanted }
+            every { playbackState } calls { playerState }
             every { currentPosition } calls { playerPositionMs }
             every { duration } returns DURATION_MS
             every { playbackParameters } returns PlaybackParameters(1.0f)
+            every { seekTo(any<Int>(), any<Long>()) } calls { seekedTo(it.arg(1)) }
+            every { seekTo(any<Long>()) } calls { seekedTo(it.arg(0)) }
         }
+
+    private val progressTracker =
+        ProgressTracker(
+            downloadRepository = mock(MockMode.autoUnit),
+            positionRepository = positions,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            errorBus = ErrorBus(),
+            nowMillis = { NOW },
+            saveDispatcher = Dispatchers.Unconfined,
+        )
 
     val bookkeeper =
         PlaybackBookkeeper(
@@ -171,24 +360,77 @@ private class BookkeeperRig(
                     every { currentTimeline } returns MutableStateFlow(null)
                 },
             playbackStateWriter = mock(MockMode.autoUnit),
-            progressTracker =
-                ProgressTracker(
-                    downloadRepository = mock(MockMode.autoUnit),
-                    positionRepository = positions,
-                    scope = CoroutineScope(Dispatchers.Unconfined),
-                    errorBus = ErrorBus(),
-                    nowMillis = { NOW },
-                ),
+            progressTracker = progressTracker,
             listeningSpans = NoListeningSpans,
             sleepTimerManager = SleepTimerManager(serviceScope),
             refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication()),
+            goesOnAfterFailure = { it == brokenOffByFailure },
         )
+
+    private fun seekedTo(positionMs: Long) {
+        seeks++
+        isMovedTo(positionMs)
+    }
+
+    /** The player tells of a move, whoever asked for it. */
+    fun isMovedTo(positionMs: Long) {
+        playerPositionMs = positionMs
+        bookkeeper.continuity.moved(mediaItemIndex = 0, positionMs = positionMs)
+    }
+
+    val autoRewind =
+        AutoRewindSeeker(
+            transport =
+                object : PlaybackTransport {
+                    override fun activeTransportPlayer(): Player = player
+
+                    override fun bookRelativePositionMs(): Long = playerPositionMs
+
+                    override fun applyResumeSpeed(speed: Float) = Unit
+                },
+            beforeSeek = bookkeeper.continuity::appSeeks,
+            timelineProvider = { null },
+        )
+
+    suspend fun recoversFromStuck(): Boolean =
+        PlaybackErrorHandler(progressTracker, tokenProvider = NoTokens).handle(
+            error = PlaybackErrorHandler.ClassifiedError.Stuck("stuck"),
+            player = player,
+            currentBookId = BOOK,
+            bookPositionMs = playerPositionMs,
+            bookDurationMs = DURATION_MS,
+            beforeSeek = bookkeeper.continuity::appSeeks,
+            onShowError = {},
+        )
+
+    fun plays() {
+        knownBook.value = BOOK
+        soundReturns()
+    }
+
+    fun soundStops(state: Int) {
+        playerState = state
+        isPlayerPlaying = false
+        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = false)
+    }
+
+    fun soundReturns() {
+        playerState = Player.STATE_READY
+        isPlayerPlaying = true
+        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = true)
+    }
 
     fun playsBeforeTheBookIsKnown() {
         isPlayerPlaying = true
         bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = true)
         knownBook.value = BOOK
     }
+}
+
+private object NoTokens : AudioTokenRecovery {
+    override fun currentToken(): String? = null
+
+    override suspend fun refresh() = Unit
 }
 
 private object NoListeningSpans : ListeningSpans {
@@ -230,6 +472,10 @@ private class OneBookPositions(
         )
         private set
 
+    fun markFinished() {
+        row = row.copy(isFinished = true)
+    }
+
     override suspend fun get(bookId: BookId): AppResult<PlaybackPosition?> = AppResult.Success(row)
 
     override suspend fun savePlaybackState(
@@ -251,8 +497,8 @@ private class OneBookPositions(
                     if (isNewer) row.copy(positionMs = update.positionMs, lastPlayedAtMs = update.observedAt) else row
                 }
 
-                PlaybackUpdate.Restart -> {
-                    row.copy(positionMs = 0L, isFinished = false, lastPlayedAtMs = NOW)
+                is PlaybackUpdate.Restart -> {
+                    row.copy(positionMs = update.positionMs, isFinished = false, lastPlayedAtMs = NOW)
                 }
 
                 is PlaybackUpdate.Position,
@@ -266,6 +512,7 @@ private class OneBookPositions(
                 is PlaybackUpdate.MarkComplete,
                 PlaybackUpdate.DiscardProgress,
                 is PlaybackUpdate.DismissFinishedCard,
+                is PlaybackUpdate.PutBack,
                 -> {
                     error("$update is not part of these tests")
                 }

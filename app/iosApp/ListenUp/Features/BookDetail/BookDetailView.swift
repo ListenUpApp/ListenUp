@@ -248,6 +248,7 @@ struct BookDetailView: View {
                     if observer.layout.showsPlayback {
                         listenUnit(observer)
                     }
+                    BookListeningRow(bookId: bookId)
                     socialLine(observer, proxy: proxy)
                 }
                 .padding(.horizontal)
@@ -293,6 +294,7 @@ struct BookDetailView: View {
                 if observer.layout.showsPlayback {
                     listenUnit(observer)
                 }
+                BookListeningRow(bookId: bookId)
                 socialLine(observer, proxy: proxy)
                 lastMatchSection(observer)
             }

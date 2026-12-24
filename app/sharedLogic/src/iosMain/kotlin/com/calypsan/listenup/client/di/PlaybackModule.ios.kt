@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceInfoProvider
+import com.calypsan.listenup.client.device.hardwareIdentifier
 import com.calypsan.listenup.client.download.AppleDownloadEnqueuer
 import com.calypsan.listenup.client.download.AppleDownloadService
 import com.calypsan.listenup.client.download.DownloadEnqueuer
@@ -125,6 +126,7 @@ internal val iosPlaybackModule: Module =
                     clientName = "ListenUp iOS",
                     clientVersion = clientVersion,
                     deviceName = platform.UIKit.UIDevice.currentDevice.name,
+                    deviceModel = hardwareIdentifier(),
                 )
             }
         }

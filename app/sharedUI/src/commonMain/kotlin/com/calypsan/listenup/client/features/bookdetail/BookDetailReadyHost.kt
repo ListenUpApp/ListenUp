@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Modifier
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.domain.model.BookDetail
@@ -97,6 +98,7 @@ internal fun BookDetailReadyContent(
     onFindHardcoverMatch: ((bookId: String) -> Unit)?,
     onCollectionClick: ((collectionId: String) -> Unit)?,
     landOnReaders: Boolean,
+    listeningRow: @Composable (Modifier) -> Unit,
 ) {
     val platformActions: BookDetailPlatformActions = koinInject()
     val instanceRepository: InstanceRepository = koinInject()
@@ -155,6 +157,7 @@ internal fun BookDetailReadyContent(
         documents = documents,
         isPreparing = isPreparing,
         lastMatchRow = { modifier -> LastMatchHost(viewModel = viewModel, modifier = modifier) },
+        listeningRow = listeningRow,
         landOnReaders = landOnReaders,
     )
 

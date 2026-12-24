@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.playback
 import com.calypsan.listenup.client.TestData
 import com.calypsan.listenup.client.data.repository.LoadedBookRepositoryImpl
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeBookAvailability
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
@@ -36,6 +37,8 @@ internal class PlayerSessionRig(
     offlineCopiesSupported: Boolean = true,
     /** A real dispatcher for the session instead of the test scheduler (a JVM thread-confinement spec). */
     playerContext: CoroutineContext? = null,
+    /** A real repository (over an in-memory database) in place of the fake [positions]. */
+    positionRepository: PlaybackPositionRepository? = null,
     /** A real engine (say a [ManagedPlayerEngine] over fakes) in place of [engine], built on the rig's scope. */
     playerEngine: ((CoroutineScope) -> PlayerEngine)? = null,
 ) {
@@ -54,6 +57,7 @@ internal class PlayerSessionRig(
     val store = FakeLoadedBookStore(storedBookId)
     val books = FakeBookRepository()
     val positions = FakePlaybackPositionRepository()
+    private val activePositions: PlaybackPositionRepository = positionRepository ?: positions
     val downloads = FakeDownloadRepository()
     val inbox = FakeInboxRepository()
     val network = FakeNetworkMonitor()
@@ -63,14 +67,14 @@ internal class PlayerSessionRig(
     val preferences = FakePlaybackPreferences()
     val sleep = SleepTimerManager(scope, nowMillis = { 0L }, elapsedMillis = { testScope.testScheduler.currentTime })
     val home = FakeHomeRepository()
-    val loadedBooks = LoadedBookRepositoryImpl(store, books, positions, home, activeEngine)
+    val loadedBooks = LoadedBookRepositoryImpl(store, books, activePositions, home, activeEngine)
     val session =
         PlayerSession(
             engine = activeEngine,
             loadedBooks = loadedBooks,
             bookRepository = books,
             downloadRepository = downloads,
-            positionRepository = positions,
+            positionRepository = activePositions,
             availability = availability,
             inboxRepository = inbox,
             networkMonitor = network,

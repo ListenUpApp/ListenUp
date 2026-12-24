@@ -52,6 +52,7 @@ private val LargeTextBarPadding = 16.dp
  * @param title Bar title text; announced as a heading.
  * @param modifier Modifier for the bar.
  * @param subtitle Optional second line under the title (e.g. which book an editor is editing).
+ * @param subtitleOverflow Where [subtitle] is cut when it doesn't fit its line.
  * @param onBack If non-null, renders a leading navigation [IconButton] that invokes it.
  * @param navigationIcon The leading glyph — Back by default; a Close where the bar dismisses a
  *   pane or an overlay rather than stepping back.
@@ -70,6 +71,7 @@ fun ListenUpTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    subtitleOverflow: TextOverflow = TextOverflow.Ellipsis,
     onBack: (() -> Unit)? = null,
     navigationIcon: ImageVector = ListenUpIcons.ArrowBack,
     navigationContentDescription: String? = null,
@@ -118,7 +120,7 @@ fun ListenUpTopAppBar(
                         style = subtitleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = subtitleOverflow,
                     )
                 }
             }

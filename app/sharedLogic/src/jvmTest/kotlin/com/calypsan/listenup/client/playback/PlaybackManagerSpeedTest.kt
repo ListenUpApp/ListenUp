@@ -37,6 +37,7 @@ import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -307,6 +308,34 @@ class PlaybackManagerSpeedTest :
                                 it is PlaybackUpdate.Speed && it.speed == 2.0f && it.custom
                             },
                         )
+                    }
+                }
+            } finally {
+                db.close()
+            }
+        }
+
+        // -------------------------------------------------------------------------
+        // Test 4 — a book shows the speed it was prepared at, though no player ever says so
+        // -------------------------------------------------------------------------
+
+        test("a book shows its own speed from the start, also when the player it lands in already runs at it") {
+            val db = createInMemoryTestDatabase()
+            try {
+                runTest {
+                    seedBookAndAudioFiles(db)
+                    val playbackPreferences: PlaybackPreferences = mock()
+                    everySuspend { playbackPreferences.getDefaultPlaybackSpeed() } returns 1.5f
+                    everySuspend { playbackPreferences.getDefaultVolumeBoostDb() } returns 0.0f
+                    val manager = createPlaybackManager(db = db, playbackPreferences = playbackPreferences)
+
+                    // Android's player keeps its speed when it is emptied, and only ever reports a change of it.
+                    repeat(2) {
+                        manager.clearPlayback()
+                        val _ = manager.prepareForPlayback(BookId("book-1"), start = PlaybackStart.Resume)
+                        manager.activateBook(BookId("book-1"))
+
+                        manager.playbackSpeed.value shouldBe 1.5f
                     }
                 }
             } finally {

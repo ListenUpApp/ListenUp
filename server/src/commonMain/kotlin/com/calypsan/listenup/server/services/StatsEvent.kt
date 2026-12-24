@@ -4,6 +4,15 @@ import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import kotlin.time.Instant
 
 /**
+ * A listener undid the jump that began a re-listen of a finished book.
+ *
+ * @property deviceLabel the name of the device they did it on, as its listening events have it.
+ */
+data class RelistenUndo(
+    val deviceLabel: String?,
+)
+
+/**
  * Every server-side trigger that affects a user's stats. The sole input to [StatsRecorder.record] —
  * the single choke-point through which `user_stats`, the `public_profiles` projection, the per-
  * completion `book_reads` log, and stats-derived activity rows are written. Durable interface: this
@@ -29,12 +38,14 @@ sealed interface StatsEvent {
      * windowed recompute, and the `FINISHED_BOOK` activity's `occurred_at`, all from one timestamp.
      * [startedAt] is the day the reader said they started this read, when they picked one — it dates
      * the read's start (`book_reads.started_at`, and the Hardcover FINISH); null when they picked none.
+     * [undo] is set when the finish is an old one put back, so the re-listen begun since never was.
      */
     data class BookCompleted(
         override val userId: String,
         val bookId: String,
         val occurredAt: Instant,
         val startedAt: Instant? = null,
+        val undo: RelistenUndo? = null,
     ) : StatsEvent
 
     /**
