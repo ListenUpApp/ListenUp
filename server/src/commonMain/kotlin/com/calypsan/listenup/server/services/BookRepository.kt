@@ -73,6 +73,7 @@ class BookRepository(
     bookMoodRepository: com.calypsan.listenup.server.sync.BookMoodRepository? = null,
     entityRepository: com.calypsan.listenup.server.sync.EntityRepository? = null,
     worldEventRepository: com.calypsan.listenup.server.sync.WorldEventRepository? = null,
+    readingOrderPartRepository: com.calypsan.listenup.server.sync.ReadingOrderPartRepository? = null,
     orphanParentPurger: OrphanParentPurger? = null,
     homeDir: Path? = null,
     coverImageStore: CoverImageStore? = null,
@@ -157,6 +158,7 @@ class BookRepository(
             bookGenreWriter = bookGenreWriter,
             coverWriter = coverWriter,
             writeSystemMembership = ::writeSystemMembership,
+            matchPartsAgain = { bookId, chapters -> readingOrderPartRepository?.matchAgain(bookId, chapters) },
         )
 
     /** Tag junction write helper — add-only on rescan, null when tags domain is not wired. */
