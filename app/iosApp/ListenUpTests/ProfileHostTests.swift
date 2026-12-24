@@ -15,14 +15,13 @@ struct ProfileHostTests {
     @Test func leavingWaitsForTheScreensBeforePuttingTheProfileAway() async {
         var order: [String] = []
         let host = ProfileHost(putAway: { order.append("put away") }, start: {})
-        var screens: ProfileScreens? = host.openScreens()
+        let screens = host.openScreens()
         let leaving = Task { await host.leave() }
         await awaitObservation { host.isSwitching }
 
         #expect(order.isEmpty)
-        #expect(screens != nil)
         order.append("screens gone")
-        screens = nil
+        screens.wentAway()
         await leaving.value
 
         #expect(order == ["screens gone", "put away"])
@@ -66,6 +65,21 @@ struct ProfileHostTests {
         await #expect(throws: CancellationError.self) { try await cancelled.value }
         host.enter()
         try await waiting.value
+    }
+
+    /// What every screen's environment holds can outlive the screens, and must not keep listening to a closed profile.
+    @Test func aBridgeMadeForAProfileEndsWithIt() async {
+        let host = ProfileHost(putAway: {}, start: {})
+        var ended: [String] = []
+        let profiles = FlowBridge.endingWithProfile(host)
+        profiles.onRelease { ended.append("profile's") }
+        let apps = FlowBridge()
+        apps.onRelease { ended.append("app's") }
+
+        await host.leave()
+
+        #expect(ended == ["profile's"])
+        withExtendedLifetime((profiles, apps)) {}
     }
 
     @Test func theHostDoesNotKeepAFollowerAlive() async {

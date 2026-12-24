@@ -133,7 +133,10 @@ private struct RootView: View {
             .animation(.smooth(duration: 0.3), value: auth.state)
             // A window already active when it appears gets no scene-phase change, so it reports here.
             .onAppear { if scenePhase == .active { frontRoot.became(windowID) } }
-            .onDisappear { frontRoot.wentAway(windowID) }
+            .onDisappear {
+                frontRoot.wentAway(windowID)
+                screens.wentAway()
+            }
             // Start realtime sync once authenticated (initial pull + SSE firehose), mirroring the
             // Compose `MainActivity`/`AppShell`. Without this the library never populates on iOS.
             .onChange(of: auth.state, initial: true) { _, newState in
@@ -281,8 +284,10 @@ private struct RootView: View {
             }
             // The player's Sign in (a session-expired book with nothing downloaded) opens the same sheet; the
             // front window's shell claims the request and calls this.
-            .environment(\.presentSignIn) {
-                if auth.state == .sessionLapsed { showReauthSheet = true }
+            // It captures no view: UIKit can keep an environment long after its screens (a refresh control does), and
+            // this one would keep every observer here with it, one set for each change of profile.
+            .environment(\.presentSignIn) { [weak auth, sheet = $showReauthSheet] in
+                if auth?.state == .sessionLapsed { sheet.wrappedValue = true }
             }
     }
 
@@ -312,7 +317,7 @@ private struct RootView: View {
 
     private var authenticatedPhase: some View {
         ShellCoveringHost(phase: readiness.phase) {
-            MainTabView()
+            MainTabView(owner: auth.signedInUserId)
         } cover: { covering in
             switch covering {
             case .none, .launch:

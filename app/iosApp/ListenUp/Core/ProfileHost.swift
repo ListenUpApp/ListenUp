@@ -84,7 +84,7 @@ final class ProfileHost {
         followers.removeAll { $0.value == nil || $0.value === follower }
     }
 
-    /// What a window keeps for as long as its screens exist.
+    /// What a window keeps for its screens, and tells when they are gone.
     func openScreens() -> ProfileScreens {
         let opened = ProfileScreens()
         screens.removeAll { $0.value == nil }
@@ -94,7 +94,7 @@ final class ProfileHost {
 
     private func screensAreGone() async {
         let deadline = ContinuousClock.now + Self.screensLimit
-        while screens.contains(where: { $0.value != nil }) {
+        while screens.contains(where: { $0.value?.areShown == true }) {
             guard ContinuousClock.now < deadline else {
                 Log.warning("A profile is closing with a window's screens still there")
                 return
@@ -104,8 +104,15 @@ final class ProfileHost {
     }
 }
 
-/// Held by a window's screens and by nothing else, so its end is theirs.
-final class ProfileScreens {}
+/// One window's screens, from when it opens a profile until it takes them down.
+///
+/// The window says when they are gone. Waiting for their memory instead would never end in time: SwiftUI holds on to the
+/// last screens' environment until the next ones are up.
+final class ProfileScreens {
+    fileprivate var areShown = true
+
+    func wentAway() { areShown = false }
+}
 
 private struct Weak<Value> {
     private weak var object: AnyObject?
