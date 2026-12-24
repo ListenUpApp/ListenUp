@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.serversupport
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -395,7 +396,7 @@ class ServerSupportSnapshotExportTest {
     private fun show(
         isDark: Boolean = false,
         content: @Composable () -> Unit,
-    ) = composeRule.setContent {
+    ) = composeRule.setOptionContent {
         UnderStatusBar(height = 32.dp) {
             ListenUpTheme(darkTheme = isDark, dynamicColor = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content)

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.contributordetail
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,7 +26,7 @@ class ContributorAdjustPhotoMenuTest {
         canEditMetadata: Boolean,
         hasPhoto: Boolean,
         photoFraming: FeatureAvailability = FeatureAvailability.Available,
-    ) = compose.setContent {
+    ) = compose.setOptionContent {
         MaterialTheme {
             NavigationBar(
                 onBackClick = {},

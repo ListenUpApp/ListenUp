@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.serversupport
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.calypsan.listenup.client.design.components.LocalAskServerAgain
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -49,13 +51,15 @@ class MarkFinishedLandscapeExportTest {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
             ListenUpTheme(darkTheme = false, dynamicColor = false) {
-                MarkCompleteDialog(
-                    startedAtMs = null,
-                    onConfirm = { _, _ -> },
-                    onDismiss = {},
-                    startDay = needs("0.9.7"),
-                    finishDay = needs("0.9.4"),
-                )
+                CompositionLocalProvider(LocalAskServerAgain provides {}) {
+                    MarkCompleteDialog(
+                        startedAtMs = null,
+                        onConfirm = { _, _ -> },
+                        onDismiss = {},
+                        startDay = needs("0.9.7"),
+                        finishDay = needs("0.9.4"),
+                    )
+                }
             }
         }
         letPass(millis = 500)

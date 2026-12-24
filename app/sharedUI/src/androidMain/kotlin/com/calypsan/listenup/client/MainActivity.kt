@@ -473,10 +473,16 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
                 modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                CompositionLocalProvider(LocalAskServerAgain provides koinInject<ServerSupportRefresh>()::askAgain) {
-                    ListenUpNavigation()
-                }
+                AskOpenProfilesServer { ListenUpNavigation() }
             }
         }
     }
 }
+
+/** Lets a grayed option in [content] ask the server of the profile that is open what it supports now. */
+@Composable
+internal fun AskOpenProfilesServer(content: @Composable () -> Unit) =
+    CompositionLocalProvider(
+        LocalAskServerAgain provides koinInject<ServerSupportRefresh>()::askAgain,
+        content = content,
+    )
