@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.client.domain.chapter.NUMBER_WORD
 import com.calypsan.listenup.client.domain.model.Chapter
 
 /** The two levels a marker can open. A chapter may open either, both, or neither. */
@@ -32,10 +33,6 @@ data class PartSuggestion(
     val titles: List<String>,
 )
 
-private const val UNITS = "one|two|three|four|five|six|seven|eight|nine"
-private const val TEENS = "ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
-private const val TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
-
 /**
  * I to XXXIX. Parts run to a handful, and a wider alphabet makes "Part C" read as 100 rather than as
  * the third of A, B, C.
@@ -47,7 +44,7 @@ private const val TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
 private const val ROMAN = "(?=[ivx])x{0,3}(?:ix|iv|v?i{0,3})"
 
 /** `Part <n>`, where n is digits, a Roman numeral to XXXIX or an English number word. */
-private const val PART_NUMBER = """part\s+(?:\d+|$ROMAN|(?:$TENS)(?:[- ](?:$UNITS))?|$TEENS|$UNITS)"""
+private const val PART_NUMBER = """part\s+(?:\d+|$ROMAN|$NUMBER_WORD)"""
 
 /** `Part <n>` and nothing more. */
 private val PART_TITLE = Regex(PART_NUMBER, RegexOption.IGNORE_CASE)
