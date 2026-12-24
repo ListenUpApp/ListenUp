@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.repository.AndroidLocalNetworkAccess
 import com.calypsan.listenup.client.data.repository.AndroidLocalNetworkFacts
@@ -33,7 +34,7 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
  * `Application` (in `:app:sharedUI`) owns its own `startKoin { androidContext(); … }` and appends its
  * platform modules to this list.
  */
-fun androidSharedModules(): List<Module> = sharedModules
+fun androidSharedModules(): List<Module> = sharedModules(ProfileHome.Original)
 
 /**
  * Public Android accessor for the shared playback presentation module.

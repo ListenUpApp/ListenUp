@@ -2,6 +2,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.local.db.platformDatabaseModule
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import org.koin.core.module.Module
 
 /**
@@ -26,7 +27,7 @@ internal expect val platformDeviceModule: Module
 // top-level `val networkModule` name collision between this file and that file.
 
 /**
- * All shared modules that should be loaded in both Android and iOS.
+ * All shared modules that should be loaded in both Android and iOS, opening [home]'s storage.
  *
  * Internal because the list is `List<Module>` — exposing Koin's `Module` type on the public
  * surface drags the DI framework (and `ParametersHolder.initialize(MutableList<…>)`) into the
@@ -34,10 +35,10 @@ internal expect val platformDeviceModule: Module
  * append platform modules reach it through the public accessors in the platform source sets
  * (`androidSharedModules()` in androidMain, `jvmSharedModules()` in jvmMain).
  */
-internal val sharedModules =
+internal fun sharedModules(home: ProfileHome): List<Module> =
     [
         appCoreModule,
-        profileModule,
+        profileModule(home),
         loggingModule,
         settingsModule,
         networkModule,

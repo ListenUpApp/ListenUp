@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.repository.UngatedLocalNetworkAccess
 import com.calypsan.listenup.core.CachingSecureStorage
@@ -31,7 +32,7 @@ import org.koin.dsl.module
  */
 internal actual fun initializeKoin(additionalModules: List<Module>) {
     startKoin {
-        modules(sharedModules + additionalModules)
+        modules(sharedModules(ProfileHome.Original) + additionalModules)
     }
 }
 
@@ -42,7 +43,7 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
  * Swift Export surface, where exposing Koin's `Module` type crashes the link. `:app:desktopApp` owns
  * its own `startKoin { … }` and appends its platform modules to this list.
  */
-fun jvmSharedModules(): List<Module> = sharedModules
+fun jvmSharedModules(): List<Module> = sharedModules(ProfileHome.Original)
 
 /**
  * Public JVM accessor for the shared playback presentation module.

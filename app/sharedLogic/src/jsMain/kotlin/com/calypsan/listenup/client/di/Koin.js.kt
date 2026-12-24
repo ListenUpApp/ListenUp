@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.repository.UngatedLocalNetworkAccess
 import com.calypsan.listenup.client.core.CookieMirroringSecureStorage
@@ -38,7 +39,7 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
  * and `:app:webApp` appends its platform modules (the worker) to this list in its own
  * `startKoin { … }`.
  */
-fun jsSharedModules(): List<Module> = sharedModules + browserPlaybackModule + browserUploadModule
+fun jsSharedModules(): List<Module> = sharedModules(ProfileHome.Original) + browserPlaybackModule + browserUploadModule
 
 /**
  * Browser discovery module: binds [NoDiscoveryService] — mDNS does not exist in a browser and

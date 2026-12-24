@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import androidx.lifecycle.ViewModel
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.presentation.close
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.auth.SignInDecision
@@ -141,7 +142,7 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
     configureLogging()
 
     startKoin {
-        modules(iosModules + additionalModules)
+        modules(iosModules(ProfileHome.Original) + additionalModules)
     }
 
     // Attach the rotating file sink: from here every line (plus the startup buffer) is persisted
@@ -150,8 +151,8 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
 }
 
 /** The iOS app's whole graph: the shared modules plus the iOS platform's own. `IosKoinGraphTest` resolves against it. */
-internal val iosModules: List<Module>
-    get() = sharedModules + iosPlaybackModule + iosPushModule + iosCoverThemeModule + assistantIntentsModule
+internal fun iosModules(home: ProfileHome): List<Module> =
+    sharedModules(home) + iosPlaybackModule + iosPushModule + iosCoverThemeModule + assistantIntentsModule
 
 /**
  * iOS push bindings — the mirror of the Android platform module's pair: this build IS the iOS
