@@ -11,7 +11,7 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Switches profile from a computer, until there is a screen that does:
- * `adb shell am broadcast -n com.calypsan.listenup/com.calypsan.listenup.client.profile.ProfileSwitchReceiver --es id ben`,
+ * `adb shell am broadcast -n com.calypsan.listenup.client/.profile.ProfileSwitchReceiver --es id ben`,
  * or with no `id` for the device's first profile.
  *
  * Only `:app:androidApp`'s debug manifest declares it, and only the shell may send to it. Release builds have no entry

@@ -256,7 +256,9 @@ class DownloadManager internal constructor(
      */
     override suspend fun wasExplicitlyDeleted(bookId: BookId): Boolean = downloadDao.hasDeletedRecords(bookId.value)
 
-    override suspend fun haltAll() = transfers.haltAll()
+    override suspend fun haltAll() {
+        transfers.haltAll()
+    }
 
     override suspend fun getLocalPath(audioFileId: String): String? = getLocalPaths([audioFileId])[audioFileId]
 

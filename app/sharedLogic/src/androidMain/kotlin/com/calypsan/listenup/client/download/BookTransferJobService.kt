@@ -27,7 +27,6 @@ private val logger = KotlinLogging.logger {}
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class BookTransferJobService : JobService() {
-
     /** The runs this service holds, by job id: each host keeps its job's parameters and coroutine alive. */
     private val running = ConcurrentHashMap<Int, JobHost>()
 

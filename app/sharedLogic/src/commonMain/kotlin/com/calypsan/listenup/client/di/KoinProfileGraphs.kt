@@ -27,6 +27,7 @@ internal class KoinProfileGraphs(
                 .getCurrentUser()
     }
 
+    @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this switch's own
     override suspend fun close() {
         val koin = KoinPlatformTools.defaultContext().getOrNull() ?: return
         try {

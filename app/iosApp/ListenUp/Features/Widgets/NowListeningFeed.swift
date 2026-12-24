@@ -60,7 +60,7 @@ final class NowListeningFeed {
         isSignedOut = left?.content == .signedOut
     }
 
-    /// Follows the shared flow for the rest of the process.
+    /// Follows the open profile's shared flow, until `stop`.
     func start() {
         guard store != nil else {
             Log.warning("No App Group in this build, so the widgets stay empty")
@@ -69,6 +69,12 @@ final class NowListeningFeed {
         bridge.bind(KoinHelper.shared.observeNowListening()) { [weak self] nowListening in
             self?.show(WidgetContent(nowListening), covers: WidgetCover.all(in: nowListening))
         }
+    }
+
+    /// Stops following. The widgets keep what they show until the next `start` hears from the profile opened then.
+    func stop() {
+        bridge.cancelAll()
+        askedCovers = [:]
     }
 
     /// Writes `content` for the widgets, and fetches those of its `covers` they do not have yet.

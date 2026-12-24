@@ -36,9 +36,9 @@ internal class ProfileRegistry(
     fun add(home: ProfileHome.Own) = update { if (home in it.homes) it else it.copy(homes = it.homes + home) }
 
     fun markOpen(home: ProfileHome) =
-        update {
-            require(home in it.homes) { "Opening a profile this device doesn't list" }
-            it.copy(open = home)
+        update { profiles ->
+            require(home in profiles.homes) { "Opening a profile this device doesn't list" }
+            profiles.copy(open = home)
         }
 
     fun remove(home: ProfileHome.Own) =
@@ -50,7 +50,8 @@ internal class ProfileRegistry(
             registryJson
                 .decodeFromString<RegistryFile>(SystemFileSystem.source(file).buffered().use { it.readString() })
                 .toProfiles()
-        } catch (e: IllegalArgumentException) { // malformed JSON, or an id that can't be a folder name
+        } catch (e: IllegalArgumentException) {
+            // malformed JSON, or an id that can't be a folder name
             logger.error(e) { "The profile list can't be read; opening the first profile" }
             SystemFileSystem.atomicMove(file, Path(deviceDir, "$FILE_NAME.unreadable"))
             Profiles()

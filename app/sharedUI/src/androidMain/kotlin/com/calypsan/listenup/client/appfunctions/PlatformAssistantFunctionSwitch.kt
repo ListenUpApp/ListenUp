@@ -30,6 +30,7 @@ internal val ASSISTANT_FUNCTION_IDS: List<String> =
  * Where calls to the system run. The system can keep a call's callback long after its caller was cancelled, and with it
  * everything the calling coroutine reaches, which is a whole profile. Started here, a call reaches only itself.
  */
+@Suppress("InjectDispatcher") // outlives every graph that could inject one
 private val systemCalls = CoroutineScope(SupervisorJob() + Dispatchers.Default + appCoroutineExceptionHandler)
 
 /** [AssistantFunctionSwitch] over the platform's [AppFunctionManager]. */

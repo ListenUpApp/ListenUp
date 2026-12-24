@@ -62,6 +62,8 @@ final class PushTapRouter {
         if outcome != .none { pending = outcome }
     }
 
+    func forgetPending() { pending = nil }
+
     /// A window's tab shell became active: it is now the one a tap should land in.
     func sceneBecameActive(_ sceneID: UUID) { frontSceneID = sceneID }
 

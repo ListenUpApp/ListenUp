@@ -32,13 +32,18 @@ import java.io.FileNotFoundException
 @RunWith(RobolectricTestRunner::class)
 class ProfileHoldersFollowTheGraphTest {
     private val packageName: String get() = RuntimeEnvironment.getApplication().packageName
+    private val cover get() = CoverUri.forBook(packageName, "bk-1")
     private val asked = mutableListOf<String>()
 
     @Before
-    fun setUp() = stopKoin()
+    fun setUp() {
+        stopKoin()
+    }
 
     @After
-    fun tearDown() = stopKoin()
+    fun tearDown() {
+        stopKoin()
+    }
 
     @Test
     fun `the cover provider asks the open profile`() {
@@ -75,8 +80,6 @@ class ProfileHoldersFollowTheGraphTest {
         asked shouldContainExactly []
     }
 
-    private val cover get() = CoverUri.forBook(packageName, "bk-1")
-
     /** What a caller waiting in the open profile's own handoff receives when [service] hears from FCM. */
     private fun registeredThrough(service: ListenUpMessagingService): String? =
         runBlocking {
@@ -91,7 +94,7 @@ class ProfileHoldersFollowTheGraphTest {
                 modules(
                     module {
                         single { FcmRegistrationHandoff() }
-                        single<CoverFileLocator> { CoverFileLocator { File("/nowhere/$name/$it.jpg") } }
+                        single<CoverFileLocator> { CoverFileLocator { bookId -> File("/nowhere/$name/$bookId.jpg") } }
                         single<CoverFetcher> {
                             CoverFetcher {
                                 asked += name

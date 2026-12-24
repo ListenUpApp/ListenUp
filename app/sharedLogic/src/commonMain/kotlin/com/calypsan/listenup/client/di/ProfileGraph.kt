@@ -48,7 +48,10 @@ private suspend fun sendUnsentEdits(koin: Koin) {
     if (koin.get<SyncEngineState>().value.connection !is ConnectionState.Connected) return
     val queue = koin.get<PendingOperationQueue>()
     // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere.
-    val sent = withTimeoutOrNull(SEND_TIMEOUT) { while (queue.drain().sent > 0) logger.debug { "Sent a wave of edits" } }
+    val sent =
+        withTimeoutOrNull(SEND_TIMEOUT) {
+            while (queue.drain().sent > 0) logger.debug { "Sent a wave of edits" }
+        }
     if (sent == null) logger.info { "A closing profile keeps some edits to send next time" }
 }
 

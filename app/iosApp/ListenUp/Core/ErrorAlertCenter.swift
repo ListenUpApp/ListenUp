@@ -74,6 +74,11 @@ final class ErrorAlertCenter {
         current = nil
     }
 
+    func clear() {
+        current = nil
+        queue = []
+    }
+
     /// Present the next waiting alert, if the slot is free.
     func showNext() {
         guard current == nil, !queue.isEmpty else { return }

@@ -71,6 +71,7 @@ internal class ProfileSwitcher(
     }
 
     /** Opens [target] and records it, or leaves nothing open. */
+    @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this switch's own; see below
     private suspend fun tryOpen(target: ProfileHome): Boolean =
         try {
             graphs.open(target)

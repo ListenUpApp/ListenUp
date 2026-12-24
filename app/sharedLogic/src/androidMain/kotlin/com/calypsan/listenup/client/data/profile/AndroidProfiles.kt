@@ -51,10 +51,14 @@ class AndroidProfiles(
         )
 
     /** Opens the profile that was open last. */
-    fun openLast() = start(registry.open())
+    fun openLast() {
+        start(registry.open())
+    }
 
     /** Lists a profile called [id] on this device, empty and signed out. */
-    fun add(id: String) = registry.add(ProfileHome.Own(ProfileId(id)))
+    fun add(id: String) {
+        registry.add(ProfileHome.Own(ProfileId(id)))
+    }
 
     /** Moves the app to the profile called [id], or to the device's first when null. False when it would not open. */
     suspend fun switchTo(id: String?): Boolean =

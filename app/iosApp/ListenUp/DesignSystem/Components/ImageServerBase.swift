@@ -28,6 +28,13 @@ final class ImageServerBase {
         }
     }
 
+    /// Forgets the open profile's server, and with it whom to send an access token to.
+    func stopObserving() {
+        bridge.cancelAll()
+        isObserving = false
+        update(nil)
+    }
+
     func update(_ raw: String?) {
         let newValue = raw.flatMap { $0.isEmpty ? nil : $0 }
         guard newValue != url else { return }

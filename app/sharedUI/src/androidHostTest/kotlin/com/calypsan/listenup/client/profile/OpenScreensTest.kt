@@ -32,12 +32,19 @@ class OpenScreensTest {
     }
 
     @After
-    fun tearDown() = scope.cancel()
+    fun tearDown() {
+        scope.cancel()
+    }
 
     @Test
     fun `closing waits until the last screen is destroyed`() {
         val front = Robolectric.buildActivity(Activity::class.java).setup()
-        val hidden = Robolectric.buildActivity(Activity::class.java).setup().pause().stop()
+        val hidden =
+            Robolectric
+                .buildActivity(Activity::class.java)
+                .setup()
+                .pause()
+                .stop()
         val closing = scope.launch { screens.closeAll() }
         shadowOf(Looper.getMainLooper()).idle()
 

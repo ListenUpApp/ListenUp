@@ -79,12 +79,16 @@ internal class NowListeningWidget : GlanceAppWidget() {
         context: Context,
         id: GlanceId,
     ) {
-        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { openWidgetFeed.filterNotNull().first().usesWallpaperColors.first() } == true
+        val usesWallpaper =
+            withTimeoutOrNull(CONTENT_WITHIN) {
+                val feed = openWidgetFeed.filterNotNull().first()
+                feed.usesWallpaperColors.first()
+            } ?: false
         val _ = withTimeoutOrNull(CONTENT_WITHIN) { openModel.filterNotNull().first() }
         val actions = AppWidgetActions(context)
         provideContent {
             // Glance keeps one composition for a while after each drawing, and a later one must show here too.
-            val model by openModel.collectAsState(openWidgetFeed.value?.model?.value)
+            val model by openModel.collectAsState(openWidgetFeed.value?.run { model.value })
             WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
         }
     }
@@ -108,13 +112,13 @@ class NowListeningWidgetReceiver : GlanceAppWidgetReceiver() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        openProfileGraph()?.get<AndroidWidgetHost>()?.onWidgetsChanged()
+        openProfileGraph()?.run { get<AndroidWidgetHost>().onWidgetsChanged() }
         super.onUpdate(context, appWidgetManager, appWidgetIds)
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        openProfileGraph()?.get<AndroidWidgetHost>()?.onWidgetsChanged()
+        openProfileGraph()?.run { get<AndroidWidgetHost>().onWidgetsChanged() }
     }
 }
 

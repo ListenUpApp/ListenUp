@@ -13,25 +13,12 @@ struct ListenUpApp: App {
     init() {
         // Koin must be initialised before any UI (or observer) accesses it.
         ExportedKotlinPackages.com.calypsan.listenup.client.di.startDependencyInjection()
-        // Decide who is signed in now. This runs for every launch, a CarPlay-only one with no window
-        // included, and the car, the assistant's App Intents and the app's screens all read the one
-        // decision it starts; asking again joins it rather than deciding a second time.
-        KoinHelper.shared.getSignInDecision().start()
-        // Device-local preferences — haptics, auto-rewind, Wi-Fi-only downloads — sit behind a
-        // suspend read, so they arrive as a boot step or not at all: the shared StateFlows start on
-        // hard-coded defaults and nothing else ever replaces them. Started here rather than awaited
-        // in a view because every consumer observes those flows and re-reads on emission, so the
-        // only thing that matters is that it starts as soon as Koin exists. A failure leaves the
-        // defaults in place — exactly the behaviour before this call — and must never block launch.
-        Task { try? await KoinHelper.shared.initializeLocalPreferences() }
         // Before any image view: covers build their requests synchronously from the mirrored server
         // URL, and the pipeline's loader authenticates them (see `ListenUpImagePipeline`).
         ListenUpImagePipeline.install()
-        ImageServerBase.shared.startObserving(KoinHelper.shared.getServerConfig())
+        ProfileHost.startProfile()
+        ProfileHost.shared.attach()
         Log.info("ListenUp iOS app initialized")
-        // Follow the book for the home-screen and lock-screen widgets, in launches with no window as well: a widget's
-        // own button can be what started this one.
-        NowListeningFeed.shared.start()
         // Make the app's player available to the playback App Intents (Siri, Shortcuts, Control Center).
         AppDependencyManager.shared.add(dependency: PlaybackController() as any PlaybackControlling)
         // Make the assistant's requests (search, Continue Listening, stats, shelves, speed, chapter) available
@@ -45,7 +32,7 @@ struct ListenUpApp: App {
             // colours prominent buttons, progress and alerts in every window. The `.tint` is still
             // needed: a SwiftUI `Toggle` fills with system green unless tinted, and the accent alone
             // does not reach it (verified in a real window on iOS 26).
-            RootView()
+            ProfileWindow()
                 .tint(Color.listenUpOrange)
         }
         // The iPad menu bar: Playback, and the tabs in View. Each command acts on the focused
@@ -59,6 +46,7 @@ struct ListenUpApp: App {
         .backgroundTask(.appRefresh(BackgroundSync.taskIdentifier)) {
             await BackgroundSync.run {
                 do {
+                    try await ProfileHost.shared.untilOpen()
                     try await Dependencies.shared.syncRepository.connectRealtime()
                 } catch is CancellationError {
                 } catch {
@@ -67,6 +55,7 @@ struct ListenUpApp: App {
                 // A download whose URL expired while it waited gets a fresh one here, without waiting for the
                 // app to be opened.
                 do {
+                    try await ProfileHost.shared.untilOpen()
                     try await Dependencies.shared.downloadService.resumeIncompleteDownloads()
                 } catch is CancellationError {
                 } catch {
@@ -77,9 +66,25 @@ struct ListenUpApp: App {
     }
 }
 
+/// One window: the open profile's screens, or the launch screen while one profile closes and another opens.
+private struct ProfileWindow: View {
+    private var host: ProfileHost { .shared }
+
+    var body: some View {
+        if host.isSwitching {
+            LaunchScreen()
+        } else {
+            // Its observers read the open profile, so each profile gets new ones.
+            RootView().id(host.generation)
+        }
+    }
+}
+
 /// Root view — created after `App.init()` so observers resolve Koin safely.
 private struct RootView: View {
     @State private var auth = AuthStateObserver()
+    /// Tells `ProfileHost` when this window's screens are gone.
+    @State private var screens = ProfileHost.shared.openScreens()
     /// Resolved lazily on first authentication (see `.authenticated`) — never at launch, so the
     /// shared ConnectionHealthViewModel graph doesn't touch the keychain before the session exists.
     @State private var connectionHealth: ConnectionHealthObserver?

@@ -2,7 +2,6 @@ package com.calypsan.listenup.client.di
 
 import androidx.lifecycle.ViewModel
 import com.calypsan.listenup.client.data.profile.ProfileHome
-import com.calypsan.listenup.client.presentation.close
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.repository.AppleLocalNetworkAccess
@@ -141,8 +140,16 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
     installUnhandledExceptionLogging()
     configureLogging()
 
+    startProfileGraph(IosProfiles.lastOpen(), additionalModules)
+}
+
+/** Starts Koin with [home]'s graph: at launch, and again for each profile opened after it. */
+internal fun startProfileGraph(
+    home: ProfileHome,
+    additionalModules: List<Module> = [],
+) {
     startKoin {
-        modules(iosModules(ProfileHome.Original) + additionalModules)
+        modules(iosModules(home) + additionalModules)
     }
 
     // Attach the rotating file sink: from here every line (plus the startup buffer) is persisted
@@ -192,7 +199,8 @@ internal actual val platformDiscoveryModule: Module =
  * reified `inline` resolver (the old `by inject()`) would inline `KoinPlatform.getKoin()` into every
  * exported accessor and re-leak the DI framework into the Swift Export bridge.
  */
-private fun resolveDependency(type: kotlin.reflect.KClass<*>): Any = KoinPlatform.getKoin().get(type, null, null)
+private fun resolveDependency(type: kotlin.reflect.KClass<*>): Any =
+    KoinPlatform.getKoin().get<Any>(type, null, null).also(::remember)
 
 /**
  * Parameterized [resolveDependency]. Same non-inline rationale: the `parametersOf` closure stays in
@@ -201,7 +209,14 @@ private fun resolveDependency(type: kotlin.reflect.KClass<*>): Any = KoinPlatfor
 private fun resolveDependencyWithParams(
     type: kotlin.reflect.KClass<*>,
     params: List<Any?>,
-): Any = KoinPlatform.getKoin().get(type, null) { parametersOf(*params.toTypedArray()) }
+): Any = KoinPlatform.getKoin().get<Any>(type, null) { parametersOf(*params.toTypedArray()) }.also(::remember)
+
+/** The view models [KoinHelper] has handed Swift from the open profile. */
+internal val openViewModels = OpenViewModels()
+
+private fun remember(resolved: Any) {
+    if (resolved is ViewModel) openViewModels.add(resolved)
+}
 
 /**
  * Typed wrapper over [resolveDependency] that does the unchecked cast once. Kept **non-inline** for
@@ -240,7 +255,7 @@ object KoinHelper {
      * Clears a screen-scoped ViewModel. iOS has no `ViewModelStore`, so the Swift observer that owns
      * the ViewModel calls this when it is released.
      */
-    fun closeViewModel(viewModel: ViewModel) = viewModel.close()
+    fun closeViewModel(viewModel: ViewModel) = openViewModels.close(viewModel)
 
     fun getServerConnectViewModel(): ServerConnectViewModel = resolve(ServerConnectViewModel::class)
 
