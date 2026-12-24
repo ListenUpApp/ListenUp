@@ -86,6 +86,12 @@ enum class AuthRateBucket(
      * always authenticated by the time this bucket is consulted.
      */
     PUSH_TEST(3),
+
+    /**
+     * `ProfileService.setMyPin`. It checks a password or a PIN, so without a ceiling an open session could be used to
+     * guess either. Keyed per user, like [PUSH_TEST].
+     */
+    SET_PIN(10),
 }
 
 /** Outcome of a rate-limit probe: proceed, or reject with a client-surfaced `Retry-After`. */

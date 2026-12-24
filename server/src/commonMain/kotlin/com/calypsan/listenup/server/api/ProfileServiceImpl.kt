@@ -3,7 +3,9 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.ProfileService
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.image.validate
+import com.calypsan.listenup.api.dto.profile.PinRecord
 import com.calypsan.listenup.api.dto.profile.Profile
+import com.calypsan.listenup.api.dto.profile.SetPinRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.ProfileError
@@ -47,7 +49,7 @@ private val log = loggerFor<ProfileServiceImpl>()
 /**
  * Server-side implementation of [ProfileService].
  *
- * Both operations are scoped to the authenticated principal. Mutations apply only
+ * Every operation is scoped to the authenticated principal. Profile edits apply only
  * the non-null fields from the request, so a caller that sends only [UpdateProfileRequest.tagline]
  * leaves [UpdateProfileRequest.displayName] and [UpdateProfileRequest.avatarType] untouched.
  *
@@ -70,7 +72,20 @@ internal class ProfileServiceImpl(
     private val clock: Clock = Clock.System,
     private val principal: PrincipalProvider = PrincipalProvider.None,
     private val avatarWriteLock: AvatarWriteLock = AvatarWriteLock(),
+    private val pins: ProfilePins = ProfilePins(sql, argon2Limiter, clock),
 ) : ProfileService {
+    @OpenToAllMembers(reason = "the caller's own PIN")
+    override suspend fun getMyPin(): AppResult<PinRecord?> {
+        val caller = principal.current() ?: return AppResult.Failure(AuthError.PermissionDenied())
+        return AppResult.Success(pins.get(caller.userId.value))
+    }
+
+    @OpenToAllMembers(reason = "the caller's own PIN")
+    override suspend fun setMyPin(request: SetPinRequest): AppResult<Unit> {
+        val caller = principal.current() ?: return AppResult.Failure(AuthError.PermissionDenied())
+        return pins.set(caller.userId.value, request)
+    }
+
     @OpenToAllMembers(reason = "the caller's own profile")
     override suspend fun updateMyProfile(request: UpdateProfileRequest): AppResult<Profile> {
         val caller = principal.current() ?: return AppResult.Failure(AuthError.PermissionDenied())
@@ -229,6 +244,7 @@ internal class ProfileServiceImpl(
             clock = clock,
             principal = principal,
             avatarWriteLock = avatarWriteLock,
+            pins = pins,
         )
 
     /**

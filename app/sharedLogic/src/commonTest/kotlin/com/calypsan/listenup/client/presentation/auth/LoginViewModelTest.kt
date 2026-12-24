@@ -87,18 +87,20 @@ class LoginViewModelTest :
             }
         }
 
-        test("AccountDenied also maps to InvalidCredentials (no info leak)") {
-            runTest(testDispatcher) {
-                val useCase = mock<LoginUseCase>()
-                everySuspend { useCase(any(), any()) } returns
-                    AppResult.Failure(AuthError.AccountDenied())
-                val vm = LoginViewModel(useCase)
+        // The server checks the password before the account's status, so this tells a guesser nothing.
+        listOf(AuthError.PendingApproval(), AuthError.AccountDenied()).forEach { refusal ->
+            test("a right password on an account that can't sign in says why: ${refusal.code}") {
+                runTest(testDispatcher) {
+                    val useCase = mock<LoginUseCase>()
+                    everySuspend { useCase(any(), any()) } returns AppResult.Failure(refusal)
+                    val vm = LoginViewModel(useCase)
 
-                vm.onLoginSubmit("alice@example.com", "password123")
-                testDispatcher.scheduler.advanceUntilIdle()
+                    vm.onLoginSubmit("alice@example.com", "password123")
+                    testDispatcher.scheduler.advanceUntilIdle()
 
-                val error = vm.state.value.shouldBeInstanceOf<LoginUiState.Error>()
-                error.type.shouldBeInstanceOf<LoginErrorType.InvalidCredentials>()
+                    val error = vm.state.value.shouldBeInstanceOf<LoginUiState.Error>()
+                    error.type shouldBe LoginErrorType.ServerError(refusal.message)
+                }
             }
         }
 

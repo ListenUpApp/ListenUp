@@ -1,6 +1,7 @@
 package com.calypsan.listenup.server.di
 
 import com.calypsan.listenup.api.ProfileService
+import com.calypsan.listenup.server.api.ProfilePins
 import com.calypsan.listenup.server.api.ProfileServiceImpl
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.media.AvatarWriteLock
@@ -24,6 +25,14 @@ fun profileModule(avatarsDir: Path): Module =
                 sessions = get(),
                 clock = get(),
                 avatarWriteLock = get(),
+                pins =
+                    ProfilePins(
+                        sql = get(),
+                        argon2Limiter = get(),
+                        clock = get(),
+                        rateLimiter = get(),
+                        bus = get(),
+                    ),
             )
         }
     }

@@ -50,4 +50,18 @@ sealed interface ProfileError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /** The PIN given to prove who is asking is not the account's, or the account has none. */
+    @Serializable
+    @SerialName("ProfileError.WrongPin")
+    data class WrongPin(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : ProfileError {
+        override val message: String = "That PIN is incorrect."
+        override val code: String = "PROFILE_WRONG_PIN"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }
