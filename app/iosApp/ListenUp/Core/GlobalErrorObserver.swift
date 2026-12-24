@@ -45,8 +45,19 @@ final class GlobalErrorObserver {
             // `message` deliberately does not.
             Log.error("AppError [\(error.code)] \(error.message)", detail: error.debugInfo)
             guard Self.postsToSharedAlert(code: error.code) else { return }
-            center?.post(Self.alertText(code: error.code, message: error.message, correlationId: error.correlationId))
+            center?.post(Self.alert(for: error))
         }
+    }
+
+    /// The alert for `error`. A save that went through with something left out isn't a failure, so its own sentence is
+    /// the title and nothing says that something went wrong.
+    static func alert(for error: any AppError) -> ErrorAlert {
+        if error is TransportErrorChapterTitlesNotKept || error is TransportErrorPhotoPositionNotKept {
+            return ErrorAlert(title: error.message, message: nil)
+        }
+        return ErrorAlert(message: alertText(
+            code: error.code, message: error.message, correlationId: error.correlationId
+        ))
     }
 
     /// Whether the shared alert presents this error. A refused delete because another book shares the folder is

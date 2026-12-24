@@ -35,22 +35,38 @@ struct GlobalErrorObserverTests {
         #expect(text == "Something went wrong in the app.")
     }
 
-    /// The chapter editor closes as it saves, so the alert is the only place that can say what wasn't kept.
-    @Test func chaptersSavedWithoutTheirTitlesSaySo() {
-        let error = TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil)
-        #expect(GlobalErrorObserver.postsToSharedAlert(code: error.code))
-        #expect(GlobalErrorObserver.alertText(
-            code: error.code, message: error.message, correlationId: error.correlationId
-        ) == "Saved without the part and book titles. They need a newer ListenUp server.")
+    /// These screens close as they save, so the alert is the only place that can say what wasn't kept. The save went
+    /// through: the alert says so, and nothing says that something went wrong.
+    @Test func aSaveThatLeftSomethingOutIsNotCalledAFailure() async throws {
+        let saved: [any AppError] = [
+            TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil),
+            TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil)
+        ]
+        for error in saved {
+            let alert = try await alert(for: error)
+            #expect(alert.title == error.message)
+            #expect(alert.message == nil)
+        }
     }
 
-    /// Edit profile closes as it saves too.
-    @Test func aProfileSavedWithoutItsPhotoPositionSaysSo() {
-        let error = TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil)
-        #expect(!error.message.isEmpty)
-        #expect(GlobalErrorObserver.postsToSharedAlert(code: error.code))
-        #expect(GlobalErrorObserver.alertText(
-            code: error.code, message: error.message, correlationId: error.correlationId
-        ) == error.message)
+    @Test func aFailureKeepsItsTitle() async throws {
+        let error = TransportErrorNetworkUnavailable(correlationId: nil, debugInfo: nil)
+        let alert = try await alert(for: error)
+        #expect(alert.title == String(localized: "common.something_went_wrong"))
+        #expect(alert.message == error.message)
+    }
+
+    /// What the reader is shown when `error` is put on the shared bus.
+    private func alert(for error: any AppError) async throws -> ErrorAlert {
+        let center = ErrorAlertCenter()
+        let bus = ErrorBus()
+        let observer = GlobalErrorObserver(center: center, errorBus: bus)
+        defer { withExtendedLifetime(observer) {} }
+        for _ in 0..<100 where center.current == nil {
+            // Again each time: the bus keeps nothing for an observer that is still subscribing.
+            bus.emit(error: error)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return try #require(center.current)
     }
 }

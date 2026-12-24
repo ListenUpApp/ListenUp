@@ -415,12 +415,11 @@ struct ServerSupportSnapshotExportTests {
     // MARK: - Saved without
 
     @Test func savedAlerts() async throws {
-        let errors: [(String, String)] = [
-            ("12-saved-without-titles", TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil).message),
-            ("12-saved-without-position",
-             TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil).message)
+        let errors: [(String, any AppError)] = [
+            ("12-saved-without-titles", TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil)),
+            ("12-saved-without-position", TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil))
         ]
-        for (name, message) in errors {
+        for (name, error) in errors {
             for look in [Look.phone, .dark] {
                 let center = ErrorAlertCenter()
                 let page = NavigationStack {
@@ -428,7 +427,9 @@ struct ServerSupportSnapshotExportTests {
                         .navigationBarTitleDisplayMode(.inline)
                 }
                 .errorAlertHost(center, isFrontWindow: true)
-                try await export(name, look: look, showing: page) { _ in center.post(message) }
+                try await export(name, look: look, showing: page) { _ in
+                    center.post(GlobalErrorObserver.alert(for: error))
+                }
                 center.dismissCurrent()
             }
         }
