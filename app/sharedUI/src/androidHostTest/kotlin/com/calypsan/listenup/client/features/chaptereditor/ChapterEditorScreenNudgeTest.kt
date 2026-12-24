@@ -65,7 +65,7 @@ class ChapterEditorScreenNudgeTest {
                 errorBus = ErrorBus(),
                 engine = mock<PlayerEngine>(MockMode.autoUnit) { every { timeline } returns MutableStateFlow(null) },
                 playerSession = idlePlayerSession(CoroutineScope(Job())),
-                headingsAvailability = flowOf(FeatureAvailability.Available),
+                availabilities = { flowOf(FeatureAvailability.Available) },
             )
 
         composeRule.setContent {
@@ -107,7 +107,7 @@ class ChapterEditorScreenNudgeTest {
                 errorBus = ErrorBus(),
                 engine = mock<PlayerEngine>(MockMode.autoUnit) { every { timeline } returns MutableStateFlow(null) },
                 playerSession = idlePlayerSession(CoroutineScope(Job())),
-                headingsAvailability = flowOf(FeatureAvailability.Available),
+                availabilities = { flowOf(FeatureAvailability.Available) },
             )
         composeRule.setContent {
             MaterialTheme { ChapterEditorScreen(bookId = BOOK_ID, onBack = {}, viewModel = viewModel, playbackManager = playback) }

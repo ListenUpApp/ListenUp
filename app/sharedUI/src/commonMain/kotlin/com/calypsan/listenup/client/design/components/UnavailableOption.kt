@@ -1,5 +1,13 @@
 package com.calypsan.listenup.client.design.components
 
+import listenup.composeapp.generated.resources.server_support_titles_connect
+import listenup.composeapp.generated.resources.server_support_titles_admin
+import listenup.composeapp.generated.resources.server_support_titles_newer
+import listenup.composeapp.generated.resources.server_support_titles_version
+import listenup.composeapp.generated.resources.server_support_titles_title
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,23 +76,48 @@ fun FeatureAvailability.reason(): String? =
         }
     }
 
-/**
- * Hosts the explanation of an option the connected server may not support.
- *
- * [content] gets what a tap does while the option is unavailable, open the explanation, or null while the option works.
- * It is drawn at one place either way, so an option that comes alive while it is on screen keeps its place and its
- * focus. An explanation still open then closes: what it says is no longer true.
- *
- * @param name What the option is called, as its own label says it.
- */
+/** What the explanation calls an option. */
+sealed interface ExplainedName {
+    /** By its own [label], as the screen shows it. */
+    data class Label(
+        val label: String,
+    ) : ExplainedName
+
+    /** The chapter editor's titles. Plural, so they have sentences of their own for a translation to follow. */
+    data object PartAndBookTitles : ExplainedName
+}
+
+/** Asks the server again what it supports, when the listener taps an option it couldn't do. */
+val LocalAskServerAgain = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Hosts the explanation of the option its own label calls [name]. */
 @Composable
 fun ExplainedOption(
     name: String,
     availability: FeatureAvailability,
     content: @Composable (explain: (() -> Unit)?) -> Unit,
+) = ExplainedOption(name = ExplainedName.Label(name), availability = availability, content = content)
+
+/**
+ * Hosts the explanation of an option the connected server may not support.
+ *
+ * [content] gets what a tap does while the option is unavailable, open the explanation, or null while the option works.
+ * It is drawn at one place either way, so an option that comes alive while it is on screen keeps its place and its
+ * focus. An explanation still open then closes: what it says is no longer true. Opening it also asks the server again,
+ * so it can turn out to be out of date.
+ */
+@Composable
+fun ExplainedOption(
+    name: ExplainedName,
+    availability: FeatureAvailability,
+    content: @Composable (explain: (() -> Unit)?) -> Unit,
 ) {
     var isExplaining by rememberSaveable(availability.isAvailable) { mutableStateOf(false) }
-    val explain = { isExplaining = true }
+    val askServerAgain = LocalAskServerAgain.current
+    val explain = {
+        isExplaining = true
+        askServerAgain()
+    }
     content(explain.takeUnless { availability.isAvailable })
     if (isExplaining) {
         ServerSupportDialog(name = name, availability = availability, onDismiss = { isExplaining = false })
@@ -94,7 +127,7 @@ fun ExplainedOption(
 /** Says why [name] can't be used on the connected server, and who can change that. Draws nothing when it can. */
 @Composable
 internal fun ServerSupportDialog(
-    name: String,
+    name: ExplainedName,
     availability: FeatureAvailability,
     onDismiss: () -> Unit,
 ) {
@@ -107,11 +140,11 @@ internal fun ServerSupportDialog(
 
         FeatureAvailability.ServerUnknown -> {
             title = stringResource(Res.string.server_support_explain_connect_title)
-            paragraphs = [stringResource(Res.string.server_support_explain_connect, name)]
+            paragraphs = [name.unknown()]
         }
 
         is FeatureAvailability.NeedsNewerServer -> {
-            title = stringResource(Res.string.server_support_explain_title, name)
+            title = name.title()
             paragraphs = [availability.fact(name), availability.remedy(name)]
         }
     }
@@ -121,25 +154,61 @@ internal fun ServerSupportDialog(
         confirmText = stringResource(Res.string.common_ok),
         onConfirm = onDismiss,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
             paragraphs.forEach { Text(it) }
         }
     }
 }
 
+/** "Bedtime needs a newer server" */
+@Composable
+private fun ExplainedName.title(): String =
+    when (this) {
+        is ExplainedName.Label -> stringResource(Res.string.server_support_explain_title, label)
+        ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_title)
+    }
+
+/** That the app can't tell yet whether the option works. */
+@Composable
+private fun ExplainedName.unknown(): String =
+    when (this) {
+        is ExplainedName.Label -> stringResource(Res.string.server_support_explain_connect, label)
+        ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_connect)
+    }
+
 /** "This server runs ListenUp 0.9.1. Bedtime needs 0.9.21 or newer." */
 @Composable
-private fun FeatureAvailability.NeedsNewerServer.fact(name: String): String =
-    neededVersion?.let { stringResource(Res.string.server_support_explain_version, serverVersion, name, it) }
-        ?: stringResource(Res.string.server_support_explain_newer, serverVersion, name)
+private fun FeatureAvailability.NeedsNewerServer.fact(name: ExplainedName): String {
+    val needed = neededVersion
+    return when (name) {
+        is ExplainedName.Label if needed != null -> {
+            stringResource(Res.string.server_support_explain_version, serverVersion, name.label, needed)
+        }
+
+        is ExplainedName.Label -> {
+            stringResource(Res.string.server_support_explain_newer, serverVersion, name.label)
+        }
+
+        ExplainedName.PartAndBookTitles if needed != null -> {
+            stringResource(Res.string.server_support_titles_version, serverVersion, needed)
+        }
+
+        ExplainedName.PartAndBookTitles -> {
+            stringResource(Res.string.server_support_titles_newer, serverVersion)
+        }
+    }
+}
 
 /** What to do about it: an admin can update the server, anyone else can ask. */
 @Composable
-private fun FeatureAvailability.NeedsNewerServer.remedy(name: String): String =
-    if (isAdmin) {
-        stringResource(Res.string.server_support_explain_admin, name)
-    } else {
-        stringResource(Res.string.server_support_explain_member)
+private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): String =
+    when {
+        !isAdmin -> stringResource(Res.string.server_support_explain_member)
+        name is ExplainedName.Label -> stringResource(Res.string.server_support_explain_admin, name.label)
+        else -> stringResource(Res.string.server_support_titles_admin)
     }
 
 /**

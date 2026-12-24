@@ -111,7 +111,7 @@ class EditProfileAdjustPhotoTest {
             profileEditRepository = mock<ProfileEditRepository>(MockMode.autoUnit),
             userRepository = mock<UserRepository>(MockMode.autoUnit) { every { observeCurrentUser() } returns flowOf(user) },
             userProfileRepository = profiles,
-            photoFramingAvailability = flowOf(framing),
+            availabilities = { flowOf(framing) },
         )
     }
 

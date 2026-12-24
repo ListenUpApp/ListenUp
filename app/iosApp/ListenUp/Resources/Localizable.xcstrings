@@ -31230,6 +31230,61 @@
         }
       }
     },
+    "server_support.titles_admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update ListenUp on the server to use them."
+          }
+        }
+      }
+    },
+    "server_support.titles_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp hasn’t reached your server yet, so it can’t tell whether part and book titles work there. Connect to it and try again."
+          }
+        }
+      }
+    },
+    "server_support.titles_newer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server runs ListenUp %1$@. Part and book titles need a newer version."
+          }
+        }
+      }
+    },
+    "server_support.titles_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part and book titles need a newer server"
+          }
+        }
+      }
+    },
+    "server_support.titles_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server runs ListenUp %1$@. Part and book titles need %2$@ or newer."
+          }
+        }
+      }
+    },
     "settings.app_version": {
       "extractionState": "manual",
       "localizations": {

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.calypsan.listenup.client.design.components.ListenUpAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -105,7 +107,9 @@ fun MarkCompleteDialog(
         onDismiss = onDismiss,
         confirmEnabled = problem == null,
     ) {
+        // Two reasons at a large text size are taller than a small phone, or any phone on its side.
         Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DateField(

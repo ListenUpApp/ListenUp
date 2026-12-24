@@ -188,8 +188,7 @@ internal fun heldBookViewModel(
                 override fun retryServerFor(bookId: BookId) = Unit
             },
         observeBookOrders = { orders },
-        startDayAvailability = flowOf(FeatureAvailability.Available),
-        finishDayAvailability = flowOf(FeatureAvailability.Available),
+        availabilities = { flowOf(FeatureAvailability.Available) },
     )
 }
 

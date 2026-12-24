@@ -62,7 +62,7 @@ internal fun searchViewModel(
         permissionsRepository = Curators(isAdmin),
         hardcoverRepository = if (hardcoverAnswers) ConnectedHardcover() else SilentHardcover(),
         userPreferencesRepository = BedtimeOn(),
-        statsTimeZoneAvailability = flowOf(statsTimeZone),
+        availabilities = { flowOf(statsTimeZone) },
     )
 
 private class Users(

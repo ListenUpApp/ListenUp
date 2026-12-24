@@ -19,12 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.DISABLED_CONTENT_ALPHA
+import com.calypsan.listenup.client.design.components.ExplainedName
 import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.components.reason
@@ -38,7 +37,6 @@ import com.calypsan.listenup.client.presentation.chaptereditor.PartSuggestion
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.chapter_editor_marker_edit
 import listenup.composeapp.generated.resources.chapter_editor_marker_edit_named
-import listenup.composeapp.generated.resources.chapter_editor_start_part
 import listenup.composeapp.generated.resources.chapter_editor_suggestion_accept
 import listenup.composeapp.generated.resources.chapter_editor_suggestion_body
 import listenup.composeapp.generated.resources.chapter_editor_suggestion_dismiss
@@ -101,10 +99,9 @@ private fun ChapterMarkerHeader(
     val [container, content] = tier.headerColors()
     val editLabel = stringResource(Res.string.chapter_editor_marker_edit_named, title)
 
-    val reason = headings.reason()
     val learnMore = stringResource(Res.string.server_support_learn_more)
 
-    ExplainedOption(name = stringResource(Res.string.chapter_editor_start_part), availability = headings) { explain ->
+    ExplainedOption(name = ExplainedName.PartAndBookTitles, availability = headings) { explain ->
         Row(
             modifier
                 .fillMaxWidth()
@@ -114,20 +111,23 @@ private fun ChapterMarkerHeader(
                 .clickable(onClickLabel = if (explain == null) editLabel else learnMore) {
                     haptics.press()
                     (explain ?: onEdit)()
-                }.semantics { reason?.let { stateDescription = it } }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                }.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                headings.reason()?.let { reason ->
+                    Text(text = reason, style = MaterialTheme.typography.bodySmall, color = content)
+                }
+            }
             Text(
                 text = stringResource(Res.string.chapter_editor_marker_edit),
                 modifier = Modifier.alpha(if (explain == null) 1f else DISABLED_CONTENT_ALPHA),

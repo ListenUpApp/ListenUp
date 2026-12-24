@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.core.ChapterTimeFormat
 import com.calypsan.listenup.client.design.compactTouchTarget
+import com.calypsan.listenup.client.design.components.ExplainedName
 import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.UnavailableReasonMenuItem
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
@@ -285,7 +286,7 @@ private fun ChapterOverflowMenu(
     }
 
     ExplainedOption(
-        name = stringResource(Res.string.chapter_editor_start_part),
+        name = ExplainedName.PartAndBookTitles,
         availability = menu.headings,
     ) { explain ->
         Box {

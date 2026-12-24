@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -70,7 +72,7 @@ class ChapterHeadingsOnOldServerTest {
 
         composeRule.onNodeWithText("Needs ListenUp server 0.9.2 or newer").performClick()
 
-        composeRule.onNodeWithText("Start a part here needs a newer server").assertExists()
+        composeRule.onNodeWithText("Part and book titles need a newer server").assertExists()
         started shouldBe 0
     }
 
@@ -88,5 +90,31 @@ class ChapterHeadingsOnOldServerTest {
         )
 
         composeRule.onNodeWithText("Needs ListenUp server 0.9.2 or newer").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a title's own row shows why it can't be changed, and a tap explains`() {
+        var edited = false
+        composeRule.setContent {
+            MaterialTheme {
+                LazyColumn {
+                    chapterMarkerHeaders(
+                        chapter = Chapter(id = "c0", title = "One", duration = 10_000, startTime = 0, partTitle = "Part I"),
+                        actions =
+                            ChapterMarkerActions(
+                                onEdit = { _, _ -> edited = true },
+                                headings =
+                                    FeatureAvailability.NeedsNewerServer("0.9.2", serverVersion = "0.9.1", isAdmin = false),
+                            ),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.2 or newer").assertIsDisplayed()
+        composeRule.onNodeWithText("Part I").performClick()
+
+        composeRule.onNodeWithText("Part and book titles need a newer server").assertExists()
+        edited shouldBe false
     }
 }

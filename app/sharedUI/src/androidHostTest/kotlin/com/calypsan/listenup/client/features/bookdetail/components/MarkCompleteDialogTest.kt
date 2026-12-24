@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import org.robolectric.annotation.Config
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -86,6 +89,31 @@ class MarkCompleteDialogTest {
 
         composeRule.onNode(hasText("Mark as finished") and hasClickAction()).performClick()
         assertEquals(true, confirmed)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h480dp", fontScale = 2f)
+    fun `at the largest text on a small phone, all of the form can be reached`() = assertAllReachable()
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h320dp", fontScale = 2f)
+    fun `at the largest text in a window as low as a phone on its side, all of the form can be reached`() = assertAllReachable()
+
+    private fun assertAllReachable() {
+        composeRule.setContent {
+            MarkCompleteDialog(
+                startedAtMs = null,
+                onConfirm = { _, _ -> },
+                onDismiss = {},
+                startDay = needs("0.9.7"),
+                finishDay = needs("0.9.4"),
+                nowMs = nowMs,
+                timeZone = pacific,
+            )
+        }
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.4 or newer").performScrollTo()
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.4 or newer").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").assertIsDisplayed()
     }
 
     private fun needs(version: String) = FeatureAvailability.NeedsNewerServer(version, serverVersion = "0.9.1", isAdmin = false)

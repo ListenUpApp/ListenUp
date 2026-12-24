@@ -1,5 +1,19 @@
 package com.calypsan.listenup.client.features.serversupport
 
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import java.time.Duration
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
+import com.calypsan.listenup.client.features.chaptereditor.chapterMarkerHeaders
+import com.calypsan.listenup.client.features.chaptereditor.ChapterMarkerActions
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -182,6 +196,28 @@ class ServerSupportSnapshotExportTest {
     fun finishedOld() = finished("9-mark-finished-old", start = needs("0.9.7"), finish = needs("0.9.4"))
 
     @Test
+    @Config(qualifiers = "en-rUS-w320dp-h568dp-xhdpi", fontScale = 2f)
+    fun finishedLargest() = finished("9-mark-finished-old-largest", start = needs("0.9.7"), finish = needs("0.9.4"))
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h568dp-xhdpi", fontScale = 2f)
+    fun finishedLargestEnd() =
+        finished("9-mark-finished-old-largest-end", start = needs("0.9.7"), finish = needs("0.9.4"), scrollTo = "0.9.4")
+
+    @Test
+    fun titlesExplained() = chapters("6-chapters-explained", needs("0.9.2"), tap = "Needs ListenUp server 0.9.2 or newer")
+
+    @Test
+    fun titlesExplainedToAdmin() =
+        chapters("6-chapters-explained-admin", needs("0.9.2", isAdmin = true), tap = "Needs ListenUp server 0.9.2 or newer")
+
+    @Test
+    fun titleRowsOld() = titleRows("6-title-rows-old", needs("0.9.2"))
+
+    @Test
+    fun titleRowsNew() = titleRows("6-title-rows-new", FeatureAvailability.Available)
+
+    @Test
     @Config(qualifiers = NARROW)
     fun finishedBetween() =
         finished("9-mark-finished-between", start = needs("0.9.7", runs = "0.9.5"), finish = FeatureAvailability.Available)
@@ -285,6 +321,7 @@ class ServerSupportSnapshotExportTest {
     private fun chapters(
         name: String,
         headings: FeatureAvailability,
+        tap: String? = null,
     ) {
         show {
             ChapterEditRow(
@@ -308,6 +345,31 @@ class ServerSupportSnapshotExportTest {
             )
         }
         composeRule.onAllNodesWithContentDescription("More", substring = true).onFirst().performClick()
+        tap?.let { composeRule.onNodeWithText(it).performClick() }
+        save(name)
+    }
+
+    /** Both title rows as they stand above a chapter in the editor. */
+    private fun titleRows(
+        name: String,
+        headings: FeatureAvailability,
+    ) {
+        show {
+            LazyColumn(Modifier.padding(16.dp)) {
+                chapterMarkerHeaders(
+                    chapter =
+                        Chapter(
+                            id = "c0",
+                            title = "Opening credits",
+                            duration = 60_000,
+                            startTime = 0,
+                            partTitle = "Part One",
+                            bookTitle = "The Long Orbit",
+                        ),
+                    actions = ChapterMarkerActions(headings = headings),
+                )
+            }
+        }
         save(name)
     }
 
@@ -315,6 +377,7 @@ class ServerSupportSnapshotExportTest {
         name: String,
         start: FeatureAvailability,
         finish: FeatureAvailability,
+        scrollTo: String? = null,
     ) {
         show {
             MarkCompleteDialog(
@@ -325,6 +388,7 @@ class ServerSupportSnapshotExportTest {
                 finishDay = finish,
             )
         }
+        scrollTo?.let { composeRule.onNodeWithText(it, substring = true).performScrollTo() }
         save(name)
     }
 

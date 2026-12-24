@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import androidx.compose.ui.test.onFirst
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -70,6 +75,27 @@ class TimeZoneScreensTest {
     }
 
     private val toggleable = SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
+
+    @Test
+    fun `a pick made once the server can't keep a zone explains, and leaves the list open`() {
+        var state by mutableStateOf(state(StatsTimeZone.Automatic))
+        val zones = mutableListOf<StatsTimeZone>()
+        composeRule.setContent {
+            MaterialTheme { TimeZonePickerPage(state = state, onPick = { zones += it }, onBack = {}) }
+        }
+        composeRule.onAllNodesWithText("London", substring = true).onFirst().performClick()
+        zones shouldBe [StatsTimeZone.Manual("Europe/London")]
+
+        state =
+            state.copy(
+                statsTimeZoneAvailability =
+                    FeatureAvailability.NeedsNewerServer("0.9.21", serverVersion = "0.9.1", isAdmin = false),
+            )
+        composeRule.onAllNodesWithText("London", substring = true).onFirst().performClick()
+
+        composeRule.onNodeWithText("Time zone needs a newer server").assertExists()
+        zones.size shouldBe 1
+    }
 
     @Test
     fun `the Listening stats row names Automatic and the device's city`() {

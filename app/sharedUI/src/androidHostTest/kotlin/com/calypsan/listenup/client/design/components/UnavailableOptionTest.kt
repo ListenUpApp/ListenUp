@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +83,46 @@ class UnavailableOptionTest {
         composeRule.onNodeWithText("OK").performClick()
         composeRule.onNodeWithText("Bedtime needs a newer server").assertDoesNotExist()
         changes shouldBe emptyList()
+    }
+
+    @Test
+    fun `a tap also asks the server again`() {
+        var asked = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAskServerAgain provides { asked++ }) {
+                MaterialTheme { SettingRow(title = "Time zone", availability = tooOld) }
+            }
+        }
+        asked shouldBe 0
+
+        composeRule.onNodeWithText("Time zone").performClick()
+
+        asked shouldBe 1
+    }
+
+    @Test
+    fun `part and book titles are spoken of in the plural, whatever is known of the server`() {
+        availability = tooOld.copy(neededVersion = "0.9.2", isAdmin = true)
+        composeRule.setContent {
+            MaterialTheme {
+                ServerSupportDialog(ExplainedName.PartAndBookTitles, availability, onDismiss = {})
+            }
+        }
+
+        composeRule.onNodeWithText("Part and book titles need a newer server").assertExists()
+        composeRule
+            .onNodeWithText("This server runs ListenUp 0.9.1. Part and book titles need 0.9.2 or newer.")
+            .assertExists()
+        composeRule.onNodeWithText("Update ListenUp on the server to use them.").assertExists()
+
+        availability = tooOld.copy(neededVersion = null)
+        composeRule
+            .onNodeWithText("This server runs ListenUp 0.9.1. Part and book titles need a newer version.")
+            .assertExists()
+        composeRule.onNodeWithText("Ask the person who runs your server to update it.").assertExists()
+
+        availability = FeatureAvailability.ServerUnknown
+        composeRule.onNodeWithText("whether part and book titles work there", substring = true).assertExists()
     }
 
     @Test

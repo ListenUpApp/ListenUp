@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.presentation.settings.SettingsUiState
+import listenup.composeapp.generated.resources.settings_time_zone
+import com.calypsan.listenup.client.design.components.ExplainedOption
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,7 +64,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The zone list behind Settings → Time zone: every zone, searchable by city, region or GMT offset. Picking one
- * counts listening days in it from now on, then [onPicked] closes the list.
+ * counts listening days in it from now on, then [onPicked] closes the list. Should the server turn out not to keep a zone
+ * while the list is open, a pick explains that instead.
  *
  * @param onBack Leaves without changing the zone.
  * @param onPicked Invoked after a pick is saved.
@@ -74,17 +78,40 @@ fun TimeZonePickerScreen(
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val entries = remember { TimeZoneCatalog.entries() }
-    TimeZonePicker(
-        currentId = (state.statsTimeZone as? StatsTimeZone.Manual)?.zoneId ?: state.deviceZone?.id,
-        deviceZone = state.deviceZone,
-        entries = entries,
-        onPick = { id ->
-            viewModel.setStatsTimeZone(StatsTimeZone.Manual(id))
+    TimeZonePickerPage(
+        state = state,
+        onPick = { zone ->
+            viewModel.setStatsTimeZone(zone)
             onPicked()
         },
         onBack = onBack,
     )
+}
+
+/**
+ * The zone list for [state].
+ *
+ * @param onPick Invoked with a zone the server can keep. A pick explains instead once it no longer can.
+ */
+@Composable
+internal fun TimeZonePickerPage(
+    state: SettingsUiState,
+    onPick: (StatsTimeZone) -> Unit,
+    onBack: () -> Unit,
+) {
+    val entries = remember { TimeZoneCatalog.entries() }
+    ExplainedOption(
+        name = stringResource(Res.string.settings_time_zone),
+        availability = state.statsTimeZoneAvailability,
+    ) { explain ->
+        TimeZonePicker(
+            currentId = (state.statsTimeZone as? StatsTimeZone.Manual)?.zoneId ?: state.deviceZone?.id,
+            deviceZone = state.deviceZone,
+            entries = entries,
+            onPick = { id -> explain?.invoke() ?: onPick(StatsTimeZone.Manual(id)) },
+            onBack = onBack,
+        )
+    }
 }
 
 /**

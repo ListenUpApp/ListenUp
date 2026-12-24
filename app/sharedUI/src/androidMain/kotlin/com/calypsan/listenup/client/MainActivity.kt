@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
+import com.calypsan.listenup.client.design.components.LocalAskServerAgain
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Intent
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.download.DownloadManager
@@ -463,7 +466,9 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
                 modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                ListenUpNavigation()
+                CompositionLocalProvider(LocalAskServerAgain provides koinInject<ServerSupportRefresh>()::askAgain) {
+                    ListenUpNavigation()
+                }
             }
         }
     }
