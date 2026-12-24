@@ -11,6 +11,12 @@ sealed interface PlaybackStart {
     /** The reconciled saved position, backed up by auto-rewind (a plain Play, a Retry, Listen again). */
     data object Resume : PlaybackStart
 
+    /**
+     * Where the book was, to go on as before: [Resume], except that a finished book goes on from its saved place and
+     * stays finished, where a Play would start it over.
+     */
+    data object GoOn : PlaybackStart
+
     /** Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber). */
     data class At(
         val positionMs: Long,
@@ -67,7 +73,7 @@ internal fun PlaybackStart.then(
     durationMs: Long,
 ): PlaybackStart =
     when (this) {
-        PlaybackStart.Resume -> {
+        PlaybackStart.Resume, PlaybackStart.GoOn -> {
             PlaybackStart.Moved([move])
         }
 

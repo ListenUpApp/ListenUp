@@ -22,7 +22,7 @@ internal data class PlayerStanding(
  * Going back is the listener's doing, so it takes over ([takeOver]) whatever a caller had begun.
  *
  * @property seek moves the engine's playhead.
- * @property play loads a book afresh and plays it from its saved place.
+ * @property play loads a book afresh and plays on from its saved place, a finished one still finished.
  * @property rest holds a book at its saved place, ready for Play.
  */
 internal class PlayerWayBack(
@@ -53,11 +53,20 @@ internal class PlayerWayBack(
      */
     fun moveBackTo(standing: PlayerStanding): Boolean {
         val positionMs = standing.positionMs ?: return false
-        if (!loadedNow().resumesOnPlay(standing.bookId, stage.value)) return false
+        if (!isHeldReady(standing.bookId)) return false
         takeOver()
         seek(positionMs)
         if (!standing.isPlaying) engine.pause()
         return true
+    }
+
+    /** Whether the engine can go on with [bookId] from anywhere. Only a Play starts one paused on its finish over. */
+    private fun isHeldReady(bookId: BookId): Boolean {
+        val loaded = loadedNow()
+        val isPausedOnFinish =
+            loaded?.bookId == bookId && loaded.isEngineBound && loaded.phase == PlayerPhase.Finished &&
+                engine.phase.value == EnginePhase.PAUSED
+        return isPausedOnFinish || loaded.resumesOnPlay(bookId, stage.value)
     }
 
     /**

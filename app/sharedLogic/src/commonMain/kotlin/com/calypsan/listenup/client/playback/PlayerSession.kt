@@ -516,8 +516,8 @@ class PlayerSession(
             takeOver = callerClaim::release,
             seek = ::seekEngineTo,
             play = { bookId ->
-                retries.asked(bookId, PlaybackStart.Resume)
-                startLoad(bookId, PlaybackStart.Resume)
+                retries.asked(bookId, PlaybackStart.GoOn)
+                startLoad(bookId, PlaybackStart.GoOn)
             },
             rest = ::restAtSavedPlace,
         )
