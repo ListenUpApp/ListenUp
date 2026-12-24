@@ -142,7 +142,7 @@ class WorldEventRepositoryTest :
                     world.events.findById(WorldEventId("ok")).shouldBeNull()
                     world.events.listHistory(WorldEventId("ok")).shouldBeEmpty()
                     world.events
-                        .pullSince(userId = null, cursor = 0L, limit = 50, extraWhere = null)
+                        .pullSince(userId = null, cursor = 0L, limit = 50, rowFilter = null)
                         .items
                         .shouldBeEmpty()
                 }

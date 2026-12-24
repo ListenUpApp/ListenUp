@@ -177,7 +177,6 @@ fun booksModule(
                 contributorRepo = get<ContributorRepository>(),
                 seriesRepo = get<SeriesRepository>(),
                 coverStorage = get<CoverStorage>(),
-                sql = get<ListenUpDatabase>(),
                 genreRepo = get<GenreRepository>(),
                 accessPolicy = get<BookAccessPolicy>(),
                 permissionPolicy = get<PermissionPolicy>(),

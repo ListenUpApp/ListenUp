@@ -95,8 +95,8 @@ class TombstonePayloadMinimizationTest :
                     f.collectionBookRepo.upsert(membership("private-col", "private-book"))
                     f.bookRepo.softDelete(BookId("private-book"))
 
-                    val extra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
-                    val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val extra = f.policy.bookRowFilter("member", UserRole.MEMBER)
+                    val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
 
                     val tomb = page.items.firstOrNull { it.id == "private-book" }.shouldNotBeNull()
                     // Convergence contract: the tombstone arrives with identity + sync discipline.
@@ -125,13 +125,13 @@ class TombstonePayloadMinimizationTest :
                     f.collectionBookRepo.upsert(membership("private-col", "private-book"))
                     f.bookRepo.softDelete(BookId("private-book"))
 
-                    val extra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
+                    val extra = f.policy.bookRowFilter("member", UserRole.MEMBER)
                     val page =
                         f.bookRepo.pullByIds(
                             userId = "member",
                             matchColumn = "id",
                             matchValues = ["private-book"],
-                            extraWhere = extra,
+                            rowFilter = extra,
                         )
 
                     val tomb = page.items.firstOrNull { it.id == "private-book" }.shouldNotBeNull()
@@ -151,9 +151,9 @@ class TombstonePayloadMinimizationTest :
                     f.bookRepo.softDelete(BookId("doomed-book"))
 
                     // Admin passes a null fragment → the ungated substrate path, which also returns tombstones.
-                    val adminExtra = f.policy.accessibleBookIdsSql("admin", UserRole.ADMIN)
+                    val adminExtra = f.policy.bookRowFilter("admin", UserRole.ADMIN)
                     adminExtra shouldBe null
-                    val page = f.bookRepo.pullSince("admin", cursor = 0L, limit = 100, extraWhere = adminExtra)
+                    val page = f.bookRepo.pullSince("admin", cursor = 0L, limit = 100, rowFilter = adminExtra)
 
                     val tomb = page.items.firstOrNull { it.id == "doomed-book" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
@@ -180,8 +180,8 @@ class TombstonePayloadMinimizationTest :
                     )
                     f.collectionRepo.softDelete("secret-plans")
 
-                    val extra = f.policy.accessibleCollectionIdsSql("member", UserRole.MEMBER)
-                    val page = f.collectionRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val extra = f.policy.collectionRowFilter("member", UserRole.MEMBER)
+                    val page = f.collectionRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
 
                     val tomb = page.items.firstOrNull { it.id == "secret-plans" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
@@ -214,8 +214,8 @@ class TombstonePayloadMinimizationTest :
                     )
                     f.grantRepo.softDelete("secret-grant")
 
-                    val extra = f.policy.visibleCollectionGrantIdsSql("member", UserRole.MEMBER)
-                    val page = f.grantRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val extra = f.policy.collectionGrantRowFilter("member", UserRole.MEMBER)
+                    val page = f.grantRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
 
                     val tomb = page.items.firstOrNull { it.id == "secret-grant" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
@@ -254,7 +254,7 @@ class TombstonePayloadMinimizationTest :
                     f.activityRepo.softDelete("doomed-activity")
 
                     val extra = activitiesAccessFilter(f.policy, "member", UserRole.MEMBER)
-                    val page = f.activityRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val page = f.activityRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
 
                     val tomb = page.items.firstOrNull { it.id == "doomed-activity" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
@@ -284,9 +284,8 @@ class TombstonePayloadMinimizationTest :
                     )
                     f.folderRepo.softDelete(FolderId("secret-folder"))
 
-                    // Mirrors LIBRARY_FOLDERS_HIDDEN in SyncRoutes (private there): members see no folder rows.
-                    val hidden = SqlFragment(sql = "SELECT id FROM library_folders WHERE 1 = 0", args = [])
-                    val page = f.folderRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = hidden)
+                    // Members see no folder rows.
+                    val page = f.folderRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = HIDE_EVERY_ROW)
 
                     val tomb = page.items.firstOrNull { it.id == "secret-folder" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
@@ -317,9 +316,8 @@ class TombstonePayloadMinimizationTest :
                     )
                     f.rosterRepo.softDelete("doomed-user")
 
-                    // Mirrors ADMIN_USER_ROSTER_HIDDEN in SyncRoutes (private there): members see no roster rows.
-                    val hidden = SqlFragment(sql = "SELECT id FROM admin_user_roster WHERE 1 = 0", args = [])
-                    val page = f.rosterRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = hidden)
+                    // Members see no roster rows.
+                    val page = f.rosterRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = HIDE_EVERY_ROW)
 
                     val tomb = page.items.firstOrNull { it.id == "doomed-user" }.shouldNotBeNull()
                     tomb.deletedAt shouldNotBe null
@@ -342,8 +340,8 @@ class TombstonePayloadMinimizationTest :
                     f.collectionBookRepo.upsert(membership("private-col", "some-book"))
                     f.collectionBookRepo.softDelete(collectionId = "private-col", bookId = "some-book")
 
-                    val extra = f.policy.accessibleCollectionBookIdsSql("member", UserRole.MEMBER)
-                    val page = f.collectionBookRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val extra = f.policy.collectionBookRowFilter("member", UserRole.MEMBER)
+                    val page = f.collectionBookRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
 
                     val tomb = page.items.firstOrNull { it.deletedAt != null }.shouldNotBeNull()
                     tomb.deletedAt.shouldNotBeNull()
@@ -377,7 +375,7 @@ class TombstonePayloadMinimizationTest :
                     bookTagRepo.softDelete("some-book", "some-tag")
 
                     // book_tags is an ungated global domain — pullSince takes no access filter.
-                    val page = bookTagRepo.pullSince(userId = null, cursor = 0L, limit = 100, extraWhere = null)
+                    val page = bookTagRepo.pullSince(userId = null, cursor = 0L, limit = 100, rowFilter = null)
 
                     val tomb = page.items.firstOrNull { it.deletedAt != null }.shouldNotBeNull()
                     tomb.deletedAt.shouldNotBeNull()
@@ -411,7 +409,7 @@ class TombstonePayloadMinimizationTest :
                     bookMoodRepo.softDelete("some-book", "some-mood")
 
                     // book_moods is an ungated global domain — pullSince takes no access filter.
-                    val page = bookMoodRepo.pullSince(userId = null, cursor = 0L, limit = 100, extraWhere = null)
+                    val page = bookMoodRepo.pullSince(userId = null, cursor = 0L, limit = 100, rowFilter = null)
 
                     val tomb = page.items.firstOrNull { it.deletedAt != null }.shouldNotBeNull()
                     tomb.deletedAt.shouldNotBeNull()
@@ -449,7 +447,7 @@ class TombstonePayloadMinimizationTest :
                     shelfBookRepo.removeBook("some-shelf", "some-book", "owner")
 
                     // shelf_books is userScoped — pullSince routes through the *ForUser substrate.
-                    val page = shelfBookRepo.pullSince(userId = "owner", cursor = 0L, limit = 100, extraWhere = null)
+                    val page = shelfBookRepo.pullSince(userId = "owner", cursor = 0L, limit = 100, rowFilter = null)
 
                     val tomb = page.items.firstOrNull { it.deletedAt != null }.shouldNotBeNull()
                     tomb.deletedAt.shouldNotBeNull()

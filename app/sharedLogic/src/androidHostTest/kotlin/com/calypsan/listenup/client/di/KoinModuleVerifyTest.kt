@@ -162,6 +162,11 @@ class KoinModuleVerifyTest :
                         // The shared player's engine wraps the controller (sharedUI) and the Cast route (sharedUI).
                         PlaybackController::class,
                         com.calypsan.listenup.client.playback.OutputRoute::class,
+                        // What a failed start's reason is read from.
+                        BookAvailability::class,
+                        InboxRepository::class,
+                        NetworkMonitor::class,
+                        Boolean::class,
                     ],
             )
         }

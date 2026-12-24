@@ -6,6 +6,8 @@ import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.local.images.CommonImageStorage
 import com.calypsan.listenup.client.data.local.images.AppleStoragePaths
 import com.calypsan.listenup.client.data.local.images.StoragePaths
+import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.data.repository.AppleNetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -20,7 +22,7 @@ import org.koin.dsl.module
 internal actual val platformStorageModule: Module =
     module {
         single<SecureStorage> {
-            CachingSecureStorage(AppleSecureStorage())
+            ProfileSecureStorage(CachingSecureStorage(AppleSecureStorage()), home = get())
         }
 
         single<StoragePaths> {
@@ -29,7 +31,7 @@ internal actual val platformStorageModule: Module =
 
         single<ImageStorage> {
             CommonImageStorage(
-                storagePaths = get(),
+                storagePaths = get<ProfileStoragePaths>(),
                 // Images are one download from the server; keep them out of the user's backups.
                 markServerRecoverable = { directory -> val _ = excludeFromBackup(directory.toString()) },
             )

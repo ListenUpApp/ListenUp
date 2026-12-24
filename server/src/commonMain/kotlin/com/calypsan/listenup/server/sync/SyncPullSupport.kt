@@ -51,15 +51,8 @@ internal val BOOK_ID_MATCH_DOMAINS =
 // match every column that happens to exist.
 internal val COLLECTION_ID_MATCH_DOMAINS = setOf(COLLECTION_BOOKS_DOMAIN)
 
-// Splices into `id IN (...)` to yield no rows — hides the library_folders domain from
-// non-admins on catch-up/digest. `1 = 0` is a constant predicate, no interpolated input.
-internal val LIBRARY_FOLDERS_HIDDEN =
-    SqlFragment(sql = "SELECT id FROM library_folders WHERE 1 = 0", args = [])
-
-// Splices into `id IN (...)` to yield no rows — hides the admin_user_roster domain from
-// non-admins on catch-up/digest. `1 = 0` is a constant predicate, no interpolated input.
-internal val ADMIN_USER_ROSTER_HIDDEN =
-    SqlFragment(sql = "SELECT id FROM admin_user_roster WHERE 1 = 0", args = [])
+// True of no row: hides a whole admin-only domain (library folders, the user roster) from non-admins.
+internal val HIDE_EVERY_ROW = SqlFragment(sql = "1 = 0", args = [])
 
 /**
  * How a wire domain's sync catch-up/digest is access-filtered — declared **data**, not control
@@ -75,7 +68,7 @@ internal sealed interface AccessFilterSpec {
      */
     val perRowGated: Boolean
 
-    /** The access subquery to splice as `id IN (…)`, or `null` when the caller is unconstrained (admin / sees-all). */
+    /** The condition a row must meet to reach the caller, or `null` when the caller is unconstrained (admin / sees-all). */
     fun fragment(
         userId: String,
         role: UserRole,
@@ -83,7 +76,7 @@ internal sealed interface AccessFilterSpec {
     ): SqlFragment?
 
     /**
-     * A per-row gate: the visible id set is produced from [BookAccessPolicy] by [produce] — the
+     * A per-row gate: [produce] takes the condition on a row from [BookAccessPolicy] — the
      * domain's single visibility rule. The [policy] thunk is resolved here (only for a gated
      * domain), never for an ungated one.
      */
@@ -100,20 +93,18 @@ internal sealed interface AccessFilterSpec {
     }
 
     /**
-     * A whole-domain role gate: non-admins get [hidden] (a subquery yielding no rows), admins get
+     * A whole-domain role gate: non-admins get [HIDE_EVERY_ROW], admins get
      * `null` (no filter). Never touches [BookAccessPolicy] — the row content, not the caller's
      * access, is what makes it admin-only.
      */
-    class RoleGatedHide(
-        private val hidden: SqlFragment,
-    ) : AccessFilterSpec {
+    data object RoleGatedHide : AccessFilterSpec {
         override val perRowGated: Boolean = false
 
         override fun fragment(
             userId: String,
             role: UserRole,
             policy: () -> BookAccessPolicy,
-        ): SqlFragment? = if (role.isAdmin()) null else hidden
+        ): SqlFragment? = if (role.isAdmin()) null else HIDE_EVERY_ROW
     }
 }
 
@@ -124,35 +115,22 @@ internal sealed interface AccessFilterSpec {
  */
 internal val ACCESS_FILTERS: Map<String, AccessFilterSpec> =
     mapOf(
-        BOOKS_DOMAIN to AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleBookIdsSql(userId, role) },
-        ACTIVITIES_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> activitiesAccessFilter(policy, userId, role) },
-        COLLECTIONS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleCollectionIdsSql(userId, role) },
-        COLLECTION_SHARES_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.visibleCollectionGrantIdsSql(userId, role) },
-        COLLECTION_BOOKS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleCollectionBookIdsSql(userId, role) },
-        BOOK_TAGS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleBookTagIdsSql(userId, role) },
-        BOOK_MOODS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleBookMoodIdsSql(userId, role) },
-        BOOK_RATINGS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleBookRatingIdsSql(userId, role) },
-        BOOK_EXTERNAL_RATINGS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleBookExternalRatingIdsSql(userId, role) },
-        ENTITIES_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleEntityIdsSql(userId, role) },
-        WORLD_EVENTS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleWorldEventIdsSql(userId, role) },
-        READING_ORDER_BOOKS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleReadingOrderBookIdsSql(userId, role) },
-        READING_ORDER_PARTS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleReadingOrderPartIdsSql(userId, role) },
-        SITTINGS_DOMAIN to
-            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleSittingIdsSql(userId, role) },
-        LIBRARY_FOLDERS_DOMAIN to AccessFilterSpec.RoleGatedHide(LIBRARY_FOLDERS_HIDDEN),
-        ADMIN_USER_ROSTER_DOMAIN to AccessFilterSpec.RoleGatedHide(ADMIN_USER_ROSTER_HIDDEN),
+        BOOKS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookRowFilter),
+        ACTIVITIES_DOMAIN to AccessFilterSpec.PerRow(::activitiesAccessFilter),
+        COLLECTIONS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::collectionRowFilter),
+        COLLECTION_SHARES_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::collectionGrantRowFilter),
+        COLLECTION_BOOKS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::collectionBookRowFilter),
+        BOOK_TAGS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        BOOK_MOODS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        BOOK_RATINGS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        BOOK_EXTERNAL_RATINGS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        ENTITIES_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::entityRowFilter),
+        WORLD_EVENTS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::worldEventRowFilter),
+        READING_ORDER_BOOKS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        READING_ORDER_PARTS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        SITTINGS_DOMAIN to AccessFilterSpec.PerRow(BookAccessPolicy::bookKeyedRowFilter),
+        LIBRARY_FOLDERS_DOMAIN to AccessFilterSpec.RoleGatedHide,
+        ADMIN_USER_ROSTER_DOMAIN to AccessFilterSpec.RoleGatedHide,
     )
 
 /**
@@ -187,23 +165,19 @@ internal fun accessFilterFor(
 ): SqlFragment? = ACCESS_FILTERS[domainName]?.fragment(userId, role, policy)
 
 /**
- * The `activities` access fragment: selects the visible ACTIVITY ids — a row is visible iff its
- * `book_id` is null (public) or accessible. Returns null for ROOT/ADMIN (unconstrained). Extracted
- * so the catch-up/digest override, the firehose gate's sibling logic, and their tests all share one
- * visibility definition. The wrapped subquery is code-controlled text; the caller's ids ride in
- * [SqlFragment.args], order preserved.
+ * The `activities` access condition: a row is visible iff its `book_id` is null (public) or its book is
+ * visible. Returns null for ROOT/ADMIN (unconstrained). Extracted so the catch-up/digest read, the firehose
+ * gate's sibling logic, and their tests all share one visibility definition.
  */
 internal fun activitiesAccessFilter(
     policy: BookAccessPolicy,
     userId: String,
     role: UserRole,
 ): SqlFragment? =
-    policy.accessibleBookIdsSql(userId, role)?.let { bookAccess ->
+    policy.bookKeyedRowFilter(userId, role)?.let { onVisibleBook ->
         SqlFragment(
-            sql =
-                "SELECT a2.id FROM activities a2 " +
-                    "WHERE a2.book_id IS NULL OR a2.book_id IN (${bookAccess.sql})",
-            args = bookAccess.args,
+            sql = "$GATED_ROW.book_id IS NULL OR (${onVisibleBook.sql})",
+            args = onVisibleBook.args,
         )
     }
 

@@ -226,13 +226,13 @@ internal class SyncStreamServiceImpl(
         since: Long,
         limit: Int,
     ): AppResult<SyncPage> =
-        withDomain(domain) { caller, typedRepo, extraWhere ->
+        withDomain(domain) { caller, typedRepo, rowFilter ->
             val page =
                 typedRepo.pullSince(
                     userId = caller.userId.value,
                     cursor = since,
                     limit = limit.coerceIn(MIN_PAGE_LIMIT, MAX_PAGE_LIMIT),
-                    extraWhere = extraWhere,
+                    rowFilter = rowFilter,
                 )
             typedRepo.toSyncPage(domain, page)
         }
@@ -251,13 +251,13 @@ internal class SyncStreamServiceImpl(
             return AppResult.Failure(SyncError.UnsupportedMatch(domain = domain, match = match.name))
         }
         val distinct = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        return withDomain(domain) { caller, typedRepo, extraWhere ->
+        return withDomain(domain) { caller, typedRepo, rowFilter ->
             val page =
                 typedRepo.pullByIds(
                     userId = caller.userId.value,
                     matchColumn = match.column,
                     matchValues = distinct,
-                    extraWhere = extraWhere,
+                    rowFilter = rowFilter,
                 )
             typedRepo.toSyncPage(domain, page)
         }
@@ -267,8 +267,8 @@ internal class SyncStreamServiceImpl(
         domain: String,
         cursor: Long,
     ): AppResult<DomainDigest> =
-        withDomain(domain) { caller, typedRepo, extraWhere ->
-            typedRepo.digest(caller.userId.value, cursor, extraWhere)
+        withDomain(domain) { caller, typedRepo, rowFilter ->
+            typedRepo.digest(caller.userId.value, cursor, rowFilter)
         }
 
     override suspend fun listDomains(): AppResult<List<String>> =
@@ -292,8 +292,8 @@ internal class SyncStreamServiceImpl(
 
         @Suppress("UNCHECKED_CAST")
         val typedRepo = repo as SyncableRepo<Any>
-        val extraWhere = accessFilterFor(domain, caller.userId.value, caller.role) { bookAccessPolicy() }
-        return AppResult.Success(block(caller, typedRepo, extraWhere))
+        val rowFilter = accessFilterFor(domain, caller.userId.value, caller.role) { bookAccessPolicy() }
+        return AppResult.Success(block(caller, typedRepo, rowFilter))
     }
 
     /**

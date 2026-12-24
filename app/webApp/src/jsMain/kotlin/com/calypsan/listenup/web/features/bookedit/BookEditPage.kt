@@ -16,6 +16,7 @@ import com.calypsan.listenup.web.features.edit.EditLoadFailed
 import com.calypsan.listenup.web.design.Breadcrumb
 import com.calypsan.listenup.web.nav.rememberUnsavedWorkGuard
 import com.calypsan.listenup.web.design.CheckboxField
+import com.calypsan.listenup.web.design.DateField
 import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.design.FormSection
 import com.calypsan.listenup.web.design.Icon
@@ -458,11 +459,10 @@ private fun LibraryFields(
     state: BookEditForm,
     onEvent: (BookEditUiEvent) -> Unit,
 ) {
-    Field(
+    DateField(
         label = "Date Added",
         value = state.addedAt?.let(::toDateInputValue).orEmpty(),
         onInput = { text -> onEvent(BookEditUiEvent.AddedAtChanged(fromDateInputValue(text))) },
-        type = InputType.Date,
         id = "edit-added-at",
     )
 }

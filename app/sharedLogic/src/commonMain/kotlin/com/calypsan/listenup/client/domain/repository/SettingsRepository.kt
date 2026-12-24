@@ -239,9 +239,6 @@ interface ServerConfig {
      *   from can't be read or recorded right now. Nothing has been forgotten then.
      */
     suspend fun disconnectFromServer()
-
-    /** Clear all settings including server URL (complete reset). */
-    suspend fun clearAll()
 }
 
 /**

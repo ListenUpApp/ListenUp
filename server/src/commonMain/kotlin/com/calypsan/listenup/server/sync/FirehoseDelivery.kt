@@ -27,9 +27,8 @@ internal const val BOOKS_DOMAIN = "books"
 internal const val COLLECTIONS_DOMAIN = "collections"
 
 // Book-gated but GLOBAL (not per-user): a row with a non-null book_id is visible iff the caller can
-// access that book; book_id IS NULL rows (e.g. user_joined) are public. Unlike books (`id IN
-// (accessibleBooks)`) the gate is on the row's book_id, so the access subquery selects visible
-// ACTIVITY ids, not book ids. ROOT/ADMIN are unconstrained (null filter).
+// access that book; book_id IS NULL rows (e.g. user_joined) are public. Unlike books
+// (gated on the row's own id) the gate is on the row's book_id. ROOT/ADMIN are unconstrained (null filter).
 internal const val ACTIVITIES_DOMAIN = "activities"
 
 // Wire domain stays "collection_shares" while the storage table is collection_grants — a USER grant
@@ -268,7 +267,7 @@ private fun activityBookIdOf(event: SyncEvent<*>): String? =
 
 /**
  * Whether a live Story World event — on `entities` or `world_events` — must be withheld from `(userId, role)`.
- * Mirrors the catch-up fragments (`BookAccessPolicy.accessibleEntityIdsSql` / `accessibleWorldEventIdsSql`):
+ * Mirrors the catch-up filters (`BookAccessPolicy.entityRowFilter` / `worldEventRowFilter`):
  * content events gate on the payload's home, and a world event on its anchor book too; ROOT/ADMIN and
  * tombstones always pass (a tombstone carries no content — each repository's `minimizeTombstone`). One
  * function for both domains keeps [firehoseGateReason]'s chain flat.
@@ -384,7 +383,7 @@ private fun isAdminRosterEventHidden(
  *    Created/Updated event, never parsed off the id; gated by that collection's access.
  *  - `collection_shares` — the event id is the grant row id, so the collection id and named
  *    user come from the [CollectionShareSyncPayload]; visible iff the grant names the viewer
- *    or the viewer owns the collection (the `visibleCollectionGrantIdsSql` rule).
+ *    or the viewer owns the collection (the `collectionGrantRowFilter` rule).
  */
 private suspend fun isCollectionEventHidden(
     busEvent: BusEvent<*>,

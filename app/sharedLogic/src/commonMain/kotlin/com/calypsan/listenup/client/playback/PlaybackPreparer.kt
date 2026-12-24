@@ -95,8 +95,9 @@ class PlaybackPreparer internal constructor(
      *
      * A book held for review is refused first, with [BookError.HeldForReview] — before any network
      * call or download, and even when its audio is already on the device: a held book is triage-only
-     * until released. Every other failure is a [PlaybackError.CouldNotStart] carrying the cause in
-     * `debugInfo`.
+     * until released. A streaming prepare that fails is [PlaybackError.ServerUnreachable] for want of the
+     * network and the error it came with otherwise; every other failure is a [PlaybackError.CouldNotStart]
+     * carrying the cause in `debugInfo`.
      *
      * Offline-first: if every audio file is already downloaded, the server prepare endpoint is skipped
      * entirely and local paths are used. Otherwise, a single call to [PlaybackService.prepare] fetches

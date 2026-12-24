@@ -43,17 +43,17 @@ class ReadingOrderAccessTest :
                     val filter =
                         accessFilterFor("reading_order_books", "jess", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
-                    members.pullSince(userId = "jess", cursor = 0L, limit = 10, extraWhere = filter).items.map {
+                    members.pullSince(userId = "jess", cursor = 0L, limit = 10, rowFilter = filter).items.map {
                         it.bookId
                     } shouldBe ["open"]
-                    members.digest(userId = "jess", cursor = 100L, extraWhere = filter).count shouldBe 1
-                    members.digest(userId = null, cursor = 100L, extraWhere = null).count shouldBe 2
+                    members.digest(userId = "jess", cursor = 100L, rowFilter = filter).count shouldBe 1
+                    members.digest(userId = null, cursor = 100L, rowFilter = null).count shouldBe 2
                     members
                         .pullByIds(
                             userId = "jess",
                             matchColumn = "book_id",
                             matchValues = ["open", "secret"],
-                            extraWhere = filter,
+                            rowFilter = filter,
                         ).items
                         .map { it.bookId } shouldBe ["open"]
                 }
@@ -110,7 +110,7 @@ class ReadingOrderAccessTest :
                             userId = "jess",
                             matchColumn = "book_id",
                             matchValues = ["open", "secret"],
-                            extraWhere = filter,
+                            rowFilter = filter,
                         ).items
                         .map { it.bookId } shouldBe ["open"]
 
@@ -122,7 +122,7 @@ class ReadingOrderAccessTest :
                     parts.softDelete(ReadingOrderEntryId("p-secret"))
                     val tombstone =
                         parts
-                            .pullSince(userId = "jess", cursor = 0, limit = 10, extraWhere = filter)
+                            .pullSince(userId = "jess", cursor = 0, limit = 10, rowFilter = filter)
                             .items
                             .single { it.deletedAt != null }
                     val sent = contractJson.encodeToString(tombstone)

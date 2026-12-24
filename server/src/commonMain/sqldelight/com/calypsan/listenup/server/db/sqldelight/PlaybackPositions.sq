@@ -135,9 +135,12 @@ VALUES (
     :updated_at, :deleted_at, :client_op_id
 );
 
--- `measured_gain_db` and `finished_at` COALESCE: a null in the incoming write (an offline-queued
--- payload frozen before any device measured, or before the book was finished) means "I don't
--- know", not "erase it", so the stored value survives.
+-- `measured_gain_db` COALESCEs: a null in the incoming write (an offline-queued payload frozen before
+-- any device measured) means "I don't know", not "erase it", so the stored value survives.
+--
+-- `finished_at` belongs to the finish. A finished write with no date keeps the stored one, for the same
+-- reason; an unfinished write clears it, because the book was restarted and its next finish gets a date
+-- of its own.
 --
 -- `has_custom_speed` / `has_custom_boost` deliberately do NOT COALESCE — they take the incoming
 -- value verbatim. A false is a real statement ("the listener reset this book to the account
@@ -149,7 +152,7 @@ UPDATE playback_positions
 SET position_ms = :position_ms, last_played_at = :last_played_at, finished = :finished,
     playback_speed = :playback_speed, volume_boost_db = :volume_boost_db,
     measured_gain_db = COALESCE(:measured_gain_db, measured_gain_db),
-    finished_at = COALESCE(:finished_at, finished_at),
+    finished_at = CASE WHEN :finished = 1 THEN COALESCE(:finished_at, finished_at) ELSE NULL END,
     has_custom_speed = :has_custom_speed, has_custom_boost = :has_custom_boost,
     current_chapter_id = :current_chapter_id,
     revision = :revision, updated_at = :updated_at, deleted_at = :deleted_at,

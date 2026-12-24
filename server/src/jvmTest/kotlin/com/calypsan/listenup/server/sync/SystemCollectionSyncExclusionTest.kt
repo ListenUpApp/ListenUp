@@ -28,7 +28,7 @@ private const val PULL_LIMIT = 100
  *
  * System collections (`ALL_BOOKS`, `INBOX`) are server-managed substrate and must never
  * appear in a member's COLLECTION-domain sync payload. A book that lives in `ALL_BOOKS`
- * must still be visible to members via book-level visibility (the `accessibleBookIdsSql`
+ * must still be visible to members via book-level visibility (the `bookRowFilter`
  * fragment is deliberately unchanged).
  *
  * Each test seeds an in-memory migrated SQLite database, materialises the
@@ -108,18 +108,18 @@ class SystemCollectionSyncExclusionTest :
             )
         }
 
-        // ---- accessibleCollectionIdsSql ----
+        // ---- collectionRowFilter ----
 
-        test("accessibleCollectionIdsSql excludes ALL_BOOKS and INBOX for member") {
+        test("collectionRowFilter excludes ALL_BOOKS and INBOX for member") {
             withSqlDatabase {
                 val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.accessibleCollectionIdsSql("member", UserRole.MEMBER)
+                    val frag = policy.collectionRowFilter("member", UserRole.MEMBER)
 
-                    val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
                     val resultIds = page.items.map { it.id }
 
                     resultIds shouldNotContain ids.allBooksId
@@ -130,18 +130,18 @@ class SystemCollectionSyncExclusionTest :
             }
         }
 
-        // ---- accessibleCollectionBookIdsSql ----
+        // ---- collectionBookRowFilter ----
 
-        test("accessibleCollectionBookIdsSql excludes ALL_BOOKS and INBOX membership rows for member") {
+        test("collectionBookRowFilter excludes ALL_BOOKS and INBOX membership rows for member") {
             withSqlDatabase {
                 val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.accessibleCollectionBookIdsSql("member", UserRole.MEMBER)
+                    val frag = policy.collectionBookRowFilter("member", UserRole.MEMBER)
 
-                    val page = memberships.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = memberships.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
                     val resultCollectionIds = page.items.map { it.collectionId }
 
                     resultCollectionIds shouldNotContain ids.allBooksId
@@ -151,18 +151,18 @@ class SystemCollectionSyncExclusionTest :
             }
         }
 
-        // ---- visibleCollectionGrantIdsSql ----
+        // ---- collectionGrantRowFilter ----
 
-        test("visibleCollectionGrantIdsSql excludes the member's default ALL_BOOKS grant") {
+        test("collectionGrantRowFilter excludes the member's default ALL_BOOKS grant") {
             withSqlDatabase {
                 val [collections, grants, memberships] = makeRepos(this)
                 runTest {
                     val ids = seedFixture(this@withSqlDatabase, collections, grants, memberships)
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.visibleCollectionGrantIdsSql("member", UserRole.MEMBER)
+                    val frag = policy.collectionGrantRowFilter("member", UserRole.MEMBER)
 
-                    val page = grants.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = grants.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
                     val resultGrantIds = page.items.map { it.id }
 
                     resultGrantIds shouldNotContain ids.defaultAllBooksGrantId
@@ -171,9 +171,9 @@ class SystemCollectionSyncExclusionTest :
             }
         }
 
-        // ---- accessibleBookIdsSql — non-regression ----
+        // ---- bookRowFilter — non-regression ----
 
-        test("accessibleBookIdsSql STILL returns book in ALL_BOOKS (book-level visibility unchanged)") {
+        test("bookRowFilter STILL returns book in ALL_BOOKS (book-level visibility unchanged)") {
             withSqlDatabase {
                 val [collections, grants, memberships] = makeRepos(this)
                 runTest {
@@ -183,7 +183,7 @@ class SystemCollectionSyncExclusionTest :
 
                     // The book in ALL_BOOKS is reachable via the grant branch even though
                     // ALL_BOOKS itself is excluded from the collection-domain sync fragments.
-                    // accessibleBookIdsSql is deliberately unchanged.
+                    // bookRowFilter is deliberately unchanged.
                     val page = policy.accessibleBookIds("member", UserRole.MEMBER)
 
                     page!!.shouldContain(ids.bookInAllBooks)

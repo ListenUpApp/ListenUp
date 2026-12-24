@@ -11,6 +11,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private val logger = KotlinLogging.logger {}
@@ -88,7 +89,8 @@ internal class LocalPlayerListener(
         // reaches a listener staring at a lock-screen button that did nothing. Both are
         // wanted — a refusal is now known to happen with the app plainly on screen.
         errorBus.emit(refusal)
-        refusalNotifier.notifyRefused(refusal)
+        // Undispatched, so a book that plays from here on takes the notice back.
+        serviceScope.launch(start = CoroutineStart.UNDISPATCHED) { refusalNotifier.notifyRefused(refusal) }
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) =

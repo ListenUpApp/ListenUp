@@ -50,8 +50,8 @@ internal class BookAggregateWriter(
      * collection — the book→collection `collection_books` membership ([writeSystemMembership]) land
      * together or not at all.
      *
-     * Scan writes land their genre junctions here too, inside this transaction, from the ids pre-resolved
-     * into [BookWriteExtras.genreIds]. A null `genreIds` leaves the stored set alone.
+     * Scans and genre edits land their genre junctions here too, inside this transaction, from the ids
+     * pre-resolved into [BookWriteExtras.genreIds]. A null `genreIds` leaves the stored set alone.
      */
     private fun writeReconciledPayload(
         value: BookSyncPayload,
@@ -183,7 +183,7 @@ internal class BookAggregateWriter(
             preserveChapters = preserveChapters,
         )
 
-        // Scan paths only: genre junctions ride INSIDE this transaction from the pre-resolved ids.
+        // Scans and genre edits: genre junctions ride INSIDE this transaction from the pre-resolved ids.
         extras?.genreIds?.let { genreIds -> bookGenreWriter.writeJunctions(value.id, genreIds) }
     }
 
@@ -327,27 +327,22 @@ internal class BookAggregateWriter(
 
     /**
      * Replaces this book's audio file rows. A file that arrives without an id (a scan builds them blank)
-     * keeps the id its filename already had: every device keys its downloads by that id, so a fresh one
-     * strands each downloaded copy and the book streams while the app says it is downloaded. Only a file
-     * new to the book gets a new id, and each stored id goes to one file at most.
+     * keeps the id it already had: every device keys its downloads by that id, so a fresh one strands each
+     * downloaded copy and the book streams while the app says it is downloaded. Only a file new to the
+     * book gets a new id; see [audioFileIds].
      */
     fun replaceAudioFiles(
         bookId: String,
         files: List<BookAudioFilePayload>,
     ) {
-        val storedIds =
-            db.bookAudioFilesQueries
-                .selectIdsByFilenameForBook(bookId)
-                .executeAsList()
-                .groupBy({ it.filename }, { it.id })
-                .mapValuesTo(mutableMapOf()) { [_, ids] -> ArrayDeque(ids) }
+        val ids = audioFileIds(bookId, files)
         val _ = db.bookAudioFilesQueries.deleteByBookId(bookId)
         files.forEachIndexed { idx, f ->
             val _ =
                 db.bookAudioFilesQueries.insert(
                     book_id = bookId,
                     ordinal = idx.toLong(),
-                    id = f.id.ifBlank { storedIds[f.filename]?.removeFirstOrNull() ?: Uuid.random().toString() },
+                    id = ids[idx],
                     filename = f.filename,
                     format = f.format,
                     codec = f.codec,
@@ -360,6 +355,30 @@ internal class BookAggregateWriter(
                     channels = f.channels?.toLong(),
                 )
         }
+    }
+
+    /**
+     * The id for each of [files], in order. A file without one takes the stored id of the same filename.
+     * One still without then takes the stored id of its leaf name: books scanned before a disc folder was
+     * part of the filename hold `01.mp3` for what is now `CD1/01.mp3`. Exact names all go first, so a leaf
+     * match never takes the id of a file that is still there, and each stored id is given out once.
+     */
+    private fun audioFileIds(
+        bookId: String,
+        files: List<BookAudioFilePayload>,
+    ): List<String> {
+        val unclaimed =
+            db.bookAudioFilesQueries
+                .selectIdsByFilenameForBook(bookId)
+                .executeAsList()
+                .groupBy({ it.filename }, { it.id })
+                .mapValues { [_, ids] -> ArrayDeque(ids) }
+
+        fun claim(filename: String): String? = unclaimed[filename]?.removeFirstOrNull()
+
+        return files
+            .map { file -> file to file.id.ifBlank { claim(file.filename) } }
+            .map { [file, id] -> id ?: claim(file.filename.substringAfterLast('/')) ?: Uuid.random().toString() }
     }
 
     fun replaceDocuments(

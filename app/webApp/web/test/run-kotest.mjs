@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isSettled, problemsFor } from './settle.mjs'
+import { pressRequestedKeys } from './real-keys.mjs'
 import { recordCspViolations, readCspViolations } from './csp-violations.mjs'
 
 // The number of tests the suite is known to contain. A run that finds fewer has not "passed" —
@@ -100,6 +101,7 @@ const parse = (text) => {
 }
 
 page.on('console', (m) => parse(m.text()))
+pressRequestedKeys(page, (error) => pageErrors.push(error))
 page.on('pageerror', (e) => {
   pageErrors.push(String(e))
   lastMessageAt = Date.now()

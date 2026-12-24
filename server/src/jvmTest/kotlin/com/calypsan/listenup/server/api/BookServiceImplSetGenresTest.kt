@@ -15,24 +15,30 @@ import com.calypsan.listenup.server.auth.PermissionPolicy
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.cover.CoverStorage
 import com.calypsan.listenup.server.librarywrite.testBroker
+import com.calypsan.listenup.server.scanner.audioLibrary
+import com.calypsan.listenup.server.scanner.scannedLibrary
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.ContributorRepository
 import com.calypsan.listenup.server.services.GenreRepository
 import com.calypsan.listenup.server.services.SeriesRepository
+import com.calypsan.listenup.server.services.makeBookServiceAndRepo
 import com.calypsan.listenup.server.sync.BookTagRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.FixedClock
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestBook
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.withSqlDatabase
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.io.path.writeText
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
@@ -71,7 +77,6 @@ class BookServiceImplSetGenresTest :
                 contributorRepo = contributorRepo,
                 seriesRepo = seriesRepo,
                 coverStorage = CoverStorage(testBroker()),
-                sql = db.sql,
                 genreRepo = genreRepo,
                 accessPolicy = BookAccessPolicy(db.sql, db.driver),
                 permissionPolicy = PermissionPolicy(db.sql),
@@ -241,7 +246,41 @@ class BookServiceImplSetGenresTest :
                 }
             }
         }
+
+        test("hand-picked genres, and a book cleared of genres, both survive a full rescan that disagrees") {
+            scannedLibrary(threeFantasyBooks()) {
+                databases.seedGenre("g-hist", name = "History", slug = "history", path = "/history")
+                val [service, _] = makeBookServiceAndRepo(databases)
+                service
+                    .setBookGenres(BookId(bookAt("Picked").id), [BookGenreInput(GenreId("g-hist"))])
+                    .shouldSucceed()
+                service.setBookGenres(BookId(bookAt("Cleared").id), []).shouldSucceed()
+
+                for (folder in FANTASY_FOLDERS) {
+                    fixture.root.resolve("$folder/metadata.json").writeText("""{"genres":["Horror"]}""")
+                }
+                scan()
+
+                bookAt("Picked").genres.map { it.name } shouldContainExactly ["History"]
+                bookAt("Cleared").genres.shouldBeEmpty()
+                withClue("a book nobody edited follows its files, so the rescan did reach the genres") {
+                    bookAt("Untouched").genres.map { it.name } shouldContainExactly ["Horror"]
+                }
+            }
+        }
     })
+
+private val FANTASY_FOLDERS: List<String> = ["Picked", "Cleared", "Untouched"]
+
+private fun threeFantasyBooks() =
+    audioLibrary {
+        for (folder in FANTASY_FOLDERS) {
+            book(folder) {
+                audio("01.mp3", sizeBytes = 1)
+                metadataJson("""{"genres":["Fantasy"]}""")
+            }
+        }
+    }
 
 @Suppress("LongParameterList")
 private fun SqlTestDatabases.seedGenre(

@@ -54,7 +54,7 @@ class PlaybackServiceTest :
 
         test("savePositionNow completes the repository write before returning") {
             val repo = RecordingPositionRepository2()
-            val tracker = makeTracker(repo)
+            val tracker = makeTracker(repo, playing = BookId("book1"))
 
             tracker.savePositionNow(BookId("book1"), 42_000L, durationMs = 0L)
 
@@ -66,7 +66,7 @@ class PlaybackServiceTest :
 
         test("savePositionNow write survives NonCancellable runBlocking wrapper") {
             val repo = RecordingPositionRepository2()
-            val tracker = makeTracker(repo)
+            val tracker = makeTracker(repo, playing = BookId("book2"))
 
             // Simulate saveCurrentPositionBlocking: runBlocking(NonCancellable) wrapping
             // savePositionNow — the same pattern used in PlaybackService.
@@ -102,13 +102,22 @@ class PlaybackServiceTest :
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-private fun makeTracker(repo: PlaybackPositionRepository): ProgressTracker =
-    object : ProgressTracker(
-        downloadRepository = ThrowingDownloadRepository2,
-        positionRepository = repo,
-        scope = CoroutineScope(Dispatchers.Unconfined),
-        errorBus = ErrorBus(),
-    ) {}
+/** A tracker over [repo], [playing] a book if given; the save its start makes is not one of the test's, so it is cleared. */
+private fun makeTracker(
+    repo: RecordingPositionRepository2,
+    playing: BookId? = null,
+): ProgressTracker {
+    val tracker =
+        ProgressTracker(
+            downloadRepository = ThrowingDownloadRepository2,
+            positionRepository = repo,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            errorBus = ErrorBus(),
+        )
+    playing?.let { tracker.onPlaybackStarted(it, positionMs = 0L, speed = 1f, durationMs = 0L) }
+    repo.clear()
+    return tracker
+}
 
 /**
  * Records every [savePlaybackState] call for assertion.
@@ -116,6 +125,8 @@ private fun makeTracker(repo: PlaybackPositionRepository): ProgressTracker =
 private class RecordingPositionRepository2 : PlaybackPositionRepository {
     private val _calls = mutableListOf<Pair<BookId, PlaybackUpdate>>()
     val calls: List<Pair<BookId, PlaybackUpdate>> get() = _calls.toList()
+
+    fun clear() = _calls.clear()
 
     override suspend fun savePlaybackState(
         bookId: BookId,

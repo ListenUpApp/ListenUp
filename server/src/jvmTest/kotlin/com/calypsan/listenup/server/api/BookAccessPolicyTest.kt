@@ -28,7 +28,7 @@ import kotlinx.coroutines.test.runTest
  * memberships + shares) via the 1a repositories, then asserts [BookAccessPolicy.canAccess].
  * The final property test proves the equivalence the whole design rests on:
  * `canAccess(b)` is true exactly when `b` is in the set returned by
- * [BookAccessPolicy.accessibleBookIdsSql].
+ * [BookAccessPolicy.bookRowFilter].
  */
 class BookAccessPolicyTest :
     FunSpec({
@@ -82,7 +82,7 @@ class BookAccessPolicyTest :
                     f.policy.canAccess("admin", UserRole.ADMIN, "private-book") shouldBe true
                     f.policy.canAccess("admin", UserRole.ADMIN, "inbox-book") shouldBe true
                     // admin filter is unconstrained.
-                    f.policy.accessibleBookIdsSql("admin", UserRole.ADMIN) shouldBe null
+                    f.policy.bookRowFilter("admin", UserRole.ADMIN) shouldBe null
                 }
             }
         }

@@ -162,10 +162,8 @@ class BookDeleter(
     /**
      * Guard 1 — no OTHER live book may sit in [bookDir] or anywhere beneath it.
      *
-     * Compares resolved absolute directories rather than `(folder_id, root_rel_path)` pairs, and
-     * sweeps every live book on the server rather than only this library's: two library folders can
-     * be nested on disk, and a symlinked directory can put two books in one place without their
-     * stored paths ever looking alike.
+     * Compares resolved absolute directories, over every live book on the server rather than only
+     * this library's; [liveBookPlaces] says why.
      */
     private suspend fun refuseIfSharedWithAnotherBook(
         bookDir: Path,
@@ -173,20 +171,8 @@ class BookDeleter(
     ): AppResult.Failure? {
         // Unresolvable: the broker refuses it as outside the library, so there is nothing to share.
         val target = resolvedForContainment(bookDir) ?: return null
-        val rootsByFolderId =
-            suspendTransaction(sql) {
-                sql.libraryFoldersQueries
-                    .selectLiveFolderRoots()
-                    .executeAsList()
-                    .associate { it.id to it.root_path }
-            }
-        val others =
-            suspendTransaction(sql) {
-                sql.booksQueries.selectLiveIdsTitlesAndPaths().executeAsList()
-            }.filterNot { it.id == id.value }
-        for (other in others) {
-            val otherRoot = rootsByFolderId[other.folder_id] ?: continue
-            val otherDir = resolvedForContainment(Path(otherRoot, other.root_rel_path)) ?: continue
+        for (other in sql.liveBookPlaces().filterNot { it.bookId == id.value }) {
+            val otherDir = resolvedForContainment(other.path) ?: continue
             // BOTH directions. The obvious one is another book beneath the target — delete the
             // target and its files go too. The other is the target sitting beneath ANOTHER book's
             // directory: deleting it then removes a subtree of a live book, whose row is left
@@ -196,13 +182,13 @@ class BookDeleter(
             val overlaps = otherDir.isUnder(target) || target.isUnder(otherDir)
             if (!overlaps) continue
             logger.warn {
-                "refused deleting book ${id.value}: book ${other.id} shares this directory tree with $bookDir"
+                "refused deleting book ${id.value}: book ${other.bookId} shares this directory tree with $bookDir"
             }
             return AppResult.Failure(
                 BookError.FolderNotExclusive(
-                    otherBookId = other.id,
+                    otherBookId = other.bookId,
                     otherBookTitle = other.title,
-                    debugInfo = "book ${id.value} at $bookDir also holds book ${other.id} at ${other.root_rel_path}",
+                    debugInfo = "book ${id.value} at $bookDir also holds book ${other.bookId} at ${other.rootRelPath}",
                 ),
             )
         }

@@ -41,6 +41,7 @@ import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.voice.VoiceIntentResolver
+import com.calypsan.listenup.client.testing.testFailedStartReasons
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.FolderId
@@ -406,28 +407,36 @@ class CarBrowseRefreshTest {
                 every { preferences.observeDefaultSkipForwardSec() } returns flowOf(30)
                 every { preferences.observeDefaultSkipBackwardSec() } returns flowOf(10)
             }
+        val tree =
+            BrowseTreeProvider(
+                homeRepository = home,
+                bookRepository = books,
+                seriesRepository = series,
+                contributorRepository =
+                    mock<ContributorRepository>().also { contributors ->
+                        every { contributors.observeAll() } returns authors
+                    },
+                downloadRepository =
+                    mock<DownloadRepository>().also { every { it.observeDownloadedBooks() } returns flowOf([]) },
+                inboxRepository = inbox,
+                packageName = context.packageName,
+                strings = SystemStringsHolder(),
+            )
         return ListenUpSessionCallback(
             context = context,
             playbackManager = mock<PlaybackManager>(),
-            browseTreeProvider =
-                BrowseTreeProvider(
+            browseTree = tree,
+            mediaResolver =
+                SessionMediaResolver(
+                    playbackManager = mock<PlaybackManager>(),
+                    browseTreeProvider = tree,
+                    voiceIntentResolver = VoiceIntentResolver(mock<SearchRepository>(), home, series, books, inbox),
                     homeRepository = home,
-                    bookRepository = books,
-                    seriesRepository = series,
-                    contributorRepository =
-                        mock<ContributorRepository>().also { contributors ->
-                            every { contributors.observeAll() } returns authors
-                        },
-                    downloadRepository =
-                        mock<DownloadRepository>().also { every { it.observeDownloadedBooks() } returns flowOf([]) },
-                    inboxRepository = inbox,
-                    packageName = context.packageName,
-                    strings = SystemStringsHolder(),
+                    loadedBookRepository = mock<LoadedBookRepository>(),
+                    transport = mock<PlaybackTransport>(),
+                    failedStartReasons = testFailedStartReasons(),
                 ),
-            voiceIntentResolver = VoiceIntentResolver(mock<SearchRepository>(), home, series, books, inbox),
-            homeRepository = home,
             carSignIn = carSignIn,
-            loadedBookRepository = mock<LoadedBookRepository>(),
             serviceScope = scope,
             transport = mock<PlaybackTransport>(),
             uriPermissionGranter = { _, _ -> },

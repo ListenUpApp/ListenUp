@@ -377,8 +377,12 @@ class SettingsViewModel(
         writeBedtime(state.value.bedtime.copy(length = bounded))
     }
 
+    /**
+     * Runs on [appScope], not viewModelScope: an hour still being typed is saved as Settings closes, clearing this
+     * ViewModel before the write has run.
+     */
     private fun writeBedtime(bedtime: BedtimeSettings) {
-        viewModelScope.launch {
+        appScope.launch {
             userPreferencesRepository
                 .setBedtime(bedtime)
                 .onFailure { logger.warn { "Failed to sync bedtime to server: ${it.message}" } }

@@ -4,7 +4,7 @@ import android.content.Context
 import com.calypsan.listenup.client.automotive.CoverFetcher
 import com.calypsan.listenup.client.automotive.CoverFileLocator
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
-import com.calypsan.listenup.client.localization.SystemStringsHolder
+import com.calypsan.listenup.client.playback.PlaybackRefusalNotifier
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
@@ -29,7 +29,7 @@ class WidgetModuleVerifyTest :
                         PlayerSession::class,
                         PlaybackStarter::class,
                         LocalPreferences::class,
-                        SystemStringsHolder::class,
+                        PlaybackRefusalNotifier::class,
                         CoverFileLocator::class,
                         CoverFetcher::class,
                         // Made at the binding from those, not bound on their own.

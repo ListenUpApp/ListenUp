@@ -35,14 +35,14 @@ data class BookWriteExtras(
      */
     val createdAtOverride: Long? = null,
     /**
-     * Pre-resolved genre ids for this book, set by both scan paths (the batched persist and
-     * `upsertFromAnalyzed`), which resolve every raw genre string (alias → normalize → auto-create)
-     * up front, outside the transaction. When present, [BookRepository.writePayload] writes the
+     * Pre-resolved genre ids for this book. Both scan paths (the batched persist and `upsertFromAnalyzed`)
+     * resolve every raw genre string (alias → normalize → auto-create) up front, outside the transaction;
+     * a person's genre edit names its genres by id. When present, [BookRepository.writePayload] writes the
      * `book_genres` junctions IN the same SQLDelight transaction as the book row (via
      * [BookGenreWriter.writeJunctions]), so a genre change is atomic with the row and rides its
-     * revision bump. Null leaves the stored set alone: user-protected GENRES, and every non-scan write
-     * path (metadata apply / `setBookGenres`, which pair `processGenreStrings` with their own upsert).
-     * An empty list is meaningful: it wipes the book's genres (a rescan that dropped every string).
+     * revision bump. Null leaves the stored set alone: a rescan of user-protected GENRES, and every write
+     * that is not about genres.
+     * An empty list is meaningful: it wipes the book's genres (a rescan that dropped every string, or a person who cleared them).
      */
     val genreIds: List<String>? = null,
     /**

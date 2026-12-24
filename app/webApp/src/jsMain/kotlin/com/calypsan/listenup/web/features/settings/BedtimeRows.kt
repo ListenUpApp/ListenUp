@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.playback.BedtimeSettings
+import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.presentation.settings.search.SettingId
@@ -15,7 +16,7 @@ import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.design.SelectField
 import com.calypsan.listenup.web.design.SelectOption
 import com.calypsan.listenup.web.design.SwitchField
-import org.jetbrains.compose.web.attributes.InputType
+import com.calypsan.listenup.web.design.TimeField
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
@@ -23,9 +24,8 @@ import org.jetbrains.compose.web.dom.Text
  * The Sleep timer section's bedtime rows: the Bedtime switch and, while it is on, Starts, Ends and Sleep after, worded
  * as en.json's `settings.bedtime_*`.
  *
- * The times are the browser's own `<input type="time">`: its value is always 24-hour `HH:MM`, and the browser draws it
- * in the reader's locale. An end at or before the start is the next morning, and the Ends field says so. An end equal to
- * the start would be a bedtime that never runs: it is not saved, and Ends says why until the next valid pick.
+ * An end before the start is the next morning, and the Ends field says so. An hour equal to the other would be a bedtime
+ * that never runs: it is not saved, and the field it was typed in says why until either hour changes.
  *
  * Sleep after offers the sleep panel's lengths in its order, End of chapter first, then Custom, which opens a minutes
  * field (1–720, as the panel's) with Save.
@@ -54,34 +54,69 @@ internal fun BedtimeRows(
     }
     if (!bedtime.enabled) return
 
-    var sameAsStart by remember { mutableStateOf(false) }
-    val window = bedtime.window
-    val pick = { start: Int, end: Int ->
-        sameAsStart = start == end
-        if (!sameAsStart) onWindow(start, end)
-    }
-    SettingRow(SettingId.BEDTIME_STARTS) {
-        Field(
-            label = "Starts",
-            value = timeValue(window.startMinute),
-            type = InputType.Time,
-            onInput = { raw -> minuteOfDay(raw)?.let { start -> pick(start, window.endMinute) } },
-        )
-    }
-    SettingRow(SettingId.BEDTIME_ENDS) {
-        Field(
-            label = "Ends",
-            value = timeValue(window.endMinute),
-            type = InputType.Time,
-            onInput = { raw -> minuteOfDay(raw)?.let { end -> pick(window.startMinute, end) } },
-            errorText = if (sameAsStart) "Can’t be the same as the start" else null,
-            hint = if (window.endMinute <= window.startMinute) "Next day" else null,
-        )
-    }
+    BedtimeHours(window = bedtime.window, onWindow = onWindow)
     SettingRow(SettingId.BEDTIME_SLEEP_AFTER, "set-fields") {
         SleepAfter(length = bedtime.length, defaultSleepMinutes = defaultSleepMinutes, onLength = onLength)
     }
 }
+
+/**
+ * Starts and Ends, each saved when the reader finishes typing it.
+ *
+ * Every save is of the pair on screen. An hour stays there from the moment it is typed, not from when its save comes
+ * back as [window], so one typed straight after the other is never paired with the hour that one replaced.
+ */
+@Composable
+private fun BedtimeHours(
+    window: BedtimeWindow,
+    onWindow: (startMinute: Int, endMinute: Int) -> Unit,
+) {
+    // Each keyed by its own hour: the save of one coming back says nothing about the other, which may still be on its way.
+    var start by remember(window.startMinute) { mutableStateOf(window.startMinute) }
+    var end by remember(window.endMinute) { mutableStateOf(window.endMinute) }
+    // The hour last typed as equal to the other. It shows as typed, unsaved, until either hour changes.
+    var refused by remember(window) { mutableStateOf<BedtimeHour?>(null) }
+
+    // Read as each hour settles, not as the page was last drawn: the other may have settled since.
+    fun shownStart() = if (refused == BedtimeHour.Starts) end else start
+
+    fun shownEnd() = if (refused == BedtimeHour.Ends) start else end
+
+    fun settle(
+        typed: BedtimeHour,
+        newStart: Int,
+        newEnd: Int,
+    ) {
+        if (newStart == newEnd) {
+            refused = typed
+            return
+        }
+        refused = null
+        start = newStart
+        end = newEnd
+        onWindow(newStart, newEnd)
+    }
+
+    SettingRow(SettingId.BEDTIME_STARTS) {
+        TimeField(
+            label = "Starts",
+            minuteOfDay = shownStart(),
+            onSettled = { typed -> settle(BedtimeHour.Starts, typed, shownEnd()) },
+            errorText = if (refused == BedtimeHour.Starts) "Can’t be the same as the end" else null,
+        )
+    }
+    SettingRow(SettingId.BEDTIME_ENDS) {
+        TimeField(
+            label = "Ends",
+            minuteOfDay = shownEnd(),
+            onSettled = { typed -> settle(BedtimeHour.Ends, shownStart(), typed) },
+            errorText = if (refused == BedtimeHour.Ends) "Can’t be the same as the start" else null,
+            hint = if (shownEnd() < shownStart()) "Next day" else null,
+        )
+    }
+}
+
+private enum class BedtimeHour { Starts, Ends }
 
 /** What Bedtime says under its name: what it does while on, what turning it on would do while off. */
 internal fun bedtimeHint(enabled: Boolean): String =
@@ -165,27 +200,8 @@ private fun lengthOf(raw: String?): SleepTimerMode? =
         raw?.toIntOrNull()?.let { SleepTimerMode.Duration(it) }
     }
 
-/** A minute of the day as the time input's value: always 24-hour `HH:MM`, whatever the reader's locale draws. */
-internal fun timeValue(minuteOfDay: Int): String =
-    "${(minuteOfDay / MINUTES_PER_HOUR).toString().padStart(2, '0')}:${(minuteOfDay % MINUTES_PER_HOUR).toString().padStart(
-        2,
-        '0',
-    )}"
-
-/** The time input's `HH:MM` (seconds, if a browser adds them, ignored) as a minute of the day; null while half-typed. */
-internal fun minuteOfDay(raw: String): Int? {
-    val parts = raw.split(':')
-    val hour = parts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0 until HOURS_PER_DAY } ?: return null
-    val minute = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0 until MINUTES_PER_HOUR } ?: return null
-    return hour * MINUTES_PER_HOUR + minute
-}
-
 private const val BEDTIME_HINT_ID = "set-bedtime-d"
 
 private const val END_OF_CHAPTER_KEY = "end-of-chapter"
 
 private const val CUSTOM_KEY = "custom"
-
-private const val MINUTES_PER_HOUR = 60
-
-private const val HOURS_PER_DAY = 24
