@@ -129,4 +129,11 @@ interface DownloadService {
      * Resume any incomplete downloads (e.g. after re-authentication or app restart).
      */
     suspend fun resumeIncompleteDownloads()
+
+    /**
+     * Stop every transfer because this profile is closing, and return once nothing is writing. Nobody paused
+     * anything, so [resumeIncompleteDownloads] carries on from where each file stopped when the profile is next
+     * opened. Never waits on the network, and this service starts nothing afterwards.
+     */
+    suspend fun haltAll()
 }

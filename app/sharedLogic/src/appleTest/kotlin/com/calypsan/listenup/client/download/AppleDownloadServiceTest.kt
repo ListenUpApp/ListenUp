@@ -2,6 +2,8 @@
 
 package com.calypsan.listenup.client.download
 
+import com.calypsan.listenup.api.dto.PreparedAudioFile
+import com.calypsan.listenup.api.dto.PreparedPlayback
 import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
@@ -11,11 +13,13 @@ import com.calypsan.listenup.client.data.local.db.DownloadDao
 import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.DownloadState
 import com.calypsan.listenup.client.data.repository.FakeDownloadRepository
+import com.calypsan.listenup.client.domain.model.DownloadPauseReason
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.playback.PlaybackBandwidthCoordinator
+import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -26,11 +30,13 @@ import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -73,6 +79,51 @@ class AppleDownloadServiceTest :
                 askedServer.isCompleted shouldBe false
             }
         }
+
+        test("closing the profile doesn't wait for a server that isn't answering, and nothing starts afterwards") {
+            onPhone(row(DownloadState.QUEUED)) {
+                answer = { awaitCancellation() }
+                val resuming = scope.launch { service.resumeIncompleteDownloads() }
+                withTimeout(10.seconds) { askedServer.await() }
+
+                withTimeout(5.seconds) {
+                    service.haltAll()
+                    resuming.join()
+                }
+                val asked = timesAsked
+                service.resumeIncompleteDownloads()
+
+                timesAsked shouldBe asked
+                repository.entities.single().state shouldBe DownloadState.QUEUED
+            }
+        }
+
+        test("closing the profile ends a transfer without failing or pausing its file") {
+            onPhone(row(DownloadState.QUEUED)) {
+                // An address set aside for documentation: the transfer starts and never hears back.
+                serverUrl = ServerUrl("http://192.0.2.1:8080")
+                answer = { AppResult.Success(preparedBook) }
+                withTimeout(10.seconds) { service.resumeIncompleteDownloads() }
+                timesAsked shouldBe 1
+
+                withTimeout(5.seconds) { service.haltAll() }
+
+                // Where there is no network at all the system may have paused it as lost, which also resumes by itself.
+                val file = repository.entities.single()
+                file.state shouldNotBe DownloadState.FAILED
+                file.pauseReason shouldNotBe DownloadPauseReason.PAUSED_BY_YOU
+            }
+        }
+
+        test("a profile that never used downloads closes without creating a session") {
+            onPhone(row(DownloadState.QUEUED)) {
+                service.haltAll()
+                service.resumeIncompleteDownloads()
+
+                sessionsCreated shouldBe 0
+                timesAsked shouldBe 0
+            }
+        }
     })
 
 /** The service over in-memory fakes, with sessions of this process instead of the system's background ones. */
@@ -87,6 +138,14 @@ private class Phone(
     val released = CompletableDeferred<String>()
     val askedServer = CompletableDeferred<Unit>()
 
+    /** What the server answers when it is asked for a book's URLs. */
+    var answer: suspend () -> AppResult<PreparedPlayback> = { AppResult.Failure(DownloadError.DownloadFailed()) }
+    var serverUrl: ServerUrl? = null
+    var timesAsked = 0
+        private set
+    var sessionsCreated = 0
+        private set
+
     private val downloads =
         mock<DownloadDao>().also { dao ->
             every { dao.observeAll() } calls { flowOf(repository.entities) }
@@ -99,8 +158,9 @@ private class Phone(
     private val server =
         mock<PlaybackPrepareRepository>().also { prepare ->
             everySuspend { prepare.prepare(any(), any(), any()) } calls {
+                timesAsked++
                 askedServer.complete(Unit)
-                AppResult.Failure(DownloadError.DownloadFailed())
+                answer()
             }
         }
 
@@ -109,7 +169,7 @@ private class Phone(
             downloadDao = downloads,
             bookDao = mock<BookDao>(),
             audioFileDao = mock<AudioFileDao>(),
-            serverConfig = mock<ServerConfig>().also { everySuspend { it.getServerUrl() } returns null },
+            serverConfig = mock<ServerConfig>().also { everySuspend { it.getServerUrl() } calls { serverUrl } },
             fileManager = DownloadFileManager(),
             prepareRepository = server,
             downloadRepository = repository,
@@ -123,7 +183,10 @@ private class Phone(
             filesDir = root,
             identifiers = DownloadSessionIdentifiers.forBundle("test.listenup"),
             resumeData = ResumeDataStore("$root/resume"),
-            configurationFor = { _, _ -> NSURLSessionConfiguration.ephemeralSessionConfiguration },
+            configurationFor = { _, _ ->
+                sessionsCreated++
+                NSURLSessionConfiguration.ephemeralSessionConfiguration
+            },
         )
 
     /** `f1` recorded finished at 100 bytes, with none of them on disk. */
@@ -187,4 +250,21 @@ private fun row(
         completedAt = null,
         errorMessage = null,
         retryCount = retryCount,
+    )
+
+private val preparedBook =
+    PreparedPlayback(
+        bookId = "b1",
+        audioFiles =
+            [
+                PreparedAudioFile(
+                    fileId = "f1",
+                    index = 0,
+                    url = "/audio/f1",
+                    format = "m4b",
+                    durationMs = 1_000L,
+                    sizeBytes = 100L,
+                ),
+            ],
+        resumePosition = null,
     )

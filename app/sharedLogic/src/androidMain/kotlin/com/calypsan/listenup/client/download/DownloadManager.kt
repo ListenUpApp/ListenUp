@@ -267,6 +267,8 @@ class DownloadManager internal constructor(
      * a run unless it already has one ([BookTransfers.resumeAll]). On Android 14+ a run can only be scheduled while the
      * app is visible; a start in the background records the refusal and the next foreground schedules it.
      */
+    override suspend fun haltAll() = transfers.haltAll()
+
     override suspend fun resumeIncompleteDownloads() {
         // Before the incomplete files are read, so what this finds cut short is resumed with them.
         finishedDownloads.releaseCutShort()
