@@ -103,6 +103,20 @@ internal data class RisingTimes(
     ): Long? = listOfNotNull(stored, sent).maxOrNull()
 }
 
+/**
+ * Whether storing this place over [before] records a finish of the book: it wasn't finished, or it gets another finish
+ * date. Every other save of a finished book also says `finished`, so that alone means nothing new, and an app that
+ * leaves the date out isn't changing it.
+ */
+internal fun PlaybackPositionSyncPayload.recordsFinishAfter(before: PlaybackPositionSyncPayload?): Boolean =
+    finished &&
+        (
+            before == null ||
+                !before.finished ||
+                before.deletedAt != null ||
+                (finishedAt != null && finishedAt != before.finishedAt)
+        )
+
 internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
     PlaybackPositionSyncPayload(
         id = id,

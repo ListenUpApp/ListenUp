@@ -175,7 +175,13 @@ class ReadingOrderPartMarkRepository(
                         updatedAt = 0,
                         createdAt = 0,
                     )
-                val [_, event] = upsertEventInOpenTransaction(mark, suppressed, userId = userId, revision = revision)
+                val [_, event] =
+                    upsertEventInOpenTransaction(
+                        value = mark,
+                        suppressed = suppressed,
+                        userId = userId,
+                        revision = revision,
+                    )
                 if (!suppressed) captureAfterCommit(capture, event)
             }
             isThere
@@ -197,6 +203,35 @@ class ReadingOrderPartMarkRepository(
         with(edit.transaction) {
             for (mark in marks) {
                 val _ = softDeleteInOpenTransaction(mark.id, edit.isSuppressed, userId = mark.userId)
+            }
+        }
+    }
+
+    /**
+     * Lets all of [userId]'s listening count again for every part of [bookId], as part of [edit]: they finished the
+     * whole book at [finishMadeAt], by their device's clock. Otherwise a finish dated before their mark would leave
+     * the part unfinished inside a finished book. What they said after that moment stands, however late the finish
+     * arrives, and so does any part they marked as finished.
+     */
+    internal fun bookFinished(
+        userId: String,
+        bookId: String,
+        finishMadeAt: Long,
+        edit: EntryEdit,
+    ) {
+        val marks =
+            db.readingOrderPartMarksQueries
+                .selectCountingForBook(user_id = userId, up_to = finishMadeAt, book_id = bookId)
+                .executeAsList()
+        with(edit.transaction) {
+            for (mark in marks) {
+                val [_, event] =
+                    upsertEventInOpenTransaction(
+                        value = mark.toSyncPayload().copy(countsFrom = null),
+                        suppressed = edit.isSuppressed,
+                        userId = userId,
+                    )
+                if (!edit.isSuppressed) captureAfterCommit(edit.capture, event)
             }
         }
     }

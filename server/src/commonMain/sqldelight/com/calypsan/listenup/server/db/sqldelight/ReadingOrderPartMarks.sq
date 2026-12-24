@@ -61,6 +61,13 @@ selectLiveForEntry:
 SELECT id, user_id FROM reading_order_part_marks
 WHERE entry_id = :entry_id AND deleted_at IS NULL;
 
+-- What still holds the parts of one book back for one user, up to a moment: what finishing that book clears. A part
+-- taken out of its order is included, because its marks count again when it is put back.
+selectCountingForBook:
+SELECT * FROM reading_order_part_marks
+WHERE user_id = :user_id AND deleted_at IS NULL AND counts_from <= :up_to
+  AND entry_id IN (SELECT id FROM reading_order_parts WHERE book_id = :book_id);
+
 insert:
 INSERT INTO reading_order_part_marks (id, user_id, entry_id, finished_at, counts_from, created_at, updated_at, revision, deleted_at, client_op_id)
 VALUES (:id, :user_id, :entry_id, :finished_at, :counts_from, :created_at, :updated_at, :revision, :deleted_at, :client_op_id);

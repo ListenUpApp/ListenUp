@@ -11,8 +11,11 @@ import com.calypsan.listenup.core.PlaybackPositionId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.sync.ChangeBus
+import com.calypsan.listenup.server.sync.EntryEdit
 import com.calypsan.listenup.server.sync.FirehoseSuppressed
+import com.calypsan.listenup.server.sync.FrameCapture
 import com.calypsan.listenup.server.sync.IdRev
+import com.calypsan.listenup.server.sync.ReadingOrderPartMarkRepository
 import com.calypsan.listenup.server.sync.SqlSyncableRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.SyncableSubstrateQueries
@@ -55,6 +58,7 @@ class PlaybackPositionRepository(
     clock: Clock = Clock.System,
     statsRecorder: StatsRecorder? = null,
     activeSessionRepo: ActiveSessionRepository? = null,
+    private val partMarks: ReadingOrderPartMarkRepository? = null,
 ) : SqlSyncableRepository<PlaybackPositionSyncPayload, PlaybackPositionId>(
         db = db,
         bus = bus,
@@ -86,8 +90,7 @@ class PlaybackPositionRepository(
             cascade = cascade,
             findByBookIds = ::findByBookIds,
             upsertInOpenTransaction = { value, suppressed, userId ->
-                val _ =
-                    upsertInOpenTransaction(value = value, suppressed = suppressed, clientOpId = null, userId = userId)
+                val _ = storePlace(value, userId = userId, edit = EntryEdit(this, suppressed, capture = null))
             },
         )
 
@@ -418,11 +421,7 @@ class PlaybackPositionRepository(
                         createdAt = 0L,
                         deletedAt = null,
                     )
-                val written =
-                    when (val result = upsert(payload, clientOpId = null, userId = userId)) {
-                        is AppResult.Success -> result.data
-                        is AppResult.Failure -> return@save result to null
-                    }
+                val written = savePlace(payload, userId)
                 // Fired after the commit, each step in its own transactions: see the class KDoc.
                 AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
                     PositionCascadeEvent(
@@ -439,6 +438,51 @@ class PlaybackPositionRepository(
             }
         }
     }
+
+    /** [storePlace] in a transaction of its own. */
+    private suspend fun savePlace(
+        value: PlaybackPositionSyncPayload,
+        userId: String,
+    ): PlaybackPositionSyncPayload {
+        val isSuppressed = isFirehoseSuppressed()
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            storePlace(value, userId = userId, edit = EntryEdit(this, isSuppressed, capture))
+        }
+    }
+
+    /**
+     * Stores [value] as part of [edit]. When that records a finish of the book, whichever way it came about, the
+     * reader's marks on its parts give way to it in the same transaction ([ReadingOrderPartMarkRepository.bookFinished]).
+     * A finish is made at its `lastPlayedAt`; `finishedAt` is the day the reader picked for it, which can be long ago.
+     */
+    private fun storePlace(
+        value: PlaybackPositionSyncPayload,
+        userId: String,
+        edit: EntryEdit,
+    ): PlaybackPositionSyncPayload =
+        with(edit.transaction) {
+            // Revision first: it makes this transaction a writer before it reads, so nothing changes underneath it.
+            val revision = nextRevision()
+            val before = if (value.finished) readPayload(value.id) else null
+            val [saved, event] =
+                upsertEventInOpenTransaction(
+                    value = value,
+                    suppressed = edit.isSuppressed,
+                    userId = userId,
+                    revision = revision,
+                )
+            if (!edit.isSuppressed) captureAfterCommit(edit.capture, event)
+            if (value.recordsFinishAfter(before)) {
+                partMarks?.bookFinished(
+                    userId = userId,
+                    bookId = value.bookId,
+                    finishMadeAt = value.lastPlayedAt,
+                    edit = edit,
+                )
+            }
+            saved
+        }
 
     /**
      * When [stored] was finished, if that finish was cut short: the database failed, or the server stopped, after
