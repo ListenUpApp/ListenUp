@@ -280,7 +280,8 @@
      the content region gives back the room they had. */
   .shell.shell-immersive { padding-bottom:0; }
   .shell-immersive .sidebar, .shell-immersive .ptb, .shell-immersive .tport { display:none; }
-  :root:has(.shell-immersive) .toastwrap { bottom:calc(env(safe-area-inset-bottom) + 12px); }
+  /* Names both classes to outweigh the rule for a docked player: the bar is out of sight here, but still mounted. */
+  :root:has(.shell-immersive .shell-main) .toastwrap { bottom:calc(env(safe-area-inset-bottom) + 12px); }
   .shell-immersive .shell-main, .shell-immersive .shell-main:has(> .tport) { --dock:0px; padding:0; }
 }
 

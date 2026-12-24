@@ -93,6 +93,8 @@ class ToastRoomTest :
                                 NowPlayingPage(loadedPlayerState(), playerProgress(), nowPlayingActions())
                             }
                         }
+                        // As in the app: out of sight here, but still on the page.
+                        testTransportBar(state = loadedPlayerState(), progress = playerProgress())
                     }
                     ToastHost(toasts)
                 }
@@ -101,6 +103,7 @@ class ToastRoomTest :
             val main = frame.find(".shell-main")
             main.scrollTop = main.scrollHeight.toDouble()
             val toast = frame.rect(frame.find(".toast"))
+            withClue("room left under the toast") { frame.height - toast.bottom shouldBeLessThanOrEqual 12.5 }
             frame.findAll(".np-page button, .np-page input").filter { frame.isShown(it) }.forEach { control ->
                 withClue(control.outerHTML.take(120)) { frame.rect(control).bottom shouldBeLessThanOrEqual toast.top }
             }
