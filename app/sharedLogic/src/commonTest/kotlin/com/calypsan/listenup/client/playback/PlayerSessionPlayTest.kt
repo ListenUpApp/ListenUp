@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import app.cash.turbine.test
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldNotBeInstanceOf
@@ -203,6 +204,7 @@ class PlayerSessionPlayTest :
                                     positionRepository = positions,
                                     scope = scope,
                                     errorBus = ErrorBus(),
+                                    saveDispatcher = scope.ownDispatcher,
                                 ),
                             outputRoute = NoOutputRoute,
                             scope = scope,
@@ -241,6 +243,7 @@ class PlayerSessionPlayTest :
                                     positionRepository = FakePlaybackPositionRepository(),
                                     scope = scope,
                                     errorBus = ErrorBus(),
+                                    saveDispatcher = scope.ownDispatcher,
                                 ),
                             outputRoute = NoOutputRoute,
                             scope = scope,

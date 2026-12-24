@@ -326,6 +326,8 @@ class PlaybackPositionRepository(
      * [recordPosition], also saying whether this write was [accepted][RecordPositionResult.accepted]
      * or lost to an equal-or-newer stored `lastPlayedAt` — the answer the RPC surface returns so a
      * client can tell a superseded write from a landed one.
+     *
+     * [undo] says that this finish is an old one put back after a jump into the finished book.
      */
     suspend fun recordPositionDetailed(
         userId: String,
@@ -347,6 +349,7 @@ class PlaybackPositionRepository(
         listeningCountsFrom: Long? = null,
         partsQuestionAt: Long? = null,
         finishRecordedAt: Long? = null,
+        undo: RelistenUndo? = null,
     ): AppResult<RecordPositionResult> {
         val now = clock.now().toEpochMilliseconds()
         // Clamp #1 (persisted): a device with a clock set into the future must not be able to plant
@@ -408,8 +411,22 @@ class PlaybackPositionRepository(
                     ) to lostFinish
                 }
 
+                // Reopening a finished book writes over its finish. Its read must be on record first, or an undo that
+                // sends the finish back would pass for the first one, and be announced.
+                if (existing != null && existing.finished && !finished) {
+                    suspendTransaction(db) {
+                        db.keepReadOfFinish(
+                            userId = userId,
+                            bookId = bookId,
+                            finishedAt = existing.finishedAt,
+                            lastPlayedAt = existing.lastPlayedAt,
+                            nowMs = now,
+                        )
+                    }
+                }
+
                 val id = existing?.id ?: Uuid.random().toString()
-                val payload =
+                val sent =
                     PlaybackPositionSyncPayload(
                         id = id,
                         bookId = bookId,
@@ -432,7 +449,13 @@ class PlaybackPositionRepository(
                         createdAt = 0L,
                         deletedAt = null,
                     )
-                val written = savePlace(payload, userId = userId, sent = SentFinish(finishRecordedAt, finishedAt))
+                val payload = datedByItsOwnFinish(userId = userId, sent = sent, stored = existing, undo = undo)
+                val written =
+                    savePlace(
+                        value = payload,
+                        userId = userId,
+                        sent = SentFinish(finishRecordedAt, finishedAt, isPutBack = undo != null),
+                    )
                 // Fired after the commit, each step in its own transactions: see the class KDoc.
                 AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
                     PositionCascadeEvent(
@@ -441,10 +464,11 @@ class PlaybackPositionRepository(
                         finished = finished,
                         priorFinished = existing?.finished == true && lostFinishAt == null,
                         existedBefore = existing != null,
-                        completedAtMs = resolvedFinishedAt ?: lostFinishAt ?: clampedLastPlayedAt,
+                        completedAtMs = payload.finishedAt ?: lostFinishAt ?: clampedLastPlayedAt,
                         startedAtMs = resolvedStartedAt,
                         restartedAtMs = startedBookOccurredAt ?: clampedLastPlayedAt,
                         updatePresence = true,
+                        undo = undo,
                     )
             }
         }
@@ -490,7 +514,10 @@ class PlaybackPositionRepository(
             // Revision first: it makes this transaction a writer before it reads, so nothing changes underneath it.
             val revision = nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            val isNewFinish = value.recordsFinishAfter(finishOnRecord(value.id), sent, now)
+            // A finish an undo puts back is no new one, and what the reader said since stands, if its read is here.
+            val isOldFinish =
+                sent.isPutBack && sent.madeAt == null && db.hasReadFinishedAt(userId, value.bookId, value.finishedAt)
+            val isNewFinish = !isOldFinish && value.recordsFinishAfter(finishOnRecord(value.id), sent, now)
             val [saved, event] =
                 upsertEventInOpenTransaction(
                     value = value,
@@ -514,6 +541,23 @@ class PlaybackPositionRepository(
             .executeAsOneOrNull()
             ?.takeIf { it.finished == 1L && it.deleted_at == null }
             ?.let { RecordedFinish(it.toSyncPayload(), madeAt = it.finish_recorded_at, sentAt = it.finish_sent_at) }
+
+    /**
+     * [sent] as it is, unless it is a finish that came with the day of the old one though the book has been listened to
+     * again since ([endsRelisten]). Then it gets its own day: when it was last played, or the day the place already
+     * [stored] has if that stands finished, since the client goes on sending the old one. An [undo] means the old day.
+     */
+    private suspend fun datedByItsOwnFinish(
+        userId: String,
+        sent: PlaybackPositionSyncPayload,
+        stored: PlaybackPositionSyncPayload?,
+        undo: RelistenUndo?,
+    ): PlaybackPositionSyncPayload {
+        if (undo != null) return sent
+        val sentDay = sent.finishedAt?.takeIf { sent.finished } ?: return sent
+        if (!suspendTransaction(db) { db.endsRelisten(userId, sent.bookId, sentDay) }) return sent
+        return sent.copy(finishedAt = stored?.takeIf { it.finished }?.finishedAt ?: sent.lastPlayedAt)
+    }
 
     /**
      * When [stored] was finished, if that finish was cut short: the database failed, or the server stopped, after

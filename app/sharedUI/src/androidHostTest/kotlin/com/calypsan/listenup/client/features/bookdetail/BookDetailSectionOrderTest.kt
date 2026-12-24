@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.bookdetail
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import org.koin.compose.KoinApplication
 import org.koin.dsl.koinConfiguration
 import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -132,7 +134,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = TALL_PHONE)
     fun `in progress on a phone puts Chapters before About`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder))
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder))
         val chapters = composeRule.onNode(isHeading() and hasText("Chapters")).getUnclippedBoundsInRoot()
         val about = composeRule.onNodeWithText("About this book").getUnclippedBoundsInRoot()
         (chapters.top < about.top) shouldBe true
@@ -141,7 +143,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = TALL_PHONE)
     fun `not started on a phone leads with About`() {
-        setScreen(ready(ReadingStage.NotStarted, notStartedOrder))
+        setScreen(bookPageState(ReadingStage.NotStarted, notStartedOrder))
         val chapters = composeRule.onNode(isHeading() and hasText("Chapters")).getUnclippedBoundsInRoot()
         val about = composeRule.onNodeWithText("About this book").getUnclippedBoundsInRoot()
         (about.top < chapters.top) shouldBe true
@@ -150,7 +152,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = Windows.TABLET)
     fun `on a tablet Chapters is in the main column and Details in the side column`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder))
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder))
         val chapters = composeRule.onNode(isHeading() and hasText("Chapters")).getUnclippedBoundsInRoot()
         val details = composeRule.onNode(isHeading() and hasText("Details")).getUnclippedBoundsInRoot()
         (chapters.right < details.left) shouldBe true
@@ -159,7 +161,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = TALL_TABLET)
     fun `in a pane narrower than the wide layout, the sections are one column`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder)) { content ->
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder)) { content ->
             PaneSized(modifier = Modifier.width(768.dp)) { content() }
         }
         val chapters = composeRule.onNode(isHeading() and hasText("Chapters")).getUnclippedBoundsInRoot()
@@ -171,7 +173,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `a chapter tap asks the player to start at that chapter`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder))
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder))
         composeRule
             .onNode(hasScrollToIndexAction())
             .performScrollToNode(hasContentDescription("Play from chapter 7", substring = true))
@@ -181,7 +183,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `the social line brings Readers into view`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("Maya is listening"))
         composeRule.onNodeWithContentDescription("Maya is listening").performClick()
         composeRule.waitForIdle()
@@ -190,7 +192,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `the social line moves focus to the Readers heading on a phone`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("Maya is listening"))
         composeRule.onNodeWithContentDescription("Maya is listening").performClick()
         composeRule.waitForIdle()
@@ -201,7 +203,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = TALL_TABLET)
     fun `the social line moves focus to the Readers heading on a tablet, even with the card already in view`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)])
         composeRule.onNode(isHeading() and hasText("Readers", substring = true)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Maya is listening").performClick()
         composeRule.waitForIdle()
@@ -210,7 +212,7 @@ class BookDetailSectionOrderTest {
 
     @Test
     fun `arriving from Home's finishers line lands on Readers on a phone`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)], landOnReaders = true)
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)], landOnReaders = true)
         composeRule.waitForIdle()
         composeRule.onNode(isHeading() and hasText("Readers")).assertIsDisplayed()
     }
@@ -218,7 +220,7 @@ class BookDetailSectionOrderTest {
     @Test
     @Config(qualifiers = Windows.TABLET)
     fun `arriving from Home's finishers line lands on Readers on a tablet`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)], landOnReaders = true)
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder), readers = [other("Maya", 40)], landOnReaders = true)
         composeRule.waitForIdle()
         composeRule.onNode(isHeading() and hasText("Readers")).assertIsDisplayed()
     }
@@ -229,7 +231,7 @@ class BookDetailSectionOrderTest {
     @Config(qualifiers = Windows.TABLET)
     fun `on a tablet, the landing waits for the readers, so Readers is still in view once they arrive`() {
         val arriving = MutableStateFlow<BookReaders?>(null)
-        setScreen(ready(ReadingStage.NotStarted, notStartedOrder), readersFlow = arriving.filterNotNull(), landOnReaders = true)
+        setScreen(bookPageState(ReadingStage.NotStarted, notStartedOrder), readersFlow = arriving.filterNotNull(), landOnReaders = true)
         composeRule.waitForIdle()
         arriving.value = BookReaders(readers = [other("Maya", 40)])
         composeRule.waitForIdle()
@@ -244,7 +246,7 @@ class BookDetailSectionOrderTest {
     @Config(qualifiers = Windows.TABLET)
     fun `on a tablet the end of the page clears the mini player`() {
         val player = 200.dp
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder)) { content ->
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder)) { content ->
             CompositionLocalProvider(LocalNowPlayingInsets provides WindowInsets(bottom = player)) { content() }
         }
         composeRule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { val _ = it(0f, 100_000f) }
@@ -260,7 +262,7 @@ class BookDetailSectionOrderTest {
     fun `a book in a series has no series shelf, and the path line still opens the series`() {
         val opened = mutableListOf<String>()
         val inSeries =
-            ready(ReadingStage.InProgress, inProgressOrder)
+            bookPageState(ReadingStage.InProgress, inProgressOrder)
                 .copy(seriesPaths = [BookSeriesPath("s1", "Mistborn", "1", [])])
         setScreen(inSeries, actions = noActions().copy(onSeriesClick = { opened += it }))
         composeRule.onNodeWithText("Series ·", substring = true).assertDoesNotExist()
@@ -283,7 +285,7 @@ class BookDetailSectionOrderTest {
     private fun assertOrderLinesOpenTheirSeries() {
         val opened = mutableListOf<String>()
         val state =
-            ready(ReadingStage.InProgress, inProgressOrder).copy(
+            bookPageState(ReadingStage.InProgress, inProgressOrder).copy(
                 seriesPaths = [BookSeriesPath("era1", "Mistborn Era 1", "3", [])],
                 orderLines =
                     [
@@ -317,7 +319,7 @@ class BookDetailSectionOrderTest {
     private fun assertHeroHoldsStill() {
         val paths = CountedList([BookSeriesPath("era1", "Mistborn Era 1", "3", [])])
         val lines = [BookOrderLine("o1", "Ultimate Read Order", number = 4, total = 12, seriesId = "cosmere")]
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder).copy(seriesPaths = paths, orderLines = lines))
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder).copy(seriesPaths = paths, orderLines = lines))
         composeRule.waitForIdle()
         val drawn = paths.reads
         (drawn > 0) shouldBe true
@@ -342,8 +344,52 @@ class BookDetailSectionOrderTest {
     }
 
     @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun `on a phone the reader's own listening is directly under the actions`() {
+        assertListeningUnderTheActions()
+    }
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun `on a tablet the reader's own listening is directly under the actions`() {
+        assertListeningUnderTheActions()
+    }
+
+    private fun assertListeningUnderTheActions() {
+        setScreen(
+            bookPageState(ReadingStage.InProgress, inProgressOrder),
+            readers = [other("Maya", 40)],
+            listeningRow = { modifier -> Text("Your listening", modifier) },
+        )
+        val actions = composeRule.onNodeWithText("Play").getUnclippedBoundsInRoot()
+        val listening = composeRule.onNodeWithText("Your listening").getUnclippedBoundsInRoot()
+        val social = composeRule.onNodeWithContentDescription("Maya is listening").getUnclippedBoundsInRoot()
+        (actions.bottom <= listening.top && listening.bottom <= social.top) shouldBe true
+    }
+
+    @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun `a held book is for triage alone, so it has no listening row on a phone`() {
+        assertNoListeningWhenHeld()
+    }
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun `a held book is for triage alone, so it has no listening row on a tablet`() {
+        assertNoListeningWhenHeld()
+    }
+
+    private fun assertNoListeningWhenHeld() {
+        setScreen(
+            bookPageState(ReadingStage.InProgress, inProgressOrder).copy(isHeld = true),
+            listeningRow = { modifier -> Text("Your listening", modifier) },
+        )
+        composeRule.onNodeWithText("Your listening").assertDoesNotExist()
+    }
+
+    @Test
     fun `nobody else reading draws no social line`() {
-        setScreen(ready(ReadingStage.InProgress, inProgressOrder))
+        setScreen(bookPageState(ReadingStage.InProgress, inProgressOrder))
         composeRule.onNodeWithContentDescription("is listening", substring = true).assertDoesNotExist()
     }
 
@@ -355,107 +401,24 @@ class BookDetailSectionOrderTest {
         pct: Int,
     ) = Reader(userId = name.lowercase(), displayName = name, isYou = false, currentProgressPct = pct, finishes = [])
 
-    private fun ready(
-        stage: ReadingStage,
-        order: List<BookDetailSection>,
-    ): BookDetailUiState.Ready {
-        val chapters =
-            List(12) { i ->
-                ChapterUiModel(
-                    id = "c$i",
-                    title = "Chapter title ${i + 1}",
-                    duration = "10:00",
-                    imageUrl = null,
-                    isCurrent = stage == ReadingStage.InProgress && i == 5,
-                    startMs = i * 600_000L,
-                    durationMs = 600_000L,
-                )
-            }
-        return BookDetailUiState.Ready(
-            book =
-                BookDetail(
-                    id = BookId("b1"),
-                    libraryId = LibraryId("lib"),
-                    folderId = FolderId("folder"),
-                    title = "Words of Radiance",
-                    authors = [],
-                    narrators = [],
-                    duration = 7_200_000L,
-                    // A local path keeps the cover on its synchronous path, clear of global Koin.
-                    coverPath = "/tmp/cover-b1.webp",
-                    addedAt = Timestamp(0L),
-                    updatedAt = Timestamp(0L),
-                    publisher = "Tor",
-                ),
-            descriptionText = "A storm is coming.",
-            downloadStatus = BookDownloadStatus.NotDownloaded("b1"),
-            chapters = chapters,
-            readingStage = stage,
-            sectionOrder = order,
-            chapterPreview = if (stage == ReadingStage.InProgress) chapters.subList(3, 8) else chapters.take(5),
-            currentChapter =
-                ifOrNull(stage == ReadingStage.InProgress) {
-                    CurrentChapter(
-                        index = 5,
-                        number = 6,
-                        title = "Chapter title 6",
-                        startMs = 3_000_000L,
-                        elapsedInChapterMs = 60_000L,
-                        chapterId = "cx",
-                    )
-                },
-        )
-    }
-
     private fun setScreen(
         state: BookDetailUiState.Ready,
         readers: List<Reader> = [],
         readersFlow: Flow<BookReaders> = flowOf(BookReaders(readers = readers)),
         landOnReaders: Boolean = false,
         actions: BookDetailActions = noActions().copy(onPlayFromChapter = { started = it }),
+        listeningRow: @Composable (Modifier) -> Unit = {},
         frame: @Composable (@Composable () -> Unit) -> Unit = { it() },
     ) {
         val readersRepo =
             mock<BookReadersRepository>(MockMode.autoUnit) {
                 every { observeReadersFor(any()) } returns readersFlow
             }
-        val ratings =
-            mock<BookRatingRepository>(MockMode.autoUnit) {
-                every { observeForBook(any()) } returns flowOf([])
-                every { observeExternalForBook(any()) } returns flowOf([])
-                every { observeCombinedScore(any()) } returns flowOf(null)
-                every { observeExternalCheck(any()) } returns flowOf()
-            }
-        val users = mock<UserRepository>(MockMode.autoUnit) { every { observeIsAdmin() } returns flowOf(false) }
-        // The avatars resolve their collaborators through Koin: the "no profile yet" path draws initials.
-        val profiles =
-            mock<UserProfileRepository>(MockMode.autoUnit) {
-                every { observeProfile(any()) } returns flowOf<CachedUserProfile?>(null)
-            }
-        val storage =
-            mock<ImageStorage>(MockMode.autoUnit) {
-                every { userAvatarExists(any()) } returns false
-                every { getUserAvatarPath(any()) } returns "/tmp/avatar"
-            }
-        val images =
-            mock<ImageRepository>(MockMode.autoUnit) {
-                everySuspend { downloadUserAvatar(any(), any()) } returns AppResult.Success(false)
-            }
         composeRule.setContent {
             KoinApplication(
                 configuration =
                     koinConfiguration {
-                        modules(
-                            module {
-                                single { profiles }
-                                single { storage }
-                                single { images }
-                                viewModel { [bookId: String] -> bookReadersViewModel(readersRepo, bookId) }
-                                viewModel { [bookId: String] ->
-                                    BookRatingsViewModel(bookId, ratings, flowOf(null), ErrorBus(), users)
-                                }
-                            },
-                        )
+                        modules(bookPageModule(readersRepo))
                     },
             ) {
                 MaterialTheme {
@@ -466,12 +429,99 @@ class BookDetailSectionOrderTest {
                                 state = change(state),
                                 actions = actions,
                                 landOnReaders = landOnReaders,
+                                listeningRow = listeningRow,
                             )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** A book page open at [stage], its sections in [order]. */
+internal fun bookPageState(
+    stage: ReadingStage = ReadingStage.InProgress,
+    order: List<BookDetailSection> = inProgressOrder,
+): BookDetailUiState.Ready {
+    val chapters =
+        List(12) { i ->
+            ChapterUiModel(
+                id = "c$i",
+                title = "Chapter title ${i + 1}",
+                duration = "10:00",
+                imageUrl = null,
+                isCurrent = stage == ReadingStage.InProgress && i == 5,
+                startMs = i * 600_000L,
+                durationMs = 600_000L,
+            )
+        }
+    return BookDetailUiState.Ready(
+        book =
+            BookDetail(
+                id = BookId("b1"),
+                libraryId = LibraryId("lib"),
+                folderId = FolderId("folder"),
+                title = "Words of Radiance",
+                authors = [],
+                narrators = [],
+                duration = 7_200_000L,
+                // A local path keeps the cover on its synchronous path, clear of global Koin.
+                coverPath = "/tmp/cover-b1.webp",
+                addedAt = Timestamp(0L),
+                updatedAt = Timestamp(0L),
+                publisher = "Tor",
+            ),
+        descriptionText = "A storm is coming.",
+        downloadStatus = BookDownloadStatus.NotDownloaded("b1"),
+        chapters = chapters,
+        readingStage = stage,
+        sectionOrder = order,
+        chapterPreview = if (stage == ReadingStage.InProgress) chapters.subList(3, 8) else chapters.take(5),
+        currentChapter =
+            ifOrNull(stage == ReadingStage.InProgress) {
+                CurrentChapter(
+                    index = 5,
+                    number = 6,
+                    title = "Chapter title 6",
+                    startMs = 3_000_000L,
+                    elapsedInChapterMs = 60_000L,
+                    chapterId = "cx",
+                )
+            },
+    )
+}
+
+/** What a Book Detail page resolves for its own sections and avatars: [readers], no ratings, and nobody's photo. */
+internal fun bookPageModule(readers: BookReadersRepository): Module {
+    val ratings =
+        mock<BookRatingRepository>(MockMode.autoUnit) {
+            every { observeForBook(any()) } returns flowOf([])
+            every { observeExternalForBook(any()) } returns flowOf([])
+            every { observeCombinedScore(any()) } returns flowOf(null)
+            every { observeExternalCheck(any()) } returns flowOf()
+        }
+    val users = mock<UserRepository>(MockMode.autoUnit) { every { observeIsAdmin() } returns flowOf(false) }
+    // The avatars resolve their collaborators through Koin: the "no profile yet" path draws initials.
+    val profiles =
+        mock<UserProfileRepository>(MockMode.autoUnit) {
+            every { observeProfile(any()) } returns flowOf<CachedUserProfile?>(null)
+        }
+    val storage =
+        mock<ImageStorage>(MockMode.autoUnit) {
+            every { userAvatarExists(any()) } returns false
+            every { getUserAvatarPath(any()) } returns "/tmp/avatar"
+        }
+    val images =
+        mock<ImageRepository>(MockMode.autoUnit) {
+            everySuspend { downloadUserAvatar(any(), any()) } returns AppResult.Success(false)
+        }
+    return module {
+        single { profiles }
+        single { storage }
+        single { images }
+        viewModel { [bookId: String] -> bookReadersViewModel(readers, bookId) }
+        viewModel { [bookId: String] -> BookRatingsViewModel(bookId, ratings, flowOf(null), ErrorBus(), users) }
     }
 }
 

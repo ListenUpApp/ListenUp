@@ -9,6 +9,9 @@ import androidx.compose.runtime.key
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.domain.model.ProfileRecentBook
 import com.calypsan.listenup.client.domain.model.ProfileShelfSummary
+import com.calypsan.listenup.web.features.listeninghistory.HistoryLinkRow
+import com.calypsan.listenup.web.features.listeninghistory.HistoryWords
+import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.client.presentation.profile.UserProfileUiState
 import com.calypsan.listenup.web.design.EmptyState
 import com.calypsan.listenup.web.design.Cover
@@ -46,11 +49,13 @@ fun ProfilePage(
     onOpenShelf: (String) -> Unit,
     onRetry: () -> Unit,
     onEditProfile: () -> Unit,
+    /** Opens the reader's own listening history, offered on their own profile only. */
+    onOpenHistory: () -> Unit,
 ) {
     Div(attrs = { classes("prof") }) {
         when (state) {
             is UserProfileUiState.Ready -> {
-                ReadyContent(state, onOpenBook, onOpenShelf, onEditProfile)
+                ReadyContent(state, onOpenBook, onOpenShelf, onEditProfile, onOpenHistory)
             }
 
             is UserProfileUiState.Error -> {
@@ -74,8 +79,12 @@ private fun ReadyContent(
     onOpenBook: (String) -> Unit,
     onOpenShelf: (String) -> Unit,
     onEditProfile: () -> Unit,
+    onOpenHistory: () -> Unit,
 ) {
     Hero(state, onEditProfile)
+    if (state.isOwnProfile) {
+        HistoryLinkRow(HistoryWords.TITLE, detail = null, route = Routes.history, onOpen = onOpenHistory)
+    }
 
     // en.json's `profile.recently_listened_own` / `profile.recently_listened`.
     if (state.recentBooks.isNotEmpty()) {

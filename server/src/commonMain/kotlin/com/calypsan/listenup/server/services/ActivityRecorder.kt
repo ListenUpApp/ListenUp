@@ -65,4 +65,13 @@ class ActivityRecorder(
             syncRepo.upsert(payload, clientOpId = null, userId = null)
         }.onFailure { log.warn(it) { "failed to record activity type=$type user=$userId" } }
     }
+
+    /**
+     * Takes back the activity [id]: what it announced turned out not to have happened. It is deleted as any synced row
+     * is, so it leaves the feed of everyone who already has it. Best-effort, as [record] is.
+     */
+    suspend fun withdraw(id: String) {
+        runCatchingCancellable { syncRepo.softDelete(id) }
+            .onFailure { log.warn(it) { "failed to withdraw activity id=$id" } }
+    }
 }

@@ -116,10 +116,15 @@ internal data class RecordedFinish(
 /**
  * What an app says about when a finish was made ([madeAt]; older apps don't) and the date it gave it ([finishedAt]),
  * exactly as sent. A clock that runs ahead shows only here: what is stored is cut to this server's own.
+ *
+ * [isPutBack] says that it came with an undo, which sends back a finish made long before ([RelistenUndo]). It may still
+ * be a new one: made while the app was offline and never sent, or by marking the book finished before the undo was sent,
+ * which replaces it and keeps its flag.
  */
 internal data class SentFinish(
     val madeAt: Long?,
     val finishedAt: Long?,
+    val isPutBack: Boolean = false,
 ) {
     /** The time this finish is known by when it is sent again; null when the app gave none. */
     val time: Long? get() = (madeAt ?: finishedAt)?.takeIf { it > 0 }

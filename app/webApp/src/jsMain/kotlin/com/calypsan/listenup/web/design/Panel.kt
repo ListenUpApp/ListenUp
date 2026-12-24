@@ -78,7 +78,8 @@ private fun PanelHeader(
             // With controls in it the header may wrap, so its height is the stylesheet's.
             if (toolbar == null) {
                 property("padding", "0 16px")
-                property("height", "46px")
+                // At least: a long title at 200% text wraps onto a second line.
+                property("min-height", "46px")
             }
             property("border-bottom", "1px solid var(--line-2)")
         }

@@ -41,6 +41,7 @@ private val CLASSIFIED: Map<String, ReadsSide> =
         "BookReads.countDistinctFinishedSince" to ReadsSide.LISTENUP_ONLY,
         "BookReads.countForUser" to ReadsSide.LISTENUP_ONLY,
         "BookReads.latestFinishForUserBook" to ReadsSide.LISTENUP_ONLY,
+        "BookReads.readFinishedAt" to ReadsSide.LISTENUP_ONLY,
         "BookReads.updateFinishedAtById" to ReadsSide.BY_ID,
         "BookReads.updateStartedAtById" to ReadsSide.BY_ID,
         "BookReads.existsForUserBook" to ReadsSide.LISTENUP_ONLY,

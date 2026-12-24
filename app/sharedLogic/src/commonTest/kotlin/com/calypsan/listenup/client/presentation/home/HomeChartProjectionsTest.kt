@@ -12,13 +12,11 @@ import io.kotest.matchers.shouldBe
 class HomeChartProjectionsTest :
     FunSpec({
 
-        // Today is Wednesday (ISO 3). Chosen so the expected labels are not palindromic and a reversal shows up.
-        fun weekdayAt(offset: Int) = (2 - offset).mod(7) + 1
-
+        // Today is a Wednesday. Chosen so the expected labels are not palindromic and a reversal shows up.
         fun bucket(
             offset: Int,
             seconds: Long,
-        ) = DayBucket(offset, seconds, isoDayOfWeek = weekdayAt(offset))
+        ) = DayBucket(offset, seconds, date = "2026-12-${16 - offset}")
 
         fun week(vararg seconds: Long) = seconds.mapIndexed { offset, s -> bucket(offset, s) }
 
@@ -37,6 +35,10 @@ class HomeChartProjectionsTest :
             columns.map { it.label } shouldBe ["T", "F", "S", "S", "M", "T", "W"]
         }
 
+        test("each column carries its own date, for opening that day's history") {
+            weekChartColumns(week(1, 1, 1)).map { it.date } shouldBe ["2026-12-14", "2026-12-15", "2026-12-16"]
+        }
+
         test("a day's own offset decides isToday, so a short week still marks the right column") {
             // Only three buckets, and today is not at either end of the input order.
             val columns = weekChartColumns([bucket(2, 5), bucket(0, 9), bucket(1, 7)])
@@ -46,7 +48,7 @@ class HomeChartProjectionsTest :
 
         test("a label is the bucket's stamped weekday, not one re-derived from a clock") {
             // Stamped as if counted in a zone already past midnight: today is Thursday there.
-            val columns = weekChartColumns([DayBucket(0, 1, isoDayOfWeek = 4), DayBucket(1, 1, isoDayOfWeek = 3)])
+            val columns = weekChartColumns([DayBucket(0, 1, date = "2026-12-17"), DayBucket(1, 1, date = "2026-12-16")])
 
             columns.map { it.label } shouldBe ["W", "T"]
         }

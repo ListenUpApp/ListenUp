@@ -66,13 +66,19 @@ WHERE user_id = :userId AND book_id = :bookId AND source <> 'hardcover'
 ORDER BY finished_at DESC
 LIMIT 1;
 
+-- A ListenUp completion of this book by this user at exactly this moment, if there is one: that finish sent again.
+readFinishedAt:
+SELECT id FROM book_reads
+WHERE user_id = :userId AND book_id = :bookId AND finished_at = :finishedAt AND source <> 'hardcover'
+LIMIT 1;
+
 -- Move an existing completion's finish time forward (the below-threshold "same read" case). Only ever
--- given an id from latestFinishForUserBook, which excludes Hardcover reads.
+-- given an id from latestFinishForUserBook or readFinishedAt, which exclude Hardcover reads.
 updateFinishedAtById:
 UPDATE book_reads SET finished_at = :finished_at WHERE id = :id;
 
 -- Re-date an existing completion's start to the day the reader picked (the same "same read" case). Only
--- ever given an id from latestFinishForUserBook.
+-- ever given an id from latestFinishForUserBook or readFinishedAt.
 updateStartedAtById:
 UPDATE book_reads SET started_at = :started_at WHERE id = :id;
 

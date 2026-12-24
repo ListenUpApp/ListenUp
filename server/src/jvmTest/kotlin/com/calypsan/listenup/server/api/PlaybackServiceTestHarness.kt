@@ -65,11 +65,12 @@ internal fun buildDeps(
             seriesRepository = SeriesRepository(sql, bus, registry),
             genreRepository = GenreRepository(sql, bus, registry),
         )
-    val positionRepo = PlaybackPositionRepository(db = sql, bus = bus, registry = SyncRegistry())
     val signer = AudioUrlSigner(AudioUrlSigner.deriveSigningKey("x".repeat(32)))
     val coverSigner = CoverUrlSigner(CoverUrlSigner.deriveSigningKey("x".repeat(32)))
     val statsRepo = UserStatsRepository(db = sql, bus = ChangeBus(), registry = SyncRegistry())
     val statsRecorder = buildStatsRecorderForTest(sql, driver, statsRepo)
+    val positionRepo =
+        PlaybackPositionRepository(db = sql, bus = bus, registry = SyncRegistry(), statsRecorder = statsRecorder)
     val eventRepo =
         ListeningEventRepository(
             db = sql,

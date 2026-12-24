@@ -11,11 +11,13 @@ import kotlinx.datetime.DayOfWeek
  * @property label Single-character day-of-week label, e.g. `"W"`.
  * @property totalSeconds Seconds listened on that day.
  * @property isToday Whether this column is today — the accented bar.
+ * @property date The day, ISO-8601: what opens the listening history there.
  */
 data class WeekChartColumn(
     val label: String,
     val totalSeconds: Long,
     val isToday: Boolean,
+    val date: String,
 )
 
 /**
@@ -50,6 +52,7 @@ fun weekChartColumns(dailyBuckets: List<DayBucket>): List<WeekChartColumn> =
             label = DayOfWeek(bucket.isoDayOfWeek).narrowLabel(),
             totalSeconds = bucket.totalSeconds,
             isToday = bucket.dayOffsetFromToday == 0,
+            date = bucket.date,
         )
     }
 

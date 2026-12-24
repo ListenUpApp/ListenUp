@@ -78,6 +78,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_displayname_avatar
+import listenup.composeapp.generated.resources.history_row_supporting
+import listenup.composeapp.generated.resources.history_title
 import listenup.composeapp.generated.resources.profile_create_shelf
 import listenup.composeapp.generated.resources.profile_edit_profile
 import listenup.composeapp.generated.resources.profile_recently_listened
@@ -90,6 +92,8 @@ import androidx.compose.ui.semantics.semantics
 import com.calypsan.listenup.client.design.theme.HeroInk
 import androidx.compose.ui.platform.LocalDensity
 import com.calypsan.listenup.client.design.components.RestrictedBookMarker
+import com.calypsan.listenup.client.design.components.SegmentedGroup
+import com.calypsan.listenup.client.design.components.SettingNavigationRow
 import listenup.composeapp.generated.resources.profile_stat_finished
 import listenup.composeapp.generated.resources.profile_stat_best
 import listenup.composeapp.generated.resources.profile_stat_streak
@@ -108,6 +112,7 @@ import com.calypsan.listenup.client.design.components.FloatingBackButton
  * @param onBookClick Callback when a book is clicked
  * @param onShelfClick Callback when a shelf is clicked
  * @param onCreateShelfClick Callback when "New shelf" is tapped (own profile only)
+ * @param onHistoryClick Callback when the "Listening history" row is tapped (own profile only)
  * @param viewModel The ViewModel for profile data
  */
 @Composable
@@ -118,6 +123,7 @@ fun UserProfileScreen(
     onBookClick: (String) -> Unit,
     onShelfClick: (String) -> Unit,
     onCreateShelfClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     refreshKey: Int = 0,
     modifier: Modifier = Modifier,
     viewModel: UserProfileViewModel = koinViewModel(),
@@ -163,6 +169,7 @@ fun UserProfileScreen(
                             onBookClick = onBookClick,
                             onShelfClick = onShelfClick,
                             onCreateShelfClick = onCreateShelfClick,
+                            onHistoryClick = onHistoryClick,
                         )
                     } else {
                         ProfileContent(
@@ -172,6 +179,7 @@ fun UserProfileScreen(
                             onBookClick = onBookClick,
                             onShelfClick = onShelfClick,
                             onCreateShelfClick = onCreateShelfClick,
+                            onHistoryClick = onHistoryClick,
                         )
                     }
                 }
@@ -188,6 +196,7 @@ internal fun ProfileContent(
     onBookClick: (String) -> Unit,
     onShelfClick: (String) -> Unit,
     onCreateShelfClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -212,6 +221,15 @@ internal fun ProfileContent(
                 currentStreak = state.currentStreak,
                 longestStreak = state.longestStreak,
             )
+        }
+
+        if (state.isOwnProfile) {
+            item(key = ITEM_HISTORY, contentType = ITEM_HISTORY) {
+                HistoryRow(
+                    onClick = onHistoryClick,
+                    modifier = Modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg),
+                )
+            }
         }
 
         // Recently listened
@@ -254,6 +272,7 @@ internal fun WideProfileContent(
     onBookClick: (String) -> Unit,
     onShelfClick: (String) -> Unit,
     onCreateShelfClick: () -> Unit,
+    onHistoryClick: () -> Unit,
 ) {
     Row(
         modifier =
@@ -276,6 +295,7 @@ internal fun WideProfileContent(
             onBookClick = onBookClick,
             onShelfClick = onShelfClick,
             onCreateShelfClick = onCreateShelfClick,
+            onHistoryClick = onHistoryClick,
             modifier = Modifier.weight(0.6f).fillMaxHeight(),
         )
     }
@@ -321,6 +341,7 @@ private fun WideProfileGrid(
     onBookClick: (String) -> Unit,
     onShelfClick: (String) -> Unit,
     onCreateShelfClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
@@ -338,6 +359,12 @@ private fun WideProfileGrid(
                 longestStreak = state.longestStreak,
                 horizontalPadding = 0.dp,
             )
+        }
+
+        if (state.isOwnProfile) {
+            item(key = ITEM_HISTORY, span = { GridItemSpan(maxLineSpan) }, contentType = ITEM_HISTORY) {
+                HistoryRow(onClick = onHistoryClick)
+            }
         }
 
         if (state.recentBooks.isNotEmpty()) {
@@ -922,6 +949,7 @@ private fun RecentBookCard(
 
 /** Shared key and contentType for the user profile stats row. */
 private const val ITEM_STATS = "stats"
+private const val ITEM_HISTORY = "history"
 
 /** A recent cover's width in the phone carousel, and the narrowest a wide grid's column gets. */
 private val RecentCoverWidth = 140.dp
@@ -945,3 +973,19 @@ private val HERO_AVATAR_SIZE = 120.dp
 
 /** Initials fill this fraction of the avatar: 42sp in the 120dp hero avatar at 1x. */
 private const val INITIALS_FRACTION = 0.35f
+
+/** The listener's way into their own listening history. */
+@Composable
+private fun HistoryRow(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SegmentedGroup(modifier) {
+        SettingNavigationRow(
+            title = stringResource(Res.string.history_title),
+            subtitle = stringResource(Res.string.history_row_supporting),
+            icon = ListenUpIcons.History,
+            onClick = onClick,
+        )
+    }
+}

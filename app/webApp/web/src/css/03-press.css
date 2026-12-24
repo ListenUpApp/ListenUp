@@ -103,6 +103,7 @@
 .luw .cdet-share:active,
 .luw .cat-twist:active,
 .luw .cat-bar-b:active,
+.luw button.home-chart-col:active,
 .bd-order:active, .bd-order-more:active, .bd-ord-row:active,
 .bd-series-link:active, .bd-series-fold:active { transform: translateY(1px); }
 
@@ -138,6 +139,8 @@
 .luw .ced-result:active,
 .luw .sed-result:active,
 .luw .chr:active,
+.luw :is(button.hl-row, .hl-brief):active,
+.luw .hl-link-row:active,
 .lib-card.on:active,
 .luw .iflow-result:active,
 .luw .cdet-person:active,
@@ -211,7 +214,7 @@ dialog.dlg.tz-panel .tz-opt:active,
            .tport-body, .tport-pill, .tport-close, .tport-expand, .tport-speed, .rel-x, .bd-pick-x, .lsetup-err-x, .lsetup-up, .lsetup-check,
            .lset-err-x, .lset-x, .lset-up, .shelf-grip, .shelf-book-x, .shelf-notice-x, .shelf-move,
            .inbox-notice-x, .srv-err-x, .cat-twist, .cat-act, .cat-err-x, .coll-err-x, .bkp-err-x,
-           .imp-err-x, .ced-err-x, .sed-err-x, .chr-a, .ctl-zoom, .cd-err-x, .bke-clear) {
+           .imp-err-x, .ced-err-x, .sed-err-x, .chr-a, .ctl-zoom, .cd-err-x, .bke-clear, .home-stats-links .lnk) {
     position: relative;
   }
   .luw :is(.btn, .f-eye, .cbx-hit, .toast .t-x, .toast .t-act, .tab, .seg button,
@@ -219,7 +222,7 @@ dialog.dlg.tz-panel .tz-opt:active,
            .tport-body, .tport-pill, .tport-close, .tport-expand, .tport-speed, .rel-x, .bd-pick-x, .lsetup-err-x, .lsetup-up, .lsetup-check,
            .lset-err-x, .lset-x, .lset-up, .shelf-grip, .shelf-book-x, .shelf-notice-x, .shelf-move,
            .inbox-notice-x, .srv-err-x, .cat-twist, .cat-act, .cat-err-x, .coll-err-x, .bkp-err-x,
-           .imp-err-x, .ced-err-x, .sed-err-x, .chr-a, .ctl-zoom, .cd-err-x, .bke-clear)::after {
+           .imp-err-x, .ced-err-x, .sed-err-x, .chr-a, .ctl-zoom, .cd-err-x, .bke-clear, .home-stats-links .lnk)::after {
     content: ""; position: absolute; left: 50%; top: 50%;
     width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
   }

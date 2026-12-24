@@ -42,10 +42,10 @@ internal interface ActivityDao {
     fun observeRecent(limit: Int): Flow<List<ActivityWithProfile>>
 
     /**
-     * Observe the books [userId] most recently listened to — the profile's "Recently listened" strip.
+     * Observe every time [userId] listened to a book, for the profile's "Recently listened" strip.
      *
-     * Only the three activities that mean "listened" count (started, finished, a listening session);
-     * each book appears once, ranked by its newest such activity, at most [limit]. The INNER JOIN on a
+     * Only the three activities that mean "listened" count (started, finished, a listening session), however short
+     * the session: whether it was a real listen takes the rest of its sitting to tell. The INNER JOIN on a
      * live `books` row drops a deleted book and one this device never mirrored; the activity mirror is
      * itself access-gated (a revoked share tombstones its activities), so the viewer only ever sees
      * books they can open. Re-emits when `activities` or `books` change.
@@ -53,7 +53,7 @@ internal interface ActivityDao {
     @Query(
         """
         SELECT a.bookId AS bookId, b.title AS title, b.coverHash AS coverHash,
-               MAX(a.occurredAt) AS lastListenedAt
+               a.type AS type, a.occurredAt AS occurredAt, a.durationMs AS durationMs
         FROM activities a
         INNER JOIN books b ON b.id = a.bookId AND b.deletedAt IS NULL
         WHERE a.userId = :userId
@@ -63,15 +63,9 @@ internal interface ActivityDao {
               '${ActivityType.FINISHED_BOOK}',
               '${ActivityType.LISTENING_SESSION}'
           )
-        GROUP BY a.bookId
-        ORDER BY lastListenedAt DESC, a.bookId
-        LIMIT :limit
     """,
     )
-    fun observeRecentlyListened(
-        userId: String,
-        limit: Int,
-    ): Flow<List<RecentlyListenedBook>>
+    fun observeBookListens(userId: String): Flow<List<BookListenRow>>
 
     /**
      * Everyone but [excludeUserId] who finished [bookId], once each at their newest finish, newest first. Identity is
@@ -111,7 +105,7 @@ internal interface ActivityDao {
         revision: Long,
     )
 
-    /** Soft-delete (tombstone) an activity by id — the mirror's catch-up tombstone path. */
+    /** Soft-delete (tombstone) an activity by id — the mirror's tombstone path, live and at catch-up. */
     @Query("UPDATE activities SET deletedAt = :deletedAt, revision = :revision WHERE id = :id")
     suspend fun softDelete(
         id: String,
@@ -217,14 +211,16 @@ internal data class ActivityWithProfile(
 )
 
 /**
- * One row of [ActivityDao.observeRecentlyListened]: a book, its display fields from the joined
- * `books` row, and when its owner last listened to it.
+ * One row of [ActivityDao.observeBookListens]: a book, its display fields from the joined `books` row, and one time it
+ * was listened to. [durationMs] is how long, for a listening session.
  */
-internal data class RecentlyListenedBook(
+internal data class BookListenRow(
     val bookId: String,
     val title: String,
     val coverHash: String?,
-    val lastListenedAt: Long,
+    val type: String,
+    val occurredAt: Long,
+    val durationMs: Long,
 )
 
 /** One person who finished a book: who, their name if their profile has arrived, and their newest finish (epoch ms). */

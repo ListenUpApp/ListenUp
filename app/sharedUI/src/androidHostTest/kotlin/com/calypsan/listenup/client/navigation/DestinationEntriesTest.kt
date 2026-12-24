@@ -38,6 +38,7 @@ class DestinationEntriesTest :
                         onProfileRefreshed = {},
                         onNotificationAction = {},
                         onPlayBook = {},
+                        onOpenLibrary = {},
                     )
                 }
 

@@ -235,6 +235,29 @@ class ToastTest :
             queue.messages.map { it.text } shouldBe ["A", "B", "A"]
         }
 
+        test("a full stack never pushes out an offer, however many toasts come after it") {
+            val queue = ToastQueue()
+            queue.show("Playing from Ch 14", ToastTone.Notice, ToastAction("Undo") {})
+            queue.show("Saved", ToastTone.Notice)
+            queue.show("Couldn't sync", ToastTone.Failure)
+            queue.show("Couldn't save", ToastTone.Failure)
+            queue.show("Added to shelf", ToastTone.Notice)
+
+            queue.messages.map { it.text } shouldBe ["Playing from Ch 14", "Couldn't save", "Added to shelf"]
+        }
+
+        test("a toast is shown even when everything in a full stack is an offer") {
+            val queue = ToastQueue()
+            val offers = ["First", "Second", "Third"]
+            offers.forEach { queue.show(it, ToastTone.Notice, ToastAction("Undo") {}) }
+
+            queue.show("Couldn't save", ToastTone.Failure)
+            queue.messages.map { it.text } shouldBe offers + "Couldn't save"
+
+            queue.show("Couldn't sync", ToastTone.Failure)
+            queue.messages.map { it.text } shouldBe offers + "Couldn't sync"
+        }
+
         test("the stack is capped, and it is the oldest that goes") {
             // A toast tower is an error page with worse manners. The newest failure is the one
             // still happening, so it is the one that must survive.

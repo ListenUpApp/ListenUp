@@ -77,7 +77,8 @@ struct HomeStatsData: Equatable {
             DayBar(
                 dayOffset: Int($0.dayOffsetFromToday),
                 isoDayOfWeek: Int($0.isoDayOfWeek),
-                seconds: Int($0.totalSeconds))
+                seconds: Int($0.totalSeconds),
+                date: $0.date)
         }
         self.maxDaySeconds = Int(data.maxDailySeconds)
         let genreTotal = data.topGenres.reduce(0) { $0 + Int($1.totalSeconds) }
@@ -98,6 +99,8 @@ struct DayBar: Identifiable, Equatable {
     let dayOffset: Int
     let isoDayOfWeek: Int
     let seconds: Int
+    /// The day itself, ISO-8601, for the history to open at; nil opens it at the top.
+    var date: String?
 }
 
 /// One genre's share in the top-genres breakdown.

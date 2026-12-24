@@ -145,6 +145,7 @@ private fun HomeBlockContent(
                 stats = stats,
                 isWide = false,
                 onOpenLeaderboard = actions.onOpenLeaderboard,
+                onOpenHistory = actions.onOpenHistory,
                 onRetry = onRetryStats,
                 modifier = margin,
             )
@@ -205,6 +206,7 @@ private fun WideStats(
         stats = stats,
         isWide = true,
         onOpenLeaderboard = actions.onOpenLeaderboard,
+        onOpenHistory = actions.onOpenHistory,
         onRetry = onRetryStats,
         modifier = Modifier.width(WideStatsWidth),
     )

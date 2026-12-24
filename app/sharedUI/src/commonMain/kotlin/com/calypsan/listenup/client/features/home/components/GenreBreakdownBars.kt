@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.calypsan.listenup.client.design.text.LayoutEnd
+import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.design.util.isLargeFontScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.domain.GenreShare
@@ -58,9 +60,7 @@ fun GenreBreakdownBars(
     }
 }
 
-/**
- * Single genre row: name + share bar + percentage.
- */
+/** One genre: its name, its share as a bar and as a number. Large text puts the bar on a line of its own. */
 @Composable
 private fun GenreBar(
     genreName: String,
@@ -68,45 +68,74 @@ private fun GenreBar(
     percent: Int,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = genreName,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(120.dp),
-        )
-
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .height(10.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .height(10.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-            )
+    if (isLargeFontScale()) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GenreName(genreName, Modifier.weight(1f))
+                GenrePercent(percent)
+            }
+            ShareBar(fraction, Modifier.fillMaxWidth())
         }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GenreName(genreName, Modifier.width(120.dp))
+            ShareBar(fraction, Modifier.weight(1f))
+            GenrePercent(percent, Modifier.width(40.dp))
+        }
+    }
+}
 
-        Text(
-            text = stringResource(Res.string.common_percent, percent),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(40.dp),
-            textAlign = TextAlign.LayoutEnd,
+@Composable
+private fun GenreName(
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = name,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun GenrePercent(
+    percent: Int,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(Res.string.common_percent, percent),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+        textAlign = TextAlign.LayoutEnd,
+    )
+}
+
+@Composable
+private fun ShareBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .height(10.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction)
+                .height(10.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
         )
     }
 }

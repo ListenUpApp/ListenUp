@@ -81,7 +81,7 @@ class NativePlayerEngineTranscodeFallbackTest :
                         reload.prepared.timeline.files
                             .single()
                             .hlsUrl shouldBe "https://example.test/master.m3u8"
-                        prepares.transcoded shouldBe [PlaybackStart.Resume]
+                        prepares.transcoded shouldBe [PlaybackStart.GoOn]
                         engine.error.value shouldBe null
                     }
                 } finally {

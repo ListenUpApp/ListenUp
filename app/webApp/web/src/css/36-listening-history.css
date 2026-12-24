@@ -1,0 +1,130 @@
+/* ============================================================
+   LISTENING HISTORY: the days, an open sitting, and the ways in from Home, a profile and a book
+   ============================================================ */
+.luw .hl-page { display: flex; flex-direction: column; gap: var(--sp-16); min-width: 0; }
+.luw .hl-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
+.luw .hl-cols.has-side { grid-template-columns: minmax(0, 1fr) 372px; }
+/* DayScroll.kt keeps the reader's place itself; the browser doing it too would move them twice. */
+.luw .hl-days { min-width: 0; overflow-anchor: none; }
+/* Padding, not a gap: the space beneath a card is measured with it. */
+.luw .hl-day { padding-bottom: var(--sp-16); }
+/* The month stays at the top while its days pass under it. */
+.luw .hl-month {
+  /* `top` cancels the page region's own padding, which sticky counts from. The sides reach past the cards' shadows. */
+  position: sticky; top: -24px; z-index: 2; margin: 0 -22px; padding: var(--sp-8) 22px var(--sp-12); background: var(--paper);
+  font-size: var(--fs-h2); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; color: var(--ink);
+}
+@media (max-width: 759px) { .luw .hl-month { top: -14px; margin-inline: -14px; padding-inline: 14px; } }
+.luw .hl-tot { font-family: var(--mono); font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+
+/* ---- a day's rows ---- */
+.luw :is(.hl-row, .hl-brief) {
+  width: 100%; box-sizing: border-box; display: flex; margin: 0; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.luw .hl-row { padding: var(--sp-12) var(--sp-16); gap: 14px; align-items: flex-start; }
+.luw .hl-row.is-static { cursor: default; }
+.luw :is(.hl-row, .hl-brief) + :is(.hl-row, .hl-brief, .hl-briefs), .luw .hl-briefs > .hl-row + .hl-row {
+  border-top: 1px solid var(--line-2);
+}
+@media (hover: hover) { .luw :is(button.hl-row, .hl-brief):hover { background: var(--surface-2); } }
+.luw .hl-row.on { background: var(--coral-soft); }
+/* Inside the row: the card clips what is drawn outside it. */
+.luw :is(.hl-row, .hl-brief):focus-visible { outline: 2px solid var(--coral); outline-offset: -2px; }
+.luw .hl-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.luw .hl-head { display: flex; align-items: baseline; gap: var(--sp-12); }
+.luw .hl-t { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.luw .hl-dur { flex: none; font-family: var(--mono); font-size: var(--fs-small); font-weight: 600; }
+.luw .hl-row.is-static .hl-head { color: var(--ink-2); }
+.luw .hl-row.is-static .hl-t { font-weight: 600; }
+.luw .hl-l { font-size: var(--fs-small); line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.luw .hl-pos { font-family: var(--mono); font-size: .75rem; line-height: 1.5; color: var(--ink-2); }
+.luw .hl-nb { display: inline-block; max-width: 100%; }
+.luw .hl-gone {
+  flex: none; display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--ink-3);
+}
+/* The words line up under the rows' own: past the row's padding, its cover and the gap. */
+.luw .hl-brief {
+  min-height: 44px; padding: 0 var(--sp-16) 0 86px; align-items: center; gap: var(--sp-8);
+  font-size: var(--fs-small); font-weight: 600; color: var(--ink-2);
+}
+.luw .hl-brief.is-one-book { padding-left: var(--sp-16); }
+.luw .hl-brief > span { flex: 1; }
+.luw .hl-brief svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .luw .hl-brief svg { transition: transform var(--motion-quick) var(--motion-ease); }
+}
+.luw .hl-brief[aria-expanded="true"] svg { transform: rotate(180deg); }
+.luw .hl-small { align-items: center; padding-block: var(--sp-8); min-height: 44px; }
+.luw .hl-pad { width: 56px; flex: none; display: flex; justify-content: center; }
+.luw .hl-brief-t { flex: 1; min-width: 0; font-size: var(--fs-small); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* ---- an open sitting ---- */
+.luw .hl-side {
+  position: sticky; top: var(--sp-16); box-sizing: border-box; max-height: calc(100dvh - 32px); overflow-y: auto;
+  border: 1px solid var(--line); border-radius: var(--rad); background: var(--surface); box-shadow: var(--shadow-card);
+}
+/* The player's bar is over the foot of the page, so the column stops above it. */
+.luw .shell-main:has(.tport) .hl-side { max-height: calc(100dvh - 128px); }
+.luw .hl-detail { display: flex; flex-direction: column; gap: var(--sp-16); padding: 18px; }
+.luw .hl-book { display: flex; align-items: center; gap: 14px; }
+.luw .hl-book-w { min-width: 0; }
+.luw .hl-book h2 {
+  margin: 0; font-size: var(--fs-title); font-weight: 800; letter-spacing: -.02em; line-height: 1.3; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Focus lands here as a sitting opens, for a screen reader to start from. It is not a control, so it wears no ring. */
+.luw .hl-book h2[tabindex="-1"]:focus-visible, .luw .hl-day h2[tabindex="-1"]:focus-visible { outline: none; }
+.luw :is(.hl-book, .hl-sum) p { margin: 0; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
+.luw .hl-sum .hl-sum-main { font-weight: 600; color: var(--ink); }
+.luw .hl-tl { margin: 0; padding: 0; list-style: none; }
+.luw .hl-tl li { position: relative; min-height: 54px; padding-left: 26px; display: flex; align-items: center; gap: var(--sp-8); }
+.luw .hl-tl li::before {
+  content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--surface-3);
+}
+.luw .hl-tl li:first-child::before { top: 50%; }
+.luw .hl-tl li:last-child::before { bottom: 50%; }
+.luw .hl-tl li::after {
+  content: ""; position: absolute; left: 2px; top: 50%; width: 10px; height: 10px; margin-top: -5px; box-sizing: border-box;
+  border: 2px solid var(--ink-3); border-radius: 50%; background: var(--surface);
+}
+.luw .hl-tl li.end::after { background: var(--coral-fill); border-color: var(--coral-fill); }
+.luw .hl-tl-w { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.luw .hl-tl-k { font-size: var(--fs-ui); font-weight: 600; color: var(--ink); }
+.luw .hl-tl .btn-icon { flex: none; border-radius: 50%; }
+.luw .hl-actions { display: flex; flex-direction: column; gap: var(--sp-8); }
+.luw .hl-actions .lnk { align-self: center; min-height: 44px; font-size: var(--fs-ui); white-space: normal; }
+.luw .hl-note { margin: 0; font-size: var(--fs-ui); line-height: 1.5; color: var(--ink-2); }
+
+/* The sheet's own padding is the detail's, and its handle is the button that closes it. */
+dialog.dlg.hl-sheet .dlg-body { display: block; padding: 0; }
+.luw .hl-grab { display: block; position: relative; z-index: 1; width: 100%; height: 44px; margin: 0 0 -34px; padding: 0; border: 0; background: none; cursor: pointer; }
+.luw .hl-grab::before {
+  content: ""; display: block; width: 36px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--outline); opacity: .6;
+}
+.luw .hl-grab:focus-visible { outline: 2px solid var(--coral); outline-offset: -6px; border-radius: var(--r-md); }
+
+/* ---- while it loads ---- */
+.luw .hl-skel-h {
+  display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 var(--sp-16);
+  border-bottom: 1px solid var(--line-2);
+}
+.luw .hl-skel-words { gap: 9px; padding-top: 3px; }
+.luw .hl-skel-day { width: 70px; height: 13px; }
+.luw .hl-skel-tot { width: 50px; height: 13px; }
+.luw .hl-skel-cover { flex: none; width: 56px; height: 56px; border-radius: 10px; }
+.luw .hl-skel-t { width: 120px; height: 14px; }
+.luw .hl-skel-l { width: min(150px, 100%); height: 11px; }
+
+/* ---- the ways in ---- */
+.luw .hl-link-row {
+  width: 100%; box-sizing: border-box; min-height: 48px; padding: var(--sp-8) 14px; display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  font-size: var(--fs-ui); font-weight: 600; text-decoration: none;
+}
+@media (hover: hover) { .luw .hl-link-row:hover { background: var(--surface-2); } }
+.luw .hl-link-t { flex: 1; min-width: 0; }
+.luw .hl-link-t em { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--ink-2); }
+.luw .hl-link-ico { display: flex; flex: none; color: var(--coral-text); }
+.luw .hl-link-go { display: flex; flex: none; color: var(--ink-3); }
+.luw .bd-tblock .hl-link-row { max-width: 560px; }

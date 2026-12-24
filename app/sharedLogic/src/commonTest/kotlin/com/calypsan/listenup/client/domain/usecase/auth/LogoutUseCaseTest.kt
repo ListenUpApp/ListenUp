@@ -312,6 +312,7 @@ class LogoutUseCaseTest :
 
                     rig.store.stored.shouldBeNull()
                     rig.session.state.value shouldBe PlayerSessionState.NothingLoaded
+                    rig.session.signOuts.value shouldBe 1
                 } finally {
                     rig.close()
                 }
@@ -331,6 +332,7 @@ class LogoutUseCaseTest :
 
                     rig.store.stored.shouldBeNull()
                     rig.session.state.value shouldBe PlayerSessionState.NothingLoaded
+                    rig.session.signOuts.value shouldBe 1
                 } finally {
                     rig.close()
                 }

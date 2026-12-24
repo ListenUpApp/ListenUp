@@ -69,6 +69,7 @@ private fun ProfileRoute(
         onOpenShelf = { id -> router.navigate(Routes.shelf(id)) },
         onRetry = session.onRetry,
         onEditProfile = onEditProfile,
+        onOpenHistory = { router.navigate(Routes.history) },
     )
 }
 

@@ -250,6 +250,7 @@ class PlaybackPreparer internal constructor(
             buildResult.serverResumePosition
                 ?: if (timeline.isFullyDownloaded) fetchAuthoritativePosition(bookId) else null
         val resolved = resolveResumePosition(savedPosition, serverPosition)
+        progressTracker.places.foundPlaces(bookId, local = savedPosition, server = serverPosition)
 
         val resumePositionMs =
             startPositionMs(
@@ -261,14 +262,14 @@ class PlaybackPreparer internal constructor(
         // The saved position a Resume starts back from. Any other start is exactly where it begins.
         val resumedFromMs =
             resolved
-                ?.takeIf { start == PlaybackStart.Resume && !it.isFinished }
+                ?.takeIf { (start == PlaybackStart.Resume || start == PlaybackStart.GoOn) && !it.isFinished }
                 ?.positionMs
                 ?: resumePositionMs
         progressTracker.noteStartOffset(bookId, startMs = resumePositionMs, resumedFromMs = resumedFromMs)
         // Starting a finished book over is a new listen-through: clear the flag now, or every later
         // open would take the re-read branch again and throw away how far the listener got.
         // The flag alone is right here: ProgressTracker.isInEndCredits sets it for a book left in its credits.
-        if (resolved?.isFinished == true) progressTracker.startRelisten(bookId)
+        if (resolved?.isFinished == true) startFinished(bookId, start, resumePositionMs)
 
         val resumeSpeed =
             if (savedPosition != null && savedPosition.hasCustomSpeed) {
@@ -317,6 +318,19 @@ class PlaybackPreparer internal constructor(
         )
     }
 
+    /** A finished book starts at [positionMs]: a new listen, unless [start] goes on with the last one. */
+    private suspend fun startFinished(
+        bookId: BookId,
+        start: PlaybackStart,
+        positionMs: Long,
+    ) {
+        if (start.goesOn) {
+            progressTracker.noteStillFinished(bookId, positionMs)
+        } else {
+            progressTracker.startRelisten(bookId, positionMs)
+        }
+    }
+
     /**
      * Fetch the server-authoritative resume position for the fully-downloaded path (where
      * [PlaybackTimelineBuilder.build] skips `prepare()` and never sees it).
@@ -362,6 +376,14 @@ class PlaybackPreparer internal constructor(
         when (start) {
             PlaybackStart.Resume -> {
                 resumeStartPositionMs(resolved)
+            }
+
+            PlaybackStart.GoOn -> {
+                if (resolved?.isFinished == true) {
+                    resolved.positionMs.coerceIn(0L, (totalDurationMs - 1).coerceAtLeast(0L))
+                } else {
+                    resumeStartPositionMs(resolved)
+                }
             }
 
             is PlaybackStart.At -> {

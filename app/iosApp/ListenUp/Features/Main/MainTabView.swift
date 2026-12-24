@@ -484,6 +484,7 @@ struct ShellNavigationActions: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.openSeries, { shell.open($0) })
+            .environment(\.openListeningHistory, { shell.open($0) })
             .environment(\.orderLooks, shell.orderLooks)
             .environment(\.navigateToContributor, { shell.open(ContributorDestination(id: $0)) })
             .environment(\.openLibraryNewestFirst, { shell.openLibraryNewestFirst() })
@@ -521,6 +522,10 @@ extension EnvironmentValues {
     /// Push a series' page onto this tab's stack: Show Reading Order in an Up Next card's menu, and a row of Book
     /// Detail's list of reading orders. Provided by `MainTabView`.
     @Entry var openSeries: (SeriesDestination) -> Void = { _ in }
+
+    /// Push a listening history onto this tab's stack: an opened sitting's "All Listening for This Book", which a sheet
+    /// may be showing. Provided by `MainTabView`.
+    @Entry var openListeningHistory: (ListeningHistoryDestination) -> Void = { _ in }
 
     /// Which looks at a reading order are over, for a series page to read and add to. Provided by `MainTabView`, which
     /// saves them.

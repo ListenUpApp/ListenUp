@@ -19,6 +19,7 @@ internal data class PositionCascadeEvent(
     val startedAtMs: Long?,
     val restartedAtMs: Long,
     val updatePresence: Boolean,
+    val undo: RelistenUndo? = null,
 )
 
 /**
@@ -93,6 +94,7 @@ internal class PlaybackPositionCascade(
                     bookId = event.bookId,
                     occurredAt = Instant.fromEpochMilliseconds(event.completedAtMs),
                     startedAt = event.startedAtMs?.let(Instant::fromEpochMilliseconds),
+                    undo = event.undo,
                 )
             }
 

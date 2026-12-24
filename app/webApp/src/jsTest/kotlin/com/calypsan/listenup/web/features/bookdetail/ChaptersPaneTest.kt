@@ -104,6 +104,8 @@ import com.calypsan.listenup.web.features.admin.fixedUpload
 import com.calypsan.listenup.web.features.sync.fixedDeadLetters
 import com.calypsan.listenup.web.features.sync.fixedSyncIndicator
 import com.calypsan.listenup.web.features.shelf.fixedMyShelves
+import com.calypsan.listenup.web.features.listeninghistory.fixedListeningHistory
+import com.calypsan.listenup.web.features.listeninghistory.fixedBookListening
 
 /**
  * The chapters workbench through its URL contract: `/book/{id}/map?sel=9,10` names the selection,
@@ -155,6 +157,8 @@ class ChaptersPaneTest :
                                 openHome = fixedHome(HomeUiState.Loading),
                                 openDiscover = fixedDiscover(),
                                 openActivityFeed = fixedActivityFeed(),
+                                openListeningHistory = fixedListeningHistory(),
+                                openBookListening = fixedBookListening(),
                                 openSettings = fixedSettings(),
                                 openSettingsSearch = FakeSettingsSearch().open,
                                 openLicences = fixedLicences(LicencesUiState.Ready([])),

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedAudioFile
 import com.calypsan.listenup.api.dto.PreparedPlayback as ContractPreparedPlayback
@@ -39,6 +40,7 @@ fun buildProgressTracker(
         scope = scope,
         errorBus = errorBus,
         nowMillis = nowMillis,
+        saveDispatcher = scope.ownDispatcher,
     )
 
 /**

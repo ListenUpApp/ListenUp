@@ -26,6 +26,8 @@ internal data class HomeActions(
     val onOpenLeaderboard: () -> Unit,
     val onOpenShelf: (String) -> Unit,
     val onCreateShelf: () -> Unit,
+    /** Opens the listening history, at a day (ISO-8601) or, given none, at the newest. */
+    val onOpenHistory: (date: String?) -> Unit = {},
     /** Opens Library filtered to In progress (the "In Library" button on Continue listening). */
     val onOpenInProgress: () -> Unit = {},
     /** Opens Discover (the quiet slots' second button). */

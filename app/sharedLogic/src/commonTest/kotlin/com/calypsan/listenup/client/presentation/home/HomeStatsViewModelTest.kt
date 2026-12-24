@@ -75,7 +75,7 @@ class HomeStatsViewModelTest :
             runTest {
                 val stats =
                     WeeklyStats(
-                        dailyBuckets = List(7) { DayBucket(it, 0L, isoDayOfWeek = (2 - it).mod(7) + 1) },
+                        dailyBuckets = List(7) { DayBucket(it, 0L, date = "2026-12-${16 - it}") },
                         currentStreakDays = 0,
                         longestStreakDays = 0,
                         topGenres = [],
@@ -121,7 +121,7 @@ class HomeStatsViewModelTest :
 
         test("Data carries the correct daily buckets and genres") {
             runTest {
-                val buckets = [DayBucket(0, 1_800L, isoDayOfWeek = 3), DayBucket(1, 900L, isoDayOfWeek = 2)]
+                val buckets = [DayBucket(0, 1_800L, date = "2026-12-16"), DayBucket(1, 900L, date = "2026-12-15")]
                 val genres = [GenreShare("Fiction", 1_200L)]
                 val stats =
                     WeeklyStats(
@@ -346,9 +346,9 @@ class HomeStatsViewModelTest :
                         longestStreakDays = 1,
                         dailyBuckets =
                             [
-                                DayBucket(0, 1_800L, isoDayOfWeek = 3),
-                                DayBucket(1, 3_600L, isoDayOfWeek = 2),
-                                DayBucket(2, 2_400L, isoDayOfWeek = 1),
+                                DayBucket(0, 1_800L, date = "2026-12-16"),
+                                DayBucket(1, 3_600L, date = "2026-12-15"),
+                                DayBucket(2, 2_400L, date = "2026-12-14"),
                             ],
                         topGenres = [],
                     )
@@ -389,7 +389,7 @@ private fun nonEmptyStats(
 ): WeeklyStats =
     WeeklyStats(
         // Today is a Wednesday (ISO 3); each earlier day steps back one weekday.
-        dailyBuckets = List(7) { DayBucket(it, if (it == 0) totalSeconds else 0L, isoDayOfWeek = (2 - it).mod(7) + 1) },
+        dailyBuckets = List(7) { DayBucket(it, if (it == 0) totalSeconds else 0L, date = "2026-12-${16 - it}") },
         currentStreakDays = currentStreak,
         longestStreakDays = longestStreak,
         topGenres = [],

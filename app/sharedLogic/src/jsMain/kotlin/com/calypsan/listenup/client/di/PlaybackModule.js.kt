@@ -1,8 +1,8 @@
 package com.calypsan.listenup.client.di
 
-import com.calypsan.listenup.api.dto.auth.DEVICE_FIELD_MAX
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.client.device.DeviceInfoProvider
+import com.calypsan.listenup.client.device.browserInWords
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.download.NoDownloadsService
 import com.calypsan.listenup.client.playback.AudioTokenProvider
@@ -59,10 +59,8 @@ private const val PLAYBACK_SCOPE = "playbackScope"
  *   what actually broke sign-in, setup, and registration on the web — all three route through a
  *   use case that requires it. `platformVersion` is left `null` rather than guessed: a browser
  *   cannot reliably learn its host OS version without user-agent sniffing, and a wrong value is
- *   worse than an absent one. `deviceName` is the user agent, truncated to [DEVICE_FIELD_MAX] —
- *   [DeviceInfo]'s own length invariant throws otherwise, and `navigator.userAgent` routinely
- *   exceeds it. It is ugly in a device list, but it is the only string a browser has that tells
- *   "Chrome on my laptop" apart from "Safari on my iPad", which is exactly what that list is for.
+ *   worse than an absent one. `deviceName` is the browser in words ([browserInWords]): the user agent is the only
+ *   thing a browser has that tells "Chrome on Windows" apart from "Safari on iPhone".
  */
 internal val browserPlaybackModule: Module =
     module {
@@ -145,7 +143,8 @@ internal val browserPlaybackModule: Module =
                     platformVersion = null,
                     clientName = "ListenUp Web",
                     clientVersion = clientVersion,
-                    deviceName = window.navigator.userAgent.take(DEVICE_FIELD_MAX),
+                    // In words, read from the whole user agent: a cut one can lose the browser's own name.
+                    deviceName = browserInWords(window.navigator.userAgent),
                 )
             }
         }

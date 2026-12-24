@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
@@ -49,6 +50,7 @@ class FinishedCardDismissalE2ETest :
                         pendingQueue = queue,
                         authSession = FakeAuthSession(userId = "u1"),
                         serverSupport = FakeServerSupport(),
+                        deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                     )
                 repo
                     .savePlaybackState(BookId("b-done"), PlaybackUpdate.DismissFinishedCard(atMs = FINISHED_AT + 100_000L))

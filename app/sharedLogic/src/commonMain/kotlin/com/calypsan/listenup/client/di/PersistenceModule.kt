@@ -45,6 +45,7 @@ internal val persistenceModule: Module =
         single { get<ListenUpDatabase>().genreDao() }
         single { get<ListenUpDatabase>().audioFileDao() }
         single { get<ListenUpDatabase>().listeningEventDao() }
+        single { get<ListenUpDatabase>().listeningHistoryDao() }
         single { get<ListenUpDatabase>().activityDao() }
         single { get<ListenUpDatabase>().userStatsDao() }
         single { get<ListenUpDatabase>().userPreferencesDao() }

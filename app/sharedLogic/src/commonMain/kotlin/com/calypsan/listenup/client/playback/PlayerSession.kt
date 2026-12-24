@@ -97,7 +97,6 @@ class PlayerSession(
             playbackPreferences = playbackPreferences,
             scope = scope,
         )
-    private val heldBookResume = HeldBookResume(engine, readout, nowMillis)
     private val stageBookId: Flow<BookId?> get() = readout.stageBookId
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
 
@@ -165,6 +164,7 @@ class PlayerSession(
             unavailableReason = unavailableReasons::observe,
             load = ::startLoad,
         )
+    private val heldBookResume = HeldBookResume(engine, readout, nowMillis) { retries.goesOn(it) }
 
     /** The session's one state. Never re-emits on a position tick. */
     val state: StateFlow<PlayerSessionState> = derivation.state
@@ -286,6 +286,16 @@ class PlayerSession(
                 }
             }
         }
+    }
+
+    /** How often a listener has signed out here. What one of them could undo is not the next one's to undo. */
+    internal val signOuts: StateFlow<Int>
+        field = MutableStateFlow(0)
+
+    /** The listener is signing out: closes the book, and says so before anything of theirs is cleared. */
+    internal fun signOut() {
+        signOuts.update { it + 1 }
+        closeBook()
     }
 
     private fun unloadInMemory() {
@@ -474,7 +484,7 @@ class PlayerSession(
             is ResumePlan.Resume -> {
                 plan.seekToMs?.let(::seekEngineTo)
                 engine.clearError()
-                engine.play()
+                if (plan.isPicked) engine.playFromHere() else engine.play()
             }
         }
     }
@@ -497,7 +507,44 @@ class PlayerSession(
         if (scope.isOnPlayerThread()) command() else scope.launch { command() }
     }
 
-    private fun loadedOrNull(): PlayerSessionState.Loaded? = state.value as? PlayerSessionState.Loaded
+    private fun loadedOrNull(): PlayerSessionState.Loaded? = stage.value.loadedBeside(state.value)
+
+    // ── Undoing a jump ───────────────────────────────────────────────────────────────────────────────
+
+    /** What is loaded and what it is doing, known at once: [state] follows a moment later. */
+    internal val loadedNow: PlayerSessionState.Loaded? get() = loadedOrNull()
+
+    /** The book the player was last given, known at once: [state] follows a moment later. */
+    internal val currentBookId: BookId? get() = stage.value?.bookId
+
+    /** The player as a jump leaves it, and the way back to that. */
+    internal val wayBack =
+        PlayerWayBack(
+            engine = engine,
+            stage = stage,
+            loadedNow = ::loadedOrNull,
+            takeOver = { playing ->
+                callerClaim.release()
+                if (playing == null) awaitedStarts.closed() else awaitedStarts.replacedBy(playing)
+            },
+            seek = ::seekEngineTo,
+            play = { bookId ->
+                retries.asked(bookId, PlaybackStart.GoOn)
+                startLoad(bookId, PlaybackStart.GoOn)
+            },
+            rest = ::restAtSavedPlace,
+        )
+
+    /** Hold [bookId] at its saved place, ready for Play, whatever the engine has or was loading. */
+    private fun restAtSavedPlace(bookId: BookId) {
+        retries.takenBack()
+        cancelLoad()
+        if (stage.value?.bookId != bookId) sleep.cancelFade()
+        engine.stop()
+        stage.value = SessionStage.Idle(bookId)
+        pendingStart.value = PlaybackStart.Resume
+        scope.launch { loadedBooks.rememberLoaded(bookId) }
+    }
 
     // ── Transport ────────────────────────────────────────────────────────────────────────────────────
 
@@ -537,7 +584,7 @@ class PlayerSession(
             PlayerPhase.Paused -> {
                 if ((stage.value as? SessionStage.Engine)?.halted == true) {
                     engine.clearError()
-                    startLoad(loaded.bookId, retryStart(loaded))
+                    startLoad(loaded.bookId, heldBookResume.restart(loaded))
                 } else {
                     resumeHeldBook(loaded.bookId, heldBookResume.plan(loaded.bookId, null, durationMs.value))
                 }
@@ -707,17 +754,19 @@ class PlayerSession(
     /**
      * Move the playhead. The engine seeks when it holds the book. A not-prepared book moves its pending start;
      * a book still preparing keeps it and seeks there when the load lands. A finished book plays
-     * again from there, like Listen again. A book a failure stopped moves its pending start ([isStoppedByFailure]).
+     * again from there, like Listen again. A book a failure stopped moves its pending start ([isStoppedByFailure]),
+     * which goes on with the listen if the failure broke one off.
      */
     fun seekTo(positionMs: Long) {
         onPlayer {
             val loaded = loadedOrNull() ?: return@onPlayer
             val target = positionMs.coerceAtLeast(0L)
-            retries.movedTo(loaded, PlaybackStart.At(target))
+            val start = PlaybackStart.At(target, isGoingOn = retries.goesOn(loaded.bookId))
+            retries.movedTo(loaded, start)
             when {
-                loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, PlaybackStart.At(target))
+                loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, start)
                 loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
-                else -> pendingStart.value = PlaybackStart.At(target)
+                else -> pendingStart.value = start
             }
         }
     }
@@ -763,12 +812,12 @@ class PlayerSession(
 
     /**
      * Retry a failed or unavailable book: re-probe the server when the cause is transport, then
-     * re-prepare and play from where the listener left the book ([retryStart]). Held, revoked and session-expired
-     * books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
+     * re-prepare and play from where the listener left the book ([HeldBookResume.restart]). Held, revoked and
+     * session-expired books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
      */
     fun retry() {
         onPlayer {
-            loadedOrNull()?.let { retries.fromBar(it, pendingStart.value, retryStart(it)) }
+            loadedOrNull()?.let { retries.fromBar(it, pendingStart.value, heldBookResume.restart(it)) }
         }
     }
 
@@ -776,8 +825,11 @@ class PlayerSession(
         onPlayer { retries.fromPage(bookId) }
     }
 
-    private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
-        heldBookResume.restart(loaded, pendingStart.value)
+    /**
+     * The book whose listen a failure broke off, until it sounds or is paused again: a Play of it goes on with that
+     * listen. For a Play that reaches the player past this session, as a headset's does on Android.
+     */
+    val brokenOffBookId: BookId? get() = retries.brokenOff
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;
@@ -858,6 +910,33 @@ internal data class FinishDates(
     val startedAtMs: Long?,
 )
 
+/**
+ * What is loaded, as a command must see it. [PlayerSession.state] follows the stage a moment later, so a command given
+ * right after another would act on the book as it was: Play right after Undo would resume the book Undo let go of.
+ * Until [state] has caught up with this stage, the answer is what it is about to say.
+ */
+private fun SessionStage?.loadedBeside(state: PlayerSessionState): PlayerSessionState.Loaded? {
+    val loaded = state as? PlayerSessionState.Loaded
+    return when (this) {
+        null -> {
+            null
+        }
+
+        is SessionStage.Preparing -> {
+            PlayerSessionState.Loaded(bookId, PlayerPhase.Preparing, isEngineBound = false)
+        }
+
+        is SessionStage.Idle -> {
+            val hasCaughtUp = loaded?.bookId == bookId && !loaded.isEngineBound && loaded.phase != PlayerPhase.Preparing
+            if (hasCaughtUp) loaded else PlayerSessionState.Loaded(bookId, PlayerPhase.Restored, isEngineBound = false)
+        }
+
+        is SessionStage.Engine, is SessionStage.Failed, is SessionStage.Gone -> {
+            loaded
+        }
+    }
+}
+
 /** The stage a failed load leaves [bookId] in: a known reason the book can't play shows itself, so nothing failed. */
 private fun unstarted(
     bookId: BookId,
@@ -869,7 +948,7 @@ private fun unstarted(
  * Whether Play of [bookId] resumes this loaded book, which the engine holds and which is neither finished nor
  * stopped by a failure ([stage] halted), rather than loading it again.
  */
-private fun PlayerSessionState.Loaded?.resumesOnPlay(
+internal fun PlayerSessionState.Loaded?.resumesOnPlay(
     bookId: BookId,
     stage: SessionStage?,
 ): Boolean =

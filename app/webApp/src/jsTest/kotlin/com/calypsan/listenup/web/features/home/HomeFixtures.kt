@@ -140,8 +140,8 @@ internal fun weekStats(
         currentStreakDays = currentStreakDays,
         longestStreakDays = longestStreakDays,
         dailyBuckets =
-            [DayBucket(0, todaySeconds, isoDayOfWeek = 3), DayBucket(1, peakSeconds, isoDayOfWeek = 2)] +
-                (2..6).map { DayBucket(it, 0, isoDayOfWeek = (2 - it).mod(7) + 1) },
+            [DayBucket(0, todaySeconds, date = "2026-12-16"), DayBucket(1, peakSeconds, date = "2026-12-15")] +
+                (2..6).map { DayBucket(it, 0, date = "2026-12-${16 - it}") },
         topGenres = topGenres,
     )
 
@@ -236,6 +236,8 @@ internal fun homeActions(
     onRetryConnection: () -> Unit = {},
     onOpenInProgress: () -> Unit = {},
     onOpenLeaderboard: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenDay: (String) -> Unit = {},
     onSeeAllShelves: () -> Unit = {},
 ): HomeActions =
     HomeActions(
@@ -253,5 +255,7 @@ internal fun homeActions(
         onRetryConnection = onRetryConnection,
         onOpenInProgress = onOpenInProgress,
         onOpenLeaderboard = onOpenLeaderboard,
+        onOpenHistory = onOpenHistory,
+        onOpenDay = onOpenDay,
         onSeeAllShelves = onSeeAllShelves,
     )
