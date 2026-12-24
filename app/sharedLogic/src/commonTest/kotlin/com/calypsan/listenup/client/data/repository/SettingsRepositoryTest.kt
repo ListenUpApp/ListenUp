@@ -486,22 +486,6 @@ class SettingsRepositoryTest :
             }
         }
 
-        test("clearAll wipes secure storage and re-derives auth state") {
-            runTest {
-                val storage = createMockStorage()
-                val authSession = createMockAuthSession()
-                everySuspend { storage.clear() } returns Unit
-                everySuspend { storage.read(any()) } returns null
-                everySuspend { authSession.initializeAuthState() } returns Unit
-                val repository = createRepository(storage = storage, authSession = authSession)
-
-                repository.clearAll()
-
-                verifySuspend { storage.clear() }
-                verifySuspend { authSession.initializeAuthState() }
-            }
-        }
-
         test("disconnectFromServer drops auth and URL plumbing then re-derives state") {
             runTest {
                 val storage = createMockStorage()

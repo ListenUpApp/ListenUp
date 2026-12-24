@@ -7,6 +7,8 @@ import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.local.images.AndroidStoragePaths
 import com.calypsan.listenup.client.data.local.images.CommonImageStorage
 import com.calypsan.listenup.client.data.local.images.StoragePaths
+import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.data.repository.AndroidNetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
@@ -21,7 +23,7 @@ internal actual val platformStorageModule: Module =
     module {
         single<SecureStorage> {
             val context: Context = get()
-            CachingSecureStorage(AndroidSecureStorage(context))
+            ProfileSecureStorage(CachingSecureStorage(AndroidSecureStorage(context)), home = get())
         }
 
         single<StoragePaths> {
@@ -30,7 +32,7 @@ internal actual val platformStorageModule: Module =
         }
 
         single<ImageStorage> {
-            CommonImageStorage(get())
+            CommonImageStorage(get<ProfileStoragePaths>())
         }
 
         single<NetworkMonitor> {

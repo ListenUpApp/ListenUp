@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.client.data.profile.ProfileHome
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.download.AppleDownloadEnqueuer
@@ -8,6 +10,8 @@ import com.calypsan.listenup.client.download.AppleDownloadService
 import com.calypsan.listenup.client.download.DownloadEnqueuer
 import com.calypsan.listenup.client.download.DownloadFileManager
 import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.download.ResumeDataStore
+import com.calypsan.listenup.client.download.appleResumeDataDirectory
 import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.playback.NativePlayerEngine
@@ -57,7 +61,7 @@ internal val iosPlaybackModule: Module =
         }
 
         // File manager for downloads
-        single { DownloadFileManager() }
+        single { DownloadFileManager(get<ProfileStoragePaths>()) }
 
         // Audio token provider — shared core; no iOS-specific surface needed
         single<AudioTokenProvider> { sharedAudioTokenProvider() }
@@ -80,6 +84,8 @@ internal val iosPlaybackModule: Module =
                 errorBus = get(),
                 localPreferences = get(),
                 networkMonitor = get(),
+                filesDir = get<ProfileStoragePaths>().filesDir.toString(),
+                resumeData = ResumeDataStore(appleResumeDataDirectory(get<ProfileHome>())),
             )
         }
 

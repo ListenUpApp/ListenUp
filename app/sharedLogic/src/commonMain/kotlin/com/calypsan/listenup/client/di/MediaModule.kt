@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.local.documents.DocumentStorage
 import com.calypsan.listenup.client.data.local.documents.DocumentStorageImpl
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import com.calypsan.listenup.client.data.remote.ImageApi
 import com.calypsan.listenup.client.data.remote.ImageApiContract
 import com.calypsan.listenup.client.data.repository.AvatarDownloadRepositoryImpl
@@ -145,7 +146,7 @@ internal val mediaModule: Module =
 
         // On-disk document cache. A single binding so both the repository (fetch + cache) and
         // the book sync handler (orphan GC on docId rotation) share one instance.
-        single<DocumentStorage> { DocumentStorageImpl(get()) }
+        single<DocumentStorage> { DocumentStorageImpl(get<ProfileStoragePaths>()) }
 
         // DocumentRepository — on-demand fetch + disk cache for supplementary book documents.
         single<DocumentRepository> {

@@ -324,18 +324,6 @@ internal class SettingsRepositoryImpl(
     override suspend fun hasServerConfigured(): Boolean = getServerUrl() != null
 
     /**
-     * Wipe everything (server URL, library IDs, prefs, *and* auth) and reset
-     * to the initial server-setup state. Used by destructive flows like
-     * "switch server."
-     */
-    override suspend fun clearAll() {
-        secureStorage.clear()
-        serverAbilities.value = null
-        authSession.initializeAuthState()
-        publishActiveUrl()
-    }
-
-    /**
      * Explicit user-driven server disconnect. Drops auth + URL plumbing +
      * library identity, leaves device-local preferences alone, and lands us
      * back on the server-selection screen. Network errors should *not* call
