@@ -141,6 +141,14 @@ class BookReadsRepository(
         )
 }
 
+/** Whether [userId] has a read of [bookId] finished at exactly [finishedAtMs]. Runs inside the caller's transaction. */
+internal fun ListenUpDatabase.hasReadFinishedAt(
+    userId: String,
+    bookId: String,
+    finishedAtMs: Long?,
+): Boolean =
+    finishedAtMs != null && bookReadsQueries.readFinishedAt(userId, bookId, finishedAtMs).executeAsOneOrNull() != null
+
 /**
  * Whether [userId], finishing [bookId] now, ends a re-listen, though the finish was sent with the day of a read already
  * here ([sentFinishedAtMs]). A client that learned of a re-listen begun on another device can still hold the old finish
@@ -154,7 +162,7 @@ internal fun ListenUpDatabase.endsRelisten(
     bookId: String,
     sentFinishedAtMs: Long,
 ): Boolean {
-    if (bookReadsQueries.readFinishedAt(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() == null) return false
+    if (!hasReadFinishedAt(userId, bookId, sentFinishedAtMs)) return false
     val begunAtMs =
         listenThroughsQueries.selectRelistenSince(userId, bookId, sentFinishedAtMs).executeAsOneOrNull() ?: return false
     return isReReadSince(userId, bookId, sinceMs = begunAtMs)

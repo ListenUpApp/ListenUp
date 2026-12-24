@@ -514,7 +514,10 @@ class PlaybackPositionRepository(
             // Revision first: it makes this transaction a writer before it reads, so nothing changes underneath it.
             val revision = nextRevision()
             val now = clock.now().toEpochMilliseconds()
-            val isNewFinish = value.recordsFinishAfter(finishOnRecord(value.id), sent, now)
+            // A finish an undo puts back is no new one, and what the reader said since stands, if its read is here.
+            val isOldFinish =
+                sent.isPutBack && sent.madeAt == null && db.hasReadFinishedAt(userId, value.bookId, value.finishedAt)
+            val isNewFinish = !isOldFinish && value.recordsFinishAfter(finishOnRecord(value.id), sent, now)
             val [saved, event] =
                 upsertEventInOpenTransaction(
                     value = value,

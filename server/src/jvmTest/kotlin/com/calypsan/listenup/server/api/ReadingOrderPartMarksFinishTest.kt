@@ -401,6 +401,30 @@ class ReadingOrderPartMarksFinishTest :
             }
         }
 
+        test("an undo that is the first the server hears of a finish clears older marks, as that finish would have") {
+            finishes {
+                save(NOW - 9_000, finished = false)
+                mark("p1", countsFrom = NOW - 7_000)
+
+                save(NOW - 5_000, finished = true, finishedAt = NOW - 6_000, isUndo = true)
+
+                markOn("p1").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW - 5_000
+            }
+        }
+
+        test("an app that doesn't say when it was made, marking the book finished before its undo was sent, clears too") {
+            finishes {
+                save(NOW - 9_000, finished = true, finishedAt = NOW - DAY)
+                mark("p1", countsFrom = NOW - 7_000)
+                save(NOW - 6_000, finished = false)
+
+                save(NOW - 1_000, finished = true, finishedAt = NOW - 1_000, isUndo = true)
+
+                markOn("p1").countsFrom shouldBe null
+            }
+        }
+
         test("a book marked finished before its undo was sent is finished now, though the undo's flag came along") {
             finishes {
                 save(NOW - 9_000, finished = true, finishedAt = NOW - DAY)
