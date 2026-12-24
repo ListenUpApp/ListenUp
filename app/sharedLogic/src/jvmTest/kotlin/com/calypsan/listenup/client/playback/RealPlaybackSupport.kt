@@ -24,6 +24,7 @@ import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.core.Timestamp
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -83,6 +84,8 @@ internal fun realPlaybackManager(
     scope: CoroutineScope,
     persistTransitionsViaReporter: Boolean,
     prepareRepository: PlaybackPrepareRepository = testPlaybackPrepareRepository("af-a", "af-b", "af-c"),
+    autoRewinds: Boolean = false,
+    nowMillis: () -> Long = ::currentEpochMilliseconds,
 ): PlaybackManagerImpl {
     val tokenProvider: AudioTokenProvider = mock()
     everySuspend { tokenProvider.prepareForPlayback() } returns Unit
@@ -98,7 +101,7 @@ internal fun realPlaybackManager(
     everySuspend { downloadService.downloadBook(any()) } returns
         AppResult.Success(DownloadOutcome.AlreadyDownloaded)
     val localPreferences: LocalPreferences = mock()
-    every { localPreferences.autoRewindEnabled } returns MutableStateFlow(false)
+    every { localPreferences.autoRewindEnabled } returns MutableStateFlow(autoRewinds)
     return PlaybackManagerImpl(
         preparer =
             PlaybackPreparer(
@@ -117,6 +120,7 @@ internal fun realPlaybackManager(
                 scope = scope,
                 bookSyncDomainHandler = mock<SyncDomainHandler<BookSyncPayload>>(),
                 localPreferences = localPreferences,
+                nowMillis = nowMillis,
             ),
         reporter =
             PlaybackProgressReporter(
@@ -124,6 +128,7 @@ internal fun realPlaybackManager(
                 recorder = null,
                 scope = scope,
                 localPreferences = localPreferences,
+                nowMillis = nowMillis,
             ),
         scope = scope,
         playbackBandwidthCoordinator = FakePlaybackBandwidthCoordinator(),

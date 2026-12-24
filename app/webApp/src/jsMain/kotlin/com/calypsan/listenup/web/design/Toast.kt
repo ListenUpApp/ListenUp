@@ -55,10 +55,12 @@ class ToastMessage(
 
 /**
  * The one thing a toast can offer to do — Undo after a one-tap pick, Try again after a sync that did
- * not land. Pressing it runs [onAction] and takes the toast away: the offer has been answered.
+ * not land. Pressing it runs [onAction] and takes the toast away: the offer has been answered. So does closing the
+ * toast by its ✕, which runs [onDismiss].
  */
 class ToastAction(
     val label: String,
+    val onDismiss: () -> Unit = {},
     val onAction: () -> Unit,
 )
 
@@ -271,7 +273,10 @@ private fun ToastItem(
             classes("t-x")
             attr("type", "button")
             attr("aria-label", "Dismiss notification")
-            onClick { queue.dismiss(message.id) }
+            onClick {
+                queue.dismiss(message.id)
+                message.action?.onDismiss()
+            }
         }) {
             Icon(WebIcon.X, size = DISMISS_ICON_SIZE)
         }

@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -40,8 +39,9 @@ private val START_WAIT = 2.minutes
  *
  * A jump overwrites the place of the book it goes into, so the place is kept first, and [JumpUndo] puts it back.
  * Several jumps in one book share the place kept at the first ([HEARD_TO_SETTLE_MS]), and once that is put back the
- * others have nothing left to undo. A process-lifetime object, like the [PlayerSession] it drives: an Undo still works
- * after the screen that offered it has gone.
+ * others have nothing left to undo. A point whose offer has ended is gone from [undoPoints], so no later jump can
+ * share it: the next one starts from the place and the finish the book has then. A process-lifetime object, like the
+ * [PlayerSession] it drives: an Undo still works after the screen that offered it has gone.
  *
  * Called on the player's thread, inside the tap: a browser only lets a page start sound there.
  */
@@ -92,15 +92,19 @@ internal class PlaceJump(
         val point = undoPointFor(bookId)
         progressTracker.noteJump(bookId, toMs)
         session.playBook(bookId, toMs)
-        val number = jumpCount.updateAndGet { it + 1 }
+        jumpCount.value = point.number
         return JumpUndo(
             playing = {
                 // A jump inside the playing book may play before its old place has been read, and Undo hangs on that.
                 point.kept.awaitRead()
-                playsFrom(bookId, toMs) { latest -> latest == number && point in undoPoints }
+                playsFrom(bookId, toMs) { latest -> latest == point.number && point in undoPoints }
             },
-            offered = { point in undoPoints && canPutBack(point.kept) },
-            spent = { awaitSpent(point) },
+            offered = { point in undoPoints && canPutBack(point.kept.origin) },
+            spent = {
+                awaitSpent(point)
+                withdraw(point)
+            },
+            closed = { withdraw(point) },
             takeBack = { if (point in undoPoints && isOwn(point)) goBackTo(point) },
         )
     }
@@ -159,64 +163,95 @@ internal class PlaceJump(
         return loaded.phase == PlayerPhase.Finished || (isPlaying && movedMs in HEARD_TO_TELL_MS..HEARD_TO_SETTLE_MS)
     }
 
-    /** The point the last jump into [bookId] made, while the listener has not settled there since; else a new one. */
+    /** A point for a jump into [bookId] now. While the listener has not settled there, it shares the last one's place. */
     private fun undoPointFor(bookId: BookId): UndoPoint {
-        val standing = session.wayBack.standing
         val heardMs = progressTracker.heardMs(bookId)
         undoPoints.removeAll { !isOwn(it) }
-        val open = undoPoints.lastOrNull { it.bookId == bookId && heardMs - it.heardMs < HEARD_TO_SETTLE_MS }
-        if (open == null) {
-            return UndoPoint(
-                listenerId = authSession.authState.value.listenerId,
-                signOuts = session.signOuts.value,
-                kept = places.placeBefore(bookId),
-                standingInBook = standing?.takeIf { it.bookId == bookId },
-                playerBefore = standing,
-                heardMs = heardMs,
-            ).also(undoPoints::add)
-        }
-        places.checkStillCurrent(open.kept)
-        open.heardMs = heardMs
-        // Another book has been on the player since: that is where this jump leaves from.
-        if (standing?.bookId != bookId) open.playerBefore = standing
-        return open
+        val earlier = undoPoints.lastOrNull { it.bookId == bookId && heardMs - it.heardMs < HEARD_TO_SETTLE_MS }
+        return UndoPoint(
+            number = jumpCount.value + 1,
+            earlier = earlier,
+            listenerId = authSession.authState.value.listenerId,
+            signOuts = session.signOuts.value,
+            kept = places.placeBefore(bookId, earlier?.kept),
+            standing = session.wayBack.standing,
+            heardMs = heardMs,
+        ).also(undoPoints::add)
+    }
+
+    /**
+     * The offer to undo the jump of [point] has ended, so there is nothing to go back to any more: not for it, nor for
+     * the next jump. A jump made since finds out for itself whether it still can be undone.
+     */
+    private fun withdraw(point: UndoPoint) {
+        undoPoints.removeAll { it.bookId == point.bookId && it.number in point.origin.number..point.number }
     }
 
     private fun goBackTo(point: UndoPoint) {
+        val origin = point.origin
         // Going further back takes the later jumps into this book with it.
-        val undone = undoPoints.dropWhile { it !== point }.filter { it.bookId == point.bookId }
-        undoPoints.removeAll(undone)
+        undoPoints.removeAll { it.bookId == point.bookId && it.number >= origin.number }
 
         val isStillLoaded = session.currentBookId == point.bookId
-        val playheadMs = point.playheadMs
-        val movedBack = point.heldStanding?.let(session.wayBack::moveBackTo) == true
-        places.putBack(point.kept, livePositionMs = playheadMs, keepsPlaying = movedBack) { isOwn(point) }
+        val isFinished = origin.kept.place?.isFinished == true
+        val movedBack = point.heldStanding?.let { moveBackTo(it, isFinished) } == true
+        places.putBack(
+            before = point.kept,
+            livePositionMs = { point.origin.playheadMs },
+            keepsPlaying = movedBack,
+        ) { isOwn(point) }
         // Once the listener has moved on to another book, the player is theirs: only the place goes back.
         if (movedBack || !isStillLoaded) return
         val before = point.playerBefore
         session.wayBack.returnTo(before?.bookId ?: point.bookId, isPlaying = before?.isPlaying == true)
+    }
+
+    private fun moveBackTo(
+        standing: PlayerStanding,
+        isFinished: Boolean,
+    ): Boolean {
+        if (isFinished) standing.positionMs?.let { progressTracker.noteStillFinished(standing.bookId, it) }
+        return session.wayBack.moveBackTo(standing)
     }
 }
 
 /**
  * Where a listener was before they jumped into a book.
  *
+ * @property number which jump this was, counting them all.
+ * @property earlier the jump into the same book before this one, when that is still offered back.
  * @property listenerId who they are.
  * @property signOuts how many sign-outs there had been. The next one ends this, while [listenerId] still stands.
  * @property kept the place the book had.
- * @property standingInBook the player as it stood in the same book, or null when it had another book or none.
- * @property playerBefore the player as it stood before the last jump that came from outside the book; null when empty.
- * @property heardMs how much of the book had been heard, in all, at the last jump into it.
+ * @property standing the player as it stood, or null when it was empty.
+ * @property heardMs how much of the book had been heard, in all.
  */
 private class UndoPoint(
+    val number: Int,
+    private val earlier: UndoPoint?,
     val listenerId: String?,
     val signOuts: Int,
     val kept: PlaceBefore,
-    val standingInBook: PlayerStanding?,
-    var playerBefore: PlayerStanding?,
-    var heardMs: Long,
+    private val standing: PlayerStanding?,
+    val heardMs: Long,
 ) {
     val bookId: BookId get() = kept.bookId
+
+    /** The jump before this one, when both go back to the same place. */
+    private val shared: UndoPoint? get() = earlier?.takeIf { kept.origin === it.kept.origin }
+
+    /** This jump and those before it that share its place, newest first. */
+    private val sharing: Sequence<UndoPoint> get() = generateSequence(this, UndoPoint::shared)
+
+    /** The jump whose place an undo goes back to: the first of those that share it. */
+    val origin: UndoPoint get() = sharing.last()
+
+    /** The player as it stood in the same book, or null when it had another book or none. */
+    private val standingInBook: PlayerStanding? get() = standing?.takeIf { it.bookId == bookId }
+
+    /** The player as it stood before the last jump that came from outside the book, of those that share the place. */
+    val playerBefore: PlayerStanding?
+        get() = (sharing.firstOrNull { it.standingInBook == null } ?: origin).standing
 
     /** The playhead at the jump, where it knows better than the saved place; null where the saved place does. */
     val playheadMs: Long?
@@ -224,14 +259,14 @@ private class UndoPoint(
 
     /**
      * Where to move the player when it still holds the book, or null when only a fresh load will do: the player had
-     * another book, or none ready, or the place to go back to is a finish or came from another device.
+     * another book, or none ready, or the place to go back to is a finish it rested at or came from another device.
      */
     val heldStanding: PlayerStanding?
         get() {
-            val stoodHere =
-                playerBefore?.bookId == bookId && kept.place?.isFinished != true && kept.fromElsewhere == null
-            val held = standingInBook?.takeIf { it.isHeld && stoodHere } ?: return null
-            return held.copy(positionMs = playheadMs ?: kept.saved?.positionMs)
+            val held = origin.standingInBook?.takeIf { it.isHeld && playerBefore?.bookId == bookId } ?: return null
+            val place = origin.kept.place
+            if (origin.kept.fromElsewhere != null || (place?.isFinished == true && !held.isPlaying)) return null
+            return held.copy(positionMs = origin.playheadMs ?: place?.positionMs)
         }
 }
 
@@ -247,6 +282,7 @@ class JumpUndo internal constructor(
     private val playing: suspend () -> Boolean,
     private val offered: () -> Boolean,
     private val spent: suspend () -> Unit,
+    private val closed: () -> Unit,
     takeBack: () -> Unit,
 ) {
     private var pending: (() -> Unit)? = takeBack
@@ -267,6 +303,15 @@ class JumpUndo internal constructor(
      */
     suspend fun awaitSpent() {
         spent()
+    }
+
+    /**
+     * The listener closed the offer of [undo]: the jump stands, and the next one's Undo goes back to where they are by
+     * then, not to before this one.
+     */
+    fun letGo() {
+        pending = null
+        closed()
     }
 
     /** Put the book back where it was, and the player back to what it was doing. */

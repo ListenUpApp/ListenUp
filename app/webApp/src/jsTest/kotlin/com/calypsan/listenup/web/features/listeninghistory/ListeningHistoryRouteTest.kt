@@ -215,6 +215,33 @@ class ListeningHistoryRouteTest :
             }
         }
 
+        test("closing the toast lets the jump go, which a newer jump or a spent Undo does not") {
+            val jumps = MutableSharedFlow<HistoryJump>()
+            val letGo = mutableListOf<String>()
+            val spent = CompletableDeferred<Unit>()
+            val queue = ToastQueue()
+            val [_, router, composition] =
+                mountAt("/history", openListeningHistory = FakeHistory(jumps = jumps).open, onActionToast = queue::showAction)
+            val toasts = mounts.mount { Div { ToastHost(queue) } }
+            try {
+                jumps.jumpTo("replaced", onLetGo = { letGo += it })
+                jumps.jumpTo("spent", awaitSpent = { spent.await() }, onLetGo = { letGo += it })
+                spent.complete(Unit)
+                awaitFrame()
+                queue.messages.shouldBeEmpty()
+
+                jumps.jumpTo("closed", onLetGo = { letGo += it })
+                toasts.querySelector(".t-x")!!.unsafeCast<HTMLElement>().click()
+                awaitFrame()
+
+                queue.messages.shouldBeEmpty()
+                letGo shouldContainExactly ["closed"]
+            } finally {
+                composition.dispose()
+                router.dispose()
+            }
+        }
+
         test("a jump that can't be undone says where it went, and no more") {
             val jumps = MutableSharedFlow<HistoryJump>()
             val told = mutableListOf<String>()
@@ -330,10 +357,20 @@ private suspend fun MutableSharedFlow<HistoryJump>.jumpTo(
     awaitPlaying: suspend () -> Boolean = { true },
     canUndo: Boolean = true,
     awaitSpent: suspend () -> Unit = { awaitCancellation() },
+    onLetGo: (String) -> Unit = {},
     onUndo: (String) -> Unit = {},
 ) {
     withTimeout(2_000) { while (subscriptionCount.value == 0) delay(10) }
-    emit(HistoryJump(place(13, "0:00"), awaitPlaying, { canUndo }, awaitSpent, undo = { onUndo(name) }))
+    emit(
+        HistoryJump(
+            place = place(13, "0:00"),
+            awaitPlaying = awaitPlaying,
+            canUndo = { canUndo },
+            awaitSpent = awaitSpent,
+            letGo = { onLetGo(name) },
+            undo = { onUndo(name) },
+        ),
+    )
     awaitFrame()
 }
 

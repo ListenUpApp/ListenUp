@@ -46,7 +46,7 @@ class ProgressTrackerTeardownSaveTest :
         test("a save that blocks the main thread gets past a jump that is keeping the place") {
             savedWhileUnderWay { tracker ->
                 val kept = tracker.places.placeBefore(book)
-                tracker.places.checkStillCurrent(kept)
+                tracker.places.placeBefore(book, earlier = kept).awaitRead()
             } shouldBe PLACE
         }
 
@@ -54,7 +54,7 @@ class ProgressTrackerTeardownSaveTest :
             val other = BookId("book-b")
             savedWhileUnderWay { tracker ->
                 val kept = tracker.places.placeBefore(other)
-                tracker.places.putBack(kept, livePositionMs = MINUTE)
+                tracker.places.putBack(kept, livePositionMs = { MINUTE })
             } shouldBe PLACE
         }
     })

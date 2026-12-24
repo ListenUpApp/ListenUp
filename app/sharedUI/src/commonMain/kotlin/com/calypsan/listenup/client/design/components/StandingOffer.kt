@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 internal class StandingOffer : ViewModel() {
     val snackbars = SnackbarHostState()
     private var current: Job? = null
+    private var onAppClosed: () -> Unit = {}
 
     /** The height the offer takes while it shows, else zero. Everything under it on the screen stays clear of that. */
     var height by mutableStateOf(0.dp)
@@ -59,11 +60,20 @@ internal class StandingOffer : ViewModel() {
         val _ = if (isShowing) screensWithMessage.add(screen) else screensWithMessage.remove(screen)
     }
 
-    /** Takes down the offer that stands, and runs [offer], which shows the next. It outlives the screen that asks. */
-    fun replaceWith(offer: suspend SnackbarHostState.() -> Unit) {
+    /**
+     * Takes down the offer that stands, and runs [offer], which shows the next. It outlives the screen that asks. If the
+     * app is closed before the next one, [onAppClosed] runs: playback, and so the process, may go on without a screen.
+     */
+    fun replaceWith(
+        onAppClosed: () -> Unit = {},
+        offer: suspend SnackbarHostState.() -> Unit,
+    ) {
         current?.cancel()
+        this.onAppClosed = onAppClosed
         current = viewModelScope.launch { snackbars.offer() }
     }
+
+    override fun onCleared() = onAppClosed()
 }
 
 /** Null where there is no app around the screen, as in a preview: nothing stands there. */

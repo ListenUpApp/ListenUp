@@ -45,7 +45,7 @@ internal class JumpToast(
             show(
                 text = text,
                 tone = ToastTone.Notice,
-                action = ToastAction(HistoryWords.UNDO, jump.undo),
+                action = ToastAction(HistoryWords.UNDO, onDismiss = jump.letGo, onAction = jump.undo),
             )
         jump.awaitSpent()
         dismiss()

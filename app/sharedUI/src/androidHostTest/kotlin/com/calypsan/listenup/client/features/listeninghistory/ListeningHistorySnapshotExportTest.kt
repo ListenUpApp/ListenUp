@@ -279,6 +279,7 @@ class ListeningHistorySnapshotExportTest {
                             awaitPlaying = { true },
                             canUndo = { true },
                             awaitSpent = { awaitCancellation() },
+                            letGo = {},
                             undo = {},
                         )
                     }

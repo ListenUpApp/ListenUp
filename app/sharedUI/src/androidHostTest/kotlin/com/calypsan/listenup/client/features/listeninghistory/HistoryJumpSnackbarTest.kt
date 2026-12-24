@@ -55,6 +55,7 @@ class HistoryJumpSnackbarTest {
     private val messages = SnackbarHostState()
     private lateinit var standing: StandingOffer
     private val undone = mutableListOf<String>()
+    private val closed = mutableListOf<String>()
 
     @Before
     fun showApp() {
@@ -91,7 +92,14 @@ class HistoryJumpSnackbarTest {
         canUndo: Boolean = true,
         awaitSpent: suspend () -> Unit = { awaitCancellation() },
     ) = composeRule.runOnIdle {
-        standing.offerJumpUndo(place, messages, awaitPlaying, { canUndo }, awaitSpent) { undone += name }
+        standing.offerJumpUndo(
+            place = place,
+            messages = messages,
+            awaitPlaying = awaitPlaying,
+            canUndo = { canUndo },
+            awaitSpent = awaitSpent,
+            letGo = { closed += name },
+        ) { undone += name }
     }
 
     private fun waitASecond(times: Int = 1) =
@@ -119,7 +127,20 @@ class HistoryJumpSnackbarTest {
     }
 
     @Test
-    fun `the offer stands until it is closed, and closing it undoes nothing`() {
+    fun `closing the app closes the offer, which turning the phone does not`() {
+        offer()
+        waitASecond()
+        composeRule.activityRule.scenario.recreate()
+        closed shouldBe []
+
+        composeRule.activityRule.scenario.close()
+
+        closed shouldBe ["first"]
+        undone shouldBe []
+    }
+
+    @Test
+    fun `the offer stands until it is closed, which undoes nothing and is passed on`() {
         offer()
         waitASecond(times = 90)
         composeRule.onNodeWithText(PLAYING).assertIsDisplayed()
@@ -127,7 +148,10 @@ class HistoryJumpSnackbarTest {
         composeRule.onNodeWithContentDescription("Dismiss").performClick()
         waitASecond()
         composeRule.onNodeWithText(PLAYING).assertDoesNotExist()
-        composeRule.runOnIdle { undone shouldBe [] }
+        composeRule.runOnIdle {
+            undone shouldBe []
+            closed shouldBe ["first"]
+        }
     }
 
     @Test
@@ -164,7 +188,10 @@ class HistoryJumpSnackbarTest {
         plays.complete(true)
         composeRule.onNodeWithText("Playing from 1:30:30").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").performClick()
-        composeRule.runOnIdle { undone shouldBe ["second"] }
+        composeRule.runOnIdle {
+            undone shouldBe ["second"]
+            closed shouldBe []
+        }
     }
 
     @Test

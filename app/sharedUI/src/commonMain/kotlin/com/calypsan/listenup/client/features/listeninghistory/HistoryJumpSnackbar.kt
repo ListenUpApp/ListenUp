@@ -42,6 +42,7 @@ internal fun HistoryJumpSnackbar(events: Flow<ListeningHistoryEvent>) {
                         awaitPlaying = event.undo::awaitPlaying,
                         canUndo = event.undo::canUndo,
                         awaitSpent = event.undo::awaitSpent,
+                        letGo = event.undo::letGo,
                         undo = event.undo::undo,
                     )
                 }
@@ -54,8 +55,9 @@ internal fun HistoryJumpSnackbar(events: Flow<ListeningHistoryEvent>) {
 }
 
 /**
- * "Playing from Ch 14 · 0:31", once [awaitPlaying] says so. With Undo, which runs [undo], if it then [canUndo]: up until
- * that or ✕ is pressed, or [awaitSpent] answers. Otherwise one of the [messages], which leaves by itself.
+ * "Playing from Ch 14 · 0:31", once [awaitPlaying] says so. With Undo, which runs [undo], if it then [canUndo]: up
+ * until that is pressed, or [awaitSpent] answers, or ✕ or closing the app takes it away, which runs [letGo]. Otherwise
+ * one of the [messages], which leaves by itself.
  */
 internal fun StandingOffer.offerJumpUndo(
     place: HistoryPlace,
@@ -63,8 +65,9 @@ internal fun StandingOffer.offerJumpUndo(
     awaitPlaying: suspend () -> Boolean,
     canUndo: () -> Boolean,
     awaitSpent: suspend () -> Unit,
+    letGo: () -> Unit,
     undo: () -> Unit,
-) = replaceWith {
+) = replaceWith(onAppClosed = letGo) {
     if (!awaitPlaying()) return@replaceWith
     val message = getString(Res.string.history_playing_from, placeMessage(place))
     if (!canUndo()) {
@@ -89,5 +92,8 @@ internal fun StandingOffer.offerJumpUndo(
                 emit(SnackbarResult.Dismissed)
             },
         ).first()
-    if (given == SnackbarResult.ActionPerformed) undo()
+    when (given) {
+        SnackbarResult.ActionPerformed -> undo()
+        SnackbarResult.Dismissed -> letGo()
+    }
 }
