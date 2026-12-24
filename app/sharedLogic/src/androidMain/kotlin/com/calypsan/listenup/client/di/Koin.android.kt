@@ -1,12 +1,11 @@
 package com.calypsan.listenup.client.di
 
-import com.calypsan.listenup.client.data.profile.ProfileHome
-import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
+import com.calypsan.listenup.client.data.discovery.NsdDiscoveryService
+import com.calypsan.listenup.client.data.discovery.ServerDiscoveryService
 import com.calypsan.listenup.client.data.repository.AndroidLocalNetworkAccess
 import com.calypsan.listenup.client.data.repository.AndroidLocalNetworkFacts
 import com.calypsan.listenup.client.data.repository.LocalNetworkFacts
-import com.calypsan.listenup.client.data.discovery.NsdDiscoveryService
-import com.calypsan.listenup.client.data.discovery.ServerDiscoveryService
+import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.playback.PlaybackControllerActivator
 import org.koin.core.Koin
 import org.koin.core.module.Module
@@ -25,16 +24,6 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
     // Android initialization happens in the Application class
     // See: composeApp/src/androidMain/kotlin/.../ListenUpApp.kt
 }
-
-/**
- * Public Android accessor for the shared Koin modules.
- *
- * Lives in `androidMain` (not `commonMain`) so the `List<Module>` return type never reaches the
- * iOS Swift Export surface — exposing Koin's `Module` type there crashes the link. The Android
- * `Application` (in `:app:sharedUI`) owns its own `startKoin { androidContext(); … }` and appends its
- * platform modules to this list.
- */
-fun androidSharedModules(): List<Module> = sharedModules(ProfileHome.Original)
 
 /**
  * Public Android accessor for the shared playback presentation module.

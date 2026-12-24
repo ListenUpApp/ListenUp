@@ -33,7 +33,7 @@ internal expect val platformDeviceModule: Module
  * surface drags the DI framework (and `ParametersHolder.initialize(MutableList<…>)`) into the
  * Swift Export bridge, which crashes the iOS link. JVM/Android entry points that need to
  * append platform modules reach it through the public accessors in the platform source sets
- * (`androidSharedModules()` in androidMain, `jvmSharedModules()` in jvmMain).
+ * (`AndroidProfiles` in androidMain, `jvmSharedModules()` in jvmMain).
  */
 internal fun sharedModules(home: ProfileHome): List<Module> =
     [

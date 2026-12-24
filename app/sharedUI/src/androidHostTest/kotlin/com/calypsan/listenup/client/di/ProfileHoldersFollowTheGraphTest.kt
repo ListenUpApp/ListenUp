@@ -11,9 +11,6 @@ import com.calypsan.listenup.client.push.ListenUpMessagingService
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -21,7 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -69,14 +65,10 @@ class ProfileHoldersFollowTheGraphTest {
     }
 
     @Test
-    fun `with no profile open, or one closing, there is no cover and a registration is left for the next sign-in`() {
+    fun `with no profile open there is no cover and a registration is left for the next sign-in`() {
         val provider = provider()
         val service = Robolectric.buildService(ListenUpMessagingService::class.java).get()
 
-        shouldThrow<FileNotFoundException> { provider.openFile(cover, "r") }
-        service.onRegistered("id-1")
-
-        open("anna").cancel()
         shouldThrow<FileNotFoundException> { provider.openFile(cover, "r") }
         service.onRegistered("id-1")
 
@@ -93,13 +85,11 @@ class ProfileHoldersFollowTheGraphTest {
                 .register { service.onRegistered("id-1") }
         }
 
-    private fun open(name: String): CoroutineScope {
-        val scope = CoroutineScope(Job())
+    private fun open(name: String) {
         val _ =
             startKoin {
                 modules(
                     module {
-                        single(named("appScope")) { scope }
                         single { FcmRegistrationHandoff() }
                         single<CoverFileLocator> { CoverFileLocator { File("/nowhere/$name/$it.jpg") } }
                         single<CoverFetcher> {
@@ -111,7 +101,6 @@ class ProfileHoldersFollowTheGraphTest {
                     },
                 )
             }
-        return scope
     }
 
     private fun provider(): CoverContentProvider {

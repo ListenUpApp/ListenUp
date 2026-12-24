@@ -31,11 +31,14 @@ import com.calypsan.listenup.client.shortcuts.playBookIntent
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /** How long a new widget may take to know its content before it draws the loading shapes instead. */
 private val CONTENT_WITHIN = 3.seconds
@@ -54,11 +57,18 @@ internal val previewSizes: Set<DpSize> =
         DpSize(130.dp, 100.dp),
     )
 
-/** The "Now listening" home-screen widget. Draws [WidgetFeed.model], which [WidgetFeed] keeps current. */
-internal class NowListeningWidget :
-    GlanceAppWidget(),
-    KoinComponent {
-    private val feed: WidgetFeed by inject()
+/** The open profile's feed, or null between two profiles. */
+internal val openWidgetFeed = MutableStateFlow<WidgetFeed?>(null)
+
+/**
+ * The "Now listening" home-screen widget. Draws [WidgetFeed.model], which [WidgetFeed] keeps current.
+ *
+ * Glance keeps a drawing's composition alive for a while, longer than a change of profile takes, so it follows
+ * [openWidgetFeed] and never one person's feed.
+ */
+internal class NowListeningWidget : GlanceAppWidget() {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val openModel: Flow<WidgetModel?> = openWidgetFeed.flatMapLatest { it?.model ?: flowOf(null) }
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
@@ -69,12 +79,12 @@ internal class NowListeningWidget :
         context: Context,
         id: GlanceId,
     ) {
-        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { feed.usesWallpaperColors.first() } == true
-        val _ = withTimeoutOrNull(CONTENT_WITHIN) { feed.model.filterNotNull().first() }
+        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { openWidgetFeed.filterNotNull().first().usesWallpaperColors.first() } == true
+        val _ = withTimeoutOrNull(CONTENT_WITHIN) { openModel.filterNotNull().first() }
         val actions = AppWidgetActions(context)
         provideContent {
             // Glance keeps one composition for a while after each drawing, and a later one must show here too.
-            val model by feed.model.collectAsState()
+            val model by openModel.collectAsState(openWidgetFeed.value?.model?.value)
             WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
         }
     }
