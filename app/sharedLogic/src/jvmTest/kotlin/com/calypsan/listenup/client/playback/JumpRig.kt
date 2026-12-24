@@ -277,6 +277,14 @@ internal class JumpRig(
         testScope.runCurrent()
     }
 
+    /** Android's player runs out of audio and gets more, and the service says so. */
+    fun waitForAudio() {
+        val bookId = checkNotNull(session.session.currentBookId)
+        tracker.onPlaybackPaused(bookId, playheadMs, speed = 1f, durationMs = BOOK_MS)
+        tracker.onPlaybackWentOn(bookId, playheadMs, speed = 1f, durationMs = BOOK_MS)
+        testScope.runCurrent()
+    }
+
     /** The listener pauses the book that plays. */
     fun pause() {
         session.session.playPause()

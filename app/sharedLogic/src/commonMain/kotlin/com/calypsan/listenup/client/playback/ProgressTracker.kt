@@ -211,6 +211,22 @@ open class ProgressTracker(
     }
 
     /**
+     * [bookId] sounds again after only waiting for audio, with the listener having neither paused nor moved it. The
+     * listen goes on, so a book marked finished while it played stays finished.
+     */
+    fun onPlaybackWentOn(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+        durationMs: Long,
+    ) {
+        val start = openSession(bookId, positionMs, speed)
+        scope.launch(places.askedNow(bookId)) {
+            recordStart(start.copy(isStillFinished = start.isStillFinished || !start.isJump), durationMs)
+        }
+    }
+
+    /**
      * [onPlaybackStarted], suspending until the start is stored: for a teardown that finds a book playing whose start
      * was never reported, where the process may not outlive a launched save.
      */
@@ -936,7 +952,8 @@ private data class RewoundStart(
  *
  * @property savedPositionMs the place to save for it: where an auto-rewind backed up from, else [positionMs].
  * @property isJump whether the listener picked the place out of their history.
- * @property isStillFinished whether an undo sent a finished book on from here, which is no re-listen.
+ * @property isStillFinished whether a finished book goes on from here, which is no re-listen: an undo sent it on, or it
+ * had only been waiting for audio.
  */
 private data class ReportedStart(
     val bookId: BookId,

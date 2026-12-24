@@ -107,6 +107,9 @@ internal class PlaybackBookkeeper(
     /** The timeline of the book being listened to, for the span to close by once the app has forgotten the book. */
     private var listeningTo: PlaybackTimeline? = null
 
+    /** Whether the book that sounds next goes on with the listen before it. */
+    val continuity = ListenContinuity()
+
     private var idleJob: Job? = null
     private var positionUpdateJob: Job? = null
     private var uiPositionJob: Job? = null
@@ -391,6 +394,7 @@ internal class PlaybackBookkeeper(
             refusalNotifier.clearRefusal()
             cancelIdleTimer()
             startPositionUpdates()
+            val goesOn = continuity.goesOn(bookId)
 
             if (bookId == null) {
                 // A resume from outside the app after the process died can play before the book is known.
@@ -401,17 +405,14 @@ internal class PlaybackBookkeeper(
                 val positionMs = bookRelativePositionMs()
                 val speed = player.playbackParameters.speed
                 listeningTo = playbackManager.currentTimeline.value
-                progressTracker.onPlaybackStarted(
-                    bookId = bookId,
-                    positionMs = positionMs,
-                    speed = speed,
-                    durationMs = bookDurationMs(),
-                )
+                val report = if (goesOn) progressTracker::onPlaybackWentOn else progressTracker::onPlaybackStarted
+                report(bookId, positionMs, speed, bookDurationMs())
                 serviceScope.launch {
                     listeningSpans.onPlay(bookId = bookId, positionMs = positionMs, speed = speed)
                 }
             }
         } else {
+            continuity.stopped(bookId, player)
             endListen()
 
             // Context-aware idle timer based on why playback stopped

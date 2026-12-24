@@ -225,6 +225,30 @@ class JumpUndoEndsTest :
             }
         }
 
+        test("on Android, waiting for audio twice after Undo leaves the book finished, and a real start does not") {
+            jumpSpec(serviceSaves = true) {
+                startService()
+                playing(bookA, PLACE_IN_A)
+                val _ = positions.markComplete(bookA, startedAt = 2_000L, finishedAt = FINISH_DAY)
+                val undo = jump.jump(bookA, JUMPED_TO)
+                settle()
+                heard(PLAYED_ON)
+                undo.undo()
+                settle()
+
+                repeat(2) {
+                    heard(PLAYED_ON)
+                    waitForAudio()
+                }
+                place(bookA).run { [positionMs, isFinished] } shouldBe [PLACE_IN_A + 2 * PLAYED_ON, true]
+
+                pause()
+                session.session.playPause()
+                testScope.runCurrent()
+                place(bookA).isFinished shouldBe false
+            }
+        }
+
         test("a book marked finished while the jump into it loads goes back to finished") {
             jumpSpec {
                 savePlace(bookB, PLACE_IN_B)

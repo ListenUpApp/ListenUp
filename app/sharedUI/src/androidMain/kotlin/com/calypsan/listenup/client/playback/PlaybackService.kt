@@ -153,6 +153,21 @@ class PlaybackService :
         object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) =
                 bookkeeper.handleIsPlayingChanged(TransportSource.CAST, isPlaying)
+
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int,
+            ) {
+                if (!playWhenReady) bookkeeper.continuity.broken()
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) bookkeeper.continuity.broken()
+            }
         }
     }
 

@@ -104,6 +104,78 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
+    fun `a book marked finished while it plays stays finished however often it waits for audio`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            repeat(2) {
+                playerPositionMs += LATER_PLACE_MS - SAVED_PLACE_MS
+                soundStops(Player.STATE_BUFFERING)
+                soundReturns()
+            }
+
+            positions.row.isFinished shouldBe true
+        }
+
+    @Test
+    fun `a pause and Play of a book marked finished is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            soundStops(Player.STATE_READY)
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a pause and Play while the book waits for audio is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            soundStops(Player.STATE_BUFFERING)
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book moved by the listener is a new start, though it too waits for audio`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            // The player tells of the seek before the stop it causes.
+            bookkeeper.continuity.broken()
+            playerPositionMs = LATER_PLACE_MS
+            soundStops(Player.STATE_BUFFERING)
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book played again from its end is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            soundStops(Player.STATE_ENDED)
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
     fun `a teardown of a book that is loaded but never played claims nothing`() =
         withRig {
             knownBook.value = BOOK
@@ -139,12 +211,16 @@ private class BookkeeperRig(
     val serviceScope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
     val knownBook = MutableStateFlow<BookId?>(null)
     var isPlayerPlaying = false
+    var isPlayWanted = true
+    private var playerState = Player.STATE_READY
     var playerPositionMs = SAVED_PLACE_MS
     val positions = OneBookPositions(isFinished)
 
     private val player =
         mock<Player>(MockMode.autofill) {
             every { isPlaying } calls { isPlayerPlaying }
+            every { playWhenReady } calls { isPlayWanted }
+            every { playbackState } calls { playerState }
             every { currentPosition } calls { playerPositionMs }
             every { duration } returns DURATION_MS
             every { playbackParameters } returns PlaybackParameters(1.0f)
@@ -184,6 +260,23 @@ private class BookkeeperRig(
             sleepTimerManager = SleepTimerManager(serviceScope),
             refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication()),
         )
+
+    fun plays() {
+        knownBook.value = BOOK
+        soundReturns()
+    }
+
+    fun soundStops(state: Int) {
+        playerState = state
+        isPlayerPlaying = false
+        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = false)
+    }
+
+    fun soundReturns() {
+        playerState = Player.STATE_READY
+        isPlayerPlaying = true
+        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = true)
+    }
 
     fun playsBeforeTheBookIsKnown() {
         isPlayerPlaying = true
@@ -230,6 +323,10 @@ private class OneBookPositions(
             isFinished = isFinished,
         )
         private set
+
+    fun markFinished() {
+        row = row.copy(isFinished = true)
+    }
 
     override suspend fun get(bookId: BookId): AppResult<PlaybackPosition?> = AppResult.Success(row)
 
