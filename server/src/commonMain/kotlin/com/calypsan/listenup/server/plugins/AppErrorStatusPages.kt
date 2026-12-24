@@ -647,6 +647,7 @@ private fun ProfileError.toHttpStatus(): HttpStatusCode =
     when (this) {
         is ProfileError.InvalidImage -> HttpStatusCode.UnprocessableEntity
         is ProfileError.WrongPassword -> HttpStatusCode.UnprocessableEntity
+        is ProfileError.WrongPin -> HttpStatusCode.UnprocessableEntity
     }
 
 private fun BackupError.toHttpStatus(): HttpStatusCode =
