@@ -91,6 +91,73 @@ class JumpUndoEndsTest :
                 }
             }
 
+            test("on $platform, Undo leaves the place a tablet got to before sync brought it, when the book was played") {
+                jumpSpec(serviceSaves = onAndroid) {
+                    if (onAndroid) startService()
+                    savePlace(bookB, PLACE_IN_B)
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    settle()
+                    heard(PLAYED_ON)
+                    val stands = standing(undo)
+                    playing(bookA, PLACE_IN_A)
+                    server.places[bookB] = serverPlace(PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+                    stands() shouldBe true
+
+                    session.session.playBook(bookB, null)
+                    settle()
+                    heard(PLAYED_ON)
+                    stands() shouldBe false
+                    undo.undo()
+                    settle()
+
+                    place(bookB).positionMs shouldBe PLACE_ON_TABLET + PLAYED_ON
+                    session.session.currentBookId shouldBe bookB
+                }
+            }
+
+            test("on $platform, Undo goes back to the place a tablet got to before sync brought it, after two jumps") {
+                jumpSpec(serviceSaves = onAndroid) {
+                    if (onAndroid) startService()
+                    savePlace(bookB, PLACE_IN_B)
+                    val _ = jump.jump(bookB, JUMPED_TO)
+                    settle()
+                    heard(PLAYED_ON)
+                    playing(bookA, PLACE_IN_A)
+                    server.places[bookB] = serverPlace(PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+
+                    val second = jump.jump(bookB, LATER_JUMP_TO)
+                    settle()
+                    heard(PLAYED_ON)
+                    second.undo()
+                    settle()
+
+                    place(bookB).positionMs shouldBe PLACE_ON_TABLET
+                    session.session.currentBookId shouldBe bookA
+                }
+            }
+
+            test("on $platform, the server's own copy of the jump's save, however late its time, doesn't end the offer") {
+                jumpSpec(serviceSaves = onAndroid) {
+                    if (onAndroid) startService()
+                    savePlace(bookB, PLACE_IN_B)
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    settle()
+                    heard(PLAYED_ON)
+                    val stands = standing(undo)
+                    playing(bookA, PLACE_IN_A)
+                    server.places[bookB] = serverPlace(place(bookB).positionMs, lastPlayedAt = NEWEST)
+
+                    session.session.playBook(bookB, null)
+                    settle()
+                    heard(PLAYED_ON)
+
+                    stands() shouldBe true
+                    undo.undo()
+                    settle()
+                    place(bookB).positionMs shouldBe PLACE_IN_B
+                }
+            }
+
             test("on $platform, a jump inside a book paused for a while starts exactly where it says") {
                 jumpSpec(serviceSaves = onAndroid, autoRewinds = true) {
                     if (onAndroid) startService()

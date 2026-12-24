@@ -215,6 +215,9 @@ internal class JumpRig(
         testScope.runCurrent()
     }
 
+    private var isServiceUp = false
+    private var callsSettled = 0
+
     /** Whether an offer of [undo] still stands, each time this is asked. */
     fun standing(undo: JumpUndo): () -> Boolean {
         val spent = session.scope.launch { undo.awaitSpent() }
@@ -233,12 +236,11 @@ internal class JumpRig(
         testScope.runCurrent()
         player.advancePosition(positionMs)
         testScope.runCurrent()
+        // Its load is over, so a seek that follows is one of its own to [settle].
+        callsSettled = player.calls.size
     }
 
     private val playheadMs: Long get() = session.session.positionMs.value
-
-    private var isServiceUp = false
-    private var callsSettled = 0
 
     /** The loaded book plays on for [ms]. */
     fun heard(ms: Long) {

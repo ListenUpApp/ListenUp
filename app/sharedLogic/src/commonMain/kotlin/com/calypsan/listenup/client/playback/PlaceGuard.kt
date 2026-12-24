@@ -200,6 +200,8 @@ internal class PlaceGuard(
             if (!left.isSameListeningAs(found)) {
                 lastSaved[bookId] = left
                 jumped?.hasSavedSince = true
+                // The newest jump may share an earlier one's place; it has been saved all the same.
+                jumpedFrom.value[bookId]?.takeIf(PlaceBefore::isKnown)?.hasSavedSince = true
             }
         }
     }
@@ -270,17 +272,31 @@ internal class PlaceGuard(
 
     /**
      * The preparer is starting [bookId] and found [local] in Room and [server] on the server. When one is newer than
-     * what this device had as the listener jumped, it is the place an undo goes back to. Once the jump has saved
-     * anything, both may be the jump's own, so nothing is learned from them.
+     * what this device had as the listener jumped, it is the place an undo goes back to.
+     *
+     * Once the jump has saved a place, only the server can tell of a newer one: another device's, which sync had not
+     * brought yet. The save this start makes will outrank it, so this is the one chance to see it. It overtakes the
+     * jump, and a new jump that is starting the book goes back to it. The server's copy of this player's own save is
+     * no such place, whatever its time says, so the places are compared too.
      */
-    fun foundPlaces(
+    suspend fun foundPlaces(
         bookId: BookId,
         local: PlaybackPosition?,
         server: PlaybackPositionSyncPayload?,
-    ) {
-        val before = lastJumpInto(bookId)?.takeUnless { it.hasSavedSince } ?: return
-        val newest = newerPlace(local, server?.toPlace()) ?: return
-        if (newerPlace(before.place, newest) !== newest) return
+    ) = inTurn {
+        val jump = jumpedFrom.value[bookId] ?: return@inTurn
+        val origin = jump.origin
+        val newest = newerPlace(local, server?.toPlace()) ?: return@inTurn
+        if (origin.hasSavedSince) {
+            if (newest === local || isLeftByJump(newest, origin)) return@inTurn
+            origin.isOvertaken = true
+            if (jump.hasSavedSince) return@inTurn
+            jump.lastSaved = lastSaved[bookId]
+            jump.startsAt(AppResult.Success(local))
+        } else if (newerPlace(origin.place, newest) !== newest) {
+            return@inTurn
+        }
+        val before = jump.origin
         // The server doesn't carry the day a book was started; this device's stands.
         before.fromElsewhere = newest.copy(startedAtMs = newest.startedAtMs ?: before.saved?.startedAtMs)
     }
