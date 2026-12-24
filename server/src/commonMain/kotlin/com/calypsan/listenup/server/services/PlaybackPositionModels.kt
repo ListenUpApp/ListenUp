@@ -116,10 +116,13 @@ internal data class RecordedFinish(
 /**
  * What an app says about when a finish was made ([madeAt]; older apps don't) and the date it gave it ([finishedAt]),
  * exactly as sent. A clock that runs ahead shows only here: what is stored is cut to this server's own.
+ *
+ * [isPutBack] says that it came with an undo, which sends back a finish made long before ([RelistenUndo]).
  */
 internal data class SentFinish(
     val madeAt: Long?,
     val finishedAt: Long?,
+    val isPutBack: Boolean = false,
 ) {
     /** The time this finish is known by when it is sent again; null when the app gave none. */
     val time: Long? get() = (madeAt ?: finishedAt)?.takeIf { it > 0 }
@@ -134,12 +137,16 @@ internal data class SentFinish(
  * A time ahead of [now] proves nothing: it would be cut to the moment of receipt, and so look new each time the same
  * finish is sent. Nor does the time the stored finish came with, which is that finish sent again after the clock
  * caught up.
+ *
+ * A finish that an undo put back is the old one, so what the reader said since stands. An app that says when it was made
+ * means a new one all the same: marking the book finished replaces an undo that was not sent yet, and keeps its flag.
  */
 internal fun PlaybackPositionSyncPayload.recordsFinishAfter(
     before: RecordedFinish?,
     sent: SentFinish,
     now: Long,
 ): Boolean {
+    if (sent.isPutBack && sent.madeAt == null) return false
     if (!finished || before == null) return finished
     val time = sent.time?.takeIf { it <= now && it != before.sentAt } ?: return false
     if (sent.madeAt == null) return time != before.position.finishedAt

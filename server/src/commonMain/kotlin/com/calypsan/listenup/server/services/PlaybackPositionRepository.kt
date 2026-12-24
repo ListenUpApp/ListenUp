@@ -450,7 +450,12 @@ class PlaybackPositionRepository(
                         deletedAt = null,
                     )
                 val payload = datedByItsOwnFinish(userId = userId, sent = sent, stored = existing, undo = undo)
-                val written = savePlace(payload, userId = userId, sent = SentFinish(finishRecordedAt, finishedAt))
+                val written =
+                    savePlace(
+                        value = payload,
+                        userId = userId,
+                        sent = SentFinish(finishRecordedAt, finishedAt, isPutBack = undo != null),
+                    )
                 // Fired after the commit, each step in its own transactions: see the class KDoc.
                 AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
                     PositionCascadeEvent(
