@@ -25,11 +25,8 @@ sealed interface BookProgress {
         /** How far through the book, `0..1`, for drawing a bar. Never for a printed percent: that is [percent]. */
         val fraction: Float get() = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 
-        /**
-         * The whole percent to print: the fraction floored, then held to `1..99`, so a started book never reads 0% and
-         * an unfinished one never reads 100%. The only rounding of a book's progress anywhere.
-         */
-        val percent: Int get() = (positionMs * PERCENT / durationMs).toInt().coerceIn(MIN_PERCENT, MAX_PERCENT)
+        /** The whole percent to print. See [wholePercent]. */
+        val percent: Int get() = wholePercent(positionMs, durationMs)
 
         /** What is left to listen to, in milliseconds; never negative. */
         val remainingMs: Long get() = (durationMs - positionMs).coerceAtLeast(0L)
@@ -43,6 +40,19 @@ sealed interface BookProgress {
         private const val PERCENT = 100L
         private const val MIN_PERCENT = 1
         private const val MAX_PERCENT = 99
+
+        /**
+         * The whole percent to print for something started and not finished, a book or a part of one, at [positionMs]
+         * of [durationMs]: floored, then held to `1..99`, so it never reads 0% once started or 100% before the end. The
+         * only rounding of progress anywhere. An unknown duration (`<= 0`) reads 1%.
+         */
+        fun wholePercent(
+            positionMs: Long,
+            durationMs: Long,
+        ): Int {
+            if (durationMs <= 0L) return MIN_PERCENT
+            return (positionMs * PERCENT / durationMs).toInt().coerceIn(MIN_PERCENT, MAX_PERCENT)
+        }
 
         /**
          * The progress of a book of [durationMs] whose saved (or live) position is [positionMs] (null when there is no
