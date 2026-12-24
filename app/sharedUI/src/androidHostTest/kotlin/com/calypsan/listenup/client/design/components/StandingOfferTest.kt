@@ -39,6 +39,7 @@ import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.Contributor
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
@@ -308,6 +309,7 @@ class StandingOfferTest {
             permissionsRepository = permissions,
             contributorEditRepository = edits,
             errorBus = ErrorBus(),
+            availabilities = { flowOf(FeatureAvailability.Available) },
         )
     }
 

@@ -18,9 +18,11 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -75,6 +77,8 @@ class UndoneJumpReachesOtherDevicesE2ETest :
 
                         undo.undo()
                         player.places.awaitWaiting()
+                        // A finish waits for the server to say what it keeps, which it does once the stream is back.
+                        koin.get<SyncRepository>().connectRealtime()
                         sendAll()
                         finishedAt
                     }
@@ -126,9 +130,10 @@ private suspend fun KoinApplication.finishTheBook(): Long {
     return awaitPlace().finishedAt.shouldNotBeNull()
 }
 
-/** Sends what is queued, and makes sure the server has it. */
+/** Sends what is queued, and makes sure the server has it. A finish can't go before the server says what it keeps. */
 private suspend fun KoinApplication.sendAll() {
-    koin.get<PendingOperationQueue>().drain().remainingDispatchable shouldBe 0
+    val queue = koin.get<PendingOperationQueue>()
+    withTimeout(15.seconds) { while (queue.drain().remainingDispatchable > 0) delay(20.milliseconds) }
 }
 
 private suspend fun KoinApplication.awaitBook() {
