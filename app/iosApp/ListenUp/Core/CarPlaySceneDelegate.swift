@@ -22,7 +22,7 @@ import UIKit
 /// Signed out, both tabs show the sign-in wall Android Auto shows, in the list template's own empty
 /// view: the same words, no rows to tap, and it comes down by itself once the listener signs in on
 /// the phone (`CarPlaySignInWrapper`).
-final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, ProfileFollower {
     /// The template handed to `setRootTemplate` on connect.
     ///
     /// `CPNowPlayingTemplate` must never appear in here: CarPlay's `validateTemplates:` rejects
@@ -93,22 +93,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         self.interfaceController = interfaceController
 
-        // A car that connects asks for the sign-in, as Android Auto's browse does: one that couldn't be read at launch
-        // goes on being tried until the car leaves. Until it is decided the car shows the library this phone holds,
-        // never the wall.
-        signInTask = Task { try? await KoinHelper.shared.getSignInDecision().keepTrying() }
-        let signIn = CarPlaySignInWrapper()
-        self.signIn = signIn
-
-        let home = CarPlayHomeWrapper()
-        self.home = home
-        observeHome(signIn: signIn) { Self.homeContent(of: home) }
-
-        let library = CarPlayLibraryWrapper()
-        self.library = library
-        observeLibrary(signIn: signIn) { library.books }
-
-        configureNowPlaying()
+        ProfileHost.shared.add(self)
+        // Connected between two profiles, the car starts with the one that opens.
+        if !ProfileHost.shared.isSwitching { enterProfile() }
 
         let root = Self.rootTemplate(home: homeTemplate, library: libraryTemplate)
         interfaceController.setRootTemplate(root, animated: false) { _, error in
@@ -125,6 +112,42 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         didDisconnectInterfaceController interfaceController: CPInterfaceController
     ) {
         self.interfaceController = nil
+        ProfileHost.shared.remove(self)
+        endSession()
+        Log.info("CarPlay disconnected")
+    }
+
+    /// Shows the open profile's books and player, for as long as the car stays connected or until `leaveProfile`.
+    func enterProfile() {
+        // A car that connects asks for the sign-in, as Android Auto's browse does: one that couldn't be read at launch
+        // goes on being tried until the car leaves. Until it is decided the car shows the library this phone holds,
+        // never the wall.
+        signInTask = Task { try? await KoinHelper.shared.getSignInDecision().keepTrying() }
+        let signIn = CarPlaySignInWrapper()
+        self.signIn = signIn
+
+        let home = CarPlayHomeWrapper()
+        self.home = home
+        observeHome(signIn: signIn) { Self.homeContent(of: home) }
+
+        let library = CarPlayLibraryWrapper()
+        self.library = library
+        observeLibrary(signIn: signIn) { library.books }
+
+        configureNowPlaying()
+    }
+
+    /// Empties the car's screens: the books belong to the profile that is closing.
+    func leaveProfile() {
+        endSession()
+        homeTemplate.updateSections([])
+        libraryTemplate.updateSections([])
+        interfaceController?.popToRootTemplate(animated: false) { _, error in
+            if let error { Log.error("CarPlay could not go back to its first screen", error: error) }
+        }
+    }
+
+    private func endSession() {
         signInTask?.cancel()
         signInTask = nil
         homeTask?.cancel()
@@ -140,7 +163,6 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         signIn = nil
         rowArtwork.removeAll()
         resetNowPlaying()
-        Log.info("CarPlay disconnected")
     }
 
     /// Re-render the Home list whenever the books in progress change, or the sign-in wall goes up or comes down.

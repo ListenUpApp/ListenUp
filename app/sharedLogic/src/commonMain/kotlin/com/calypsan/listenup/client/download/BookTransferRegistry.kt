@@ -47,6 +47,9 @@ internal class BookTransferRegistry {
     /** Whether a run of [bookId] is registered: running, or waiting for its turn. */
     suspend fun isRunning(bookId: String): Boolean = lock.withLock { bookId in running }
 
+    /** The books with a registered run: running, or waiting for their turn. */
+    suspend fun runningBooks(): Set<String> = lock.withLock { running.keys.toSet() }
+
     /**
      * Run [schedule] for [bookId] unless a run of it is registered, in which case the run will pick up whatever was
      * queued. Returns [schedule]'s result, or null when it was not needed.

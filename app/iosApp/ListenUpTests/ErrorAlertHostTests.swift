@@ -63,6 +63,21 @@ struct ErrorAlertHostTests {
         try await wait { alerts(in: hosted).isEmpty }
     }
 
+    /// Signing out, or another profile opening: the error was the last person's, and so was the screen that showed it.
+    @Test func anErrorLeavesWithTheScreensThatShowedIt() async throws {
+        let center = ErrorAlertCenter()
+        let session = Session()
+        let hosted = await HostedView(SignedInShell(center: center, session: session))
+        defer { hosted.close() }
+        center.post("Couldn't save.")
+        try await wait { !alerts(in: hosted).isEmpty }
+        try #require(!alerts(in: hosted).isEmpty)
+
+        session.isSignedIn = false
+        try await wait { alerts(in: hosted).isEmpty }
+        #expect(alerts(in: hosted).isEmpty)
+    }
+
     @Test func aWindowThatIsNotInFrontShowsNothing() async throws {
         let center = ErrorAlertCenter()
         let hosted = await HostedView(Shell(center: center, opened: .sheet, isFrontWindow: false))
@@ -90,6 +105,24 @@ struct ErrorAlertHostTests {
 
     private func wait(until isDone: () -> Bool) async throws {
         for _ in 0..<100 where !isDone() { try await Task.sleep(for: .milliseconds(50)) }
+    }
+}
+
+@Observable
+private final class Session {
+    var isSignedIn = true
+}
+
+private struct SignedInShell: View {
+    let center: ErrorAlertCenter
+    let session: Session
+
+    var body: some View {
+        if session.isSignedIn {
+            Text(verbatim: "Shell").errorAlertHost(center, isFrontWindow: true)
+        } else {
+            Text(verbatim: "Sign in")
+        }
     }
 }
 

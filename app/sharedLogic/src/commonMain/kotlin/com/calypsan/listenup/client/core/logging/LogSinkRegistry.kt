@@ -35,6 +35,12 @@ object LogSinkRegistry {
     private val sinkRef = atomic<FileLogSink?>(null)
 
     /**
+     * The sink in use, if any. The log belongs to the device, so it outlives each profile's Koin graph: a second sink
+     * on the same file would write over the first.
+     */
+    internal val attached: FileLogSink? get() = sinkRef.value
+
+    /**
      * Hands one formatted line to the attached sink, or buffers it until a sink attaches.
      * Non-blocking; safe from any thread.
      */
@@ -53,9 +59,11 @@ object LogSinkRegistry {
      *
      * Drain-publish-drain: the buffer is drained BEFORE the sink reference is published so
      * concurrent [append]s cannot jump ahead of the replayed history, and drained once more
-     * afterwards to catch lines that raced into the buffer during publication.
+     * afterwards to catch lines that raced into the buffer during publication. Attaching the sink already in use
+     * does nothing.
      */
     fun attach(sink: FileLogSink) {
+        if (sinkRef.value === sink) return
         drainBufferInto(sink)
         sinkRef.value = sink
         drainBufferInto(sink)

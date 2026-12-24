@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.core.logging.FileLogSink
+import com.calypsan.listenup.client.core.logging.LogSinkRegistry
 import com.calypsan.listenup.client.data.local.images.StoragePaths
 import com.calypsan.listenup.core.IODispatcher
 import kotlinx.io.files.Path
@@ -19,7 +20,8 @@ import org.koin.dsl.module
 internal val loggingModule: Module =
     module {
         single {
-            FileLogSink(
+            // The next profile keeps writing to the sink the first one started.
+            LogSinkRegistry.attached ?: FileLogSink(
                 directory = Path(get<StoragePaths>().filesDir, FileLogSink.DIRECTORY_NAME),
                 dispatcher = IODispatcher,
             )

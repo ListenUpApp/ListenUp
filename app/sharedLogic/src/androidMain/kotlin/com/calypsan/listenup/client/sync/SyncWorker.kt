@@ -3,12 +3,11 @@ package com.calypsan.listenup.client.sync
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.calypsan.listenup.api.result.AppResult as CoreResult
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
-import com.calypsan.listenup.api.result.AppResult as CoreResult
 
 private val logger = KotlinLogging.logger {}
 
@@ -23,11 +22,7 @@ private val logger = KotlinLogging.logger {}
 class SyncWorker(
     context: Context,
     params: WorkerParameters,
-) : CoroutineWorker(context, params),
-    KoinComponent {
-    private val syncRepository: SyncRepository by inject()
-    private val serverConfig: ServerConfig by inject()
-
+) : CoroutineWorker(context, params) {
     /**
      * Perform background sync operation.
      *
@@ -42,13 +37,19 @@ class SyncWorker(
     override suspend fun doWork(): Result {
         logger.debug { "Starting background sync (attempt ${runAttemptCount + 1})" }
 
+        val profile = openProfileGraph()
+        if (profile == null) {
+            logger.info { "No profile is open, will sync later" }
+            return Result.retry()
+        }
+
         // Skip sync if no server is configured (fresh install)
-        if (!serverConfig.hasServerConfigured()) {
+        if (!profile.get<ServerConfig>().hasServerConfigured()) {
             logger.debug { "No server configured, skipping background sync" }
             return Result.success()
         }
 
-        return when (val result = syncRepository.refresh()) {
+        return when (val result = profile.get<SyncRepository>().refresh()) {
             is CoreResult.Success<*> -> {
                 logger.info { "Background sync completed successfully" }
                 Result.success()

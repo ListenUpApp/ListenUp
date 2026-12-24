@@ -20,7 +20,7 @@ struct MainTabView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.presentSignIn) private var presentSignIn
-    @State private var shell = MainShellModel()
+    @State private var shell: MainShellModel
     @State private var playerObserver: PlayerObserver?
     /// One library projection for every Library tab and sidebar entry in this window.
     @State private var libraryObserver: LibraryObserver?
@@ -50,6 +50,10 @@ struct MainTabView: View {
     @Namespace private var heroNamespace
     /// Pairs the mini player's cover with the full player that zooms out of it.
     @Namespace private var playerNamespace
+
+    init(owner: String) {
+        _shell = State(initialValue: MainShellModel(owner: owner))
+    }
 
     private enum BookLinkError {
         case wrongServer, notConnected
@@ -170,7 +174,7 @@ struct MainTabView: View {
                     chapterListRequest: $shell.isChapterListRequested,
                     readerDocument: $shell.playerDocument
                 )
-                .environment(\.reportPlayerSheet) { isOpen in shell.playerSheetIsOpen = isOpen }
+                .environment(\.reportPlayerSheet) { [weak shell] isOpen in shell?.playerSheetIsOpen = isOpen }
             }
         }
         // Editors, forms and the PDF reader are presented here, above the id'd tab view, so a fold or resize that
@@ -530,6 +534,6 @@ extension EnvironmentValues {
 // MARK: - Preview
 
 #Preview {
-    MainTabView()
+    MainTabView(owner: "preview")
         .environment(CurrentUserObserver())
 }

@@ -84,10 +84,23 @@ internal class CastOutputRoute(
         // Cast's session listeners are main-thread only. Koin builds this inside startKoin in
         // Application.onCreate (the session that needs it is created at start), which is the main thread, as
         // initializeCast is; anything resolving it elsewhere hands the attach to the main looper.
+        onMain(::attach)
+    }
+
+    /** Stops listening. [Cast] outlives every profile, and would keep this one's player reachable through the listener. */
+    fun detach() =
+        onMain {
+            if (isCastSupported(context)) {
+                runCatching { Cast.getSingletonInstance(context).removeSessionManagerListener(listener) }
+                    .onFailure { logger.warn(it) { "Could not stop listening for Cast devices" } }
+            }
+        }
+
+    private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            attach()
+            action()
         } else {
-            Handler(Looper.getMainLooper()).post(::attach)
+            val _ = Handler(Looper.getMainLooper()).post(action)
         }
     }
 

@@ -6,7 +6,8 @@ import androidx.appfunctions.AppFunctionElementNotFoundException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
-import org.koin.android.ext.android.inject
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.client.di.openProfileGraph
 
 /**
  * ListenUp's assistant functions. KSP generates `ListenUpAppFunctionService` from this class, the service the
@@ -30,10 +31,11 @@ import org.koin.android.ext.android.inject
     appFunctionXmlFileName = "listenup_app_functions",
 )
 abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
-    private val playback: AssistantPlayback by inject()
-    private val library: AssistantLibrary by inject()
-    private val shelves: AssistantShelves by inject()
-    private val player: AssistantPlayerControls by inject()
+    // Asked for at each call: the system may keep this service bound while ListenUp moves to another profile.
+    private val playback: AssistantPlayback get() = fromOpenProfile()
+    private val library: AssistantLibrary get() = fromOpenProfile()
+    private val shelves: AssistantShelves get() = fromOpenProfile()
+    private val player: AssistantPlayerControls get() = fromOpenProfile()
 
     /**
      * Plays the user's current audiobook: the one loaded in ListenUp, else the one they played most recently. It goes
@@ -157,3 +159,8 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
     suspend fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)
 }
+
+/** What answers a call, from the open profile. Between two profiles the assistant is told to try again. */
+private inline fun <reified T : Any> fromOpenProfile(): T =
+    openProfileGraph()?.get<T>()
+        ?: throw AuthError.CredentialsUnavailable(debugInfo = "no profile is open").toAppFunctionException()

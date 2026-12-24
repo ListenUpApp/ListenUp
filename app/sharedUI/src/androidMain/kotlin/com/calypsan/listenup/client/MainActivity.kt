@@ -3,78 +3,79 @@ package com.calypsan.listenup.client
 import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
 import com.calypsan.listenup.client.design.components.LocalAskServerAgain
 import androidx.compose.runtime.CompositionLocalProvider
+import android.app.HandoffActivityData
+import android.app.HandoffActivityDataRequestInfo
+import android.content.ComponentName
 import android.content.Intent
-import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.client.download.DownloadManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.calypsan.listenup.api.dto.ServerInfo
-import com.calypsan.listenup.client.domain.repository.InstanceRepository
-import com.calypsan.listenup.client.playback.PlaybackStateProvider
-import com.calypsan.listenup.client.handoff.resolveHandoffTarget
-import com.calypsan.listenup.client.handoff.ViewedBookTracker
-import com.calypsan.listenup.client.handoff.HandoffTarget
-import androidx.core.net.toUri
-import android.os.PersistableBundle
-import android.os.Build
-import android.content.ComponentName
-import android.app.HandoffActivityDataRequestInfo
-import android.app.HandoffActivityData
 import androidx.activity.enableEdgeToEdge
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.notifications.toNotificationEvent
 import com.calypsan.listenup.api.push.PushPayload
-import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.data.connection.ConnectionCoordinator
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
 import com.calypsan.listenup.client.data.repository.ShortcutAction
 import com.calypsan.listenup.client.data.repository.ShortcutActionManager
-import com.calypsan.listenup.client.share.ShareLinkCodec
-import com.calypsan.listenup.client.share.ShareTarget
 import com.calypsan.listenup.client.design.haptics.ProvideHaptics
 import com.calypsan.listenup.client.design.motion.ProvideMotionPreferences
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
+import com.calypsan.listenup.client.device.DeviceContext
+import com.calypsan.listenup.client.di.activatePlaybackController
+import com.calypsan.listenup.client.di.openProfileGraph
+import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.SyncRepository
-import com.calypsan.listenup.client.device.DeviceContext
+import com.calypsan.listenup.client.download.DownloadManager
+import com.calypsan.listenup.client.foldable.PostureProvider
+import com.calypsan.listenup.client.handoff.HandoffTarget
+import com.calypsan.listenup.client.handoff.ViewedBookTracker
+import com.calypsan.listenup.client.handoff.resolveHandoffTarget
 import com.calypsan.listenup.client.navigation.ListenUpNavigation
 import com.calypsan.listenup.client.navigation.ShellShortcutLabels
 import com.calypsan.listenup.client.navigation.loadShellShortcutLabels
 import com.calypsan.listenup.client.navigation.shellShortcutHelp
-import com.calypsan.listenup.client.shortcuts.ListenUpShortcutManager
-import com.calypsan.listenup.client.shortcuts.ShortcutActions
-import com.calypsan.listenup.client.foldable.PostureProvider
+import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.presentation.notifications.toShortcutAction
 import com.calypsan.listenup.client.presentation.startup.AppStartupViewModel
+import com.calypsan.listenup.client.share.ShareLinkCodec
+import com.calypsan.listenup.client.share.ShareTarget
+import com.calypsan.listenup.client.shortcuts.ListenUpShortcutManager
+import com.calypsan.listenup.client.shortcuts.ShortcutActions
+import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.calypsan.listenup.client.di.activatePlaybackController
-import kotlinx.coroutines.android.awaitFrame
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
 import org.koin.android.ext.android.inject
-import org.koin.compose.koinInject
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.compose.koinInject
 
 private val logger = KotlinLogging.logger {}
 
@@ -141,6 +142,12 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Opened while one profile closes and the next opens: there is nothing to show yet, and
+        // ListenUpProfileScreens opens this again when there is.
+        if (openProfileGraph() == null) {
+            finish()
+            return
+        }
         // Keep the splash on screen while AppStartupViewModel is still performing its
         // cold-start library-setup check. The lambda is polled each frame.
         splash.setKeepOnScreenCondition { appStartupViewModel.state.value.isChecking }

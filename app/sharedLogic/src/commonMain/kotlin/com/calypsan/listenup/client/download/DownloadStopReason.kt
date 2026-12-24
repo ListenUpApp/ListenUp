@@ -55,6 +55,9 @@ internal enum class DownloadStopReason {
     /** The Wi-Fi-only preference changed and the job was rescheduled under the new rule. */
     PREFERENCE_CHANGED,
 
+    /** Another profile was opened on this device; the download carries on when its own is opened again. */
+    PROFILE_CLOSED,
+
     /** The server ended the session. */
     AUTH_EXPIRED,
 
@@ -82,7 +85,7 @@ internal enum class DownloadStopReason {
 
                 SYSTEM_TIMEOUT, QUOTA, APP_STANDBY, DEVICE_STATE, BACKGROUND_RESTRICTION, NETWORK_CONSTRAINT,
                 STORAGE_CONSTRAINT, OTHER_CONSTRAINT, PREEMPT, SYSTEM_PROCESSING, FGS_TIMEOUT, PREFERENCE_CHANGED,
-                NETWORK_LOST, PROCESS_DEATH, SCHEDULE_REFUSED, UNAVAILABLE_ON_API_30, UNKNOWN,
+                NETWORK_LOST, PROCESS_DEATH, SCHEDULE_REFUSED, UNAVAILABLE_ON_API_30, UNKNOWN, PROFILE_CLOSED,
                 -> true
             }
 }

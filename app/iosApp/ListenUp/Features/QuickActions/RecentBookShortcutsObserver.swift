@@ -27,6 +27,9 @@ final class RecentBookShortcutsObserver {
         self.publish = publish
     }
 
+    // The task holds the player it watches, which must not outlive its profile.
+    isolated deinit { currentBookTask?.cancel() }
+
     /// Re-reads the recent books and publishes them as quick actions.
     func refresh() async {
         let books = await loadRecentBooks()

@@ -5,9 +5,9 @@ import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-/** Whose storage this graph opens. Everything kept for a person reads its place from here. */
-internal val profileModule: Module =
+/** Opens [home]'s storage. Everything kept for a person reads its place from here. */
+internal fun profileModule(home: ProfileHome): Module =
     module {
-        single<ProfileHome> { ProfileHome.Original }
+        single<ProfileHome> { home }
         single { ProfileStoragePaths(device = get(), home = get()) }
     }

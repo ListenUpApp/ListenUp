@@ -15,6 +15,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -112,6 +115,7 @@ internal class DownloadSessionDelegate(
     private val expectedCancellations = mutableSetOf<TaskKey>()
     private val pendingWrites = mutableSetOf<Job>()
     private val drains = mutableMapOf<String, CompletableDeferred<Unit>>()
+    private val endedSessions = MutableStateFlow(0)
 
     /** The next cancellation of [key] is this process's own (cancel, pause, delete, a move between sessions). */
     fun expectCancellation(key: TaskKey) {
@@ -138,6 +142,16 @@ internal class DownloadSessionDelegate(
     suspend fun awaitWrites() {
         lock.withLock { pendingWrites.toList() }.joinAll()
     }
+
+    /** Suspends until [count] sessions have ended. A session delivers nothing after that. */
+    suspend fun awaitSessionsEnded(count: Int) {
+        val _ = endedSessions.first { it >= count }
+    }
+
+    override fun URLSession(
+        session: NSURLSession,
+        didBecomeInvalidWithError: NSError?,
+    ) = endedSessions.update { it + 1 }
 
     override fun URLSessionDidFinishEventsForBackgroundURLSession(session: NSURLSession) {
         val identifier = sessionIdentifierOf(session) ?: return

@@ -15,11 +15,19 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
 
 /** At most one notification update a second: the shade does not need more, and each one is a binder call. */
 private const val NOTIFICATION_INTERVAL_MS = 1_000L
+
+/** How long a closing profile waits for its cancelled runs to record their stop, and how often it looks. */
+private val HALT_TIMEOUT = 2.seconds
+private val HALT_POLL = 20.milliseconds
 
 /**
  * What runs a book on Android: the user-initiated job or the WorkManager worker, as [BookTransfers] sees it.
@@ -220,6 +228,21 @@ class BookTransfers internal constructor(
         if (!fileManager.deleteBookFiles(bookId)) logger.warn { "download: cancel left files behind book=$bookId" }
         notifications.clearHeld()
         logger.info { "download: cancel book=$bookId" }
+    }
+
+    /** Stop every run because the profile is closing, and take its notifications away. [resumeAll] picks them up. */
+    internal suspend fun haltAll() {
+        for (bookId in registry.runningBooks() + store.runnableBooks()) {
+            registry.expectStop(bookId, DownloadStopReason.PROFILE_CLOSED)
+            scheduler.cancel(bookId)
+        }
+        val ended = withTimeoutOrNull(HALT_TIMEOUT) { while (registry.runningBooks().isNotEmpty()) delay(HALT_POLL) }
+        if (ended == null) {
+            val books = registry.runningBooks()
+            logger.warn { "download: still ending as the profile closed books=$books" }
+        }
+        notifications.cancelActive()
+        notifications.clearHeld()
     }
 
     /**
