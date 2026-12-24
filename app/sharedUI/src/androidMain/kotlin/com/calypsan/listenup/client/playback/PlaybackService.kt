@@ -179,7 +179,8 @@ class PlaybackService :
                 newPosition: Player.PositionInfo,
                 reason: Int,
             ) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) bookkeeper.continuity.broken()
+                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+                bookkeeper.continuity.moved(newPosition.mediaItemIndex, newPosition.positionMs)
             }
         }
     }
@@ -287,7 +288,8 @@ class PlaybackService :
         // with a relative rewind once one applies. The seek itself lives in AutoRewindSeeker,
         // which holds only the PlaybackTransport seam — see its KDoc for why aiming this at the
         // session player was a production bug, and why "unreachable" beats "documented".
-        val autoRewindSeeker = AutoRewindSeeker(this) { playbackManager.currentTimeline.value }
+        val autoRewindSeeker =
+            AutoRewindSeeker(this, bookkeeper.continuity::appSeeks) { playbackManager.currentTimeline.value }
         reporter.onAutoRewindSeek = { rewindMs ->
             autoRewindSeeker.seekBack(rewindMs)?.let { playbackManager.updatePosition(it) }
         }

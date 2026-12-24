@@ -128,6 +128,7 @@ internal class LocalPlayerListener(
                     // raw file-relative player.currentPosition read inside the handler.
                     bookPositionMs = bookkeeper.bookRelativePositionMs(),
                     bookDurationMs = bookkeeper.bookDurationMs(),
+                    beforeSeek = bookkeeper.continuity::appSeeks,
                     onShowError = { appError -> playbackManager.reportError(appError) },
                 )
 
@@ -174,7 +175,7 @@ internal class LocalPlayerListener(
         reason: Int,
     ) {
         if (reason != Player.DISCONTINUITY_REASON_SEEK) return
-        bookkeeper.continuity.broken()
+        bookkeeper.continuity.moved(newPosition.mediaItemIndex, newPosition.positionMs)
         if (bookkeeper.currentBookId == null) return
         val timeline = playbackManager.currentTimeline.value
         val beforeMs =
