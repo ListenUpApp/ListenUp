@@ -16,6 +16,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -107,7 +109,7 @@ private sealed interface FoundPlace {
     ) : FoundPlace
 }
 
-/** How many times the book had been put back when a save for it was asked for: see [PlaceGuard.askedNow]. */
+/** How many times the book had been put back when a save for it was asked for: see [PlaceGuard.later]. */
 private class AskedAfter(
     val putBacks: Int,
 ) : AbstractCoroutineContextElement(AskedAfter) {
@@ -151,11 +153,25 @@ internal class PlaceGuard(
 
     private suspend fun <T> inTurn(block: suspend () -> T): T = withContext(turns) { turn.withLock { block() } }
 
+    /** What was asked for and has not landed yet. */
+    private val waiting = atomic(emptySet<Job>())
+
     /**
-     * Marks the saves made in this context as asked for now. What the player reported before an undo belongs to the
-     * jump, even when its save only gets here afterwards.
+     * Runs [block], whose saves for [bookId] count as asked for now. What the player reported before an undo belongs to
+     * the jump, even when its save only gets here afterwards.
      */
-    fun askedNow(bookId: BookId): CoroutineContext = AskedAfter(putBacksOf(bookId))
+    fun later(
+        bookId: BookId,
+        block: suspend () -> Unit,
+    ) = keepTrackOf(scope.launch(AskedAfter(putBacksOf(bookId))) { block() })
+
+    /** Waits until everything asked for so far has landed. [scope] ends with the profile and drops what still waits. */
+    suspend fun awaitWaiting() = waiting.value.joinAll()
+
+    private fun keepTrackOf(job: Job) {
+        waiting.update { it + job }
+        val _ = job.invokeOnCompletion { _ -> waiting.update { it - job } }
+    }
 
     private fun putBacksOf(bookId: BookId): Int = putBacks.value[bookId] ?: 0
 
@@ -357,9 +373,7 @@ internal class PlaceGuard(
     }
 
     /** Runs [block] when its turn comes, which is ahead of anything asked for after this call. */
-    private fun inTurnLater(block: suspend () -> Unit) {
-        val _ = scope.launch(turns) { turn.withLock { block() } }
-    }
+    private fun inTurnLater(block: suspend () -> Unit) = keepTrackOf(scope.launch(turns) { turn.withLock { block() } })
 
     /** The jump into [bookId] that can still be undone, as the one whose place an undo goes back to. */
     private fun lastJumpInto(bookId: BookId): PlaceBefore? = jumpedFrom.value[bookId]?.origin

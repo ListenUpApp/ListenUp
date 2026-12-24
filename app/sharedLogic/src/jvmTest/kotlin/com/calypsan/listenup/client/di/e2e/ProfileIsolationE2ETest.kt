@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.data.profile.ProfileId
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
 import com.calypsan.listenup.client.data.profile.ProfileSwitcher
 import com.calypsan.listenup.client.data.profile.ProfileUi
+import com.calypsan.listenup.client.di.PLAYER_SCOPE
 import com.calypsan.listenup.client.di.assistantCoreModule
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -20,6 +21,10 @@ import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.SearchRepository
+import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.playback.JumpUndo
+import com.calypsan.listenup.client.playback.PlaceJump
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.core.BookId
@@ -27,21 +32,32 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.files.Path
 import org.koin.core.KoinApplication
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
 
 private const val SECRET = "secret-book"
 private const val SHARED = "shared-book"
+
+/** As long as [ProfileServer] makes its books. */
+private const val BOOK_MS = 3_600_000L
+private const val ANNAS_PLACE = 600_000L
+private const val BENS_PLACE = 1_800_000L
+private const val JUMPED_TO = 1_200_000L
+private const val SAVES_AHEAD = 1_000
 private val ben = ProfileHome.Own(ProfileId("ben"))
 
 /**
@@ -101,6 +117,77 @@ class ProfileIsolationE2ETest :
                 switcher.switchTo(ben) shouldBe true
 
                 current.whereTheSecretShows().shouldNotBeEmpty()
+            }
+        }
+
+        test("an Undo offered to one person can't move the next one's place, and its jump stands for them") {
+            onOneDevice(server.url, homeOf = { it }) {
+                current.signIn("anna")
+                current.awaitBook(SHARED)
+                current.leavePlace(SHARED, ANNAS_PLACE)
+                val undo = current.jump(SHARED, JUMPED_TO)
+                val annasPlayer = current.koin.get<ProgressTracker>()
+                annasPlayer.onPlaybackStarted(BookId(SHARED), JUMPED_TO, 1f, BOOK_MS)
+                annasPlayer.places.awaitWaiting()
+                undo.canUndo() shouldBe true
+
+                switcher.switchTo(ben) shouldBe true
+                current.signIn("ben")
+                current.awaitBook(SHARED)
+                current.place(SHARED) shouldNotBe JUMPED_TO
+                current.leavePlace(SHARED, BENS_PLACE)
+
+                undo.undo()
+                annasPlayer.onPositionUpdate(BookId(SHARED), JUMPED_TO + 5_000L, 1f)
+                annasPlayer.places.awaitWaiting()
+                current.place(SHARED) shouldBe BENS_PLACE
+                val bensPlayer = current.koin.get<ProgressTracker>()
+                bensPlayer.onPlaybackStarted(BookId(SHARED), BENS_PLACE, 1f, BOOK_MS)
+                bensPlayer.places.awaitWaiting()
+                bensPlayer.onPositionUpdate(BookId(SHARED), BENS_PLACE + 1_000L, 1f)
+                bensPlayer.places.awaitWaiting()
+                current.place(SHARED) shouldBe BENS_PLACE + 1_000L
+
+                switcher.switchTo(ProfileHome.Original) shouldBe true
+                current.place(SHARED) shouldBe JUMPED_TO
+            }
+        }
+
+        test("an Undo pressed just before the switch has taken its jump back when its owner returns") {
+            onOneDevice(server.url, homeOf = { it }) {
+                current.signIn("anna")
+                current.awaitBook(SHARED)
+                current.leavePlace(SHARED, ANNAS_PLACE)
+                // Out of reach of the server nothing is sent on closing, so nothing else gives the undo time to land.
+                current.koin.get<SyncRepository>().disconnect()
+                val undo = current.jump(SHARED, JUMPED_TO)
+                val player = current.koin.get<ProgressTracker>()
+                player.onPlaybackStarted(BookId(SHARED), JUMPED_TO, 1f, BOOK_MS)
+                // Enough saves ahead of it that the undo is still waiting as the profile closes.
+                repeat(SAVES_AHEAD) { player.onPositionUpdate(BookId(SHARED), JUMPED_TO + it * 1_000L, 1f) }
+                undo.undo()
+
+                switcher.switchTo(ben) shouldBe true
+                switcher.switchTo(ProfileHome.Original) shouldBe true
+
+                current.place(SHARED) shouldBe ANNAS_PLACE
+            }
+        }
+
+        test("a save still waiting at the switch is there when its owner returns") {
+            onOneDevice(server.url, homeOf = { it }) {
+                current.signIn("anna")
+                current.awaitBook(SHARED)
+                current.koin.get<SyncRepository>().disconnect()
+                val player = current.koin.get<ProgressTracker>()
+                player.onPlaybackStarted(BookId(SHARED), ANNAS_PLACE, 1f, BOOK_MS)
+                repeat(SAVES_AHEAD) { player.onPositionUpdate(BookId(SHARED), ANNAS_PLACE + it, 1f) }
+                player.onPlaybackPaused(BookId(SHARED), JUMPED_TO, 1f, BOOK_MS)
+
+                switcher.switchTo(ben) shouldBe true
+                switcher.switchTo(ProfileHome.Original) shouldBe true
+
+                current.place(SHARED) shouldBe JUMPED_TO
             }
         }
     })
@@ -166,17 +253,41 @@ private suspend fun KoinApplication.awaitBook(id: String) {
 private suspend fun KoinApplication.readTheSecretBook() {
     awaitBook(SECRET)
     koin.get<ImageStorage>().saveCover(BookId(SECRET), ByteArray(8)).shouldBeInstanceOf<AppResult.Success<*>>()
+    leavePlace(SECRET, 600_000L)
+}
+
+/** The place this profile's own listener has in the book. */
+private suspend fun KoinApplication.leavePlace(
+    id: String,
+    positionMs: Long,
+) {
     val now = System.currentTimeMillis()
     koin.get<ListenUpDatabase>().playbackPositionDao().save(
         PlaybackPositionEntity(
-            bookId = BookId(SECRET),
-            positionMs = 600_000L,
+            bookId = BookId(id),
+            positionMs = positionMs,
             playbackSpeed = 1f,
             updatedAt = now,
             lastPlayedAt = now,
             startedAt = now,
         ),
     )
+}
+
+private suspend fun KoinApplication.place(id: String): Long? =
+    koin
+        .get<ListenUpDatabase>()
+        .playbackPositionDao()
+        .get(BookId(id))
+        ?.positionMs
+
+/** Jumps as the history screen does: on the player's own thread. */
+private suspend fun KoinApplication.jump(
+    id: String,
+    toMs: Long,
+): JumpUndo {
+    val player = koin.get<CoroutineScope>(named(PLAYER_SCOPE)).coroutineContext.minusKey(Job)
+    return withContext(player) { koin.get<PlaceJump>().jump(BookId(id), toMs) }
 }
 
 /** How many places [whereTheSecretShows] looks in. */

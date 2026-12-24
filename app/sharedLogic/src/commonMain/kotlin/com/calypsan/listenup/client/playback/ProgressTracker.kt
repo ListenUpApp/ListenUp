@@ -18,7 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Clock
 
@@ -53,7 +52,7 @@ internal const val POSITION_SAVE_FAILURES_TO_SURFACE = 3
 open class ProgressTracker(
     private val downloadRepository: DownloadRepository,
     private val positionRepository: PlaybackPositionRepository,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     /**
      * Global error surface. Deliberately REQUIRED — no default. A defaulted, unwired [ErrorBus]
      * would let a dropped DI binding silently reintroduce exactly the swallowed-failure bug this
@@ -207,7 +206,7 @@ open class ProgressTracker(
         durationMs: Long,
     ) {
         val start = openSession(bookId, positionMs, speed)
-        scope.launch(places.askedNow(bookId)) { recordStart(start, durationMs) }
+        places.later(bookId) { recordStart(start, durationMs) }
     }
 
     /**
@@ -221,7 +220,7 @@ open class ProgressTracker(
         durationMs: Long,
     ) {
         val start = openSession(bookId, positionMs, speed)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             recordStart(start.copy(isStillFinished = start.isStillFinished || !start.isJump), durationMs)
         }
     }
@@ -353,7 +352,7 @@ open class ProgressTracker(
         }
         // A book loaded paused at its rewound start (web and desktop report the load as a pause) keeps the note.
         val placeMs = rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = false)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             // Save position immediately
             savePosition(bookId, PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = speed))
         }
@@ -423,7 +422,7 @@ open class ProgressTracker(
         first: suspend () -> Unit = {},
     ) {
         val placeMs = rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = false)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             first()
             // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
@@ -568,7 +567,7 @@ open class ProgressTracker(
         }
 
         val playingAtMs = placeIfListening(bookId, positionMs)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             when (
                 val r =
                     save(
@@ -608,7 +607,7 @@ open class ProgressTracker(
         }
 
         val playingAtMs = placeIfListening(bookId, positionMs)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             when (
                 val r =
                     save(
@@ -639,7 +638,7 @@ open class ProgressTracker(
         newBoostDb: Float,
     ) {
         val playingAtMs = placeIfListening(bookId, positionMs)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             when (
                 val r =
                     save(
@@ -677,7 +676,7 @@ open class ProgressTracker(
         defaultBoostDb: Float,
     ) {
         val playingAtMs = placeIfListening(bookId, positionMs)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             when (
                 val r =
                     save(
@@ -701,7 +700,7 @@ open class ProgressTracker(
         gainDb: Float,
     ) {
         val playingAtMs = placeIfListening(bookId, positionMs)
-        scope.launch(places.askedNow(bookId)) {
+        places.later(bookId) {
             when (
                 val r =
                     save(
@@ -772,7 +771,7 @@ open class ProgressTracker(
         bookId: BookId,
         place: PlaybackUpdate.RestingPlace,
     ) {
-        scope.launch(places.askedNow(bookId)) { saveRestingPlace(bookId, place) }
+        places.later(bookId) { saveRestingPlace(bookId, place) }
     }
 
     private suspend fun saveRestingPlace(
@@ -846,7 +845,7 @@ open class ProgressTracker(
     ) {
         closeListen()
         sessionState.update { _ -> SessionState.Idle }
-        scope.launch(places.askedNow(bookId)) { finishBook(bookId, finalPositionMs) }
+        places.later(bookId) { finishBook(bookId, finalPositionMs) }
     }
 
     /** Record [bookId] finished at [finalPositionMs], suspending until the write has landed. */
