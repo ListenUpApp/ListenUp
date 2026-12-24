@@ -120,6 +120,8 @@ import com.calypsan.listenup.server.services.UserStatsBackfillService
 import com.calypsan.listenup.server.sync.PublicProfileRepository
 import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import com.calypsan.listenup.server.sync.ReadingOrderFollowRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartMarkRepository
+import com.calypsan.listenup.server.sync.ReadingOrderPartRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
@@ -250,7 +252,10 @@ internal data class ClientEngineScope(
     val readingOrderRepository: ClientReadingOrderRepository,
     val serverReadingOrderRepository: ReadingOrderRepository,
     val serverReadingOrderBookRepository: ReadingOrderBookRepository,
+    val serverReadingOrderPartRepository: ReadingOrderPartRepository,
     val serverReadingOrderFollowRepository: ReadingOrderFollowRepository,
+    /** The server's own service as user `u1`, for calls no client repository makes yet. */
+    val serverReadingOrderService: ReadingOrderService,
     val state: SyncEngineState,
     val dispatcher: SyncEventDispatcher,
     val queue: PendingOperationQueue,
@@ -349,6 +354,8 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
             createReadingOrderService(
                 orders = serverRepos.readingOrderRepo,
                 members = serverRepos.readingOrderBookRepo,
+                parts = serverRepos.readingOrderPartRepo,
+                marks = serverRepos.readingOrderPartMarkRepo,
                 follows = serverRepos.readingOrderFollowRepo,
                 seriesRepo = serverRepos.seriesRepo,
                 sqlDb = serverSqlDb,
@@ -884,7 +891,9 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     readingOrderRepository = readingOrderRepository,
                     serverReadingOrderRepository = serverRepos.readingOrderRepo,
                     serverReadingOrderBookRepository = serverRepos.readingOrderBookRepo,
+                    serverReadingOrderPartRepository = serverRepos.readingOrderPartRepo,
                     serverReadingOrderFollowRepository = serverRepos.readingOrderFollowRepo,
+                    serverReadingOrderService = readingOrderServiceScopedTo(readingOrderService, harnessRootPrincipal),
                     state = state,
                     dispatcher = dispatcher,
                     queue = queue,
@@ -925,6 +934,8 @@ private data class ServerRepositories(
     val activityRecorder: ActivityRecorder,
     val readingOrderRepo: ReadingOrderRepository,
     val readingOrderBookRepo: ReadingOrderBookRepository,
+    val readingOrderPartRepo: ReadingOrderPartRepository,
+    val readingOrderPartMarkRepo: ReadingOrderPartMarkRepository,
     val readingOrderFollowRepo: ReadingOrderFollowRepository,
 )
 
@@ -1002,6 +1013,7 @@ private fun buildServerRepositories(
     val contributorRepo = ContributorRepository(serverSqlDb, bus, registry)
     val seriesRepo = SeriesRepository(serverSqlDb, bus, registry)
     val genreRepo = ServerGenreRepository(serverSqlDb, bus, registry)
+    val readingOrderPartRepo = ReadingOrderPartRepository(serverSqlDb, bus, registry, driver = serverDriver)
     val bookRepo =
         BookRepository(
             db = serverSqlDb,
@@ -1011,6 +1023,7 @@ private fun buildServerRepositories(
             contributorRepository = contributorRepo,
             seriesRepository = seriesRepo,
             genreRepository = genreRepo,
+            readingOrderPartRepository = readingOrderPartRepo,
         )
     val activeSessionRepo = ActiveSessionRepository(serverSqlDb, bus)
     val playbackPositionRepo =
@@ -1060,6 +1073,8 @@ private fun buildServerRepositories(
         activityRecorder,
         ReadingOrderRepository(serverSqlDb, bus, registry),
         ReadingOrderBookRepository(serverSqlDb, bus, registry, driver = serverDriver),
+        readingOrderPartRepo,
+        ReadingOrderPartMarkRepository(serverSqlDb, bus, registry),
         ReadingOrderFollowRepository(serverSqlDb, bus, registry),
     )
 }
@@ -1105,6 +1120,9 @@ internal class DirectPlaybackPositionSender(
                 currentChapterId = request.currentChapterId,
                 finishedAt = request.finishedAt,
                 finishedCardDismissedAt = request.finishedCardDismissedAt,
+                readingOrderEntryId = request.readingOrderEntryId,
+                listeningCountsFrom = request.listeningCountsFrom,
+                partsQuestionAt = request.partsQuestionAt,
             )
         return when (wireResult) {
             is com.calypsan.listenup.api.result.AppResult.Success -> AppResult.Success(Unit)

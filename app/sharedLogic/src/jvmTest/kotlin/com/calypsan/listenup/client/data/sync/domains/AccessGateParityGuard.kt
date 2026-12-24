@@ -26,7 +26,8 @@ internal object AccessGateParityGuard {
      * Domains the server already serves that this client does not mirror yet. Shipped clients drop a domain
      * they have no handler for (`SyncEventDispatcher`), so a server domain may land one release ahead of its
      * client mirror; the completeness and access-gate parity specs subtract this set and nothing else.
-     * `sittings` leaves it when the client mirrors it, with its `AccessGate`. Keep it empty otherwise.
+     * `sittings`, and the parts of books in reading orders with their marks, each leave it when the client mirrors
+     * them, with their `AccessGate`. Keep it empty otherwise.
      */
-    val SERVED_BEFORE_MIRRORED: Set<String> = ["sittings"]
+    val SERVED_BEFORE_MIRRORED: Set<String> = ["sittings", "reading_order_parts", "reading_order_part_marks"]
 }
