@@ -6,6 +6,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
@@ -90,7 +93,7 @@ class ProgressTrackerFinishTruthTest :
                 tracker.onBookFinished(BOOK, positionMs = DURATION, durationMs = DURATION)
                 advanceUntilIdle()
 
-                tracker.startRelisten(BOOK)
+                tracker.startRelisten(BOOK, positionMs = 0L)
 
                 val stored = positions.stored(BOOK)
                 stored.isFinished shouldBe false
@@ -113,6 +116,24 @@ class ProgressTrackerFinishTruthTest :
                 val stored = positions.stored(BOOK)
                 stored.isFinished shouldBe false
                 stored.positionMs shouldBe 20_000L
+            }
+        }
+
+        test("a re-listen that begins elsewhere is there from its first write, never at the start") {
+            runTest {
+                val positions = FakePlaybackPositionRepository()
+                val tracker = buildProgressTracker(scope = this, positionRepository = positions)
+                tracker.onBookFinished(BOOK, positionMs = DURATION, durationMs = DURATION)
+                advanceUntilIdle()
+                val written = mutableListOf<Pair<Long, Boolean>>()
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    positions.observe(BOOK).filterNotNull().collect { written += it.positionMs to it.isFinished }
+                }
+
+                tracker.onPlaybackStarted(BOOK, positionMs = 20_000L, speed = 1.0f, durationMs = DURATION)
+                advanceUntilIdle()
+
+                written.filterNot { [_, isFinished] -> isFinished }.map { it.first }.distinct() shouldBe [20_000L]
             }
         }
 

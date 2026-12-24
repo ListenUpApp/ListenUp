@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.playback
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.RecordListeningEventRequest
 import com.calypsan.listenup.client.device.DeviceInfoProvider
+import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.data.local.db.ListeningEventDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventEntity
 import com.calypsan.listenup.client.data.local.db.TentativeSpanDao
@@ -87,7 +88,7 @@ internal const val MAX_FINALIZE_ATTEMPTS = 3
  *   A null result causes all write operations to no-op silently — no pending write without
  *   an owner.
  * @property deviceInfo Single source of the running device's identity; the persisted
- *   `device_label` is derived from it (user-facing name preferred, else hardware model).
+ *   `device_label` is the name shown for it ([displayName]).
  *   A null derived value is acceptable (the column is advisory).
  * @property processId Identity of the current app-process launch — an in-memory UUID minted
  *   once per process (the DI [single][org.koin.core.module.Module] is memoized, so the default
@@ -194,7 +195,7 @@ class ListeningEventRecorder internal constructor(
                 lastHeartbeatAt = nowMs,
                 playbackSpeed = playbackSpeed,
                 tz = timeZone().id,
-                deviceLabel = deviceInfo.current().let { it.deviceName ?: it.deviceModel },
+                deviceLabel = deviceInfo.current().displayName(),
                 processId = processId,
             ),
         )

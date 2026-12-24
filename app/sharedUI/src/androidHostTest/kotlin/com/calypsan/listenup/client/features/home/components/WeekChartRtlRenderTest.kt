@@ -35,7 +35,7 @@ class WeekChartRtlRenderTest {
                 today = MaterialTheme.colorScheme.primary
                 // Only today has listening, so today's colour is drawn by its bar alone.
                 DailyListeningChart(
-                    dailyBuckets = List(7) { DayBucket(it, if (it == 0) 3_600L else 0L, isoDayOfWeek = (2 - it).mod(7) + 1) },
+                    dailyBuckets = List(7) { DayBucket(it, if (it == 0) 3_600L else 0L, date = "2026-12-${16 - it}") },
                 )
             }
         }

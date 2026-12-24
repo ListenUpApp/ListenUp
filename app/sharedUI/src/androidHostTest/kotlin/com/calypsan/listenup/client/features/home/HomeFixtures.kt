@@ -115,7 +115,7 @@ internal fun weekWithStreak() =
                 i,
                 s,
                 ->
-                DayBucket(i, s, isoDayOfWeek = (2 - i).mod(7) + 1)
+                DayBucket(i, s, date = "2026-12-${16 - i}")
             },
         topGenres =
             [

@@ -244,13 +244,13 @@ class PlayerSessionRetryLoadedBookTest :
                 }
             }
 
-            test("halted mid-listen by a drop that outlasted its grace: from the saved place") {
+            test("halted mid-listen by a drop that outlasted its grace: on from the saved place") {
                 withPlayer { rig ->
                     rig.session.playBook(book, startAtMs = 150_000)
                     runCurrent()
                     loseTheStream(rig)
                     retryFromThePage(rig, expectedLoads = 1)
-                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.GoOn)
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 }
             }
@@ -812,7 +812,7 @@ class PlayerSessionRetryLoadedBookTest :
                     runCurrent()
                     rig.serverKnownReachable(true)
                     runCurrent()
-                    rig.engine.loads.drop(1) shouldBe [book to PlaybackStart.At(150_000), book to PlaybackStart.Resume]
+                    rig.engine.loads.drop(1) shouldBe [book to PlaybackStart.At(150_000, isGoingOn = true), book to PlaybackStart.GoOn]
                 }
             }
 
@@ -829,7 +829,7 @@ class PlayerSessionRetryLoadedBookTest :
                     rig.serverKnownReachable(true)
                     runCurrent()
                     rig.engine.loads.drop(1) shouldBe
-                        [book to PlaybackStart.At(100_000), book to PlaybackStart.At(100_000)]
+                        List(2) { book to PlaybackStart.At(100_000, isGoingOn = true) }
                 }
             }
 

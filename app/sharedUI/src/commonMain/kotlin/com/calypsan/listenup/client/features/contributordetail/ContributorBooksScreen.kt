@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.contributordetail
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -170,7 +171,7 @@ private fun HybridLayout(
         val standaloneColumns = standaloneGridColumns(maxWidth - STANDALONE_GRID_MARGIN * 2)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(bottom = 32.dp + bottomClearance()),
         ) {
             // Condensed header
             item(key = ITEM_HEADER, contentType = ITEM_HEADER) {
@@ -229,7 +230,7 @@ private fun GridOnlyLayout(
             PaddingValues(
                 start = Spacing.screenMargin,
                 end = Spacing.screenMargin,
-                bottom = 32.dp,
+                bottom = 32.dp + bottomClearance(),
             ),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

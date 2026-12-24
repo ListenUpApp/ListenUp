@@ -614,7 +614,7 @@ private fun <T> offsetsOf(
 internal const val VIRTUAL_LIST_PROBE = "virtual-list"
 
 /** The shell's content region, for a list whose [Scrollport] has not recorded its element. */
-private const val SCROLLPORT_SELECTOR = ".shell-main"
+internal const val SCROLLPORT_SELECTOR = ".shell-main"
 
 /** How far beyond the viewport to keep rendered, so a fast scroll does not outrun the window. */
 private const val OVERSCAN_PX = 600

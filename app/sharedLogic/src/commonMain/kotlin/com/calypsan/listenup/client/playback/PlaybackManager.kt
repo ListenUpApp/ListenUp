@@ -92,6 +92,16 @@ interface PlaybackManager :
     /** Set the current book ID — call only when playback is confirmed to proceed. */
     fun activateBook(bookId: BookId)
 
+    /** The listener has picked the place the paused book plays from next, so it isn't backed up for the time away. */
+    fun forgetPause()
+
+    /**
+     * The player is about to be emptied for another load. Where its book has got to is recorded, and nothing the player
+     * reports from here on is taken for it, until the next [startPlayback]: an emptied player reads 0. Nothing to do where
+     * something else watches the player (Android's service).
+     */
+    fun letGoOfPlayer()
+
     /**
      * Prepare for playback of a book, through [PlaybackPreparer.prepare] — the playback choke point.
      *

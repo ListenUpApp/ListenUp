@@ -94,6 +94,8 @@ import com.calypsan.listenup.client.presentation.discover.ActivityFeedViewModel
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.discover.LeaderboardViewModel
 import com.calypsan.listenup.client.presentation.genredestination.GenreDestinationViewModel
+import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
+import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
 import com.calypsan.listenup.client.presentation.home.HomeStatsViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
 import com.calypsan.listenup.client.presentation.invite.ClaimInviteViewModel
@@ -373,6 +375,15 @@ object KoinHelper {
     fun getHomeViewModel(): HomeViewModel = resolve(HomeViewModel::class)
 
     fun getHomeStatsViewModel(): HomeStatsViewModel = resolve(HomeStatsViewModel::class)
+
+    /** Every book's history, or [bookId]'s, opened at the day [openAt] (ISO-8601) or at the top. */
+    fun getListeningHistoryViewModel(
+        bookId: String?,
+        openAt: String?,
+    ): ListeningHistoryViewModel = resolveWithParams(ListeningHistoryViewModel::class, [bookId, openAt])
+
+    fun getBookListeningViewModel(bookId: String): BookListeningViewModel =
+        resolveWithParams(BookListeningViewModel::class, [bookId])
 
     fun getMyShelvesViewModel(): MyShelvesViewModel = resolve(MyShelvesViewModel::class)
 

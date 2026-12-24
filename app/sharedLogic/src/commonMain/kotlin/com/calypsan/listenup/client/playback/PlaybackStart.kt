@@ -11,9 +11,19 @@ sealed interface PlaybackStart {
     /** The reconciled saved position, backed up by auto-rewind (a plain Play, a Retry, Listen again). */
     data object Resume : PlaybackStart
 
-    /** Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber). */
+    /**
+     * Where the book was, to go on as before: [Resume], except that a finished book goes on from its saved place and
+     * stays finished, where a Play would start it over.
+     */
+    data object GoOn : PlaybackStart
+
+    /**
+     * Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber), or where the
+     * engine was. [isGoingOn] when a failure broke off their listen, which goes on from there as before ([GoOn]).
+     */
     data class At(
         val positionMs: Long,
+        val isGoingOn: Boolean = false,
     ) : PlaybackStart
 
     /**
@@ -24,6 +34,10 @@ sealed interface PlaybackStart {
         val moves: List<PlaybackMove>,
     ) : PlaybackStart
 }
+
+/** Whether this start goes on with a listen, so that a finished book stays finished. */
+internal val PlaybackStart.goesOn: Boolean
+    get() = this == PlaybackStart.GoOn || (this is PlaybackStart.At && isGoingOn)
 
 /** One relative move, measured from wherever the listener is when it is applied. */
 sealed interface PlaybackMove {
@@ -67,7 +81,7 @@ internal fun PlaybackStart.then(
     durationMs: Long,
 ): PlaybackStart =
     when (this) {
-        PlaybackStart.Resume -> {
+        PlaybackStart.Resume, PlaybackStart.GoOn -> {
             PlaybackStart.Moved([move])
         }
 
@@ -76,8 +90,14 @@ internal fun PlaybackStart.then(
         }
 
         is PlaybackStart.At -> {
-            PlaybackStart.At(
-                landingMs(fromMs = positionMs, moves = [move], chapters = chapters, durationMs = durationMs),
+            copy(
+                positionMs =
+                    landingMs(
+                        fromMs = positionMs,
+                        moves = [move],
+                        chapters = chapters,
+                        durationMs = durationMs,
+                    ),
             )
         }
     }

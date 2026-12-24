@@ -150,6 +150,13 @@ final class Dependencies: Sendable {
     func createBookRatingsViewModel(bookId: String) -> BookRatingsViewModel {
         KoinHelper.shared.getBookRatingsViewModel(bookId: bookId)
     }
+    /// `bookId` nil is every book; `openAt` is the ISO-8601 day to open at, or nil for the top.
+    func createListeningHistoryViewModel(bookId: String?, openAt: String?) -> ListeningHistoryViewModel {
+        KoinHelper.shared.getListeningHistoryViewModel(bookId: bookId, openAt: openAt)
+    }
+    func createBookListeningViewModel(bookId: String) -> BookListeningViewModel {
+        KoinHelper.shared.getBookListeningViewModel(bookId: bookId)
+    }
     func createSeriesDetailViewModel() -> SeriesDetailViewModel { KoinHelper.shared.getSeriesDetailViewModel() }
     func createSeriesEditViewModel() -> SeriesEditViewModel { KoinHelper.shared.getSeriesEditViewModel() }
     /// The editor of exactly this reading order. Parametrized, so a fresh instance per order.

@@ -15,6 +15,7 @@ import com.calypsan.listenup.web.ViewportFrames
 import com.calypsan.listenup.web.awaitFrame
 import com.calypsan.listenup.web.design.LocalCoverThemes
 import com.calypsan.listenup.web.design.WebIcon
+import com.calypsan.listenup.web.features.listeninghistory.awaitUntil
 import com.calypsan.listenup.web.shell.NavEntry
 import com.calypsan.listenup.web.shell.NavSection
 import com.calypsan.listenup.web.shell.Shell
@@ -80,14 +81,11 @@ class NowPlayingPagePhoneTest :
             val frame = phonePage(two, actions = nowPlayingActions(onOpenContributor = { opened += it }))
             awaitFrame()
             frame.find(".np-more button[aria-haspopup=menu]").click()
-            awaitFrame()
-            val rows =
-                frame.host.ownerDocument!!
-                    .querySelectorAll(".menu-i")
-                    .asList()
-                    .map { it as HTMLElement }
-            withClue(rows.map { it.textContent }) { rows.any { it.textContent == "Go to author…" } shouldBe true }
-            rows.first { it.textContent == "Go to author…" }.click()
+
+            fun goToAuthor() = frame.findAll(".menu-i").find { it.textContent == "Go to author…" }
+            // The row comes once the page has asked its window for the width, which a busy machine may put off.
+            awaitUntil("Go to author… in More") { goToAuthor() != null }
+            goToAuthor()!!.click()
             awaitFrame()
             val links =
                 frame.host.ownerDocument!!

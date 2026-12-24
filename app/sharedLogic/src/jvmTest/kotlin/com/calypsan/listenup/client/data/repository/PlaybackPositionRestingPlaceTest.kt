@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.result.AppResult
@@ -163,6 +164,7 @@ private fun withRepository(block: suspend (PlaybackPositionRepositoryImpl, Liste
                             sender = { AppResult.Success(Unit) },
                         ),
                     authSession = FakeAuthSession(userId = "u1"),
+                    deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                 )
             block(repository, db)
         } finally {

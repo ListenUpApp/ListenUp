@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
 import com.calypsan.listenup.client.features.bulkedit.bulkEditAppliedMessage
 import com.calypsan.listenup.client.features.documentviewer.DocumentViewerScreen
 import com.calypsan.listenup.client.features.genredestination.GenreDestinationScreen
+import com.calypsan.listenup.client.features.listeninghistory.BookListeningRow
 import com.calypsan.listenup.client.navigation.playerNavigation
 import com.calypsan.listenup.client.navigation.popFrom
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import com.calypsan.listenup.client.navigation.ContributorDetail
 import com.calypsan.listenup.client.navigation.DocumentViewer
 import com.calypsan.listenup.client.navigation.GenreDestination
 import com.calypsan.listenup.client.navigation.ListDetailScene
+import com.calypsan.listenup.client.navigation.ListeningHistory
 import com.calypsan.listenup.client.navigation.MatchDetails
 import com.calypsan.listenup.client.navigation.MatchSubject
 import com.calypsan.listenup.client.navigation.SeriesDetail
@@ -89,6 +91,13 @@ internal fun EntryProviderScope<NavKey>.bookEntries(
                     backStack.add(UserProfile(userId))
                 },
                 onSeeAllReaders = { id -> backStack.add(BookReaders(id)) },
+                listeningRow = { modifier ->
+                    BookListeningRow(
+                        bookId = args.bookId,
+                        onClick = { backStack.add(ListeningHistory(bookId = args.bookId)) },
+                        modifier = modifier,
+                    )
+                },
                 onFindHardcoverMatch = { id -> backStack.add(HardcoverMatch(id)) },
                 onCollectionClick = { id -> backStack.add(AdminCollectionDetail(id)) },
                 onOpenDocumentViewer = { localPath, bookTitle ->

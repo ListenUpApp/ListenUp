@@ -15,6 +15,19 @@ import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
 import com.calypsan.listenup.client.features.home.components.HOME_STATS_CHART_TAG
+import com.calypsan.listenup.client.features.home.components.HOME_STATS_DAY_TAG
+import com.calypsan.listenup.client.testing.AtFontScale
+import com.calypsan.listenup.client.testing.assertNotClipped
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
+import io.kotest.matchers.comparables.shouldBeLessThan
 import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
 import io.kotest.matchers.shouldBe
 import androidx.compose.ui.text.style.TextDirection
@@ -24,12 +37,17 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Spec §2.6 on Android: one streak rule, a chart with words, the leaderboard one tap away. */
 @RunWith(RobolectricTestRunner::class)
 class HomeStatsCardTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    /** The footer's link, not the genre of the same name. */
+    private val historyLink = hasText("History") and hasClickAction()
 
     private fun week(
         current: Int,
@@ -45,9 +63,21 @@ class HomeStatsCardTest {
     private fun show(
         stats: HomeStatsUiState,
         onOpenLeaderboard: () -> Unit = {},
+        onOpenHistory: (date: String?) -> Unit = {},
         onRetry: () -> Unit = {},
+        fontScale: Float = 1f,
     ) = composeRule.setContent {
-        MaterialTheme { HomeStatsCard(stats, isWide = false, onOpenLeaderboard = onOpenLeaderboard, onRetry = onRetry) }
+        AtFontScale(fontScale) {
+            MaterialTheme {
+                HomeStatsCard(
+                    stats = stats,
+                    isWide = false,
+                    onOpenLeaderboard = onOpenLeaderboard,
+                    onOpenHistory = onOpenHistory,
+                    onRetry = onRetry,
+                )
+            }
+        }
     }
 
     @Test
@@ -62,7 +92,13 @@ class HomeStatsCardTest {
     fun `in a right-to-left layout the streak reads 1-day streak, not day streak-1`() {
         composeRule.setContent {
             RightToLeft {
-                HomeStatsCard(week(current = 1, best = 1), isWide = false, onOpenLeaderboard = {}, onRetry = {})
+                HomeStatsCard(
+                    stats = week(current = 1, best = 1),
+                    isWide = false,
+                    onOpenLeaderboard = {},
+                    onOpenHistory = {},
+                    onRetry = {},
+                )
             }
         }
         composeRule.onNodeWithText("1-day streak").textDirection() shouldBe TextDirection.ContentOrLtr
@@ -92,8 +128,65 @@ class HomeStatsCardTest {
     @Test
     fun `the chart reads every day, oldest first, ending with today`() {
         show(week(current = 5, best = 12))
-        composeRule.onNodeWithContentDescription("Listening per day, oldest to today:", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("today 1h 20m", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithTag(HOME_STATS_DAY_TAG).fetchSemanticsNodes().map {
+            it.config[SemanticsProperties.ContentDescription].single()
+        } shouldBe
+            [
+                "Thursday, 1 hour 10 minutes. Open this day",
+                "Friday, 2 hours 5 minutes. Open this day",
+                "Saturday, 1 hour 40 minutes. Open this day",
+                "Sunday, 25 minutes. Open this day",
+                "Monday, nothing",
+                "Tuesday, 1 hour 32 minutes. Open this day",
+                "Today, 1 hour 20 minutes. Open this day",
+            ]
+    }
+
+    @Test
+    fun `a day's column opens the history at that day, above a short bar too`() {
+        val opened = mutableListOf<String?>()
+        show(week(current = 5, best = 12), onOpenHistory = { opened += it })
+        composeRule
+            .onNodeWithContentDescription("Sunday", substring = true)
+            .assertHeightIsAtLeast(48.dp)
+            .performTouchInput { click(topCenter + Offset(0f, 2f)) }
+        opened shouldBe ["2026-12-13"]
+    }
+
+    @Test
+    fun `a day with nothing in it is no button`() {
+        show(week(current = 5, best = 12))
+        composeRule.onNodeWithContentDescription("Monday, nothing").assertHasNoClickAction()
+    }
+
+    @Test
+    fun `History opens the newest day, beside Leaderboard`() {
+        val opened = mutableListOf<String?>()
+        show(week(current = 5, best = 12), onOpenHistory = { opened += it })
+        composeRule.onNode(historyLink).performClick()
+        opened shouldBe [null]
+        composeRule.onNodeWithText("Leaderboard").assertIsDisplayed()
+    }
+
+    /** Tall enough for the whole card, which Home scrolls. */
+    @Config(qualifiers = "w358dp-h1240dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test
+    fun `at 200 percent text the footer's links move under the streak, whole`() {
+        show(week(current = 5, best = 12), fontScale = 2f)
+        val streak = composeRule.onNodeWithText("Best streak 12 days").getUnclippedBoundsInRoot()
+        composeRule.onNode(historyLink).getUnclippedBoundsInRoot().top shouldBeGreaterThanOrEqualTo streak.bottom
+        composeRule.onNodeWithText("Leaderboard", useUnmergedTree = true).assertNotClipped()
+    }
+
+    /** The card is as wide as here on a 390 dp phone, inside the page's margins. */
+    @Config(qualifiers = "w358dp-h844dp")
+    @Test
+    fun `on an ordinary phone the footer's links stand beside the streak`() {
+        show(week(current = 5, best = 12))
+        val streak = composeRule.onNodeWithText("Best streak 12 days").getUnclippedBoundsInRoot()
+        composeRule.onNode(historyLink).getUnclippedBoundsInRoot().top shouldBeLessThan streak.bottom
+        composeRule.onNodeWithText("Leaderboard").getUnclippedBoundsInRoot().top shouldBeLessThan streak.bottom
     }
 
     @Test
@@ -145,4 +238,4 @@ class HomeStatsCardTest {
 
 /** Day buckets from [seconds], today first; today is a Wednesday (ISO 3) and each earlier bucket steps back a weekday. */
 private fun wednesdayWeek(vararg seconds: Long): List<DayBucket> =
-    seconds.mapIndexed { i, s -> DayBucket(i, s, isoDayOfWeek = (2 - i).mod(7) + 1) }
+    seconds.mapIndexed { i, s -> DayBucket(i, s, date = "2026-12-${16 - i}") }

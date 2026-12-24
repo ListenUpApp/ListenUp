@@ -12,19 +12,17 @@ import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
 import com.calypsan.listenup.web.design.ButtonSize
 import com.calypsan.listenup.web.design.Cover
+import com.calypsan.listenup.web.design.CrumbStep
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.Panel
+import com.calypsan.listenup.web.design.PathCrumb
 import com.calypsan.listenup.web.design.ProgressBar
 import com.calypsan.listenup.web.design.ProgressLook
 import com.calypsan.listenup.web.design.WebIcon
 import com.calypsan.listenup.web.design.coverUrl
-import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H3
 import org.jetbrains.compose.web.dom.H4
-import org.jetbrains.compose.web.dom.Li
-import org.jetbrains.compose.web.dom.Nav
-import org.jetbrains.compose.web.dom.Ol
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.jetbrains.compose.web.dom.Button as DomButton
@@ -32,9 +30,7 @@ import org.jetbrains.compose.web.dom.Button as DomButton
 /**
  * The trail above a series: Library, then every series above this one, then this one.
  *
- * A `<nav aria-label="Series path">` around an `<ol>`, the current page marked `aria-current`, the
- * "›" between steps drawn as pseudo-content so it is never read aloud. Every step but the last is a
- * real control with a full-size target; a step pushes the ancestor's page, so Back still returns.
+ * A step pushes the ancestor's page, so Back still returns.
  */
 @Composable
 internal fun SeriesPathCrumb(
@@ -44,43 +40,13 @@ internal fun SeriesPathCrumb(
     onOpenSeries: (String) -> Unit,
 ) {
     // en.json's series.path_a11y
-    Nav(attrs = {
-        classes("crumb", "sd-path")
-        attr("aria-label", "Series path")
-    }) {
-        Ol {
-            Li { CrumbLink("Library", onOpenLibrary) }
-            ancestors.forEach { ancestor ->
-                key(ancestor.id) { Li { CrumbLink(ancestor.name) { onOpenSeries(ancestor.id) } } }
-            }
-            Li {
-                Span(attrs = {
-                    classes("cur")
-                    attr("aria-current", "page")
-                }) { Text(current) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CrumbLink(
-    label: String,
-    onOpen: () -> Unit,
-) {
-    // No `href` — the trail is driven by the router — so the link is made reachable by hand: an `<a>`
-    // without one is not a tab stop and ignores Enter. Same contract as the design Breadcrumb.
-    A(attrs = {
-        attr("role", "link")
-        tabIndex(0)
-        onClick { onOpen() }
-        onKeyDown { event ->
-            if (event.key == "Enter") {
-                event.preventDefault()
-                onOpen()
-            }
-        }
-    }) { Text(label) }
+    PathCrumb(
+        label = "Series path",
+        steps =
+            [CrumbStep("Library", onOpenLibrary)] +
+                ancestors.map { ancestor -> CrumbStep(ancestor.name) { onOpenSeries(ancestor.id) } },
+        current = current,
+    )
 }
 
 /**

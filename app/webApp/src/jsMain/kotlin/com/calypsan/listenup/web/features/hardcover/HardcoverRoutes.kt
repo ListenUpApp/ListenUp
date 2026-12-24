@@ -51,7 +51,8 @@ internal fun HardcoverRoute(
             HardcoverSyncStatus.Problem(HardcoverSyncProblem.SYNC_NOW_FAILED)
     LaunchedEffect(syncNowFailed) {
         if (syncNowFailed) {
-            onActionToast(SYNC_NOW_FAILED_NOTICE, ToastTone.Failure, ToastAction("Try again", session.onSyncNow))
+            val again = ToastAction("Try again", onAction = session.onSyncNow)
+            onActionToast(SYNC_NOW_FAILED_NOTICE, ToastTone.Failure, again)
         }
     }
     LaunchedEffect(session) {
@@ -151,7 +152,7 @@ internal fun HardcoverMatchRoute(
                     onActionToast(
                         linkedToastText(event.picked),
                         ToastTone.Notice,
-                        ToastAction("Undo", session.onUndoLink),
+                        ToastAction("Undo", onAction = session.onUndoLink),
                     )
                     router.replace(Routes.Book.detail(bookId))
                 }

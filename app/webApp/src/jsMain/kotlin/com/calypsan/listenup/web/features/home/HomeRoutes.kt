@@ -45,6 +45,8 @@ internal fun HomeRoute(
             onOpenDiscover = { router.navigate(Routes.discover) },
             onOpenInProgress = { router.navigate(Routes.libraryInProgress) },
             onOpenLeaderboard = { router.navigate(Routes.discoverLeaderboard) },
+            onOpenHistory = { router.navigate(Routes.history) },
+            onOpenDay = { date -> router.navigate(Routes.historyAt(date)) },
             onSeeAllShelves = { router.navigate(Routes.shelves) },
             onOpenShelf = { id -> router.navigate(Routes.shelf(id)) },
             onCreateShelf = { router.navigate(Routes.newShelf) },

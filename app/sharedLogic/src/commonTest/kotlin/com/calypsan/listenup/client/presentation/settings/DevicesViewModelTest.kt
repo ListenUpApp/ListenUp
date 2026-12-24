@@ -29,7 +29,7 @@ import kotlinx.coroutines.test.setMain
  * Tests for [DevicesViewModel].
  *
  * Covers:
- * - Name precedence: label > deviceName > deviceModel > userAgent > "Unknown device"
+ * - Each row is named by the one function that names devices, with a last resort when nothing is known
  * - Secondary descriptor join (platform/version + client/version), blank-safe
  * - listSessions success → [DevicesUiState.Ready] with resolved rows
  * - revokeDevice success → reload reflects the removed row
@@ -50,13 +50,24 @@ class DevicesViewModelTest :
 
         // ========== Pure resolution helpers ==========
 
-        test("name precedence: label > deviceName > deviceModel > userAgent > Unknown device") {
-            DevicesViewModel.resolveName("My iPhone", "Simon's iPhone", "iPhone15,2", "UA") shouldBe "My iPhone"
-            DevicesViewModel.resolveName(null, "Simon's iPhone", "iPhone15,2", "UA") shouldBe "Simon's iPhone"
-            DevicesViewModel.resolveName(null, null, "Pixel 10", "UA") shouldBe "Pixel 10"
-            DevicesViewModel.resolveName(null, null, null, "Chrome") shouldBe "Chrome"
-            DevicesViewModel.resolveName(null, null, null, null) shouldBe "Unknown device"
-            DevicesViewModel.resolveName("  ", null, "Pixel 10", null) shouldBe "Pixel 10"
+        test("a row is named from everything the session knows about its device") {
+            runTest {
+                val repo =
+                    fakeRepo(
+                        [
+                            summary("named", label = "Kitchen", deviceName = "iPhone", deviceModel = "iPhone15,2"),
+                            summary("model", deviceName = "iPhone", deviceModel = "iPhone15,2"),
+                            summary("browser", userAgent = "Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/145.0"),
+                            summary("nothing"),
+                        ],
+                    )
+                DevicesViewModel(repo, ErrorBus()).uiState.test {
+                    val ready = awaitUntil { it is DevicesUiState.Ready } as DevicesUiState.Ready
+                    ready.devices.map { it.displayName } shouldBe
+                        ["Kitchen", "iPhone 14 Pro", "Firefox on Linux", "Unknown device"]
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
         }
 
         test("secondary descriptor joins platform/version + client/version, blank-safe") {

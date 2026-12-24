@@ -21,6 +21,10 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.domain.model.BookDocument
 import com.calypsan.listenup.client.domain.model.BookVisibility
+import com.calypsan.listenup.client.domain.history.ListeningTotals
+import com.calypsan.listenup.web.features.listeninghistory.HistoryLinkRow
+import com.calypsan.listenup.web.features.listeninghistory.HistoryWords
+import com.calypsan.listenup.web.nav.Routes
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailMenuItem
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailRow
@@ -153,6 +157,10 @@ fun BookDetailPage(
     onOpenChapterMap: () -> Unit,
     /** The files page (`/book/{id}/files`), from the Details panel. */
     onOpenFiles: () -> Unit,
+    /** What the reader's own listening of this book adds up to, or null for no row. */
+    listening: ListeningTotals? = null,
+    /** That listening, day by day (`/book/{id}/history`). */
+    onOpenListening: () -> Unit,
     bookId: String? = null,
     /**
      * Delete this book's folder from the server (admin-only; the menu gates it). The confirm dialog
@@ -218,6 +226,8 @@ fun BookDetailPage(
             readers = readers,
             onRetryConnection = onRetryConnection,
             onOpenFiles = onOpenFiles,
+            listening = listening,
+            onOpenListening = onOpenListening,
         )
 
         when (state) {
@@ -338,6 +348,8 @@ private fun SharedHeader(
     readers: BookReadersUiState,
     onRetryConnection: () -> Unit,
     onOpenFiles: () -> Unit,
+    listening: ListeningTotals?,
+    onOpenListening: () -> Unit,
 ) {
     // Error renders no header at all: a page that cannot show the book must not show a cover and
     // the word "Loading" above the reason it failed. `BookDetailPanesTest` and `BookDetailTest`
@@ -409,6 +421,14 @@ private fun SharedHeader(
                         onDeleteBook = onDeleteBook,
                         onClearDeleteError = onClearDeleteError,
                     )
+                    listening?.let { totals ->
+                        HistoryLinkRow(
+                            label = HistoryWords.YOUR_LISTENING,
+                            detail = HistoryWords.totals(totals),
+                            route = Routes.Book.history(id),
+                            onOpen = onOpenListening,
+                        )
+                    }
                     // Who else is reading, under the actions: one link to the Readers panel.
                     (readers as? BookReadersUiState.Data)?.let { HeroSocialLine(it.summary) }
                 }

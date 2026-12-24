@@ -80,6 +80,8 @@ fun BookDetailScreen(
     onOpenDocumentViewer: (localPath: String, bookTitle: String) -> Unit = { _, _ -> },
     /** Open with the Readers section in view, once: Home's finishers line. */
     landOnReaders: Boolean = false,
+    /** The reader's own history with the book, under the actions: a slot, so a test needs no view model for it. */
+    listeningRow: @Composable (Modifier) -> Unit = {},
     /** The receipt after Match details applied; a slot so a test can render the screen without its ViewModel. */
     matchReceipt: @Composable (
         Modifier,
@@ -193,6 +195,7 @@ fun BookDetailScreen(
                         onFindHardcoverMatch = onFindHardcoverMatch,
                         onCollectionClick = onCollectionClick,
                         landOnReaders = landOnReaders,
+                        listeningRow = listeningRow,
                     )
                     // The receipt after Match details applied, above the mini player.
                     matchReceipt(
@@ -264,6 +267,8 @@ fun BookDetailContent(
     isPreparing: Boolean = false,
     /** Book Detail's last-match row ("Details matched … · See what changed · Undo last match"), under the actions. */
     lastMatchRow: @Composable (Modifier) -> Unit = {},
+    /** The reader's own history with the book, directly under the actions. */
+    listeningRow: @Composable (Modifier) -> Unit = {},
     /** Scroll the Readers section into view once, on arrival. */
     landOnReaders: Boolean = false,
 ) {
@@ -285,6 +290,7 @@ fun BookDetailContent(
             documents = documents,
             isPreparing = isPreparing,
             lastMatchRow = lastMatchRow,
+            listeningRow = listeningRow,
             landOnReaders = landOnReaders,
         )
     } else {
@@ -295,6 +301,7 @@ fun BookDetailContent(
             documents = documents,
             isPreparing = isPreparing,
             lastMatchRow = lastMatchRow,
+            listeningRow = listeningRow,
             landOnReaders = landOnReaders,
         )
     }

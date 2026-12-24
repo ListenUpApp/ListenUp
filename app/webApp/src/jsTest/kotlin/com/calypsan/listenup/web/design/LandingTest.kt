@@ -64,7 +64,7 @@ class LandingTest :
             landing.value = Landing(TARGET, name = "Bedtime")
             val frame = mount()
 
-            awaitThat("the row to light") { frame.litRow() == TARGET }
+            frame.awaitLit(TARGET)
             val port = frame.rect(frame.find(".shell-main"))
             val row = frame.find("[data-landing=$TARGET]")
             awaitThat("the row to come up") { frame.rect(row).top < port.top + port.height / 2 }
@@ -92,7 +92,7 @@ class LandingTest :
             delay(300)
             rowsLoaded.value = true
 
-            awaitThat("the late row to light") { frame.litRow() == TARGET }
+            frame.awaitLit(TARGET)
             delay(LIT_MS / 2)
             frame.litRow() shouldBe TARGET
         }
@@ -135,7 +135,8 @@ class LandingTest :
             landing.value = Landing(TARGET, name = "Bedtime")
             val frame = mount()
             val main = frame.find(".shell-main")
-            awaitThat("the row to come up") { frame.litRow() == TARGET && main.scrollTop > 0.0 }
+            frame.awaitLit(TARGET)
+            awaitThat("the row to come up") { main.scrollTop > 0.0 }
 
             main.dispatchEvent(Event("wheel"))
             main.scrollTop = 0.0
@@ -166,7 +167,8 @@ class LandingTest :
             val main = frame.find(".shell-main")
             // Some browsers would hold the row themselves; not all do.
             main.style.setProperty("overflow-anchor", "none")
-            awaitThat("the row to come up") { frame.litRow() == TARGET && main.scrollTop > 0.0 }
+            frame.awaitLit(TARGET)
+            awaitThat("the row to come up") { main.scrollTop > 0.0 }
             val port = frame.rect(main)
             val scrolled = main.scrollTop
             val tall = main.scrollHeight
@@ -182,7 +184,7 @@ class LandingTest :
         test("the same landing does not light the row again when the row is drawn afresh") {
             landing.value = Landing(TARGET, name = "Bedtime")
             val frame = mount()
-            awaitThat("the row to light") { frame.litRow() == TARGET }
+            frame.awaitLit(TARGET)
             awaitThat("the light to go out") { frame.litRow() == null }
 
             rowsLoaded.value = false
@@ -197,7 +199,7 @@ class LandingTest :
             val frame = mount()
             val before = frame.rows().map { it.getBoundingClientRect().height }
             landing.value = Landing(TARGET, name = "Bedtime")
-            awaitThat("the row to light") { frame.litRow() == TARGET }
+            frame.awaitLit(TARGET)
 
             frame.rows().map { it.getBoundingClientRect().height } shouldBe before
         }

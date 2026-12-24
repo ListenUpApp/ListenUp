@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.contributordetail
 
+import androidx.compose.foundation.layout.padding
+import com.calypsan.listenup.client.design.components.bottomClearance
+import com.calypsan.listenup.client.design.components.ScreenMessages
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import androidx.compose.material3.LocalContentColor
 import com.calypsan.listenup.api.dto.image.ImageFrame
@@ -206,10 +209,9 @@ fun ContributorDetailScreen(
             }
         }
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        ScreenMessages(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomClearance())) {
+            SnackbarHost(snackbarHostState)
+        }
     }
 }
 

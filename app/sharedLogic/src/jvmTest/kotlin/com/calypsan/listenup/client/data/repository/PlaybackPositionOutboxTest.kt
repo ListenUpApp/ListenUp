@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.result.AppResult
@@ -63,6 +64,7 @@ class PlaybackPositionOutboxTest :
                         sender = { AppResult.Success(Unit) },
                     ),
                 authSession = FakeAuthSession(userId = "u1"),
+                deviceInfo = { DeviceInfo(deviceName = "Test phone") },
             )
 
         suspend fun singleQueuedRequest(db: ListenUpDatabase): RecordPositionRequest {
@@ -84,6 +86,7 @@ class PlaybackPositionOutboxTest :
                 transactionRunner = RoomTransactionRunner(db),
                 pendingQueue = PendingOperationQueue(dao = throwingDao, sender = { AppResult.Success(Unit) }),
                 authSession = FakeAuthSession(userId = "u1"),
+                deviceInfo = { DeviceInfo(deviceName = "Test phone") },
             )
         }
 
@@ -184,6 +187,23 @@ class PlaybackPositionOutboxTest :
                     val request = singleQueuedRequest(db)
                     request.positionMs shouldBe 0L
                     request.finished shouldBe false
+                } finally {
+                    db.close()
+                }
+            }
+        }
+
+        test("a re-listen that begins elsewhere than the start is sent there, not finished") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                try {
+                    val repo = repoAgainst(db)
+                    val bookId = BookId("b1")
+                    db.playbackPositionDao().save(playedEntity(bookId).copy(isFinished = true))
+
+                    repo.savePlaybackState(bookId, PlaybackUpdate.Restart(positionMs = 12_000L)).shouldBeInstanceOf<AppResult.Success<*>>()
+
+                    singleQueuedRequest(db).run { [positionMs, finished] } shouldBe [12_000L, false]
                 } finally {
                     db.close()
                 }

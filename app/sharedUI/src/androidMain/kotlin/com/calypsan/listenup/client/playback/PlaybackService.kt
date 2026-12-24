@@ -115,6 +115,7 @@ class PlaybackService :
     private val playbackStateWriter: PlaybackStateWriter by profile.held { get() }
     private val reporter: PlaybackProgressReporter by profile.held { get() }
     private val progressTracker: ProgressTracker by profile.held { get() }
+    private val playerSession: PlayerSession by profile.held { get() }
     private val listeningEventRecorder: ListeningEventRecorder by profile.held { get() }
     private val loadedBookRepository: LoadedBookRepository by profile.held { get() }
     private val errorHandler: PlaybackErrorHandler by profile.held { get() }
@@ -152,6 +153,7 @@ class PlaybackService :
             listeningSpans = listeningEventRecorder.asListeningSpans(),
             sleepTimerManager = sleepTimerManager,
             refusalNotifier = refusalNotifier,
+            goesOnAfterFailure = { it == playerSession.brokenOffBookId },
         )
     }
 
@@ -166,6 +168,22 @@ class PlaybackService :
         object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) =
                 bookkeeper.handleIsPlayingChanged(TransportSource.CAST, isPlaying)
+
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int,
+            ) {
+                if (!playWhenReady) bookkeeper.continuity.broken()
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+                bookkeeper.continuity.moved(newPosition.mediaItemIndex, newPosition.positionMs)
+            }
         }
     }
 
@@ -272,7 +290,8 @@ class PlaybackService :
         // with a relative rewind once one applies. The seek itself lives in AutoRewindSeeker,
         // which holds only the PlaybackTransport seam — see its KDoc for why aiming this at the
         // session player was a production bug, and why "unreachable" beats "documented".
-        val autoRewindSeeker = AutoRewindSeeker(this) { playbackManager.currentTimeline.value }
+        val autoRewindSeeker =
+            AutoRewindSeeker(this, bookkeeper.continuity::appSeeks) { playbackManager.currentTimeline.value }
         reporter.onAutoRewindSeek = { rewindMs ->
             autoRewindSeeker.seekBack(rewindMs)?.let { playbackManager.updatePosition(it) }
         }

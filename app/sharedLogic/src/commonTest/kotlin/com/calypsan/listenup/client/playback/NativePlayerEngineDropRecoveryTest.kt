@@ -23,7 +23,7 @@ import kotlinx.coroutines.test.runTest
  */
 class NativePlayerEngineDropRecoveryTest :
     FunSpec({
-        test("a drop mid-listen prepares the book again after a second, from its saved place") {
+        test("a drop mid-listen prepares the book again after a second, to go on from its saved place") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
                 try {
@@ -45,9 +45,36 @@ class NativePlayerEngineDropRecoveryTest :
                         advanceTimeBy(1)
                         runCurrent()
                         awaitItem().shouldBeInstanceOf<EngineCommand.Load>().generation shouldBe 2
-                        starts shouldBe [PlaybackStart.Resume, PlaybackStart.Resume]
+                        starts shouldBe [PlaybackStart.Resume, PlaybackStart.GoOn]
                         engine.error.value shouldBe null
                         engine.phase.value shouldBe EnginePhase.BUFFERING
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a skip while a drop recovers goes on with the listen from there") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val starts = mutableListOf<PlaybackStart>()
+                    val engine =
+                        NativePlayerEngine(prepare = { id, start ->
+                            starts += start
+                            AppResult.Success(preparedPlaybackFor(id.value))
+                        }, scope = scope)
+                    engine.commands.test {
+                        engine.load(BookId("a"), start = PlaybackStart.Resume)
+                        awaitItem()
+                        engine.onPhase(1, EnginePhase.PLAYING)
+                        engine.reportConnectionLost(1, null)
+                        engine.seekTo(90_000)
+                        engine.seekTo(60_000)
+                        advanceTimeBy(1_001)
+                        awaitItem().shouldBeInstanceOf<EngineCommand.Load>()
+                        starts.last() shouldBe PlaybackStart.At(60_000, isGoingOn = true)
                     }
                 } finally {
                     scope.cancel()

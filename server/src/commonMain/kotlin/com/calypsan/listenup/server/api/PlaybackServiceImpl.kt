@@ -23,6 +23,7 @@ import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.ListeningEventRepository
 import com.calypsan.listenup.server.services.PlaybackPositionRepository
+import com.calypsan.listenup.server.services.RelistenUndo
 import com.calypsan.listenup.server.transcode.TranscodeDecision
 import com.calypsan.listenup.server.transcode.TranscodePolicy
 import com.calypsan.listenup.server.transcode.TranscodeSettings
@@ -198,6 +199,7 @@ internal class PlaybackServiceImpl(
             hasCustomBoost = request.hasCustomBoost,
             startedAt = request.startedAt,
             finishedCardDismissedAt = request.finishedCardDismissedAt,
+            undo = RelistenUndo(request.deviceLabel).takeIf { request.undoesRelisten },
             readingOrderEntryId = request.readingOrderEntryId,
             listeningCountsFrom = request.listeningCountsFrom,
             partsQuestionAt = request.partsQuestionAt,

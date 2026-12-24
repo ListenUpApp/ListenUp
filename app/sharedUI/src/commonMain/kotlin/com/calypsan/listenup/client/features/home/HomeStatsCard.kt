@@ -4,11 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
@@ -27,24 +30,20 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.design.util.isLargeFontScale
 import com.calypsan.listenup.client.features.home.components.DailyListeningChart
 import com.calypsan.listenup.client.features.home.components.GenreBreakdownBars
 import com.calypsan.listenup.client.presentation.home.HomeStatsUiState
-import com.calypsan.listenup.client.presentation.home.weekChartColumns
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_try_again
+import listenup.composeapp.generated.resources.history_link
 import listenup.composeapp.generated.resources.home_best_streak_days
 import listenup.composeapp.generated.resources.home_best_streak_one_day
-import listenup.composeapp.generated.resources.home_chart_a11y
-import listenup.composeapp.generated.resources.home_chart_today_a11y
 import listenup.composeapp.generated.resources.home_couldnt_load_stats
 import listenup.composeapp.generated.resources.home_hours_minutes
 import listenup.composeapp.generated.resources.home_leaderboard
@@ -54,7 +53,6 @@ import listenup.composeapp.generated.resources.home_streak_chip
 import listenup.composeapp.generated.resources.home_top_genres
 import listenup.composeapp.generated.resources.home_your_last_7_days
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.seconds
 
 private const val SECONDS_PER_HOUR = 3_600L
 private const val SECONDS_PER_MINUTE = 60L
@@ -62,6 +60,7 @@ private val PhoneChartHeight = 120.dp
 private val WideChartHeight = 110.dp
 private val MinTouchTarget = 48.dp
 private val StreakChipHeight = 40.dp
+private val FooterChevronSize = 16.dp
 private val InvitationStroke = 1.dp
 private val InvitationCorner = 28.dp
 private const val DASH = 6f
@@ -74,12 +73,15 @@ internal const val HOME_STATS_SKELETON_TAG = "home-stats-skeleton"
  * "Your last 7 days". Stateless: the screen hands it [stats] from `HomeStatsViewModel`. Loading is a
  * skeleton the size of the data; a new listener sees a one-line dashed invitation, never a zero chart; an
  * error says so quietly with **Try again**, which [onRetry] answers with `refresh()`.
+ *
+ * @param onOpenHistory opens the listening history, at a day (ISO-8601) when one of the bars was pressed.
  */
 @Composable
 internal fun HomeStatsCard(
     stats: HomeStatsUiState,
     isWide: Boolean,
     onOpenLeaderboard: () -> Unit,
+    onOpenHistory: (date: String?) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,7 +126,12 @@ internal fun HomeStatsCard(
                 }
 
                 is HomeStatsUiState.Data -> {
-                    StatsData(stats, isWide, onOpenLeaderboard)
+                    StatsData(
+                        stats = stats,
+                        isWide = isWide,
+                        onOpenLeaderboard = onOpenLeaderboard,
+                        onOpenHistory = onOpenHistory,
+                    )
                 }
             }
         }
@@ -177,25 +184,25 @@ private fun StatsData(
     stats: HomeStatsUiState.Data,
     isWide: Boolean,
     onOpenLeaderboard: () -> Unit,
+    onOpenHistory: (date: String?) -> Unit,
 ) {
     val streak = stats.streak
     val totalSeconds = stats.dailyBuckets.sumOf { it.totalSeconds }
-    Row(verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f)) {
-            StatsHeading()
-            Text(
-                text = weekTotal(totalSeconds),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+    if (isLargeFontScale()) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            WeekTotal(totalSeconds)
+            streak.chipDays?.let { days -> StreakChip(days) }
         }
-        streak.chipDays?.let { days -> StreakChip(days) }
+    } else {
+        Row(verticalAlignment = Alignment.Top) {
+            WeekTotal(totalSeconds, Modifier.weight(1f))
+            streak.chipDays?.let { days -> StreakChip(days) }
+        }
     }
-    val chartLabel = chartDescription(stats)
     DailyListeningChart(
         dailyBuckets = stats.dailyBuckets,
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = chartLabel },
         chartHeight = if (isWide) WideChartHeight else PhoneChartHeight,
+        onOpenDay = onOpenHistory,
     )
     if (stats.hasGenreData) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -208,31 +215,82 @@ private fun StatsData(
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    StatsFooter(bestDays = streak.bestDays, onOpenLeaderboard = onOpenLeaderboard)
+    StatsFooter(
+        bestDays = streak.bestDays,
+        onOpenHistory = { onOpenHistory(null) },
+        onOpenLeaderboard = onOpenLeaderboard,
+    )
 }
 
-/** "Best streak 12 days" when there has been one, and the Leaderboard link to Discover's board on Week. */
+@Composable
+private fun WeekTotal(
+    totalSeconds: Long,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        StatsHeading()
+        Text(
+            text = weekTotal(totalSeconds),
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * "Best streak 12 days" when there has been one, then the links: to the listening history, and to Discover's board on
+ * Week. Where they don't fit beside the streak, the links take the line under it.
+ */
 @Composable
 private fun StatsFooter(
     bestDays: Int?,
+    onOpenHistory: () -> Unit,
     onOpenLeaderboard: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text =
-                when (bestDays) {
-                    null -> ""
-                    1 -> stringResource(Res.string.home_best_streak_one_day)
-                    else -> stringResource(Res.string.home_best_streak_days, bestDays)
-                },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onOpenLeaderboard, modifier = Modifier.heightIn(min = MinTouchTarget)) {
-            Text(stringResource(Res.string.home_leaderboard))
-            Icon(ListenUpIcons.KeyboardArrowRightFilled, contentDescription = null)
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (bestDays == null) Arrangement.End else Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (bestDays != null) {
+            Text(
+                text =
+                    if (bestDays == 1) {
+                        stringResource(Res.string.home_best_streak_one_day)
+                    } else {
+                        stringResource(Res.string.home_best_streak_days, bestDays)
+                    },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FooterLink(stringResource(Res.string.history_link), onOpenHistory)
+            FooterLink(stringResource(Res.string.home_leaderboard), onOpenLeaderboard) {
+                Icon(
+                    imageVector = ListenUpIcons.KeyboardArrowRightFilled,
+                    contentDescription = null,
+                    modifier = Modifier.size(FooterChevronSize),
+                )
+            }
+        }
+    }
+}
+
+/** A link of the footer. Its padding is small, so that both fit beside the streak on an ordinary phone. */
+@Composable
+private fun FooterLink(
+    label: String,
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = MinTouchTarget),
+        contentPadding = PaddingValues(horizontal = Spacing.xs),
+    ) {
+        Text(label)
+        trailing()
     }
 }
 
@@ -265,15 +323,4 @@ private fun StreakChip(days: Int) {
             Text(stringResource(Res.string.home_streak_chip, days), style = MaterialTheme.typography.labelLarge)
         }
     }
-}
-
-/** "Listening per day, oldest to today: 1h 10m, …, today 1h 20m", from the same columns the chart draws. */
-@Composable
-private fun chartDescription(stats: HomeStatsUiState.Data): String {
-    val parts =
-        weekChartColumns(stats.dailyBuckets).map { column ->
-            val amount = DurationFormatter.hoursMinutes(column.totalSeconds.seconds)
-            if (column.isToday) stringResource(Res.string.home_chart_today_a11y, amount) else amount
-        }
-    return stringResource(Res.string.home_chart_a11y, parts.joinToString(", "))
 }

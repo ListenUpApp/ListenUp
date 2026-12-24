@@ -16,6 +16,8 @@ import com.calypsan.listenup.client.presentation.discover.ActivityFeedViewModel
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.discover.LeaderboardViewModel
 import com.calypsan.listenup.client.presentation.genredestination.GenreDestinationViewModel
+import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
+import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
 import com.calypsan.listenup.client.presentation.home.HomeSlotPresenter
 import com.calypsan.listenup.client.presentation.home.HomeStatsViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
@@ -152,6 +154,18 @@ internal val discoverPresentationModule =
                 libraryArriving = combine(sync.buildingInitialLibrary, sync.firstCatchUpRunning) { a, b -> a || b },
             )
         }
+        // Listening history: every book's, or one book's; at a day, or at the top.
+        factory { params ->
+            val sync = get<SyncRepository>()
+            ListeningHistoryViewModel(
+                bookId = params.values[0] as String?,
+                openAt = params.values[1] as String?,
+                repository = get(),
+                placeJump = get(),
+                libraryArriving = combine(sync.buildingInitialLibrary, sync.firstCatchUpRunning) { a, b -> a || b },
+            )
+        }
+        factory { params -> BookListeningViewModel(bookId = params.get(), repository = get()) }
         factory {
             DiscoverViewModel(
                 bookRepository = get(),

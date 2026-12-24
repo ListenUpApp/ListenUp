@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Home's "Your Last 7 Days" card: the week's total, the gold streak chip when a streak is live, the chart
-/// read aloud as one summary, the top genres with their share, and a footer with the best streak and the Leaderboard
-/// link. The card is pure — it renders whatever `StatsPhase` it's handed. Loading is a shimmer the size of the data,
-/// a new listener gets a one-line dashed invitation (never a zero chart), and an error offers Try Again.
+/// Home's "Your Last 7 Days" card: the week's total, the gold streak chip when a streak is live, the chart whose
+/// bars open their day in the listening history, the top genres with their share, and a footer with the best streak and
+/// the History and Leaderboard links. The card is pure — it renders whatever `StatsPhase` it's handed. Loading is a
+/// shimmer the size of the data, a new listener gets a one-line dashed invitation (never a zero chart), and an error
+/// offers Try Again.
 struct HomeStatsCard: View {
     let statsPhase: StatsPhase
     /// The footer's Leaderboard link: Discover's board, on Week.
@@ -66,8 +67,6 @@ struct HomeStatsCard: View {
                 if let days = data.streakChipDays { StreakChip(days: days) }
             }
             DailyListeningChart(days: data.days, maxDaySeconds: data.maxDaySeconds)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(HomeStatsText.chartSummary(days: data.days))
             if data.hasGenreData {
                 Divider()
                 VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -81,25 +80,60 @@ struct HomeStatsCard: View {
         }
     }
 
+    /// On one line where it fits; the streak above the links, then everything stacked, as the text grows.
     private func footer(bestStreakDays: Int?) -> some View {
-        HStack {
-            if let best = bestStreakDays {
-                Text(HomeStatsText.bestStreak(days: best))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.m) {
+                bestStreak(days: bestStreakDays)
+                Spacer(minLength: 0)
+                historyLink
+                leaderboardLink
             }
-            Spacer()
-            Button(action: onOpenLeaderboard) {
-                HStack(spacing: 4) {
-                    Text(String(localized: "home.leaderboard"))
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                bestStreak(days: bestStreakDays)
+                HStack(spacing: Spacing.xl) {
+                    historyLink
+                    leaderboardLink
                 }
             }
-            .foregroundStyle(Color.luTintInk)
-            .frame(minHeight: 44)
+            VStack(alignment: .leading, spacing: 0) {
+                bestStreak(days: bestStreakDays)
+                historyLink
+                leaderboardLink
+            }
         }
+    }
+
+    @ViewBuilder
+    private func bestStreak(days: Int?) -> some View {
+        if let days {
+            Text(HomeStatsText.bestStreak(days: days))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var historyLink: some View {
+        NavigationLink(value: ListeningHistoryDestination()) {
+            footerLabel(String(localized: "history.link"))
+        }
+        .foregroundStyle(Color.luTintInk)
+    }
+
+    private var leaderboardLink: some View {
+        Button(action: onOpenLeaderboard) { footerLabel(String(localized: "home.leaderboard")) }
+            .foregroundStyle(Color.luTintInk)
+    }
+
+    private func footerLabel(_ title: String) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: TapTarget.minimum)
+        .contentShape(Rectangle())
     }
 
     // MARK: - Other phases
@@ -209,13 +243,15 @@ extension HomeStatsData {
         bestStreakDays: 14
     )
 
-    return ScrollView {
-        VStack(spacing: 16) {
-            HomeStatsCard(statsPhase: .data(sample))
-            HomeStatsCard(statsPhase: .loading)
-            HomeStatsCard(statsPhase: .empty)
-            HomeStatsCard(statsPhase: .error)
+    return NavigationStack {
+        ScrollView {
+            VStack(spacing: 16) {
+                HomeStatsCard(statsPhase: .data(sample))
+                HomeStatsCard(statsPhase: .loading)
+                HomeStatsCard(statsPhase: .empty)
+                HomeStatsCard(statsPhase: .error)
+            }
+            .padding()
         }
-        .padding()
     }
 }

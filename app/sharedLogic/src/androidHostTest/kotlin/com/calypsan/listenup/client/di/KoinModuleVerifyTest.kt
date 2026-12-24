@@ -33,6 +33,7 @@ import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerReachability
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
@@ -113,11 +114,14 @@ class KoinModuleVerifyTest :
                         BookRepository::class,
                         DownloadRepository::class,
                         PlaybackPositionRepository::class,
+                        PlaybackPrepareRepository::class,
+                        ProgressTracker::class,
                         HomeRepository::class,
                         BookAvailability::class,
                         InboxRepository::class,
                         NetworkMonitor::class,
                         ServerReachability::class,
+                        ServerSupport::class,
                         AuthSession::class,
                         PlaybackPreferences::class,
                         ContributorRepository::class,

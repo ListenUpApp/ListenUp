@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.api.dto.auth.SessionId
@@ -91,6 +92,7 @@ class PlaybackPositionEndToEndTest :
                         transactionRunner = RoomTransactionRunner(clientDatabase),
                         pendingQueue = queue,
                         authSession = authSession,
+                        deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                     )
 
                 // Write a position locally — this enqueues a pending op for the server.

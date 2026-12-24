@@ -49,6 +49,13 @@ internal class PlayerRetry(
             field = value
         }
 
+    /**
+     * The book whose listen a failure broke off, until it plays or is paused again. Dismissing the error takes the ask
+     * back but not this: the Play after it goes on with that listen.
+     */
+    var brokenOff: BookId? = null
+        private set
+
     init {
         scope.launch { forgetOnceReachable() }
     }
@@ -66,9 +73,18 @@ internal class PlayerRetry(
         if (ask == null) asked(bookId, PlaybackStart.Resume)
     }
 
+    /** Whether starting [bookId] again goes on with a listen, rather than beginning a new one. */
+    fun goesOn(bookId: BookId): Boolean = brokenOff == bookId || askFor(bookId)?.run { start.goesOn } == true
+
     /** The listener took the ask back, or someone else's start replaced it. */
     fun takenBack() {
         ask = null
+    }
+
+    /** The listener paused a book on its way to audio: nothing is asked for, and a listen a failure broke off is over. */
+    private fun pausedOnTheWay() {
+        takenBack()
+        brokenOff = null
     }
 
     /** The listener pressed play/pause on [loaded], which a Play would start from [pending]. */
@@ -81,7 +97,7 @@ internal class PlayerRetry(
 
             PlayerPhase.Finished -> asked(loaded.bookId, PlaybackStart.Resume)
 
-            PlayerPhase.Buffering, PlayerPhase.Reconnecting -> takenBack()
+            PlayerPhase.Buffering, PlayerPhase.Reconnecting -> pausedOnTheWay()
 
             // A pause of these shows as Paused, which takes the ask back.
             PlayerPhase.Playing, PlayerPhase.SleepFading -> Unit
@@ -113,12 +129,22 @@ internal class PlayerRetry(
         wasListening: Boolean,
     ) {
         when (val phase = bound.phase) {
-            PlayerPhase.Playing, PlayerPhase.SleepFading, PlayerPhase.Paused -> {
+            PlayerPhase.Playing, PlayerPhase.SleepFading -> {
                 ask = null
+                brokenOff = null
+            }
+
+            PlayerPhase.Paused -> {
+                ask = null
+                // A dismissed error reads as Paused too. Only a pause of a book the engine still plays ends the listen.
+                if (!stage.value.isStopped()) brokenOff = null
             }
 
             is PlayerPhase.Failed -> {
-                if (wasListening) asked(bound.bookId, PlaybackStart.Resume)
+                if (wasListening) {
+                    asked(bound.bookId, PlaybackStart.GoOn)
+                    brokenOff = bound.bookId
+                }
                 failed(phase.error)
             }
 

@@ -76,6 +76,11 @@ internal sealed interface PhoneDetailItem {
         override val key = "listen"
     }
 
+    /** What the reader has listened to of it, once they have. */
+    data object YourListening : PhoneDetailItem {
+        override val key = "your-listening"
+    }
+
     /** Who else is reading: one link to Readers. */
     data object Social : PhoneDetailItem {
         override val key = "social"
@@ -114,7 +119,7 @@ internal const val READERS_ITEM_KEY = "readers"
 
 /**
  * The phone column's items, in the order it draws them: the admin's scan warning, the hero, the action unit (or the held
- * panel), the social line, the Visibility card, the last match, then the sections in the visit's stage order.
+ * panel), the reader's own listening, the social line, the Visibility card, the last match, then the sections in the visit's stage order.
  */
 internal fun phoneDetailItems(
     state: BookDetailUiState.Ready,
@@ -127,6 +132,7 @@ internal fun phoneDetailItems(
             state.isHeld -> add(PhoneDetailItem.Held)
             state.isPlaybackAvailable -> add(PhoneDetailItem.Listen)
         }
+        if (!state.isHeld) add(PhoneDetailItem.YourListening)
         if (!state.isHeld && hasSocialLine) add(PhoneDetailItem.Social)
         if (!state.isHeld && state.visibility != null) add(PhoneDetailItem.Visibility)
         add(PhoneDetailItem.LastMatch)
@@ -153,6 +159,7 @@ internal fun ImmersiveBookDetail(
     documents: List<BookDocument> = [],
     isPreparing: Boolean = false,
     lastMatchRow: @Composable (Modifier) -> Unit = {},
+    listeningRow: @Composable (Modifier) -> Unit = {},
     landOnReaders: Boolean = false,
 ) {
     var isDescriptionExpanded by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +225,7 @@ internal fun ImmersiveBookDetail(
                         readersIndex = readersIndex,
                         screenPadding = screenPadding,
                         lastMatchRow = lastMatchRow,
+                        listeningRow = listeningRow,
                         onShowCast = { castRole = it },
                         onFocusReadersHeading = { focusReadersHeading = true },
                         onScrollToReaders = { index -> scope.launch { listState.animateScrollToItem(index) } },
@@ -254,6 +262,7 @@ private fun PhoneDetailEntry(
     readersIndex: Int?,
     screenPadding: Modifier,
     lastMatchRow: @Composable (Modifier) -> Unit,
+    listeningRow: @Composable (Modifier) -> Unit,
     onShowCast: (CastRole) -> Unit,
     onFocusReadersHeading: () -> Unit,
     onScrollToReaders: (Int) -> Unit,
@@ -319,6 +328,11 @@ private fun PhoneDetailEntry(
                 isPreparing = isPreparing,
                 screenPadding = screenPadding,
             )
+        }
+
+        // The reader's own history with it; nothing until they have listened.
+        PhoneDetailItem.YourListening -> {
+            listeningRow(screenPadding.padding(top = 16.dp))
         }
 
         // Who else is reading: a tap brings the Readers section into view.

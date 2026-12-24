@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
@@ -167,7 +168,7 @@ class PlaybackPositionTwoDeviceE2ETest :
             withThisDevice {
                 finishedOnDay1()
                 positions
-                    .savePlaybackState(BOOK, PlaybackUpdate.Restart)
+                    .savePlaybackState(BOOK, PlaybackUpdate.Restart(positionMs = 0L))
                     .shouldBeInstanceOf<AppResult.Success<Unit>>()
                 until("the restart reaches the server") { onServer()?.finished == false }
 
@@ -228,6 +229,7 @@ private class ThisDevice(
             transactionRunner = RoomTransactionRunner(engineScope.clientDatabase),
             pendingQueue = engineScope.queue,
             authSession = FakeAuthSession(userId = USER),
+            deviceInfo = { DeviceInfo(deviceName = "Test phone") },
         )
 
     val tracker: ProgressTracker =

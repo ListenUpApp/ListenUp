@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
@@ -182,7 +183,7 @@ class PlayerSessionRemotePositionTest :
                             restart(rig, how)
                             runCurrent()
                             rig.engine.loads.map { it.second } shouldContainExactly
-                                [PlaybackStart.Resume, PlaybackStart.Resume]
+                                [PlaybackStart.Resume, if (how == BarRestart.Retry) PlaybackStart.GoOn else PlaybackStart.Resume]
                         } finally {
                             rig.close()
                         }
@@ -201,7 +202,7 @@ class PlayerSessionRemotePositionTest :
                         runCurrent()
                         rig.engine.loads
                             .last()
-                            .second shouldBe PlaybackStart.At(HOUR)
+                            .second shouldBe PlaybackStart.At(HOUR, isGoingOn = true)
                     } finally {
                         rig.close()
                     }
@@ -220,7 +221,7 @@ class PlayerSessionRemotePositionTest :
                         runCurrent()
                         rig.engine.loads
                             .last()
-                            .second shouldBe PlaybackStart.At(2 * HOUR)
+                            .second shouldBe PlaybackStart.At(2 * HOUR, isGoingOn = true)
                     } finally {
                         rig.close()
                     }
@@ -305,6 +306,7 @@ class PlayerSessionRemotePositionTest :
                         positionRepository = rig.positions,
                         scope = rig.scope,
                         errorBus = ErrorBus(),
+                        saveDispatcher = rig.scope.ownDispatcher,
                     )
                 try {
                     pausedAtOneHour(rig)

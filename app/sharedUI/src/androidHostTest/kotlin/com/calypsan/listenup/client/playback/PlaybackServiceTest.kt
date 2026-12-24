@@ -113,6 +113,7 @@ private fun makeTracker(
             positionRepository = repo,
             scope = CoroutineScope(Dispatchers.Unconfined),
             errorBus = ErrorBus(),
+            saveDispatcher = Dispatchers.Unconfined,
         )
     playing?.let { tracker.onPlaybackStarted(it, positionMs = 0L, speed = 1f, durationMs = 0L) }
     repo.clear()

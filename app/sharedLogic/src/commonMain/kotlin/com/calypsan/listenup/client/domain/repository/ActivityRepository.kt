@@ -26,8 +26,9 @@ interface ActivityRepository {
     fun observeRecent(limit: Int): Flow<List<Activity>>
 
     /**
-     * Observe the books [userId] most recently listened to — started, finished, or had a listening
-     * session on — newest first, one entry per book, at most [limit].
+     * Observe the books [userId] most recently listened to — started, finished, or really listened to
+     * ([com.calypsan.listenup.api.dto.activity.RealListen], the feed's rule) — newest first, one entry per book, at
+     * most [limit].
      *
      * Used for the "Recently listened" strip on a profile. Only books the viewer can open appear: the
      * activity mirror is access-gated, and deleted books are left out.

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.design.components.bottomClearance
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -133,7 +134,7 @@ private fun LicensesPhoneLayout(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(bottom = 32.dp + bottomClearance()),
     ) {
         item(key = "hero", contentType = "hero") {
             LicensesMobileHero(
@@ -324,7 +325,7 @@ private fun LicensesWideLayout(
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(bottom = 16.dp + bottomClearance()),
             ) {
                 item(key = ITEM_SEARCH, contentType = ITEM_SEARCH) {
                     ListenUpSearchField(

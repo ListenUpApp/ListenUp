@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
@@ -170,6 +171,7 @@ class PlayerSessionErrorsTest :
                         positionRepository = FakePlaybackPositionRepository(),
                         scope = scope,
                         errorBus = ErrorBus(),
+                        saveDispatcher = scope.ownDispatcher,
                     ),
                 outputRoute = NoOutputRoute,
                 scope = scope,
@@ -298,7 +300,7 @@ class PlayerSessionErrorsTest :
                     rig.session.retry()
                     runCurrent()
                     rig.reachability.retryCalls shouldBe 1
-                    rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.Resume)
+                    rig.engine.loads.last() shouldBe (BookId("b1") to PlaybackStart.GoOn)
                     rig.loaded.phase shouldBe PlayerPhase.Playing
                 } finally {
                     rig.close()

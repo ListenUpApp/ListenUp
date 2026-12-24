@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
  * - a [bottomBar] (e.g. a docked Save action) sits directly above the bar and glides with it,
  * - a [floatingActionButton] clears the bar automatically (Scaffold lifts it above `bottomBar`).
  *
+ * A message in [snackbarHost] takes the place of the standing offer while it shows (see [ScreenMessages]).
+ *
  * The bottom is owned entirely by the spacer; [androidx.compose.material3.Scaffold]'s
  * `contentWindowInsets` is restricted to top + horizontal so nothing is double-counted.
  *
@@ -60,7 +62,7 @@ fun ListenUpScaffold(
         },
         floatingActionButton = floatingActionButton,
         floatingActionButtonPosition = floatingActionButtonPosition,
-        snackbarHost = snackbarHost,
+        snackbarHost = { ScreenMessages(host = snackbarHost) },
         containerColor = containerColor,
         contentWindowInsets = contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         content = content,

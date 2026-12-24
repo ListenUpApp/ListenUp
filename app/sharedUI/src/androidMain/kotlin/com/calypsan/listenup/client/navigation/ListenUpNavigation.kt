@@ -53,6 +53,10 @@ import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
+import com.calypsan.listenup.client.design.components.LocalStandingOffer
+import com.calypsan.listenup.client.design.components.StandingOffer
+import com.calypsan.listenup.client.design.components.StandingOfferArea
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.calypsan.listenup.client.design.components.ProvideRestrictedBookIds
 import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
 import com.calypsan.listenup.client.design.components.ProvideNowPlayingInsets
@@ -85,6 +89,7 @@ import com.calypsan.listenup.client.navigation.entries.adminEntries
 import com.calypsan.listenup.client.navigation.entries.bookEntries
 import com.calypsan.listenup.client.navigation.entries.contributorEntries
 import com.calypsan.listenup.client.navigation.entries.librarySetupEntry
+import com.calypsan.listenup.client.navigation.entries.listeningHistoryEntry
 import com.calypsan.listenup.client.navigation.entries.matchEntries
 import com.calypsan.listenup.client.navigation.entries.notificationEntries
 import com.calypsan.listenup.client.navigation.entries.profileEntries
@@ -279,14 +284,7 @@ private fun AuthenticatedNavigation(
             isReaderShowing = isReaderShowing,
         )
 
-    // Pop the banner-pushed re-auth Login entry the moment the session is restored,
-    // landing the user back on the shell exactly where they left off.
-    val currentAuthState by authSession.authState.collectAsStateWithLifecycle()
-    LaunchedEffect(currentAuthState) {
-        if (currentAuthState is AuthState.Authenticated && backStack.lastOrNull() == Login) {
-            backStack.popFrom(Login)
-        }
-    }
+    PopLoginOnceSignedIn(authSession, backStack)
 
     // Track shell tab state here so it survives navigation to detail screens
     var currentShellDestination by rememberSaveable(stateSaver = shellDestinationSaver) {
@@ -306,6 +304,7 @@ private fun AuthenticatedNavigation(
 
     // App-wide snackbar state - provided to all screens via CompositionLocal
     val snackbarHostState = remember { SnackbarHostState() }
+    val standingOffer = viewModel { StandingOffer() }
 
     // Outlives every entry, deliberately: the screen that owns the selection and the editor that
     // consumes it are never composed at the same time.
@@ -348,6 +347,7 @@ private fun AuthenticatedNavigation(
             CompositionLocalProvider(
                 LocalPlayerMorph provides playerMorph,
                 LocalSnackbarHostState provides snackbarHostState,
+                LocalStandingOffer provides standingOffer,
                 LocalUnsavedWorkHolds provides unsavedWork,
                 LocalDeviceContext provides koinInject<DeviceContext>(),
             ) {
@@ -356,49 +356,52 @@ private fun AuthenticatedNavigation(
                     // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
                     // now-playing bar is not an entry, and a cover flying past it should pass under it.
                     val transitions = rememberScreenTransitions()
-                    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-                        CompositionLocalProvider(LocalHeroTransitionScope provides this) {
-                            NavDisplay(
-                                backStack = backStack,
-                                sharedTransitionScope = this@SharedTransitionLayout,
-                                entryDecorators =
-                                    [
-                                        rememberSaveableStateHolderNavEntryDecorator(),
-                                        rememberViewModelStoreNavEntryDecorator(),
-                                    ],
-                                // From the two-pane width a book opened from a series or contributor sits
-                                // beside it; below that (and for every other stack) the single pane.
-                                sceneStrategies = [rememberListDetailSceneStrategy()],
-                                // Only handle back if we're not at root - at size 1 the system's back-to-home
-                                // animation takes over.
-                                onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                                transitionSpec = { transitions.push() },
-                                popTransitionSpec = { transitions.pop() },
-                                predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
-                                entryProvider =
-                                    authenticatedNavEntries(
-                                        backStack = backStack,
-                                        shell =
-                                            ShellWiring(
-                                                currentDestination = { currentShellDestination },
-                                                onDestinationChange = { currentShellDestination = it },
-                                                readiness = { readiness },
-                                                onSignOut = onSignOut,
-                                                onOpenSearch = searchRequests::request,
-                                                holdsUnsavedWork = { unsavedWork.isHeld },
-                                            ),
-                                        nowPlayingViewModel = nowPlayingViewModel,
-                                        startupViewModel = startupViewModel,
-                                        scope = scope,
-                                        syncRepository = syncRepository,
-                                        serverConfig = serverConfig,
-                                        profileRefreshKey = profileRefreshKey,
-                                        onProfileRefreshed = { profileRefreshKey++ },
-                                        homeRepository = homeRepository,
-                                        snackbarHostState = snackbarHostState,
-                                        pendingSelectionExit = pendingSelectionExit,
-                                    ),
-                            )
+                    // Under the player, which covers it when it opens.
+                    UnderStandingOffer(backStack) {
+                        SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalHeroTransitionScope provides this) {
+                                NavDisplay(
+                                    backStack = backStack,
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    entryDecorators =
+                                        [
+                                            rememberSaveableStateHolderNavEntryDecorator(),
+                                            rememberViewModelStoreNavEntryDecorator(),
+                                        ],
+                                    // From the two-pane width a book opened from a series or contributor sits
+                                    // beside it; below that (and for every other stack) the single pane.
+                                    sceneStrategies = [rememberListDetailSceneStrategy()],
+                                    // Only handle back if we're not at root - at size 1 the system's back-to-home
+                                    // animation takes over.
+                                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                                    transitionSpec = { transitions.push() },
+                                    popTransitionSpec = { transitions.pop() },
+                                    predictivePopTransitionSpec = { edge -> transitions.predictivePop(edge) },
+                                    entryProvider =
+                                        authenticatedNavEntries(
+                                            backStack = backStack,
+                                            shell =
+                                                ShellWiring(
+                                                    currentDestination = { currentShellDestination },
+                                                    onDestinationChange = { currentShellDestination = it },
+                                                    readiness = { readiness },
+                                                    onSignOut = onSignOut,
+                                                    onOpenSearch = searchRequests::request,
+                                                    holdsUnsavedWork = { unsavedWork.isHeld },
+                                                ),
+                                            nowPlayingViewModel = nowPlayingViewModel,
+                                            startupViewModel = startupViewModel,
+                                            scope = scope,
+                                            syncRepository = syncRepository,
+                                            serverConfig = serverConfig,
+                                            profileRefreshKey = profileRefreshKey,
+                                            onProfileRefreshed = { profileRefreshKey++ },
+                                            homeRepository = homeRepository,
+                                            snackbarHostState = snackbarHostState,
+                                            pendingSelectionExit = pendingSelectionExit,
+                                        ),
+                                )
+                            }
                         }
                     }
 
@@ -414,6 +417,33 @@ private fun AuthenticatedNavigation(
                     )
                 }
             }
+        }
+    }
+}
+
+/** [screens] with the standing offer over them, but not over the reader or the sign-in form, which need the whole screen. */
+@Composable
+private fun UnderStandingOffer(
+    backStack: NavBackStack<NavKey>,
+    screens: @Composable () -> Unit,
+) {
+    val top = backStack.lastOrNull()
+    StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && top !is DocumentViewer, screens = screens)
+}
+
+/**
+ * Pops the re-auth Login entry the connection banner pushed the moment the session is restored, landing the user back
+ * on the shell exactly where they left off.
+ */
+@Composable
+private fun PopLoginOnceSignedIn(
+    authSession: AuthSession,
+    backStack: NavBackStack<NavKey>,
+) {
+    val currentAuthState by authSession.authState.collectAsStateWithLifecycle()
+    LaunchedEffect(currentAuthState) {
+        if (currentAuthState is AuthState.Authenticated && backStack.lastOrNull() == Login) {
+            backStack.popFrom(Login)
         }
     }
 }
@@ -486,6 +516,10 @@ private fun authenticatedNavEntries(
                 holdsUnsavedWork = shell.holdsUnsavedWork,
             ),
         onPlayBook = { bookId -> nowPlayingViewModel.playBook(BookId(bookId)) },
+        onOpenLibrary = {
+            shell.onDestinationChange(ShellDestination.Library)
+            backStack.popBackTo(Shell)
+        },
     )
     // Re-auth entry pushed by the shell banner's "Sign in" action while SessionLapsed.
     // Back returns to the shell — sign-in is never forced (M3). On success, AuthState flips
@@ -531,6 +565,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
     onProfileRefreshed: () -> Unit,
     onNotificationAction: (ShortcutAction) -> Unit,
     onPlayBook: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
 ) {
     bookEntries(
         backStack = backStack,
@@ -552,6 +587,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
         profileRefreshKey = profileRefreshKey,
         onProfileRefreshed = onProfileRefreshed,
     )
+    listeningHistoryEntry(backStack = backStack, onOpenLibrary = onOpenLibrary)
     shelfEntries(backStack)
     discoverEntries(backStack)
     notificationEntries(backStack = backStack, onAction = onNotificationAction)

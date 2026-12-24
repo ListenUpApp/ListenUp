@@ -188,6 +188,10 @@ import com.calypsan.listenup.web.features.sync.OpenSyncIndicator
 import com.calypsan.listenup.web.features.sync.fixedSyncIndicator
 import com.calypsan.listenup.web.features.shelf.OpenMyShelves
 import com.calypsan.listenup.web.features.shelf.fixedMyShelves
+import com.calypsan.listenup.web.features.listeninghistory.fixedListeningHistory
+import com.calypsan.listenup.web.features.listeninghistory.fixedBookListening
+import com.calypsan.listenup.web.features.listeninghistory.OpenListeningHistory
+import com.calypsan.listenup.web.features.listeninghistory.OpenBookListening
 
 /**
  * Shared root-wiring test rig — mounts the real [WebAppRoot] behind a real [Router], for any spec
@@ -262,6 +266,8 @@ internal fun mountAt(
     openShelfDetail: OpenShelfDetail = fixedShelfDetail(),
     openShelfEdit: OpenShelfEdit = fixedShelfEdit(),
     openMyShelves: OpenMyShelves = fixedMyShelves(),
+    openListeningHistory: OpenListeningHistory = fixedListeningHistory(),
+    openBookListening: OpenBookListening = fixedBookListening(),
     onToast: (String) -> Unit = {},
     onActionToast: ShowActionToast = recordedToasts(),
     onSignOut: () -> Unit = {},
@@ -308,6 +314,8 @@ internal fun mountAt(
                                 openHome = openHome,
                                 openDiscover = openDiscover,
                                 openActivityFeed = fixedActivityFeed(),
+                                openListeningHistory = openListeningHistory,
+                                openBookListening = openBookListening,
                                 openSettings = openSettings,
                                 openSettingsSearch = openSettingsSearch,
                                 openLicences = openLicences,

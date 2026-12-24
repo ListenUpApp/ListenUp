@@ -140,15 +140,6 @@ enum HomeStatsText {
             ? String(localized: "home.best_streak_one_day")
             : String(format: String(localized: "home.best_streak_days"), days)
     }
-
-    /// "Listening per day, oldest to today: …, today 1 hour, 20 minutes".
-    static func chartSummary(days: [DayBar]) -> String {
-        let parts = days.sorted { $0.dayOffset > $1.dayOffset }.map { day in
-            let amount = DurationFormatting.accessibleHoursMinutes(seconds: day.seconds)
-            return day.dayOffset == 0 ? String(localized: .homeChartTodayA11Y(amount)) : amount
-        }
-        return String(localized: .homeChartA11Y(parts.joined(separator: ", ")))
-    }
 }
 
 /// "6 books · 74 hr".

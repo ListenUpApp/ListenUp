@@ -472,11 +472,37 @@ class HomePageTest :
             homePage(readyHome(), stats = weekStats()).textOf(".home-stats-h") shouldBe "Your last 7 days"
         }
 
-        test("the chart is one image whose words list every day, ending with today") {
-            val chart = homePage(readyHome(), stats = weekStats(todaySeconds = 60)).querySelector(".home-chart") as HTMLElement
-            chart.getAttribute("role") shouldBe "img"
-            chart.getAttribute("aria-label")!! shouldStartWith "Listening per day, oldest to today: "
-            chart.getAttribute("aria-label")!! shouldEndWith "today 1m"
+        test("a day with listening is a button that says what it opens, and opens that day") {
+            var opened: String? = null
+            val stats = weekStats(todaySeconds = 60, peakSeconds = 6_360)
+            val chart =
+                homePage(readyHome(), stats = stats, actions = homeActions(onOpenDay = { opened = it }))
+                    .querySelector(".home-chart") as HTMLElement
+            chart.getAttribute("role") shouldBe "group"
+            val days = chart.querySelectorAll("button").asList().filterIsInstance<HTMLElement>()
+
+            days.map { it.getAttribute("aria-label") } shouldBe
+                ["Tuesday, 1 hour 46 minutes. Open this day", "Today, 1 minute. Open this day"]
+            days.first().click()
+            opened shouldBe "2026-12-15"
+        }
+
+        test("a day without listening opens nothing, and says so") {
+            val chart = homePage(readyHome(), stats = weekStats()).querySelector(".home-chart") as HTMLElement
+            val quiet = chart.querySelectorAll("div.home-chart-col").asList().filterIsInstance<HTMLElement>()
+
+            quiet.size shouldBe 5
+            quiet.forEach { it.getAttribute("role") shouldBe "img" }
+            quiet.first().getAttribute("aria-label") shouldBe "Thursday, nothing"
+        }
+
+        test("the stats footer opens the listening history") {
+            var opened = false
+            homePage(readyHome(), stats = weekStats(), actions = homeActions(onOpenHistory = { opened = true }))
+                .buttonsLabelled("History")
+                .single()
+                .click()
+            opened shouldBe true
         }
 
         test("the leaderboard link leaves for Discover's leaderboard") {

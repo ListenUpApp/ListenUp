@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.SessionSummary
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.device.deviceDisplayName
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,12 +104,13 @@ class DevicesViewModel(
         DeviceRow(
             sessionId = id.value,
             displayName =
-                resolveName(
-                    label = label,
-                    deviceName = deviceInfo?.deviceName,
-                    deviceModel = deviceInfo?.deviceModel,
+                deviceDisplayName(
+                    givenName = label,
+                    systemName = deviceInfo?.deviceName,
+                    model = deviceInfo?.deviceModel,
                     userAgent = userAgent,
-                ),
+                    platform = deviceInfo?.platform,
+                ) ?: "Unknown device",
             secondary = secondaryOf(deviceInfo),
             lastUsedAt = lastUsedAt,
             isCurrent = current,
@@ -116,20 +118,6 @@ class DevicesViewModel(
         )
 
     companion object {
-        /**
-         * Resolve a device's display name by precedence:
-         * label > deviceName > deviceModel > userAgent > "Unknown device".
-         * Blank candidates are skipped.
-         */
-        fun resolveName(
-            label: String?,
-            deviceName: String?,
-            deviceModel: String?,
-            userAgent: String?,
-        ): String =
-            sequenceOf(label, deviceName, deviceModel, userAgent)
-                .firstOrNull { !it.isNullOrBlank() } ?: "Unknown device"
-
         /**
          * Build the secondary descriptor — "platform platformVersion · clientName clientVersion".
          * Blank-safe: omits empty segments and returns "" when no metadata is present.

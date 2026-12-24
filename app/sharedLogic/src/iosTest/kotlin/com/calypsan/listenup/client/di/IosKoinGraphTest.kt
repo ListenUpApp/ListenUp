@@ -110,6 +110,8 @@ private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
             "Library" to ::getLibraryViewModel,
             "Home" to ::getHomeViewModel,
             "HomeStats" to ::getHomeStatsViewModel,
+            "ListeningHistory" to { getListeningHistoryViewModel(bookId = null, openAt = null) },
+            "BookListening" to { getBookListeningViewModel(bookId = ID) },
             "MyShelves" to ::getMyShelvesViewModel,
             "Search" to ::getSearchViewModel,
             "Discover" to ::getDiscoverViewModel,

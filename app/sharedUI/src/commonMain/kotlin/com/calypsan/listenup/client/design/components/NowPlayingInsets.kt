@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.WindowInsets
@@ -78,6 +81,17 @@ fun ProvideNowPlayingInsets(
         content()
     }
 }
+
+/**
+ * What a screen without a [ListenUpScaffold] keeps clear at its bottom: the system's bar, the mini player and a
+ * [StandingOffer].
+ */
+@Composable
+internal fun bottomClearance(): Dp =
+    WindowInsets.navigationBars
+        .union(LocalNowPlayingInsets.current)
+        .asPaddingValues()
+        .calculateBottomPadding()
 
 /**
  * [target] on the mini player's spring, for the space under it: the bar and the content that clears it move in step.

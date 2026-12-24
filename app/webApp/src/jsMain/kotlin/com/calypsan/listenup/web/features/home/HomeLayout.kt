@@ -40,6 +40,10 @@ data class HomeActions(
     val onOpenInProgress: () -> Unit,
     /** Opens Discover's leaderboard on Week: the stats footer. */
     val onOpenLeaderboard: () -> Unit,
+    /** Opens the listening history: the stats footer. */
+    val onOpenHistory: () -> Unit,
+    /** Opens the listening history at a day, ISO-8601: a bar of the week. */
+    val onOpenDay: (String) -> Unit,
     /** Opens the My shelves list: My shelves' See all. */
     val onSeeAllShelves: () -> Unit,
 )

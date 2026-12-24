@@ -116,11 +116,15 @@ internal object PlayerSheetWords {
 
 /**
  * [epochMs] as the browser writes a time of day in its own locale ("11:42 PM", "23:42"). The narrow and no-break spaces
- * some engines put before AM/PM become plain ones, so the line wraps and reads like the rest of the sheet.
+ * some engines put before AM/PM become plain ones, so the line wraps and reads like the rest of the sheet. In [timeZone]
+ * (an IANA id), or the browser's own when null.
  */
-private fun clockTime(epochMs: Long): String {
+internal fun clockTime(
+    epochMs: Long,
+    timeZone: String? = null,
+): String {
     // A Double, not the Long: `Date` cannot read Kotlin's own Long representation.
-    val text = kotlin.js.Date(epochMs.toDouble()).toLocaleTimeOfDay(timeOfDayFormat())
+    val text = kotlin.js.Date(epochMs.toDouble()).toLocaleTimeOfDay(timeOfDayFormat(timeZone))
     return text.replace('\u202F', ' ').replace('\u00A0', ' ')
 }
 
