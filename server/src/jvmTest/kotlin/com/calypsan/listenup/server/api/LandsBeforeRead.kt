@@ -3,7 +3,10 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.domain.readingorder.ReadingOrderName
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.ReadingOrderBooksQueries
+import com.calypsan.listenup.server.db.sqldelight.ReadingOrderEntriesQueries
 import com.calypsan.listenup.server.db.sqldelight.ReadingOrderFollowsQueries
+import com.calypsan.listenup.server.db.sqldelight.ReadingOrderPartMarksQueries
+import com.calypsan.listenup.server.db.sqldelight.ReadingOrderPartsQueries
 import com.calypsan.listenup.server.db.sqldelight.ReadingOrdersQueries
 
 /** The revision [landOrder] and [landDelete] store, so a test can see that nothing wrote the row again. */
@@ -39,6 +42,24 @@ internal class LandsBeforeRead(
         get() {
             countRead()
             return db.readingOrderFollowsQueries
+        }
+
+    override val readingOrderPartsQueries: ReadingOrderPartsQueries
+        get() {
+            countRead()
+            return db.readingOrderPartsQueries
+        }
+
+    override val readingOrderPartMarksQueries: ReadingOrderPartMarksQueries
+        get() {
+            countRead()
+            return db.readingOrderPartMarksQueries
+        }
+
+    override val readingOrderEntriesQueries: ReadingOrderEntriesQueries
+        get() {
+            countRead()
+            return db.readingOrderEntriesQueries
         }
 
     private fun countRead() {

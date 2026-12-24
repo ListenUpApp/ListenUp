@@ -54,4 +54,8 @@ internal class NoDownloadsService : DownloadService {
     override suspend fun resumeIncompleteDownloads() {
         // No-op: downloads not supported
     }
+
+    override suspend fun haltAll() {
+        // No-op: downloads not supported
+    }
 }

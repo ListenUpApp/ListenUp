@@ -11,6 +11,8 @@ final class AuthStateObserver {
 
     private(set) var state: AuthStateKind = .initializing
     private(set) var openRegistration: Bool = false
+    /// Who is signed in, a lapsed session included; what they leave behind in a window is kept under this.
+    private(set) var signedInUserId: String = ""
     private(set) var pendingApprovalUserId: String = ""
     private(set) var pendingApprovalEmail: String = ""
 
@@ -38,7 +40,11 @@ final class AuthStateObserver {
         case .pendingApproval(let pendingType):
             pendingApprovalUserId = pendingType.value.userIdString
             pendingApprovalEmail = pendingType.value.email
-        case .initializing, .needsServerUrl, .checkingServer, .needsSetup, .authenticated, .sessionLapsed:
+        case .authenticated(let signedIn):
+            signedInUserId = signedIn.value.userIdString
+        case .sessionLapsed(let lapsed):
+            signedInUserId = lapsed.value.userIdString
+        case .initializing, .needsServerUrl, .checkingServer, .needsSetup:
             break
         }
         state = AuthStateKind(authState)

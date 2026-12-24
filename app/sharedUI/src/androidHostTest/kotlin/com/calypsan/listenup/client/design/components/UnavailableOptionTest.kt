@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.design.components
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -38,7 +39,7 @@ class UnavailableOptionTest {
     private val changes = mutableListOf<Boolean>()
 
     private fun showSwitch() =
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme {
                 SettingToggleRow(
                     title = "Bedtime",
@@ -88,7 +89,7 @@ class UnavailableOptionTest {
     @Test
     fun `a tap also asks the server again`() {
         var asked = 0
-        composeRule.setContent {
+        composeRule.setOptionContent {
             CompositionLocalProvider(LocalAskServerAgain provides { asked++ }) {
                 MaterialTheme { SettingRow(title = "Time zone", availability = tooOld) }
             }
@@ -103,7 +104,7 @@ class UnavailableOptionTest {
     @Test
     fun `part and book titles are spoken of in the plural, whatever is known of the server`() {
         availability = tooOld.copy(neededVersion = "0.9.2", isAdmin = true)
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme {
                 ServerSupportDialog(ExplainedName.PartAndBookTitles, availability, onDismiss = {})
             }
@@ -181,7 +182,7 @@ class UnavailableOptionTest {
     @Test
     fun `a row that opens a page explains instead, and keeps showing its value`() {
         var opened = false
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme {
                 SettingRow(
                     title = "Time zone",
@@ -204,7 +205,7 @@ class UnavailableOptionTest {
 
     @Test
     fun `a grayed button and its reason are one button that explains`() {
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme { AdjustPhotoButton(onClick = {}, availability = tooOld, enabled = true) }
         }
 

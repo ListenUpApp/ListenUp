@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.contributoredit.components
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -38,7 +39,7 @@ class ContributorIdentityHeaderAdjustTest {
         imagePath: String?,
         stagingImagePath: String? = null,
         photoFraming: FeatureAvailability = FeatureAvailability.Available,
-    ) = compose.setContent {
+    ) = compose.setOptionContent {
         MaterialTheme {
             ContributorIdentityHeader(
                 contributorId = "c1",

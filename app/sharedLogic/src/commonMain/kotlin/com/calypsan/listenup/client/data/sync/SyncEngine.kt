@@ -1,7 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
@@ -87,9 +86,9 @@ internal class SyncEngine(
     // AlwaysOnlineNetworkMonitor) so fixtures that don't exercise lapse gating need no change;
     // production wires the live AuthSession.authState via Koin.
     private val authState: StateFlow<AuthState> = AlwaysAuthenticatedAuthState,
-    // Fires when the connected server has said what it supports, for the edits that waited to know. Defaults to never,
-    // like the other fixtures' seams; production wires ConnectedServerAnswer.
-    private val serverAnswers: Flow<Unit> = emptyFlow(),
+    // Fires when the connected server has said what it supports, for the edits that waited to know. No default: an
+    // engine that never hears it would keep those edits forever.
+    private val serverAnswers: Flow<Unit>,
     private val retryBackoffMillis: Long = DEFAULT_RETRY_BACKOFF_MILLIS,
     private val lifecycleReconcileMinIntervalMs: Long = LIFECYCLE_RECONCILE_MIN_INTERVAL_MS,
 ) {

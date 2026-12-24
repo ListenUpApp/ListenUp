@@ -8,15 +8,14 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.io.File
+import java.io.FileNotFoundException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
-import java.io.File
-import java.io.FileNotFoundException
 
 private val logger = KotlinLogging.logger {}
 
@@ -44,14 +43,12 @@ fun interface CoverFetcher {
  * fallback, result cached for offline. Offline with no cached cover throws
  * [FileNotFoundException] and Auto draws its own placeholder.
  */
-class CoverContentProvider :
-    ContentProvider(),
-    KoinComponent {
-    // Resolved LAZILY, on first property access inside openFile. Android instantiates
-    // ContentProviders between Application.attachBaseContext and Application.onCreate, so
-    // Koin has not started when onCreate runs — touching these there crashes cold start.
-    private val locator: CoverFileLocator by inject()
-    private val fetcher: CoverFetcher by inject()
+class CoverContentProvider : ContentProvider() {
+    // Asked for at every use and never kept: this provider lives as long as the process, and the next
+    // use may be another person's profile. Null while none is open, which includes onCreate: Android
+    // instantiates ContentProviders before Application.onCreate starts Koin.
+    private val locator: CoverFileLocator? get() = openProfileGraph()?.get()
+    private val fetcher: CoverFetcher? get() = openProfileGraph()?.get()
 
     /**
      * Bounds concurrent [openFile] fetches. See [fetchCoverBlocking]'s KDoc for why the bound
@@ -80,7 +77,7 @@ class CoverContentProvider :
             throw FileNotFoundException("Cover art is read-only (mode=$mode)")
         }
         val bookId = CoverUri.bookIdFrom(uri) ?: throw FileNotFoundException("Not a cover URI")
-        val file = locator.coverFile(bookId)
+        val file = locator?.coverFile(bookId) ?: throw FileNotFoundException("No profile is open")
 
         if (!file.exists()) {
             fetchCoverBlocking(bookId)
@@ -117,7 +114,7 @@ class CoverContentProvider :
         }
         try {
             runBlocking {
-                withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetcher.download(BookId(bookId)) }
+                withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetcher?.download(BookId(bookId)) }
             }
         } finally {
             fetchSemaphore.release()
@@ -132,8 +129,7 @@ class CoverContentProvider :
         sortOrder: String?,
     ): Cursor? {
         val bookId = CoverUri.bookIdFrom(uri) ?: return null
-        val file = locator.coverFile(bookId)
-        if (!file.exists()) return null
+        val file = locator?.run { coverFile(bookId).takeIf { it.exists() } } ?: return null
 
         val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(columns).apply {

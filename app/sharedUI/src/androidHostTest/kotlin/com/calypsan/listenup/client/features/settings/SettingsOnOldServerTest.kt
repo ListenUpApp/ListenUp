@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.settings
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -33,7 +34,7 @@ class SettingsOnOldServerTest {
     private fun section(
         availability: FeatureAvailability,
         bedtime: BedtimeSettings = BedtimeSettings.DEFAULT,
-    ) = composeRule.setContent {
+    ) = composeRule.setOptionContent {
         MaterialTheme {
             SleepTimerSection(
                 state =

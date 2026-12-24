@@ -23,6 +23,11 @@ class AuthStateTest :
             pending.userIdString shouldBe "b4bebe72-f14f-4b71-9550-0d05e9119921"
         }
 
+        test("both signed-in states give the raw user id") {
+            AuthState.Authenticated(UserId("user-001"), SessionId("session-001")).userIdString shouldBe "user-001"
+            AuthState.SessionLapsed(UserId("user-001")).userIdString shouldBe "user-001"
+        }
+
         // isInShell is the single definition of "the authenticated shell hosts this state",
         // read by the navigation router and the startup readiness check. Both members of the
         // set are asserted here so a change to either is a deliberate, visible one.

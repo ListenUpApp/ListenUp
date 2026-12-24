@@ -33,7 +33,8 @@ final class DeepLinkRouter {
     /// The window most recently brought to the front, which takes the next book link.
     private(set) var frontSceneID: UUID?
 
-    private let deepLinkManager: DeepLinkManager
+    private let currentManager: () -> DeepLinkManager
+    private var deepLinkManager: DeepLinkManager
     private let connectedServerID: () async -> String?
     private let bridge = FlowBridge()
 
@@ -44,13 +45,29 @@ final class DeepLinkRouter {
     /// - Parameter connectedServerID: The id of the server this app is connected to, or nil for none;
     ///   a book link opens only on the server it came from.
     init(
-        deepLinkManager: DeepLinkManager = Dependencies.shared.deepLinkManager,
+        deepLinkManager: @escaping @autoclosure () -> DeepLinkManager = Dependencies.shared.deepLinkManager,
         connectedServerID: @escaping () async -> String? = {
             try? await Dependencies.shared.serverConfig.getConnectedServerId()
         }
     ) {
-        self.deepLinkManager = deepLinkManager
+        currentManager = deepLinkManager
+        self.deepLinkManager = deepLinkManager()
         self.connectedServerID = connectedServerID
+        follow()
+    }
+
+    /// Drops a link meant for the profile being closed.
+    func leaveProfile() {
+        bridge.cancelAll()
+        outcome = .none
+    }
+
+    func enterProfile() {
+        deepLinkManager = currentManager()
+        follow()
+    }
+
+    private func follow() {
         bridge.bind(deepLinkManager.pendingTarget) { [weak self] target in
             self?.resolve(target)
         }

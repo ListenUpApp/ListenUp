@@ -99,7 +99,7 @@ internal class ServerSupportMonitor(
         while (!askServer()) {
             if (engineState.value.connection !is ConnectionState.Connected) return
             leftOpen++
-            if (leftOpen >= QUESTIONS_BEFORE_VERSION_COUNTS) countByVersion()
+            if (leftOpen >= QUESTIONS_BEFORE_VERSION_COUNTS) tryCountingByVersion()
             val isAskedAgain = withTimeoutOrNull(wait) { questions.receive() } != null
             wait = if (isAskedAgain) FIRST_RETRY_WAIT else (wait * 2).coerceAtMost(LONGEST_RETRY_WAIT)
         }
@@ -128,6 +128,17 @@ internal class ServerSupportMonitor(
         } catch (e: Exception) {
             logger.warn(e) { "Couldn't find out what the server supports" }
             false
+        }
+    }
+
+    /** [countByVersion], unless what it needs can't be read or kept now: then the next open question tries again. */
+    private suspend fun tryCountingByVersion() {
+        try {
+            countByVersion()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Couldn't go by the server's version" }
         }
     }
 

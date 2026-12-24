@@ -65,7 +65,10 @@ sealed interface AuthState {
     data class Authenticated(
         val userId: UserId,
         val sessionId: SessionId,
-    ) : AuthState
+    ) : AuthState {
+        /** The raw user id, for Swift: see [PendingApproval.userIdString]. */
+        val userIdString: String get() = userId.value
+    }
 
     /**
      * Session credentials are dead (access token expired and refresh failed) but the user's
@@ -74,7 +77,10 @@ sealed interface AuthState {
      */
     data class SessionLapsed(
         val userId: UserId,
-    ) : AuthState
+    ) : AuthState {
+        /** The raw user id, for Swift: see [PendingApproval.userIdString]. */
+        val userIdString: String get() = userId.value
+    }
 }
 
 /**

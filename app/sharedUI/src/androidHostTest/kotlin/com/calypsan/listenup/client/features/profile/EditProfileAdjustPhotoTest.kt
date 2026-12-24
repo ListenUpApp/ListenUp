@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.profile
 
+import com.calypsan.listenup.client.testing.setOptionContent
+import com.calypsan.listenup.core.error.ErrorBus
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
@@ -111,6 +113,7 @@ class EditProfileAdjustPhotoTest {
             profileEditRepository = mock<ProfileEditRepository>(MockMode.autoUnit),
             userRepository = mock<UserRepository>(MockMode.autoUnit) { every { observeCurrentUser() } returns flowOf(user) },
             userProfileRepository = profiles,
+            errorBus = ErrorBus(),
             availabilities = { flowOf(framing) },
         )
     }
@@ -118,7 +121,7 @@ class EditProfileAdjustPhotoTest {
     private fun show(
         vm: EditProfileViewModel,
         pick: AvatarPick? = null,
-    ) = compose.setContent {
+    ) = compose.setOptionContent {
         MaterialTheme {
             EditProfileScreen(
                 onBack = {},

@@ -86,6 +86,8 @@ internal val bookIdTableDispositions: Map<String, RemovalDisposition> =
         // A book's place in a reading order (#962) follows shelf_books: it survives the book's removal, is hidden
         // while the book is gone (the access filter only admits live books), and the book returns to its place.
         "reading_order_books" to RemovalDisposition.USER_DATA,
+        // So does part of a book (#1728).
+        "reading_order_parts" to RemovalDisposition.USER_DATA,
         "active_sessions" to RemovalDisposition.USER_DATA,
         // The current listen-through's start and whether its real start was announced — user history
         // like playback_positions: a removed-then-re-added book continues the same listen-through.

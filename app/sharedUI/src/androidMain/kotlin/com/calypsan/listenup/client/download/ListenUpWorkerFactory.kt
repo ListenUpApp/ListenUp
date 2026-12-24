@@ -12,9 +12,9 @@ import com.calypsan.listenup.client.push.RegistrationDecisionWorker
 /**
  * WorkerFactory for injecting dependencies into all ListenUp workers.
  *
- * All dependencies are [Lazy] so that constructing the factory does not resolve the
- * download/WorkManager graph. Resolution is deferred until [createWorker] is called at
- * job-dispatch time — long after [WorkManager.initialize] has run during app startup.
+ * WorkManager keeps this for the life of the process, so each dependency is asked for when a worker is created and
+ * never kept: the worker gets the open profile's. While none is open the work waits ([RetryLaterWorker]). Asking late
+ * also means constructing the factory resolves nothing, which it must not before [WorkManager.initialize] has run.
  *
  * Handles creation of:
  * - [BookTransferWorker] — a book's download on Android 11–13
@@ -22,12 +22,10 @@ import com.calypsan.listenup.client.push.RegistrationDecisionWorker
  * - [RegistrationDecisionWorker] — Approve/Deny taken from a registration notification
  */
 class ListenUpWorkerFactory(
-    // Book runs, deferred to worker-creation time so the download graph (and the authenticated client behind it) is
-    // never resolved before onboarding completes.
-    private val bookTransfers: Lazy<BookTransfers>,
-    // Approve/Deny straight from a registration notification (#1068). Lazy like its siblings so
-    // constructing the factory never resolves the admin graph.
-    private val adminRepository: Lazy<AdminRepository>,
+    /** The open profile's book runs, or null while none is open. */
+    private val bookTransfers: () -> BookTransfers?,
+    /** The open profile's admin calls, for Approve/Deny straight from a registration notification (#1068). */
+    private val adminRepository: () -> AdminRepository?,
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
@@ -43,11 +41,13 @@ class ListenUpWorkerFactory(
         }
         return when (workerClassName) {
             RegistrationDecisionWorker::class.java.name -> {
-                RegistrationDecisionWorker(appContext, workerParameters, adminRepository.value)
+                adminRepository()?.let { RegistrationDecisionWorker(appContext, workerParameters, it) }
+                    ?: RetryLaterWorker(appContext, workerParameters)
             }
 
             BookTransferWorker::class.java.name -> {
-                BookTransferWorker(appContext, workerParameters, bookTransfers.value)
+                bookTransfers()?.let { BookTransferWorker(appContext, workerParameters, it) }
+                    ?: RetryLaterWorker(appContext, workerParameters)
             }
 
             // The per-file worker of earlier releases: drains without a dependency, for one release.

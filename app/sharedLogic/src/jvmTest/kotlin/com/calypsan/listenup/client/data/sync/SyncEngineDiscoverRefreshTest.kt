@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.result.AppResult
@@ -91,6 +92,7 @@ class SyncEngineDiscoverRefreshTest :
                         )
                     val engine =
                         SyncEngine(
+                            serverAnswers = emptyFlow(),
                             registry = registry,
                             queue = queue,
                             state = state,

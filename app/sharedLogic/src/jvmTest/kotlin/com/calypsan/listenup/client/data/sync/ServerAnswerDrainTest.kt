@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
@@ -54,7 +56,8 @@ private val FASTER = UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.5f)
 private class DrainRig(
     val db: ListenUpDatabase,
     val scope: CoroutineScope,
-    private val settings: SettingsRepositoryImpl,
+    val settings: SettingsRepositoryImpl,
+    val storage: FailingStorage,
 ) {
     val server = AnsweringServer()
     val sent = CopyOnWriteArrayList<PendingOperation>()
@@ -65,7 +68,7 @@ private class DrainRig(
     /** How many edits had been sent each time the preferences were read again. Connecting always reads them once. */
     val rereads = CopyOnWriteArrayList<Int>()
     private val state = SyncEngineState()
-    private val monitor =
+    val monitor =
         ServerSupportMonitor(
             store = settings,
             peerVersion = settings.peerServerVersion,
@@ -150,11 +153,11 @@ private fun drainTest(
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val db = createInMemoryTestDatabase()
     try {
-        val storage = InMemorySecureStorage()
+        val storage = FailingStorage()
         storage.save("server_url", "http://192.168.1.10:8080")
         val settings = SettingsRepositoryImpl(storage, lazyOf(FakeAuthSession()), allowsFallback = { _, _ -> true })
         knownVersion?.let { settings.setServerAbilities(serverRunning(it)) }
-        DrainRig(db, scope, settings).body()
+        DrainRig(db, scope, settings, storage).body()
     } finally {
         db.closeAfterCancelling(scope)
     }
@@ -231,6 +234,28 @@ class ServerAnswerDrainTest :
             }
         }
 
+        test("secure storage failing for a while ends neither the questions nor the wait of the edits behind them") {
+            drainTest(knownVersion = "0.9.21") {
+                server.version = "0.9.21"
+                settings.setPeerServerVersion(version = "0.9.21", api = "v1")
+                change(BEDTIME_ON)
+                storage.isFailing = true
+
+                start()
+                repeat(6) {
+                    delay(50.milliseconds)
+                    monitor.askAgain()
+                }
+                sent.size shouldBe 0
+
+                storage.isFailing = false
+                delay(50.milliseconds)
+                monitor.askAgain()
+                until { isQueueEmpty() }
+                sentPreferences() shouldContainExactly [BEDTIME_ON]
+            }
+        }
+
         test("an edit behind a dropped one goes right away, and what was dropped is read again after it") {
             drainTest(knownVersion = "0.9.1") {
                 val answered = CompletableDeferred<Unit>()
@@ -260,6 +285,27 @@ class ServerAnswerDrainTest :
             }
         }
     })
+
+/** Secure storage that can't be reached while [isFailing], as a locked keychain can't. */
+private class FailingStorage(
+    private val storage: SecureStorage = InMemorySecureStorage(),
+) : SecureStorage by storage {
+    @Volatile var isFailing = false
+
+    override suspend fun save(
+        key: String,
+        value: String,
+    ) = reach(key) { save(key, value) }
+
+    override suspend fun read(key: String): String? = reach(key) { read(key) }
+
+    override suspend fun readCredential(key: String): String? = reach(key) { readCredential(key) }
+
+    private suspend fun <T> reach(
+        key: String,
+        use: suspend SecureStorage.() -> T,
+    ): T = if (isFailing) throw SecureStorageUnavailableException(key) else storage.use()
+}
 
 /** Connects at once and delivers nothing. */
 private class InstantStream(

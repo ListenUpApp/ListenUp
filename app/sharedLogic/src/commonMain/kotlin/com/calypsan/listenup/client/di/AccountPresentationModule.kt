@@ -48,6 +48,7 @@ internal val profilePresentationModule =
                 profileEditRepository = get(),
                 userRepository = get(),
                 userProfileRepository = get(),
+                errorBus = get(),
                 availabilities = get(),
             )
         }

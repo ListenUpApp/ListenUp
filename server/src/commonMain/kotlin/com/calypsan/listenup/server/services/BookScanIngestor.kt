@@ -501,7 +501,7 @@ internal class BookScanIngestor(
             managedCoverFiles.storeCoverIfPresent(bookId, pendingCover)
         }
 
-    private fun buildExtras(
+    private suspend fun buildExtras(
         storedCover: StoredCoverInfo?,
         systemCollectionId: String?,
         decision: PreparedRescanDecision,
@@ -512,6 +512,7 @@ internal class BookScanIngestor(
             genreIds = decision.genreIds,
             preserveContributors = decision.preserveContributors,
             preserveSeries = decision.preserveSeries,
+            isSuppressed = currentCoroutineContext()[FirehoseSuppressed.Key] != null,
         )
 
     private suspend fun buildPayloadFromAnalyzed(

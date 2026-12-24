@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +27,7 @@ class ChapterHeadingsOnOldServerTest {
     private var started = 0
 
     private fun openMenu(chapter: Chapter = Chapter(id = "c0", title = "Opening credits", duration = 10_000, startTime = 0)) {
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme {
                 ChapterEditRow(
                     chapter = chapter,
@@ -95,7 +96,7 @@ class ChapterHeadingsOnOldServerTest {
     @Test
     fun `a title's own row shows why it can't be changed, and a tap explains`() {
         var edited = false
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme {
                 LazyColumn {
                     chapterMarkerHeaders(

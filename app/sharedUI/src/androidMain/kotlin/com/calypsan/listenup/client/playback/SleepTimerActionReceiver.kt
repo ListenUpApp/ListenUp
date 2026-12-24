@@ -3,8 +3,7 @@ package com.calypsan.listenup.client.playback
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+import com.calypsan.listenup.client.di.openProfileGraph
 
 /** What the sleep notification's buttons do: the player's own sleep commands. */
 interface SleepTimerControls {
@@ -37,16 +36,14 @@ internal fun handleSleepTimerAction(
  *
  * Not exported (see the manifest): these intents come from our own [android.app.PendingIntent] and nowhere else.
  */
-class SleepTimerActionReceiver :
-    BroadcastReceiver(),
-    KoinComponent {
-    private val controls: SleepTimerControls by inject()
-
+class SleepTimerActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        handleSleepTimerAction(intent.action, controls)
+        // With no profile open there is no player, and so no timer.
+        val profile = openProfileGraph() ?: return
+        handleSleepTimerAction(intent.action, profile.get())
     }
 
     /** The notification's actions. */

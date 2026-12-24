@@ -3,12 +3,11 @@ package com.calypsan.listenup.client.download
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import org.koin.core.qualifier.named
 
 private val logger = KotlinLogging.logger {}
@@ -40,29 +39,24 @@ internal suspend fun handleDownloadAction(
  * and it discards only the book it names. Resume is not here: it opens the app, where a download can be scheduled.
  *
  * Not exported (see the manifest): these intents come from our own [android.app.PendingIntent] and nowhere else. The
- * work runs on the app scope under [goAsync], since stopping a run and updating the rows suspend.
+ * work runs on the app scope under [goAsync], since stopping a run and updating the rows suspend. With no profile open
+ * there is nothing to stop: closing one halts its downloads.
  */
-class DownloadActionReceiver :
-    BroadcastReceiver(),
-    KoinComponent {
-    private val controls: DownloadNotificationControls by inject()
-    private val scope: CoroutineScope by inject(named("appScope"))
-
+class DownloadActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        val pending = goAsync()
         val action = intent.action
         val bookId = intent.getStringExtra(EXTRA_BOOK_ID)
         logger.info { "download: notification action=${action ?: "-"} book=${bookId ?: "-"}" }
-        scope.launch {
-            try {
-                handleDownloadAction(action, bookId, controls)
-            } finally {
-                pending.finish()
-            }
-        }
+        val profile = openProfileGraph() ?: return
+        val pending = goAsync()
+        // Not a `finally`: a scope that closes first never runs the block at all.
+        profile
+            .get<CoroutineScope>(named("appScope"))
+            .launch { handleDownloadAction(action, bookId, profile.get()) }
+            .invokeOnCompletion { pending.finish() }
     }
 
     /** The notification's actions. */

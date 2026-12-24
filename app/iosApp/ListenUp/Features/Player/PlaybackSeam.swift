@@ -27,7 +27,7 @@ nonisolated protocol PlaybackEngine: Sendable {
     func deactivateSession() async
     /// Unload the current book: stop playback, drop every per-item observer, empty the queue.
     /// The engine stays REUSABLE — a later `load` works. This is what "close book" and sign-out
-    /// need; `release()` is the terminal variant and has no production caller.
+    /// need; `release()` is the terminal variant, for when the profile closes.
     func unload() async
     /// Re-assert the shared audio session as active. Called before resuming
     /// after an interruption — some interruptions deactivate the session, and

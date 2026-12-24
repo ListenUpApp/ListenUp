@@ -5,6 +5,7 @@ import com.calypsan.listenup.client.data.local.db.DownloadEntity
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.di.OFFLINE_COPIES
 import com.calypsan.listenup.client.di.PLAYER_SCOPE
@@ -113,7 +114,7 @@ internal class DiWiredClientFixture private constructor(
             val koin =
                 koinApplication {
                     allowOverride(true)
-                    modules(sharedModules + testOverrides(baseUrl))
+                    modules(sharedModules(ProfileHome.Original) + testOverrides(baseUrl))
                 }
 
             return DiWiredClientFixture(server, koin)

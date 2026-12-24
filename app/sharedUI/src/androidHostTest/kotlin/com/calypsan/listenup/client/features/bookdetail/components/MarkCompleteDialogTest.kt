@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertTrue
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollTo
 import org.robolectric.annotation.Config
@@ -36,7 +40,7 @@ class MarkCompleteDialogTest {
     fun `confirming untouched dates sends no start and finishes now`() {
         val startedAtMs = Instant.parse("2026-09-02T18:00:00Z").toEpochMilliseconds()
         var confirmed: Pair<Long?, Long>? = null
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MarkCompleteDialog(
                 startedAtMs = startedAtMs,
                 onConfirm = { start, finish -> confirmed = start to finish },
@@ -53,7 +57,7 @@ class MarkCompleteDialogTest {
 
     @Test
     fun `the form names both days it is asking for`() {
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MarkCompleteDialog(
                 startedAtMs = null,
                 onConfirm = { _, _ -> },
@@ -70,7 +74,7 @@ class MarkCompleteDialogTest {
     @Test
     fun `days the server can't keep are grayed with their reasons, and the book can still be marked`() {
         var confirmed = false
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MarkCompleteDialog(
                 startedAtMs = null,
                 onConfirm = { _, _ -> confirmed = true },
@@ -99,8 +103,29 @@ class MarkCompleteDialogTest {
     @Config(qualifiers = "en-rUS-w320dp-h320dp", fontScale = 2f)
     fun `at the largest text in a window as low as a phone on its side, all of the form can be reached`() = assertAllReachable()
 
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h568dp", fontScale = 2f)
+    fun `at the largest text on a small phone, a day is shown in full`() {
+        composeRule.setOptionContent {
+            MarkCompleteDialog(
+                startedAtMs = null,
+                onConfirm = { _, _ -> },
+                onDismiss = {},
+                nowMs = Instant.parse("2026-12-24T03:00:00Z").toEpochMilliseconds(),
+                timeZone = pacific,
+            )
+        }
+        val day = composeRule.onNodeWithText("December 23, 2026").fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        checkNotNull(day.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+
+        val text = layouts.single()
+        val widest = (0 until text.lineCount).maxOf { text.getLineRight(it) }
+        assertTrue("the day is $widest wide, in a field of ${day.size.width}", widest <= day.size.width)
+    }
+
     private fun assertAllReachable() {
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MarkCompleteDialog(
                 startedAtMs = null,
                 onConfirm = { _, _ -> },

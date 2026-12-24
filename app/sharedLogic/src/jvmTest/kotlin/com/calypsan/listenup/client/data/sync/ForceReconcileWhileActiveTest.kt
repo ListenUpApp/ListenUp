@@ -226,6 +226,7 @@ private fun buildEngine(
             cursorAdvance = liveFrameCursorAdvance(store),
         )
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,

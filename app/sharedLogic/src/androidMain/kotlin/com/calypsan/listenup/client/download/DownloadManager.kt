@@ -2,10 +2,9 @@ package com.calypsan.listenup.client.download
 
 import androidx.work.WorkManager
 import androidx.work.await
+import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.onFailure
-import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.api.error.DownloadError
 import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookDao
@@ -19,9 +18,10 @@ import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
 import com.calypsan.listenup.client.domain.model.DownloadPauseReason
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
-import com.calypsan.listenup.core.IODispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -255,6 +255,10 @@ class DownloadManager internal constructor(
      * Used to determine if we should auto-download on playback.
      */
     override suspend fun wasExplicitlyDeleted(bookId: BookId): Boolean = downloadDao.hasDeletedRecords(bookId.value)
+
+    override suspend fun haltAll() {
+        transfers.haltAll()
+    }
 
     override suspend fun getLocalPath(audioFileId: String): String? = getLocalPaths([audioFileId])[audioFileId]
 

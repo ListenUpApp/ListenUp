@@ -87,8 +87,11 @@ sealed interface ExplainedName {
     data object PartAndBookTitles : ExplainedName
 }
 
-/** Asks the server again what it supports, when the listener taps an option it couldn't do. */
-val LocalAskServerAgain = staticCompositionLocalOf<() -> Unit> { {} }
+/**
+ * Asks the server again what it supports, when the listener taps an option it couldn't do. An app root that forgets to
+ * provide it fails on the first option that is grayed out, rather than leaving it gray for good.
+ */
+val LocalAskServerAgain = staticCompositionLocalOf<() -> Unit> { error("No LocalAskServerAgain provided") }
 
 /** Hosts the explanation of the option its own label calls [name]. */
 @Composable
@@ -113,12 +116,15 @@ fun ExplainedOption(
     content: @Composable (explain: (() -> Unit)?) -> Unit,
 ) {
     var isExplaining by rememberSaveable(availability.isAvailable) { mutableStateOf(false) }
-    val askServerAgain = LocalAskServerAgain.current
-    val explain = {
-        isExplaining = true
-        askServerAgain()
-    }
-    content(explain.takeUnless { availability.isAvailable })
+    val askServerAgain = if (availability.isAvailable) null else LocalAskServerAgain.current
+    content(
+        askServerAgain?.let { ask ->
+            {
+                isExplaining = true
+                ask()
+            }
+        },
+    )
     if (isExplaining) {
         ServerSupportDialog(name = name, availability = availability, onDismiss = { isExplaining = false })
     }

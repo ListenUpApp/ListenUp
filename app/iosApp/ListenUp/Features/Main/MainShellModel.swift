@@ -48,6 +48,9 @@ enum ShellTab: Hashable, Codable {
 /// scene-storage round trip — is a tested method, not a closure buried in `MainTabView`.
 @Observable
 final class MainShellModel {
+    /// Whose shell this is: a window comes back to where this person left it, never to where someone else did.
+    private let owner: String
+
     var selectedTab: ShellTab = .home
     /// Per-tab navigation paths, so each tab keeps its own history.
     private(set) var paths: [ShellTab: NavigationPath] = [:]
@@ -84,6 +87,10 @@ final class MainShellModel {
     private(set) var libraryInProgressRequest = 0
     /// Whether the window shows the sidebar (one entry per Library section) or the compact tab bar.
     private(set) var usesSidebar = false
+
+    init(owner: String = "") {
+        self.owner = owner
+    }
 
     // MARK: - Presentations
 
@@ -339,6 +346,7 @@ final class MainShellModel {
             encodedPaths.append(.init(tab: tab, path: codable))
         }
         let state = ShellSceneState(
+            owner: owner,
             selectedTab: selectedTab,
             librarySection: librarySection,
             paths: encodedPaths,
@@ -348,9 +356,9 @@ final class MainShellModel {
     }
 
     /// Restores a snapshot from `sceneState()`. Unreadable data — an older format, a destination
-    /// that no longer exists — leaves the shell at its defaults.
+    /// that no longer exists — leaves the shell at its defaults, and so does someone else's snapshot.
     func restore(from data: Data) {
-        guard let state = try? JSONDecoder().decode(ShellSceneState.self, from: data) else { return }
+        guard let state = try? JSONDecoder().decode(ShellSceneState.self, from: data), state.owner == owner else { return }
         selectedTab = state.selectedTab
         librarySection = state.librarySection
         paths = Dictionary(
@@ -368,6 +376,8 @@ struct ShellSceneState: Codable {
         let path: NavigationPath.CodableRepresentation
     }
 
+    /// The person who was signed in. Nil in a snapshot saved before it was kept, which could be anyone's.
+    let owner: String?
     let selectedTab: ShellTab
     let librarySection: LibraryTab
     let paths: [Entry]

@@ -2,6 +2,9 @@ package com.calypsan.listenup.api.dto
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
+import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
@@ -36,6 +39,28 @@ class ReadingOrderMutationTest :
             contractJson.encodeToString<ReadingOrderBookMutation>(
                 ReadingOrderBookMutation.Reorder(readingOrderId = "ro", orderedEntryIds = ["e2", "e1"]),
             ) shouldBe """{"type":"ReadingOrderBookMutation.Reorder","readingOrderId":"ro","orderedEntryIds":["e2","e1"]}"""
+        }
+
+        test("every part mutation round-trips, and so does a mark") {
+            val part =
+                ReadingOrderPart(
+                    bookId = BookId("tales"),
+                    name = "Glass Harbour",
+                    first = ReadingOrderPartChapter(61, "Prologue", 1_000),
+                    last = ReadingOrderPartChapter(82, "Epilogue", 9_000),
+                )
+            [
+                ReadingOrderPartMutation.Add("p1", "ro", part),
+                ReadingOrderPartMutation.Change("p1", "ro", part),
+                ReadingOrderPartMutation.Remove("p1", "ro"),
+                ReadingOrderPartMutation.Restore("p1", "ro"),
+            ].forEach { mutation ->
+                contractJson.decodeFromString<ReadingOrderPartMutation>(
+                    contractJson.encodeToString<ReadingOrderPartMutation>(mutation),
+                ) shouldBe mutation
+            }
+            val mark = ReadingOrderPartMarkMutation("p1", finishedAt = 5, countsFrom = 6)
+            contractJson.decodeFromString<ReadingOrderPartMarkMutation>(contractJson.encodeToString(mark)) shouldBe mark
         }
 
         test("every follow mutation round-trips, and an unknown kind coerces to SERIES") {

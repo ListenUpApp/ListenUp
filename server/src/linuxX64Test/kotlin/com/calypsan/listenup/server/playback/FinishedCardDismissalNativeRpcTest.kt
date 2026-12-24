@@ -82,11 +82,20 @@ class FinishedCardDismissalNativeRpcTest :
                                 playbackSpeed = 1.0f,
                                 currentChapterId = null,
                                 finishedCardDismissedAt = 9L,
+                                readingOrderEntryId = "part-1",
+                                listeningCountsFrom = 7L,
+                                partsQuestionAt = 8L,
+                                finishRecordedAt = 6L,
                             ),
                         )
 
                     received.map { it.finishedCardDismissedAt } shouldBe [9L]
-                    (answer as AppResult.Success).data.position.finishedCardDismissedAt shouldBe 9L
+                    received.map { it.finishRecordedAt } shouldBe [6L]
+                    val position = (answer as AppResult.Success).data.position
+                    position.finishedCardDismissedAt shouldBe 9L
+                    // What a position says about the parts of its book travels the same way.
+                    [position.readingOrderEntryId, position.listeningCountsFrom, position.partsQuestionAt] shouldBe
+                        ["part-1", 7L, 8L]
                 } finally {
                     client.close()
                 }
@@ -114,6 +123,9 @@ private class RecordingPlayback(
                         playbackSpeed = request.playbackSpeed,
                         currentChapterId = null,
                         finishedCardDismissedAt = request.finishedCardDismissedAt,
+                        readingOrderEntryId = request.readingOrderEntryId,
+                        listeningCountsFrom = request.listeningCountsFrom,
+                        partsQuestionAt = request.partsQuestionAt,
                         revision = 1L,
                         updatedAt = 1L,
                         createdAt = 1L,

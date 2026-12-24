@@ -7,11 +7,9 @@ import Shared
 final class HapticsSettings {
     private(set) var isEnabled: Bool = true
 
-    private let viewModel: SettingsViewModel
-    private let bridge = FlowBridge()
+    private let bridge = FlowBridge.endingWithProfile()
 
     init(viewModel: SettingsViewModel = Dependencies.shared.createSettingsViewModel()) {
-        self.viewModel = viewModel
         bridge.own(viewModel)
         bridge.bind(viewModel.state) { [weak self] state in
             self?.isEnabled = state.hapticFeedbackEnabled
