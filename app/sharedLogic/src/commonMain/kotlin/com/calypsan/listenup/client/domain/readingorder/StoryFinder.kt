@@ -74,8 +74,8 @@ private val INSIDE_A_STORY =
 /** "7", or "7 The Ladder". */
 private val COUNTED = Regex("""^([0-9]+)(?: .*)?$""")
 
-/** What may follow a chapter's number. Not a hyphen: "One-Eyed Tom" has no number. */
-private const val NUMBER_END = "(?=[ :;,.]|$)"
+/** What may follow a chapter's number, as in "1—Out" and "1) Out". Not a hyphen: "One-Eyed Tom" has no number. */
+private const val NUMBER_END = """(?=[ :;,.!?…()\]"”/–—]|$)"""
 
 private val CHAPTER_NUMBER = Regex("""^(?:chapter )?$WRITTEN_NUMBER$NUMBER_END""")
 private val FIRST_CHAPTER = Regex("""^(?:chapter )?(?:1|i|one)$NUMBER_END""")
@@ -132,14 +132,20 @@ private fun List<Chapter>.storyNamesAmong(names: List<String?>): List<String?> {
 
 /**
  * The stories that start where [names] has one. Each runs to the next, or to one of the [headings] that is around the
- * book, and leaves out the chapters around the book at its end.
+ * book, and leaves out the chapters around the book at its end. A heading around the book ends no story that goes on
+ * after it: the "Introduction" of a story comes before its "Part One".
  */
 private fun List<Chapter>.storiesStartingAt(
     names: List<String?>,
     headings: List<String?> = [],
 ): List<Story> {
     val starts = names.indices.filter { names[it] != null }
-    val ends = starts + headings.indices.filter { isAroundTheBook(headings[it]) } + size
+    val endings =
+        headings.indices.filter { index ->
+            val next = (index + 1..headings.lastIndex).find { headings[it] != null && !isAroundTheBook(headings[it]) }
+            isAroundTheBook(headings[index]) && (next == null || names[next] != null)
+        }
+    val ends = starts + endings + size
     return starts.map { start ->
         val next = ends.filter { it > start }.min()
         val last = (next - 1 downTo start + 1).firstOrNull { !isAroundTheBook(this[it].title) } ?: start

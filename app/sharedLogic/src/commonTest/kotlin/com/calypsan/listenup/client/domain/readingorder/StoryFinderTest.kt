@@ -238,6 +238,25 @@ class StoryFinderTest :
             storiesIn("9 Part 1 | 900 Chapter 1 | 9 Part 2 | 900 Chapter 1").shouldBeEmpty()
         }
 
+        test("a dash or a bracket can follow the number of a chapter") {
+            for (after in ["—Out", "–Out", ") Out", "] Out", "” Out"]) {
+                storiesIn(
+                    "9 Part 1: Sea | 900 Chapter 1$after | 900 Chapter 2$after | " +
+                        "9 Part 2: Land | 900 Chapter 1$after | 900 Chapter 2$after",
+                ) shouldContainExactly ["1-3 Sea", "4-6 Land"]
+            }
+        }
+
+        test("a hyphen makes a word of a number, so it counts no chapter") {
+            val chapters =
+                chaptersOf("900 One-Eyed Tom | 900 One-Armed Ann").mapIndexed { index, chapter ->
+                    chapter.copy(partTitle = ["Part 1: Sea", "Part 2: Land"][index])
+                }
+
+            // Not "Sea" and "Land": without a count, only the chapters' own names are left, and those are a novel's.
+            findStories(chapters).shouldBeEmpty()
+        }
+
         test("numbered parts are not stories when only one of them has chapters to count") {
             storiesIn("9 Part 1: Sea | 2400 Chapter 1 | 2400 Part 2: Land").shouldBeEmpty()
         }
@@ -277,6 +296,11 @@ class StoryFinderTest :
         test("a story can be in numbered books, and its chapters in quotes") {
             storiesIn("9 The Lake | 9 Book One | 900 “1 Out” | 9 Book Two: Back | 900 \"2 In\" | 2400 The Mast") shouldContainExactly
                 ["1-5 The Lake", "6-6 The Mast"]
+        }
+
+        test("a story's numbered books can have names") {
+            storiesIn("900 The Lake | 900 Book One Harbour | 900 Book Two Shore | 2400 The Mast") shouldContainExactly
+                ["1-3 The Lake", "4-4 The Mast"]
         }
 
         test("nothing for one story, or for stories that are less than half the book") {
@@ -323,6 +347,18 @@ class StoryFinderTest :
                 expected
             findStories(chapters.mapIndexed { index, chapter -> chapter.copy(bookTitle = headings[index]) }).asText() shouldContainExactly
                 expected
+        }
+
+        test("a heading around the book doesn't end a story that goes on after it") {
+            val chapters = chaptersOf("900 1 | 900 2 | 900 3 | 900 4 | 900 5 | 900 6")
+
+            fun storiesUnder(vararg headings: String?) =
+                findStories(chapters.mapIndexed { index, chapter -> chapter.copy(partTitle = headings[index]) }).asText()
+
+            storiesUnder("Dawn", "Introduction", "Part One", null, "Dusk", null) shouldContainExactly ["1-4 Dawn", "5-6 Dusk"]
+            storiesUnder("Dawn", "Map", "Introduction", "Part One", "Dusk", null) shouldContainExactly ["1-4 Dawn", "5-6 Dusk"]
+            storiesUnder("Dawn", "Part One", "Afterword", null, "Dusk", null) shouldContainExactly ["1-2 Dawn", "5-6 Dusk"]
+            storiesUnder("Dawn", null, "Dusk", null, "Afterword", " ") shouldContainExactly ["1-2 Dawn", "3-4 Dusk"]
         }
 
         test("a blank heading is no heading") {
