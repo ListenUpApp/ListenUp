@@ -97,7 +97,7 @@ interface PlaybackManager :
      *
      * @return the [PrepareResult] (timeline + resume position), or a typed failure:
      *   [com.calypsan.listenup.api.error.BookError.HeldForReview] for a book held for review,
-     *   [com.calypsan.listenup.api.error.PlaybackError.CouldNotStart] for anything else.
+     *   [com.calypsan.listenup.api.error.PlaybackError.CouldNotStart] or the server's own answer for anything else.
      *
      * [start]: where to start, resolved against the reconciled saved position. See [PlaybackPreparer.prepare].
      */

@@ -372,7 +372,6 @@ private fun newService(
                 CoverStorage(
                     LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(db.sql)),
                 ),
-            sql = db.sql,
             genreRepo = genreRepo,
             accessPolicy = BookAccessPolicy(db.sql, db.driver),
             permissionPolicy = PermissionPolicy(db.sql),

@@ -259,6 +259,20 @@ internal class HlsHandle(
     }
 }
 
+/** What came of pointing an element at an HLS playlist. */
+internal sealed interface HlsAttachment {
+    /** The playlist is loading; [handle] releases it. */
+    data class Attached(
+        val handle: HlsHandle,
+    ) : HlsAttachment
+
+    /** hls.js could not be downloaded, and the browser does not play HLS itself. The next download may work. */
+    data object LibraryNotLoaded : HlsAttachment
+
+    /** The browser has neither Media Source Extensions nor HLS of its own, so nothing here can play this. */
+    data object Unsupported : HlsAttachment
+}
+
 private const val HLS_MIME = "application/vnd.apple.mpegurl"
 
 /**
@@ -266,8 +280,8 @@ private const val HLS_MIME = "application/vnd.apple.mpegurl"
  *
  * **hls.js first, native only as the fallback** — the reverse of the obvious ordering, for a
  * reason worth stating plainly: `canPlayType` cannot be used to detect native HLS. Chromium
- * answers `"maybe"` for `application/vnd.apple.mpegurl` and cannot decode HLS at all (verified in
- * this lane's Chromium 151, which answers `"probably"` for AAC in the same breath, so it is
+ * answered `"maybe"` for `application/vnd.apple.mpegurl` long before it could decode HLS at all (verified
+ * in Chromium 151, which answers `"probably"` for AAC in the same breath, so it is
  * discriminating — just not usefully). An earlier version of this function trusted any non-empty
  * answer, and the effect was that Chrome and Firefox — every browser this transcode path exists
  * to serve — took the native branch and hls.js was dead code.
@@ -291,8 +305,8 @@ private const val HLS_MIME = "application/vnd.apple.mpegurl"
  *   ([retriesSegmentAfter]), with what hls.js said and, for a request, what the server replied.
  * @param onFragmentLoaded invoked each time hls.js lands a media fragment, however slowly: the progress a
  *   [PlaybackStallWatch] needs to tell a slow stream from a dead one.
- * @throws IllegalStateException when the browser has neither MSE nor native HLS — a state the
- *   caller must surface, because nothing else can make this segment audible.
+ * @return what the caller must surface when it is not [HlsAttachment.Attached], because nothing else can make this
+ *   segment audible.
  */
 internal fun attachHls(
     library: HlsLibrary?,
@@ -300,7 +314,7 @@ internal fun attachHls(
     url: String,
     onFatalError: (HlsFatalError) -> Unit,
     onFragmentLoaded: () -> Unit = {},
-): HlsHandle {
+): HlsAttachment {
     if (library != null && library.isSupported()) {
         val hls = library.create()
         hls.on(HLS_ERROR_EVENT) { _, data ->
@@ -317,11 +331,11 @@ internal fun attachHls(
         hls.on(HLS_FRAG_LOADED_EVENT) { _, _ -> onFragmentLoaded() }
         hls.loadSource(url)
         hls.attachMedia(element)
-        return HlsHandle(hls)
+        return HlsAttachment.Attached(HlsHandle(hls))
     }
-    check(element.canPlayType(HLS_MIME).toString().isNotEmpty()) {
-        "This browser supports neither MSE nor native HLS."
+    if (element.canPlayType(HLS_MIME).toString().isEmpty()) {
+        return if (library == null) HlsAttachment.LibraryNotLoaded else HlsAttachment.Unsupported
     }
     element.src = url
-    return HlsHandle(hls = null)
+    return HlsAttachment.Attached(HlsHandle(hls = null))
 }

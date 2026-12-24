@@ -36,7 +36,7 @@ import kotlin.time.Clock
  *
  * **Access-filtered sync.** `library_folders` rows carry absolute server filesystem paths,
  * so the firehose gates the whole domain admin-only: a non-admin catch-up/digest arrives
- * with a non-null [SqlFragment] `extraWhere` (the `WHERE 1 = 0` hidden subquery). The base
+ * with a non-null [SqlFragment] `rowFilter` (`1 = 0`, true of no row). The base
  * [SqlSyncableRepository] splices it engine-neutrally over the injected [SqlDriver]; this class
  * only wires that driver. The unfiltered (admin / null) path takes the base's substrate read
  * unchanged.

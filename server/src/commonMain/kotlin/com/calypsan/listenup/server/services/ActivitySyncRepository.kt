@@ -20,7 +20,7 @@ import kotlin.time.Clock
  * per-user): a row with a non-null `book_id` is visible only to callers who can access that book;
  * `book_id == null` rows are public. Because access is by book — not by owning user — this clones
  * the `books` access-filtered mirror shape (`userScoped = false`, an injected [driver] so the
- * base's access-filtered `pullSince`/`digest` path splices the visibility subquery), NOT the
+ * base's access-filtered `pullSince`/`digest` path splices the visibility condition), NOT the
  * per-user `listening_events` path.
  *
  * Append-only: [writePayload] inserts on first write and, on an idempotent re-upsert of the same

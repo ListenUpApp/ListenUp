@@ -29,7 +29,7 @@ import kotlinx.coroutines.test.runTest
 /**
  * Tests the `accessFiltered` seam on [SyncableRepository.pullSince] / [digest]
  * for the books domain: a member's catch-up and digest are scoped through
- * [BookAccessPolicy.accessibleBookIdsSql], while an admin (null fragment) sees
+ * [BookAccessPolicy.bookRowFilter], while an admin (null fragment) sees
  * everything.
  *
  * The seam is exercised directly on [BookRepository] — the route just supplies
@@ -96,10 +96,10 @@ class BookCatchUpAccessTest :
                     f.collectionRepo.upsert(collection("private-col", owner = "stranger"))
                     f.collectionBookRepo.upsert(membership("private-col", "private-book"))
 
-                    val extra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
+                    val extra = f.policy.bookRowFilter("member", UserRole.MEMBER)
                     extra shouldNotBe null
 
-                    val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
                     val ids = page.items.map { it.id }
 
                     ids shouldContain "public-book"
@@ -122,8 +122,8 @@ class BookCatchUpAccessTest :
                     f.collectionRepo.upsert(collection("owned-col", owner = "member"))
                     f.collectionBookRepo.upsert(membership("owned-col", "owned-book"))
 
-                    val extra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
-                    val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                    val extra = f.policy.bookRowFilter("member", UserRole.MEMBER)
+                    val page = f.bookRepo.pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
                     val ids = page.items.map { it.id }
 
                     ids shouldContainExactlyInAnyOrder ["public-book", "owned-book"]
@@ -146,12 +146,12 @@ class BookCatchUpAccessTest :
 
                     // Cursor must cover the seeded books (seedTestBook writes revision = 1).
                     val cursor = 100L
-                    val memberExtra = f.policy.accessibleBookIdsSql("member", UserRole.MEMBER)
-                    val adminExtra = f.policy.accessibleBookIdsSql("admin", UserRole.ADMIN)
+                    val memberExtra = f.policy.bookRowFilter("member", UserRole.MEMBER)
+                    val adminExtra = f.policy.bookRowFilter("admin", UserRole.ADMIN)
                     adminExtra shouldBe null
 
-                    val memberDigest = f.bookRepo.digest("member", cursor, extraWhere = memberExtra)
-                    val adminDigest = f.bookRepo.digest("admin", cursor, extraWhere = adminExtra)
+                    val memberDigest = f.bookRepo.digest("member", cursor, rowFilter = memberExtra)
+                    val adminDigest = f.bookRepo.digest("admin", cursor, rowFilter = adminExtra)
 
                     // Member sees only public-book; admin sees both → counts and hashes differ.
                     memberDigest.count shouldBe 1

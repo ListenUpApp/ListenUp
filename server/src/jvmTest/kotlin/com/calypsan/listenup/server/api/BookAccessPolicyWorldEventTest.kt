@@ -40,12 +40,12 @@ class BookAccessPolicyWorldEventTest :
             }
         }
 
-        test("accessibleWorldEventIdsSql is unconstrained for admins and gates home and anchor for members") {
+        test("worldEventRowFilter is unconstrained for admins and gates home and anchor for members") {
             withSqlDatabase {
                 val policy = BookAccessPolicy(sql, driver)
-                policy.accessibleWorldEventIdsSql("a", UserRole.ADMIN) shouldBe null
-                val member = policy.accessibleWorldEventIdsSql("m", UserRole.MEMBER).shouldNotBeNull()
-                member.sql shouldContain "w.book_id IS NULL OR w.book_id IN"
+                policy.worldEventRowFilter("a", UserRole.ADMIN) shouldBe null
+                val member = policy.worldEventRowFilter("m", UserRole.MEMBER).shouldNotBeNull()
+                member.sql shouldContain "candidate.book_id IS NULL OR EXISTS ("
                 member.args shouldBe List(6) { "m" }
             }
         }

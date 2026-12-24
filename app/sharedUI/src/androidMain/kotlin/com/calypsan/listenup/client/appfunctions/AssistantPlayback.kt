@@ -3,7 +3,9 @@ package com.calypsan.listenup.client.appfunctions
 import android.app.PendingIntent
 import android.os.Handler
 import android.os.Looper
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.assistant.AssistantDeadline
 import com.calypsan.listenup.client.assistant.AssistantPlayerConnection
 import com.calypsan.listenup.client.assistant.AssistantRequests
@@ -11,6 +13,7 @@ import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.assistant.PlayerHold
 import com.calypsan.listenup.client.assistant.signedInWithin
 import com.calypsan.listenup.client.playback.PlaybackStarter
+import com.calypsan.listenup.client.playback.StartEnding
 import com.calypsan.listenup.core.BookId
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
@@ -48,7 +51,19 @@ internal class SessionAssistantStarter(
     override suspend fun play(
         bookId: BookId,
         within: Duration,
-    ): AppResult<BookId> = starter.playAndAwait(bookId, within)
+    ): AppResult<BookId> =
+        starter.playAndAwait(bookId, within).flatMap { ending ->
+            when (ending) {
+                is StartEnding.Playing -> {
+                    AppResult.Success(ending.bookId)
+                }
+
+                // The assistant waits for a yes or a no, and the book it asked for isn't playing.
+                is StartEnding.TakenOver -> {
+                    AppResult.Failure(PlaybackError.CouldNotStart(debugInfo = "the listener took over ${bookId.value}"))
+                }
+            }
+        }
 
     override suspend fun resumeTarget(): AppResult<BookId?> = starter.resumeTarget()
 

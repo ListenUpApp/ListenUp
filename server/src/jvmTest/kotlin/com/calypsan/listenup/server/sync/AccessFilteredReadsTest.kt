@@ -18,8 +18,8 @@ import kotlinx.coroutines.test.runTest
  * `pullSince` / `pullByIds` / `digest`:
  *
  *  - [selectIdRevAccessFiltered] — SQL assembly + the **security-load-bearing bind order**
- *    (predicate args, then access-subquery args, then `LIMIT`), the `includeTombstones` OR-clause,
- *    the `extraWhere = null` unconstrained path, and ordering + limit.
+ *    (predicate args, then access-condition args, then `LIMIT`), the `includeTombstones` clauses,
+ *    the `rowFilter = null` unconstrained path, and ordering + limit.
  *  - [accessFilteredDigest] — the permanent-wire-contract SHA-256 format, pinned to a HARD-CODED
  *    literal so a helper change breaks the pin.
  *  - [bindRaw] — the runtime-type dispatch and its loud failure on an unsupported type.
@@ -32,7 +32,7 @@ import kotlinx.coroutines.test.runTest
 class AccessFilteredReadsTest :
     FunSpec({
 
-        test("binds predicate args, then access-subquery args, then limit — in that exact order") {
+        test("binds predicate args, then access-condition args, then limit — in that exact order") {
             withSqlDatabase {
                 val db = sql
                 val rawDriver = driver
@@ -42,20 +42,20 @@ class AccessFilteredReadsTest :
                 rawDriver.seedAfrRow("decoy", revision = 5)
 
                 runTest {
-                    // Correct order: predicate carries [cursor=0, "decoy"], the access subquery
+                    // Correct order: predicate carries [cursor=0, "decoy"], the access condition
                     // carries the accessible ids ["a", "b"], limit last.
                     val correct =
                         readFiltered(
                             db,
                             rawDriver,
                             predicate = SqlFragment("revision > ? AND id != ?", [0L, "decoy"]),
-                            extraWhere = SqlFragment("SELECT ? UNION SELECT ?", ["a", "b"]),
+                            rowFilter = SqlFragment("$GATED_ROW.id IN (?, ?)", ["a", "b"]),
                             ascendingByRevision = true,
                             limit = 50,
                         )
                     correct.map { it.id } shouldContainExactly ["a", "b"]
 
-                    // CONTRAST: swap the predicate and access-subquery arg lists. If the helper bound
+                    // CONTRAST: swap the predicate and access-condition arg lists. If the helper bound
                     // in a different order this swap would be invisible; because the order is fixed,
                     // the cursor/ids land in the wrong placeholders and the result set changes.
                     val swapped =
@@ -63,7 +63,7 @@ class AccessFilteredReadsTest :
                             db,
                             rawDriver,
                             predicate = SqlFragment("revision > ? AND id != ?", ["a", "b"]),
-                            extraWhere = SqlFragment("SELECT ? UNION SELECT ?", [0L, "decoy"]),
+                            rowFilter = SqlFragment("$GATED_ROW.id IN (?, ?)", [0L, "decoy"]),
                             ascendingByRevision = true,
                             limit = 50,
                         )
@@ -72,7 +72,7 @@ class AccessFilteredReadsTest :
             }
         }
 
-        test("includeTombstones lets tombstoned rows past the access gate, never live-inaccessible rows") {
+        test("includeTombstones returns every tombstoned row or none, and never a live-inaccessible one") {
             withSqlDatabase {
                 val db = sql
                 val rawDriver = driver
@@ -80,17 +80,18 @@ class AccessFilteredReadsTest :
                 rawDriver.seedAfrRow("live-accessible", revision = 10)
                 rawDriver.seedAfrRow("live-inaccessible", revision = 20)
                 rawDriver.seedAfrRow("tomb-inaccessible", revision = 30, deletedAt = 999L)
+                rawDriver.seedAfrRow("tomb-accessible", revision = 40, deletedAt = 999L)
 
                 runTest {
-                    // Access subquery admits only the accessible id.
-                    val access = SqlFragment("SELECT ?", ["live-accessible"])
+                    // The access condition admits the accessible ids and says nothing about deletion.
+                    val access = SqlFragment("$GATED_ROW.id IN (?, ?)", ["live-accessible", "tomb-accessible"])
 
                     val gated =
                         readFiltered(
                             db,
                             rawDriver,
                             predicate = SqlFragment("revision > ?", [0L]),
-                            extraWhere = access,
+                            rowFilter = access,
                             includeTombstones = false,
                         )
                     gated.map { it.id } shouldContainExactly ["live-accessible"]
@@ -100,16 +101,16 @@ class AccessFilteredReadsTest :
                             db,
                             rawDriver,
                             predicate = SqlFragment("revision > ?", [0L]),
-                            extraWhere = access,
+                            rowFilter = access,
                             includeTombstones = true,
                         )
                     ungatedTombstones.map { it.id } shouldContainExactlyInAnyOrder
-                        ["live-accessible", "tomb-inaccessible"]
+                        ["live-accessible", "tomb-inaccessible", "tomb-accessible"]
                 }
             }
         }
 
-        test("extraWhere = null returns every predicate-matched row, tombstones included") {
+        test("rowFilter = null with includeTombstones returns every predicate-matched row") {
             withSqlDatabase {
                 val db = sql
                 val rawDriver = driver
@@ -124,7 +125,8 @@ class AccessFilteredReadsTest :
                             db,
                             rawDriver,
                             predicate = SqlFragment("revision > ?", [0L]),
-                            extraWhere = null,
+                            rowFilter = null,
+                            includeTombstones = true,
                         )
                     all.map { it.id } shouldContainExactlyInAnyOrder ["a", "b", "gone"]
                 }
@@ -146,7 +148,7 @@ class AccessFilteredReadsTest :
                             db,
                             rawDriver,
                             predicate = SqlFragment("revision > ?", [0L]),
-                            extraWhere = null,
+                            rowFilter = null,
                             ascendingByRevision = true,
                             limit = 2,
                         )
@@ -202,7 +204,7 @@ class AccessFilteredReadsTest :
                                     "revision > ? AND ? = ? AND ? = ? AND ? = ?",
                                     [0L, 7, 7, true, true, 2.5, 2.5],
                                 ),
-                            extraWhere = null,
+                            rowFilter = null,
                         )
                     rows.map { it.id } shouldContainExactly ["a"]
                 }
@@ -219,7 +221,7 @@ class AccessFilteredReadsTest :
                         table = "afr_test",
                         // A Float matches no bind* binder — bindRaw's else branch errors.
                         predicate = SqlFragment("revision > ?", [1.5f]),
-                        extraWhere = null,
+                        rowFilter = null,
                         ascendingByRevision = false,
                         limit = null,
                         includeTombstones = false,
@@ -271,7 +273,7 @@ private suspend fun readFiltered(
     db: ListenUpDatabase,
     driver: SqlDriver,
     predicate: SqlFragment,
-    extraWhere: SqlFragment?,
+    rowFilter: SqlFragment?,
     ascendingByRevision: Boolean = false,
     limit: Int? = null,
     includeTombstones: Boolean = false,
@@ -280,7 +282,7 @@ private suspend fun readFiltered(
         driver.selectIdRevAccessFiltered(
             table = "afr_test",
             predicate = predicate,
-            extraWhere = extraWhere,
+            rowFilter = rowFilter,
             ascendingByRevision = ascendingByRevision,
             limit = limit,
             includeTombstones = includeTombstones,

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.playback.CachedAudioTokenProvider
+import com.calypsan.listenup.client.playback.FailedStartReasons
 import com.calypsan.listenup.client.playback.ManagedPlayerEngine
 import com.calypsan.listenup.client.playback.NoPlaybackStartGate
 import com.calypsan.listenup.client.playback.PlaybackManager
@@ -57,6 +58,16 @@ val androidPlaybackModule: Module =
         // The shared player's engine (playerModule): today's PlaybackManager + PlaybackController behind one seam.
         single(named(OFFLINE_COPIES)) { true }
         single<PlaybackStartGate> { NoPlaybackStartGate }
+        // Why a start from the car, by voice or from a headset failed: the media service asks, having no player screen to.
+        single {
+            FailedStartReasons(
+                availability = get(),
+                inboxRepository = get(),
+                networkMonitor = get(),
+                authSession = get(),
+                offlineCopiesSupported = get(named(OFFLINE_COPIES)),
+            )
+        }
         // OutputRoute comes from sharedUI's playbackModule (CastOutputRoute), which names the Cast device.
         single<PlayerEngine> {
             ManagedPlayerEngine(

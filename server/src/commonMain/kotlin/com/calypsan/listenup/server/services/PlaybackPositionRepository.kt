@@ -40,7 +40,7 @@ import kotlin.uuid.Uuid
  *
  * **Hooks.** [recordPosition] fires the completion/start cascade. All hooks are **de-nested**: the
  * position row commits in [SqlSyncableRepository.upsert]'s own transaction first, then the hooks run
- * sequentially afterwards (the `BookServiceImpl.setBookGenres` pattern). De-nesting is required, not
+ * sequentially afterwards. De-nesting is required, not
  * merely convenient: the project's SQLDelight `suspendTransaction` body is a plain (non-suspend)
  * `transactionWithResult` lambda, so the suspend [statsRecorder] and [activeSessionRepo] calls —
  * which open their own transactions — cannot nest inside it. Running each hook after the position

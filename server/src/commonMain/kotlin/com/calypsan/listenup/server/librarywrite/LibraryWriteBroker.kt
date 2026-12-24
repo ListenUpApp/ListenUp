@@ -164,8 +164,12 @@ class LibraryWriteBroker(
      * are already all done (or whose journal entry is simply absent) is a no-op. Never throws —
      * a manifest that still can't complete (e.g. its root is still unwritable) stays in the
      * journal and is retried on the next boot; other pending manifests still get their turn.
+     *
+     * Organize moves saved by a version that did not limit them to their book's own files are
+     * discarded first, never applied (see [WriteJournal.discardRetired]).
      */
     suspend fun recoverJournal() {
+        journal.discardRetired()
         for (pending in journal.listPending()) {
             applyFrom(pending.manifest, pending.doneFlags).onFailure { error ->
                 logger.warn {

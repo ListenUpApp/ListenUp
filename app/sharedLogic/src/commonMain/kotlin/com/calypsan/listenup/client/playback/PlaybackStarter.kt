@@ -12,9 +12,12 @@ import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.core.BookId
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -34,9 +37,9 @@ internal val HEADLESS_START_BOUND: Duration = 15.seconds
  * Such a call is the one window in which Android lets playback start from the background: it exempts the media
  * foreground-service start only while the system holds the calling service bound. A command that returned before the
  * engine played would start the audio after that window closed, where it is refused. So [playAndAwait] and
- * [resumeAndAwait] suspend until [PlayerSession] says the book is playing, its start fails, or the bound passes, and
- * a start the bound outlasts, or whose caller is cancelled first, is called off rather than left to begin where it
- * would be refused.
+ * [resumeAndAwait] suspend until [PlayerSession] says the book is playing, its start fails, the listener takes it over,
+ * or the bound passes, and a start the bound outlasts, or whose caller is cancelled first, is called off rather than
+ * left to begin where it would be refused.
  *
  * iOS has a window of another kind: its App Intents play inside the app, but a process iOS woke for one may be suspended
  * as soon as the intent answers, unless audio runs by then or the app has asked for background time. [playAndReport] and
@@ -52,7 +55,11 @@ class PlaybackStarter(
     private val inboxRepository: InboxRepository,
 ) {
     /**
-     * Play [bookId] from where the listener left it, and answer when it is playing: its id, or why it did not start.
+     * Play [bookId] from where the listener left it, and answer when it is playing, or why it did not start.
+     *
+     * A listener who pauses or closes the book before it plays, or starts another, has taken the start over. That is
+     * no failure, so it answers [StartEnding.TakenOver], at once. Their Play of the same book is not one: the answer is
+     * still whether it plays.
      *
      * A book this device does not have answers [BookError.NotFound], and one held for review
      * [BookError.HeldForReview]; neither touches the player, so whatever is playing goes on. A start still not
@@ -63,30 +70,30 @@ class PlaybackStarter(
     suspend fun playAndAwait(
         bookId: BookId,
         within: Duration = HEADLESS_START_BOUND,
-    ): AppResult<BookId> {
+    ): AppResult<StartEnding> {
         refusal(bookId)?.let { return AppResult.Failure(it) }
         if (!within.isPositive()) {
             return AppResult.Failure(PlaybackError.CouldNotStart(debugInfo = "no time left to start ${bookId.value}"))
         }
         val start = CallerStart(bookId)
-        var outcome: AppResult<BookId>? = null
+        var ending: AppResult<StartEnding>? = null
         try {
-            outcome = outcomeWithin(bookId, within) { session.playBookFor(start) }
+            ending = answerWithin(start, within) { before -> endingOf(start, before) }
         } finally {
             // The window to start audio closes with this answer, or with the caller giving up first (a cancelled
             // call): a start that went on would begin where it is refused.
-            if (outcome == null) session.abandonStart(start)
+            if (ending == null) session.abandonStart(start)
         }
-        return outcome ?: AppResult.Failure(
+        return ending ?: AppResult.Failure(
             PlaybackError.CouldNotStart(debugInfo = "${bookId.value} was not playing $within after the start"),
         )
     }
 
     /**
      * Resume listening, as the system's resume entries do: the loaded book, else the first book on Continue
-     * Listening. Answers that book's id once it plays, `null` when there is nothing to resume, or why it failed.
+     * Listening. Answers as [playAndAwait] does for that book, or `null` when there is nothing to resume.
      */
-    suspend fun resumeAndAwait(within: Duration = HEADLESS_START_BOUND): AppResult<BookId?> =
+    suspend fun resumeAndAwait(within: Duration = HEADLESS_START_BOUND): AppResult<StartEnding?> =
         resumeWith { playAndAwait(it, within) }
 
     /**
@@ -99,7 +106,8 @@ class PlaybackStarter(
         within: Duration = HEADLESS_START_BOUND,
     ): AppResult<StartProgress> {
         refusal(bookId)?.let { return AppResult.Failure(it) }
-        val outcome = outcomeWithin(bookId, within) { session.playBookFor(CallerStart(bookId)) }
+        val outcome =
+            answerWithin(CallerStart(bookId), within) { before -> session.state.startOutcome(bookId, before) }
         return outcome?.map { StartProgress.Playing(it) } ?: AppResult.Success(StartProgress.StillStarting(bookId))
     }
 
@@ -128,16 +136,36 @@ class PlaybackStarter(
         return play(target)
     }
 
-    /** [play] [bookId], and answer its start's outcome, or `null` when it has none by the end of [within]. */
-    private suspend fun outcomeWithin(
-        bookId: BookId,
+    /**
+     * Begin [start], and answer what [answer] makes of it, given the state from before it; or `null` when that takes
+     * longer than [within].
+     */
+    private suspend fun <T : Any> answerWithin(
+        start: CallerStart,
         within: Duration,
-        play: () -> Unit,
-    ): AppResult<BookId>? {
+        answer: suspend (before: PlayerSessionState) -> T,
+    ): T? {
         val before = session.state.value
-        play()
-        return withTimeoutOrNull(within) { session.state.startOutcome(bookId, before) }
+        session.playBookFor(start)
+        return try {
+            withTimeoutOrNull(within) { answer(before) }
+        } finally {
+            start.end()
+        }
     }
+
+    /** How [start] ends: with its book's outcome, or taken over, whichever comes first. */
+    private suspend fun endingOf(
+        start: CallerStart,
+        before: PlayerSessionState,
+    ): AppResult<StartEnding> =
+        merge(
+            flow { emit(session.state.startOutcome(start.bookId, before).map { StartEnding.Playing(it) }) },
+            flow {
+                start.awaitEnd()
+                emit(AppResult.Success(StartEnding.TakenOver(start.bookId)))
+            },
+        ).first()
 
     /** Why [bookId] can't be started at all, asked before the player is touched, or null. */
     private suspend fun refusal(bookId: BookId): AppError? =
@@ -154,6 +182,22 @@ class PlaybackStarter(
                 null
             }
         }
+}
+
+/** How a start [PlaybackStarter.playAndAwait] waited for ended, when nothing went wrong with it. */
+sealed interface StartEnding {
+    /** The book that was to start. */
+    val bookId: BookId
+
+    /** Audio is moving. */
+    data class Playing(
+        override val bookId: BookId,
+    ) : StartEnding
+
+    /** The listener paused or closed the book before it played, or started another: there is nothing to tell them. */
+    data class TakenOver(
+        override val bookId: BookId,
+    ) : StartEnding
 }
 
 /** How far a book [PlaybackStarter.playAndReport] started had got when its caller was answered. */
@@ -177,10 +221,22 @@ internal sealed interface StartProgress {
  * the same book are never equal, and a caller calls off only what it began, never a start the listener or another
  * caller made ([PlayerSession.abandonStart]).
  */
-@Suppress("UseDataClass") // Identity is the point: two callers' starts of one book must never compare equal.
 internal class CallerStart(
     val bookId: BookId,
-)
+) {
+    private val ended = CompletableDeferred<Unit>()
+
+    /** Whether nobody waits for this start any more: its caller was answered, or the listener took it over. */
+    val hasEnded: Boolean get() = ended.isCompleted
+
+    /** Nobody waits for this start any more. */
+    fun end() {
+        ended.complete(Unit)
+    }
+
+    /** Returns once the start is over. While its caller still waits, only the listener's taking it over ends it. */
+    suspend fun awaitEnd() = ended.await()
+}
 
 /**
  * The one start a caller may still call off ([PlayerSession.abandonStart]): the last one [PlayerSession.playBookFor]
@@ -203,6 +259,35 @@ internal class CallerClaim {
 
     /** Whether [start] is still its caller's to call off; answering true hands it back, so it is called off once. */
     fun takeBack(start: CallerStart): Boolean = (held == start).also { mine -> if (mine) held = null }
+}
+
+/**
+ * The starts callers still wait to hear about, so each hears at once when the listener takes it over. Unlike
+ * [CallerClaim], a start stays here when the listener plays its book too: it is then theirs to stop, but whether it
+ * plays is still the answer. Touched only on the player scope.
+ */
+internal class AwaitedStarts {
+    private val waiting = mutableSetOf<CallerStart>()
+
+    /** A caller waits for [start] from here on. */
+    fun add(start: CallerStart) {
+        waiting.removeAll { it.hasEnded }
+        waiting += start
+    }
+
+    /** [bookId] is being started, in place of any other book. */
+    fun replacedBy(bookId: BookId) = endWhere { it.bookId != bookId }
+
+    /** The listener paused [bookId]. */
+    fun paused(bookId: BookId) = endWhere { it.bookId == bookId }
+
+    /** The listener closed whatever was loaded. */
+    fun closed() = endWhere { true }
+
+    private fun endWhere(isOver: (CallerStart) -> Boolean) {
+        waiting.filter(isOver).forEach(CallerStart::end)
+        waiting.removeAll { it.hasEnded }
+    }
 }
 
 /**

@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.server.audio.audioFilePath
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import kotlin.time.Clock
@@ -19,6 +20,19 @@ import kotlinx.io.files.SystemFileSystem
 internal data class MoveOccupancy(
     val pathsInThisIngest: Set<String>,
     val folderRoot: String?,
+)
+
+/**
+ * What the database says about a book that is to be moved, and about the path it is to move to, at one
+ * moment. [folderId] and [rootRelPath] are where the book is stored, [targetHolder] is the book whose row
+ * holds the target path, live or tombstoned (the book itself when it is staying there), and [nestedPaths]
+ * are the live books beneath the path the move takes files from.
+ */
+internal data class MoveStanding(
+    val folderId: FolderId,
+    val rootRelPath: String,
+    val targetHolder: BookId?,
+    val nestedPaths: List<String>,
 )
 
 /**
@@ -111,7 +125,7 @@ internal class BookLocationManager(
         val walkedAt = walkedIdentityFiles[FolderScopedInode(folderId, inode)] ?: return false
         val folderRoot = folderRootPath(folderId) ?: return false
         return !SystemFileSystem.exists(Path(walkedAt)) &&
-            SystemFileSystem.exists(Path(folderRoot, rootRelPath, filename))
+            SystemFileSystem.exists(audioFilePath(folderRoot, rootRelPath, filename))
     }
 
     /**
@@ -162,6 +176,35 @@ internal class BookLocationManager(
             }
         }
     }
+
+    /**
+     * How the database stands to moving [id] from [fromRootRelPath] to [toRootRelPath] in its library
+     * folder, read in one transaction. Null when the book is gone or tombstoned.
+     */
+    suspend fun moveStanding(
+        id: BookId,
+        fromRootRelPath: String,
+        toRootRelPath: String,
+    ): MoveStanding? =
+        suspendTransaction<MoveStanding?>(db) {
+            val book =
+                db.booksQueries
+                    .selectById(id.value)
+                    .executeAsOneOrNull()
+                    ?.takeIf { it.deleted_at == null }
+                    ?: return@suspendTransaction null
+            MoveStanding(
+                folderId = FolderId(book.folder_id),
+                rootRelPath = book.root_rel_path,
+                targetHolder =
+                    db.booksQueries
+                        .selectIdByNaturalKey(folder_id = book.folder_id, root_rel_path = toRootRelPath)
+                        .executeAsOneOrNull()
+                        ?.let(::BookId),
+                nestedPaths =
+                    db.booksQueries.selectLivePathsBeneath(id = id.value, path = fromRootRelPath).executeAsList(),
+            )
+        }
 
     private fun isDirectoryOnDisk(
         folderRoot: String,

@@ -75,7 +75,7 @@ class ActivityCatchUpAccessTest :
 
                     val bookIds =
                         f.activityRepo
-                            .pullSince("member", cursor = 0L, limit = 100, extraWhere = extra)
+                            .pullSince("member", cursor = 0L, limit = 100, rowFilter = extra)
                             .items
                             .map { it.bookId }
 
@@ -110,7 +110,7 @@ class ActivityCatchUpAccessTest :
                                 "member",
                                 matchColumn = "book_id",
                                 matchValues = ["public-book", "private-book"],
-                                extraWhere = extra,
+                                rowFilter = extra,
                             ).items
                             .map { it.bookId }
 
@@ -141,8 +141,8 @@ class ActivityCatchUpAccessTest :
                     val adminExtra = activitiesAccessFilter(f.policy, "admin", UserRole.ADMIN)
                     adminExtra shouldBe null // ROOT/ADMIN unconstrained
 
-                    val memberDigest = f.activityRepo.digest("member", cursor, extraWhere = memberExtra)
-                    val adminDigest = f.activityRepo.digest("admin", cursor, extraWhere = adminExtra)
+                    val memberDigest = f.activityRepo.digest("member", cursor, rowFilter = memberExtra)
+                    val adminDigest = f.activityRepo.digest("admin", cursor, rowFilter = adminExtra)
 
                     memberDigest.count shouldBe 2 // public-book + non-book
                     adminDigest.count shouldBe 3 // + private-book

@@ -1094,6 +1094,8 @@ SpeedSet
 SpeedStep
 SpringCurve
 SpringParameters
+StartEnding
+StartEnding_SealedType
 StatsRepository
 StatsTimeZone
 StatsTimeZone_SealedType

@@ -203,7 +203,6 @@ server/src/commonMain/kotlin/com/calypsan/listenup/server/matching/PeopleMerger.
 server/src/commonMain/kotlin/com/calypsan/listenup/server/matching/PeopleSubjectLoader.kt 1
 server/src/commonMain/kotlin/com/calypsan/listenup/server/matching/apply/MatchCoverFiles.kt 1
 server/src/commonMain/kotlin/com/calypsan/listenup/server/metadata/audible/AudibleApi.kt 1
-server/src/commonMain/kotlin/com/calypsan/listenup/server/organize/MoveManifestExecutor.kt 1
 server/src/commonMain/kotlin/com/calypsan/listenup/server/organize/OrganizeOnEditRelocator.kt 1
 server/src/commonMain/kotlin/com/calypsan/listenup/server/organize/OrganizerPathPlanner.kt 1
 server/src/commonMain/kotlin/com/calypsan/listenup/server/organize/OrganizerSettings.kt 1

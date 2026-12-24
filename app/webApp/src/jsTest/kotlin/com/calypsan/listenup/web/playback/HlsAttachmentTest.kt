@@ -3,8 +3,8 @@ package com.calypsan.listenup.web.playback
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
-import io.kotest.matchers.shouldNotBe
 import kotlinx.browser.document
 import org.w3c.dom.HTMLAudioElement
 
@@ -35,23 +35,24 @@ class HlsAttachmentTest :
             loadHlsLibrary().shouldNotBeNull().isSupported() shouldBe true
         }
 
-        test("without hls.js a browser with no native HLS says so rather than attaching silence") {
+        test("without hls.js a browser that claims HLS is taken at its word") {
             // The fallback when the chunk could not be fetched: Chromium's "maybe" is non-empty, so
             // it takes the native branch — which is why the chunk failing is the only way there.
             val element = document.createElement("audio") as HTMLAudioElement
 
-            attachHls(library = null, element, "/kotest-absent.m3u8", onFatalError = { _ -> }).usesHlsJs shouldBe false
+            attachHls(library = null, element, "/kotest-absent.m3u8", onFatalError = { _ -> })
+                .shouldBeInstanceOf<HlsAttachment.Attached>()
+                .handle.usesHlsJs shouldBe false
         }
 
         test("attaching a playlist yields a handle that can be destroyed") {
             val element = document.createElement("audio") as HTMLAudioElement
 
-            val handle = attachHls(loadHlsLibrary(), element, "/kotest-absent.m3u8", onFatalError = { _ -> })
+            val attachment = attachHls(loadHlsLibrary(), element, "/kotest-absent.m3u8", onFatalError = { _ -> })
 
-            handle shouldNotBe null
             // Destroying immediately is also the assertion: it aborts the in-flight manifest
             // load, which is exactly what a segment change has to do.
-            handle.destroy()
+            attachment.shouldBeInstanceOf<HlsAttachment.Attached>().handle.destroy()
         }
 
         test("a Chromium attachment is driven by hls.js, not by the browser") {
@@ -67,7 +68,10 @@ class HlsAttachmentTest :
             library.isSupported() shouldBe true
 
             val element = document.createElement("audio") as HTMLAudioElement
-            val handle = attachHls(library, element, "/kotest-absent.m3u8", onFatalError = { _ -> })
+            val handle =
+                attachHls(library, element, "/kotest-absent.m3u8", onFatalError = { _ -> })
+                    .shouldBeInstanceOf<HlsAttachment.Attached>()
+                    .handle
 
             handle.usesHlsJs shouldBe true
             handle.destroy()

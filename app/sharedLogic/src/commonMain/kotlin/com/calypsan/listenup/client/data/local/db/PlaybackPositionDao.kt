@@ -140,6 +140,30 @@ internal interface PlaybackPositionDao {
     ): Int
 
     /**
+     * Save the place a book was left at, unless the row already records listening as new as [observedAt]: then
+     * another device, or a later save here, knows better. A row that has never recorded listening gives way.
+     *
+     * Leaves speed and boost alone and heals a tombstone, as [updatePositionOnly] does. [finished] finishes the book
+     * under the same condition, keeping the date of an earlier finish.
+     *
+     * @return The number of rows updated (0 if the row is as new, or there is none)
+     */
+    @Query(
+        "UPDATE playback_positions SET positionMs = :positionMs, updatedAt = :updatedAt, " +
+            "syncedAt = NULL, lastPlayedAt = :observedAt, deletedAt = NULL, " +
+            "isFinished = (isFinished OR :finished), " +
+            "finishedAt = CASE WHEN :finished THEN COALESCE(finishedAt, :observedAt) ELSE finishedAt END " +
+            "WHERE bookId = :bookId AND (lastPlayedAt IS NULL OR lastPlayedAt < :observedAt)",
+    )
+    suspend fun updateRestingPlace(
+        bookId: BookId,
+        positionMs: Long,
+        updatedAt: Long,
+        observedAt: Long,
+        finished: Boolean,
+    ): Int
+
+    /**
      * Delete position for a book.
      * Used when resetting progress.
      *

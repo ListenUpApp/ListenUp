@@ -79,9 +79,9 @@ class CollectionRowVisibilityTest :
                     shares.upsert(shareFixture("share1", "shared", sharedWith = "member"))
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.accessibleCollectionIdsSql("member", UserRole.MEMBER)
+                    val frag = policy.collectionRowFilter("member", UserRole.MEMBER)
 
-                    val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
 
                     page.items.map { it.id } shouldContainExactlyInAnyOrder ["owned", "shared"]
                 }
@@ -105,9 +105,9 @@ class CollectionRowVisibilityTest :
                     shares.upsert(shareFixture("s-irrelevant", "strangers", sharedWith = "other"))
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.visibleCollectionGrantIdsSql("member", UserRole.MEMBER)
+                    val frag = policy.collectionGrantRowFilter("member", UserRole.MEMBER)
 
-                    val page = shares.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = shares.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
 
                     page.items.map { it.id } shouldContainExactlyInAnyOrder ["s-naming-member", "s-on-owned"]
                 }
@@ -130,9 +130,9 @@ class CollectionRowVisibilityTest :
                     memberships.upsert(membershipFixture("private", "b2"))
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.accessibleCollectionBookIdsSql("member", UserRole.MEMBER)
+                    val frag = policy.collectionBookRowFilter("member", UserRole.MEMBER)
 
-                    val page = memberships.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = memberships.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
 
                     page.items.map { CollectionBookId(it.collectionId, it.bookId).asString() } shouldContainExactlyInAnyOrder
                         ["owned:b1"]
@@ -152,11 +152,11 @@ class CollectionRowVisibilityTest :
                     collections.upsert(collectionFixture("inbox", owner = "admin", isInbox = true))
 
                     val policy = BookAccessPolicy(sql, driver)
-                    val frag = policy.accessibleCollectionIdsSql("admin", UserRole.ADMIN)
+                    val frag = policy.collectionRowFilter("admin", UserRole.ADMIN)
 
                     // Admin → null fragment → no filter → every row.
                     frag shouldBe null
-                    val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, extraWhere = frag)
+                    val page = collections.pullSince(userId = null, cursor = 0, limit = PULL_LIMIT, rowFilter = frag)
 
                     page.items.map { it.id } shouldContainExactlyInAnyOrder ["private", "inbox"]
                 }

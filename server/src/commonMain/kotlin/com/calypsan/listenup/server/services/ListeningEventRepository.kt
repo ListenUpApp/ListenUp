@@ -50,7 +50,7 @@ data class ImportListeningEventWrite(
  * materializes `user_stats`, refreshes `public_profiles`, and
  * records the `LISTENING_SESSION` activity. It is **de-nested**: the event row commits in
  * [SqlSyncableRepository.upsert]'s own transaction first, then the cascade runs afterwards
- * in its own transactions (the `BookServiceImpl.setBookGenres` pattern). De-nesting is required, not
+ * in its own transactions. De-nesting is required, not
  * merely convenient, because the project's SQLDelight `suspendTransaction` body is a plain
  * (non-suspend) `transactionWithResult` lambda — a suspend hook call, which opens its own
  * transactions, cannot nest inside it: it would never compile, let alone run as a savepoint.
