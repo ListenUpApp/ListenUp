@@ -130,7 +130,8 @@ struct EditProfileObserverTests {
             avatarChange: AvatarChangeRevertToAuto.shared,
             hasImageAvatar: true,
             isDirty: true,
-            isSaving: false
+            isSaving: false,
+            photoFraming: FeatureAvailabilityAvailable.shared
         )
     }
 
@@ -146,7 +147,8 @@ struct EditProfileObserverTests {
             avatarChange: AvatarChangeNone.shared,
             hasImageAvatar: false,
             isDirty: false,
-            isSaving: true
+            isSaving: true,
+            photoFraming: FeatureAvailabilityAvailable.shared
         )
     }
 

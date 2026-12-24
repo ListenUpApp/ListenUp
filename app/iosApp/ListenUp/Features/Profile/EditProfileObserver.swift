@@ -40,6 +40,8 @@ final class EditProfileObserver {
     /// has an uploaded image (so "Remove avatar" is offered). The single avatar source, not `User`.
     private(set) var hasImageAvatar: Bool = false
     private(set) var stagedAvatar: StagedAvatar = .none
+    /// Whether the server can keep how the avatar is framed.
+    private(set) var photoFraming = OptionAvailability.available
     private(set) var lastError: String?
 
     /// Monotonic counter bumped on every successful save outcome, so the view can
@@ -70,10 +72,10 @@ final class EditProfileObserver {
     func setNewPassword(_ value: String) { viewModel.setNewPassword(value: value) }
     func setConfirmPassword(_ value: String) { viewModel.setConfirmPassword(value: value) }
 
-    /// Stage a picked photo, framed in Move and Scale.
-    func stageAvatarUpload(_ data: Data, frame: ImageFrameValue) {
+    /// Stage a picked photo, framed in Move and Scale, or centred when there is no frame.
+    func stageAvatarUpload(_ data: Data, frame: ImageFrameValue?) {
         pickedImage = data
-        viewModel.stageAvatarUpload(bytes: data.toKotlinByteArray(), contentType: "image/jpeg", frame: frame.kotlin)
+        viewModel.stageAvatarUpload(bytes: data.toKotlinByteArray(), contentType: "image/jpeg", frame: frame?.kotlin)
     }
 
     /// Re-frame the avatar from Adjust Photo: a staged pick takes the frame, otherwise the current image avatar
@@ -112,6 +114,7 @@ final class EditProfileObserver {
             isDirty = r.isDirty
             isSaving = r.isSaving
             hasImageAvatar = r.hasImageAvatar
+            photoFraming = OptionAvailability(r.photoFraming)
             stagedAvatar = Self.stagedAvatar(for: r.avatarChange, pickedImage: pickedImage)
         case .error(let errorType):
             isLoading = false

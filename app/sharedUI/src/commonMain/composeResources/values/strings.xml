@@ -2849,6 +2849,7 @@ One beautiful library.</string>
     <string name="server_support_option_finish_day">Finish day</string>
     <string name="server_support_option_start_day">Start day</string>
     <string name="server_support_option_timer_off">“Off”</string>
+    <string name="server_support_row_hint_ios">Shows what it needs.</string>
     <string name="server_support_state_off">Off</string>
     <string name="server_support_state_on">On</string>
     <string name="server_support_titles_admin">Update ListenUp on the server to use them.</string>

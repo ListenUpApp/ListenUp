@@ -26,6 +26,8 @@ struct ChapterEditorView: View {
     @State private var retiming: EditableChapterRow?
     @State private var timeText: String = ""
     @State private var editingMarker: MarkerEdit?
+    /// Set to say why the server can't keep part and book titles.
+    @State private var isExplainingHeadings = false
     /// Bumped on every snap-to-playhead, so the snap lands with a tap under the thumb (spec §7.8).
     @State private var snaps = 0
 
@@ -100,10 +102,12 @@ struct ChapterEditorView: View {
             } message: {
                 Text(String(localized: "chapter_editor.delete_body"))
             }
+            .serverSupportSheet(.partAndBookTitles, observer.headings, isPresented: $isExplainingHeadings)
             .sheet(item: $editingMarker) { edit in
                 ChapterMarkerSheet(
                     edit: edit,
                     chapters: observer.chapters,
+                    headings: observer.headings,
                     onSave: { name, startsAt in
                         if edit.isNew {
                             observer.startMarker(edit.chapterId, tier: edit.tier, title: name)
@@ -255,26 +259,19 @@ struct ChapterEditorView: View {
             bookSubtitle(observer)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(section.markers, id: \.tier) { marker in markerHeader(marker) }
+                ForEach(section.markers, id: \.tier) { marker in
+                    ChapterMarkerHeader(
+                        marker: marker,
+                        headings: observer.headings,
+                        onEdit: {
+                            editingMarker = MarkerEdit(
+                                chapterId: marker.chapterId, tier: marker.tier, name: marker.title, isNew: false
+                            )
+                        },
+                        onExplain: { isExplainingHeadings = true }
+                    )
+                }
             }
-        }
-    }
-
-    private func markerHeader(_ marker: EditorMarker) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(marker.title)
-            Spacer()
-            Button(String(localized: "chapter_editor.marker_edit")) {
-                editingMarker = MarkerEdit(
-                    chapterId: marker.chapterId,
-                    tier: marker.tier,
-                    name: marker.title,
-                    isNew: false
-                )
-            }
-            .buttonStyle(.borderless)
-            .textCase(nil)
-            .accessibilityLabel(String(format: String(localized: "chapter_editor.marker_edit_named"), marker.title))
         }
     }
 
@@ -339,7 +336,9 @@ struct ChapterEditorView: View {
                 renaming = row
             },
             onDelete: { deleting = row },
-            onStartMarker: { startMarker(observer, row: row, tier: $0) }
+            onStartMarker: { startMarker(observer, row: row, tier: $0) },
+            headings: observer.headings,
+            onExplainHeadings: { isExplainingHeadings = true }
         )
     }
 

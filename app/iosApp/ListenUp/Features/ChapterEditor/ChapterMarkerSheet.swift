@@ -5,9 +5,13 @@ import SwiftUI
 ///
 /// A new marker is only written on Save, so Cancel means what it says: the book is left as it was.
 /// Moving is a push inside the sheet rather than a second sheet, and it too waits for Save.
+///
+/// Should the server turn out not to keep these titles while the sheet is open, Save and Remove say so and the sheet
+/// stays, with the name that was typed.
 struct ChapterMarkerSheet: View {
     let edit: MarkerEdit
     let chapters: [EditableChapterRow]
+    let headings: OptionAvailability
     let onSave: (_ name: String, _ startsAtChapterId: String) -> Void
     let onRemove: () -> Void
 
@@ -18,11 +22,13 @@ struct ChapterMarkerSheet: View {
     init(
         edit: MarkerEdit,
         chapters: [EditableChapterRow],
+        headings: OptionAvailability,
         onSave: @escaping (_ name: String, _ startsAtChapterId: String) -> Void,
         onRemove: @escaping () -> Void
     ) {
         self.edit = edit
         self.chapters = chapters
+        self.headings = headings
         self.onSave = onSave
         self.onRemove = onRemove
         _name = State(initialValue: edit.name)
@@ -36,6 +42,20 @@ struct ChapterMarkerSheet: View {
     }
 
     var body: some View {
+        ExplainedOption(.partAndBookTitles, headings) { explain in
+            editor { change in
+                if let explain {
+                    explain()
+                } else {
+                    change()
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    /// `keep` makes a change and closes the sheet, or explains why it can't.
+    private func editor(keep: @escaping (_ change: () -> Void) -> Void) -> some View {
         EditSheetScaffold(
             title: title,
             hasChanges: hasChanges && !edit.isNew,
@@ -43,10 +63,7 @@ struct ChapterMarkerSheet: View {
             isSaving: false,
             saveLabel: String(localized: "common.save"),
             onCancel: { dismiss() },
-            onSave: {
-                onSave(trimmedName, startsAt)
-                dismiss()
-            },
+            onSave: { keep { onSave(trimmedName, startsAt) } },
             content: {
                 Section {
                     AppTextField(
@@ -68,8 +85,7 @@ struct ChapterMarkerSheet: View {
                 if !edit.isNew {
                     Section {
                         Button(String(localized: "chapter_editor.marker_remove_ios"), role: .destructive) {
-                            onRemove()
-                            dismiss()
+                            keep(onRemove)
                         }
                     }
                 }

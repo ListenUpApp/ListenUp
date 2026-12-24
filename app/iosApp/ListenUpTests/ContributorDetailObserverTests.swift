@@ -51,7 +51,8 @@ struct ContributorDetailObserverTests {
             isDeleting: false,
             deleteError: deleteError,
             canEditMetadata: false,
-            canCurateLibrary: true
+            canCurateLibrary: true,
+            photoFraming: FeatureAvailabilityAvailable.shared
         )
     }
 

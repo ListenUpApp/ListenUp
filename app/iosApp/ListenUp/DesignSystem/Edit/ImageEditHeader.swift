@@ -5,11 +5,29 @@ import UIKit
 /// How an `ImageEditHeader` frames the photos it edits (avatars and contributor photos): a pick opens Move
 /// and Scale before it is handed up, a pick that can't be opened says so there instead of vanishing, and the
 /// photo already shown gets Adjust Photo. Covers have no framing.
+///
+/// A server that can't keep a frame shows every photo centred. There a pick is handed up as it is, and Adjust Photo is
+/// grayed with the reason under it.
 struct PhotoFraming {
-    /// A new pick, framed: its upload-ready bytes and how they sit in the circle. Called on Done.
-    let onFramed: (Data, ImageFrameValue) -> Void
+    /// Whether the server can keep how a photo is framed.
+    let availability: OptionAvailability
+    /// A new pick: its upload-ready bytes and how they sit in the circle, called on Done. Without a frame, centred: the
+    /// server can't keep one, and Move and Scale never opened.
+    let onFramed: (Data, ImageFrameValue?) -> Void
     /// The photo already shown, for Adjust Photo; nil hides the button (there is no photo to adjust).
     let adjust: Adjust?
+
+    /// What a new pick does next.
+    enum PickStep: Equatable {
+        /// Open Move and Scale, or its "Couldn't open this photo" for a pick with nothing to show.
+        case frame
+        /// Hand it up centred.
+        case handUp(Data)
+    }
+
+    func step(afterPicking data: Data?) -> PickStep {
+        if !availability.isAvailable, let data { .handUp(data) } else { .frame }
+    }
 
     /// Adjust Photo for the photo the header already shows.
     struct Adjust {
@@ -46,6 +64,9 @@ struct ImageEditHeader<ImageContent: View>: View {
     @State private var adjusting: AdjustSession?
     /// Choose Another was tapped: reopen the picker once the editor has gone.
     @State private var reopensPicker = false
+    /// Done was tapped in Adjust Photo after the server turned out not to keep a frame: say so once it has gone.
+    @State private var explainsFraming = false
+    @State private var isExplainingFraming = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -97,9 +118,11 @@ struct ImageEditHeader<ImageContent: View>: View {
                 // at full size.
                 let jpeg = await PhotoPickerLoader.loadNormalizedJPEG(from: newItem)
                 if !Task.isCancelled {
-                    if framing != nil {
-                        // Framed photos go through Move and Scale; one that can't be opened says so there.
-                        pendingPick = PendingPick(data: jpeg)
+                    if let framing {
+                        switch framing.step(afterPicking: jpeg) {
+                        case .frame: pendingPick = PendingPick(data: jpeg)
+                        case .handUp(let data): framing.onFramed(data, nil)
+                        }
                     } else if let jpeg {
                         onPicked(jpeg)
                     }
@@ -123,14 +146,18 @@ struct ImageEditHeader<ImageContent: View>: View {
                 }
             )
         }
-        .frameEditor(item: $adjusting, onDismiss: reopenPickerIfAsked) { _ in
+        .frameEditor(item: $adjusting, onDismiss: adjustingEnded) { _ in
             if let adjust = framing?.adjust {
                 FetchedPhotoFrameEditor(
                     fetch: adjust.photo,
                     initial: adjust.initial,
                     confirm: .done,
                     onConfirm: { frame in
-                        adjust.onAdjusted(frame)
+                        if framing?.availability.isAvailable == false {
+                            explainsFraming = true
+                        } else {
+                            adjust.onAdjusted(frame)
+                        }
                         adjusting = nil
                     },
                     onCancel: { adjusting = nil },
@@ -141,14 +168,25 @@ struct ImageEditHeader<ImageContent: View>: View {
                 )
             }
         }
+        .serverSupportSheet(
+            .label(String(localized: "edit.adjust_photo_ios")), framing?.availability ?? .available,
+            isPresented: $isExplainingFraming
+        )
     }
 
-    /// Adjust Photo beside Remove Photo, under the image.
+    /// Adjust Photo beside Remove Photo, under the image; above it while it carries a reason, which needs the width.
     @ViewBuilder private var actions: some View {
         let showsAdjust = framing?.adjust != nil
+        let canFrame = framing?.availability.isAvailable ?? true
+        let layout = canFrame ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: Spacing.xs))
         if canRemove || showsAdjust {
-            HStack(spacing: 20) {
-                if showsAdjust {
+            layout {
+                if showsAdjust, let framing, !canFrame {
+                    UnavailableButton(
+                        title: String(localized: "edit.adjust_photo_ios"), availability: framing.availability,
+                        explain: { isExplainingFraming = true }
+                    )
+                } else if showsAdjust {
                     Button(String(localized: "edit.adjust_photo_ios")) { adjusting = AdjustSession() }
                         .font(.subheadline)
                         .buttonStyle(.plain)
@@ -163,6 +201,14 @@ struct ImageEditHeader<ImageContent: View>: View {
                 }
             }
         }
+    }
+
+    private func adjustingEnded() {
+        if explainsFraming {
+            explainsFraming = false
+            isExplainingFraming = true
+        }
+        reopenPickerIfAsked()
     }
 
     private func reopenPickerIfAsked() {

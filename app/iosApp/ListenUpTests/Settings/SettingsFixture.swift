@@ -23,10 +23,12 @@ enum SettingsFixture {
     static func server(
         ratingSources: [RatingSourceRowModel] = [ratingSource],
         hardcover: HardcoverSourceModel? = hardcoverSource,
-        areSourcesSettled: Bool = true
+        areSourcesSettled: Bool = true,
+        support: OptionAvailability = .available
     ) -> AdminSettingsReadyModel {
         AdminSettingsReadyModel(
             serverName: "Home", remoteUrl: "https://books.example", holdNewBooksForReview: false,
+            holdNewBooksAvailability: support, metadataRegionAvailability: support,
             pushNotificationsEnabled: true, metadataRegion: "us", ratingSources: ratingSources, hardcover: hardcover,
             areSourcesSettled: areSourcesSettled, isDirty: false, isSaving: false, error: nil
         )
@@ -39,7 +41,13 @@ enum SettingsFixture {
     /// Settings as saved, with Bedtime on.
     static let bedtimeOn = saved(isLoading: false)
 
-    static func saved(isLoading: Bool) -> SettingsUiState {
+    /// Settings as saved. The server supports everything unless told otherwise.
+    static func saved(
+        isLoading: Bool,
+        bedtime: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
+        timeZone: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
+        timerOff: any FeatureAvailability = FeatureAvailabilityAvailable.shared
+    ) -> SettingsUiState {
         SettingsUiState(
             isLoading: isLoading, isSyncing: false, syncError: nil, defaultPlaybackSpeed: 1, defaultVolumeBoostDb: 0,
             defaultSkipForwardSec: 30, defaultSkipBackwardSec: 10, defaultSleepTimerMin: 30,
@@ -47,7 +55,9 @@ enum SettingsFixture {
                 enabled: true, window: BedtimeWindow(startMinute: 1_320, endMinute: 420),
                 length: SleepTimerModeDuration(minutes: 30)
             ),
-            statsTimeZone: StatsTimeZoneAutomatic.shared, deviceZone: nil, themeMode: .system,
+            statsTimeZone: StatsTimeZoneAutomatic.shared, deviceZone: nil,
+            bedtimeAvailability: bedtime, statsTimeZoneAvailability: timeZone, sleepTimerOffAvailability: timerOff,
+            themeMode: .system,
             dynamicColorsEnabled: false, autoRewindEnabled: true, wifiOnlyDownloads: true, hapticFeedbackEnabled: true,
             ignoreTitleArticles: true, hideSingleBookSeries: false, serverUrl: "https://books.example",
             serverVersion: "0.9.21", appVersion: "0.9.21"
