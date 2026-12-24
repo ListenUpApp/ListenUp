@@ -3168,6 +3168,7 @@
     "titles_admin": "Update ListenUp on the server to use them.",
     "titles_connect": "ListenUp hasn’t reached your server yet, so it can’t tell whether part and book titles work there. Connect to it and try again.",
     "learn_more": "learn more",
+    "row_hint_ios": "Shows what it needs.",
     "state_on": "On",
     "state_off": "Off",
     "option_timer_off": "“Off”",

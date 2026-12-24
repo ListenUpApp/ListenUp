@@ -31329,6 +31329,17 @@
         }
       }
     },
+    "server_support.row_hint_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows what it needs."
+          }
+        }
+      }
+    },
     "server_support.state_off": {
       "extractionState": "manual",
       "localizations": {
