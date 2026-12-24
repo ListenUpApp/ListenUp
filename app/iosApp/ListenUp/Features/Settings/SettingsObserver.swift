@@ -25,6 +25,11 @@ final class SettingsObserver {
     private(set) var statsTimeZone = StatsZoneValue.automatic
     /// This device's zone; nil only when the tz database doesn't know it.
     private(set) var deviceZone: ZoneValue?
+    /// Whether the connected server can keep Bedtime, the time zone, and "Off" as the default sleep timer; its lengths
+    /// have always worked.
+    private(set) var bedtimeAvailability = OptionAvailability.available
+    private(set) var statsTimeZoneAvailability = OptionAvailability.available
+    private(set) var sleepTimerOffAvailability = OptionAvailability.available
 
     // MARK: - Flattened state (local — device storage)
 
@@ -83,6 +88,9 @@ final class SettingsObserver {
         bedtime = BedtimeValue(state.bedtime)
         statsTimeZone = StatsZoneValue(state.statsTimeZone)
         deviceZone = state.deviceZone.map(ZoneValue.init)
+        bedtimeAvailability = OptionAvailability(state.bedtimeAvailability)
+        statsTimeZoneAvailability = OptionAvailability(state.statsTimeZoneAvailability)
+        sleepTimerOffAvailability = OptionAvailability(state.sleepTimerOffAvailability)
         themeMode = state.themeMode
         autoRewindEnabled = state.autoRewindEnabled
         wifiOnlyDownloads = state.wifiOnlyDownloads

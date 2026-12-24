@@ -1,4 +1,5 @@
 import Foundation
+import ListenupContract
 import Testing
 @testable import ListenUp
 
@@ -31,5 +32,14 @@ struct GlobalErrorObserverTests {
             correlationId: nil
         )
         #expect(text == "Something went wrong in the app.")
+    }
+
+    /// The chapter editor closes as it saves, so the alert is the only place that can say what wasn't kept.
+    @Test func chaptersSavedWithoutTheirTitlesSaySo() {
+        let error = TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil)
+        #expect(GlobalErrorObserver.postsToSharedAlert(code: error.code))
+        #expect(GlobalErrorObserver.alertText(
+            code: error.code, message: error.message, correlationId: error.correlationId
+        ) == "Saved without the part and book titles. They need a newer ListenUp server.")
     }
 }

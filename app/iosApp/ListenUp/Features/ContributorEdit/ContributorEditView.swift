@@ -166,6 +166,7 @@ extension ContributorEditView {
     /// the saved photo) at the frame it is shown with, and stages the new frame for Save.
     private func framing(_ observer: ContributorEditObserver) -> PhotoFraming {
         PhotoFraming(
+            availability: observer.photoFraming,
             onFramed: { observer.onImagePicked($0, frame: $1) },
             adjust: observer.displayImagePath.map { path in
                 let isStaged = observer.hasStagedImage
