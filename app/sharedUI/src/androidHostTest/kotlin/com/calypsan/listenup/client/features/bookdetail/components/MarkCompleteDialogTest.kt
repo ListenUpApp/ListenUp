@@ -117,7 +117,7 @@ class MarkCompleteDialogTest {
         }
         val day = composeRule.onNodeWithText("December 23, 2026").fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
-        checkNotNull(day.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+        val _ = checkNotNull(day.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
 
         val text = layouts.single()
         val widest = (0 until text.lineCount).maxOf { text.getLineRight(it) }
