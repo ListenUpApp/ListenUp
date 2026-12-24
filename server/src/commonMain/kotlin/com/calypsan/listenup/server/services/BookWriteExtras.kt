@@ -56,6 +56,11 @@ data class BookWriteExtras(
      */
     val preserveContributors: Boolean = false,
     val preserveSeries: Boolean = false,
+    /**
+     * True when the scan holds back this book's own event. What the book write changes besides the book, its parts in
+     * reading orders, is then held back too; devices pull all of it when the scan is over.
+     */
+    val isSuppressed: Boolean = false,
 ) {
     companion object {
         /** The extras active on the current transaction thread, or null when none is installed. */

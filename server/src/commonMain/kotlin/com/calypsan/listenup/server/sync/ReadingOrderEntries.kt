@@ -9,8 +9,6 @@ import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
-import com.calypsan.listenup.server.services.PartMatching
-import com.calypsan.listenup.server.services.StoredChapter
 import kotlinx.coroutines.currentCoroutineContext
 
 /** What an edit of one entry came to. Everything but [DONE] changed nothing. */
@@ -102,7 +100,7 @@ internal class ReadingOrderEntries(
             earlierAdd(orderId = orderId, entryId = entryId.value, bookId = part.bookId.value, isPart = true)
                 ?.let { return@editing it }
             val ends =
-                chaptersOf(part.bookId.value).exactly(part.first, part.last)
+                db.chaptersOf(part.bookId.value).exactly(part.first, part.last)
                     ?: return@editing EntryOutcome.NO_SUCH_CHAPTERS
             parts.store(
                 ReadingOrderPartSyncPayload(
@@ -146,7 +144,7 @@ internal class ReadingOrderEntries(
                     old.copy(name = part.name)
                 } else {
                     val ends =
-                        chaptersOf(old.bookId).exactly(part.first, part.last)
+                        db.chaptersOf(old.bookId).exactly(part.first, part.last)
                             ?: return@editing EntryOutcome.NO_SUCH_CHAPTERS
                     old.at(ends).copy(name = part.name)
                 }
@@ -172,7 +170,7 @@ internal class ReadingOrderEntries(
                     ?: return@editing EntryOutcome.GONE
             if (part.deletedAt != null) {
                 val position = nextPosition(orderId)
-                parts.store(part.matchedAgain(chaptersOf(part.bookId)).copy(position = position), edit = this)
+                parts.store(part.matchedAgain(db.chaptersOf(part.bookId)).copy(position = position), edit = this)
                 touch(orderId)
             }
             EntryOutcome.DONE
@@ -288,17 +286,6 @@ internal class ReadingOrderEntries(
     private fun EntryEdit.touch(orderId: String) {
         with(orders) { transaction.touchOrder(ReadingOrderId(orderId), isSuppressed, capture) }
     }
-
-    /** The chapters [bookId] has now, read in the open transaction, so a rescan can't replace them meanwhile. */
-    private fun chaptersOf(bookId: String): PartMatching =
-        PartMatching.of(
-            chapters =
-                db.bookChaptersQueries
-                    .selectByBookIds([bookId])
-                    .executeAsList()
-                    .map { StoredChapter(it.title, it.start_time, it.duration) },
-            bookDurationMs = db.booksQueries.durationForBook(bookId).executeAsOneOrNull() ?: 0,
-        )
 
     /** A live entry of either kind. */
     private data class LiveEntry(

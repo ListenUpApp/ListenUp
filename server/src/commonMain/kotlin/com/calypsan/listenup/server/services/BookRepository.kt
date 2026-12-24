@@ -158,7 +158,7 @@ class BookRepository(
             bookGenreWriter = bookGenreWriter,
             coverWriter = coverWriter,
             writeSystemMembership = ::writeSystemMembership,
-            matchPartsAgain = { bookId, chapters -> readingOrderPartRepository?.matchAgain(bookId, chapters) },
+            matchPartsAgain = { bookId, isSuppressed -> readingOrderPartRepository?.matchAgain(bookId, isSuppressed) },
         )
 
     /** Tag junction write helper — add-only on rescan, null when tags domain is not wired. */

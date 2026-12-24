@@ -2,20 +2,30 @@
 
 package com.calypsan.listenup.server.api
 
+import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.BookChapterPayload
 import com.calypsan.listenup.api.sync.ChapterSource
 import com.calypsan.listenup.api.sync.ReadingOrderPartSyncPayload
+import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.server.services.BookRepository
+import com.calypsan.listenup.server.services.ScanIdentityMaps
+import com.calypsan.listenup.server.services.analyzedBook
+import com.calypsan.listenup.server.sync.FirehoseSuppressed
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.throwables.shouldThrowAny
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 /** An order whose one part, `p1`, is Glass Harbour: chapters 2 to 4 of `tales`. */
 private class Rescans(
@@ -113,6 +123,69 @@ class ReadingOrderPartsRescanTest :
                 val before = part()
                 scan(chaptersNamed(["One"]))
                 part() shouldBe before
+            }
+        }
+
+        test("a part to the last chapter ends where the book does now, also when its chapters were edited by hand") {
+            rescans {
+                deps.serviceAs("simon", UserRole.ADMIN).add("p2", stories(5, 6))
+                val book = bookInSeries("tales", coast, 9.0).copy(chapters = chaptersNamed(STORIES))
+                val scans =
+                    [
+                        book.copy(totalDuration = 60 * MINUTE, chapterSource = ChapterSource.USER),
+                        book.copy(totalDuration = 61 * MINUTE, chapters = chaptersNamed(["One"])),
+                    ]
+                for (scan in scans) {
+                    deps.hierarchy.bookRepo
+                        .upsert(scan)
+                        .shouldBeInstanceOf<AppResult.Success<*>>()
+                }
+
+                val part = deps.parts.findAny(ReadingOrderEntryId("p2")).shouldNotBeNull()
+                [part.last.title, part.endMs, part.chaptersLost] shouldBe ["The Last Lamp", 61 * MINUTE, false]
+            }
+        }
+
+        // A full scan sends no event per book, so that it can't flood the live tail; devices pull when it is over.
+        test("a scan that holds back its books' events holds back their parts' as well") {
+            val library = LibraryId("test-library")
+            val folder = FolderId("test-folder")
+            val scanned = analyzedBook("books/tales")
+            val ways: Map<String, suspend (BookRepository) -> Unit> =
+                mapOf(
+                    "one book" to { books -> val _ = books.resolveOrInsert(library, folder, scanned) },
+                    "all books" to { books ->
+                        val _ =
+                            books.resolveOrInsertAll(
+                                libraryId = library,
+                                folderId = folder,
+                                books = [scanned],
+                                coversByBook = emptyMap(),
+                                systemCollectionId = null,
+                                identityMaps = ScanIdentityMaps(),
+                            ) { _, _ -> }
+                    },
+                )
+            for ([way, scan] in ways) {
+                for (isHeldBack in [true, false]) {
+                    rescans {
+                        val bus = deps.hierarchy.bus
+                        val before = bus.subscribe().replayCache.size
+                        withContext(if (isHeldBack) FirehoseSuppressed else EmptyCoroutineContext) {
+                            scan(deps.hierarchy.bookRepo)
+                        }
+                        withClue("$way, held back: $isHeldBack") {
+                            part().chaptersLost shouldBe true
+                            bus
+                                .subscribe()
+                                .replayCache
+                                .drop(before)
+                                .filter { it.repo.domainName in ["books", "reading_order_parts"] }
+                                .map { it.repo.domainName }
+                                .toSet() shouldBe if (isHeldBack) [] else ["books", "reading_order_parts"]
+                        }
+                    }
+                }
             }
         }
 

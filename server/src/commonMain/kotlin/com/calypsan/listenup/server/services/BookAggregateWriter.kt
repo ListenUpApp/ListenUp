@@ -24,7 +24,7 @@ internal class BookAggregateWriter(
     private val bookGenreWriter: BookGenreWriter,
     private val coverWriter: BookCoverWriter,
     private val writeSystemMembership: (systemCollectionId: String, bookId: String, now: Long) -> Unit,
-    private val matchPartsAgain: (bookId: String, chapters: PartMatching) -> Unit,
+    private val matchPartsAgain: (bookId: String, isSuppressed: Boolean) -> Unit,
 ) {
     /**
      * Applies the identity invariants ([withReconciledIdentity]) and writes the full book
@@ -181,6 +181,7 @@ internal class BookAggregateWriter(
             preserveContributors = preserveContributors,
             preserveSeries = preserveSeries,
             preserveChapters = preserveChapters,
+            isSuppressed = extras?.isSuppressed == true,
         )
 
         // Scans and genre edits: genre junctions ride INSIDE this transaction from the pre-resolved ids.
@@ -242,16 +243,18 @@ internal class BookAggregateWriter(
         preserveContributors: Boolean,
         preserveSeries: Boolean,
         preserveChapters: Boolean,
+        isSuppressed: Boolean,
     ) {
         if (!preserveContributors) replaceContributors(value.id, value.contributors)
         if (!preserveSeries) replaceSeries(value.id, value.series)
         if (!preserveChapters) {
             replaceChapters(value.id, value.chapters)
-            // Parts of this book in reading orders know their chapters by name and place. They have to be found again
-            // in this transaction, or a device could play a part by chapters the book no longer has.
-            matchPartsAgain(value.id, value.partMatching())
             val _ = db.booksQueries.updateChapterSource(value.chapterSource.name.lowercase(), value.id)
         }
+        // Parts of this book in reading orders know their chapters by name and place. They have to be found again in
+        // this transaction, or a device could play a part by chapters the book no longer has. Kept chapters count too:
+        // the last one ends where the book does, and that can change with its files.
+        matchPartsAgain(value.id, isSuppressed)
         replaceAudioFiles(value.id, value.audioFiles)
         replaceDocuments(value.id, value.documents)
     }
@@ -400,9 +403,3 @@ internal class BookAggregateWriter(
         }
     }
 }
-
-private fun BookSyncPayload.partMatching(): PartMatching =
-    PartMatching.of(
-        chapters = chapters.map { StoredChapter(it.title, it.startTime, it.duration) },
-        bookDurationMs = totalDuration,
-    )

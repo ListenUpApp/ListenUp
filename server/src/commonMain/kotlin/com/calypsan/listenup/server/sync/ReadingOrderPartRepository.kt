@@ -10,6 +10,7 @@ import com.calypsan.listenup.server.db.sqldelight.Reading_order_parts
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.PartEnds
 import com.calypsan.listenup.server.services.PartMatching
+import com.calypsan.listenup.server.services.StoredChapter
 import com.calypsan.listenup.server.services.toDbLong
 import kotlin.time.Clock
 
@@ -202,21 +203,23 @@ class ReadingOrderPartRepository(
     /**
      * Finds the live parts of [bookId] again among the chapters it has now, inside the transaction that replaced them,
      * and writes the ones that changed. A part whose chapters can't be found keeps its old ones, flagged. None of this
-     * is an edit of the order, so the order itself doesn't change.
+     * is an edit of the order, so the order itself doesn't change. [isSuppressed] when the book write tells no device.
      */
     internal fun matchAgain(
         bookId: String,
-        chapters: PartMatching,
+        isSuppressed: Boolean,
     ) {
-        val changed =
+        val parts =
             db.readingOrderPartsQueries
                 .selectLiveForBook(bookId)
                 .executeAsList()
                 .map { it.toPayload() }
-                .mapNotNull { part -> part.matchedAgain(chapters).takeIf { it != part } }
+        if (parts.isEmpty()) return
+        val chapters = db.chaptersOf(bookId)
+        val changed = parts.mapNotNull { part -> part.matchedAgain(chapters).takeIf { it != part } }
         if (changed.isEmpty()) return
         db.transactionWithResult {
-            changed.forEach { val _ = upsertInOpenTransaction(it, suppressed = false) }
+            changed.forEach { val _ = upsertInOpenTransaction(it, suppressed = isSuppressed) }
         }
     }
 
@@ -246,6 +249,17 @@ class ReadingOrderPartRepository(
         val NO_CHAPTER = ReadingOrderPartChapter(number = 0, title = "", startMs = 0)
     }
 }
+
+/** The chapters [bookId] has now, read in the open transaction, so that nothing can replace them meanwhile. */
+internal fun ListenUpDatabase.chaptersOf(bookId: String): PartMatching =
+    PartMatching.of(
+        chapters =
+            bookChaptersQueries
+                .selectByBookIds([bookId])
+                .executeAsList()
+                .map { StoredChapter(it.title, it.start_time, it.duration) },
+        bookDurationMs = booksQueries.durationForBook(bookId).executeAsOneOrNull() ?: 0,
+    )
 
 /** This part from and to [ends], which the book has. */
 internal fun ReadingOrderPartSyncPayload.at(ends: PartEnds): ReadingOrderPartSyncPayload =
