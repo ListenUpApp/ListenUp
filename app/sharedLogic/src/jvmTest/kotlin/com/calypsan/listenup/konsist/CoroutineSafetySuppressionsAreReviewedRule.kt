@@ -40,6 +40,15 @@ private val reviewedSuppressions: Map<String, Int> =
         "app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/di/AppCoreModule.kt" to 1,
         // the DI root that chooses the player scope's dispatcher (main, like a viewModelScope)
         "app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/di/PlayerModule.kt" to 1,
+        // turns a failed open into going back; ensureActive re-raises the switch's own cancellation
+        "app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/profile/ProfileSwitcher.kt" to 1,
+        // a graph that never finished opening must still be stopped; ensureActive re-raises the switch's own cancellation
+        "app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/di/KoinProfileGraphs.kt" to 1,
+        // the scope that closes and opens the DI graphs, so none can provide its dispatcher
+        "app/sharedLogic/src/iosMain/kotlin/com/calypsan/listenup/client/di/IosProfiles.kt" to 1,
+        // calls to the system, which can hold on to a cancelled caller; started here they never reach a profile's DI graph
+        "app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/appfunctions/PlatformAssistantFunctionSwitch.kt" to
+            1,
         // the actual dispatcher definitions
         "contract/src/androidMain/kotlin/com/calypsan/listenup/core/Dispatchers.android.kt" to 1,
         "contract/src/jvmMain/kotlin/com/calypsan/listenup/core/Dispatchers.jvm.kt" to 1,

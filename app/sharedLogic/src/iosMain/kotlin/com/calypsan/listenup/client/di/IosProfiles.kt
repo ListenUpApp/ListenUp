@@ -6,12 +6,15 @@ import com.calypsan.listenup.client.data.profile.ProfileId
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
 import com.calypsan.listenup.client.data.profile.ProfileSwitcher
 import com.calypsan.listenup.client.data.profile.ProfileUi
+import com.calypsan.listenup.core.appCoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlin.experimental.ExperimentalNativeApi
 
 /**
  * The profiles on this device, for the iOS app that opens one of them at a time.
@@ -22,6 +25,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 object IosProfiles {
     private val asked = Channel<Boolean>(Channel.UNLIMITED)
     private val answered = Channel<Unit>(Channel.UNLIMITED)
+
+    /** Neither profile opened, so no graph is left to run on: log why, then stop. See [ProfileSwitcher]. */
+    @OptIn(ExperimentalNativeApi::class)
+    private val stopTheApp =
+        CoroutineExceptionHandler { context, failure ->
+            appCoroutineExceptionHandler.handleException(context, failure)
+            terminateWithUnhandledException(failure)
+        }
 
     private val registry by lazy { ProfileRegistry(AppleStoragePaths().filesDir) }
 
@@ -40,7 +51,6 @@ object IosProfiles {
                         ask(leaving = false)
                     }
                 },
-            // A failure here is left uncaught on purpose: see ProfileSwitcher.
             scope = processScope(),
         )
     }
@@ -71,5 +81,5 @@ object IosProfiles {
     }
 
     @Suppress("InjectDispatcher") // it closes every graph that could inject one
-    private fun processScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private fun processScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main + stopTheApp)
 }

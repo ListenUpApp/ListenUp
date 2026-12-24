@@ -102,7 +102,7 @@ internal class ProfileDevice : AutoCloseable {
         koinApplication {
             allowOverride(true)
             modules(sharedModules(home) + deviceBindings(url))
-        }.also { it.createEagerInstances() }
+        }.apply { createEagerInstances() }
 
     suspend fun close(profile: KoinApplication) {
         closeProfileGraph(profile.koin)
@@ -179,7 +179,7 @@ internal class ProfileServer : AutoCloseable {
                     },
                 )
             },
-        ) { module() }.also { it.start(wait = false) }
+        ) { module() }.apply { start(wait = false) }
 
     private val koin get() = server.application.getKoin()
 

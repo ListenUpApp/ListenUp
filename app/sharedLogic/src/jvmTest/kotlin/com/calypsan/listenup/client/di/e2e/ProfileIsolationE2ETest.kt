@@ -194,31 +194,31 @@ private suspend fun KoinApplication.whereTheSecretShows(): List<String> {
                 .get<BookRepository>()
                 .observeBookListItems()
                 .first()
-                .any { it.id.value == SECRET }
+                .any { book -> book.id.value == SECRET }
         },
-        "search".takeIf { search?.hits.orEmpty().any { it.id == SECRET } },
+        "search".takeIf { search?.hits.orEmpty().any { hit -> hit.id == SECRET } },
         "Home".takeIf {
             koin
                 .get<HomeRepository>()
                 .getContinueListening()
                 .successOrNull()
                 .orEmpty()
-                .any { it.bookId == SECRET }
+                .any { book -> book.bookId == SECRET }
         },
-        "widgets".takeIf { (listening as? NowListening.Listening)?.book?.bookId == SECRET },
+        "widgets".takeIf { listening is NowListening.Listening && listening.book.bookId == SECRET },
         "assistant search".takeIf {
             assistant
                 .search("Hidden")
                 .successOrNull()
                 .orEmpty()
-                .any { it.id.value == SECRET }
+                .any { book -> book.id.value == SECRET }
         },
         "assistant's Continue Listening".takeIf {
             assistant
                 .continueListening(null)
                 .successOrNull()
                 .orEmpty()
-                .any { it.bookId == SECRET }
+                .any { book -> book.bookId == SECRET }
         },
         "covers on disk".takeIf { koin.get<ImageStorage>().exists(BookId(SECRET)) },
         "database".takeIf { koin.get<ListenUpDatabase>().bookDao().getById(BookId(SECRET)) != null },

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.update
 /** The app's activities, from creation until they are destroyed. */
 internal class OpenScreens : Application.ActivityLifecycleCallbacks {
     val all: StateFlow<Set<Activity>>
-        field = MutableStateFlow(setOf())
+        field = MutableStateFlow(emptySet())
 
     /** Whether anyone has opened a screen since this was last set to false. */
     var wasOpened = false

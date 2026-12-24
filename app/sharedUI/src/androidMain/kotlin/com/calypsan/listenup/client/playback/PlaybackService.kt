@@ -625,10 +625,10 @@ class PlaybackService :
         // Release session before player — the session holds a reference to the player.
         // player?.release() runs unconditionally so the native decoder is freed even
         // when mediaLibrarySession was never built or was already null.
-        mediaLibrarySession?.let {
+        mediaLibrarySession?.let { session ->
             // Unlike a destroyed service, a kept one would go on offering the released session.
-            if (isSessionAdded(it)) removeSession(it)
-            it.release()
+            if (isSessionAdded(session)) removeSession(session)
+            session.release()
         }
         mediaLibrarySession = null
         chapterWindowPlayer = null

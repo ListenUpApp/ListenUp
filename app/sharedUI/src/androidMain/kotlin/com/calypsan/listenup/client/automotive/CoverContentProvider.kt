@@ -129,7 +129,7 @@ class CoverContentProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor? {
         val bookId = CoverUri.bookIdFrom(uri) ?: return null
-        val file = locator?.coverFile(bookId)?.takeIf { it.exists() } ?: return null
+        val file = locator?.run { coverFile(bookId).takeIf { it.exists() } } ?: return null
 
         val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         return MatrixCursor(columns).apply {

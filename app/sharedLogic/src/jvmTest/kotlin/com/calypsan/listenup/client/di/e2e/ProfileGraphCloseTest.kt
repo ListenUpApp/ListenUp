@@ -159,6 +159,7 @@ private suspend fun useThen(
 @OptIn(KoinInternalApi::class)
 private fun KoinApplication.everythingItMade(): List<Pair<String, WeakReference<Any>>> =
     koin.instanceRegistry.instances.values
+        .asSequence()
         .map { it.beanDefinition }
         .filter { it.kind == Kind.Singleton }
         .distinct()
@@ -167,8 +168,8 @@ private fun KoinApplication.everythingItMade(): List<Pair<String, WeakReference<
             runCatching { koin.get<Any>(definition.primaryType, definition.qualifier, null) }
                 .getOrNull()
                 ?.takeUnless { it.outlivesProfiles() }
-                ?.let { "${definition.qualifier ?: ""} ${it::class.simpleName}" to WeakReference(it) }
-        }
+                ?.let { made -> "${definition.qualifier ?: ""} ${made::class.simpleName.orEmpty()}" to WeakReference(made) }
+        }.toList()
 
 /** The device's own objects, constants, and Kotlin `object`s: alive whoever is listening. */
 private fun Any.outlivesProfiles(): Boolean =
@@ -179,8 +180,8 @@ private suspend fun stillAlive(made: List<Pair<String, WeakReference<Any>>>): Li
     made.shouldNotBeEmpty()
     repeat(30) {
         System.gc()
-        if (made.all { it.second.get() == null }) return []
+        if (made.all { [_, reference] -> reference.get() == null }) return []
         delay(100)
     }
-    return made.filter { it.second.get() != null }.map { it.first }.sorted()
+    return made.filter { [_, reference] -> reference.get() != null }.map { it.first }.sorted()
 }

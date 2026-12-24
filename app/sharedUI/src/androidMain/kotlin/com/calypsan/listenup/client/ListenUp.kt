@@ -625,7 +625,7 @@ class ListenUp :
             LifecycleEventObserver { _, event ->
                 val profile = openProfileGraph()
                 if (event == Lifecycle.Event.ON_START &&
-                    profile?.get<AuthSession>()?.authState?.value is AuthState.Authenticated
+                    profile?.run { get<AuthSession>().authState.value } is AuthState.Authenticated
                 ) {
                     profile.get<CoroutineScope>().launch {
                         suspendRunCatching { profile.get<DownloadManager>().resumeScheduling() }.onFailure { error ->

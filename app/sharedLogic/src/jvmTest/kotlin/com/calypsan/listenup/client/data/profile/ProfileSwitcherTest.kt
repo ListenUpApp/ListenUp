@@ -126,6 +126,8 @@ class ProfileSwitcherTest :
         }
     })
 
+private val ProfileHome.name get() = if (this is ProfileHome.Own) id.value else "Original"
+
 /** A process with three profiles, recording what a switch does to it. */
 private class App(
     test: TestScope,
@@ -164,7 +166,7 @@ private class App(
     }
 
     override suspend fun close() {
-        steps += "close ${current?.name}"
+        steps += "close ${checkNotNull(current).name}"
         delay(5)
         current = null
     }
@@ -177,6 +179,4 @@ private class App(
     override suspend fun enter() {
         steps += "enter"
     }
-
-    private val ProfileHome.name get() = if (this is ProfileHome.Own) id.value else "Original"
 }
