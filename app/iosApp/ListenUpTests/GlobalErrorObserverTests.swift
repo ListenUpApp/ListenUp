@@ -42,4 +42,14 @@ struct GlobalErrorObserverTests {
             code: error.code, message: error.message, correlationId: error.correlationId
         ) == "Saved without the part and book titles. They need a newer ListenUp server.")
     }
+
+    /// Edit profile closes as it saves too.
+    @Test func aProfileSavedWithoutItsPhotoPositionSaysSo() {
+        let error = TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil)
+        #expect(!error.message.isEmpty)
+        #expect(GlobalErrorObserver.postsToSharedAlert(code: error.code))
+        #expect(GlobalErrorObserver.alertText(
+            code: error.code, message: error.message, correlationId: error.correlationId
+        ) == error.message)
+    }
 }
