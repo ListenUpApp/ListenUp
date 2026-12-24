@@ -230,6 +230,7 @@ internal val clientAuthModule: Module
                     // Bound by every platform's playback module; iOS reads it off its engine.
                     playbackStateProvider = get(),
                     assistantAccess = get(),
+                    profilePin = get(),
                     playerSession = getOrNull<PlayerSession>(),
                 )
             }

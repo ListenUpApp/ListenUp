@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
+import com.calypsan.listenup.client.test.fake.FakeProfilePinRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import dev.mokkery.answering.returns
@@ -40,6 +41,7 @@ private class LogoutFixture {
     val libraryResetHelper: LibraryResetHelper = mock()
     val engine = FakePlayerEngine()
     val assistantAccess = FakeAssistantAccessPreference(initial = true)
+    val profilePin = FakeProfilePinRepository(onThisDevice = true)
 
     fun build(playerSession: PlayerSession? = null): LogoutUseCase =
         LogoutUseCase(
@@ -51,6 +53,7 @@ private class LogoutFixture {
             libraryResetHelper = libraryResetHelper,
             playbackStateProvider = EnginePlaybackStateProvider(engine),
             assistantAccess = assistantAccess,
+            profilePin = profilePin,
             playerSession = playerSession,
         )
 }
@@ -151,6 +154,16 @@ class LogoutUseCaseTest :
                 useCase()
 
                 fixture.assistantAccess.enabled.value shouldBe false
+            }
+        }
+
+        test("sign-out takes the PIN off this device, so the next person isn't asked for it") {
+            runTest {
+                val fixture = createFixture()
+
+                fixture.build().logoutLocally()
+
+                fixture.profilePin.onThisDevice shouldBe false
             }
         }
 

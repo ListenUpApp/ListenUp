@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
+import com.calypsan.listenup.client.test.fake.FakeProfilePinRepository
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -79,6 +80,7 @@ class LogoutConnectionSweepTest :
                             },
                         playbackStateProvider = EnginePlaybackStateProvider(FakePlayerEngine()),
                         assistantAccess = FakeAssistantAccessPreference(),
+                        profilePin = FakeProfilePinRepository(),
                     )
 
                 useCase()
