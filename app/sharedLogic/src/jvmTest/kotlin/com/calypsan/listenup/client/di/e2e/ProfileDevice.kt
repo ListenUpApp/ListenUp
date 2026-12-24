@@ -36,8 +36,18 @@ import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
+import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.api.sync.CollectionBookSyncPayload
+import com.calypsan.listenup.api.sync.LibraryFolderSyncPayload
+import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.server.module
+import com.calypsan.listenup.server.services.BookRepository
+import com.calypsan.listenup.server.services.LibraryFolderRepository
+import com.calypsan.listenup.server.services.LibraryRegistry
+import com.calypsan.listenup.server.sync.CollectionBookRepository
+import com.calypsan.listenup.server.sync.CollectionRepository
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.cio.CIO
 import io.ktor.server.config.MapApplicationConfig
@@ -57,6 +67,7 @@ import org.koin.core.KoinApplication
 import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.ktor.ext.getKoin
 import java.io.File
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
@@ -170,6 +181,28 @@ internal class ProfileServer : AutoCloseable {
             },
         ) { module() }.also { it.start(wait = false) }
 
+    private val koin get() = server.application.getKoin()
+
+    /** Puts a book called [title] in the library, where every member sees it until a collection takes it. */
+    suspend fun addBook(
+        id: String,
+        title: String,
+    ) {
+        val library = koin.get<LibraryRegistry>().currentLibrary()
+        koin
+            .get<LibraryFolderRepository>()
+            .upsert(LibraryFolderSyncPayload("folder", library.value, "/books", 0L, 1L, 1L, null))
+            .shouldBeInstanceOf<AppResult.Success<*>>()
+        koin.get<BookRepository>().upsert(book(id, title, library)).shouldBeInstanceOf<AppResult.Success<*>>()
+        val everyone = checkNotNull(koin.get<CollectionRepository>().findSystemCollection(library.value, "ALL_BOOKS"))
+        koin
+            .get<CollectionBookRepository>()
+            .upsert(CollectionBookSyncPayload("in-$id", everyone.id, id, createdAt = 1L, revision = 0L))
+            .shouldBeInstanceOf<AppResult.Success<*>>()
+    }
+
+    suspend fun libraryId(): String = koin.get<LibraryRegistry>().currentLibrary().value
+
     val url: String = runBlocking { "http://127.0.0.1:${server.engine.resolvedConnectors().first().port}" }
 
     override fun close() {
@@ -177,6 +210,40 @@ internal class ProfileServer : AutoCloseable {
         val _ = root.deleteRecursively()
     }
 }
+
+private fun book(
+    id: String,
+    title: String,
+    library: LibraryId,
+) = BookSyncPayload(
+    id = id,
+    libraryId = library,
+    folderId = FolderId("folder"),
+    title = title,
+    sortTitle = title,
+    subtitle = null,
+    description = null,
+    publishYear = null,
+    publisher = null,
+    language = null,
+    isbn = null,
+    asin = null,
+    abridged = false,
+    explicit = false,
+    totalDuration = 3_600_000L,
+    cover = null,
+    rootRelPath = "books/$id",
+    inode = null,
+    scannedAt = 1L,
+    contributors = [],
+    series = [],
+    audioFiles = [],
+    chapters = [],
+    revision = 0L,
+    updatedAt = 0L,
+    createdAt = 0L,
+    deletedAt = null,
+)
 
 internal fun person(name: String) =
     RegisterRequest(email = "$name@example.com", password = PASSWORD, displayName = name)
