@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.admin
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.SessionId
@@ -359,6 +360,7 @@ private suspend fun buildRosterSyncEngine(
     val reconciler = SyncReconciler(registry, store, digestClient, catchUp)
 
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,

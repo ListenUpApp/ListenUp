@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.client.data.sync.readingOrderOutboxBindings
@@ -845,6 +846,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
 
             val engine =
                 SyncEngine(
+                    serverAnswers = emptyFlow(),
                     registry = registry,
                     queue = queue,
                     state = state,

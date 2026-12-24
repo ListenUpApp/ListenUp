@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.sync.BookAudioFilePayload
 import com.calypsan.listenup.api.sync.BookChapterPayload
@@ -875,6 +876,7 @@ private fun withReconcileEngine(
         val coarseCallsAtPresenceRefresh = mutableListOf<List<String>>()
         val engine =
             SyncEngine(
+                serverAnswers = emptyFlow(),
                 registry = registry,
                 queue = queue,
                 state = state,

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import app.cash.sqldelight.db.SqlDriver
 import com.calypsan.listenup.api.CollectionService
@@ -342,6 +343,7 @@ private suspend fun buildMemberSyncEngine(
     val reconciler = SyncReconciler(registry, store, digestClient, catchUp)
 
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,

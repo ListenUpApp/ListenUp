@@ -323,6 +323,7 @@ internal fun buildOrphanTestEngine(
             catchUp = catchUp,
         )
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,

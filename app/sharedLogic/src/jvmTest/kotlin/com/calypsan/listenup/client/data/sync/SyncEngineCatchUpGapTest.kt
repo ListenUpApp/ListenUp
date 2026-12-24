@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.result.AppResult
@@ -241,6 +242,7 @@ private class GapRig(
 
     val engine =
         SyncEngine(
+            serverAnswers = emptyFlow(),
             registry = registry,
             queue =
                 PendingOperationQueue(
