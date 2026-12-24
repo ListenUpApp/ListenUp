@@ -98,7 +98,8 @@ private struct ErrorAlertHost: ViewModifier {
         content
             .background(SceneReader { scene = $0 }.accessibilityHidden(true))
             .onChange(of: isFrontWindow && scene != nil ? center.current : nil, initial: true) { _, alert in
-                alertWindow.show(alert, in: scene) { center.dismissCurrent() }
+                // Only the center: holding this view would hold `alertWindow`, which would then never let go of itself.
+                alertWindow.show(alert, in: scene) { [center] in center.dismissCurrent() }
             }
             .task(id: center.current == nil && center.hasWaiting) {
                 guard center.current == nil, center.hasWaiting else { return }
