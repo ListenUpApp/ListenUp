@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.profile.ProfileAccount
 import com.calypsan.listenup.client.data.profile.ProfileGraphs
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -15,7 +16,7 @@ private val logger = KotlinLogging.logger {}
 internal class KoinProfileGraphs(
     private val start: (ProfileHome) -> Unit,
 ) : ProfileGraphs {
-    override suspend fun open(home: ProfileHome) {
+    override suspend fun open(home: ProfileHome): ProfileAccount {
         start(home)
         // Room opens the file on first use; use it now, while going back is still possible.
         val _ =
@@ -25,7 +26,10 @@ internal class KoinProfileGraphs(
                 .get<ListenUpDatabase>()
                 .userDao()
                 .getCurrentUser()
+        return account()
     }
+
+    override fun account(): ProfileAccount = KoinProfileAccount(KoinPlatformTools.defaultContext().get())
 
     @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this switch's own
     override suspend fun close() {

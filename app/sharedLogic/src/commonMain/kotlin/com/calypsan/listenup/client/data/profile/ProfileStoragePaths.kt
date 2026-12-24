@@ -21,7 +21,7 @@ internal class ProfileStoragePaths(
         get() =
             when (home) {
                 ProfileHome.Original -> device.filesDir
-                is ProfileHome.Own -> Path(device.filesDir, PROFILES_DIR, home.id.value)
+                is ProfileHome.Own -> profileFolder(device.filesDir, home)
             }
 
     /** This profile's database file. [original] is the platform's path from before profiles. Creates the folder. */
@@ -37,3 +37,23 @@ internal class ProfileStoragePaths(
             }
         }
 }
+
+/** The homes that have a folder of their own under [deviceDir]. */
+internal fun profileFolders(deviceDir: Path): List<ProfileHome.Own> {
+    val parent = Path(deviceDir, PROFILES_DIR)
+    if (!SystemFileSystem.exists(parent)) return []
+    return SystemFileSystem
+        .list(parent)
+        .asSequence()
+        .map { it.name }
+        .filter(::isProfileId)
+        .sorted()
+        .map { ProfileHome.Own(ProfileId(it)) }
+        .toList()
+}
+
+/** Where [home] keeps everything it has. */
+internal fun profileFolder(
+    deviceDir: Path,
+    home: ProfileHome.Own,
+): Path = Path(deviceDir, PROFILES_DIR, home.id.value)

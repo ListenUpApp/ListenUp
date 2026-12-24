@@ -1,0 +1,437 @@
+package com.calypsan.listenup.client.data.profile
+
+import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.core.SecureStorageUnavailableException
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.uuid.Uuid
+
+private val logger = KotlinLogging.logger {}
+
+/** After this many failures in a row a profile is taken to be broken, and its owner may sign in to it afresh. */
+private const val OPENS_BEFORE_BROKEN = 2
+
+internal val ListedProfile.isBroken get() = failedOpens >= OPENS_BEFORE_BROKEN
+
+/** What the device is showing. */
+internal sealed interface DeviceStage {
+    /** The library of whoever lives in [home]. */
+    data class Library(
+        val home: ProfileHome,
+    ) : DeviceStage
+
+    /** The profile list. Nobody's profile is open. */
+    data object List : DeviceStage
+
+    /**
+     * Someone is proving who they are in [home], whose graph is open for the sign-in screens alone. Nothing of a
+     * library may show yet, and to everything outside those screens nobody is open.
+     */
+    data class SigningIn(
+        val home: ProfileHome,
+    ) : DeviceStage
+
+    /** On the way from one of the others to the next. */
+    data object Moving : DeviceStage
+}
+
+/** What came of asking [SharedDevice] for something. */
+internal sealed interface DeviceAnswer {
+    data object Done : DeviceAnswer
+
+    /** Not the PIN. [triesLeft] more may be tried before only the password works. */
+    data class WrongPin(
+        val triesLeft: Int,
+    ) : DeviceAnswer
+
+    /** Only the account's password opens this profile now. */
+    data object PasswordNeeded : DeviceAnswer
+
+    /** Secure storage can't be read right now. Nothing changed and no try was used up. */
+    data object CantTell : DeviceAnswer
+
+    /** The profile's data would not open. The profile list shows. */
+    data object WontOpen : DeviceAnswer
+
+    /** [home] must have a PIN before this can go on. */
+    data class PinNeeded(
+        val home: ProfileHome,
+    ) : DeviceAnswer
+
+    /** The person who signed in already has a profile here, in [home]. */
+    data class AlreadyHere(
+        val home: ProfileHome,
+    ) : DeviceAnswer
+
+    /** This device holds listening or edits the server doesn't have, and it couldn't send them. */
+    data object UnsentChanges : DeviceAnswer
+
+    /** The server refused, or could not be asked. [error] says which. */
+    data class Failed(
+        val error: AppError,
+    ) : DeviceAnswer
+
+    /** It doesn't fit what the device is showing by now: a second tap, for example. Nothing changed. */
+    data object NotNow : DeviceAnswer
+}
+
+/**
+ * The one door to every profile on this device. It lives outside Koin, because it closes Koin.
+ *
+ * One rule holds everything together: **with more than one profile listed, a library opens only after its own PIN or
+ * its account's password.** A collection hides a book from the next person only as long as that is true.
+ *
+ * [scope] belongs to the process: a change of profile closes the screen that asked for it, and must not end with it. A
+ * profile that won't open leaves the profile list showing. One that won't *close* leaves nothing safe to show, so that
+ * failure is left uncaught: the app stops, and its next start begins from the registry.
+ */
+internal class SharedDevice(
+    private val registry: ProfileRegistry,
+    private val graphs: ProfileGraphs,
+    private val ui: ProfileUi,
+    private val storage: SecureStorage,
+    private val eraser: ProfileEraser,
+    private val scope: CoroutineScope,
+    openAtStart: ProfileHome?,
+) {
+    val stage: StateFlow<DeviceStage>
+        field = MutableStateFlow(openAtStart?.let(DeviceStage::Library) ?: DeviceStage.List)
+
+    private val oneAtATime = Mutex()
+
+    fun profiles(): List<ListedProfile> = registry.profiles()
+
+    /** Drops someone who was being added when the app stopped. Call once at each start. */
+    suspend fun tidyUp() =
+        alone {
+            val joining = registry.joining()
+            if (joining != null && stage.value == DeviceStage.List) {
+                // Stopped just as they were let in, they are already listed and only have to enter their PIN.
+                if (listed(joining) == null) eraser.erase(joining)
+                registry.markNobodyOpen()
+            }
+        }
+
+    // region Coming and going
+
+    /** Closes the open library and shows the profile list. */
+    suspend fun showList(): DeviceAnswer =
+        alone {
+            val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
+            closeLibrary(open.home)
+            showTheList()
+            DeviceAnswer.Done
+        }
+
+    /** Opens [home] if [pin] is its PIN. */
+    suspend fun open(
+        home: ProfileHome,
+        pin: String,
+    ): DeviceAnswer =
+        alone {
+            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
+            when (val answer = lockOf(home).tryPin(pin)) {
+                PinAnswer.Right -> openLibrary(home)
+                is PinAnswer.Wrong -> DeviceAnswer.WrongPin(answer.triesLeft)
+                PinAnswer.PasswordNeeded, PinAnswer.NoPin -> DeviceAnswer.PasswordNeeded
+                PinAnswer.CantTell -> DeviceAnswer.CantTell
+            }
+        }
+
+    /**
+     * For a forgotten PIN, or one tried too often: signs [home]'s own person in with their account's [password]. Once
+     * done the device is [DeviceStage.SigningIn] and waits for [choosePin].
+     */
+    suspend fun openWithPassword(
+        home: ProfileHome,
+        password: String,
+    ): DeviceAnswer =
+        alone {
+            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
+            val account = tryOpen(home) ?: return@alone DeviceAnswer.WontOpen
+            val email = (account.person() ?: listed(home)?.person)?.email
+            val signedIn = email?.let { account.signIn(it, password) }
+            if (signedIn is AppResult.Success) {
+                stage.value = DeviceStage.SigningIn(home)
+                return@alone DeviceAnswer.Done
+            }
+            graphs.close()
+            (signedIn as? AppResult.Failure)?.let { DeviceAnswer.Failed(it.error) } ?: DeviceAnswer.WontOpen
+        }
+
+    // endregion
+
+    // region Adding someone
+
+    /**
+     * Closes whatever is open and gets an empty profile ready for a new person to sign in to. Everyone already here must
+     * have a PIN first, since from this moment somebody else may be holding the device.
+     */
+    suspend fun startAdding(): DeviceAnswer =
+        alone {
+            val from = stage.value
+            if (from !is DeviceStage.Library && from != DeviceStage.List) return@alone DeviceAnswer.NotNow
+            whatPinsAreMissing(from)?.let { return@alone it }
+            val home = ProfileHome.Own(ProfileId(Uuid.random().toString()))
+            registry.markJoining(home)
+            if (from is DeviceStage.Library) closeLibrary(from.home) else stage.value = DeviceStage.Moving
+            if (tryOpen(home) == null) {
+                dropJoining(home)
+                return@alone DeviceAnswer.WontOpen
+            }
+            show(DeviceStage.SigningIn(home))
+            DeviceAnswer.Done
+        }
+
+    /**
+     * Goes on once the sign-in screens have signed someone in: into their library, unless they still have to
+     * [choosePin] or already have a profile here.
+     */
+    suspend fun finishSignIn(): DeviceAnswer =
+        alone {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+            val joining = registry.joining()
+            // Signed in with their password for want of a PIN: they need a new one.
+            if (joining == null || joining != home) return@alone DeviceAnswer.PinNeeded(home)
+            val account = graphs.account()
+            val person = account.person() ?: return@alone DeviceAnswer.NotNow
+            val already = registry.profiles().firstOrNull { it.person?.userId == person.userId }
+            if (already != null && !already.isBroken) {
+                dropJoining(joining)
+                return@alone DeviceAnswer.AlreadyHere(already.home)
+            }
+            val refreshed = account.refreshPin()
+            if (refreshed is AppResult.Failure) return@alone DeviceAnswer.Failed(refreshed.error)
+            when (hasPin(home)) {
+                true -> letIn(home, person)
+                false -> DeviceAnswer.PinNeeded(home)
+                null -> DeviceAnswer.CantTell
+            }
+        }
+
+    /** Gives the person signing in a new [pin], and lets them in. */
+    suspend fun choosePin(
+        pin: String,
+        password: String,
+    ): DeviceAnswer =
+        alone {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+            val account = graphs.account()
+            val person = account.person() ?: return@alone DeviceAnswer.NotNow
+            val set = account.setPin(pin, password)
+            if (set is AppResult.Failure) return@alone DeviceAnswer.Failed(set.error)
+            // Without it here the account has the PIN but this device couldn't store it.
+            if (hasPin(home) == true) letIn(home, person) else DeviceAnswer.CantTell
+        }
+
+    /** Gives up signing in and shows the profile list. Someone being added leaves nothing behind. */
+    suspend fun cancelSignIn(): DeviceAnswer =
+        alone {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+            val joining = registry.joining()
+            if (joining != null && joining == home) {
+                dropJoining(joining)
+            } else {
+                stage.value = DeviceStage.Moving
+                ui.leave()
+                graphs.close()
+                showTheList()
+            }
+            DeviceAnswer.Done
+        }
+
+    // endregion
+
+    // region Leaving
+
+    /** Signs out whoever's library is open and takes their profile off this device. Everyone else stays. */
+    suspend fun signOut(): DeviceAnswer =
+        alone {
+            val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
+            stage.value = DeviceStage.Moving
+            ui.leave()
+            graphs.account().signOut()
+            graphs.close()
+            forget(open.home)
+            DeviceAnswer.Done
+        }
+
+    /**
+     * Takes [home] off this device from the profile list, which anyone may do: the account and all it has synced stay on
+     * the server. What hasn't reached the server is sent first. If that fails nothing is removed, unless [evenIfUnsent].
+     */
+    suspend fun remove(
+        home: ProfileHome,
+        evenIfUnsent: Boolean = false,
+    ): DeviceAnswer =
+        alone {
+            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
+            val account = tryOpen(home)
+            if (account != null) {
+                if (!account.sendUnsent() && !evenIfUnsent) {
+                    graphs.close()
+                    return@alone DeviceAnswer.UnsentChanges
+                }
+                account.signOut()
+                graphs.close()
+            } else if (!evenIfUnsent) {
+                // It can't be asked what it still holds.
+                return@alone DeviceAnswer.UnsentChanges
+            }
+            forget(home)
+            DeviceAnswer.Done
+        }
+
+    // endregion
+
+    /** Opens [target] with no PIN, for debug builds and tests. */
+    suspend fun switchTo(target: ProfileHome): Boolean =
+        alone {
+            val from = stage.value
+            if (from == DeviceStage.Library(target)) return@alone true
+            if (from is DeviceStage.Library) closeLibrary(from.home)
+            openLibrary(target) == DeviceAnswer.Done
+        }
+
+    private suspend fun closeLibrary(home: ProfileHome) {
+        stage.value = DeviceStage.Moving
+        ui.leave()
+        graphs.account().person()?.let { registry.describe(home, it) }
+        graphs.close()
+    }
+
+    private suspend fun openLibrary(home: ProfileHome): DeviceAnswer {
+        stage.value = DeviceStage.Moving
+        if (tryOpen(home) == null) {
+            showTheList()
+            return DeviceAnswer.WontOpen
+        }
+        registry.markOpen(home)
+        show(DeviceStage.Library(home))
+        return DeviceAnswer.Done
+    }
+
+    /** The graph [home] signed in to becomes the open library. */
+    private suspend fun letIn(
+        home: ProfileHome,
+        person: ProfilePerson,
+    ): DeviceAnswer {
+        stage.value = DeviceStage.Moving
+        ui.leave()
+        if (home is ProfileHome.Own && home == registry.joining()) {
+            val broken = registry.profiles().firstOrNull { it.person?.userId == person.userId }
+            if (broken == null) {
+                registry.add(home, person)
+            } else {
+                registry.replace(broken.home, home, person)
+                eraser.erase(broken.home)
+            }
+        } else {
+            registry.describe(home, person)
+        }
+        registry.markOpen(home)
+        show(DeviceStage.Library(home))
+        return DeviceAnswer.Done
+    }
+
+    /** Ends an add: whatever was signed in is signed out, its home erased, and the profile list shows. */
+    private suspend fun dropJoining(home: ProfileHome.Own) {
+        val from = stage.value
+        stage.value = DeviceStage.Moving
+        if (from is DeviceStage.SigningIn) {
+            ui.leave()
+            val account = graphs.account()
+            if (account.person() != null) account.signOut()
+            graphs.close()
+        }
+        eraser.erase(home)
+        showTheList()
+    }
+
+    /** Erases a closed profile. When it was the last, the device starts afresh, signed out. */
+    private suspend fun forget(home: ProfileHome) {
+        stage.value = DeviceStage.Moving
+        val last = registry.profiles().all { it.home == home }
+        val fresh = ProfileHome.Own(ProfileId(Uuid.random().toString()))
+        // Off the list before its files go: a kill between the two leaves files nobody can reach, not a broken profile.
+        if (last) registry.startAfresh(fresh) else registry.remove(home)
+        eraser.erase(home)
+        if (last) {
+            val _ = openLibrary(fresh)
+        } else {
+            showTheList()
+        }
+    }
+
+    private suspend fun showTheList() {
+        registry.markNobodyOpen()
+        show(DeviceStage.List)
+    }
+
+    private suspend fun show(next: DeviceStage) {
+        stage.value = next
+        ui.enter(next)
+    }
+
+    /** Opens [home]'s graph, or leaves nothing open and counts the failure. */
+    @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own; see below
+    private suspend fun tryOpen(home: ProfileHome): ProfileAccount? =
+        try {
+            graphs.open(home)
+        } catch (e: Exception) {
+            // A timeout inside the new graph is a cancellation too; only this scope's own ending is passed on.
+            currentCoroutineContext().ensureActive()
+            logger.error(e) { "Could not open a profile" }
+            graphs.close()
+            registry.countFailedOpen(home)
+            null
+        }
+
+    /** Why nobody can be added yet, or null when everyone here has a PIN. */
+    private suspend fun whatPinsAreMissing(from: DeviceStage): DeviceAnswer? {
+        // Made on another device, it may not have reached this one.
+        if (from is DeviceStage.Library && hasPin(from.home) == false) {
+            val _ = graphs.account().refreshPin()
+        }
+        for (profile in registry.profiles().filterNot { it.isBroken }) {
+            when (hasPin(profile.home)) {
+                true -> continue
+                false -> return DeviceAnswer.PinNeeded(profile.home)
+                null -> return DeviceAnswer.CantTell
+            }
+        }
+        return null
+    }
+
+    /** Whether this device has [home]'s PIN, or null when it can't tell right now. */
+    private suspend fun hasPin(home: ProfileHome): Boolean? =
+        try {
+            lockOf(home).isSet()
+        } catch (e: SecureStorageUnavailableException) {
+            logger.warn(e) { "Can't tell whether a profile has a PIN" }
+            null
+        }
+
+    private fun isOnTheList(home: ProfileHome) = stage.value == DeviceStage.List && listed(home) != null
+
+    private fun listed(home: ProfileHome) = registry.profiles().firstOrNull { it.home == home }
+
+    private fun lockOf(home: ProfileHome) = ProfilePinLock(ProfileSecureStorage(storage, home))
+
+    /** Runs [work] to its end, after anything already running, whatever becomes of the caller. */
+    private suspend fun <T> alone(work: suspend () -> T): T {
+        val done = CompletableDeferred<T>()
+        scope.launch { done.complete(oneAtATime.withLock { work() }) }
+        return done.await()
+    }
+}

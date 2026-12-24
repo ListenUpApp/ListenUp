@@ -47,15 +47,15 @@ class IosProfileSwitchTest :
 
         test("each person's rows stay in their own file") {
             runBlocking {
-                graphs.open(anna)
+                val _ = graphs.open(anna)
                 database().syncCursorDao().setCursor(SyncCursorEntity("books", 42L))
                 graphs.close()
 
-                graphs.open(ben)
+                val _ = graphs.open(ben)
                 database().syncCursorDao().getCursor("books") shouldBe null
                 graphs.close()
 
-                graphs.open(anna)
+                val _ = graphs.open(anna)
                 database().syncCursorDao().getCursor("books") shouldBe 42L
                 graphs.close()
             }
@@ -109,7 +109,7 @@ private suspend fun useAndClose(
     graphs: KoinProfileGraphs,
     home: ProfileHome,
 ): List<Pair<String, WeakReference<Any>>> {
-    graphs.open(home)
+    val _ = graphs.open(home)
     val made = everythingItMade()
     delay(200)
     graphs.close()
