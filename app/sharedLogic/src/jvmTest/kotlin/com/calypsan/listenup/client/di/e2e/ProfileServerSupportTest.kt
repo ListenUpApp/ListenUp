@@ -56,7 +56,8 @@ class ProfileServerSupportTest :
                 koin.get<AuthRepository>().setup(person("anna")).shouldBeInstanceOf<AppResult.Success<*>>()
                 signIn("anna")
             }
-            device.use(ben, bensServer.url) {
+            // Old from the first sign-in on: what a server says then is remembered.
+            device.use(ben, bensServer.url, OldServer(bensServer.url).bindings) {
                 koin.get<AuthRepository>().setup(person("ben")).shouldBeInstanceOf<AppResult.Success<*>>()
                 signIn("ben")
             }
