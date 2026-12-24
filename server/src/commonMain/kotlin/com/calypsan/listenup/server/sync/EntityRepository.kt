@@ -35,7 +35,7 @@ import kotlinx.coroutines.currentCoroutineContext
  * **Arrival order wins**, as for every other syncable domain: a write is a full-payload overwrite, and
  * the base stamps `updated_at` with the server's clock. An incoming payload's `updatedAt` is ignored.
  *
- * **Access-gated.** [driver] carries the caller's visibility subquery into the filtered pull
+ * **Access-gated.** [driver] carries the caller's visibility condition into the filtered pull
  * (`ACCESS_FILTERS`); [minimizeTombstone] blanks everything a tombstone could leak; [pullByIds] answers
  * the scoped `AccessChanged` delta's book-id match itself (see its KDoc).
  */
@@ -541,21 +541,21 @@ class EntityRepository(
      * The scoped `AccessChanged` delta asks this domain by **book id** (`TargetedMatch.BOOK_ID`), but an
      * entity has no `book_id` column: it is homed on a book or on a series that contains books. This
      * resolves the asked-about books to every entity they touch (tombstones included), then lets the base
-     * answer by entity id — still access-filtered by [extraWhere], so a hidden entity never comes back
+     * answer by entity id — still access-filtered by [rowFilter], so a hidden entity never comes back
      * and the client tombstones it.
      */
     override suspend fun pullByIds(
         userId: String?,
         matchColumn: String,
         matchValues: List<String>,
-        extraWhere: SqlFragment?,
+        rowFilter: SqlFragment?,
     ): Page<EntitySyncPayload> {
         if (matchColumn != BOOK_ID_COLUMN) {
             return super.pullByIds(
                 userId = userId,
                 matchColumn = matchColumn,
                 matchValues = matchValues,
-                extraWhere = extraWhere,
+                rowFilter = rowFilter,
             )
         }
         val entityIds =
@@ -572,7 +572,7 @@ class EntityRepository(
         for (chunk in entityIds.chunked(PULL_BY_ID_CHUNK)) {
             items +=
                 super
-                    .pullByIds(userId = userId, matchColumn = "id", matchValues = chunk, extraWhere = extraWhere)
+                    .pullByIds(userId = userId, matchColumn = "id", matchValues = chunk, rowFilter = rowFilter)
                     .items
         }
         return Page(items = items, nextCursor = null, hasMore = false)

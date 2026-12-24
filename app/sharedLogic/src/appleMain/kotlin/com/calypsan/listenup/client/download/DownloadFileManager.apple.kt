@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.download
 
 import com.calypsan.listenup.client.core.safePathSegment
+import com.calypsan.listenup.client.data.local.images.AppleStoragePaths
+import com.calypsan.listenup.client.data.local.images.StoragePaths
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -21,10 +23,12 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * iOS implementation of DownloadFileManager.
- * Uses NSDocumentDirectory for persistent storage that survives app updates.
+ * Files go under the profile's own folder, which survives app updates.
  */
 @OptIn(ExperimentalForeignApi::class)
-actual class DownloadFileManager {
+actual class DownloadFileManager(
+    private val storagePaths: StoragePaths = AppleStoragePaths(),
+) {
     private val fileManager = NSFileManager.defaultManager
 
     /** Whether this instance has already marked the download directory as excluded from backup. */
@@ -32,22 +36,13 @@ actual class DownloadFileManager {
 
     private val downloadDir: Path
         get() {
-            val documentsUrl =
-                fileManager
-                    .URLsForDirectory(
-                        NSDocumentDirectory,
-                        NSUserDomainMask,
-                    ).firstOrNull() as? NSURL
-                    ?: error("Could not find documents directory")
-
-            val audiobooksUrl = documentsUrl.URLByAppendingPathComponent(AUDIOBOOKS_DIR)!!
-            val path = Path(audiobooksUrl.path!!)
+            val path = Path(storagePaths.filesDir, AUDIOBOOKS_DIR)
 
             // Ensure directory exists
-            val created = !fileManager.fileExistsAtPath(audiobooksUrl.path!!)
+            val created = !fileManager.fileExistsAtPath(path.toString())
             if (created) {
-                fileManager.createDirectoryAtURL(
-                    audiobooksUrl,
+                fileManager.createDirectoryAtPath(
+                    path.toString(),
                     withIntermediateDirectories = true,
                     attributes = null,
                     error = null,

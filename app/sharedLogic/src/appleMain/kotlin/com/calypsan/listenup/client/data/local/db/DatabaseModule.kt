@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.local.db
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.calypsan.listenup.client.data.profile.ProfileStoragePaths
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import platform.Foundation.NSDocumentDirectory
@@ -29,8 +30,10 @@ internal actual val platformDatabaseModule: Module =
             @Suppress("UNCHECKED_CAST")
             val documentsUrl = (urls as List<NSURL>).first()
 
+            val databasePath = get<ProfileStoragePaths>().databasePath { documentsUrl.path + "/listenup.db" }
+
             Room
-                .databaseBuilder<ListenUpDatabase>(name = documentsUrl.path + "/listenup.db")
+                .databaseBuilder<ListenUpDatabase>(name = databasePath)
                 .buildConfigured(BundledSQLiteDriver())
         }
     }

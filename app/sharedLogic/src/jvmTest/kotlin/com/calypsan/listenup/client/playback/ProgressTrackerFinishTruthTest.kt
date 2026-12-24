@@ -157,6 +157,24 @@ class ProgressTrackerFinishTruthTest :
             }
         }
 
+        test("a save-now of a paused book finishes it when the pause could not tell it was in the end credits") {
+            runTest {
+                // The pause came before the player knew the book's duration.
+                val positions = FakePlaybackPositionRepository()
+                val tracker = buildProgressTracker(scope = this, positionRepository = positions)
+                tracker.onPlaybackStarted(BOOK, positionMs = 90_000L, speed = 1.0f, durationMs = 0L)
+                tracker.onPlaybackPaused(BOOK, positionMs = 99_500L, speed = 1.0f, durationMs = 0L)
+                advanceUntilIdle()
+                positions.stored(BOOK).isFinished shouldBe false
+
+                tracker.savePositionNow(BOOK, positionMs = 99_500L, durationMs = DURATION)
+
+                val stored = positions.stored(BOOK)
+                stored.isFinished shouldBe true
+                stored.positionMs shouldBe DURATION
+            }
+        }
+
         test("a seek while paused into the end credits finishes the book") {
             runTest {
                 val positions = FakePlaybackPositionRepository()

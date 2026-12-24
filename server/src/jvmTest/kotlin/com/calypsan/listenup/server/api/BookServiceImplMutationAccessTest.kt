@@ -73,7 +73,6 @@ class BookServiceImplMutationAccessTest :
                     contributorRepo = contributorRepo,
                     seriesRepo = seriesRepo,
                     coverStorage = CoverStorage(testBroker()),
-                    sql = sql,
                     genreRepo = genreRepo,
                     accessPolicy = BookAccessPolicy(sql, driver),
                     permissionPolicy = PermissionPolicy(sql),

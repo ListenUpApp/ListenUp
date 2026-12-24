@@ -108,7 +108,7 @@ internal data class CollectionSyncEngineScope(
     val serverBookRepository: BookRepository,
     val clientDatabase: ListenUpDatabase,
     // The server's access policy, exposed so a test can build the member's access-filtered book
-    // digest (`accessibleBookIdsSql(member, MEMBER)`) — the convergence oracle for the scoped delta.
+    // digest (`bookRowFilter(member, MEMBER)`) — the convergence oracle for the scoped delta.
     val serverBookAccessPolicy: BookAccessPolicy,
 )
 

@@ -273,17 +273,20 @@ private fun UserRow(
     onMap: (UserId) -> Unit,
     onSkip: () -> Unit,
 ) {
-    Div(attrs = { classes("iflow-row") }) {
+    // Offered, never pre-applied: writing one person's history onto another's account can't be undone.
+    val suggestion = candidates.find { it.id == match.suggestedUserId?.value }.takeIf { mappedTo == null && !isSkipped }
+    Div(attrs = { classes("iflow-row", "is-user") }) {
         Div(attrs = { classes("iflow-row-t") }) {
             Span(attrs = { classes("iflow-row-n") }) { Text(match.absUsername) }
             match.absEmail?.takeIf { it.isNotBlank() }?.let { email ->
                 Span(attrs = { classes("iflow-row-s") }) { Text(email) }
             }
+            suggestion?.let { user -> Suggestion(user, match.absUsername, onAccept = { onMap(UserId(user.id)) }) }
         }
         SelectField(
             label = "Is",
             value = mappedTo?.value,
-            options = candidates.map { SelectOption(it.id, it.displayName ?: it.email) },
+            options = candidates.map { SelectOption(it.id, it.displayableName) },
             onSelect = { picked -> picked?.let { onMap(UserId(it)) } },
             emptyLabel = if (isSkipped) "Skipped" else "Nobody yet",
             id = "iflow-user-${match.absUserId.value}",
@@ -298,6 +301,24 @@ private fun UserRow(
                 disabledWhen(isSkipped)
             },
         ) { Text(if (isSkipped) "Skipped" else "Skip") }
+    }
+}
+
+/** The account the server matched to an Audiobookshelf listener, with one click to take it. */
+@Composable
+private fun Suggestion(
+    user: AdminUserInfo,
+    absUsername: String,
+    onAccept: () -> Unit,
+) {
+    Div(attrs = { classes("iflow-suggest") }) {
+        Span { Text("Suggested: ${user.displayableName}") }
+        Button(
+            kind = ButtonKind.Secondary,
+            size = ButtonSize.Sm,
+            onClick = { onAccept() },
+            attrs = { attr(ATTR_ARIA_LABEL, "Accept ${user.displayableName} for $absUsername") },
+        ) { Text("Accept") }
     }
 }
 

@@ -47,7 +47,7 @@ data class CollectionBookId(
  *
  * **Access-filtered sync.** A member's membership catch-up/digest must exclude membership rows
  * for collections they cannot reach (including the system collections), so the firehose arrives
- * with a non-null [SqlFragment] `extraWhere` (the `accessibleCollectionBookIdsSql` rule). The base
+ * with a non-null [SqlFragment] `rowFilter` (the `collectionBookRowFilter` rule). The base
  * [SqlSyncableRepository] splices it engine-neutrally over the injected [SqlDriver]; this class
  * only wires that driver. The unfiltered (admin / null) path takes the base's substrate read
  * unchanged.

@@ -101,8 +101,10 @@ class AppleDownloadService internal constructor(
     private val errorBus: ErrorBus,
     private val localPreferences: LocalPreferences,
     private val networkMonitor: NetworkMonitor,
+    /** The profile's folder, which stored download paths are relative to. */
+    private val filesDir: String,
+    private val resumeData: ResumeDataStore,
     private val identifiers: DownloadSessionIdentifiers = DownloadSessionIdentifiers.current(),
-    private val resumeData: ResumeDataStore = ResumeDataStore(appleResumeDataDirectory()),
     private val configurationFor: (DownloadSessionIdentifiers, DownloadNetwork) -> NSURLSessionConfiguration =
         ::backgroundDownloadConfiguration,
 ) : DownloadService {
@@ -126,12 +128,11 @@ class AppleDownloadService internal constructor(
         )
 
     private val finishedDownloads by lazy {
-        val documentsDir = appleDocumentsDirectory()
         FinishedDownloadStore(
             downloadDao = downloadDao,
             downloadRepository = downloadRepository,
             fileManager = fileManager,
-            resolvePath = { stored -> resolveDownloadPath(stored, documentsDir) },
+            resolvePath = { stored -> resolveDownloadPath(stored, filesDir) },
         )
     }
 

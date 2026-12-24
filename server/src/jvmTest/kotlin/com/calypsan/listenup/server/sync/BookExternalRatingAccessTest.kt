@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.runTest
 /**
  * The `book_external_ratings` sync domain is access-filtered on every read path, exactly like
  * `book_ratings`: an outside rating is visible iff its book is. See [BookAccessPolicy]'s
- * `accessibleBookExternalRatingIdsSql`, and the wiring into [ACCESS_FILTERS] and the live firehose
+ * `bookKeyedRowFilter`, and the wiring into [ACCESS_FILTERS] and the live firehose
  * gate ([BookExternalRatingsFirehoseAccessTest] pins the latter).
  */
 class BookExternalRatingAccessTest :
@@ -45,14 +45,14 @@ class BookExternalRatingAccessTest :
                             BookAccessPolicy(sql, driver)
                         }
 
-                    repo.pullSince(userId = "viewer", cursor = 0L, limit = 10, extraWhere = filter).items.map {
+                    repo.pullSince(userId = "viewer", cursor = 0L, limit = 10, rowFilter = filter).items.map {
                         it.bookId
                     } shouldBe ["open"]
 
                     // The digest a member reconciles against must count only their visible rating —
                     // otherwise they reconcile forever against a row the server will never send them.
-                    repo.digest(userId = "viewer", cursor = 100L, extraWhere = filter).count shouldBe 1
-                    repo.digest(userId = null, cursor = 100L, extraWhere = null).count shouldBe 2
+                    repo.digest(userId = "viewer", cursor = 100L, rowFilter = filter).count shouldBe 1
+                    repo.digest(userId = null, cursor = 100L, rowFilter = null).count shouldBe 2
 
                     // The targeted BOOK_ID match (the scoped AccessChanged delta) must omit the
                     // hidden book's rating for a member, even when they ask for it by id.
@@ -61,7 +61,7 @@ class BookExternalRatingAccessTest :
                             userId = "viewer",
                             matchColumn = "book_id",
                             matchValues = ["open", "hidden"],
-                            extraWhere = filter,
+                            rowFilter = filter,
                         ).items
                         .map { it.bookId } shouldBe ["open"]
                 }

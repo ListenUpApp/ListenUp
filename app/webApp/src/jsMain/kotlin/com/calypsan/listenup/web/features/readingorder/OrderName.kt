@@ -11,9 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.web.design.Field
-import com.calypsan.listenup.web.dom.visibilityState
-import kotlinx.browser.document
-import kotlinx.browser.window
+import com.calypsan.listenup.web.lifecycle.onTabHiding
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.dom.Div
 import org.w3c.dom.Element
@@ -52,17 +50,10 @@ internal fun OrderName(
 
     LaunchedEffect(name) { draft.saved(name) }
     DisposableEffect(Unit) {
-        // A hidden tab may never come back, and an unloading one is the last chance.
         // A name already refused under the field needs no second report: the field is still there on coming back.
-        val onHide: (Event) -> Unit = { event ->
-            val isHiding = event.type == PAGE_HIDE || document.visibilityState == HIDDEN
-            if (isHiding && shownError == null) leaveDraft()
-        }
-        document.addEventListener(VISIBILITY_CHANGE, onHide)
-        window.addEventListener(PAGE_HIDE, onHide)
+        val stopWatchingTab = onTabHiding { if (shownError == null) leaveDraft() }
         onDispose {
-            document.removeEventListener(VISIBILITY_CHANGE, onHide)
-            window.removeEventListener(PAGE_HIDE, onHide)
+            stopWatchingTab()
             typed.read = null
             leaveDraft()
         }
@@ -148,9 +139,3 @@ private class NameDraft(
 
 /** What a reader does next: whatever was on screen before it has been in front of them. */
 private val ACTS = ["pointerdown", "keydown"]
-
-private const val VISIBILITY_CHANGE = "visibilitychange"
-
-private const val HIDDEN = "hidden"
-
-private const val PAGE_HIDE = "pagehide"

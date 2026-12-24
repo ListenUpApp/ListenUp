@@ -19,7 +19,7 @@ import com.calypsan.listenup.core.BookId
  * @property index 0-based position within the book. Determines playback order.
  * @property id Server audio file UUID. Stored as a reference field (not PK) so
  *   re-encoded files with new server IDs update in place via `(bookId, index)`.
- * @property filename Original filename (e.g., "chapter01.m4b").
+ * @property filename Path below the book's folder (e.g., "chapter01.m4b", or "CD1/01.mp3" on a disc).
  * @property format Container format (e.g., "m4b", "mp3", "opus").
  * @property codec Audio codec (e.g., "aac", "mp3"). May be empty for older server versions.
  * @property duration File duration in milliseconds.

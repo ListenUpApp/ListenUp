@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /**
  * [PlayerEngine] over today's [PlaybackManager] (read side) and [PlaybackController] (commands): Android,
@@ -24,7 +23,7 @@ internal class ManagedPlayerEngine(
     private val startGate: PlaybackStartGate,
     private val progressTracker: ProgressTracker,
     outputRoute: OutputRoute,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) : PlayerEngine {
     override val loadedBookId: StateFlow<BookId?> get() = playbackManager.currentBookId
     override val positionMs: StateFlow<Long> get() = playbackManager.currentPositionMs
@@ -138,24 +137,30 @@ internal class ManagedPlayerEngine(
      * iOS's coordinator does. The pause is recorded *before* the manager forgets the book: on web and desktop
      * the manager's own observation persists a pause, and [PlaybackManager.clearPlayback] cancels it (the old
      * web `closeBook` rule). On Android that flag is off and the service's own listener hears the stop only
-     * after the manager has forgotten the book, so without the exact save below a Close lost everything since
-     * the last periodic save. The place is resolved before [PlaybackManager.clearPlayback], which forgets the
-     * book's rewound start (see [ProgressTracker.placeOnClose]).
+     * after the manager has forgotten the book, so without [ProgressTracker.onClosed] a Close lost everything
+     * since the last periodic save and left the tracker believing the book still played. It runs before
+     * [PlaybackManager.clearPlayback], which forgets the book's rewound start.
      */
     override fun stop() {
-        val place =
-            placeBeingDropped()?.let { held ->
-                held.copy(positionMs = progressTracker.placeOnClose(held.bookId, held.positionMs))
-            }
-        if (playbackManager.playing.value) playbackManager.setPlaybackState(PlaybackState.Paused)
+        val place = placeBeingDropped()
+        val wasPlaying = playbackManager.playing.value
+        if (wasPlaying) playbackManager.setPlaybackState(PlaybackState.Paused)
+        place?.let { held ->
+            progressTracker.onClosed(
+                bookId = held.bookId,
+                positionMs = held.positionMs,
+                speed = held.speed,
+                durationMs = held.durationMs,
+                wasPlaying = wasPlaying,
+            )
+        }
         playbackController.stop()
         startGate.release()
         playbackManager.clearPlayback()
-        place?.let { scope.launch { progressTracker.savePositionNow(it.bookId, it.positionMs, it.durationMs) } }
     }
 
     /**
-     * The held book, its exact place and its duration (the tracker finishes a book dropped in its end credits),
+     * The held book, its exact place, speed and duration (the tracker finishes a book dropped in its end credits),
      * or null when nothing is held or the held book is the one still loading: between
      * [PlaybackManager.activateBook] and the start, the manager names the new book but still carries the old
      * book's position, which must never be filed under the new one.
@@ -163,7 +168,12 @@ internal class ManagedPlayerEngine(
     private fun placeBeingDropped(): DroppedPlace? {
         val bookId = playbackManager.currentBookId.value ?: return null
         if (bookId == loadingBookId) return null
-        return DroppedPlace(bookId, playbackManager.currentPositionMs.value, playbackManager.totalDurationMs.value)
+        return DroppedPlace(
+            bookId = bookId,
+            positionMs = playbackManager.currentPositionMs.value,
+            speed = playbackManager.playbackSpeed.value,
+            durationMs = playbackManager.totalDurationMs.value,
+        )
     }
 }
 
@@ -171,6 +181,7 @@ internal class ManagedPlayerEngine(
 private data class DroppedPlace(
     val bookId: BookId,
     val positionMs: Long,
+    val speed: Float,
     val durationMs: Long,
 )
 

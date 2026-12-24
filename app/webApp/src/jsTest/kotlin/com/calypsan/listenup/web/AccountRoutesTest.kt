@@ -206,8 +206,10 @@ class AccountRoutesTest :
             try {
                 (host.querySelector("input[role=switch]") as HTMLElement).click()
                 val start = host.querySelector("input[type=time]") as HTMLInputElement
+                start.focus()
                 start.value = "21:00"
                 start.dispatchEvent(Event("input", js("({ bubbles: true })")))
+                start.blur()
                 val selects = host.querySelectorAll("select")
                 val sleepAfter = selects.item(selects.length - 1) as HTMLSelectElement
                 sleepAfter.value = "end-of-chapter"

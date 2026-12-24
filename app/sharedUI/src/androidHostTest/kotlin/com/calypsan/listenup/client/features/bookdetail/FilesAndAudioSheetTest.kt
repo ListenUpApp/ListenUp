@@ -24,33 +24,23 @@ class FilesAndAudioSheetTest {
                 FilesAndAudioSheet(
                     audioFiles =
                         [
-                            AudioFile(
-                                id = "a1",
-                                index = 0,
-                                filename = "disc1/01.m4b",
-                                format = "m4b",
-                                codec = "aac",
-                                duration = 5_400_000L,
-                                size = 43_200_000L,
-                                bitrate = 64_000,
-                                sampleRate = 44_100,
-                                channels = 2,
-                            ),
+                            audioFile(index = 0, filename = "CD1/01.m4b", duration = 5_400_000L, size = 43_200_000L),
+                            audioFile(index = 1, filename = "CD2/01.m4b", duration = 2_700_000L, size = 21_600_000L),
                         ],
                     onDismiss = {},
                 )
             }
         }
         composeRule.onNodeWithText("Files & audio").assertExists()
-        composeRule.onNodeWithText("01.m4b").assertExists()
-        composeRule.onNodeWithText("disc1/01.m4b").assertDoesNotExist()
+        composeRule.onNodeWithText("CD1/01.m4b").assertExists()
+        composeRule.onNodeWithText("CD2/01.m4b").assertExists()
         composeRule.onNodeWithText("1h 30m").assertExists()
         composeRule.onNodeWithText("41.2 MB").assertExists()
         ["Format", "Bitrate", "Sample rate", "Channels"].forEach { composeRule.onNodeWithText(it).assertExists() }
         composeRule.onNodeWithText("64 kbps").assertExists()
-        val file =
+        val lastFile =
             composeRule
-                .onNodeWithText("01.m4b")
+                .onNodeWithText("CD2/01.m4b")
                 .fetchSemanticsNode()
                 .boundsInRoot.top
         val format =
@@ -58,6 +48,24 @@ class FilesAndAudioSheetTest {
                 .onNodeWithText("Format")
                 .fetchSemanticsNode()
                 .boundsInRoot.top
-        (file < format) shouldBe true
+        (lastFile < format) shouldBe true
     }
+
+    private fun audioFile(
+        index: Int,
+        filename: String,
+        duration: Long,
+        size: Long,
+    ) = AudioFile(
+        id = "a$index",
+        index = index,
+        filename = filename,
+        format = "m4b",
+        codec = "aac",
+        duration = duration,
+        size = size,
+        bitrate = 64_000,
+        sampleRate = 44_100,
+        channels = 2,
+    )
 }

@@ -12,6 +12,10 @@ package com.calypsan.listenup.client.domain.repository
  * different events). Three additional variants (MarkComplete / DiscardProgress /
  * Restart) describe user commands from BookDetail menu actions.
  *
+ * The five preference variants (Speed, SpeedReset, VolumeBoost, BoostReset, MeasuredGain) are not claims about
+ * place. Their `positionMs` is where the player is while the listener is listening, and null otherwise: the player
+ * of a resting book may be behind another device, so the stored row then keeps its own place.
+ *
  * Single-writer ownership rule: every mutation of `playback_positions` MUST
  * route through one of these variants. Adding a new write pattern means adding
  * a new variant — the sealed `when` exhaustiveness compile-error reminds every
@@ -26,14 +30,14 @@ sealed interface PlaybackUpdate {
 
     /** Explicit user-driven speed change. Sets hasCustomSpeed = [custom]. */
     data class Speed(
-        val positionMs: Long,
+        val positionMs: Long?,
         val speed: Float,
         val custom: Boolean,
     ) : PlaybackUpdate
 
     /** User reset to global default speed. Sets hasCustomSpeed = false. */
     data class SpeedReset(
-        val positionMs: Long,
+        val positionMs: Long?,
         val defaultSpeed: Float,
     ) : PlaybackUpdate
 
@@ -41,19 +45,19 @@ sealed interface PlaybackUpdate {
     data class VolumeBoost(
         val boostDb: Float,
         val custom: Boolean,
-        val positionMs: Long,
+        val positionMs: Long?,
     ) : PlaybackUpdate
 
     /** User reset to global default volume boost. Sets hasCustomBoost = false. */
     data class BoostReset(
         val defaultBoostDb: Float,
-        val positionMs: Long,
+        val positionMs: Long?,
     ) : PlaybackUpdate
 
     /** Loudness measurement arrived for this book. Sets ONLY measuredGainDb — never hasCustomBoost. */
     data class MeasuredGain(
         val gainDb: Float,
-        val positionMs: Long,
+        val positionMs: Long?,
     ) : PlaybackUpdate
 
     /** Player started playback. Records startedAt if currently null. */
@@ -72,6 +76,21 @@ sealed interface PlaybackUpdate {
     data class PeriodicUpdate(
         val positionMs: Long,
         val speed: Float,
+    ) : PlaybackUpdate
+
+    /**
+     * The place a book that is not being played was left at: [positionMs], where the listener was at [observedAt].
+     * Only a retry of what the pause already recorded, so it never outranks newer listening: it is stored, and sent
+     * to the server, only when the stored row is older than [observedAt]. A null [observedAt] means nobody here saw
+     * the listener leave, which can only fill in a book with no row yet.
+     *
+     * [finished] says the place is past the story, in the end credits; the book is then finished under the same
+     * condition, with [positionMs] at its end.
+     */
+    data class RestingPlace(
+        val positionMs: Long,
+        val observedAt: Long?,
+        val finished: Boolean,
     ) : PlaybackUpdate
 
     /** Player reached end of book. Sets isFinished = true; queues MarkComplete pending-op. */

@@ -527,13 +527,13 @@ class ChapterEditorViewModelTest :
         // Read from the player, so only while this book is the one loaded — another book's files
         // would draw boundaries that belong to different audio entirely.
         test("audio-file boundaries are offered while this book is the one loaded, and only then") {
-            loadedTimeline.value = timelineFor(BOOK_ID, [segment("01.mp3", 0L), segment("02.mp3", 600_000L)])
+            loadedTimeline.value = timelineFor(BOOK_ID, [segment("CD1/01.mp3", 0L), segment("CD2/01.mp3", 600_000L)])
             val [vm, _, _] = rig()
             runTest {
                 vm.state.test {
                     awaitItem()
                     awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().fileBoundaries shouldBe
-                        [TimelineFileBoundary("01.mp3", 0L), TimelineFileBoundary("02.mp3", 600_000L)]
+                        [TimelineFileBoundary("CD1/01.mp3", 0L), TimelineFileBoundary("CD2/01.mp3", 600_000L)]
 
                     loadedTimeline.value = timelineFor("another-book", [segment("x.mp3", 0L)])
                     awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>().fileBoundaries shouldBe []

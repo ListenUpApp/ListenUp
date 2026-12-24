@@ -1,16 +1,19 @@
 package com.calypsan.listenup.web
 
+import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.pointerevents.PointerEvent
 import org.w3c.dom.pointerevents.PointerEventInit
+import kotlin.math.max
 
 /**
  * A finger, pen or mouse pressed on [target] and moved by hand: `pointerdown` there, `pointermove`s, `pointerup`.
  *
- * Every event is dispatched on [target], as pointer capture would deliver it, and bubbles to its window. A synthetic
- * event's `timeStamp` is the moment it is made, so the time between moves is real: [moveBy] waits [stepMs] after
- * each step, and a velocity read from the events is the velocity the spec drew.
+ * Every event is dispatched on [target], as pointer capture would deliver it, and bubbles to its window. A real event's
+ * `timeStamp` is when the finger moved, a synthetic one's when it was made, which a busy machine puts off. So each one
+ * is stamped here: the moves of one [moveBy] are exactly its `stepMs` apart, and a velocity read from them is the
+ * velocity the spec drew.
  */
 internal class PointerDrag(
     private val target: HTMLElement,
@@ -18,7 +21,13 @@ internal class PointerDrag(
     private val x: Double,
     private var y: Double,
 ) {
-    fun down() = dispatch("pointerdown", buttons = 1)
+    /** When the finger's next event happens, in the events' own clock. */
+    private var atMs = 0.0
+
+    fun down() {
+        atMs = window.performance.now()
+        dispatch("pointerdown", buttons = 1)
+    }
 
     /** Moves [dy] px (negative is up) in [steps] equal steps, [stepMs] apart. */
     suspend fun moveBy(
@@ -26,9 +35,12 @@ internal class PointerDrag(
         steps: Int = 1,
         stepMs: Long = STEP_MS,
     ) {
+        // Whatever the spec waited for since the last move, the finger waited too.
+        atMs = max(atMs, window.performance.now())
         repeat(steps) {
             y += dy / steps
             dispatch("pointermove", buttons = 1)
+            atMs += stepMs
             delay(stepMs)
         }
     }
@@ -55,7 +67,11 @@ internal class PointerDrag(
         init.buttons = buttons
         init.bubbles = true
         init.cancelable = true
-        target.dispatchEvent(PointerEvent(type, init.unsafeCast<PointerEventInit>()))
+        val event = PointerEvent(type, init.unsafeCast<PointerEventInit>())
+        val stamp = js("{}")
+        stamp.value = atMs
+        js("Object").defineProperty(event, "timeStamp", stamp)
+        target.dispatchEvent(event)
     }
 
     private companion object {

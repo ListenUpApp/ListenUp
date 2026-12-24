@@ -129,17 +129,17 @@ class SittingSyncDomainTest :
                     }
                     val filter = accessFilterFor("sittings", "viewer", UserRole.MEMBER) { BookAccessPolicy(sql, driver) }
 
-                    repo.pullSince(userId = "viewer", cursor = 0L, limit = 10, extraWhere = filter).items.map {
+                    repo.pullSince(userId = "viewer", cursor = 0L, limit = 10, rowFilter = filter).items.map {
                         it.bookId
                     } shouldBe ["open"]
-                    repo.digest(userId = "viewer", cursor = 100L, extraWhere = filter).count shouldBe 1
-                    repo.digest(userId = null, cursor = 100L, extraWhere = null).count shouldBe 2
+                    repo.digest(userId = "viewer", cursor = 100L, rowFilter = filter).count shouldBe 1
+                    repo.digest(userId = null, cursor = 100L, rowFilter = null).count shouldBe 2
                     repo
                         .pullByIds(
                             userId = "viewer",
                             matchColumn = "book_id",
                             matchValues = ["open", "secret"],
-                            extraWhere = filter,
+                            rowFilter = filter,
                         ).items
                         .map { it.bookId } shouldBe ["open"]
                 }

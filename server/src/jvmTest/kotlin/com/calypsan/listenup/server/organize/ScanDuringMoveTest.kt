@@ -29,10 +29,13 @@ import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.CollectionBookRepository
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.SqlTestDatabases
+import com.calypsan.listenup.server.testing.isBookPathUpdate
 import com.calypsan.listenup.server.testing.seedTestLibraryAndFolder
 import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.testLibrary
+import com.calypsan.listenup.server.testing.withHookedWrites
 import com.calypsan.listenup.server.testing.withSqlDatabase
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -87,6 +90,22 @@ class ScanDuringMoveTest :
             }
         }
 
+        test("a book whose files moved but whose path was not rewritten is found again by the next scan") {
+            raceFixture { rig ->
+                rig.moveOnlyTheFiles(settings)
+                rig.persister.persist(rig.scanner.runFullScan())
+                rig.shouldStillBeTheOriginalBook("after the next scan")
+            }
+        }
+
+        test("a book whose files moved but whose path was not rewritten is found again after a restart") {
+            raceFixture { rig ->
+                rig.moveOnlyTheFiles(settings)
+                rig.persister.persist(rig.newScanner().runFullScan())
+                rig.shouldStillBeTheOriginalBook("after the first scan of the restarted server")
+            }
+        }
+
         test("a move waits while a persist holds the layout lock") {
             raceFixture { rig ->
                 val entry = rig.planTheMove(settings)
@@ -124,6 +143,7 @@ private class RaceRig(
     val repo: BookRepository,
     val persister: BookPersister,
     val executor: MoveManifestExecutor,
+    private val executorFailingToRewritePaths: MoveManifestExecutor,
     val layoutLock: LibraryLayoutLock,
     val originalId: String,
 ) {
@@ -138,6 +158,15 @@ private class RaceRig(
     suspend fun moveTheBook(settings: OrganizerSettings) {
         val entry = planTheMove(settings)
         executor.execute(entry) shouldBe AppResult.Success(Unit)
+        movedTo = entry.toRootRelPath
+    }
+
+    /** The files arrive, and the database fails before it can say so. */
+    suspend fun moveOnlyTheFiles(settings: OrganizerSettings) {
+        val entry = planTheMove(settings)
+        val _ = shouldThrow<IllegalStateException> { executorFailingToRewritePaths.execute(entry) }
+        fixture.root.resolve(entry.toRootRelPath).exists() shouldBe true
+        fixture.root.resolve("messy").exists() shouldBe false
         movedTo = entry.toRootRelPath
     }
 
@@ -172,6 +201,7 @@ private fun raceFixture(block: suspend (RaceRig) -> Unit) {
                 val persister = persister(repo, layoutLock, this)
                 val broker = LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql))
                 val executor = MoveManifestExecutor(broker, repo, layoutLock)
+                val failing = withHookedWrites { check(!it.isBookPathUpdate()) { "the database went away" } }
 
                 persister.persist(scannerFor(fixture).runFullScan())
                 val originalId =
@@ -189,6 +219,7 @@ private fun raceFixture(block: suspend (RaceRig) -> Unit) {
                         repo = repo,
                         persister = persister,
                         executor = executor,
+                        executorFailingToRewritePaths = MoveManifestExecutor(broker, failing.bookRepository(), layoutLock),
                         layoutLock = layoutLock,
                         originalId = originalId,
                     )

@@ -10,6 +10,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.client.playback.StartEnding
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import com.calypsan.listenup.core.BookId
@@ -92,11 +93,11 @@ internal sealed interface WidgetCommand {
 
 /** The player as the widget commands it. */
 internal interface WidgetPlayer {
-    /** Starts [bookId], and answers once it plays, fails, or [within] has passed. */
+    /** Starts [bookId], and answers once it plays, fails, the listener takes it over, or [within] has passed. */
     suspend fun play(
         bookId: BookId,
         within: Duration,
-    ): AppResult<BookId>
+    ): AppResult<StartEnding>
 
     /** Pauses what plays or is about to; nothing playing stays as it is. */
     fun pause()
@@ -110,7 +111,7 @@ internal class SessionWidgetPlayer(
     override suspend fun play(
         bookId: BookId,
         within: Duration,
-    ): AppResult<BookId> = starter.playAndAwait(bookId, within)
+    ): AppResult<StartEnding> = starter.playAndAwait(bookId, within)
 
     override fun pause() {
         session.pause()

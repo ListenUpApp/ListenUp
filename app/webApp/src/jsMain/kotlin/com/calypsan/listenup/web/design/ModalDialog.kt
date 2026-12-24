@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.attributes.onSubmit
 import org.jetbrains.compose.web.dom.Div
@@ -46,7 +49,8 @@ import org.w3c.dom.events.MouseEvent
  * way out sits beside its title rather than at its foot.
  *
  * Escape asks the caller rather than closing: the native `cancel` is refused and [onDismiss] runs,
- * so a dialog holding unsaved work can ask before it goes. Every caller closes in its [onDismiss].
+ * so a dialog holding unsaved work can ask before it goes. A second Escape in a row closes it whatever the page says;
+ * [onDismiss] is asked then too, and a dialog it leaves [open] is shown again as it was.
  *
  * Closing hands focus back to whatever opened it — Cancel, Escape and the confirming verb alike. The
  * dialog is torn down rather than closed in place, so the browser's own restore never runs, and focus
@@ -82,41 +86,32 @@ fun ModalDialog(
         onDispose { toasts?.leave(toastHolder) }
     }
 
+    // The dialog the browser closed is still on the page, inert and unseen, until the caller answers. An answer that keeps
+    // it is an effect here; one that lets it go takes this effect with it.
+    var closesByBrowser by remember { mutableIntStateOf(0) }
+    var shown by remember { mutableStateOf<ShownDialog?>(null) }
+
     Dialog(attrs = {
         classes("dlg")
         panelClass?.let { classes(it) }
         extraClass?.let { classes(it) }
         if (showTitle) attr("aria-labelledby", titleId) else attr("aria-label", title)
         ref { element ->
-            val dialog = element as HTMLDialogElement
-            val returnTo = FocusReturn.from(dialog)
-            if (!dialog.open) dialog.showModal()
-            // Escape fires `cancel`, then `close`. Refusing the `cancel` keeps the dialog open and
-            // hands the decision to the caller's dismiss rule, which either closes it (`open =
-            // false`) or asks first ("Discard your changes?") — by `close` it is too late to ask.
-            val onCancel: (Event) -> Unit = { event ->
-                event.preventDefault()
-                currentOnDismiss()
-            }
-            // A close the browser makes without a `cancel` first: the caller has to hear about it
-            // or its `open` flag drifts out of step with reality.
-            val onClose: (Event) -> Unit = { currentOnDismiss() }
-            // A press on the backdrop lands on the dialog itself, outside its box.
-            val onPress: (Event) -> Unit = { event ->
-                if (event.target == dialog && (event as MouseEvent).isOutside(dialog)) currentOnDismiss()
-            }
-            dialog.addEventListener("cancel", onCancel)
-            dialog.addEventListener("close", onClose)
-            if (dismissOnOutsidePress) dialog.addEventListener("click", onPress)
-            onDispose {
-                dialog.removeEventListener("cancel", onCancel)
-                dialog.removeEventListener("close", onClose)
-                dialog.removeEventListener("click", onPress)
-                if (dialog.open) dialog.close()
-                returnTo.restore()
-            }
+            val dialog =
+                ShownDialog(
+                    dialog = element as HTMLDialogElement,
+                    onDismiss = { currentOnDismiss() },
+                    onClosedByBrowser = { closesByBrowser++ },
+                    dismissOnOutsidePress = dismissOnOutsidePress,
+                )
+            shown = dialog
+            onDispose { dialog.tearDown() }
         }
     }) {
+        DisposableEffect(closesByBrowser) {
+            if (closesByBrowser > 0) shown?.showAgain()
+            onDispose {}
+        }
         Div(attrs = { classes("dlg-body") }) {
             val heading: @Composable () -> Unit = {
                 H2(attrs = {
@@ -143,6 +138,73 @@ fun ModalDialog(
             content()
         }
         toasts?.let { ToastHost(it, holder = toastHolder) }
+    }
+}
+
+/**
+ * [dialog] on screen, from `showModal()` to [tearDown], turning each way a reader or the browser closes one into a
+ * question for [onDismiss].
+ *
+ * [onClosedByBrowser] follows the question when the browser had already closed the dialog. If the answer leaves it open,
+ * [showAgain] puts it back.
+ */
+private class ShownDialog(
+    private val dialog: HTMLDialogElement,
+    onDismiss: () -> Unit,
+    onClosedByBrowser: () -> Unit,
+    dismissOnOutsidePress: Boolean,
+) {
+    private val returnTo = FocusReturn.from(dialog)
+    private var lastFocused: HTMLElement? = null
+
+    // Escape fires `cancel`, then `close`. Refusing the `cancel` keeps the dialog open and hands the
+    // decision to the caller's dismiss rule, which either closes it (`open = false`) or asks first
+    // ("Discard your changes?").
+    //
+    // The browser lets a page refuse only once until the reader does something else: the next Escape's
+    // `cancel` cannot be refused, and the `close` behind it is the one that asks.
+    private val onCancel: (Event) -> Unit = { event ->
+        if (event.cancelable) {
+            event.preventDefault()
+            onDismiss()
+        }
+    }
+
+    private val onClose: (Event) -> Unit = {
+        onDismiss()
+        onClosedByBrowser()
+    }
+
+    private val onFocusIn: (Event) -> Unit = { event -> lastFocused = event.target as? HTMLElement }
+
+    // A press on the backdrop lands on the dialog itself, outside its box.
+    private val onPress: (Event) -> Unit = { event ->
+        if (event.target == dialog && (event as MouseEvent).isOutside(dialog)) onDismiss()
+    }
+
+    init {
+        if (!dialog.open) dialog.showModal()
+        dialog.addEventListener("cancel", onCancel)
+        dialog.addEventListener("close", onClose)
+        dialog.addEventListener("focusin", onFocusIn)
+        if (dismissOnOutsidePress) dialog.addEventListener("click", onPress)
+    }
+
+    /** Shows the dialog again, with focus where it was unless the caller has since taken that away. */
+    fun showAgain() {
+        if (dialog.open) return
+        val focused = lastFocused
+        dialog.showModal()
+        if (focused != null && dialog.contains(focused)) focused.focus()
+    }
+
+    fun tearDown() {
+        dialog.removeEventListener("cancel", onCancel)
+        dialog.removeEventListener("close", onClose)
+        dialog.removeEventListener("focusin", onFocusIn)
+        dialog.removeEventListener("click", onPress)
+        if (dialog.open) dialog.close()
+        returnTo.restore()
     }
 }
 

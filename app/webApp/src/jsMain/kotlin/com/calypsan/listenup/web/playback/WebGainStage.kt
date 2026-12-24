@@ -11,6 +11,7 @@ import kotlinx.coroutines.await
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.w3c.dom.HTMLAudioElement
+import org.w3c.dom.events.Event
 import org.w3c.dom.url.URL
 import kotlin.js.Promise
 
@@ -45,6 +46,13 @@ import kotlin.js.Promise
  *     retry loop on the play path is a way to eventually route an element into a context that then
  *     fails for a different reason.
  *
+ * ## Why the context is watched
+ *
+ * Running once is not running for good: the browser suspends a context of its own accord, and Safari interrupts one for
+ * a phone call. An attached element is then silent under a moving playhead. So from [playbackStarted] until [reset], a
+ * context that stops while the element plays is asked to resume. One that stops under a paused book is left alone until
+ * the next play, because a running context holds the audio hardware.
+ *
  * A cross-origin source is refused for the same reason: routing a media element the page cannot
  * read taints the graph and outputs silence. Same-origin is the normal case — the production
  * server serves the bundle and the audio — so this only ever withholds boost from a split
@@ -75,6 +83,8 @@ internal class WebGainStage(
     private var context: WebAudioContext? = null
     private var gainNode: WebGainNode? = null
     private var attachFailed: Boolean = false
+
+    private val onContextStateChange: (Event) -> Unit = { if (!element.paused) resumeContext() }
 
     /** Whether the element is routed through Web Audio. Read by specs; nothing else needs it. */
     internal val isAttached: Boolean
@@ -118,13 +128,25 @@ internal class WebGainStage(
     }
 
     /**
-     * Forget this book's gain, without dismantling anything.
+     * The element has been asked to play: see that its sound has a running context to go through.
+     *
+     * Nothing waits for the resume. Without a user gesture it can stay pending for good, and the element plays on.
+     */
+    fun playbackStarted() {
+        if (!isAttached) return
+        watchContext()
+        resumeContext()
+    }
+
+    /**
+     * Forget this book's gain and stop looking after the context, without dismantling anything.
      *
      * The graph stays attached once it exists — un-routing an element is not possible — but the
      * gain goes back to unity so a new book cannot inherit the last one's boost in the window
      * before its own `effectiveGainDb` arrives.
      */
     fun reset() {
+        context?.removeEventListener(STATE_CHANGE, onContextStateChange)
         gainDb = NO_GAIN_DB
         fadeLevel = UNITY
         publish()
@@ -159,7 +181,7 @@ internal class WebGainStage(
     /**
      * Route the element through a gain node, or decide once and for all that it cannot be done.
      *
-     * Every early return leaves the element untouched and audible; only the last three lines are
+     * Every early return leaves the element untouched and audible; only the routing at the end is
      * irreversible, and nothing reaches them until the context has said it is running.
      */
     private suspend fun attach() {
@@ -208,6 +230,20 @@ internal class WebGainStage(
         source.connect(node)
         node.connect(ctx.destination)
         gainNode = node
+        watchContext()
+    }
+
+    /** Safe to call again: adding the same listener twice adds it once. */
+    private fun watchContext() {
+        context?.addEventListener(STATE_CHANGE, onContextStateChange)
+    }
+
+    private fun resumeContext() {
+        val stopped = context?.takeUnless { it.state == RUNNING } ?: return
+        val _ =
+            stopped.resume().catch { reason ->
+                console.warn("The audio context refused to resume (${reason.message}).")
+            }
     }
 
     /**
@@ -249,6 +285,8 @@ private fun browserOrigin(): String = window.location.origin
 private const val BLOB_SCHEME = "blob:"
 
 private const val RUNNING = "running"
+
+private const val STATE_CHANGE = "statechange"
 
 private const val UNITY = 1f
 

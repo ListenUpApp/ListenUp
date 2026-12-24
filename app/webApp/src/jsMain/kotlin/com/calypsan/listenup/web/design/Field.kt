@@ -57,8 +57,39 @@ fun Field(
     inputMode: String? = null,
 ) {
     val fieldId = rememberFieldId(id)
-    val invalid = error || errorText != null
-    val shownHint = hint.takeIf { errorText == null }
+    FieldFrame(label, fieldId, error = error, enabled = enabled, errorText = errorText, hint = hint) {
+        leading?.let { Icon(it, size = FIELD_ICON_SIZE, attrs = { classes("f-ico") }) }
+        Input(type = type) {
+            classes("f-input")
+            value(value)
+            if (placeholder.isNotEmpty()) attr("placeholder", placeholder)
+            attr("id", fieldId)
+            autocomplete?.let { attr("autocomplete", it) }
+            inputMode?.let { attr("inputmode", it) }
+            // A genuinely `disabled` input, not one that merely looks inert: a value the
+            // server will refuse to change must be unreachable by keyboard too, and must say
+            // so when read aloud. Same rule [SwitchField] follows for an ineligible channel.
+            if (!enabled) attr("disabled", "")
+            describeField(fieldId, error, errorText, hint)
+            onInput { event -> if (enabled) onInput(event.value) }
+        }
+    }
+}
+
+/**
+ * What every boxed field has around its input: the label above, the box, and the line under it — [errorText], or
+ * [hint] while there is no error to read first. The [input] says the same to a screen reader with [describeField].
+ */
+@Composable
+internal fun FieldFrame(
+    label: String,
+    fieldId: String,
+    error: Boolean = false,
+    enabled: Boolean = true,
+    errorText: String? = null,
+    hint: String? = null,
+    input: @Composable () -> Unit,
+) {
     Div(attrs = { classes("f-wrap") }) {
         Label(attrs = {
             classes("f-label")
@@ -66,28 +97,13 @@ fun Field(
         }) { Text(label) }
         Div(attrs = {
             classes("f-box")
-            if (invalid) classes("err")
+            if (error || errorText != null) classes("err")
             if (!enabled) classes("off")
-        }) {
-            leading?.let { Icon(it, size = FIELD_ICON_SIZE, attrs = { classes("f-ico") }) }
-            Input(type = type) {
-                classes("f-input")
-                value(value)
-                if (placeholder.isNotEmpty()) attr("placeholder", placeholder)
-                attr("id", fieldId)
-                autocomplete?.let { attr("autocomplete", it) }
-                inputMode?.let { attr("inputmode", it) }
-                // A genuinely `disabled` input, not one that merely looks inert: a value the
-                // server will refuse to change must be unreachable by keyboard too, and must say
-                // so when read aloud. Same rule [SwitchField] follows for an ineligible channel.
-                if (!enabled) attr("disabled", "")
-                describeError(fieldId, invalid, errorText)
-                shownHint?.let { attr("aria-describedby", fieldHintId(fieldId)) }
-                onInput { event -> if (enabled) onInput(event.value) }
-            }
+        }) { input() }
+        when {
+            errorText != null -> FieldError(fieldId, errorText)
+            hint != null -> FieldHint(fieldId, hint)
         }
-        errorText?.let { FieldError(fieldId, it) }
-        shownHint?.let { FieldHint(fieldId, it) }
     }
 }
 
@@ -130,7 +146,7 @@ fun PasswordField(
                 // or propose a new one — and will often offer neither. `current-password` on sign
                 // in, `new-password` wherever an account is being created.
                 autocomplete?.let { attr("autocomplete", it) }
-                describeError(fieldId, invalid, errorText)
+                describeField(fieldId, error, errorText)
                 onInput { event -> onInput(event.value) }
             }
             Button(attrs = {
@@ -157,13 +173,18 @@ internal fun fieldErrorId(fieldId: String): String = "$fieldId-err"
 /** The id of a field's hint, which its `aria-describedby` points at while no error replaces it. */
 internal fun fieldHintId(fieldId: String): String = "$fieldId-hint"
 
-private fun AttrsScope<*>.describeError(
+/** Points an input at the line [FieldFrame] draws under it, and marks it invalid when that line is an error. */
+internal fun AttrsScope<*>.describeField(
     fieldId: String,
-    invalid: Boolean,
-    errorText: String?,
+    error: Boolean = false,
+    errorText: String? = null,
+    hint: String? = null,
 ) {
-    if (invalid) attr("aria-invalid", "true")
-    if (errorText != null) attr("aria-describedby", fieldErrorId(fieldId))
+    if (error || errorText != null) attr("aria-invalid", "true")
+    when {
+        errorText != null -> attr("aria-describedby", fieldErrorId(fieldId))
+        hint != null -> attr("aria-describedby", fieldHintId(fieldId))
+    }
 }
 
 @Composable

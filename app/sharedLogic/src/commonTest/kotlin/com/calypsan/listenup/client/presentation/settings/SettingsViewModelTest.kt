@@ -362,6 +362,21 @@ class SettingsViewModelTest :
             }
         }
 
+        test("bedtime hours changed as the screen closes are still saved") {
+            runTest {
+                val prefs = FakeUserPreferencesRepository()
+                val viewModel = createFixture().build(prefs, appScope = backgroundScope)
+                advanceUntilIdle()
+
+                viewModel.setBedtimeWindow(startMinute = 600, endMinute = 700)
+                // Leaving Settings clears its ViewModel before the write has run.
+                viewModel.viewModelScope.cancel()
+                advanceUntilIdle()
+
+                prefs.lastBedtime?.window shouldBe BedtimeWindow.orNull(600, 700)
+            }
+        }
+
         test("a window that starts and ends at the same minute is refused") {
             runTest {
                 val prefs = FakeUserPreferencesRepository()

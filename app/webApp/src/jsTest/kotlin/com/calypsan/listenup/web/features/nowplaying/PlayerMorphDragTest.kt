@@ -132,8 +132,7 @@ class PlayerMorphDragTest :
             try {
                 awaitFrame()
                 val finger = rig.frame.find(".tport-body").press("touch")
-                // Past the slop first, so mounting the page is not inside the flick: a synthetic event's timestamp is
-                // when it is dispatched, where a real one's is when the finger moved.
+                // Past the slop first, so the page is there before the flick.
                 finger.moveBy(-10.0)
                 awaitFrame()
                 // Still for longer than the velocity window, so the release's speed is the flick's alone.

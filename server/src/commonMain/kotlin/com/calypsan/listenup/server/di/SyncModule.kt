@@ -108,7 +108,7 @@ fun syncModule(): Module =
             )
         }
         // Collection aggregate. The access-filtered catch-up/digest raw reads run over the shared
-        // [SqlDriver] (the firehose's runtime-built `extraWhere` subquery carries plain raw args;
+        // [SqlDriver] (the firehose's runtime-built `rowFilter` carries plain raw args;
         // see each repo's pullSince override).
         single(createdAtStart = true) {
             CollectionRepository(

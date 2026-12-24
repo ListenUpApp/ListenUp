@@ -203,14 +203,11 @@ class MoveManifestExecutorTest :
                     val plan = OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings)
                     val entry = plan.entries.single()
 
-                    // Pre-create an AMBIGUOUS state for the second file: both the source and the
-                    // destination already exist. WriteOp.MoveFile treats this as an unrecoverable
-                    // typed failure (rather than guessing), so the manifest stops after file 1 and
-                    // never reaches file 3 or the DB write — simulating a broker-level partial failure
-                    // without needing a fault-injection hook.
+                    // The second file is gone when its turn comes, so the manifest stops after file 1 and
+                    // never reaches file 3 or the DB write.
                     val newDir = libraryRoot.resolve("Brandon Sanderson/The Way of Kings")
-                    Files.createDirectories(newDir)
-                    Files.writeString(newDir.resolve("02.m4b"), "already-there")
+                    val elsewhere = Files.createTempDirectory("listenup-executor-elsewhere-").resolve("02.m4b")
+                    Files.move(bookDir.resolve("02.m4b"), elsewhere)
 
                     val broker = LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql))
                     val executor = MoveManifestExecutor(broker, repo, LibraryLayoutLock())
@@ -223,10 +220,8 @@ class MoveManifestExecutorTest :
                         .executeAsOne()
                         .root_rel_path shouldBe "messy"
 
-                    // Resolve the ambiguity the way an operator/retry would: the source copy is the
-                    // one still tracked as "the file" (mtime is newer at the tracked source in a
-                    // real crash — here we simply remove the stray pre-existing destination copy).
-                    newDir.resolve("02.m4b").toFile().delete()
+                    newDir.resolve("01.m4b").toFile().exists() shouldBe true
+                    Files.move(elsewhere, bookDir.resolve("02.m4b"))
 
                     val secondAttempt = executor.execute(entry)
                     secondAttempt shouldBe AppResult.Success(Unit)
@@ -354,8 +349,10 @@ class MoveManifestExecutorTest :
                     val executor = MoveManifestExecutor(broker, repo, LibraryLayoutLock())
                     executor.execute(entry) shouldBe AppResult.Success(Unit)
 
-                    // The crash-resume shape: the same entry again, every op already applied. The
-                    // ancestors are gone, so each prune op must skip rather than fail.
+                    // The crash-resume shape: the same entry again, every op already applied but the
+                    // path not yet rewritten. The ancestors are gone, so each prune op must skip
+                    // rather than fail.
+                    val _ = sql.booksQueries.updateRootRelPath(root_rel_path = oldBookPath, revision = 99L, updated_at = 0L, id = "b1")
                     executor.execute(entry) shouldBe AppResult.Success(Unit)
 
                     val newDir = libraryRoot.resolve("Brandon Sanderson/The Way of Kings")
@@ -426,7 +423,7 @@ class MoveManifestExecutorTest :
         }
 
         test("identity invariant: a real rescan of the new location resolves to the SAME bookId, not a new one") {
-            audioLibrary { book("messy") { tracks(count = 2) } }.use { fixture ->
+            audioLibrary { book("messy") { tracks(count = 2) { "0$it.m4b" } } }.use { fixture ->
                 withSqlDatabase {
                     sql.seedTestLibraryAndFolder(folderPath = fixture.root.toString())
                     seedCatalog(sql)

@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.download
 
 import com.calypsan.listenup.client.core.safePathSegment
 import android.content.Context
+import com.calypsan.listenup.client.data.local.images.AndroidStoragePaths
+import com.calypsan.listenup.client.data.local.images.StoragePaths
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
@@ -14,7 +16,7 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Android implementation of DownloadFileManager.
- * Uses Context.filesDir for app-private storage.
+ * Files go under the profile's own folder.
  *
  * Uses kotlinx-io for most file operations, with java.io.File only for:
  * - Recursive deletion (no kotlinx-io equivalent)
@@ -25,11 +27,12 @@ private val logger = KotlinLogging.logger {}
  */
 actual class DownloadFileManager(
     private val context: Context,
+    private val storagePaths: StoragePaths = AndroidStoragePaths(context),
     private val flushToDisk: (Path) -> Unit = ::forceToStorage,
 ) {
     private val downloadDir: Path
         get() {
-            val dir = Path(context.filesDir.absolutePath, "audiobooks")
+            val dir = Path(storagePaths.filesDir, "audiobooks")
             // Ensure directory exists using kotlinx-io
             if (!SystemFileSystem.exists(dir)) {
                 SystemFileSystem.createDirectories(dir)

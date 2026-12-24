@@ -70,6 +70,7 @@ class PlayerSession(
     private var loadJob: Job? = null
 
     private val callerClaim = CallerClaim()
+    private val awaitedStarts = AwaitedStarts()
     private val sleep = PlayerSleep(engine = engine, sleepTimer = sleepTimer, scope = scope)
 
     /** The book a load is in flight for, set synchronously so a double tap is swallowed in the same tick. */
@@ -135,6 +136,15 @@ class PlayerSession(
     /** The finish and start instants on [bookId]'s position row (the finished state's "6 Sep – 10 Oct"). */
     internal fun finishDates(bookId: BookId): Flow<FinishDates> = readout.finishDates(bookId)
 
+    private val unavailableReasons =
+        UnavailableReasons(
+            availability = availability,
+            inboxRepository = inboxRepository,
+            networkMonitor = networkMonitor,
+            authSession = authSession,
+            offlineCopiesSupported = offlineCopiesSupported,
+        )
+
     private val derivation =
         PlayerStateDerivation(
             engine = engine,
@@ -142,12 +152,8 @@ class PlayerSession(
             restoring = restoring,
             stageBookId = stageBookId,
             positionRepository = positionRepository,
-            availability = availability,
-            inboxRepository = inboxRepository,
-            networkMonitor = networkMonitor,
-            authSession = authSession,
+            unavailableReasons = unavailableReasons,
             sleepTimer = sleepTimer,
-            offlineCopiesSupported = offlineCopiesSupported,
             scope = scope,
         )
 
@@ -156,7 +162,7 @@ class PlayerSession(
             stage = stage,
             serverReachability = serverReachability,
             scope = scope,
-            unavailableReason = derivation::unavailableReason,
+            unavailableReason = unavailableReasons::observe,
             load = ::startLoad,
         )
 
@@ -226,6 +232,7 @@ class PlayerSession(
             current == null || current.bookId != held -> {
                 // The engine started this book itself: the listener's start, which a caller can't call off.
                 callerClaim.release()
+                awaitedStarts.replacedBy(held)
                 stage.value = SessionStage.Engine(held)
                 pendingStart.value = PlaybackStart.Resume
                 scope.launch { loadedBooks.rememberLoaded(held) }
@@ -284,6 +291,7 @@ class PlayerSession(
     private fun unloadInMemory() {
         // Whatever a caller began is gone with the book: a later start of it, from anywhere, is not the caller's.
         callerClaim.release()
+        awaitedStarts.closed()
         retries.takenBack()
         cancelLoad()
         stage.value = null
@@ -332,6 +340,7 @@ class PlayerSession(
      */
     internal fun playBookFor(start: CallerStart) {
         onPlayer {
+            awaitedStarts.add(start)
             if (preparingBookId.value == start.bookId) return@onPlayer
             val underWay = loadedOrNull()?.let { it.bookId == start.bookId && it.phase.isUnderWay } == true
             if (!underWay) retries.takenBack()
@@ -346,6 +355,7 @@ class PlayerSession(
         startAtMs: Long?,
         isListener: Boolean,
     ) {
+        awaitedStarts.replacedBy(bookId)
         // A plain Play of the loaded, not-prepared book honours where the listener moved it.
         val pending = pendingStart.value.takeIf { stage.value?.bookId == bookId }
         val start = startAtMs?.let(PlaybackStart::At) ?: pending ?: PlaybackStart.Resume
@@ -389,7 +399,7 @@ class PlayerSession(
                     // unreachable, session lapsed) is that reason, not a generic one: back to Idle, which shows it
                     // and clears it when the cause does.
                     val knownReason =
-                        if (result is AppResult.Failure) derivation.unavailableReason(bookId).first() else null
+                        if (result is AppResult.Failure) unavailableReasons.observe(bookId).first() else null
                     if (myGeneration != generation) return@launch
                     stage.value =
                         when (result) {
@@ -433,7 +443,7 @@ class PlayerSession(
             val bookId = start.bookId
             val phase = loadedOrNull()?.takeIf { it.bookId == bookId }?.phase
             if (phase == PlayerPhase.Preparing) callOffLoad(bookId)
-            if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) playPause()
+            if (phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting) togglePlayback()
         }
     }
 
@@ -498,62 +508,70 @@ class PlayerSession(
      */
     fun playPause() {
         onPlayer {
-            // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
-            callerClaim.release()
-            val loaded = loadedOrNull() ?: return@onPlayer
-            retries.playPaused(loaded, pendingStart.value)
-            when (val phase = loaded.phase) {
-                PlayerPhase.Playing, PlayerPhase.SleepFading -> {
-                    engine.pause()
-                }
+            loadedOrNull()?.takeIf { it.phase.isUnderWay && it.phase != PlayerPhase.Preparing }?.let {
+                awaitedStarts.paused(it.bookId)
+            }
+            togglePlayback()
+        }
+    }
 
-                PlayerPhase.Buffering -> {
-                    pauseBuffering(isReconnecting = false)
-                }
+    /** [playPause], whoever asks: a caller giving up its own start ([abandonStart]) takes nobody else's over. */
+    private fun togglePlayback() {
+        // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
+        callerClaim.release()
+        val loaded = loadedOrNull() ?: return
+        retries.playPaused(loaded, pendingStart.value)
+        when (val phase = loaded.phase) {
+            PlayerPhase.Playing, PlayerPhase.SleepFading -> {
+                engine.pause()
+            }
 
-                PlayerPhase.Reconnecting -> {
-                    pauseBuffering(isReconnecting = true)
-                }
+            PlayerPhase.Buffering -> {
+                pauseBuffering(isReconnecting = false)
+            }
 
-                PlayerPhase.Paused -> {
-                    if ((stage.value as? SessionStage.Engine)?.halted == true) {
-                        engine.clearError()
-                        startLoad(loaded.bookId, retryStart(loaded))
-                    } else {
-                        resumeHeldBook(loaded.bookId, heldBookResume.plan(loaded.bookId, null, durationMs.value))
-                    }
-                }
+            PlayerPhase.Reconnecting -> {
+                pauseBuffering(isReconnecting = true)
+            }
 
-                PlayerPhase.Restored -> {
-                    startLoad(loaded.bookId, pendingStart.value)
+            PlayerPhase.Paused -> {
+                if ((stage.value as? SessionStage.Engine)?.halted == true) {
+                    engine.clearError()
+                    startLoad(loaded.bookId, retryStart(loaded))
+                } else {
+                    resumeHeldBook(loaded.bookId, heldBookResume.plan(loaded.bookId, null, durationMs.value))
                 }
+            }
 
-                PlayerPhase.Finished -> {
-                    startLoad(loaded.bookId, PlaybackStart.Resume)
-                }
+            PlayerPhase.Restored -> {
+                startLoad(loaded.bookId, pendingStart.value)
+            }
 
-                is PlayerPhase.Failed -> {
-                    if (phase.error is PlaybackError.AutoplayBlocked ||
-                        phase.error is PlaybackError.BlockedInBackground
-                    ) {
-                        val picked = pendingStart.value as? PlaybackStart.At
-                        pendingStart.value = PlaybackStart.Resume
-                        resumeHeldBook(
-                            loaded.bookId,
-                            heldBookResume.plan(loaded.bookId, picked?.positionMs, durationMs.value),
-                        )
-                    } else {
-                        retry()
-                    }
-                }
+            PlayerPhase.Finished -> {
+                startLoad(loaded.bookId, PlaybackStart.Resume)
+            }
 
-                is PlayerPhase.Unavailable -> {
+            is PlayerPhase.Failed -> {
+                if (phase.error is PlaybackError.AutoplayBlocked ||
+                    phase.error is PlaybackError.BlockedInBackground
+                ) {
+                    val picked = pendingStart.value as? PlaybackStart.At
+                    pendingStart.value = PlaybackStart.Resume
+                    resumeHeldBook(
+                        loaded.bookId,
+                        heldBookResume.plan(loaded.bookId, picked?.positionMs, durationMs.value),
+                    )
+                } else {
                     retry()
                 }
+            }
 
-                PlayerPhase.Preparing -> {
-                    // A load is in flight; its result decides.
-                }
+            is PlayerPhase.Unavailable -> {
+                retry()
+            }
+
+            PlayerPhase.Preparing -> {
+                // A load is in flight; its result decides.
             }
         }
     }
@@ -568,6 +586,7 @@ class PlayerSession(
             val loaded = loadedOrNull() ?: return@onPlayer
             if (loaded.phase == PlayerPhase.Preparing) {
                 callerClaim.release()
+                awaitedStarts.paused(loaded.bookId)
                 retries.takenBack()
                 callOffLoad(loaded.bookId)
             } else if (loaded.phase.isUnderWay) {
