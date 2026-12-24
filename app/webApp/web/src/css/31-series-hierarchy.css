@@ -234,6 +234,10 @@ dialog.dlg.sh-dlg { width: 520px; }
 .sd-outside .sd-group-link { gap: var(--sp-8); }
 .sd-outside .sd-group-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 639px) {
-  .sd-ol .sd-book { flex-wrap: wrap; }
-  .sd-ol .sd-book-text { flex: 1 1 5rem; }
+  /* Room on one line for a place, the cover, the title and Finished, down to 360px, with some to spare: a fallback font
+     can be far wider than ours. Past that — larger text — the title keeps its basis, in rem, and Finished drops under it. */
+  .sd-ol .sd-book { flex-wrap: wrap; gap: var(--sp-8); padding-inline: var(--sp-8); }
+  .sd-ol .sd-num { min-width: 2ch; }
+  .sd-ol .sd-book-text { flex: 1 1 3rem; }
+  .sd-ol .sd-done { padding-inline: 6px; }
 }

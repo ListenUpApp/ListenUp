@@ -125,8 +125,6 @@ private class FakeServerConfig(
     override suspend fun forgetServerAddress() = Unit
 
     override suspend fun disconnectFromServer() = Unit
-
-    override suspend fun clearAll() = Unit
 }
 
 /**

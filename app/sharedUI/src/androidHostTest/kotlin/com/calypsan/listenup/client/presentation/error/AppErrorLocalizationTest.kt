@@ -1,8 +1,13 @@
 package com.calypsan.listenup.client.presentation.error
 
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.BookError
+import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.ServerConnectError
+import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.error.UnexpectedClientError
 import kotlinx.coroutines.test.runTest
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.error_conflict
@@ -12,6 +17,7 @@ import listenup.composeapp.generated.resources.error_server_connect_local_networ
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotContain
@@ -61,6 +67,27 @@ class AppErrorLocalizationTest {
             ServerConnectError.LocalNetworkPermissionDenied().resolved() shouldBe
                 Res.string.error_server_connect_local_network_permission_denied
         }
+
+    // Every reason a start from the car or by voice can be refused for. The words come off no screen of ours, and an
+    // unmapped one falls back to the same English, so only the missing resource shows that it can't be translated.
+    @Test
+    fun `every reason a book can't be started has its own catalog entry`() {
+        [
+            PlaybackError.CouldNotStart(),
+            PlaybackError.OfflineNotDownloaded(),
+            PlaybackError.ServerUnreachable(),
+            BookError.HeldForReview(),
+            AuthError.SessionExpired(),
+            AuthError.CredentialsUnavailable(),
+            SyncError.NotFound(domain = "book", entityId = "b1"),
+            TransportError.OutcomeUnknown(),
+            TransportError.DataMalformed(detail = "d"),
+            TransportError.ContractMismatch(detail = "d"),
+            ServerConnectError.TlsFailure(),
+            InternalError(),
+            UnexpectedClientError(),
+        ].filter { it.resolved() == null }.map { it.code }.shouldBeEmpty()
+    }
 
     @Test
     fun `resolved returns null for an unmapped error code`() {

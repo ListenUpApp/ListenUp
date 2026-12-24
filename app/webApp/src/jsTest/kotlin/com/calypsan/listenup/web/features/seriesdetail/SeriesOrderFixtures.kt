@@ -199,6 +199,10 @@ internal object CosmereOrders {
     fun SeriesDetailUiState.Ready.beforeStarting(): SeriesDetailUiState.Ready =
         copy(bookProgress = emptyMap(), resumeTarget = BookId("ha"))
 
+    /** The same order with its first book at [place] and the rest after it, as a page far into a long order shows it. */
+    fun SeriesDetailUiState.Ready.startingAt(place: Int): SeriesDetailUiState.Ready =
+        withNumbered { copy(rows = rows.mapIndexed { index, row -> row.copy(number = place + index) }) }
+
     fun SeriesDetailUiState.Ready.withNumbered(
         change: SeriesOrderList.Numbered.() -> SeriesOrderList.Numbered,
     ): SeriesDetailUiState.Ready = copy(order = order.copy(list = (order.list as SeriesOrderList.Numbered).change()))

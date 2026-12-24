@@ -124,19 +124,19 @@ private fun booksRepo(): SyncableRepo<Any> =
             userId: String?,
             cursor: Long,
             limit: Int,
-            extraWhere: SqlFragment?,
+            rowFilter: SqlFragment?,
         ): Page<Any> = error("not exercised by this test")
 
         override suspend fun pullByIds(
             userId: String?,
             matchColumn: String,
             matchValues: List<String>,
-            extraWhere: SqlFragment?,
+            rowFilter: SqlFragment?,
         ): Page<Any> = error("not exercised by this test")
 
         override suspend fun digest(
             userId: String?,
             cursor: Long,
-            extraWhere: SqlFragment?,
+            rowFilter: SqlFragment?,
         ): DomainDigest = error("not exercised by this test")
     }

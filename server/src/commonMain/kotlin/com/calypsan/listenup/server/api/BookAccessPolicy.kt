@@ -6,11 +6,12 @@ import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.server.auth.isAdmin
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
+import com.calypsan.listenup.server.sync.GATED_ROW
 import com.calypsan.listenup.server.sync.SqlFragment
 import com.calypsan.listenup.server.sync.bindRaw
 
 /**
- * The single source of truth for **book-level** visibility: the set of book ids a
+ * The single source of truth for **book-level** visibility: which books a
  * `(userId, role)` may see. Every seam that scopes books to a viewer — `BookService`,
  * `SearchService`, the sync firehose — derives from this one definition rather than
  * re-deriving the rule, so the access boundary can never drift between surfaces.
@@ -36,28 +37,25 @@ import com.calypsan.listenup.server.sync.bindRaw
  *
  * **System collections and book-level visibility:** `ALL_BOOKS` and `INBOX` are
  * server-managed substrate collections. They are excluded from the COLLECTION-domain sync
- * fragments ([accessibleCollectionIdsSql], [accessibleCollectionBookIdsSql],
- * [visibleCollectionGrantIdsSql]) via an explicit `type NOT IN ('ALL_BOOKS','INBOX')`
+ * filters ([collectionRowFilter], [collectionBookRowFilter],
+ * [collectionGrantRowFilter]) via an explicit `type NOT IN ('ALL_BOOKS','INBOX')`
  * clause, so members never receive these rows in their collection sync. Book-level
- * visibility ([accessibleBookIdsSql]) is deliberately **unchanged**: a book stored in
- * `ALL_BOOKS` remains visible to a member via the grant branch of that fragment — the
+ * visibility ([bookRowFilter]) is deliberately **unchanged**: a book stored in
+ * `ALL_BOOKS` remains visible to a member via the grant branch of that rule — the
  * system collection provides visibility at the book level even though the collection row
  * itself never appears in a member's collection sync.
  *
- * **Engine-neutral.** The visibility [SqlFragment]s carry plain raw bind values (the user id
- * strings), so the access filter splices into either engine. The single-row probe methods
- * ([canAccess], [accessibleBookIds], [canAccessCollection], [ownsCollection]) run over the
- * SQLDelight [SqlDriver] within a [suspendTransaction], the same engine that backs every other
- * read on the migrated db file.
+ * **One rule, asked two ways.** [visibleBooks] states the book rule and [visibleCollections] the collection
+ * rule. The sync reads ask it of one row at a time (`…RowFilter`, a [SqlFragment] about [GATED_ROW]), so a page
+ * costs the same however large the library is; [accessibleBookIds] runs it as a list for the few callers that
+ * need the whole set. The single-row probes ([canAccess], [canAccessCollection], [ownsCollection]) run over the
+ * SQLDelight [SqlDriver] within a [suspendTransaction].
  *
  * Sibling to [CollectionAccessPolicy], which owns the collection-level *mutation* decision
  * (a repository-backed [CollectionAccessPolicy.Decision] used to gate writes); this owns the
- * raw-SQL *visibility* definitions consumed by the sync seams. Both the book-visibility rule
- * ([accessibleBookIdsSql]) and its collection-id analogs ([accessibleCollectionIdsSql],
- * [visibleCollectionGrantIdsSql], [accessibleCollectionBookIdsSql]) live here because they
- * share the identical `owner / active-grant` predicate, the same [db] handle, and the same
- * [SqlFragment] splicing contract — keeping them together means the access boundary is one
- * definition, spliced into every sync domain that scopes to a viewer.
+ * raw-SQL *visibility* definitions consumed by the sync seams. The book and collection rules live together
+ * because they share the identical `owner / active-grant` condition, so the access boundary is one
+ * definition, applied in every sync domain that scopes to a viewer.
  */
 class BookAccessPolicy(
     private val db: ListenUpDatabase,
@@ -67,13 +65,11 @@ class BookAccessPolicy(
     private val systemTypeList = "'$SYSTEM_TYPE_ALL_BOOKS','$SYSTEM_TYPE_INBOX'"
 
     /**
-     * The shared `(owner OR active-grant)` collection-id subquery with an explicit
-     * `type NOT IN ('ALL_BOOKS','INBOX')` guard, bound to two positional `?` placeholders
-     * (both the user id: owner check, then grant check). Reused by [accessibleCollectionIdsSql]
-     * and embedded in [accessibleCollectionBookIdsSql] — both inherit the system-collection
-     * exclusion, as does [canAccessCollection] which probes this subquery directly.
+     * The live collections a member can reach: owned, or held through a live USER grant, never a system
+     * collection. Every `?` is the member's id. [canSeeCollection] narrows it by appending a condition on `c`,
+     * so it must stay a plain conjunction.
      */
-    private val accessibleCollectionIdsSubquery: String =
+    private val visibleCollections: String =
         """
         SELECT c.id FROM collections c
         WHERE c.deleted_at IS NULL AND c.type NOT IN ($systemTypeList) AND (
@@ -87,23 +83,20 @@ class BookAccessPolicy(
         """.trimIndent()
 
     /**
-     * Visible-book-id rows for a member, as a bindable subquery.
+     * The books a member can see: live, and in at least one live collection they own or hold a live USER grant
+     * on. Every `?` is the member's id. [canSeeBook] narrows it by appending a condition on `b`, so it must stay
+     * a plain conjunction.
      *
-     * Extracted so [accessibleBookIdsSql] and the book-junction fragments
-     * ([accessibleBookTagIdsSql], [accessibleBookMoodIdsSql]) share ONE definition of the rule.
-     * A junction domain that restated it would be a second place for the boundary to drift, which
-     * is the exact failure this class exists to prevent — and the failure that let tag and mood
-     * rows leak in the first place.
-     *
-     * Takes two `?` binds, both the user id (owner check, then grant check).
+     * Everything else about books is derived from this one statement. A domain that restated it would be a second
+     * place for the boundary to drift — the failure that let tag and mood rows leak in the first place.
      */
-    private val accessibleBookIdsSubquery: String =
+    private val visibleBooks: String =
         """
-        SELECT b2.id FROM books b2
-        WHERE b2.deleted_at IS NULL AND EXISTS (
+        SELECT b.id FROM books b
+        WHERE b.deleted_at IS NULL AND EXISTS (
           SELECT 1 FROM collection_books cb
           JOIN collections c ON c.id = cb.collection_id AND c.deleted_at IS NULL
-          WHERE cb.book_id = b2.id AND cb.deleted_at IS NULL AND (
+          WHERE cb.book_id = b.id AND cb.deleted_at IS NULL AND (
             c.owner_id = ?
             OR EXISTS (
               SELECT 1 FROM collection_grants g
@@ -114,94 +107,67 @@ class BookAccessPolicy(
         )
         """.trimIndent()
 
+    // The conditions below take [column], the qualified SQL expression naming the book, collection or series asked
+    // about. It is always a constant written in this class, never caller input.
+
+    private fun canSeeCollection(column: String): String = "EXISTS ($visibleCollections AND c.id = $column)"
+
+    private fun canSeeBook(column: String): String = "EXISTS ($visibleBooks AND b.id = $column)"
+
+    /** A series is visible when it is live and at least one of its books is visible. */
+    private fun canSeeSeries(column: String): String =
+        """
+        EXISTS (
+          SELECT 1 FROM book_series_memberships m
+          JOIN book_series s ON s.id = m.series_id AND s.deleted_at IS NULL
+          WHERE m.series_id = $column AND ${canSeeBook("m.book_id")}
+        )
+        """.trimIndent()
+
+    /** A Story World row lives on a book or on a series, and is visible when that home is. */
+    private val canSeeHome: String =
+        "(${canSeeBook("$GATED_ROW.home_book_id")} OR ${canSeeSeries("$GATED_ROW.home_series_id")})"
+
     /**
-     * The WHERE-ready subquery selecting the ids of every book visible to `(userId, role)`,
-     * with its positional args — or `null` for ROOT/ADMIN, who see all live books (an
-     * unconstrained filter). The single owned definition; [accessibleBookIds] and
-     * [canAccess] both build on it.
-     *
-     * The rule is **pure union**: a live book is visible iff it is in at least one live
-     * collection the member owns or holds a live USER grant on. There is no uncollected→public
-     * branch and no global-access branch — a book in no reachable collection is invisible.
-     *
-     * The returned [SqlFragment.sql] is a complete `SELECT b2.id FROM books b2 …` subquery,
-     * so callers can wrap it (`SELECT 1 FROM ($sql) acc WHERE acc.id = ?`) or run it directly.
+     * [condition] as a filter for `(userId, role)`, or `null` for ROOT/ADMIN, who are unconstrained. Every
+     * placeholder in this class's conditions is the member's id, so the arguments follow from the text.
      */
-    fun accessibleBookIdsSql(
+    private fun rowFilter(
         userId: String,
         role: UserRole,
+        condition: String,
     ): SqlFragment? {
         if (role.isAdmin()) return null
-        return SqlFragment(sql = accessibleBookIdsSubquery, args = [userId, userId])
+        return SqlFragment(sql = condition, args = List(condition.count { it == '?' }) { userId })
     }
 
+    /** Which `books` rows `(userId, role)` may see, or `null` for ROOT/ADMIN. */
+    fun bookRowFilter(
+        userId: String,
+        role: UserRole,
+    ): SqlFragment? = rowFilter(userId, role, canSeeBook("$GATED_ROW.id"))
+
     /**
-     * Visible `book_tags` junction-row ids for `(userId, role)`, or null for ROOT/ADMIN.
+     * Which rows of a table keyed by `book_id` (tags, moods, ratings, reading-order entries, sittings)
+     * `(userId, role)` may see, or `null` for ROOT/ADMIN: a row is visible iff its book is.
      *
-     * A junction row carries `(bookId, tagId)` — precisely the pair
-     * [com.calypsan.listenup.server.sync.BookTagRepository.minimizeTombstone] strips from
-     * tombstones, because "a member who never had access to bookId would otherwise learn the
-     * association from the tombstone alone". Until this fragment existed, the LIVE row leaked that
-     * same pair first, which made the tombstone protection moot.
+     * Such a row pairs a book with something else — precisely the pair
+     * [com.calypsan.listenup.server.sync.BookTagRepository.minimizeTombstone] strips from tombstones, because a
+     * member who never had access to the book would otherwise learn the association from it.
      */
-    fun accessibleBookTagIdsSql(
+    fun bookKeyedRowFilter(
         userId: String,
         role: UserRole,
-    ): SqlFragment? = junctionIdsSql("book_tags", userId, role)
-
-    /** Visible `book_moods` junction-row ids — see [accessibleBookTagIdsSql]. */
-    fun accessibleBookMoodIdsSql(
-        userId: String,
-        role: UserRole,
-    ): SqlFragment? = junctionIdsSql("book_moods", userId, role)
-
-    /** Visible `book_ratings` row ids — a rating is visible iff its book is. */
-    fun accessibleBookRatingIdsSql(
-        userId: String,
-        role: UserRole,
-    ): SqlFragment? = junctionIdsSql("book_ratings", userId, role)
-
-    /** Visible `book_external_ratings` row ids — an outside rating is visible iff its book is. */
-    fun accessibleBookExternalRatingIdsSql(
-        userId: String,
-        role: UserRole,
-    ): SqlFragment? = junctionIdsSql("book_external_ratings", userId, role)
-
-    /** Visible `reading_order_books` row ids (#962) — a membership is visible iff its book is. */
-    fun accessibleReadingOrderBookIdsSql(
-        userId: String,
-        role: UserRole,
-    ): SqlFragment? = junctionIdsSql("reading_order_books", userId, role)
-
-    /** Visible `sittings` row ids — a sitting is visible iff its book is, exactly like the activity feed. */
-    fun accessibleSittingIdsSql(
-        userId: String,
-        role: UserRole,
-    ): SqlFragment? = junctionIdsSql("sittings", userId, role)
+    ): SqlFragment? = rowFilter(userId, role, canSeeBook("$GATED_ROW.book_id"))
 
     /**
-     * Visible `entities` row ids for `(userId, role)`, or null for ROOT/ADMIN. A book-homed entity is
-     * visible iff its book is; a series-homed entity iff its series is live and at least one of its books is
-     * visible (the same rule as [canAccessSeries], so the pull and the firehose agree) — both built
-     * on [accessibleBookIdsSubquery], so the entity rule can never drift from the book rule.
+     * Which `entities` rows `(userId, role)` may see, or `null` for ROOT/ADMIN: a book-homed entity follows its
+     * book, a series-homed one its series, by the same rule as [canAccessSeries], so the pull and the firehose agree.
      */
-    fun accessibleEntityIdsSql(
+    fun entityRowFilter(
         userId: String,
         role: UserRole,
-    ): SqlFragment? {
-        if (role.isAdmin()) return null
-        val sql =
-            """
-            SELECT e.id FROM entities e
-            WHERE e.home_book_id IN ($accessibleBookIdsSubquery)
-               OR e.home_series_id IN (
-                 SELECT m.series_id FROM book_series_memberships m
-                 JOIN book_series s ON s.id = m.series_id AND s.deleted_at IS NULL
-                 WHERE m.book_id IN ($accessibleBookIdsSubquery)
-               )
-            """.trimIndent()
-        return SqlFragment(sql = sql, args = [userId, userId, userId, userId])
-    }
+    ): SqlFragment? = rowFilter(userId, role, canSeeHome)
 
     /**
      * True when `(userId, role)` may see series [seriesId]: ROOT/ADMIN see any live series; a member sees
@@ -220,10 +186,7 @@ class BookAccessPolicy(
                 )
             } else {
                 existsRow(
-                    sql =
-                        "SELECT 1 FROM book_series_memberships m " +
-                            "JOIN book_series s ON s.id = m.series_id AND s.deleted_at IS NULL " +
-                            "WHERE m.series_id = ? AND m.book_id IN ($accessibleBookIdsSubquery) LIMIT 1",
+                    sql = "SELECT 1 WHERE ${canSeeSeries("?")}",
                     args = [seriesId, userId, userId],
                 )
             }
@@ -243,27 +206,15 @@ class BookAccessPolicy(
         }
 
     /**
-     * Visible `world_events` row ids for `(userId, role)`, or null for ROOT/ADMIN. An event is visible iff its
-     * home is (the [accessibleEntityIdsSql] rule) and, when it is anchored, its anchor book is — all three
-     * clauses built on [accessibleBookIdsSubquery], so the event rule can never drift from the book rule.
+     * Which `world_events` rows `(userId, role)` may see, or `null` for ROOT/ADMIN. An event is visible iff its
+     * home is (the [entityRowFilter] rule) and, when it is anchored, its anchor book is.
      */
-    fun accessibleWorldEventIdsSql(
+    fun worldEventRowFilter(
         userId: String,
         role: UserRole,
     ): SqlFragment? {
-        if (role.isAdmin()) return null
-        val sql =
-            """
-            SELECT w.id FROM world_events w
-            WHERE (w.home_book_id IN ($accessibleBookIdsSubquery)
-                   OR w.home_series_id IN (
-                     SELECT m.series_id FROM book_series_memberships m
-                     JOIN book_series s ON s.id = m.series_id AND s.deleted_at IS NULL
-                     WHERE m.book_id IN ($accessibleBookIdsSubquery)
-                   ))
-              AND (w.book_id IS NULL OR w.book_id IN ($accessibleBookIdsSubquery))
-            """.trimIndent()
-        return SqlFragment(sql = sql, args = List(ACCESSIBLE_BOOK_SUBQUERIES_IN_EVENT_SQL * 2) { userId })
+        val canSeeAnchor = "($GATED_ROW.book_id IS NULL OR ${canSeeBook("$GATED_ROW.book_id")})"
+        return rowFilter(userId, role, "$canSeeHome AND $canSeeAnchor")
     }
 
     /**
@@ -281,60 +232,34 @@ class BookAccessPolicy(
             (anchorBookId == null || canAccess(userId, role, anchorBookId))
 
     /**
-     * Shared shape for a book-keyed junction table: its row is visible iff its book is.
-     *
-     * [table] is a compile-time constant supplied by this class only — never caller input — so the
-     * interpolation cannot carry untrusted text. The user ids still bind as parameters.
-     */
-    private fun junctionIdsSql(
-        table: String,
-        userId: String,
-        role: UserRole,
-    ): SqlFragment? {
-        if (role.isAdmin()) return null
-        val sql =
-            """
-            SELECT j.id FROM $table j
-            WHERE j.book_id IN ($accessibleBookIdsSubquery)
-            """.trimIndent()
-        return SqlFragment(sql = sql, args = [userId, userId])
-    }
-
-    /**
-     * Materialises [accessibleBookIdsSql] into the set of visible book ids.
+     * The ids of every book `(userId, role)` may see.
      *
      * Returns `null` for ROOT/ADMIN — the unconstrained "all live books" case — so callers
      * can distinguish "no filter" from "an empty visible set". Provided for seams that need
-     * the id set in memory (e.g. firehose scoping); [canAccess] is the cheaper single-book path.
+     * the id set in memory; [canAccess] is the cheaper single-book path.
      */
     suspend fun accessibleBookIds(
         userId: String,
         role: UserRole,
     ): Set<String>? {
-        val frag = accessibleBookIdsSql(userId, role) ?: return null
+        if (role.isAdmin()) return null
         return suspendTransaction(db) {
-            queryStrings(frag.sql, frag.args).toSet()
+            queryStrings(visibleBooks, [userId, userId]).toSet()
         }
     }
 
-    /**
-     * True when `(userId, role)` may see [bookId]. ROOT/ADMIN see any live book; everyone
-     * else is gated by [accessibleBookIdsSql], probed for this one id so no full id set is
-     * materialised.
-     */
+    /** True when `(userId, role)` may see [bookId]. ROOT/ADMIN see any live book; everyone else by [visibleBooks]. */
     suspend fun canAccess(
         userId: String,
         role: UserRole,
         bookId: String,
     ): Boolean =
         suspendTransaction(db) {
-            val frag =
-                accessibleBookIdsSql(userId, role)
-                    ?: return@suspendTransaction bookExists(bookId)
-            existsRow(
-                sql = "SELECT 1 FROM (${frag.sql}) acc WHERE acc.id = ? LIMIT 1",
-                args = frag.args + bookId,
-            )
+            if (role.isAdmin()) {
+                bookExists(bookId)
+            } else {
+                existsRow(sql = "SELECT 1 WHERE ${canSeeBook("?")}", args = [userId, userId, bookId])
+            }
         }
 
     /** True when a live (non-tombstoned) book row with [bookId] exists — the ROOT/ADMIN check. */
@@ -345,100 +270,72 @@ class BookAccessPolicy(
         )
 
     /**
-     * The WHERE-ready subquery selecting the ids of every live collection visible to
-     * `(userId, role)` — the collection-id analog of [accessibleBookIdsSql] — or `null` for
-     * ROOT/ADMIN, who see every collection (including system ones and private ones).
+     * Which `collections` rows `(userId, role)` may see, or `null` for ROOT/ADMIN, who see every collection
+     * (including system ones and private ones).
      *
-     * A non-admin member sees a live collection (`deleted_at IS NULL`) they own or one shared
-     * with them via a live share, **excluding** system collections (`ALL_BOOKS`, `INBOX`) which
-     * are filtered by an explicit `type NOT IN ('ALL_BOOKS','INBOX')` clause. System collections
-     * are server-managed substrate and must never appear in a member's COLLECTION-domain sync —
-     * they are excluded here rather than relying on ownership or sharing: `ALL_BOOKS` in
-     * particular is reachable by every member via a default grant and would appear without this
-     * clause.
-     *
-     * The returned [SqlFragment.sql] is a complete `SELECT c.id FROM collections c …` subquery,
-     * spliced by the sync substrate as `collections.id IN (<sql>)`.
+     * System collections (`ALL_BOOKS`, `INBOX`) are server-managed substrate and must never appear in a member's
+     * collection sync. They are excluded by type rather than by reach: `ALL_BOOKS` is reachable by every member
+     * through a default grant and would appear without that clause.
      */
-    fun accessibleCollectionIdsSql(
+    fun collectionRowFilter(
         userId: String,
         role: UserRole,
-    ): SqlFragment? {
-        if (role.isAdmin()) return null
-        return SqlFragment(sql = accessibleCollectionIdsSubquery, args = [userId, userId])
-    }
+    ): SqlFragment? = rowFilter(userId, role, canSeeCollection("$GATED_ROW.id"))
 
     /**
-     * The WHERE-ready subquery selecting the ids of every `collection_grants` row visible to
-     * `(userId, role)` — or `null` for ROOT/ADMIN, who see every grant. A non-admin sees a
-     * USER grant that names them (`principal_id = ?`), **excluding grants on system collections**
-     * (`ALL_BOOKS`, `INBOX`), or a grant on a live collection they own.
+     * Which `collection_grants` rows `(userId, role)` may see, or `null` for ROOT/ADMIN, who see every grant. A
+     * member sees a USER grant that names them, **excluding grants on system collections**, and every grant on a
+     * live collection they own (so the owner's client can reconcile its grant list).
      *
-     * The system-collection exclusion on the `principal_id = ?` branch is required because every
-     * member holds a default `ALL_BOOKS` grant issued at registration. Without the exclusion that
-     * grant row would appear in the member's `collection_shares` sync, leaking a system-collection
-     * id to the client. Grants on collections the member *owns* are never system collections
-     * (members cannot own system collections), so the owner branch needs no exclusion.
+     * The exclusion is required because every member holds a default `ALL_BOOKS` grant issued at registration;
+     * without it that row would leak a system-collection id to the client. Members cannot own system
+     * collections, so the owner branch needs no exclusion.
      *
-     * Distinct from [accessibleCollectionIdsSql]: a member sees the grants granting *them*
-     * access even when the collection itself reaches them only via that grant, and sees every
-     * grant on collections they own (so the owner's client can reconcile its grant list).
-     *
-     * The wire domain is still `collection_shares` (a USER grant is a share on the wire), so the
-     * sync substrate splices this as `collection_shares.id IN (<sql>)` against the renamed table.
+     * The wire domain is `collection_shares`: a USER grant is a share on the wire.
      */
-    fun visibleCollectionGrantIdsSql(
+    fun collectionGrantRowFilter(
         userId: String,
         role: UserRole,
     ): SqlFragment? {
-        if (role.isAdmin()) return null
-        val sql =
+        val namesThem =
             """
-            SELECT g.id FROM collection_grants g
-            WHERE (
-                g.principal_type = 'USER' AND g.principal_id = ?
-                AND g.collection_id NOT IN (SELECT id FROM collections WHERE type IN ($systemTypeList) AND deleted_at IS NULL)
-              )
-              OR g.collection_id IN (
-                SELECT c.id FROM collections c WHERE c.deleted_at IS NULL AND c.owner_id = ?
-              )
+            $GATED_ROW.principal_type = 'USER' AND $GATED_ROW.principal_id = ? AND NOT EXISTS (
+              SELECT 1 FROM collections c
+              WHERE c.id = $GATED_ROW.collection_id AND c.type IN ($systemTypeList) AND c.deleted_at IS NULL
+            )
             """.trimIndent()
-        return SqlFragment(sql = sql, args = [userId, userId])
+        val ownsCollection =
+            """
+            EXISTS (
+              SELECT 1 FROM collections c
+              WHERE c.id = $GATED_ROW.collection_id AND c.deleted_at IS NULL AND c.owner_id = ?
+            )
+            """.trimIndent()
+        return rowFilter(userId, role, "($namesThem) OR $ownsCollection")
     }
 
     /**
-     * The WHERE-ready subquery selecting the synthetic ids (`"$collectionId:$bookId"`) of every
-     * `collection_books` junction row whose collection is visible to `(userId, role)` — or `null`
-     * for ROOT/ADMIN, who see every membership.
-     *
-     * The selected `cb.id` matches the synthetic key the junction's
-     * [com.calypsan.listenup.server.sync.SqlSyncableRepository] stores, so the substrate's
-     * `collection_books.id IN (<sql>)` splice lines up exactly.
+     * Which `collection_books` rows `(userId, role)` may see, or `null` for ROOT/ADMIN, who see every
+     * membership: those whose collection is visible by the [collectionRowFilter] rule.
      *
      * **Book-liveness-aware (belt-and-suspenders).** A junction pointing at a tombstoned book is
-     * excluded (`books.deleted_at IS NULL`), so even if the book-removal cascade somehow missed a
+     * excluded, so even if the book-removal cascade somehow missed a
      * junction it never surfaces a dead book to a member's collection view — the removal cascade
      * tombstones the junction directly, and the client's `collection_books` access-gate prunes any
      * that slip past. Redundant with the cascade by design, cheap to enforce here.
      */
-    fun accessibleCollectionBookIdsSql(
+    fun collectionBookRowFilter(
         userId: String,
         role: UserRole,
     ): SqlFragment? {
-        if (role.isAdmin()) return null
-        val sql =
-            """
-            SELECT cb.id FROM collection_books cb
-            WHERE cb.collection_id IN ($accessibleCollectionIdsSubquery)
-              AND EXISTS (SELECT 1 FROM books b WHERE b.id = cb.book_id AND b.deleted_at IS NULL)
-            """.trimIndent()
-        return SqlFragment(sql = sql, args = [userId, userId])
+        val bookIsLive = "EXISTS (SELECT 1 FROM books b WHERE b.id = $GATED_ROW.book_id AND b.deleted_at IS NULL)"
+        return rowFilter(userId, role, "${canSeeCollection("$GATED_ROW.collection_id")} AND $bookIsLive")
     }
 
     /**
      * True when `(userId, role)` may see collection [collectionId]. ROOT/ADMIN see any live
-     * collection; everyone else is gated by [accessibleCollectionIdsSql], probed for this one
-     * id. The single-collection probe behind the firehose gate for collection-domain events.
+     * collection; everyone else by [visibleCollections]. The single-collection probe behind the firehose
+     * gate for collection-domain events.
      */
     suspend fun canAccessCollection(
         userId: String,
@@ -446,19 +343,17 @@ class BookAccessPolicy(
         collectionId: String,
     ): Boolean =
         suspendTransaction(db) {
-            val frag =
-                accessibleCollectionIdsSql(userId, role)
-                    ?: return@suspendTransaction collectionExists(collectionId)
-            existsRow(
-                sql = "SELECT 1 FROM (${frag.sql}) acc WHERE acc.id = ? LIMIT 1",
-                args = frag.args + collectionId,
-            )
+            if (role.isAdmin()) {
+                collectionExists(collectionId)
+            } else {
+                existsRow(sql = "SELECT 1 WHERE ${canSeeCollection("?")}", args = [userId, userId, collectionId])
+            }
         }
 
     /**
      * True when [userId] owns the live collection [collectionId]. The owner-only branch behind
      * the `collection_shares` firehose gate — a member sees grant events on collections they own
-     * (matching [visibleCollectionGrantIdsSql]), independent of grant reach.
+     * (matching [collectionGrantRowFilter]), independent of grant reach.
      */
     suspend fun ownsCollection(
         userId: String,
@@ -522,9 +417,4 @@ class BookAccessPolicy(
                     args.forEachIndexed { index, arg -> bindRaw(index, arg) }
                 },
             ).value
-
-    private companion object {
-        /** [accessibleWorldEventIdsSql] embeds the accessible-books subquery three times, each binding the user twice. */
-        const val ACCESSIBLE_BOOK_SUBQUERIES_IN_EVENT_SQL = 3
-    }
 }

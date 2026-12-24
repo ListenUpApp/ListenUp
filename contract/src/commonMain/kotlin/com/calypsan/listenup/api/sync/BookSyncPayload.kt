@@ -158,6 +158,8 @@ data class BookSeriesPayload(
  * One audio file on disk that contributes to a book's playback.
  *
  * `index` mirrors the on-disk order so multi-file books play correctly.
+ * `filename` is the book-root-relative path: a plain name (`01.mp3`), or one with its
+ * disc folder (`CD1/01.mp3`). Clients display it whole, since discs repeat leaf names.
  * `format` and `codec` are informational source-file metadata surfaced to the
  * playback pipeline. The optional audio-stream fields (`codecProfile`, `spatial`,
  * `bitrate`, `sampleRate`, `channels`) default to null for back-compat with

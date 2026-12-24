@@ -18,7 +18,8 @@ private val BOOK_ID = BookId("book-1")
  * directly against [ProgressTracker] (no [PlaybackManager] in this chain). Each handler
  * is a bare launch+save+fold — unlike [ProgressTracker.onSpeedChanged] /
  * [ProgressTracker.onSpeedReset], boost fields do not live in [SessionState], so there
- * is no session-state bookkeeping to pin here.
+ * is no session-state bookkeeping to pin here. Each carries the player's place because
+ * the book is playing; [ProgressTrackerPreferencePlaceTest] pins what happens when it is not.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProgressTrackerBoostTest :
@@ -28,6 +29,7 @@ class ProgressTrackerBoostTest :
                 val positionRepository = defaultPositionRepository()
                 val tracker = buildProgressTracker(scope = this, positionRepository = positionRepository)
 
+                tracker.onPlaybackStarted(BOOK_ID, positionMs = 1_000L, speed = 1.0f, durationMs = 0L)
                 tracker.onVolumeBoostChanged(BOOK_ID, positionMs = 5_000L, newBoostDb = 6f)
                 advanceUntilIdle()
 
@@ -50,6 +52,7 @@ class ProgressTrackerBoostTest :
                 val positionRepository = defaultPositionRepository()
                 val tracker = buildProgressTracker(scope = this, positionRepository = positionRepository)
 
+                tracker.onPlaybackStarted(BOOK_ID, positionMs = 1_000L, speed = 1.0f, durationMs = 0L)
                 tracker.onBoostReset(BOOK_ID, positionMs = 7_000L, defaultBoostDb = 3f)
                 advanceUntilIdle()
 
@@ -71,6 +74,7 @@ class ProgressTrackerBoostTest :
                 val positionRepository = defaultPositionRepository()
                 val tracker = buildProgressTracker(scope = this, positionRepository = positionRepository)
 
+                tracker.onPlaybackStarted(BOOK_ID, positionMs = 1_000L, speed = 1.0f, durationMs = 0L)
                 tracker.onMeasuredGain(BOOK_ID, positionMs = 9_000L, gainDb = -2.5f)
                 advanceUntilIdle()
 

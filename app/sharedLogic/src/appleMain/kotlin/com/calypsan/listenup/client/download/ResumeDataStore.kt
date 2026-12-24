@@ -2,6 +2,7 @@
 
 package com.calypsan.listenup.client.download
 
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
@@ -102,8 +103,11 @@ internal class ResumeDataStore(
     }
 }
 
-/** `Library/Application Support/download-resume` in the current container. */
-internal fun appleResumeDataDirectory(): String {
+/**
+ * Where [home]'s resume data lives, in `Library/Application Support` of the current container. Each profile has a
+ * folder beside the original `download-resume`, not inside it, because clearing resume data removes the whole folder.
+ */
+internal fun appleResumeDataDirectory(home: ProfileHome): String {
     val support =
         (
             NSFileManager.defaultManager
@@ -113,7 +117,10 @@ internal fun appleResumeDataDirectory(): String {
                 ).firstOrNull() as? NSURL
         )?.path
             ?: error("Could not find the Application Support directory")
-    return "$support/$RESUME_DIRECTORY"
+    return when (home) {
+        ProfileHome.Original -> "$support/$RESUME_DIRECTORY"
+        is ProfileHome.Own -> "$support/$RESUME_DIRECTORY-${home.id.value}"
+    }
 }
 
 /** The `exp` (epoch seconds) of a signed audio URL, or null when it carries none. */

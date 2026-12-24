@@ -34,7 +34,7 @@ data class BookExternalRatingId(
 /**
  * The `book_external_ratings` syncable repository: one row per `(bookId, source)`, access-filtered
  * by book exactly like [BookRatingRepository] (the [driver] carries the caller's visible-book
- * subquery into the filtered pull — wired in a follow-up commit alongside `BookAccessPolicy`).
+ * condition into the filtered pull — wired in a follow-up commit alongside `BookAccessPolicy`).
  *
  * The server is the sole writer. There is no outbox and no client-supplied id: every successful
  * write arrives through [recordFetch], called by `ExternalRatingsFetcher` on a match, a nightly

@@ -69,6 +69,7 @@ import com.calypsan.listenup.client.playback.asControllerHolder
 import com.calypsan.listenup.client.playback.PlaybackController
 import com.calypsan.listenup.client.playback.PlaybackErrorHandler
 import com.calypsan.listenup.client.playback.PlaybackManager
+import com.calypsan.listenup.client.playback.PlaybackRefusalNotifier
 import com.calypsan.listenup.client.playback.PlaybackStateWriter
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.SleepTimerControls
@@ -317,6 +318,10 @@ val playbackModule =
         // The system-surface string snapshot (#1246). One instance, so `PlaybackService`'s
         // single refresh reaches the Koin-built browse tree and its own collaborators alike.
         single { SystemStringsHolder() }
+
+        // One instance for the playback service and the widget: when a book plays, the service takes back a notice the
+        // widget is still finding words for.
+        single { PlaybackRefusalNotifier(androidContext()) }
 
         // The sleep notification (spec §5.7): application-scoped, so a running timer stays in the shade after the
         // playback service's idle stop. Eager, so it follows the shared timer from launch.

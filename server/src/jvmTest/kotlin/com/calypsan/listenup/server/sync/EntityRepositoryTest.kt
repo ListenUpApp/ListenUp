@@ -166,7 +166,7 @@ class EntityRepositoryTest :
                     repo.upsertEntity(entityPayload("e1", homeBookId = "b1", name = "Secret"), ACTOR)
                     repo.deleteEntity(EntityId("e1"), ACTOR)
 
-                    val tombstone = repo.pullSince(userId = null, cursor = 0L, limit = 10, extraWhere = null).items.single()
+                    val tombstone = repo.pullSince(userId = null, cursor = 0L, limit = 10, rowFilter = null).items.single()
                     tombstone.deletedAt.shouldNotBeNull()
                     tombstone.name shouldBe ""
                     tombstone.homeBookId.shouldBeNull()

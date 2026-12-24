@@ -174,14 +174,32 @@ internal class PlaceGuard(
                 AppResult.Success(Unit)
             } else {
                 withContext(NonCancellable) {
-                    val jumped = lastJumpInto(bookId)?.takeIf { it.isKnown }
-                    // The save is about to write over the row, and with it what anyone else had put there.
-                    jumped?.let { noticeNewerPlace(rowOf(bookId), it) }
-                    positionRepository.savePlaybackState(bookId, update).onSuccess {
-                        if (bookId in lastSaved) lastSaved[bookId] = rowOf(bookId)
-                        jumped?.hasSavedSince = true
+                    if (bookId in lastSaved) {
+                        saveJumpedInto(bookId, update)
+                    } else {
+                        positionRepository.savePlaybackState(bookId, update)
                     }
                 }
+            }
+        }
+    }
+
+    /** Saves [update] for a book that has been jumped into, keeping track of whose place its row holds. */
+    private suspend fun saveJumpedInto(
+        bookId: BookId,
+        update: PlaybackUpdate,
+    ): AppResult<Unit> {
+        val jumped = lastJumpInto(bookId)?.takeIf { it.isKnown }
+        // The save is about to write over the row, and with it what anyone else had put there.
+        val found = rowOf(bookId)
+        jumped?.let { noticeNewerPlace(found, it) }
+        return positionRepository.savePlaybackState(bookId, update).onSuccess {
+            val left = rowOf(bookId)
+            // A resting place gives way to newer listening, and a change of speed says nothing of the place: what
+            // stands in the row is then no more this player's than it was.
+            if (!left.isSameListeningAs(found)) {
+                lastSaved[bookId] = left
+                jumped?.hasSavedSince = true
             }
         }
     }
@@ -366,6 +384,10 @@ internal fun PlaybackPositionSyncPayload.toPlace() =
 
 private fun PlaybackPosition.isSamePlaceAs(other: PlaybackPosition?): Boolean =
     other != null && positionMs == other.positionMs && isFinished == other.isFinished
+
+/** Whether both record the same place, reached by the same listening. */
+private fun PlaybackPosition?.isSameListeningAs(other: PlaybackPosition?): Boolean =
+    isSameRowAs(other) && this?.lastPlayedAtMs == other?.lastPlayedAtMs
 
 private fun PlaybackPosition?.isSameRowAs(other: PlaybackPosition?): Boolean =
     if (this == null || other == null) {

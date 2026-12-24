@@ -23,6 +23,8 @@ import com.calypsan.listenup.server.cover.CoverStorage
 import com.calypsan.listenup.server.librarywrite.testBroker
 import com.calypsan.listenup.server.cover.PendingCover
 import com.calypsan.listenup.server.media.ImageStore
+import com.calypsan.listenup.server.organize.OrganizeOnEditRelocator
+import com.calypsan.listenup.server.sidecar.SidecarWriter
 import com.calypsan.listenup.server.sync.ChangeBus
 import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.testing.SqlTestDatabases
@@ -162,6 +164,8 @@ internal fun makeBookServiceAndRepo(
     db: SqlTestDatabases,
     coverImageStore: CoverImageStore? = null,
     homeDir: IoPath? = null,
+    sidecarWriter: SidecarWriter? = null,
+    organizeRelocator: OrganizeOnEditRelocator? = null,
 ): Pair<BookServiceImpl, BookRepository> {
     val bus = ChangeBus()
     val syncRegistry = SyncRegistry()
@@ -186,11 +190,12 @@ internal fun makeBookServiceAndRepo(
             contributorRepo = contributorRepo,
             seriesRepo = seriesRepo,
             coverStorage = CoverStorage(testBroker()),
-            sql = db.sql,
             genreRepo = genreRepo,
             accessPolicy = BookAccessPolicy(db.sql, db.driver),
             permissionPolicy = PermissionPolicy(db.sql),
             principal = PrincipalProvider { UserPrincipal(UserId("test-admin"), SessionId("s"), UserRole.ROOT) },
+            sidecarWriter = sidecarWriter,
+            organizeRelocator = organizeRelocator,
         )
     return service to repo
 }

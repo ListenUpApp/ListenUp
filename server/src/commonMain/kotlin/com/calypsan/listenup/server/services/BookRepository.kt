@@ -54,7 +54,7 @@ import kotlinx.io.files.Path
  * **Database handles.** [db] (the SQLDelight [ListenUpDatabase]) backs every book read/write,
  * the genre junction writes, and the cover collaborator [ManagedCoverFiles].
  * [driver] (the shared SQLDelight [SqlDriver] behind [db]) runs the access-filtered [pullSince]
- * / [digest] id reads engine-neutrally — the runtime-built [SqlFragment] access subquery carries
+ * / [digest] id reads engine-neutrally — the runtime-built [SqlFragment] access condition carries
  * plain raw args, so it splices over the driver inside the same `suspendTransaction(db)`.
  */
 class BookRepository(
@@ -574,6 +574,13 @@ class BookRepository(
         newRootRelPath: String,
         renamedAudioFilename: String? = null,
     ): AppResult<Unit> = locationManager.moveRootRelPath(id, newRootRelPath, renamedAudioFilename)
+
+    /** How the database stands to moving [id] between two paths of its library folder, or null when the book is gone or tombstoned. */
+    internal suspend fun moveStanding(
+        id: BookId,
+        fromRootRelPath: String,
+        toRootRelPath: String,
+    ): MoveStanding? = locationManager.moveStanding(id, fromRootRelPath, toRootRelPath)
 
     override suspend fun touchRevisions(ids: List<BookId>): AppResult<Unit> {
         if (ids.isEmpty()) return AppResult.Success(Unit)

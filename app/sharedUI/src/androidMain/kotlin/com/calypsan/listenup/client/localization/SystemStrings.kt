@@ -9,6 +9,7 @@ import listenup.composeapp.generated.resources.car_continue_listening
 import listenup.composeapp.generated.resources.car_downloaded
 import listenup.composeapp.generated.resources.car_forward_seconds
 import listenup.composeapp.generated.resources.car_library
+import listenup.composeapp.generated.resources.car_nothing_matched
 import listenup.composeapp.generated.resources.car_sign_in_action
 import listenup.composeapp.generated.resources.car_sign_in_message
 import listenup.composeapp.generated.resources.player_cast_session_lost
@@ -20,7 +21,6 @@ import listenup.composeapp.generated.resources.player_next_chapter
 import listenup.composeapp.generated.resources.player_pause
 import listenup.composeapp.generated.resources.player_play
 import listenup.composeapp.generated.resources.player_previous_chapter
-import listenup.composeapp.generated.resources.player_refusal_title
 import listenup.composeapp.generated.resources.player_skip_backward
 import listenup.composeapp.generated.resources.player_skip_forward
 import listenup.composeapp.generated.resources.player_speed
@@ -73,6 +73,8 @@ data class SystemStrings(
     val carSignInAction: String,
     /** Auto: the message shown when browse is walled off pending sign-in. */
     val carSignInMessage: String,
+    /** Auto and the Assistant: the answer to a spoken request that names no book in the library. */
+    val carNothingMatched: String,
     /**
      * Auto: the compact custom-layout label for skipping back, `%1$s` the configured seconds.
      *
@@ -108,8 +110,6 @@ data class SystemStrings(
     val playerMiniChapter: String,
     /** A chapterless book's name for its one window: "Whole book". */
     val playerMiniWholeBook: String,
-    /** Headline of the notice posted when the platform refuses to start playback. */
-    val playerRefusalTitle: String,
     /** Sleep notification: its title, "Sleep timer". */
     val sleepTitle: String,
     /** Sleep notification, a duration timer: `%1$s` the device-clock time it pauses at. */
@@ -149,6 +149,7 @@ data class SystemStrings(
                 carBookSubtitle = "%1\$s - %2\$s",
                 carSignInAction = "Sign in to ListenUp",
                 carSignInMessage = "Sign in to ListenUp on your phone.",
+                carNothingMatched = "Nothing in your library matches that.",
                 carBack = "Back %1\$ss",
                 carForward = "Forward %1\$ss",
                 playerPreviousChapter = "Previous chapter",
@@ -162,7 +163,6 @@ data class SystemStrings(
                 playerSystemTrackLeft = "%1\$s · %2\$s left",
                 playerMiniChapter = "Chapter %1\$d",
                 playerMiniWholeBook = "Whole book",
-                playerRefusalTitle = "Couldn't start playback",
                 sleepTitle = "Sleep timer",
                 sleepPausesAt = "Pauses at %1\$s",
                 sleepPausesAtEndOf = "Pauses at the end of %1\$s",
@@ -195,6 +195,7 @@ suspend fun loadSystemStrings(): SystemStrings =
         carBookSubtitle = getString(Res.string.car_book_subtitle),
         carSignInAction = getString(Res.string.car_sign_in_action),
         carSignInMessage = getString(Res.string.car_sign_in_message),
+        carNothingMatched = getString(Res.string.car_nothing_matched),
         carBack = getString(Res.string.car_back_seconds),
         carForward = getString(Res.string.car_forward_seconds),
         playerPreviousChapter = getString(Res.string.player_previous_chapter),
@@ -210,7 +211,6 @@ suspend fun loadSystemStrings(): SystemStrings =
         playerSystemTrackLeft = getString(Res.string.player_system_track_left),
         playerMiniChapter = getString(Res.string.player_mini_chapter),
         playerMiniWholeBook = getString(Res.string.player_mini_whole_book),
-        playerRefusalTitle = getString(Res.string.player_refusal_title),
         sleepTitle = getString(Res.string.player_sleep_timer),
         sleepPausesAt = getString(Res.string.player_sheet_pauses_at),
         sleepPausesAtEndOf = getString(Res.string.player_sleep_notification_end_of_chapter),

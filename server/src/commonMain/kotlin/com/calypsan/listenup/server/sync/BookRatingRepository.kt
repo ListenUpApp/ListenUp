@@ -31,7 +31,7 @@ data class BookRatingId(
 
 /**
  * The `book_ratings` syncable repository: one row per `(bookId, userId)`, access-filtered by book
- * exactly like [BookMoodRepository] (the [driver] carries the caller's visible-book subquery into
+ * exactly like [BookMoodRepository] (the [driver] carries the caller's visible-book condition into
  * the filtered pull). Writes arrive only through `BookRatingServiceImpl`, which fixes `userId` to
  * the principal — this class trusts its callers to have done that.
  *

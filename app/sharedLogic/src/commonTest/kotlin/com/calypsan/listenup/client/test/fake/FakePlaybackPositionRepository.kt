@@ -139,57 +139,67 @@ class FakePlaybackPositionRepository(
                 }
 
                 is PlaybackUpdate.Speed -> {
-                    (existing ?: blankPosition(key, now)).copy(
-                        positionMs = update.positionMs,
-                        playbackSpeed = update.speed,
-                        hasCustomSpeed = update.custom,
-                        updatedAtMs = now,
-                        lastPlayedAtMs = now,
-                        syncedAtMs = null,
-                    )
+                    (existing ?: blankPosition(key, now)).run {
+                        copy(
+                            positionMs = update.positionMs ?: positionMs,
+                            playbackSpeed = update.speed,
+                            hasCustomSpeed = update.custom,
+                            updatedAtMs = now,
+                            lastPlayedAtMs = now,
+                            syncedAtMs = null,
+                        )
+                    }
                 }
 
                 is PlaybackUpdate.SpeedReset -> {
-                    (existing ?: blankPosition(key, now)).copy(
-                        positionMs = update.positionMs,
-                        playbackSpeed = update.defaultSpeed,
-                        hasCustomSpeed = false,
-                        updatedAtMs = now,
-                        lastPlayedAtMs = now,
-                        syncedAtMs = null,
-                    )
+                    (existing ?: blankPosition(key, now)).run {
+                        copy(
+                            positionMs = update.positionMs ?: positionMs,
+                            playbackSpeed = update.defaultSpeed,
+                            hasCustomSpeed = false,
+                            updatedAtMs = now,
+                            lastPlayedAtMs = now,
+                            syncedAtMs = null,
+                        )
+                    }
                 }
 
                 is PlaybackUpdate.VolumeBoost -> {
-                    (existing ?: blankPosition(key, now)).copy(
-                        positionMs = update.positionMs,
-                        volumeBoostDb = update.boostDb,
-                        hasCustomBoost = update.custom,
-                        updatedAtMs = now,
-                        lastPlayedAtMs = now,
-                        syncedAtMs = null,
-                    )
+                    (existing ?: blankPosition(key, now)).run {
+                        copy(
+                            positionMs = update.positionMs ?: positionMs,
+                            volumeBoostDb = update.boostDb,
+                            hasCustomBoost = update.custom,
+                            updatedAtMs = now,
+                            lastPlayedAtMs = now,
+                            syncedAtMs = null,
+                        )
+                    }
                 }
 
                 is PlaybackUpdate.BoostReset -> {
-                    (existing ?: blankPosition(key, now)).copy(
-                        positionMs = update.positionMs,
-                        volumeBoostDb = update.defaultBoostDb,
-                        hasCustomBoost = false,
-                        updatedAtMs = now,
-                        lastPlayedAtMs = now,
-                        syncedAtMs = null,
-                    )
+                    (existing ?: blankPosition(key, now)).run {
+                        copy(
+                            positionMs = update.positionMs ?: positionMs,
+                            volumeBoostDb = update.defaultBoostDb,
+                            hasCustomBoost = false,
+                            updatedAtMs = now,
+                            lastPlayedAtMs = now,
+                            syncedAtMs = null,
+                        )
+                    }
                 }
 
                 is PlaybackUpdate.MeasuredGain -> {
-                    (existing ?: blankPosition(key, now)).copy(
-                        positionMs = update.positionMs,
-                        measuredGainDb = update.gainDb,
-                        updatedAtMs = now,
-                        lastPlayedAtMs = now,
-                        syncedAtMs = null,
-                    )
+                    (existing ?: blankPosition(key, now)).run {
+                        copy(
+                            positionMs = update.positionMs ?: positionMs,
+                            measuredGainDb = update.gainDb,
+                            updatedAtMs = now,
+                            lastPlayedAtMs = now,
+                            syncedAtMs = null,
+                        )
+                    }
                 }
 
                 is PlaybackUpdate.PlaybackStarted -> {
@@ -219,6 +229,26 @@ class FakePlaybackPositionRepository(
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
                     )
+                }
+
+                is PlaybackUpdate.RestingPlace -> {
+                    val observedAt = update.observedAt
+                    val listenedAt = existing?.lastPlayedAtMs
+                    if (existing == null || (observedAt != null && (listenedAt == null || listenedAt < observedAt))) {
+                        (existing ?: blankPosition(key, now)).let { row ->
+                            row.copy(
+                                positionMs = update.positionMs,
+                                isFinished = row.isFinished || update.finished,
+                                finishedAtMs =
+                                    if (update.finished) row.finishedAtMs ?: observedAt ?: now else row.finishedAtMs,
+                                updatedAtMs = now,
+                                lastPlayedAtMs = observedAt ?: now,
+                                syncedAtMs = null,
+                            )
+                        }
+                    } else {
+                        existing
+                    }
                 }
 
                 is PlaybackUpdate.BookFinished -> {

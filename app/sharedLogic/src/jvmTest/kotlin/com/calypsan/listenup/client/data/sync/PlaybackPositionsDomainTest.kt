@@ -198,23 +198,27 @@ class PlaybackPositionsDomainTest :
             }
         }
 
-        test("a payload with no finish date does not erase a local one") {
+        test("a finished payload with no finish date does not erase a local one") {
             withHandler { handler, db ->
                 db.playbackPositionDao().save(
-                    localRow(
-                        bookId = "book-1",
-                        positionMs = 10_000L,
-                        lastPlayedAt = 1_000L,
-                        revision = 1L,
-                        finishedAt = 900L,
-                    ),
+                    localRow(bookId = "book-1", lastPlayedAt = 1_000L, finishedAt = 900L).copy(isFinished = true),
                 )
 
-                handler.onEvent(
-                    updated(payload("pos-1", "book-1", positionMs = 20_000L, lastPlayedAt = 2_000L, revision = 2L)),
-                )
+                handler.onEvent(updated(payload("pos-1", "book-1", lastPlayedAt = 2_000L, finished = true)))
 
                 db.playbackPositionDao().get(BookId("book-1"))!!.finishedAt shouldBe 900L
+            }
+        }
+
+        test("an unfinished payload clears the finish date of the listen before it") {
+            withHandler { handler, db ->
+                db.playbackPositionDao().save(
+                    localRow(bookId = "book-1", lastPlayedAt = 1_000L, finishedAt = 900L).copy(isFinished = true),
+                )
+
+                handler.onEvent(updated(payload("pos-1", "book-1", lastPlayedAt = 2_000L, finished = false)))
+
+                db.playbackPositionDao().get(BookId("book-1"))!!.finishedAt shouldBe null
             }
         }
 

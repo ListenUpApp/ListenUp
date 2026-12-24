@@ -28,9 +28,9 @@ import kotlin.time.Clock
  *
  * **Access-filtered sync.** A member's collection catch-up/digest must exclude the system
  * collections and any collection they cannot reach, so the firehose arrives with a non-null
- * [SqlFragment] `extraWhere` (the `accessibleCollectionIdsSql` rule). The base
- * [SqlSyncableRepository] splices it as `id IN (<extraWhere.sql>)` engine-neutrally over the
- * injected [SqlDriver]; this class only wires that driver. The unfiltered (admin / null) path
+ * [SqlFragment] `rowFilter` (the `collectionRowFilter` rule). The base
+ * [SqlSyncableRepository] splices it engine-neutrally over the injected [SqlDriver];
+ * this class only wires that driver. The unfiltered (admin / null) path
  * takes the base's substrate read unchanged.
  *
  * Service-layer helpers beyond the base substrate (each runs in its own transaction):

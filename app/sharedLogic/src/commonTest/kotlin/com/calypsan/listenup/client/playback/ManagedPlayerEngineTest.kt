@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.test.fake.prepareResultFor
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
@@ -47,18 +48,20 @@ class ManagedPlayerEngineTest :
 
         class Rig(
             scope: CoroutineScope,
+            nowMs: () -> Long = { 0L },
         ) {
             val manager = FakePlaybackManager()
             val controller = FakePlaybackController()
             val gate = RecordingGate()
             val route = MutableStateFlow<String?>(null)
-            val positions = FakePlaybackPositionRepository()
+            val positions = FakePlaybackPositionRepository(nowMs = nowMs)
             val tracker =
                 ProgressTracker(
                     downloadRepository = FakeDownloadRepository(),
                     positionRepository = positions,
                     scope = scope,
                     errorBus = ErrorBus(),
+                    nowMillis = nowMs,
                     saveDispatcher = scope.ownDispatcher,
                 )
             val engine =
@@ -316,6 +319,105 @@ class ManagedPlayerEngineTest :
                         .observe(BookId("b1"))
                         .first()
                         ?.positionMs shouldBe 7_200_000
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a book closed while playing, then loaded again and never played, claims nothing over another device") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    var now = 1_000L
+                    val rig = Rig(scope, nowMs = { now })
+                    val book = BookId("b1")
+
+                    suspend fun stored() =
+                        rig.positions
+                            .observe(book)
+                            .first()
+                            .shouldNotBeNull()
+                    rig.tracker.onPlaybackStarted(book, positionMs = 0L, speed = 1f, durationMs = 7_200_000)
+                    rig.manager.currentBookIdFlow.value = book
+                    rig.manager.currentPositionMsFlow.value = 600_000
+                    rig.manager.totalDurationMsFlow.value = 7_200_000
+                    rig.manager.playingFlow.value = true
+                    runCurrent()
+
+                    now = 2_000L
+                    rig.engine.stop()
+                    runCurrent()
+                    stored().positionMs shouldBe 600_000
+
+                    // Another device plays on, before and after the book is loaded here again.
+                    rig.positions.setPosition(stored().copy(positionMs = 3_600_000, lastPlayedAtMs = 3_000L))
+                    rig.tracker.noteStartOffset(book, startMs = 3_600_000, resumedFromMs = 3_600_000)
+                    rig.positions.setPosition(stored().copy(positionMs = 4_200_000, lastPlayedAtMs = 4_000L))
+                    now = 5_000L
+                    rig.tracker.savePositionNow(book, positionMs = 3_600_000, durationMs = 7_200_000)
+
+                    stored().positionMs shouldBe 4_200_000
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("a book closed while playing is saved where it was, though its start was never reported") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    var now = 1_000L
+                    val rig = Rig(scope, nowMs = { now })
+                    val book = BookId("b1")
+                    // Listened to before the process died; the resume then plays before anything reports it.
+                    rig.tracker.onPositionUpdate(book, positionMs = 600_000, speed = 1f)
+                    runCurrent()
+                    rig.manager.currentBookIdFlow.value = book
+                    rig.manager.currentPositionMsFlow.value = 605_000
+                    rig.manager.playingFlow.value = true
+
+                    now = 2_000L
+                    rig.engine.stop()
+                    runCurrent()
+
+                    rig.positions
+                        .observe(book)
+                        .first()
+                        ?.positionMs shouldBe 605_000
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+        test("Close at the rewound start of a paused book claims no move over another device") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    var now = 1_000L
+                    val rig = Rig(scope, nowMs = { now })
+                    val book = BookId("b1")
+
+                    suspend fun stored() =
+                        rig.positions
+                            .observe(book)
+                            .first()
+                            .shouldNotBeNull()
+                    rig.tracker.onPlaybackStarted(book, positionMs = 0L, speed = 1f, durationMs = 0L)
+                    rig.tracker.onPlaybackPaused(book, positionMs = 7_200_000, speed = 1f, durationMs = 0L)
+                    runCurrent()
+                    rig.tracker.noteStartOffset(book, startMs = 7_185_000, resumedFromMs = 7_200_000)
+                    rig.positions.setPosition(stored().copy(positionMs = 9_000_000, lastPlayedAtMs = 3_000L))
+                    rig.manager.currentBookIdFlow.value = book
+                    rig.manager.currentPositionMsFlow.value = 7_185_000
+
+                    now = 5_000L
+                    rig.engine.stop()
+                    runCurrent()
+
+                    stored().positionMs shouldBe 9_000_000
                 } finally {
                     scope.cancel()
                 }

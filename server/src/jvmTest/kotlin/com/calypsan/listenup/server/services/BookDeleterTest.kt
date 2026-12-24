@@ -493,7 +493,6 @@ private class DeleterRig(
             contributorRepo = ContributorRepository(dbs.sql, bus, registry),
             seriesRepo = SeriesRepository(dbs.sql, bus, registry),
             coverStorage = CoverStorage(testBroker()),
-            sql = dbs.sql,
             genreRepo = GenreRepository(dbs.sql, bus, registry),
             accessPolicy = BookAccessPolicy(db = dbs.sql, driver = dbs.driver),
             permissionPolicy = PermissionPolicy(dbs.sql),

@@ -120,6 +120,7 @@ private class Phone(
             localPreferences =
                 mock<LocalPreferences>().also { every { it.wifiOnlyDownloads } returns MutableStateFlow(false) },
             networkMonitor = mock<NetworkMonitor>().also { every { it.onlineFlow } returns MutableStateFlow(true) },
+            filesDir = root,
             identifiers = DownloadSessionIdentifiers.forBundle("test.listenup"),
             resumeData = ResumeDataStore("$root/resume"),
             configurationFor = { _, _ -> NSURLSessionConfiguration.ephemeralSessionConfiguration },

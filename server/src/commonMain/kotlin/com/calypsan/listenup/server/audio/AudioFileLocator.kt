@@ -41,9 +41,9 @@ data class TranscodeSourceInfo(
 /**
  * Resolves `(bookId, fileId)` to an on-disk audio file location.
  *
- * The `book_audio_files` table stores no absolute path; the absolute path is
- * `<library rootPath>/<book rootRelPath>/<filename>` — the same three-table
- * join that `BookRepository.coverInfo` uses.
+ * The `book_audio_files` table stores no absolute path; [audioFilePath] builds it from the
+ * library folder, book and audio-file rows — the same three-table join that
+ * `BookRepository.coverInfo` uses.
  */
 class AudioFileLocator(
     private val sql: ListenUpDatabase,
@@ -59,14 +59,19 @@ class AudioFileLocator(
         bookId: String,
         fileId: String,
     ): AudioFileLocation? {
-        val [location, roots] = lookup(bookId, fileId) ?: return null
-        return location.ifServable(roots)
+        val stored = lookup(bookId, fileId) ?: return null
+        return withContext(fileIoDispatcher) {
+            val path = audioFilePath(stored.folderRoot, stored.rootRelPath, stored.filename)
+            // Missing is the caller's 404. Present but not a contained regular file is refused here.
+            val isServable = !SystemFileSystem.exists(path) || isRegularFileInsideAnyRoot(path, stored.liveRoots)
+            if (isServable) AudioFileLocation(path, stored.format, stored.sizeBytes) else null
+        }
     }
 
     private suspend fun lookup(
         bookId: String,
         fileId: String,
-    ): Pair<AudioFileLocation, List<Path>>? =
+    ): StoredAudioFile? =
         suspendTransaction(sql) {
             val fileRow =
                 sql.bookAudioFilesQueries
@@ -85,25 +90,20 @@ class AudioFileLocator(
                     .executeAsOneOrNull()
                     ?.root_path ?: return@suspendTransaction null
 
-            val location =
-                AudioFileLocation(
-                    path = Path(folderRoot, bookRow.root_rel_path, fileRow.filename),
-                    format = fileRow.format,
-                    sizeBytes = fileRow.size,
-                )
-            // Read the live roots in the same transaction so the containment check below judges
-            // the file against the folders that existed when the row was resolved.
-            location to
-                sql.libraryFoldersQueries
-                    .selectLiveRootPaths()
-                    .executeAsList()
-                    .map { Path(it) }
-        }
-
-    /** Missing is the caller's 404. Present but not a contained regular file is refused here. */
-    private suspend fun AudioFileLocation.ifServable(roots: List<Path>): AudioFileLocation? =
-        withContext(fileIoDispatcher) {
-            this@ifServable.takeIf { !SystemFileSystem.exists(it.path) || isRegularFileInsideAnyRoot(it.path, roots) }
+            StoredAudioFile(
+                folderRoot = folderRoot,
+                rootRelPath = bookRow.root_rel_path,
+                filename = fileRow.filename,
+                format = fileRow.format,
+                sizeBytes = fileRow.size,
+                // Read in the same transaction so the containment check judges the file against the
+                // folders that existed when the row was resolved.
+                liveRoots =
+                    sql.libraryFoldersQueries
+                        .selectLiveRootPaths()
+                        .executeAsList()
+                        .map { Path(it) },
+            )
         }
 
     /**
@@ -128,4 +128,14 @@ class AudioFileLocator(
                     )
                 }
         }
+
+    /** What the database knows of one audio file, before the disk is consulted. */
+    private data class StoredAudioFile(
+        val folderRoot: String,
+        val rootRelPath: String,
+        val filename: String,
+        val format: String,
+        val sizeBytes: Long,
+        val liveRoots: List<Path>,
+    )
 }

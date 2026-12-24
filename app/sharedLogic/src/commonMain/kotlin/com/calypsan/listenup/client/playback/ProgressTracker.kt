@@ -108,6 +108,9 @@ open class ProgressTracker(
      * the row's unchanged lastPlayedAt, and every process death before the next save rewound the book again
      * from it on the next start.
      *
+     * A book paused here and prepared again now sits at [startMs] without the listener having moved it, so it has
+     * still rested since it was paused: saving that place unplayed must not outrank what another device does next.
+     *
      * The book starts again here, so what the player reports about it from now on is saved (see [PlaceGuard]).
      */
     internal fun noteStartOffset(
@@ -119,6 +122,10 @@ open class ProgressTracker(
             if (resumedFromMs == startMs) notes - bookId else notes + (bookId to RewoundStart(startMs, resumedFromMs))
         }
         places.started(bookId)
+        sessionState.update { current ->
+            val paused = (current as? SessionState.Paused)?.takeIf { it.bookId == bookId }
+            paused?.copy(positionMs = startMs) ?: current
+        }
     }
 
     /**
@@ -158,18 +165,11 @@ open class ProgressTracker(
         heardBefore.update { it + (ending.bookId to (it[ending.bookId] ?: 0L) + playedMs) }
     }
 
-    /** The listen under way is over: nothing plays any more. No place is saved here. */
+    /** The listen under way, if there is one, is over where nobody saw it end: nothing plays any more. */
     internal fun endListen() {
-        val ending = sessionState.value as? SessionState.Active ?: return
+        if (sessionState.value !is SessionState.Active) return
         closeListen()
-        sessionState.value =
-            SessionState.Paused(
-                bookId = ending.bookId,
-                playbackStartPositionMs = ending.playbackStartPositionMs,
-                playbackStartedAt = ending.playbackStartedAt,
-                pausedAt = nowMillis(),
-                speed = ending.speed,
-            )
+        sessionState.value = SessionState.Idle
     }
 
     private suspend fun save(
@@ -200,13 +200,27 @@ open class ProgressTracker(
     }
 
     /**
-     * The place a Close records for [bookId] at [positionMs], resolved now, because the teardown that follows
-     * forgets the book's rewound start (see [noteStartOffset]) before the save runs.
+     * The player is letting go of [bookId] at [positionMs] (a Close). A book that was playing is paused there, so its
+     * session does not outlive it: left playing, a later save of the book loaded again would count as listening.
+     * [wasPlaying] is the player's own word for it, which counts even when the start was never reported here. A book
+     * that was not playing has its resting place saved.
+     *
+     * What to save is decided before this returns, because the teardown that follows forgets the book's rewound
+     * start (see [noteStartOffset]).
      */
-    internal fun placeOnClose(
+    internal fun onClosed(
         bookId: BookId,
         positionMs: Long,
-    ): Long = placeToSave(bookId, positionMs, spendAtStart = false)
+        speed: Float,
+        durationMs: Long,
+        wasPlaying: Boolean,
+    ) {
+        if (wasPlaying || isListeningTo(bookId)) {
+            onPlaybackPaused(bookId = bookId, positionMs = positionMs, speed = speed, durationMs = durationMs)
+            return
+        }
+        saveRestingPlaceLater(bookId, restingPlace(bookId, positionMs, durationMs))
+    }
 
     /**
      * Called when playback starts/resumes. When a finished book plays again outside the end credits
@@ -218,6 +232,32 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
+        val start = openSession(bookId, positionMs, speed)
+        scope.launch(places.askedNow(bookId)) { recordStart(start, durationMs) }
+    }
+
+    /**
+     * [onPlaybackStarted], suspending until the start is stored: for a teardown that finds a book playing whose start
+     * was never reported, where the process may not outlive a launched save.
+     */
+    suspend fun onPlaybackStartedNow(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+        durationMs: Long,
+    ) {
+        recordStart(openSession(bookId, positionMs, speed), durationMs)
+    }
+
+    /** Whether [bookId] is playing, as far as this has been told. */
+    fun isListeningTo(bookId: BookId): Boolean = listeningTo(bookId) != null
+
+    /** Makes [bookId] the book being listened to from [positionMs], and answers what to store of that. */
+    private fun openSession(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+    ): ReportedStart {
         val now = nowMillis()
         closeListen()
         sessionState.value =
@@ -229,39 +269,52 @@ open class ProgressTracker(
             )
         logger.info { "🎧 LISTENING SESSION STARTED: book=${bookId.value}, position=$positionMs, speed=$speed" }
         val savedPositionMs = placeToSave(bookId, positionMs, spendAtStart = true)
-        val isJump = jumpedTo.spend(bookId, positionMs)
-        val isStillFinished = stillFinishedAt.spend(bookId, positionMs)
         if (savedPositionMs != positionMs) {
             logger.info { "Start is an auto-rewind of $savedPositionMs: saving that, not the start" }
         }
+        return ReportedStart(
+            bookId = bookId,
+            positionMs = positionMs,
+            savedPositionMs = savedPositionMs,
+            speed = speed,
+            isJump = jumpedTo.spend(bookId, positionMs),
+            isStillFinished = stillFinishedAt.spend(bookId, positionMs),
+        )
+    }
 
-        // Save position immediately so the book appears in Continue Listening right away
-        // This ensures even brief playback sessions are tracked.
-        // Uses PlaybackStarted (not PeriodicUpdate) so the handler can insert a new row
-        // when none exists (never-played book first-play).
-        scope.launch(places.askedNow(bookId)) {
-            if (!isStillFinished) startRelistenIfPlayingAgain(bookId, positionMs, durationMs)
-            when (
-                val r =
-                    save(
-                        bookId = bookId,
-                        update = PlaybackUpdate.PlaybackStarted(positionMs = savedPositionMs, speed = speed),
-                    )
-            ) {
-                is AppResult.Success -> {
-                    consecutivePeriodicFailures.value = 0
-                    logger.debug { "Initial position recorded: book=${bookId.value}" }
-                    if (isJump) savePosition(bookId, savedPositionMs, speed)
+    /**
+     * Stores [start], so the book appears in Continue Listening right away and even a brief session is tracked. Uses
+     * PlaybackStarted (not PeriodicUpdate) so the handler can insert a new row when none exists (never-played book
+     * first-play).
+     */
+    private suspend fun recordStart(
+        start: ReportedStart,
+        durationMs: Long,
+    ) {
+        val bookId = start.bookId
+        if (!start.isStillFinished) startRelistenIfPlayingAgain(bookId, start.positionMs, durationMs)
+        when (
+            val r =
+                save(
+                    bookId = bookId,
+                    update = PlaybackUpdate.PlaybackStarted(positionMs = start.savedPositionMs, speed = start.speed),
+                )
+        ) {
+            is AppResult.Success -> {
+                consecutivePeriodicFailures.value = 0
+                logger.debug { "Initial position recorded: book=${bookId.value}" }
+                if (start.isJump) {
+                    savePosition(bookId, PlaybackUpdate.PeriodicUpdate(start.savedPositionMs, start.speed))
                 }
+            }
 
-                is AppResult.Failure -> {
-                    logger.warn {
-                        "Failed to record initial position for ${bookId.value}: ${r.error.message}"
-                    }
-                    // Explicit, low-frequency event (one per play tap) — honest-over-silent surfaces
-                    // it immediately, unlike the gated periodic-tick path below.
-                    errorBus.emit(r.error)
+            is AppResult.Failure -> {
+                logger.warn {
+                    "Failed to record initial position for ${bookId.value}: ${r.error.message}"
                 }
+                // Explicit, low-frequency event (one per play tap) — honest-over-silent surfaces
+                // it immediately, unlike the gated periodic-tick path below.
+                errorBus.emit(r.error)
             }
         }
     }
@@ -270,6 +323,9 @@ open class ProgressTracker(
      * Called when playback pauses/stops. Saves the position immediately — or, when the listener
      * stopped inside the end credits ([FinishedPolicy.isFinished] on [positionMs] of [durationMs]),
      * finishes the book: the credits are not the story, and no end-of-book signal will ever come.
+     *
+     * A pause of a book that is already paused (Android's service reports one when it stops itself after idling) is
+     * not a new claim about where the listener is, so it is saved as the resting place it is.
      */
     open fun onPlaybackPaused(
         bookId: BookId,
@@ -277,11 +333,30 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
+        val now = nowMillis()
         val priorState = sessionState.value // capture for transition logging
-        if ((priorState as? SessionState.Active)?.bookId == bookId) endListen()
+        if ((priorState as? SessionState.Active)?.bookId == bookId) closeListen()
+        sessionState.update { current ->
+            if (current is SessionState.Active && current.bookId == bookId) {
+                SessionState.Paused(
+                    bookId = current.bookId,
+                    playbackStartPositionMs = current.playbackStartPositionMs,
+                    playbackStartedAt = current.playbackStartedAt,
+                    positionMs = positionMs,
+                    restingSince = now,
+                    speed = current.speed,
+                )
+            } else {
+                current
+            }
+        }
 
         logPausedTransition(bookId, positionMs, priorState)
 
+        if (priorState is SessionState.Paused && priorState.bookId == bookId) {
+            saveRestingPlaceLater(bookId, restingPlace(bookId, positionMs, durationMs))
+            return
+        }
         if (isInEndCredits(positionMs, durationMs)) {
             markFinished(bookId, finalPositionMs = durationMs)
             return
@@ -290,7 +365,7 @@ open class ProgressTracker(
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
         scope.launch(places.askedNow(bookId)) {
             // Save position immediately
-            savePosition(bookId, placeMs, speed)
+            savePosition(bookId, PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = speed))
         }
     }
 
@@ -351,7 +426,11 @@ open class ProgressTracker(
         scope.launch(places.askedNow(bookId)) {
             // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
-            savePosition(bookId = bookId, positionMs = placeMs, speed = speed, isPeriodicTick = true)
+            savePosition(
+                bookId = bookId,
+                update = PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = speed),
+                isPeriodicTick = true,
+            )
         }
     }
 
@@ -366,13 +445,46 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
-        val listening = (sessionState.value as? SessionState.Active)?.bookId == bookId
-        if (!listening && isInEndCredits(positionMs, durationMs)) {
+        if (listeningTo(bookId) == null && isInEndCredits(positionMs, durationMs)) {
             markFinished(bookId, finalPositionMs = durationMs)
             return
         }
+        noteResting(bookId, positionMs)
         onPositionUpdate(bookId, positionMs, speed)
     }
+
+    /**
+     * A paused [bookId] is at [positionMs]. When that is not where it was, the listener has moved it, and it has
+     * rested there only since now. Not every platform reports such a move as it happens: Android's player can be
+     * moved from a notification or a headset, so a save that finds it elsewhere is the first this hears of it.
+     */
+    private fun noteResting(
+        bookId: BookId,
+        positionMs: Long,
+    ) {
+        sessionState.update { current ->
+            if (current is SessionState.Paused && current.bookId == bookId &&
+                !isSamePlace(current.positionMs, positionMs)
+            ) {
+                current.copy(positionMs = positionMs, restingSince = nowMillis())
+            } else {
+                current
+            }
+        }
+    }
+
+    /** The session of [bookId] while it is playing; null when it is paused, or the session is another book's or none. */
+    private fun listeningTo(bookId: BookId): SessionState.Active? =
+        (sessionState.value as? SessionState.Active)?.takeIf { it.bookId == bookId }
+
+    /**
+     * The player's [positionMs] while [bookId] is playing, else null. A preference can change while the book rests,
+     * and the player's place may then be behind another device, so it must not travel with the change.
+     */
+    private fun placeIfListening(
+        bookId: BookId,
+        positionMs: Long,
+    ): Long? = positionMs.takeIf { listeningTo(bookId) != null }
 
     /**
      * Whether a resting place of [positionMs] in a book of [durationMs] is inside its end credits. Every path that
@@ -386,8 +498,8 @@ open class ProgressTracker(
     ): Boolean = FinishedPolicy.isFinished(positionMs, durationMs, flag = false)
 
     /**
-     * Save position via the repository seam.
-     * Routes through [PlaybackPositionRepository.savePlaybackState] with [PlaybackUpdate.PeriodicUpdate].
+     * Save a place, described by [update], via the repository seam
+     * ([PlaybackPositionRepository.savePlaybackState]).
      *
      * Position is sacred, so every failure is logged — but how loudly it is surfaced to the
      * listener depends on [isPeriodicTick]:
@@ -401,26 +513,18 @@ open class ProgressTracker(
      *   still-failing disk tells the listener once rather than every tick.
      *
      * @param bookId The book to save position for
-     * @param positionMs Current position in milliseconds
-     * @param speed Current playback speed
+     * @param update The place, and how much it claims to know
      * @param isPeriodicTick true when called from the 5-10s [onPositionUpdate] poll
      */
     private suspend fun savePosition(
         bookId: BookId,
-        positionMs: Long,
-        speed: Float,
+        update: PlaybackUpdate,
         isPeriodicTick: Boolean = false,
     ) {
-        when (
-            val r =
-                save(
-                    bookId = bookId,
-                    update = PlaybackUpdate.PeriodicUpdate(positionMs = positionMs, speed = speed),
-                )
-        ) {
+        when (val r = save(bookId, update)) {
             is AppResult.Success -> {
                 consecutivePeriodicFailures.value = 0
-                logger.info { "Position saved: book=${bookId.value}, position=$positionMs" }
+                logger.info { "Position save done: book=${bookId.value}, $update" }
             }
 
             is AppResult.Failure -> {
@@ -455,12 +559,13 @@ open class ProgressTracker(
             }
         }
 
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
                         bookId = bookId,
-                        update = PlaybackUpdate.Speed(positionMs = positionMs, speed = newSpeed, custom = true),
+                        update = PlaybackUpdate.Speed(positionMs = playingAtMs, speed = newSpeed, custom = true),
                     )
             ) {
                 is AppResult.Success -> {
@@ -494,12 +599,13 @@ open class ProgressTracker(
             }
         }
 
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
                         bookId = bookId,
-                        update = PlaybackUpdate.SpeedReset(positionMs = positionMs, defaultSpeed = defaultSpeed),
+                        update = PlaybackUpdate.SpeedReset(positionMs = playingAtMs, defaultSpeed = defaultSpeed),
                     )
             ) {
                 is AppResult.Success -> {
@@ -524,6 +630,7 @@ open class ProgressTracker(
         positionMs: Long,
         newBoostDb: Float,
     ) {
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
@@ -533,7 +640,7 @@ open class ProgressTracker(
                             PlaybackUpdate.VolumeBoost(
                                 boostDb = newBoostDb,
                                 custom = true,
-                                positionMs = positionMs,
+                                positionMs = playingAtMs,
                             ),
                     )
             ) {
@@ -561,12 +668,13 @@ open class ProgressTracker(
         positionMs: Long,
         defaultBoostDb: Float,
     ) {
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
                         bookId = bookId,
-                        update = PlaybackUpdate.BoostReset(defaultBoostDb = defaultBoostDb, positionMs = positionMs),
+                        update = PlaybackUpdate.BoostReset(defaultBoostDb = defaultBoostDb, positionMs = playingAtMs),
                     )
             ) {
                 is AppResult.Success -> logger.debug { "Boost reset: book=${bookId.value}, boostDb=$defaultBoostDb" }
@@ -584,12 +692,13 @@ open class ProgressTracker(
         positionMs: Long,
         gainDb: Float,
     ) {
+        val playingAtMs = placeIfListening(bookId, positionMs)
         scope.launch(places.askedNow(bookId)) {
             when (
                 val r =
                     save(
                         bookId = bookId,
-                        update = PlaybackUpdate.MeasuredGain(gainDb = gainDb, positionMs = positionMs),
+                        update = PlaybackUpdate.MeasuredGain(gainDb = gainDb, positionMs = playingAtMs),
                     )
             ) {
                 is AppResult.Success -> {
@@ -609,12 +718,21 @@ open class ProgressTracker(
      * Save position immediately (blocking for critical saves): teardown, Close, a hidden tab, before error
      * handling — so position is never lost. A place inside the end credits of [durationMs] finishes the book
      * instead, and that write too has landed when this returns. An unknown duration (`<= 0`) only saves.
+     *
+     * None of those callers knows whether the book is playing, so this asks the session. A book that is playing is
+     * where the listener is now. A book that is not has rested where it is for a while, and another device may have
+     * moved on since, so its place counts from when it came to rest (see [PlaybackUpdate.RestingPlace]).
      */
     suspend fun savePositionNow(
         bookId: BookId,
         positionMs: Long,
         durationMs: Long,
     ) {
+        val session = listeningTo(bookId)
+        if (session == null) {
+            saveRestingPlace(bookId, restingPlace(bookId, positionMs, durationMs))
+            return
+        }
         val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
         if (isInEndCredits(positionMs, durationMs)) {
             closeListen()
@@ -622,13 +740,40 @@ open class ProgressTracker(
             finishBook(bookId, finalPositionMs = durationMs)
             return
         }
-        val speed =
-            when (val s = sessionState.value) {
-                is SessionState.Active -> s.speed
-                is SessionState.Paused -> s.speed
-                SessionState.Idle -> 1.0f
-            }
-        savePosition(bookId, placeMs, speed)
+        savePosition(bookId, PlaybackUpdate.PeriodicUpdate(positionMs = placeMs, speed = session.speed))
+    }
+
+    /** What [positionMs] of [durationMs] says about [bookId], which is not playing: where it rests, and since when. */
+    private fun restingPlace(
+        bookId: BookId,
+        positionMs: Long,
+        durationMs: Long,
+    ): PlaybackUpdate.RestingPlace {
+        noteResting(bookId, positionMs)
+        val placeMs = placeToSave(bookId, positionMs, spendAtStart = false)
+        val inEndCredits = isInEndCredits(positionMs, durationMs)
+        val paused = (sessionState.value as? SessionState.Paused)?.takeIf { it.bookId == bookId }
+        return PlaybackUpdate.RestingPlace(
+            positionMs = if (inEndCredits) durationMs else placeMs,
+            observedAt = paused?.restingSince,
+            finished = inEndCredits,
+        )
+    }
+
+    private fun saveRestingPlaceLater(
+        bookId: BookId,
+        place: PlaybackUpdate.RestingPlace,
+    ) {
+        scope.launch(places.askedNow(bookId)) { saveRestingPlace(bookId, place) }
+    }
+
+    private suspend fun saveRestingPlace(
+        bookId: BookId,
+        place: PlaybackUpdate.RestingPlace,
+    ) {
+        savePosition(bookId, place)
+        // Newer listening may have kept the book unfinished, and then its download choices stand.
+        if (place.finished && getResumePosition(bookId)?.isFinished == true) clearDeletedDownloads(bookId)
     }
 
     /**
@@ -703,18 +848,7 @@ open class ProgressTracker(
     ) {
         logger.info { "Book finished: ${bookId.value}, finalPosition=$finalPositionMs" }
 
-        // Clear only DELETED tombstones so a re-listen auto-downloads again (default stream +
-        // download behavior). COMPLETED rows and their local files MUST survive — wiping them
-        // here would orphan the multi-GB files on disk and force every future play to stream,
-        // failing offline. This is the "finishing a book destroys its offline copy" fix.
-        try {
-            downloadRepository.deleteDeletedRecordsForBook(bookId.value)
-            logger.debug { "Cleared DELETED download tombstones for finished book: ${bookId.value}" }
-        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warn { "Failed to clear download tombstones for ${bookId.value} (non-fatal): $e" }
-        }
+        clearDeletedDownloads(bookId)
 
         // Mark book as complete. Routes through BookFinished (not markComplete) so the
         // stored row lands on the true final position — handleBookFinished sets positionMs,
@@ -736,6 +870,22 @@ open class ProgressTracker(
                     "Failed to mark book ${bookId.value} complete: ${r.error.message}"
                 }
             }
+        }
+    }
+
+    /**
+     * Clear only the DELETED tombstones of a finished [bookId], so a re-listen auto-downloads again (default stream +
+     * download behavior). COMPLETED rows and their local files MUST survive — wiping them here would orphan the
+     * multi-GB files on disk and force every future play to stream, failing offline.
+     */
+    private suspend fun clearDeletedDownloads(bookId: BookId) {
+        try {
+            downloadRepository.deleteDeletedRecordsForBook(bookId.value)
+            logger.debug { "Cleared DELETED download tombstones for finished book: ${bookId.value}" }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn { "Failed to clear download tombstones for ${bookId.value} (non-fatal): $e" }
         }
     }
 
@@ -769,11 +919,16 @@ open class ProgressTracker(
 }
 
 /**
- * How far a reported position may sit from a rewound start and still be that start. Every caller reports at the
- * moment play begins, so the gap is only reporting jitter: a few ms on Android and iOS, and the web player
- * truncates to whole milliseconds. A deliberate move before Play (a skip, a chapter) lands seconds away.
+ * How far apart two reported positions of a player nobody moved can be. The gap is only reporting jitter: a few ms on
+ * Android and iOS, and the web player truncates to whole milliseconds. A deliberate move (a skip, a chapter) lands
+ * seconds away.
  */
-private const val START_MATCH_TOLERANCE_MS = 1_000L
+private const val SAME_PLACE_TOLERANCE_MS = 1_000L
+
+private fun isSamePlace(
+    positionMs: Long,
+    otherMs: Long,
+): Boolean = abs(positionMs - otherMs) <= SAME_PLACE_TOLERANCE_MS
 
 /** An auto-rewound start: playback begins at [startMs], backed up from the saved [resumedFromMs]. */
 private data class RewoundStart(
@@ -781,8 +936,24 @@ private data class RewoundStart(
     val resumedFromMs: Long,
 ) {
     /** Whether a player reporting [positionMs] still sits at this start. */
-    fun isAt(positionMs: Long): Boolean = abs(positionMs - startMs) <= START_MATCH_TOLERANCE_MS
+    fun isAt(positionMs: Long): Boolean = isSamePlace(positionMs, startMs)
 }
+
+/**
+ * A start the player reported, at [positionMs], as it is to be stored.
+ *
+ * @property savedPositionMs the place to save for it: where an auto-rewind backed up from, else [positionMs].
+ * @property isJump whether the listener picked the place out of their history.
+ * @property isStillFinished whether an undo sent a finished book on from here, which is no re-listen.
+ */
+private data class ReportedStart(
+    val bookId: BookId,
+    val positionMs: Long,
+    val savedPositionMs: Long,
+    val speed: Float,
+    val isJump: Boolean,
+    val isStillFinished: Boolean,
+)
 
 /** A start each book is about to make, by the place it makes it at. The book's next start spends it, wherever it is. */
 private class NotedStarts {
@@ -799,7 +970,7 @@ private class NotedStarts {
         positionMs: Long,
     ): Boolean {
         val notedMs = places.getAndUpdate { it - bookId }[bookId] ?: return false
-        return abs(positionMs - notedMs) <= START_MATCH_TOLERANCE_MS
+        return isSamePlace(positionMs, notedMs)
     }
 }
 

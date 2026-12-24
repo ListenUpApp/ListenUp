@@ -1,17 +1,12 @@
 package com.calypsan.listenup.client.download
 
-import platform.Foundation.NSDocumentDirectory
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSURL
-import platform.Foundation.NSUserDomainMask
-
-/** The directory under `Documents` that holds downloaded audio. */
+/** The directory under the profile's folder that holds downloaded audio. */
 internal const val AUDIOBOOKS_DIR = "audiobooks"
 
 private const val AUDIOBOOKS_SEGMENT = "/$AUDIOBOOKS_DIR/"
 
 /**
- * The form a finished download's path takes in the database: relative to `Documents`.
+ * The form a finished download's path takes in the database: relative to the profile's folder.
  *
  * The app's data container is not at a fixed path — a restore from backup or a device migration
  * moves it — so an absolute path stops resolving while the file is still there.
@@ -29,14 +24,8 @@ internal fun storedDownloadPath(absolutePath: String): String {
  */
 internal fun resolveDownloadPath(
     storedPath: String,
-    documentsDir: String,
+    filesDir: String,
 ): String {
     val relative = if (storedPath.startsWith("/")) storedDownloadPath(storedPath) else storedPath
-    return if (relative.startsWith("/")) relative else "${documentsDir.trimEnd('/')}/$relative"
+    return if (relative.startsWith("/")) relative else "${filesDir.trimEnd('/')}/$relative"
 }
-
-/** The app's `Documents` directory in the current container. */
-internal fun appleDocumentsDirectory(): String =
-    (NSFileManager.defaultManager.URLsForDirectory(NSDocumentDirectory, NSUserDomainMask).firstOrNull() as? NSURL)
-        ?.path
-        ?: error("Could not find documents directory")

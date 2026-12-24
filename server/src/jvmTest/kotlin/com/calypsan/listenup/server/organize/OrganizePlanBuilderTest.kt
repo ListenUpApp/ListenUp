@@ -144,6 +144,12 @@ class OrganizePlanBuilderTest :
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder(folderPath = tempLibraryRoot().toString())
                 seedCatalog(sql)
+                val libraryRoot =
+                    java.nio.file.Paths
+                        .get(currentFolderRoot(sql))
+                for (folder in ["old-1", "old-2"]) {
+                    Files.writeString(Files.createDirectories(libraryRoot.resolve(folder)).resolve("01.m4b"), "audio")
+                }
 
                 runTest {
                     val repo = buildBookRepository(sql, driver)
@@ -216,8 +222,8 @@ class OrganizePlanBuilderTest :
 
                     val entry = plan.entries.single()
                     entry.bookId shouldBe "b1"
-                    // THE regression this guards: the book's own path is pre-seeded into the
-                    // occupied-target set, so a naive plan would collide it with ITSELF and file it
+                    // THE regression this guards: the book's own path is taken — by the
+                    // book itself — so a naive plan would collide it with ITSELF and file it
                     // under "… (2)". It already owns this target; the path must not move at all.
                     entry.toRootRelPath shouldBe canonical
                     entry.collisionResolved shouldBe false

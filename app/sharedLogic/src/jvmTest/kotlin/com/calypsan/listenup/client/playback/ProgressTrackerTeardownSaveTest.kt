@@ -104,7 +104,7 @@ private class SlowPositions(
     ): AppResult<Unit> =
         withContext(Dispatchers.IO) {
             delay(100)
-            if (bookId == book) saved = (update as? PlaybackUpdate.PeriodicUpdate)?.positionMs
+            if (bookId == book) saved = (update as? PlaybackUpdate.RestingPlace)?.positionMs
             stored.savePlaybackState(bookId, update)
         }
 }

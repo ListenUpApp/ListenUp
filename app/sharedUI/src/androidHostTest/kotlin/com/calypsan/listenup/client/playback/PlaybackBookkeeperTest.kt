@@ -1,0 +1,293 @@
+package com.calypsan.listenup.client.playback
+
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.error.ErrorBus
+import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.mock
+import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+private val BOOK = BookId("b1")
+private val DURATION_MS = 120.minutes.inWholeMilliseconds
+private val SAVED_PLACE_MS = 10.minutes.inWholeMilliseconds
+private val LATER_PLACE_MS = 11.minutes.inWholeMilliseconds
+private val ONE_TICK = 10.seconds
+
+/**
+ * A resume from the notification, a headset or the car after the process died can sound before the app knows which
+ * book it is, so its play reaches nobody. What the real [PlaybackBookkeeper] and [ProgressTracker] then save.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PlaybackBookkeeperTest {
+    @Test
+    fun `a teardown before the first tick saves the place of a book that was playing before it was known`() =
+        withRig {
+            playsBeforeTheBookIsKnown()
+            playerPositionMs = LATER_PLACE_MS
+
+            bookkeeper.saveCurrentPositionBlocking()
+
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+            positions.row.lastPlayedAtMs shouldBe NOW
+        }
+
+    @Test
+    fun `a teardown after the first tick saves the place of a book that was playing before it was known`() =
+        withRig {
+            playsBeforeTheBookIsKnown()
+            test.advanceTimeBy(ONE_TICK + 1.seconds)
+            playerPositionMs = LATER_PLACE_MS
+
+            bookkeeper.saveCurrentPositionBlocking()
+
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a teardown that has just paused the player still saves the place it was playing at`() =
+        withRig {
+            playsBeforeTheBookIsKnown()
+            playerPositionMs = LATER_PLACE_MS
+
+            // A swiped-away app: the player is told to pause, and reports it only after the save.
+            isPlayerPlaying = false
+            bookkeeper.saveCurrentPositionBlocking()
+
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a finished book playing before it was known is a re-listen from the first tick`() =
+        withRig(isFinished = true) {
+            playsBeforeTheBookIsKnown()
+
+            test.advanceTimeBy(ONE_TICK + 1.seconds)
+
+            positions.row.isFinished shouldBe false
+            positions.row.positionMs shouldBe SAVED_PLACE_MS
+        }
+
+    @Test
+    fun `a finished book playing before it was known is a re-listen when the teardown comes before the first tick`() =
+        withRig(isFinished = true) {
+            playsBeforeTheBookIsKnown()
+            playerPositionMs = LATER_PLACE_MS
+
+            bookkeeper.saveCurrentPositionBlocking()
+
+            positions.row.isFinished shouldBe false
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a teardown of a book that is loaded but never played claims nothing`() =
+        withRig {
+            knownBook.value = BOOK
+            playerPositionMs = LATER_PLACE_MS
+
+            bookkeeper.saveCurrentPositionBlocking()
+
+            positions.row.positionMs shouldBe SAVED_PLACE_MS
+            positions.row.lastPlayedAtMs shouldBe LAST_PLAYED
+        }
+}
+
+private const val LAST_PLAYED = 1_000L
+private const val NOW = 2_000L
+
+private fun withRig(
+    isFinished: Boolean = false,
+    block: suspend BookkeeperRig.() -> Unit,
+) = runTest {
+    val rig = BookkeeperRig(test = this, isFinished = isFinished)
+    try {
+        rig.block()
+    } finally {
+        rig.serviceScope.cancel()
+    }
+}
+
+/** The bookkeeper as the service wires it, over a player and an active book the test moves. */
+private class BookkeeperRig(
+    val test: TestScope,
+    isFinished: Boolean,
+) {
+    val serviceScope = CoroutineScope(StandardTestDispatcher(test.testScheduler))
+    val knownBook = MutableStateFlow<BookId?>(null)
+    var isPlayerPlaying = false
+    var playerPositionMs = SAVED_PLACE_MS
+    val positions = OneBookPositions(isFinished)
+
+    private val player =
+        mock<Player>(MockMode.autofill) {
+            every { isPlaying } calls { isPlayerPlaying }
+            every { currentPosition } calls { playerPositionMs }
+            every { duration } returns DURATION_MS
+            every { playbackParameters } returns PlaybackParameters(1.0f)
+        }
+
+    val bookkeeper =
+        PlaybackBookkeeper(
+            host =
+                object : PlaybackBookkeeperHost {
+                    override fun activeTransportPlayer(): Player = player
+
+                    override fun localPlayer(): ExoPlayer? = null
+
+                    override fun announceIdleRelease() = Unit
+
+                    override fun stopService() = Unit
+                },
+            serviceScope = serviceScope,
+            transport = ActiveTransport(PlaybackRefusalTracker()),
+            gainProcessor = GainAudioProcessor(),
+            playbackManager =
+                mock<PlaybackManager> {
+                    every { currentBookId } returns knownBook
+                    every { currentTimeline } returns MutableStateFlow(null)
+                },
+            playbackStateWriter = mock(MockMode.autoUnit),
+            progressTracker =
+                ProgressTracker(
+                    downloadRepository = mock(MockMode.autoUnit),
+                    positionRepository = positions,
+                    scope = CoroutineScope(Dispatchers.Unconfined),
+                    errorBus = ErrorBus(),
+                    nowMillis = { NOW },
+                    saveDispatcher = Dispatchers.Unconfined,
+                ),
+            listeningSpans = NoListeningSpans,
+            sleepTimerManager = SleepTimerManager(serviceScope),
+            refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication()),
+        )
+
+    fun playsBeforeTheBookIsKnown() {
+        isPlayerPlaying = true
+        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = true)
+        knownBook.value = BOOK
+    }
+}
+
+private object NoListeningSpans : ListeningSpans {
+    override suspend fun onPlay(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+    ) = Unit
+
+    override suspend fun onPeriodicTick(
+        bookId: BookId,
+        positionMs: Long,
+        speed: Float,
+    ) = Unit
+
+    override suspend fun onPause(
+        bookId: BookId,
+        positionMs: Long,
+    ) = Unit
+}
+
+/** [BOOK]'s stored row, last played at [LAST_PLAYED], moved by the same rules as the Room-backed repository. */
+private class OneBookPositions(
+    isFinished: Boolean,
+) : PlaybackPositionRepository {
+    var row =
+        PlaybackPosition(
+            bookId = BOOK.value,
+            positionMs = SAVED_PLACE_MS,
+            playbackSpeed = 1.0f,
+            hasCustomSpeed = false,
+            volumeBoostDb = 0f,
+            hasCustomBoost = false,
+            measuredGainDb = null,
+            updatedAtMs = LAST_PLAYED,
+            syncedAtMs = null,
+            lastPlayedAtMs = LAST_PLAYED,
+            isFinished = isFinished,
+        )
+        private set
+
+    override suspend fun get(bookId: BookId): AppResult<PlaybackPosition?> = AppResult.Success(row)
+
+    override suspend fun savePlaybackState(
+        bookId: BookId,
+        update: PlaybackUpdate,
+    ): AppResult<Unit> {
+        row =
+            when (update) {
+                is PlaybackUpdate.PlaybackStarted -> {
+                    row.copy(positionMs = update.positionMs)
+                }
+
+                is PlaybackUpdate.PeriodicUpdate -> {
+                    row.copy(positionMs = update.positionMs, lastPlayedAtMs = NOW)
+                }
+
+                is PlaybackUpdate.RestingPlace -> {
+                    val isNewer = update.observedAt?.let { it > (row.lastPlayedAtMs ?: 0L) } == true
+                    if (isNewer) row.copy(positionMs = update.positionMs, lastPlayedAtMs = update.observedAt) else row
+                }
+
+                PlaybackUpdate.Restart -> {
+                    row.copy(positionMs = 0L, isFinished = false, lastPlayedAtMs = NOW)
+                }
+
+                is PlaybackUpdate.Position,
+                is PlaybackUpdate.Speed,
+                is PlaybackUpdate.SpeedReset,
+                is PlaybackUpdate.VolumeBoost,
+                is PlaybackUpdate.BoostReset,
+                is PlaybackUpdate.MeasuredGain,
+                is PlaybackUpdate.PlaybackPaused,
+                is PlaybackUpdate.BookFinished,
+                is PlaybackUpdate.MarkComplete,
+                PlaybackUpdate.DiscardProgress,
+                is PlaybackUpdate.DismissFinishedCard,
+                is PlaybackUpdate.PutBack,
+                -> {
+                    error("$update is not part of these tests")
+                }
+            }
+        return AppResult.Success(Unit)
+    }
+
+    override fun observeAll(): Flow<Map<BookId, PlaybackPosition>> = TODO("not used")
+
+    override fun observe(bookId: BookId): Flow<PlaybackPosition?> = TODO("not used")
+
+    override suspend fun delete(bookId: BookId) = TODO("not used")
+
+    override suspend fun markComplete(
+        bookId: BookId,
+        startedAt: Long?,
+        finishedAt: Long?,
+    ) = TODO("not used")
+
+    override suspend fun discardProgress(bookId: BookId) = TODO("not used")
+
+    override suspend fun restartBook(bookId: BookId) = TODO("not used")
+}

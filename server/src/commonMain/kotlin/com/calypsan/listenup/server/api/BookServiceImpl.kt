@@ -17,6 +17,8 @@ import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldSourceKind
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.flatMap
+import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.TierLabelLimits
@@ -33,9 +35,7 @@ import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.server.cover.CoverImageStore
 import com.calypsan.listenup.server.cover.CoverInfo
 import com.calypsan.listenup.server.cover.CoverStorage
-import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.TransactionLocal
-import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.sidecar.SidecarWriter
 import com.calypsan.listenup.server.services.BookWriteExtras
@@ -56,26 +56,20 @@ private const val MAX_CHAPTERS_PER_BOOK = 5000
  * Thin [BookService] implementation. The work lives in [BookRepository]; this
  * class translates between the wire contract and the repository's public API.
  *
- * [updateBook] reads the current aggregate, applies the [BookUpdate] patch
- * field-by-field (null means "don't touch"), and writes the patched payload
- * through the syncable substrate so the revision bumps and the change-bus
- * fires uniformly. The read-then-write straddles two repository calls; both
- * run inside the same [suspendTransaction] so the substrate's own transaction
- * nests cleanly.
+ * Every metadata edit takes the same path, [editBook]: the patch is applied to the live book and written back in
+ * one transaction, so an edit never overwrites a change that landed since the book was read, and a write that
+ * fails leaves nothing behind. [updateBook] patches field by field (null means "don't touch").
  *
- * [setBookContributors] and [setBookSeries] follow the same shape — read the
- * aggregate, resolve each input row to a stable child id (passing through the
- * corresponding `resolveOrCreate` when the input's id is null), write the
- * patched aggregate back through `repo.upsert`. The whole flow runs in one
- * [suspendTransaction] so any auto-created child rolls back if the book upsert
- * fails. List position carries on the list index — `BookRepository.replaceSeries`
- * stamps `ordinal` from the index, so callers sort by [BookSeriesInput.position]
- * before mapping to the wire payload.
+ * [setBookContributors] and [setBookSeries] first resolve each input row to a stable child id, creating the
+ * missing ones. That happens before the patch, because creating a child is a syncable write of its own; a child
+ * created for an edit that then fails stays, unlinked. List position carries on the list index:
+ * `BookRepository` stamps `ordinal` from it, so callers sort by [BookSeriesInput.position] before mapping to the
+ * wire payload.
  *
- * [deleteBookCover] is a content edit (gated on `canEdit` like the other four
+ * [deleteBookCover] is a content edit (gated on `canEdit` like the other
  * mutations) and the one mutation that touches the filesystem.
  * It resolves the cover file path via [BookRepository.coverInfo] up front,
- * nullifies the book's cover columns inside a [suspendTransaction] (the
+ * nullifies the book's cover columns in one transaction (the
  * revision-bump and change-bus fire atomically with the row update), then
  * delegates the file delete to [CoverStorage] **after** the transaction
  * commits — the DB row is the source of truth, and a flaky filesystem can't
@@ -97,7 +91,6 @@ internal class BookServiceImpl(
     private val contributorRepo: ContributorRepository,
     private val seriesRepo: SeriesRepository,
     private val coverStorage: CoverStorage,
-    private val sql: ListenUpDatabase,
     private val genreRepo: com.calypsan.listenup.server.services.GenreRepository,
     private val accessPolicy: BookAccessPolicy,
     private val permissionPolicy: PermissionPolicy,
@@ -140,7 +133,6 @@ internal class BookServiceImpl(
             contributorRepo = contributorRepo,
             seriesRepo = seriesRepo,
             coverStorage = coverStorage,
-            sql = sql,
             genreRepo = genreRepo,
             accessPolicy = accessPolicy,
             permissionPolicy = permissionPolicy,
@@ -188,39 +180,49 @@ internal class BookServiceImpl(
         return deleter.delete(id)
     }
 
+    /**
+     * The one path a metadata edit takes, once its gate has passed: [patchBook], then the follow-ups an edit
+     * owes. The book's `listenup.json` is scheduled for a rewrite, and when the edited fields are part of the
+     * folder's name ([movesFolder]) the organizer replans the folder, judging by the book as [patch] saw it.
+     */
+    private suspend fun editBook(
+        id: BookId,
+        movesFolder: Boolean = false,
+        extras: BookWriteExtras = BookWriteExtras(),
+        patch: (BookSyncPayload) -> BookSyncPayload,
+    ): AppResult<Unit> =
+        patchBook(id, extras, patch).map { before ->
+            sidecarWriter?.markDirty(id.value)
+            if (movesFolder) organizeRelocator?.onBookEdited(id, before)
+        }
+
+    /**
+     * Applies [patch] to the live book and writes it back in one transaction, with [extras] in force. Returns the
+     * book as [patch] saw it. [patch] refuses the edit by throwing [EditRefused], which undoes the transaction
+     * and becomes the answer; it runs inside the transaction, so it must not suspend or have side effects.
+     */
+    private suspend fun patchBook(
+        id: BookId,
+        extras: BookWriteExtras = BookWriteExtras(),
+        patch: (BookSyncPayload) -> BookSyncPayload,
+    ): AppResult<BookSyncPayload> =
+        try {
+            withContext(TransactionLocal(extras)) { repo.patchLive(id, patch = patch) }
+                .flatMap { written -> written?.let { AppResult.Success(it.first) } ?: bookNotFound(id) }
+        } catch (refused: EditRefused) {
+            AppResult.Failure(refused.error)
+        }
+
     override suspend fun updateBook(
         id: BookId,
         patch: BookUpdate,
     ): AppResult<Unit> {
         requireEditableBook(id)?.let { return AppResult.Failure(it) }
-        val current =
-            repo.findById(id)
-                ?: return bookNotFound(id)
-        val patched = current.applyPatch(patch, editorId())
-        // An added-date edit must re-stamp createdAt, which writePayload only writes when this
-        // override is present — keeping rescans (which carry a placeholder createdAt) from clobbering it.
-        val upsertResult =
-            if (patch.addedAt != null) {
-                withContext(TransactionLocal(BookWriteExtras(createdAtOverride = patch.addedAt))) {
-                    repo.upsert(patched)
-                }
-            } else {
-                repo.upsert(patched)
-            }
-        return when (upsertResult) {
-            is AppResult.Success -> {
-                // Curation changed — schedule the debounced listenup.json write-through
-                // (post-commit: upsert's transaction has already committed by here).
-                sidecarWriter?.markDirty(id.value)
-                // A title edit may change the book's canonical folder — let the organizer replan
-                // (debounced no-op when disabled or when the path is unchanged).
-                organizeRelocator?.onBookEdited(id, current)
-                AppResult.Success(Unit)
-            }
-
-            is AppResult.Failure -> {
-                AppResult.Failure(upsertResult.error)
-            }
+        val editor = editorId()
+        // The added date is stored as createdAt, which only this override writes: a rescan carries a
+        // placeholder createdAt and must not move it.
+        return editBook(id, movesFolder = true, extras = BookWriteExtras(createdAtOverride = patch.addedAt)) { book ->
+            book.applyPatch(patch, editor)
         }
     }
 
@@ -236,9 +238,6 @@ internal class BookServiceImpl(
                 ),
             )
         }
-        val current =
-            repo.findById(id)
-                ?: return bookNotFound(id)
         val sorted = contributors.sortedBy { it.position }
         // Resolve every id-less contributor in ONE bulk SELECT (creating the missing rows through the
         // same resolveOrCreate the scanner uses), then look each input's id up by its dedup key —
@@ -259,23 +258,12 @@ internal class BookServiceImpl(
             }
         // Record USER provenance for both contributor roles so a later rescan preserves this edit (the
         // merge in BookRepository skips replaceContributors while either role out-ranks a scan).
-        val patched =
-            current.copy(
+        val editor = editorId()
+        return editBook(id, movesFolder = true) { book ->
+            book.copy(
                 contributors = resolved,
-                fieldProvenance =
-                    current.fieldProvenance.stampUser(setOf(BookField.AUTHORS, BookField.NARRATORS), editorId()),
+                fieldProvenance = book.fieldProvenance.stampUser(setOf(BookField.AUTHORS, BookField.NARRATORS), editor),
             )
-        return when (val upsertResult = repo.upsert(patched)) {
-            is AppResult.Success -> {
-                sidecarWriter?.markDirty(id.value)
-                // The primary author is a canonical-path segment — organizer replan (see updateBook).
-                organizeRelocator?.onBookEdited(id, current)
-                AppResult.Success(Unit)
-            }
-
-            is AppResult.Failure -> {
-                AppResult.Failure(upsertResult.error)
-            }
         }
     }
 
@@ -291,8 +279,6 @@ internal class BookServiceImpl(
                 ),
             )
         }
-        val current = repo.findById(id) ?: return bookNotFound(id)
-        validateChapterSet(chapters, current.totalDuration)?.let { return AppResult.Failure(it) }
         val payloadChapters =
             chapters.map { chapter ->
                 BookChapterPayload(
@@ -304,20 +290,9 @@ internal class BookServiceImpl(
                     bookTitle = chapter.bookTitle,
                 )
             }
-        return when (
-            val res =
-                repo.upsert(
-                    current.copy(chapters = payloadChapters, chapterSource = ChapterSource.USER),
-                )
-        ) {
-            is AppResult.Success -> {
-                sidecarWriter?.markDirty(id.value)
-                AppResult.Success(Unit)
-            }
-
-            is AppResult.Failure -> {
-                AppResult.Failure(res.error)
-            }
+        return editBook(id) { book ->
+            validateChapterSet(chapters, book.totalDuration)?.let { throw EditRefused(it) }
+            book.copy(chapters = payloadChapters, chapterSource = ChapterSource.USER)
         }
     }
 
@@ -329,14 +304,16 @@ internal class BookServiceImpl(
         requireEditableBook(id)?.let { return AppResult.Failure(it) }
         validateTierLabel("bookTierLabel", bookTierLabel)?.let { return AppResult.Failure(it) }
         validateTierLabel("partTierLabel", partTierLabel)?.let { return AppResult.Failure(it) }
-        return when (val res = repo.setTierLabels(id, bookTierLabel, partTierLabel)) {
+        // No aggregate write touches the tier columns, which is what keeps them through a rescan. This writes just
+        // those two, so there is no other edit it could overwrite; it fails only for a book that is gone.
+        return when (repo.setTierLabels(id, bookTierLabel, partTierLabel)) {
             is AppResult.Success -> {
                 sidecarWriter?.markDirty(id.value)
                 AppResult.Success(Unit)
             }
 
             is AppResult.Failure -> {
-                AppResult.Failure(res.error)
+                bookNotFound(id)
             }
         }
     }
@@ -390,9 +367,6 @@ internal class BookServiceImpl(
                 ),
             )
         }
-        val current =
-            repo.findById(id)
-                ?: return bookNotFound(id)
         val sorted = series.sortedWith(compareBy(nullsLast()) { it.position })
         // Resolve every id-less series in ONE bulk SELECT, then look each input's id up by its
         // normalized key — identical ids, order, and sync events to the prior per-item path.
@@ -414,22 +388,12 @@ internal class BookServiceImpl(
             }
         // Record USER provenance for SERIES so a later rescan preserves this edit (the merge in
         // BookRepository skips replaceSeries while the field out-ranks a scan).
-        val patched =
-            current.copy(
+        val editor = editorId()
+        return editBook(id, movesFolder = true) { book ->
+            book.copy(
                 series = resolved,
-                fieldProvenance = current.fieldProvenance.stampUser(setOf(BookField.SERIES), editorId()),
+                fieldProvenance = book.fieldProvenance.stampUser(setOf(BookField.SERIES), editor),
             )
-        return when (val upsertResult = repo.upsert(patched)) {
-            is AppResult.Success -> {
-                sidecarWriter?.markDirty(id.value)
-                // Series name/sequence are canonical-path segments — organizer replan (see updateBook).
-                organizeRelocator?.onBookEdited(id, current)
-                AppResult.Success(Unit)
-            }
-
-            is AppResult.Failure -> {
-                AppResult.Failure(upsertResult.error)
-            }
         }
     }
 
@@ -445,38 +409,16 @@ internal class BookServiceImpl(
                 ),
             )
         }
-        // The genre relink and the book re-upsert are independent SQLDelight writes. They run
-        // SEQUENTIALLY — the relink commits, then the re-upsert runs. The genre junction re-derives
-        // on the next book read, so the re-upsert (which only bumps the revision + publishes) sees
-        // the relinked genres.
-        val current = repo.findById(id) ?: return bookNotFound(id)
-
-        // Validate every input genre exists and is live BEFORE the relink. Unknown ids surface as
-        // BookError.InvalidInput (no auto-create). One bulk read replaces the per-input
-        // findById storm; the in-order membership check keeps the first-offender (input order) error
-        // byte-identical. genreRepo.findLiveIds is a suspend read, so the validation runs before
-        // opening the (non-suspend) SQLDelight relink transaction.
-        val liveIds = genreRepo.findLiveIds(genres.map { it.genreId.value })
-        for (input in genres) {
-            if (input.genreId.value !in liveIds) {
-                return AppResult.Failure(BookError.InvalidInput(debugInfo = "unknownGenre=${input.genreId.value}"))
+        val genreIds = genres.map { it.genreId.value }
+        val editor = editorId()
+        return editBook(id, extras = BookWriteExtras(genreIds = genreIds)) { book ->
+            // Only live genres can be linked; the first unknown one, in input order, is the answer.
+            val liveIds = genreRepo.liveIdsInTransaction(genreIds)
+            genreIds.firstOrNull { it !in liveIds }?.let { unknown ->
+                throw EditRefused(BookError.InvalidInput(debugInfo = "unknownGenre=$unknown"))
             }
-        }
-
-        // Relink the junction wholesale (delete-by-book then insert-if-absent per distinct id) in a
-        // single SQLDelight transaction, mirroring the prior BookGenreTable.relinkBookGenres.
-        suspendTransaction(sql) {
-            val _ = sql.bookGenresQueries.deleteByBookId(id.value)
-            for (genreId in genres.map { it.genreId.value }.distinct()) {
-                val _ = sql.bookGenresQueries.insertIfAbsent(book_id = id.value, genre_id = genreId)
-            }
-        }
-
-        // Re-upsert the book so the substrate bumps revision + publishes `book.Updated`. The book
-        // payload's `genres` field re-derives from the live junction on read.
-        return when (val upsertResult = repo.upsert(current)) {
-            is AppResult.Success -> AppResult.Success(Unit)
-            is AppResult.Failure -> AppResult.Failure(upsertResult.error)
+            // The links ride along in `extras`. The stamp is what keeps a rescan from putting the file's genres back.
+            book.copy(fieldProvenance = book.fieldProvenance.stampUser(setOf(BookField.GENRES), editor))
         }
     }
 
@@ -550,18 +492,8 @@ internal class BookServiceImpl(
                 // clobbering a user-uploaded cover, but an explicit delete must always win.
                 repo.clearManagedCover(id)
             } else {
-                // Filesystem / Embedded covers: upsert with cover = null to clear the source
-                // column. writePayload skips coverPath/coverHash for non-managed payloads, so
-                // the null propagates cleanly.
-                val fresh = repo.findById(id)
-                if (fresh == null) {
-                    bookNotFound(id)
-                } else {
-                    when (val upsertResult = repo.upsert(fresh.copy(cover = null))) {
-                        is AppResult.Success -> AppResult.Success(Unit)
-                        is AppResult.Failure -> AppResult.Failure(upsertResult.error)
-                    }
-                }
+                // Filesystem / Embedded covers: writing cover = null clears the source column.
+                patchBook(id) { it.copy(cover = null) }.map { }
             }
         if (result is AppResult.Success) {
             // Delete the standalone file — after the DB commit so a failed file delete
@@ -602,7 +534,6 @@ fun createBookService(
         contributorRepo = contributorRepo,
         seriesRepo = seriesRepo,
         coverStorage = coverStorage,
-        sql = sql,
         genreRepo = genreRepo,
         accessPolicy = BookAccessPolicy(db = sql, driver = driver),
         permissionPolicy = PermissionPolicy(sql),
@@ -619,6 +550,11 @@ fun bookServiceScopedTo(
     service: BookService,
     principal: PrincipalProvider,
 ): BookService = (service as BookServiceImpl).copyWith(principal)
+
+/** Thrown by an edit's patch to refuse the edit with [error]: leaving the transaction this way undoes it. */
+private class EditRefused(
+    val error: AppError,
+) : Exception(error.message)
 
 private fun bookNotFound(id: BookId): AppResult.Failure =
     AppResult.Failure(BookError.NotFound(debugInfo = "bookId=${id.value}"))

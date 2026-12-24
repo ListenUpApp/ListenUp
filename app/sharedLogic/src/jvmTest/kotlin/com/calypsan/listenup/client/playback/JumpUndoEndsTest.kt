@@ -14,6 +14,8 @@ private val bookA = BookId("book-a")
 private val bookB = BookId("book-b")
 private val bookC = BookId("book-c")
 
+private const val BOOK_MS = 7_200_000L
+
 /** How long the book plays on after an offer of Undo has ended: enough for the player to save its place again. */
 private const val PLAYED_ON = 14_000L
 
@@ -199,6 +201,48 @@ class JumpUndoEndsTest :
                 } finally {
                     db.close()
                 }
+            }
+        }
+
+        test("a save that says nothing of the place doesn't hide the newer one the server has") {
+            jumpSpec {
+                savePlace(bookB, PLACE_IN_B)
+                playing(bookA, PLACE_IN_A)
+                server.places[bookB] = serverPlace(PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+                server.hold()
+                val undo = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                tracker.savePositionNow(bookB, PLACE_IN_B, BOOK_MS)
+                tracker.onSpeedChanged(bookB, PLACE_IN_B, newSpeed = 1.5f)
+                testScope.runCurrent()
+                server.release()
+                testScope.runCurrent()
+                heard(PLAYED_ON)
+
+                undo.undo()
+                testScope.runCurrent()
+
+                place(bookB).positionMs shouldBe PLACE_ON_TABLET
+            }
+        }
+
+        test("a book left paused by Undo never overwrites where another device gets to after") {
+            jumpSpec {
+                playing(bookB, PLACE_IN_B)
+                pause()
+                val undo = jump.jump(bookB, JUMPED_TO)
+                testScope.runCurrent()
+                heard(PLAYED_ON)
+                undo.undo()
+                testScope.runCurrent()
+                place(bookB).positionMs shouldBe PLACE_IN_B
+                savePlace(bookB, PLACE_ON_TABLET, lastPlayedAt = NEWEST)
+
+                tracker.savePositionNow(bookB, PLACE_IN_B, BOOK_MS)
+                session.session.closeBook()
+                testScope.runCurrent()
+
+                place(bookB).positionMs shouldBe PLACE_ON_TABLET
             }
         }
 

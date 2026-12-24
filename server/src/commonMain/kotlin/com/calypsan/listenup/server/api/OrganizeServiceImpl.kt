@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.organize.OrganizePreviewEntryDto
 import com.calypsan.listenup.api.dto.organize.OrganizeRunEvent
 import com.calypsan.listenup.api.dto.organize.OrganizeRunId
 import com.calypsan.listenup.api.dto.organize.OrganizeSettingsDto
+import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.api.error.LibraryWriteError
 import com.calypsan.listenup.api.error.surfacedLogLine
 import com.calypsan.listenup.api.result.AppResult
@@ -18,17 +19,23 @@ import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
 import com.calypsan.listenup.server.librarywrite.LibraryWriteStatus
 import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.organize.MovePlan
+import com.calypsan.listenup.server.organize.MovePlanEntry
 import com.calypsan.listenup.server.organize.MoveManifestExecutor
 import com.calypsan.listenup.server.organize.OrganizePlanBuilder
 import com.calypsan.listenup.server.organize.OrganizeRunState
 import com.calypsan.listenup.server.organize.OrganizerSettingsStore
 import com.calypsan.listenup.server.organize.toPlannerSettings
 import com.calypsan.listenup.server.services.LibraryRegistry
+import com.calypsan.listenup.server.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import com.calypsan.listenup.server.auth.requireAdmin
 import kotlin.time.TimeSource
@@ -47,7 +54,8 @@ private const val PREVIEW_ENTRY_LIMIT = 50
  *
  * Never Stranded: a sweep probes every library folder root for writability first — an unwritable
  * root fails [saveAndExecute] typed and persists nothing, while [saveSettings] still succeeds
- * (recording rules touches no files). Mid-run failures skip the failed book and keep going; the
+ * (recording rules touches no files). Mid-run failures skip the failed book and keep going, and a run
+ * ends even when it is cut short, so none is left in flight to refuse the next one; the
  * terminal [OrganizeRunEvent.Completed] carries the failure count, and a fresh [saveAndExecute] is
  * the resume (it re-plans the remainder).
  */
@@ -106,7 +114,7 @@ class OrganizeServiceImpl(
                 ?: return AppResult.Failure(
                     LibraryWriteError.Unavailable(debugInfo = "an organize run is already in flight"),
                 )
-        settingsStore.set(settings)
+        saveOrRelease(runId, settings)
 
         runScope.launch {
             executeRun(runId, plan)
@@ -130,9 +138,25 @@ class OrganizeServiceImpl(
         return AppResult.Success(runState.activeRunId())
     }
 
+    /** Saves [settings] for [runId], and releases the run when that fails or the caller leaves meanwhile: it will never start. */
+    private suspend fun saveOrRelease(
+        runId: OrganizeRunId,
+        settings: OrganizeSettingsDto,
+    ) {
+        var saved = false
+        try {
+            settingsStore.set(settings)
+            saved = true
+        } finally {
+            if (!saved) withContext(NonCancellable) { runState.release(runId) }
+        }
+    }
+
     /**
-     * Runs [plan] to completion, emitting progress into [runState]. Never throws — per-book failures are reported and
-     * skipped.
+     * Runs [plan], emitting progress into [runState], and always ends the run with one
+     * [OrganizeRunEvent.Completed]: a planned book that has not moved counts as failed, whether its move
+     * failed or the run was cut short before its turn. Only a run cancelled with its scope ends without
+     * one: the server is stopping, and [runState] goes with it.
      *
      * Logs the pass for the operator reading the server log: its plan and its result at INFO, every failed book at
      * WARN with the paths involved and the error's code and detail. A successful move is DEBUG only — a first pass over
@@ -144,52 +168,62 @@ class OrganizeServiceImpl(
     ) {
         val startedAt = TimeSource.Monotonic.markNow()
         val total = plan.entries.size
-        logger.info {
-            "organize pass ${runId.value} started: $total books planned " +
-                "(${plan.bookCount} relocations of ${plan.fileCount} files, ${plan.renamedInPlaceCount} in-place renames)"
-        }
-        runState.emit(runId, OrganizeRunEvent.Started(runId, total))
         var moved = 0
-        var failed = 0
-        for (entry in plan.entries) {
-            when (val result = executor.execute(entry)) {
-                is AppResult.Success -> {
-                    moved++
-                    logger.debug { "organize moved book ${entry.bookId}: ${entry.fromDir} → ${entry.toDir}" }
-                    runState.emit(
-                        runId,
-                        OrganizeRunEvent.BookMoved(
-                            bookId = entry.bookId,
-                            toPath = entry.toRootRelPath,
-                            completed = moved + failed,
-                            totalBooks = total,
-                        ),
-                    )
+        try {
+            logger.info {
+                "organize pass ${runId.value} started: $total books planned " +
+                    "(${plan.bookCount} relocations of ${plan.fileCount} files, ${plan.renamedInPlaceCount} in-place renames)"
+            }
+            runState.emit(runId, OrganizeRunEvent.Started(runId, total))
+            for ([index, entry] in plan.entries.withIndex()) {
+                val event = moveBook(entry, completed = index + 1, totalBooks = total)
+                if (event is OrganizeRunEvent.BookMoved) moved++
+                runState.emit(runId, event)
+            }
+        } finally {
+            if (currentCoroutineContext().isActive) {
+                val failed = total - moved
+                logger.info {
+                    "organize pass ${runId.value} finished in ${startedAt.elapsedNow().inWholeMilliseconds} ms: " +
+                        "$moved moved, $failed failed of $total planned"
                 }
-
-                is AppResult.Failure -> {
-                    failed++
-                    logger.warn {
-                        "organize move failed for book ${entry.bookId}: ${entry.fromDir} → ${entry.toDir}: " +
-                            result.error.surfacedLogLine()
-                    }
-                    runState.emit(
-                        runId,
-                        OrganizeRunEvent.BookFailed(
-                            bookId = entry.bookId,
-                            reason = result.error.message,
-                            completed = moved + failed,
-                            totalBooks = total,
-                        ),
-                    )
-                }
+                runState.emit(runId, OrganizeRunEvent.Completed(movedBooks = moved, failedBooks = failed))
             }
         }
-        logger.info {
-            "organize pass ${runId.value} finished in ${startedAt.elapsedNow().inWholeMilliseconds} ms: " +
-                "$moved moved, $failed failed of $total planned"
+    }
+
+    /** Moves one book and says what came of it. A move that throws is that book's failure, not the run's. */
+    private suspend fun moveBook(
+        entry: MovePlanEntry,
+        completed: Int,
+        totalBooks: Int,
+    ): OrganizeRunEvent {
+        val attempt = runCatchingCancellable { executor.execute(entry) }
+        val result = attempt.getOrElse { AppResult.Failure(InternalError(debugInfo = it.message)) }
+        return when (result) {
+            is AppResult.Success -> {
+                logger.debug { "organize moved book ${entry.bookId}: ${entry.fromDir} → ${entry.toDir}" }
+                OrganizeRunEvent.BookMoved(
+                    bookId = entry.bookId,
+                    toPath = entry.toRootRelPath,
+                    completed = completed,
+                    totalBooks = totalBooks,
+                )
+            }
+
+            is AppResult.Failure -> {
+                logger.warn(attempt.exceptionOrNull()) {
+                    "organize move failed for book ${entry.bookId}: ${entry.fromDir} → ${entry.toDir}: " +
+                        result.error.surfacedLogLine()
+                }
+                OrganizeRunEvent.BookFailed(
+                    bookId = entry.bookId,
+                    reason = result.error.message,
+                    completed = completed,
+                    totalBooks = totalBooks,
+                )
+            }
         }
-        runState.emit(runId, OrganizeRunEvent.Completed(movedBooks = moved, failedBooks = failed))
     }
 
     /** Probes every live library folder root; the first unwritable one's typed error, or null when all are writable. */

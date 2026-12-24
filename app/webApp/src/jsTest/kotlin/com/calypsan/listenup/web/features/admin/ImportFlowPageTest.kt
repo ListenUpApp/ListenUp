@@ -15,8 +15,11 @@ import com.calypsan.listenup.core.AbsItemId
 import com.calypsan.listenup.core.AbsUserId
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.web.awaitFrame
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -32,13 +35,14 @@ internal fun absUser(
     id: String = "au1",
     username: String = "ada",
     email: String? = "ada@example.com",
+    suggestedUserId: UserId? = null,
 ): AbsUserMatch =
     AbsUserMatch(
         absUserId = AbsUserId(id),
         absUsername = username,
         absEmail = email,
-        suggestedUserId = null,
-        confidence = MatchTier.STRONG,
+        suggestedUserId = suggestedUserId,
+        confidence = if (suggestedUserId == null) MatchTier.UNMATCHED else MatchTier.STRONG,
     )
 
 internal fun absItem(
@@ -253,6 +257,47 @@ class ImportFlowPageTest :
                 .querySelectorAll(".iflow-row-n")
                 .asList()
                 .mapNotNull { (it as HTMLElement).textContent } shouldContainExactly ["ada", "grace"]
+        }
+
+        // The picker's full-width box once took the whole row, so the name beside it was in the DOM
+        // and 0px wide: the admin saw a column of pickers and not whose each one was.
+        test("a listener's name keeps its room beside the picker, on a desktop and on a phone") {
+            for (width in ["760px", "340px"]) {
+                val host = page(review(userMatches = [absUser(username = "ada")]))
+                host.classList.add("luw")
+                host.style.width = width
+
+                val name = host.querySelector(".iflow-row-n") as HTMLElement
+                val row = host.querySelector(".iflow-row") as HTMLElement
+
+                withClue("name at $width") { name.clientWidth shouldBeGreaterThan 100 }
+                withClue("row at $width") { row.scrollWidth shouldBeLessThanOrEqual row.clientWidth }
+            }
+        }
+
+        test("the server's suggested match is offered, and one click takes it") {
+            val mapped = mutableListOf<Pair<String, String>>()
+            val host =
+                page(
+                    review(userMatches = [absUser(id = "au7", username = "ada", suggestedUserId = UserId("u1"))]),
+                    onMapUser = { match, userId -> mapped += match.absUserId.value to userId.value },
+                )
+
+            host.textContent.orEmpty() shouldContain "Suggested: Ada"
+            labelled(host, "Accept Ada for ada").shouldNotBeNull().click()
+            awaitFrame()
+
+            mapped shouldContainExactly ["au7" to "u1"]
+        }
+
+        test("a suggestion goes away once the listener is decided, or when its account is not in the list") {
+            val match = absUser(id = "au7", suggestedUserId = UserId("u1"))
+            val decided =
+                page(review(userMatches = [match], userMappings = mapOf(AbsUserId("au7") to UserId("u1"))))
+            val skipped = page(review(userMatches = [match], skippedUsers = setOf(AbsUserId("au7"))))
+            val unknown = page(review(userMatches = [match], listenupUsers = []))
+
+            [decided, skipped, unknown].forEach { it.querySelector(".iflow-suggest").shouldBeNull() }
         }
 
         test("mapping a listener reports the pair") {
