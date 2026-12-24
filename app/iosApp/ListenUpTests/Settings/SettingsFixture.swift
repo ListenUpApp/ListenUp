@@ -24,11 +24,12 @@ enum SettingsFixture {
         ratingSources: [RatingSourceRowModel] = [ratingSource],
         hardcover: HardcoverSourceModel? = hardcoverSource,
         areSourcesSettled: Bool = true,
-        support: OptionAvailability = .available
+        holdNewBooks: OptionAvailability = .available,
+        metadataRegion: OptionAvailability = .available
     ) -> AdminSettingsReadyModel {
         AdminSettingsReadyModel(
             serverName: "Home", remoteUrl: "https://books.example", holdNewBooksForReview: false,
-            holdNewBooksAvailability: support, metadataRegionAvailability: support,
+            holdNewBooksAvailability: holdNewBooks, metadataRegionAvailability: metadataRegion,
             pushNotificationsEnabled: true, metadataRegion: "us", ratingSources: ratingSources, hardcover: hardcover,
             areSourcesSettled: areSourcesSettled, isDirty: false, isSaving: false, error: nil
         )
@@ -44,6 +45,8 @@ enum SettingsFixture {
     /// Settings as saved. The server supports everything unless told otherwise.
     static func saved(
         isLoading: Bool,
+        isBedtimeOn: Bool = true,
+        deviceZone: TimeZoneEntry? = nil,
         bedtime: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
         timeZone: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
         timerOff: any FeatureAvailability = FeatureAvailabilityAvailable.shared
@@ -52,10 +55,10 @@ enum SettingsFixture {
             isLoading: isLoading, isSyncing: false, syncError: nil, defaultPlaybackSpeed: 1, defaultVolumeBoostDb: 0,
             defaultSkipForwardSec: 30, defaultSkipBackwardSec: 10, defaultSleepTimerMin: 30,
             bedtime: BedtimeSettings(
-                enabled: true, window: BedtimeWindow(startMinute: 1_320, endMinute: 420),
+                enabled: isBedtimeOn, window: BedtimeWindow(startMinute: 1_320, endMinute: 420),
                 length: SleepTimerModeDuration(minutes: 30)
             ),
-            statsTimeZone: StatsTimeZoneAutomatic.shared, deviceZone: nil,
+            statsTimeZone: StatsTimeZoneAutomatic.shared, deviceZone: deviceZone,
             bedtimeAvailability: bedtime, statsTimeZoneAvailability: timeZone, sleepTimerOffAvailability: timerOff,
             themeMode: .system,
             dynamicColorsEnabled: false, autoRewindEnabled: true, wifiOnlyDownloads: true, hapticFeedbackEnabled: true,

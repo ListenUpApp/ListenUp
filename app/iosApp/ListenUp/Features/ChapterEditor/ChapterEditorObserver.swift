@@ -152,7 +152,7 @@ final class ChapterEditorObserver {
         viewModel.save()
     }
 
-    private func apply(_ state: ChapterEditorUiState) {
+    func apply(_ state: ChapterEditorUiState) {
         switch state.sealedType() {
         case .loading:
             phase = .loading

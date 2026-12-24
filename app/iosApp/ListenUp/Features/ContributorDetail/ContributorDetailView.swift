@@ -146,7 +146,7 @@ struct ContributorDetailView: View {
 
     // MARK: - Menu
 
-    private func moreMenu(_ observer: ContributorDetailObserver) -> some View {
+    func moreMenu(_ observer: ContributorDetailObserver) -> some View {
         Menu {
             if observer.canEditMetadata {
                 Button {
@@ -200,7 +200,7 @@ struct ContributorDetailView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private func content(observer: ContributorDetailObserver) -> some View {
+    func content(observer: ContributorDetailObserver) -> some View {
         DetailColumnsReader { columns in
             switch columns {
             case .split(let railWidth): iPadLayout(observer: observer, railWidth: railWidth)
