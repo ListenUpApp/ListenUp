@@ -246,6 +246,48 @@ class JumpUndoEndsTest :
             }
         }
 
+        [true, false].forEach { isPlaying ->
+            val state = if (isPlaying) "playing" else "paused"
+            test("a caller waiting for the book jumped to hears at once that Undo went back to another, $state") {
+                jumpSpec {
+                    savePlace(bookB, PLACE_IN_B)
+                    playing(bookA, PLACE_IN_A)
+                    if (!isPlaying) pause()
+                    server.hold()
+                    val undo = jump.jump(bookB, JUMPED_TO)
+                    testScope.runCurrent()
+                    val start = CallerStart(bookB)
+                    session.session.playBookFor(start)
+                    testScope.runCurrent()
+                    start.hasEnded shouldBe false
+
+                    undo.undo()
+                    testScope.runCurrent()
+
+                    start.hasEnded shouldBe true
+                }
+            }
+        }
+
+        test("a caller waiting for a book hears at once that Undo paused it again") {
+            jumpSpec {
+                playing(bookA, PLACE_IN_A)
+                pause()
+                val undo = jump.jump(bookA, JUMPED_TO)
+                testScope.runCurrent()
+                val start = CallerStart(bookA)
+                session.session.playBookFor(start)
+                testScope.runCurrent()
+                start.hasEnded shouldBe false
+
+                undo.undo()
+                testScope.runCurrent()
+
+                manager.playing.value shouldBe false
+                start.hasEnded shouldBe true
+            }
+        }
+
         test("closing the offer leaves the jump standing, and its Undo does nothing") {
             jumpSpec {
                 savePlace(bookB, PLACE_IN_B)

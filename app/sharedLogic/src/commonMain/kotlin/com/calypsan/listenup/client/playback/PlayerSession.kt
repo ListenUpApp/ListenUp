@@ -523,7 +523,10 @@ class PlayerSession(
             engine = engine,
             stage = stage,
             loadedNow = ::loadedOrNull,
-            takeOver = callerClaim::release,
+            takeOver = { playing ->
+                callerClaim.release()
+                if (playing == null) awaitedStarts.closed() else awaitedStarts.replacedBy(playing)
+            },
             seek = ::seekEngineTo,
             play = { bookId ->
                 retries.asked(bookId, PlaybackStart.GoOn)

@@ -19,8 +19,9 @@ internal data class PlayerStanding(
 
 /**
  * [PlayerSession]'s part in undoing a jump ([PlaceJump]): how the player stands before one, and the way back to that.
- * Going back is the listener's doing, so it takes over ([takeOver]) whatever a caller had begun.
  *
+ * @property takeOver going back is the listener's doing, so it takes over whatever a caller had begun. It is told the
+ * book that plays on after it, or null when the player falls quiet.
  * @property seek moves the engine's playhead.
  * @property play loads a book afresh and plays on from its saved place, a finished one still finished.
  * @property rest holds a book at its saved place, ready for Play.
@@ -29,7 +30,7 @@ internal class PlayerWayBack(
     private val engine: PlayerEngine,
     private val stage: StateFlow<SessionStage?>,
     private val loadedNow: () -> PlayerSessionState.Loaded?,
-    private val takeOver: () -> Unit,
+    private val takeOver: (playing: BookId?) -> Unit,
     private val seek: (Long) -> Unit,
     private val play: (BookId) -> Unit,
     private val rest: (BookId) -> Unit,
@@ -54,7 +55,7 @@ internal class PlayerWayBack(
     fun moveBackTo(standing: PlayerStanding): Boolean {
         val positionMs = standing.positionMs ?: return false
         if (!isHeldReady(standing.bookId)) return false
-        takeOver()
+        takeOver(standing.bookId.takeIf { standing.isPlaying })
         seek(positionMs)
         if (!standing.isPlaying) engine.pause()
         return true
@@ -77,7 +78,7 @@ internal class PlayerWayBack(
         bookId: BookId,
         isPlaying: Boolean,
     ) {
-        takeOver()
+        takeOver(bookId.takeIf { isPlaying })
         if (!isPlaying) return rest(bookId)
         if (engine.loadedBookId.value == bookId) engine.pause()
         play(bookId)
