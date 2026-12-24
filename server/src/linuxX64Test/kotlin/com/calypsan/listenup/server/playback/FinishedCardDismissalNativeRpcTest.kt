@@ -85,10 +85,12 @@ class FinishedCardDismissalNativeRpcTest :
                                 readingOrderEntryId = "part-1",
                                 listeningCountsFrom = 7L,
                                 partsQuestionAt = 8L,
+                                finishRecordedAt = 6L,
                             ),
                         )
 
                     received.map { it.finishedCardDismissedAt } shouldBe [9L]
+                    received.map { it.finishRecordedAt } shouldBe [6L]
                     val position = (answer as AppResult.Success).data.position
                     position.finishedCardDismissedAt shouldBe 9L
                     // What a position says about the parts of its book travels the same way.

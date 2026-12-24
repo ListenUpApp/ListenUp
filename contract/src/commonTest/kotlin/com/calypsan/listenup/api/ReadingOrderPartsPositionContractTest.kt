@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 
 /** What a position says about the parts of its book rides under stable names, and is additive in both directions. */
 class ReadingOrderPartsPositionContractTest :
@@ -33,6 +34,27 @@ class ReadingOrderPartsPositionContractTest :
 
             names.forEach { json shouldContain it }
             contractJson.decodeFromString<RecordPositionRequest>(json) shouldBe request
+        }
+
+        test("the time a finish was made is sent under its own name, and only the request has it") {
+            val request =
+                RecordPositionRequest(
+                    bookId = "b1",
+                    positionMs = 0L,
+                    lastPlayedAt = 5L,
+                    finished = true,
+                    playbackSpeed = 1.0f,
+                    currentChapterId = null,
+                    finishRecordedAt = 4L,
+                )
+            val json = contractJson.encodeToString(request)
+
+            json shouldContain "\"finishRecordedAt\":4"
+            contractJson.decodeFromString<RecordPositionRequest>(json) shouldBe request
+            // Left out when an app has nothing to say, so an older server sees the request it knows.
+            val without = request.copy(finishRecordedAt = null)
+            contractJson.encodeToString(without) shouldNotContain "finishRecordedAt"
+            contractJson.decodeFromString<RecordPositionRequest>(contractJson.encodeToString(without)) shouldBe without
         }
 
         test("so does the stored position") {
@@ -66,6 +88,7 @@ class ReadingOrderPartsPositionContractTest :
                 )
 
             [legacy.readingOrderEntryId, legacy.listeningCountsFrom, legacy.partsQuestionAt] shouldBe [null, null, null]
+            legacy.finishRecordedAt shouldBe null
         }
 
         test("neither does a position from a server that doesn't") {

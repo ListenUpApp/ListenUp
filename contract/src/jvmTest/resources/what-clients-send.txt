@@ -222,7 +222,7 @@ ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
 ReadingOrderService.removeReadingOrderEntry(id, entryId)
 ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
 
-[READING_ORDER_PARTS] new #a83bcdeb4f48
+[READING_ORDER_PARTS] new #0896bbbda12f
 ReadingOrderPart.bookId
 ReadingOrderPart.first
 ReadingOrderPart.last
@@ -234,6 +234,7 @@ ReadingOrderService.addReadingOrderPart(id, entryId, part)
 ReadingOrderService.changeReadingOrderPart(id, entryId, part)
 ReadingOrderService.markReadingOrderPart(entryId, finishedAt, countsFrom)
 ReadingOrderService.restoreReadingOrderPart(id, entryId)
+RecordPositionRequest.finishRecordedAt
 RecordPositionRequest.listeningCountsFrom
 RecordPositionRequest.partsQuestionAt
 RecordPositionRequest.readingOrderEntryId

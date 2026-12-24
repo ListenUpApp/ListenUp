@@ -108,7 +108,8 @@ interface ReadingOrderService {
      * listening from [countsFrom] on counts for it. Both replace what was stored, null included, so undoing a mark is
      * sending the earlier one. A time in the future becomes now. `NotFound` when the caller can't see the part.
      *
-     * Finishing the whole book later clears [countsFrom] on all its parts; [finishedAt] stays.
+     * [countsFrom] doesn't outlive a finish of the whole book made at that time or later: that finish clears it on all
+     * the book's parts, or, if it reached the server first, [countsFrom] isn't stored. [finishedAt] stays.
      */
     suspend fun markReadingOrderPart(
         entryId: ReadingOrderEntryId,

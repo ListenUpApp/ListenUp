@@ -90,7 +90,13 @@ class PlaybackPositionRepository(
             cascade = cascade,
             findByBookIds = ::findByBookIds,
             upsertInOpenTransaction = { value, suppressed, userId ->
-                val _ = storePlace(value, userId = userId, edit = EntryEdit(this, suppressed, capture = null))
+                val _ =
+                    storePlace(
+                        value = value,
+                        userId = userId,
+                        finishRecordedAt = null,
+                        edit = EntryEdit(this, suppressed, capture = null),
+                    )
             },
         )
 
@@ -270,6 +276,8 @@ class PlaybackPositionRepository(
      *
      * [readingOrderEntryId] is the part in a reading order this place was reached in. It belongs to the place, so it is
      * stored exactly as given with a write that wins, null included, and dropped with one that loses.
+     *
+     * [finishRecordedAt] is when the reader acted to finish the book; without it a finish was made at [lastPlayedAt].
      */
     suspend fun recordPosition(
         userId: String,
@@ -290,6 +298,7 @@ class PlaybackPositionRepository(
         readingOrderEntryId: String? = null,
         listeningCountsFrom: Long? = null,
         partsQuestionAt: Long? = null,
+        finishRecordedAt: Long? = null,
     ): AppResult<PlaybackPositionSyncPayload> =
         recordPositionDetailed(
             userId = userId,
@@ -310,6 +319,7 @@ class PlaybackPositionRepository(
             readingOrderEntryId = readingOrderEntryId,
             listeningCountsFrom = listeningCountsFrom,
             partsQuestionAt = partsQuestionAt,
+            finishRecordedAt = finishRecordedAt,
         ).map { it.position }
 
     /**
@@ -336,6 +346,7 @@ class PlaybackPositionRepository(
         readingOrderEntryId: String? = null,
         listeningCountsFrom: Long? = null,
         partsQuestionAt: Long? = null,
+        finishRecordedAt: Long? = null,
     ): AppResult<RecordPositionResult> {
         val now = clock.now().toEpochMilliseconds()
         // Clamp #1 (persisted): a device with a clock set into the future must not be able to plant
@@ -421,7 +432,7 @@ class PlaybackPositionRepository(
                         createdAt = 0L,
                         deletedAt = null,
                     )
-                val written = savePlace(payload, userId)
+                val written = savePlace(payload, userId = userId, finishRecordedAt = finishRecordedAt)
                 // Fired after the commit, each step in its own transactions: see the class KDoc.
                 AppResult.Success(RecordPositionResult(position = written, accepted = true, serverNowMs = now)) to
                     PositionCascadeEvent(
@@ -443,28 +454,41 @@ class PlaybackPositionRepository(
     private suspend fun savePlace(
         value: PlaybackPositionSyncPayload,
         userId: String,
+        finishRecordedAt: Long?,
     ): PlaybackPositionSyncPayload {
         val isSuppressed = isFirehoseSuppressed()
         val capture = currentCoroutineContext()[FrameCapture.Key]
         return suspendTransaction(db) {
-            storePlace(value, userId = userId, edit = EntryEdit(this, isSuppressed, capture))
+            storePlace(
+                value = value,
+                userId = userId,
+                finishRecordedAt = finishRecordedAt,
+                edit = EntryEdit(this, isSuppressed, capture),
+            )
         }
     }
 
     /**
-     * Stores [value] as part of [edit]. When that records a finish of the book, whichever way it came about, the
-     * reader's marks on its parts give way to it in the same transaction ([ReadingOrderPartMarkRepository.bookFinished]).
-     * A finish is made at its `lastPlayedAt`; `finishedAt` is the day the reader picked for it, which can be long ago.
+     * Stores [value] as part of [edit]. Every place that can finish a book is stored here, whether it was finished by
+     * hand, by playing, in an old app or by an import. So this is where a finish gets the time it was made, and where
+     * the reader's marks on the book's parts give way to it ([ReadingOrderPartMarkRepository.bookFinished]).
+     *
+     * That time is when the reader acted, [finishRecordedAt] or else the write's own `lastPlayedAt`, and never the day
+     * they gave the finish, which can be long ago. A time ahead of this server's clock is now: a fast device clock must
+     * not outdo what they say about a part later.
      */
     private fun storePlace(
         value: PlaybackPositionSyncPayload,
         userId: String,
+        finishRecordedAt: Long?,
         edit: EntryEdit,
     ): PlaybackPositionSyncPayload =
         with(edit.transaction) {
             // Revision first: it makes this transaction a writer before it reads, so nothing changes underneath it.
             val revision = nextRevision()
-            val before = if (value.finished) readPayload(value.id) else null
+            val now = clock.now().toEpochMilliseconds()
+            val sentMadeAt = finishRecordedAt?.takeIf { it > 0 }?.coerceAtMost(now)
+            val isNewFinish = value.recordsFinishAfter(finishOnRecord(value.id), sentMadeAt)
             val [saved, event] =
                 upsertEventInOpenTransaction(
                     value = value,
@@ -473,16 +497,23 @@ class PlaybackPositionRepository(
                     revision = revision,
                 )
             if (!edit.isSuppressed) captureAfterCommit(edit.capture, event)
-            if (value.recordsFinishAfter(before)) {
-                partMarks?.bookFinished(
-                    userId = userId,
-                    bookId = value.bookId,
-                    finishMadeAt = value.lastPlayedAt,
-                    edit = edit,
-                )
+            if (isNewFinish) {
+                val madeAt = sentMadeAt ?: min(value.lastPlayedAt, now)
+                val _ = db.playbackPositionsQueries.setFinishRecordedAt(at = madeAt, id = value.id)
+                partMarks?.bookFinished(userId = userId, bookId = value.bookId, finishMadeAt = madeAt, edit = edit)
+            } else if (!value.finished) {
+                val _ = db.playbackPositionsQueries.setFinishRecordedAt(at = null, id = value.id)
             }
             saved
         }
+
+    /** The finish the live position [id] holds, or null when the book is open. Runs in the open transaction. */
+    private fun finishOnRecord(id: String): RecordedFinish? =
+        db.playbackPositionsQueries
+            .selectById(id)
+            .executeAsOneOrNull()
+            ?.takeIf { it.finished == 1L && it.deleted_at == null }
+            ?.let { RecordedFinish(it.toSyncPayload(), madeAt = it.finish_recorded_at) }
 
     /**
      * When [stored] was finished, if that finish was cut short: the database failed, or the server stopped, after

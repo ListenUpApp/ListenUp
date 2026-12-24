@@ -21,6 +21,7 @@ import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
@@ -62,6 +63,7 @@ private class Finishes(
         at: Long,
         finished: Boolean,
         finishedAt: Long? = null,
+        recordedAt: Long? = null,
     ) = positions.recordPosition(
         userId = "jess",
         bookId = "tales",
@@ -71,7 +73,15 @@ private class Finishes(
         playbackSpeed = 1.0f,
         currentChapterId = null,
         finishedAt = finishedAt,
+        finishRecordedAt = recordedAt,
     )
+
+    /** The time the finish on record was made, as the server keeps it. */
+    fun finishRecordedAt(): Long? =
+        deps.dbs.sql.playbackPositionsQueries
+            .finishRecordedAt(user_id = "jess", book_id = "tales")
+            .executeAsOneOrNull()
+            ?.finish_recorded_at
 }
 
 private fun finishes(block: suspend Finishes.() -> Unit) =
@@ -149,6 +159,7 @@ class ReadingOrderPartMarksFinishTest :
                 markOn("p1").countsFrom shouldBe NOW - 9_000
                 positions.recordAllForImport([imported(NOW - 1_000)])
                 markOn("p1").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW - 1_000
             }
         }
 
@@ -195,6 +206,122 @@ class ReadingOrderPartMarksFinishTest :
                 markOn("p1") shouldBe stored
                 save(NOW, finished = true, finishedAt = NOW - 2 * DAY)
                 markOn("p1").countsFrom shouldBe null
+            }
+        }
+
+        test("a finish from an app that says only that the book is finished clears it") {
+            finishes {
+                mark("p1", countsFrom = NOW - 5_000)
+                save(NOW - 1_000, finished = true)
+                markOn("p1").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW - 1_000
+            }
+        }
+
+        test("a mark that arrives after a finish made later, or at the same moment, no longer moves the start of counting") {
+            finishes {
+                save(NOW - 5_000, finished = true, finishedAt = NOW - DAY)
+                mark("p1", finishedAt = 5, countsFrom = NOW - 6_000)
+                markOn("p1").let { mark -> [mark.finishedAt, mark.countsFrom] shouldBe [5L, null] }
+                mark("p2", countsFrom = NOW - 5_000)
+                markOn("p2").countsFrom shouldBe null
+                mark("p2", countsFrom = NOW - 4_999)
+                markOn("p2").countsFrom shouldBe NOW - 4_999
+            }
+        }
+
+        test("on equal times the finish wins, whichever comes first") {
+            finishes {
+                mark("p1", countsFrom = NOW - 5_000)
+                save(NOW - 5_000, finished = true, finishedAt = NOW - DAY)
+                markOn("p1").countsFrom shouldBe null
+                mark("p1", countsFrom = NOW - 5_000)
+                markOn("p1").countsFrom shouldBe null
+            }
+        }
+
+        test("a late mark is answered even when nothing of it is left to store") {
+            finishes {
+                save(NOW - 5_000, finished = true)
+                mark("p1")
+                mark("p1", countsFrom = NOW - 6_000)
+                val first = markOn("p1")
+                mark("p1", countsFrom = NOW - 6_000)
+                markOn("p1").revision shouldBeGreaterThan first.revision
+            }
+        }
+
+        test("a save that replaced a queued finish keeps the time the finish was made, so a mark in between stands") {
+            finishes {
+                mark("p1", countsFrom = NOW - 3_000)
+                mark("p2", countsFrom = NOW - 6_000)
+                save(NOW - 1_000, finished = true, finishedAt = NOW - DAY, recordedAt = NOW - 5_000)
+                markOn("p1").countsFrom shouldBe NOW - 3_000
+                markOn("p2").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW - 5_000
+            }
+        }
+
+        test("a fast clock can't make a finish, or a mark, later than now") {
+            finishes {
+                save(NOW + 1_000, finished = true, recordedAt = NOW + DAY)
+                finishRecordedAt() shouldBe NOW
+                (deps.clock as MutableClock).instant += 10.milliseconds
+                mark("p1", countsFrom = NOW + DAY)
+                markOn("p1").countsFrom shouldBe NOW + 10
+            }
+        }
+
+        test("without its own time, a finish from a fast clock is made now as well") {
+            finishes {
+                save(NOW + 1_000, finished = true)
+                finishRecordedAt() shouldBe NOW
+            }
+        }
+
+        test("a second save of a finished book leaves the recorded time, and a finish after a re-listen moves it") {
+            finishes {
+                save(NOW - 9_000, finished = true, finishedAt = NOW - DAY, recordedAt = NOW - 9_000)
+                save(NOW - 8_000, finished = true, finishedAt = NOW - DAY)
+                save(NOW - 7_000, finished = true)
+                save(NOW - 6_000, finished = true, finishedAt = NOW - DAY, recordedAt = NOW - 9_000)
+                finishRecordedAt() shouldBe NOW - 9_000
+
+                save(NOW - 5_000, finished = false)
+                finishRecordedAt() shouldBe null
+                save(NOW - 4_000, finished = true, finishedAt = NOW - 4_000)
+                finishRecordedAt() shouldBe NOW - 4_000
+            }
+        }
+
+        test("a re-listen that happened offline, and only shows as another finish, moves it too") {
+            finishes {
+                save(NOW - 9_000, finished = true, finishedAt = NOW - 9_000)
+                save(NOW - 5_000, finished = true, finishedAt = NOW - 5_000)
+                finishRecordedAt() shouldBe NOW - 5_000
+                save(NOW - 1_000, finished = true, finishedAt = NOW - 5_000, recordedAt = NOW - 2_000)
+                finishRecordedAt() shouldBe NOW - 2_000
+            }
+        }
+
+        test("answering the question about the parts leaves the recorded time alone") {
+            finishes {
+                save(NOW - 5_000, finished = true)
+                positions.recordPosition(
+                    userId = "jess",
+                    bookId = "tales",
+                    positionMs = 0,
+                    lastPlayedAt = NOW - 6_000,
+                    finished = false,
+                    playbackSpeed = 1.0f,
+                    currentChapterId = null,
+                    partsQuestionAt = NOW,
+                )
+                positions
+                    .getPosition("jess", "tales")
+                    .shouldNotBeNull()
+                    .partsQuestionAt shouldBe NOW
+                finishRecordedAt() shouldBe NOW - 5_000
             }
         }
 

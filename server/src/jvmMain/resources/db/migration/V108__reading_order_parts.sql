@@ -51,3 +51,6 @@ ALTER TABLE playback_positions ADD COLUMN reading_order_entry_id TEXT;
 ALTER TABLE playback_positions ADD COLUMN listening_counts_from INTEGER;
 -- When the reader last answered whether finishing its parts finishes the book, epoch ms. It only ever rises.
 ALTER TABLE playback_positions ADD COLUMN parts_question_at INTEGER;
+-- When the reader acted to finish the book, epoch ms: not finished_at, the day they gave it, and not last_played_at,
+-- which later saves of the finished book move on. NULL while unfinished, and for books finished before this. Server only.
+ALTER TABLE playback_positions ADD COLUMN finish_recorded_at INTEGER;

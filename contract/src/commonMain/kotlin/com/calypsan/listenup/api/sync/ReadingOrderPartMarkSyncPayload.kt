@@ -17,7 +17,10 @@ data class ReadingOrderPartMarkSyncPayload(
     @SerialName("entryId") val entryId: String,
     /** When they marked the part as finished, epoch ms; null when they haven't. */
     @SerialName("finishedAt") val finishedAt: Long? = null,
-    /** Only listening from here on counts for the part, epoch ms; null when all of it does. Finishing the book clears it. */
+    /**
+     * Only listening from here on counts for the part, epoch ms; null when all of it does. A finish of the book made
+     * at that time or later clears it, whichever of the two reaches the server first.
+     */
     @SerialName("countsFrom") val countsFrom: Long? = null,
     /** Sync revision counter — bumped on every write. */
     @SerialName("revision") override val revision: Long,

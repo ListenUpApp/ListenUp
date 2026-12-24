@@ -146,6 +146,10 @@ class ReadingOrderPartMarkRepository(
      * Stores [finishedAt] and [countsFrom] as what [userId] says about the part [entryId], or returns false, writing
      * nothing, when the part or its order is gone. The check and the write share one transaction that holds the write
      * lock before it reads. Saying the same again writes nothing.
+     *
+     * A mark can arrive after a finish of the whole book that was made later, or at the same moment. [countsFrom], the
+     * time the mark was made, is then not stored: [bookFinished] would have cleared it had it come first. The row is
+     * written all the same, so that the device that sent it hears so.
      */
     internal suspend fun mark(
         entryId: String,
@@ -164,13 +168,16 @@ class ReadingOrderPartMarkRepository(
                     db.readingOrdersQueries.isLive(part.reading_order_id).executeAsOne()
             val id = markId(userId, entryId)
             val stored = readPayload(id)?.takeIf { it.deletedAt == null }
-            if (isThere && (stored?.finishedAt != finishedAt || stored?.countsFrom != countsFrom)) {
+            val finishMadeAt = if (isThere) finishRecordedAt(userId, part.book_id) else null
+            val standing = countsFrom?.takeIf { finishMadeAt == null || it > finishMadeAt }
+            val isNews = stored?.finishedAt != finishedAt || stored?.countsFrom != standing || standing != countsFrom
+            if (isThere && isNews) {
                 val mark =
                     ReadingOrderPartMarkSyncPayload(
                         id = id,
                         entryId = entryId,
                         finishedAt = finishedAt,
-                        countsFrom = countsFrom,
+                        countsFrom = standing,
                         revision = revision,
                         updatedAt = 0,
                         createdAt = 0,
@@ -187,6 +194,16 @@ class ReadingOrderPartMarkRepository(
             isThere
         }
     }
+
+    /** When [userId] finished [bookId], if it is finished and that is known. */
+    private fun finishRecordedAt(
+        userId: String,
+        bookId: String,
+    ): Long? =
+        db.playbackPositionsQueries
+            .finishRecordedAt(user_id = userId, book_id = bookId)
+            .executeAsOneOrNull()
+            ?.finish_recorded_at
 
     /**
      * Clears everyone's marks on the part [entryId] as part of [edit]: it was given other chapters, so what they said
@@ -209,7 +226,7 @@ class ReadingOrderPartMarkRepository(
 
     /**
      * Lets all of [userId]'s listening count again for every part of [bookId], as part of [edit]: they finished the
-     * whole book at [finishMadeAt], by their device's clock. Otherwise a finish dated before their mark would leave
+     * whole book at [finishMadeAt]. Otherwise a finish dated before their mark would leave
      * the part unfinished inside a finished book. What they said after that moment stands, however late the finish
      * arrives, and so does any part they marked as finished.
      */

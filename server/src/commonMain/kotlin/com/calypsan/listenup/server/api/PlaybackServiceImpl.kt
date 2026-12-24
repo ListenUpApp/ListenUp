@@ -201,6 +201,7 @@ internal class PlaybackServiceImpl(
             readingOrderEntryId = request.readingOrderEntryId,
             listeningCountsFrom = request.listeningCountsFrom,
             partsQuestionAt = request.partsQuestionAt,
+            finishRecordedAt = request.finishRecordedAt,
         )
     }
 

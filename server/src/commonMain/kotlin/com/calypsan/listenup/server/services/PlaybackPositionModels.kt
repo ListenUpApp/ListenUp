@@ -103,19 +103,28 @@ internal data class RisingTimes(
     ): Long? = listOfNotNull(stored, sent).maxOrNull()
 }
 
+/** A finish on record: the position that holds it, and when the reader made it, if that is known. */
+internal data class RecordedFinish(
+    val position: PlaybackPositionSyncPayload,
+    val madeAt: Long?,
+)
+
 /**
- * Whether storing this place over [before] records a finish of the book: it wasn't finished, or it gets another finish
- * date. Every other save of a finished book also says `finished`, so that alone means nothing new, and an app that
- * leaves the date out isn't changing it.
+ * Whether storing this place over [before] records a finish of the book. A book that was open is finished now. For one
+ * that was finished already, only a new finish counts, such as one after listening again on a device that was offline:
+ * every other save of a finished book says `finished` too. An app that says when it was made ([madeAt]) settles that;
+ * otherwise another finish date does.
  */
-internal fun PlaybackPositionSyncPayload.recordsFinishAfter(before: PlaybackPositionSyncPayload?): Boolean =
-    finished &&
-        (
-            before == null ||
-                !before.finished ||
-                before.deletedAt != null ||
-                (finishedAt != null && finishedAt != before.finishedAt)
-        )
+internal fun PlaybackPositionSyncPayload.recordsFinishAfter(
+    before: RecordedFinish?,
+    madeAt: Long?,
+): Boolean =
+    when {
+        !finished -> false
+        before == null -> true
+        madeAt != null -> before.madeAt == null || madeAt > before.madeAt
+        else -> finishedAt != null && finishedAt != before.position.finishedAt
+    }
 
 internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
     PlaybackPositionSyncPayload(

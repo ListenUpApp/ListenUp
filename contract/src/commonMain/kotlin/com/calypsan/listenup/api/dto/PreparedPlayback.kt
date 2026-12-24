@@ -104,6 +104,13 @@ data class RecordPositionRequest(
      * nothing about it. Merged as [finishedCardDismissedAt] is. See [PlaybackPositionSyncPayload.partsQuestionAt].
      */
     @SerialName("partsQuestionAt") val partsQuestionAt: Long? = null,
+    /**
+     * When the reader acted to finish the book, epoch ms, on a write that finishes it: not the day they gave the
+     * finish ([finishedAt]). A later save that replaces the finishing one before it was sent keeps this time, or what
+     * was said about a part in between would be lost. Null falls back to [lastPlayedAt]. See
+     * [com.calypsan.listenup.api.sync.ReadingOrderPartMarkSyncPayload.countsFrom].
+     */
+    @SerialName("finishRecordedAt") val finishRecordedAt: Long? = null,
 )
 
 /**
