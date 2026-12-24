@@ -24,7 +24,6 @@ import com.calypsan.listenup.api.sync.SyncDomains
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.sync.FirehoseSuppressed
 import com.calypsan.listenup.server.sync.FrameCapture
-import com.calypsan.listenup.server.sync.ReadingOrderBookRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -43,10 +42,10 @@ private val RO = ReadingOrderId("ro")
 
 private fun entry(id: String) = ReadingOrderEntryId(id)
 
-/** Subtree-only entries keyed by their own id: idempotent add and remove, the duplicate rule, the tolerant reorder (#962). */
+/** Whole-book entries keyed by their own id: idempotent add and remove, the duplicate rule, the tolerant reorder (#962). */
 class ReadingOrderMembershipTest :
     FunSpec({
-        test("add appends books from the order's subtree, each under the entry id the client minted") {
+        test("add appends books, each under the entry id the client minted") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -122,7 +121,7 @@ class ReadingOrderMembershipTest :
             }
         }
 
-        test("a book outside the subtree is BookOutsideSeries; a missing book is NotFound") {
+        test("a book from outside the order's series joins it as a guest; a missing book is NotFound") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -130,13 +129,14 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.cosmere, "URO")
-                    svc.addBookToReadingOrder(RO, BookId("cog"), entry("e1")).shouldFailWith<ReadingOrderError.BookOutsideSeries>()
+                    svc.addBookToReadingOrder(RO, BookId("cog"), entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc.addBookToReadingOrder(RO, BookId("ghost"), entry("e2")).shouldFailWith<ReadingOrderError.NotFound>()
+                    deps.bookIdsOf("ro") shouldContainExactly ["cog"]
                 }
             }
         }
 
-        test("an order on Mistborn can't take Cosmere's own book") {
+        test("an order on a sub-series takes a book of the series above it, and once is enough") {
             withSqlDatabase {
                 sql.seedTestLibraryAndFolder()
                 val deps = makeReadingOrderDeps(this)
@@ -144,9 +144,10 @@ class ReadingOrderMembershipTest :
                     val ids = deps.seedCosmere()
                     val svc = deps.serviceAs("simon", UserRole.ADMIN)
                     svc.createReadingOrder(RO, ids.mistborn, "Mistborn with novellas")
+                    svc.addBookToReadingOrder(RO, BookId("elantris"), entry("e1")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                     svc
-                        .addBookToReadingOrder(RO, BookId("elantris"), entry("e1"))
-                        .shouldFailWith<ReadingOrderError.BookOutsideSeries>()
+                        .addBookToReadingOrder(RO, BookId("elantris"), entry("e9"))
+                        .shouldFailWith<ReadingOrderError.AlreadyInOrder>()
                     svc.addBookToReadingOrder(RO, BookId("woa"), entry("e2")).shouldBeInstanceOf<AppResult.Success<Unit>>()
                 }
             }
@@ -518,7 +519,7 @@ class ReadingOrderMembershipTest :
                     val landing = LandsBeforeRead(sql, nth = 1) { landDelete("ro") }
 
                     shared
-                        .copy(members = ReadingOrderBookRepository(landing, shared.hierarchy.bus, SyncRegistry(), driver))
+                        .copy(serviceDb = landing)
                         .serviceAs("simon", UserRole.ADMIN)
                         .addBookToReadingOrder(RO, BookId("tfe"), entry("e1"))
                         .shouldFailWith<ReadingOrderError.NotFound>()

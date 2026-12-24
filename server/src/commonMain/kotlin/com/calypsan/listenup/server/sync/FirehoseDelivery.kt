@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.sync
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.sync.BookTagSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderBookSyncPayload
+import com.calypsan.listenup.api.sync.ReadingOrderPartSyncPayload
 import com.calypsan.listenup.api.sync.BookMoodSyncPayload
 import com.calypsan.listenup.api.sync.BookRatingSyncPayload
 import com.calypsan.listenup.api.sync.ExternalRatingSyncPayload
@@ -77,6 +78,9 @@ internal const val WORLD_EVENTS_DOMAIN = "world_events"
  */
 internal const val READING_ORDER_BOOKS_DOMAIN = "reading_order_books"
 
+/** Parts of books in reading orders (#1728), gated for the same reason: a row names a book and its chapters. */
+internal const val READING_ORDER_PARTS_DOMAIN = "reading_order_parts"
+
 /** The book-keyed junction domains whose live events [isBookJunctionEventHidden] gates on the payload's book. */
 private val BOOK_JUNCTION_DOMAINS =
     setOf(
@@ -85,6 +89,7 @@ private val BOOK_JUNCTION_DOMAINS =
         BOOK_RATINGS_DOMAIN,
         BOOK_EXTERNAL_RATINGS_DOMAIN,
         READING_ORDER_BOOKS_DOMAIN,
+        READING_ORDER_PARTS_DOMAIN,
         SITTINGS_DOMAIN,
     )
 
@@ -201,8 +206,8 @@ private suspend fun isActivityEventHidden(
 }
 
 /**
- * Whether a live `book_tags`/`book_moods`/`book_ratings`/`book_external_ratings`/`reading_order_books`/`sittings` event
- * must be withheld from `(userId, role)`.
+ * Whether a live `book_tags`/`book_moods`/`book_ratings`/`book_external_ratings`/`reading_order_books`/
+ * `reading_order_parts`/`sittings` event must be withheld from `(userId, role)`.
  *
  * Mirrors [isActivityEventHidden]: ROOT/ADMIN and Deleted tombstones always pass — a tombstone
  * strands no secret, and its payload is minimized to strip the pair anyway. Content events gate on
@@ -244,6 +249,7 @@ private fun junctionPayloadBookId(payload: Any?): String? =
         is BookRatingSyncPayload -> payload.bookId
         is ExternalRatingSyncPayload -> payload.bookId
         is ReadingOrderBookSyncPayload -> payload.bookId
+        is ReadingOrderPartSyncPayload -> payload.bookId
         is SittingSyncPayload -> payload.bookId
         else -> null
     }

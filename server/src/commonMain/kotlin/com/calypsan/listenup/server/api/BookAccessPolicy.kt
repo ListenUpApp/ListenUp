@@ -173,6 +173,12 @@ class BookAccessPolicy(
         role: UserRole,
     ): SqlFragment? = junctionIdsSql("reading_order_books", userId, role)
 
+    /** Visible `reading_order_parts` row ids (#1728) — a part is visible iff its book is. */
+    fun accessibleReadingOrderPartIdsSql(
+        userId: String,
+        role: UserRole,
+    ): SqlFragment? = junctionIdsSql("reading_order_parts", userId, role)
+
     /** Visible `sittings` row ids — a sitting is visible iff its book is, exactly like the activity feed. */
     fun accessibleSittingIdsSql(
         userId: String,

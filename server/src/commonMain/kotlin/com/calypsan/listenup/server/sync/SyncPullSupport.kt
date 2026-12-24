@@ -39,6 +39,7 @@ internal val BOOK_ID_MATCH_DOMAINS =
         // world_events' own book_id is only the anchor; WorldEventRepository.pullByIds resolves homes too.
         WORLD_EVENTS_DOMAIN,
         READING_ORDER_BOOKS_DOMAIN,
+        READING_ORDER_PARTS_DOMAIN,
         SITTINGS_DOMAIN,
     )
 
@@ -146,6 +147,8 @@ internal val ACCESS_FILTERS: Map<String, AccessFilterSpec> =
             AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleWorldEventIdsSql(userId, role) },
         READING_ORDER_BOOKS_DOMAIN to
             AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleReadingOrderBookIdsSql(userId, role) },
+        READING_ORDER_PARTS_DOMAIN to
+            AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleReadingOrderPartIdsSql(userId, role) },
         SITTINGS_DOMAIN to
             AccessFilterSpec.PerRow { policy, userId, role -> policy.accessibleSittingIdsSql(userId, role) },
         LIBRARY_FOLDERS_DOMAIN to AccessFilterSpec.RoleGatedHide(LIBRARY_FOLDERS_HIDDEN),

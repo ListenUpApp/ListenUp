@@ -1,0 +1,10 @@
+-- The entries of a reading order across their two tables, whole books and parts, which share one sequence of positions.
+
+-- Live entries of an order, first to last.
+selectLive:
+SELECT id, position, 0 AS is_part FROM reading_order_books
+WHERE reading_order_id = :reading_order_id AND deleted_at IS NULL
+UNION ALL
+SELECT id, position, 1 AS is_part FROM reading_order_parts
+WHERE reading_order_id = :reading_order_id AND deleted_at IS NULL
+ORDER BY position ASC, id ASC;
