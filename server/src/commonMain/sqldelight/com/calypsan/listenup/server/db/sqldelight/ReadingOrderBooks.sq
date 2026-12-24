@@ -57,11 +57,6 @@ SELECT * FROM reading_order_books
 WHERE reading_order_id = :reading_order_id AND deleted_at IS NULL
 ORDER BY position ASC, id ASC;
 
--- One past the highest live position, or 0 for an empty order.
-nextPosition:
-SELECT COALESCE(MAX(position) + 1, 0) FROM reading_order_books
-WHERE reading_order_id = :reading_order_id AND deleted_at IS NULL;
-
 insert:
 INSERT INTO reading_order_books (id, reading_order_id, book_id, position, created_at, updated_at, revision, deleted_at, client_op_id)
 VALUES (:id, :reading_order_id, :book_id, :position, :created_at, :updated_at, :revision, :deleted_at, :client_op_id);

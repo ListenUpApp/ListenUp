@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
@@ -140,6 +141,29 @@ private class RecordingReadingOrderService(
         bookId: BookId,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> = record("add $id ${bookId.value} $entryId")
+
+    override suspend fun addReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> = record("add part $id $entryId $part")
+
+    override suspend fun changeReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> = record("change part $id $entryId $part")
+
+    override suspend fun restoreReadingOrderPart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+    ): AppResult<Unit> = record("restore part $id $entryId")
+
+    override suspend fun markReadingOrderPart(
+        entryId: ReadingOrderEntryId,
+        finishedAt: Long?,
+        countsFrom: Long?,
+    ): AppResult<Unit> = record("mark part $entryId ${finishedAt ?: "never"} ${countsFrom ?: "always"}")
 
     override suspend fun removeReadingOrderEntry(
         id: ReadingOrderId,

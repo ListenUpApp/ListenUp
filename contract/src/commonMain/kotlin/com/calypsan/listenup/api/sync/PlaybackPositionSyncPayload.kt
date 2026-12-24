@@ -65,6 +65,23 @@ data class PlaybackPositionSyncPayload(
      * because dismissing a card is not listening and must never count as a listening day.
      */
     @SerialName("finishedCardDismissedAt") val finishedCardDismissedAt: Long? = null,
+    /**
+     * The part in a reading order the reader was in at this place, by its entry id, or null when they played the book
+     * itself (#1728). Every write replaces it, so the next device resumes the part, or the book, whichever came last.
+     * The part may be gone since.
+     */
+    @SerialName("readingOrderEntryId") val readingOrderEntryId: String? = null,
+    /**
+     * Only listening from here on counts for the parts of this book, epoch ms; null when all of it does. Discarding the
+     * book's progress raises it: the listening itself stays in the history. Monotonic like [finishedCardDismissedAt].
+     */
+    @SerialName("listeningCountsFrom") val listeningCountsFrom: Long? = null,
+    /**
+     * When the reader last answered, on any device, whether finishing its parts finishes this book, epoch ms; null when
+     * they were never asked. It is asked again only after a later [listeningCountsFrom]. Monotonic like
+     * [finishedCardDismissedAt].
+     */
+    @SerialName("partsQuestionAt") val partsQuestionAt: Long? = null,
     override val revision: Long,
     val updatedAt: Long,
     val createdAt: Long,

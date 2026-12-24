@@ -1,0 +1,79 @@
+-- reading_order_part_marks (#1728): what each user marked by hand on a part of a reading order. Syncable,
+-- soft-deletable, revision-tracked, and userScoped — every row carries its owner's user_id, so the per-user substrate
+-- variants filter every pull/digest by that user. `id` is "<user_id>:<entry_id>".
+-- Column set matches V108__reading_order_parts.sql exactly.
+CREATE TABLE reading_order_part_marks (
+    id               TEXT    NOT NULL PRIMARY KEY,
+    user_id          TEXT    NOT NULL,
+    entry_id         TEXT    NOT NULL,
+    finished_at      INTEGER,
+    counts_from      INTEGER,
+    created_at       INTEGER NOT NULL,
+    updated_at       INTEGER NOT NULL,
+    revision         INTEGER NOT NULL,
+    deleted_at       INTEGER,
+    client_op_id     TEXT
+);
+
+CREATE UNIQUE INDEX idx_reading_order_part_marks_user_entry ON reading_order_part_marks(user_id, entry_id);
+CREATE INDEX idx_reading_order_part_marks_entry ON reading_order_part_marks(entry_id) WHERE deleted_at IS NULL;
+CREATE INDEX idx_reading_order_part_marks_revision ON reading_order_part_marks(revision);
+
+-- Global substrate queries (kept for the base contract; the userScoped repo routes pull/digest
+-- through the *ForUser variants).
+
+existsById:
+SELECT EXISTS(SELECT 1 FROM reading_order_part_marks WHERE id = :id);
+
+softDeleteById:
+UPDATE reading_order_part_marks
+SET revision = :revision, updated_at = :updated_at, deleted_at = :deleted_at,
+    client_op_id = :client_op_id
+WHERE id = :id;
+
+selectIdsAboveRevision:
+SELECT id, revision FROM reading_order_part_marks WHERE revision > :cursor ORDER BY revision ASC LIMIT :limit;
+
+selectIdRevAtMost:
+SELECT id, revision FROM reading_order_part_marks WHERE deleted_at IS NULL AND revision <= :cursor;
+
+-- User-scoped substrate variants: user A's pull never observes user B's marks.
+
+selectIdsAboveRevisionForUser:
+SELECT id, revision FROM reading_order_part_marks
+WHERE user_id = :userId AND revision > :cursor
+ORDER BY revision ASC LIMIT :limit;
+
+selectIdRevAtMostForUser:
+SELECT id, revision FROM reading_order_part_marks
+WHERE user_id = :userId AND deleted_at IS NULL AND revision <= :cursor;
+
+-- Domain queries.
+
+selectById:
+SELECT * FROM reading_order_part_marks WHERE id = :id;
+
+selectByIds:
+SELECT * FROM reading_order_part_marks WHERE id IN :ids;
+
+-- Every live mark on a part, across users — what a change to other chapters clears.
+selectLiveForEntry:
+SELECT id, user_id FROM reading_order_part_marks
+WHERE entry_id = :entry_id AND deleted_at IS NULL;
+
+-- What still holds the parts of one book back for one user, up to a moment: what finishing that book clears. A part
+-- taken out of its order is included, because its marks count again when it is put back.
+selectCountingForBook:
+SELECT * FROM reading_order_part_marks
+WHERE user_id = :user_id AND deleted_at IS NULL AND counts_from <= :up_to
+  AND entry_id IN (SELECT id FROM reading_order_parts WHERE book_id = :book_id);
+
+insert:
+INSERT INTO reading_order_part_marks (id, user_id, entry_id, finished_at, counts_from, created_at, updated_at, revision, deleted_at, client_op_id)
+VALUES (:id, :user_id, :entry_id, :finished_at, :counts_from, :created_at, :updated_at, :revision, :deleted_at, :client_op_id);
+
+update:
+UPDATE reading_order_part_marks
+SET finished_at = :finished_at, counts_from = :counts_from, revision = :revision,
+    updated_at = :updated_at, deleted_at = :deleted_at, client_op_id = :client_op_id
+WHERE id = :id;

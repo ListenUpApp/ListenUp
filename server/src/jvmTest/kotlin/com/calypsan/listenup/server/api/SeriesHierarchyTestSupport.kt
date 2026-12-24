@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.api
 
+import com.calypsan.listenup.server.sync.ReadingOrderPartRepository
 import com.calypsan.listenup.server.sync.ReadingOrderRepository
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.BookAudioFilePayload
@@ -26,6 +27,8 @@ internal data class HierarchyDeps(
     val bookRepo: BookRepository,
     val bus: ChangeBus,
     val readingOrders: ReadingOrderRepository,
+    val readingOrderParts: ReadingOrderPartRepository,
+    val registry: SyncRegistry,
 )
 
 internal fun makeHierarchyDeps(dbs: SqlTestDatabases): HierarchyDeps {
@@ -33,6 +36,7 @@ internal fun makeHierarchyDeps(dbs: SqlTestDatabases): HierarchyDeps {
     val registry = SyncRegistry()
     val seriesRepo = SeriesRepository(db = dbs.sql, bus = bus, registry = registry)
     val readingOrders = ReadingOrderRepository(dbs.sql, bus, registry)
+    val readingOrderParts = ReadingOrderPartRepository(dbs.sql, bus, registry, dbs.driver)
     val bookRepo =
         BookRepository(
             db = dbs.sql,
@@ -42,6 +46,7 @@ internal fun makeHierarchyDeps(dbs: SqlTestDatabases): HierarchyDeps {
             contributorRepository = ContributorRepository(db = dbs.sql, bus = bus, registry = registry),
             seriesRepository = seriesRepo,
             genreRepository = GenreRepository(db = dbs.sql, bus = bus, registry = registry),
+            readingOrderPartRepository = readingOrderParts,
         )
     val service =
         SeriesServiceImpl(
@@ -51,7 +56,7 @@ internal fun makeHierarchyDeps(dbs: SqlTestDatabases): HierarchyDeps {
             readingOrders = readingOrders,
             principal = rootPrincipal(),
         )
-    return HierarchyDeps(service, seriesRepo, bookRepo, bus, readingOrders)
+    return HierarchyDeps(service, seriesRepo, bookRepo, bus, readingOrders, readingOrderParts, registry)
 }
 
 /** The live payload of [id]; fails the test when the series is missing. */

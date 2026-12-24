@@ -2,10 +2,14 @@
 
 package com.calypsan.listenup.server.sync
 
+import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.UserRole
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.sync.ReadingOrderBookSyncPayload
+import com.calypsan.listenup.api.sync.ReadingOrderPartSyncPayload
 import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.api.sync.SyncEvent
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.server.api.BookAccessPolicy
 import com.calypsan.listenup.server.testing.makeBookAccessible
 import com.calypsan.listenup.server.testing.seedTestBook
@@ -14,6 +18,7 @@ import com.calypsan.listenup.server.testing.seedTestUser
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -86,6 +91,55 @@ class ReadingOrderAccessTest :
             }
         }
 
+        test("a part is withheld with its book: targeted match, live event, and a tombstone that says nothing about it") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                sql.seedTestBook("open")
+                sql.seedTestBook("secret")
+                sql.seedTestUser("jess")
+                makeBookAccessible(sql, driver, bookId = "open", viewerId = "jess")
+                val parts = ReadingOrderPartRepository(sql, ChangeBus(), SyncRegistry(), driver)
+                val policy = { BookAccessPolicy(sql, driver) }
+                runTest {
+                    ReadingOrderRepository(sql, ChangeBus(), SyncRegistry()).upsert(order("ro"))
+                    parts.upsert(part("open"))
+                    parts.upsert(part("secret"))
+                    val filter = accessFilterFor("reading_order_parts", "jess", UserRole.MEMBER, policy)
+                    parts
+                        .pullByIds(
+                            userId = "jess",
+                            matchColumn = "book_id",
+                            matchValues = ["open", "secret"],
+                            rowFilter = filter,
+                        ).items
+                        .map { it.bookId } shouldBe ["open"]
+
+                    fun created(bookId: String) =
+                        BusEvent(parts, SyncEvent.Created(id = "p-$bookId", revision = 1, occurredAt = 1, payload = part(bookId)))
+                    firehoseGateReason(created("secret"), "jess", UserRole.MEMBER, policy) shouldBe "bookJunction"
+                    firehoseGateReason(created("open"), "jess", UserRole.MEMBER, policy) shouldBe null
+
+                    parts.softDelete(ReadingOrderEntryId("p-secret"))
+                    val tombstone =
+                        parts
+                            .pullSince(userId = "jess", cursor = 0, limit = 10, rowFilter = filter)
+                            .items
+                            .single { it.deletedAt != null }
+                    val sent = contractJson.encodeToString(tombstone)
+                    sent shouldNotContain "secret-"
+                    sent shouldNotContain "\"ro\""
+                    tombstone.bookId shouldBe ""
+                    tombstone.endMs shouldBe 0
+                }
+            }
+        }
+
+        test("reading_order_parts is per-row access-gated and supports the BOOK_ID targeted match; marks are per person") {
+            ("reading_order_parts" in perRowAccessGatedSyncDomains) shouldBe true
+            ("reading_order_parts" in BOOK_ID_MATCH_DOMAINS) shouldBe true
+            ("reading_order_part_marks" in perRowAccessGatedSyncDomains) shouldBe false
+        }
+
         test("reading_order_books is per-row access-gated and supports the BOOK_ID targeted match") {
             ("reading_order_books" in perRowAccessGatedSyncDomains) shouldBe true
             ("reading_order_books" in BOOK_ID_MATCH_DOMAINS) shouldBe true
@@ -100,3 +154,18 @@ private fun member(
     bookId: String,
     position: Int,
 ) = ReadingOrderBookSyncPayload(id, "ro", bookId, position, 0, 0, 0, null)
+
+private fun part(bookId: String) =
+    ReadingOrderPartSyncPayload(
+        id = "p-$bookId",
+        readingOrderId = "ro",
+        bookId = bookId,
+        position = 0,
+        name = "secret-name",
+        first = ReadingOrderPartChapter(1, "secret-first", 1),
+        last = ReadingOrderPartChapter(2, "secret-last", 2),
+        endMs = 3,
+        revision = 0,
+        updatedAt = 0,
+        createdAt = 0,
+    )

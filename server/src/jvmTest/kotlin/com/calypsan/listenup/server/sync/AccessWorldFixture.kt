@@ -154,6 +154,23 @@ internal class AccessWorld(
                 bookKeyedRows { mapOf("reading_order_id" to "order", "position" to 0L) },
             ),
             GatedDomain(
+                READING_ORDER_PARTS_DOMAIN,
+                bookKeyedRows {
+                    mapOf(
+                        "reading_order_id" to "order",
+                        "position" to 0L,
+                        "name" to "a part",
+                        "first_number" to 1L,
+                        "first_title" to "One",
+                        "first_start_ms" to 0L,
+                        "last_number" to 1L,
+                        "last_title" to "One",
+                        "last_start_ms" to 0L,
+                        "end_ms" to 1L,
+                    )
+                },
+            ),
+            GatedDomain(
                 SITTINGS_DOMAIN,
                 bookKeyedRows {
                     mapOf(
@@ -549,6 +566,7 @@ internal fun SqlTestDatabases.gatedRepositories(): Map<String, SyncableRepo<*>> 
             EntityRepository(db = sql, bus = bus, registry = registry, driver = driver),
             WorldEventRepository(db = sql, bus = bus, registry = registry, driver = driver),
             ReadingOrderBookRepository(db = sql, bus = bus, registry = registry, driver = driver),
+            ReadingOrderPartRepository(db = sql, bus = bus, registry = registry, driver = driver),
             SittingRepository(db = sql, bus = bus, registry = registry, driver = driver),
             LibraryFolderRepository(db = sql, bus = bus, registry = registry, driver = driver),
             AdminUserRosterRepository(db = sql, bus = bus, registry = registry, driver = driver),
