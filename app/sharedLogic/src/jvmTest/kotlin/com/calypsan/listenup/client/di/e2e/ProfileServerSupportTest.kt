@@ -123,7 +123,7 @@ class ProfileServerSupportTest :
 
 /** The server at [url] as one from before Bedtime would answer; [isSilent], it doesn't say what it supports at all. */
 private class OldServer(
-    private val url: String,
+    url: String,
 ) {
     val asked = AtomicInteger()
 
