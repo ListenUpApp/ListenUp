@@ -22,6 +22,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.test.runTest
 
@@ -276,6 +277,48 @@ class ReadingOrderPartMarksFinishTest :
             finishes {
                 save(NOW + 1_000, finished = true)
                 finishRecordedAt() shouldBe NOW
+            }
+        }
+
+        // A phone more than five minutes fast: only then is what it sends again stored a second time.
+        for (hasOwnTime in [true, false]) {
+            for (retryAfter in [2.minutes, 10.minutes]) {
+                val app = if (hasOwnTime) "an app that says when it was made" else "an older app"
+                test("a finish from a fast clock, sent again $retryAfter later by $app, is still the same finish") {
+                    finishes {
+                        val clock = deps.clock as MutableClock
+                        val ahead = NOW + 6 * MINUTE
+
+                        suspend fun send() = save(ahead, finished = true, finishedAt = ahead, recordedAt = ahead.takeIf { hasOwnTime })
+                        send()
+                        finishRecordedAt() shouldBe NOW
+                        clock.instant += 1.minutes
+                        mark("p1", countsFrom = NOW + MINUTE)
+                        val stored = markOn("p1")
+
+                        clock.instant += retryAfter
+                        send()
+
+                        markOn("p1") shouldBe stored
+                        finishRecordedAt() shouldBe NOW
+                    }
+                }
+            }
+        }
+
+        test("a finished book's save from a fast clock is no new finish, and a true one afterwards still is") {
+            finishes {
+                val clock = deps.clock as MutableClock
+                save(NOW - 9_000, finished = true, recordedAt = NOW - 9_000)
+                mark("p1", countsFrom = NOW - 5_000)
+                save(NOW + 1_000, finished = true, recordedAt = NOW + 1_000)
+                markOn("p1").countsFrom shouldBe NOW - 5_000
+                finishRecordedAt() shouldBe NOW - 9_000
+
+                clock.instant += 1.minutes
+                save(NOW + 30_000, finished = true, finishedAt = NOW + 30_000, recordedAt = NOW + 30_000)
+                markOn("p1").countsFrom shouldBe null
+                finishRecordedAt() shouldBe NOW + 30_000
             }
         }
 

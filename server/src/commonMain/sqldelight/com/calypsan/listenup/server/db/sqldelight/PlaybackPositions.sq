@@ -7,7 +7,7 @@
 -- (volume_boost_db, measured_gain_db) plus V68__playback_position_cross_device_fields.sql
 -- (finished_at, has_custom_speed, has_custom_boost), plus V100__finished_card_dismissal.sql (finished_card_dismissed_at),
 -- plus V108__reading_order_parts.sql (reading_order_entry_id, listening_counts_from, parts_question_at,
--- finish_recorded_at).
+-- finish_recorded_at, finish_sent_at).
 CREATE TABLE playback_positions (
     id                 TEXT    NOT NULL PRIMARY KEY,
     user_id            TEXT    NOT NULL,
@@ -31,7 +31,8 @@ CREATE TABLE playback_positions (
     reading_order_entry_id TEXT,
     listening_counts_from INTEGER,
     parts_question_at  INTEGER,
-    finish_recorded_at INTEGER
+    finish_recorded_at INTEGER,
+    finish_sent_at     INTEGER
 );
 
 CREATE UNIQUE INDEX idx_playback_position_user_book ON playback_positions(user_id, book_id);
@@ -155,6 +156,7 @@ SET position_ms = :position_ms, last_played_at = :last_played_at, finished = :fi
     measured_gain_db = COALESCE(:measured_gain_db, measured_gain_db),
     finished_at = CASE WHEN :finished = 1 THEN COALESCE(:finished_at, finished_at) ELSE NULL END,
     finish_recorded_at = CASE WHEN :finished = 1 THEN finish_recorded_at ELSE NULL END,
+    finish_sent_at = CASE WHEN :finished = 1 THEN finish_sent_at ELSE NULL END,
     has_custom_speed = :has_custom_speed, has_custom_boost = :has_custom_boost,
     current_chapter_id = :current_chapter_id,
     revision = :revision, updated_at = :updated_at, deleted_at = :deleted_at,
@@ -187,10 +189,11 @@ raisePartsQuestionAt:
 UPDATE playback_positions SET parts_question_at = :at
 WHERE id = :id AND (parts_question_at IS NULL OR parts_question_at < :at);
 
--- When the finish on record was made. Set only with a new finish; `update` keeps it for a book that stays finished and
--- empties it when the book is unfinished.
+-- When the finish on record was made, and the time the app sent for it, which may be ahead of this server's clock and
+-- tells the same finish sent again from a new one. Set only with a new finish; `update` keeps them for a book that stays
+-- finished and empties them when it is unfinished.
 setFinishRecordedAt:
-UPDATE playback_positions SET finish_recorded_at = :at WHERE id = :id;
+UPDATE playback_positions SET finish_recorded_at = :at, finish_sent_at = :sent_at WHERE id = :id;
 
 finishRecordedAt:
 SELECT finish_recorded_at FROM playback_positions

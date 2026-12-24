@@ -54,3 +54,6 @@ ALTER TABLE playback_positions ADD COLUMN parts_question_at INTEGER;
 -- When the reader acted to finish the book, epoch ms: not finished_at, the day they gave it, and not last_played_at,
 -- which later saves of the finished book move on. NULL while unfinished, and for books finished before this. Server only.
 ALTER TABLE playback_positions ADD COLUMN finish_recorded_at INTEGER;
+-- The time the app sent for that finish, before a clock that runs ahead was cut to this server's, epoch ms. It tells the
+-- same finish sent again from a new one. Server only.
+ALTER TABLE playback_positions ADD COLUMN finish_sent_at INTEGER;

@@ -103,28 +103,50 @@ internal data class RisingTimes(
     ): Long? = listOfNotNull(stored, sent).maxOrNull()
 }
 
-/** A finish on record: the position that holds it, and when the reader made it, if that is known. */
+/**
+ * A finish on record: the position that holds it, when the reader made it, if that is known, and the time the app sent
+ * for it ([SentFinish.time]).
+ */
 internal data class RecordedFinish(
     val position: PlaybackPositionSyncPayload,
     val madeAt: Long?,
+    val sentAt: Long?,
 )
+
+/**
+ * What an app says about when a finish was made ([madeAt]; older apps don't) and the date it gave it ([finishedAt]),
+ * exactly as sent. A clock that runs ahead shows only here: what is stored is cut to this server's own.
+ */
+internal data class SentFinish(
+    val madeAt: Long?,
+    val finishedAt: Long?,
+) {
+    /** The time this finish is known by when it is sent again; null when the app gave none. */
+    val time: Long? get() = (madeAt ?: finishedAt)?.takeIf { it > 0 }
+}
 
 /**
  * Whether storing this place over [before] records a finish of the book. A book that was open is finished now. For one
  * that was finished already, only a new finish counts, such as one after listening again on a device that was offline:
- * every other save of a finished book says `finished` too. An app that says when it was made ([madeAt]) settles that;
- * otherwise another finish date does.
+ * every other save of a finished book says `finished` too. An app that says when it was made settles that; otherwise
+ * another finish date does.
+ *
+ * A time ahead of [now] proves nothing: it would be cut to the moment of receipt, and so look new each time the same
+ * finish is sent. Nor does the time the stored finish came with, which is that finish sent again after the clock
+ * caught up.
  */
 internal fun PlaybackPositionSyncPayload.recordsFinishAfter(
     before: RecordedFinish?,
-    madeAt: Long?,
-): Boolean =
-    when {
-        !finished -> false
-        before == null -> true
-        madeAt != null -> before.madeAt == null || madeAt > before.madeAt
-        else -> finishedAt != null && finishedAt != before.position.finishedAt
+    sent: SentFinish,
+    now: Long,
+): Boolean {
+    if (!finished || before == null) return finished
+    val time = sent.time?.takeIf { it <= now && it != before.sentAt } ?: return false
+    return when {
+        sent.madeAt == null -> time != before.position.finishedAt
+        else -> before.madeAt == null || time > before.madeAt
     }
+}
 
 internal fun Playback_positions.toSyncPayload(): PlaybackPositionSyncPayload =
     PlaybackPositionSyncPayload(

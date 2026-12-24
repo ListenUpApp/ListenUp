@@ -52,14 +52,15 @@ class V108MigrationTest :
                     db.texts(
                         "SELECT position_ms, finished_card_dismissed_at, typeof(reading_order_entry_id) AS e, " +
                             "typeof(listening_counts_from) AS c, typeof(parts_question_at) AS q, " +
-                            "typeof(finish_recorded_at) AS f FROM playback_positions",
+                            "typeof(finish_recorded_at) AS f, typeof(finish_sent_at) AS s FROM playback_positions",
                         "position_ms",
                         "finished_card_dismissed_at",
                         "e",
                         "c",
                         "q",
                         "f",
-                    ) shouldBe [["7", "9", "null", "null", "null", "null"]]
+                        "s",
+                    ) shouldBe [["7", "9", "null", "null", "null", "null", "null"]]
                     db.query("SELECT COUNT(*) AS n FROM reading_order_parts") { it.getInt("n") } shouldBe [0]
                     db
                         .texts(
