@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.fake.FakePlayer
 import com.calypsan.listenup.core.BookId
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -287,6 +288,56 @@ class PlaceJumpTest :
                 testScope.runCurrent()
 
                 place(bookA).positionMs shouldBe PLACE_IN_A + 4_000
+            }
+        }
+
+        [
+            "Retry" to { rig: JumpRig -> rig.session.session.retry() },
+            "Dismiss, then Play" to { rig: JumpRig ->
+                rig.session.session.dismissError()
+                // Media3 stays idle after a failure: a pause changes nothing there.
+                rig.player.emitState(PlaybackState.Idle)
+                rig.testScope.runCurrent()
+                rig.session.session.playPause()
+            },
+        ].forEach { [how, playAgain] ->
+            [true, false].forEach { isPaused ->
+                val outcome = if (isPaused) "paused is a new listen" else "playing goes on"
+                test("a finished book whose player failed while $outcome: $how") {
+                    jumpSpec {
+                        playing(bookA, PLACE_IN_A)
+                        positions.markComplete(bookA)
+                        testScope.runCurrent()
+                        if (isPaused) pause()
+                        player.emitState(PlaybackState.Error(PlaybackError.CouldNotStart()))
+                        testScope.runCurrent()
+                        session.session.brokenOffBookId shouldBe bookA.takeUnless { isPaused }
+
+                        playAgain(this)
+                        testScope.runCurrent()
+
+                        session.loaded.phase shouldBe PlayerPhase.Playing
+                        session.session.brokenOffBookId shouldBe null
+                        player.calls.last { it is FakePlayer.Call.SeekTo } shouldBe FakePlayer.Call.SeekTo(PLACE_IN_A)
+                        place(bookA).run { [positionMs, isFinished] } shouldBe [PLACE_IN_A, !isPaused]
+                    }
+                }
+            }
+        }
+
+        test("a move made while a finished book's player had failed mid-listen keeps it finished") {
+            jumpSpec {
+                playing(bookA, PLACE_IN_A)
+                positions.markComplete(bookA)
+                player.emitState(PlaybackState.Error(PlaybackError.CouldNotStart()))
+                testScope.runCurrent()
+
+                session.session.seekTo(PLACE_IN_B)
+                session.session.retry()
+                testScope.runCurrent()
+
+                session.session.positionMs.value shouldBe PLACE_IN_B
+                place(bookA).isFinished shouldBe true
             }
         }
 

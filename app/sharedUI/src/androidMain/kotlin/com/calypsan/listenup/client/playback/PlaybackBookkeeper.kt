@@ -91,6 +91,7 @@ internal class PlaybackBookkeeper(
     private val listeningSpans: ListeningSpans,
     private val sleepTimerManager: SleepTimerManager,
     private val refusalNotifier: PlaybackRefusalNotifier,
+    private val goesOnAfterFailure: (BookId) -> Boolean,
 ) {
     /**
      * The measurement last handed to [ProgressTracker], so an unmoved reading is not re-saved.
@@ -394,7 +395,9 @@ internal class PlaybackBookkeeper(
             refusalNotifier.clearRefusal()
             cancelIdleTimer()
             startPositionUpdates()
-            val goesOn = continuity.goesOn(bookId)
+            // The app pauses a player that failed, which [continuity] can't tell from the listener's own pause.
+            val wasWaiting = continuity.goesOn(bookId)
+            val goesOn = wasWaiting || (bookId != null && goesOnAfterFailure(bookId))
 
             if (bookId == null) {
                 // A resume from outside the app after the process died can play before the book is known.

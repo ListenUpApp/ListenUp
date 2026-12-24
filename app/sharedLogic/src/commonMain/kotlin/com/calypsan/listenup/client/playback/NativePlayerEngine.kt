@@ -295,12 +295,13 @@ class NativePlayerEngine internal constructor(
 
     override fun seekTo(positionMs: Long) {
         this.positionMs.value = positionMs
-        if (restartFrom == null) {
+        val start = restartFrom
+        if (start == null) {
             send(EngineCommand.SeekTo(positionMs))
             return
         }
-        // Swift holds no audio to seek: the fresh prepare starts here instead.
-        restartFrom = PlaybackStart.At(positionMs)
+        // Swift holds no audio to seek: the fresh prepare starts here instead. A listen it goes on with stays one.
+        restartFrom = PlaybackStart.At(positionMs, isGoingOn = start.goesOn)
         if (reprepare?.isActive == true) {
             cancelReprepare()
             play()

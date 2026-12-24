@@ -115,6 +115,7 @@ class PlaybackService :
     private val playbackStateWriter: PlaybackStateWriter by profile.held { get() }
     private val reporter: PlaybackProgressReporter by profile.held { get() }
     private val progressTracker: ProgressTracker by profile.held { get() }
+    private val playerSession: PlayerSession by profile.held { get() }
     private val listeningEventRecorder: ListeningEventRecorder by profile.held { get() }
     private val loadedBookRepository: LoadedBookRepository by profile.held { get() }
     private val errorHandler: PlaybackErrorHandler by profile.held { get() }
@@ -152,6 +153,7 @@ class PlaybackService :
             listeningSpans = listeningEventRecorder.asListeningSpans(),
             sleepTimerManager = sleepTimerManager,
             refusalNotifier = refusalNotifier,
+            goesOnAfterFailure = { it == playerSession.brokenOffBookId },
         )
     }
 

@@ -97,7 +97,6 @@ class PlayerSession(
             playbackPreferences = playbackPreferences,
             scope = scope,
         )
-    private val heldBookResume = HeldBookResume(engine, readout, nowMillis)
     private val stageBookId: Flow<BookId?> get() = readout.stageBookId
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
 
@@ -165,6 +164,7 @@ class PlayerSession(
             unavailableReason = unavailableReasons::observe,
             load = ::startLoad,
         )
+    private val heldBookResume = HeldBookResume(engine, readout, nowMillis) { retries.goesOn(it) }
 
     /** The session's one state. Never re-emits on a position tick. */
     val state: StateFlow<PlayerSessionState> = derivation.state
@@ -584,7 +584,7 @@ class PlayerSession(
             PlayerPhase.Paused -> {
                 if ((stage.value as? SessionStage.Engine)?.halted == true) {
                     engine.clearError()
-                    startLoad(loaded.bookId, retryStart(loaded))
+                    startLoad(loaded.bookId, heldBookResume.restart(loaded))
                 } else {
                     resumeHeldBook(loaded.bookId, heldBookResume.plan(loaded.bookId, null, durationMs.value))
                 }
@@ -754,17 +754,19 @@ class PlayerSession(
     /**
      * Move the playhead. The engine seeks when it holds the book. A not-prepared book moves its pending start;
      * a book still preparing keeps it and seeks there when the load lands. A finished book plays
-     * again from there, like Listen again. A book a failure stopped moves its pending start ([isStoppedByFailure]).
+     * again from there, like Listen again. A book a failure stopped moves its pending start ([isStoppedByFailure]),
+     * which goes on with the listen if the failure broke one off.
      */
     fun seekTo(positionMs: Long) {
         onPlayer {
             val loaded = loadedOrNull() ?: return@onPlayer
             val target = positionMs.coerceAtLeast(0L)
-            retries.movedTo(loaded, PlaybackStart.At(target))
+            val start = PlaybackStart.At(target, isGoingOn = retries.goesOn(loaded.bookId))
+            retries.movedTo(loaded, start)
             when {
-                loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, PlaybackStart.At(target))
+                loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, start)
                 loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
-                else -> pendingStart.value = PlaybackStart.At(target)
+                else -> pendingStart.value = start
             }
         }
     }
@@ -810,12 +812,12 @@ class PlayerSession(
 
     /**
      * Retry a failed or unavailable book: re-probe the server when the cause is transport, then
-     * re-prepare and play from where the listener left the book ([retryStart]). Held, revoked and session-expired
-     * books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
+     * re-prepare and play from where the listener left the book ([HeldBookResume.restart]). Held, revoked and
+     * session-expired books are not retried here: their primary control leads elsewhere (Open Inbox, Close, Sign in).
      */
     fun retry() {
         onPlayer {
-            loadedOrNull()?.let { retries.fromBar(it, pendingStart.value, retryStart(it)) }
+            loadedOrNull()?.let { retries.fromBar(it, pendingStart.value, heldBookResume.restart(it)) }
         }
     }
 
@@ -823,8 +825,11 @@ class PlayerSession(
         onPlayer { retries.fromPage(bookId) }
     }
 
-    private fun retryStart(loaded: PlayerSessionState.Loaded): PlaybackStart =
-        heldBookResume.restart(loaded, pendingStart.value)
+    /**
+     * The book whose listen a failure broke off, until it sounds or is paused again: a Play of it goes on with that
+     * listen. For a Play that reaches the player past this session, as a headset's does on Android.
+     */
+    val brokenOffBookId: BookId? get() = retries.brokenOff
 
     /**
      * Dismiss the error card: the bar never hides. A failed prepare returns to Restored;

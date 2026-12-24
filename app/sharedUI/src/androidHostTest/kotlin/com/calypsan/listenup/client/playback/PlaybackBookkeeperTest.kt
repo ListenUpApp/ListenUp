@@ -135,6 +135,40 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
+    fun `Play from outside the app after a failure broke off the listen keeps a finished book finished`() =
+        withRig {
+            plays()
+            positions.markFinished()
+            val finished = positions.row
+
+            // The app pauses the player that failed. The headset's Play then reaches the player and not the app.
+            soundStops(Player.STATE_IDLE)
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            brokenOffByFailure = BOOK
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe true
+            positions.row.positionMs shouldBe finished.positionMs
+        }
+
+    @Test
+    fun `Play from outside the app after a failure while paused is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            isPlayWanted = false
+            bookkeeper.continuity.broken()
+            soundStops(Player.STATE_IDLE)
+            isPlayWanted = true
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
     fun `a pause and Play while the book waits for audio is a new start`() =
         withRig {
             plays()
@@ -276,6 +310,9 @@ private class BookkeeperRig(
     var playerPositionMs = SAVED_PLACE_MS
     val positions = OneBookPositions(isFinished)
 
+    /** The book whose listen a failure broke off, as the app's session tells it. */
+    var brokenOffByFailure: BookId? = null
+
     /** How often the app itself moved the player. */
     var seeks = 0
         private set
@@ -327,6 +364,7 @@ private class BookkeeperRig(
             listeningSpans = NoListeningSpans,
             sleepTimerManager = SleepTimerManager(serviceScope),
             refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication()),
+            goesOnAfterFailure = { it == brokenOffByFailure },
         )
 
     private fun seekedTo(positionMs: Long) {

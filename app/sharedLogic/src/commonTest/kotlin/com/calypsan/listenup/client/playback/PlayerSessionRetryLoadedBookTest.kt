@@ -829,7 +829,7 @@ class PlayerSessionRetryLoadedBookTest :
                     rig.serverKnownReachable(true)
                     runCurrent()
                     rig.engine.loads.drop(1) shouldBe
-                        [book to PlaybackStart.At(100_000), book to PlaybackStart.At(100_000)]
+                        List(2) { book to PlaybackStart.At(100_000, isGoingOn = true) }
                 }
             }
 

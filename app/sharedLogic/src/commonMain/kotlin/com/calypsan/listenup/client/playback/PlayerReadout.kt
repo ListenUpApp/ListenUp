@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.stateIn
 internal class PlayerReadout(
     engine: PlayerEngine,
     stage: StateFlow<SessionStage?>,
-    pendingStart: StateFlow<PlaybackStart>,
+    val pendingStart: StateFlow<PlaybackStart>,
     bookRepository: BookRepository,
     downloadRepository: DownloadRepository,
     private val positionRepository: PlaybackPositionRepository,

@@ -43,8 +43,10 @@ internal class HeldBookResume(
     private val engine: PlayerEngine,
     readout: PlayerReadout,
     private val nowMillis: () -> Long,
+    private val goesOn: (BookId) -> Boolean,
 ) {
     private val engineBound: StateFlow<Boolean> = readout.engineBound
+    private val pendingStart: StateFlow<PlaybackStart> = readout.pendingStart
     private val savedPosition: StateFlow<PlaybackPosition?> = readout.savedPosition
 
     /**
@@ -92,19 +94,18 @@ internal class HeldBookResume(
     }
 
     /**
-     * Where [loaded] starts again after a failure: a [pending] move the listener made since, which was never saved; else
+     * Where [loaded] starts again after a failure: a pending move the listener made since, which was never saved; else
      * the saved place, when another device's is newer; else the engine's own place, unless that is 0 (a reset player,
-     * never a reason to lose the saved place). A book the engine never took replays [pending], like Play.
+     * never a reason to lose the saved place). A book the engine never took replays the pending start, like Play. This is
+     * no new listen when it [goesOn] with one the failure broke off.
      */
-    fun restart(
-        loaded: PlayerSessionState.Loaded,
-        pending: PlaybackStart,
-    ): PlaybackStart {
+    fun restart(loaded: PlayerSessionState.Loaded): PlaybackStart {
+        val pending = pendingStart.value
         val playheadMs = engine.positionMs.value
         return when {
             !loaded.isEngineBound || pending is PlaybackStart.At -> pending
             playheadMs <= 0 || newerPositionFromElsewhere(loaded.bookId) != null -> PlaybackStart.Resume
-            else -> PlaybackStart.At(playheadMs, isGoingOn = true)
+            else -> PlaybackStart.At(playheadMs, isGoingOn = goesOn(loaded.bookId))
         }
     }
 

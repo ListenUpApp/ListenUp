@@ -221,7 +221,7 @@ class PlayerSessionRemotePositionTest :
                         runCurrent()
                         rig.engine.loads
                             .last()
-                            .second shouldBe PlaybackStart.At(2 * HOUR)
+                            .second shouldBe PlaybackStart.At(2 * HOUR, isGoingOn = true)
                     } finally {
                         rig.close()
                     }

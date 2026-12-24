@@ -55,6 +55,33 @@ class NativePlayerEngineDropRecoveryTest :
             }
         }
 
+        test("a skip while a drop recovers goes on with the listen from there") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val starts = mutableListOf<PlaybackStart>()
+                    val engine =
+                        NativePlayerEngine(prepare = { id, start ->
+                            starts += start
+                            AppResult.Success(preparedPlaybackFor(id.value))
+                        }, scope = scope)
+                    engine.commands.test {
+                        engine.load(BookId("a"), start = PlaybackStart.Resume)
+                        awaitItem()
+                        engine.onPhase(1, EnginePhase.PLAYING)
+                        engine.reportConnectionLost(1, null)
+                        engine.seekTo(90_000)
+                        engine.seekTo(60_000)
+                        advanceTimeBy(1_001)
+                        awaitItem().shouldBeInstanceOf<EngineCommand.Load>()
+                        starts.last() shouldBe PlaybackStart.At(60_000, isGoingOn = true)
+                    }
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
         test("only the listener's own play marks a load as pressed, even one that joins a recovery already under way") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
