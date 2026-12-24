@@ -48,7 +48,9 @@ struct UnavailableRow: View {
         .speaksReason(title, value: control.spoken, availability: availability)
     }
 
-    /// At the accessibility sizes the control goes under the words and the tile steps aside, as `ToggleRow`'s does.
+    /// A switch is narrow, so it sits beside the words. A value is as wide as it is, so it shares a line with the name
+    /// only and the reason gets the full width under both. At the accessibility sizes the control goes under the words
+    /// and the tile steps aside, as `ToggleRow`'s does.
     @ViewBuilder
     private var layout: some View {
         if dynamicTypeSize.isAccessibilitySize {
@@ -56,29 +58,33 @@ struct UnavailableRow: View {
                 words
                 picture
             }
-        } else {
+        } else if case .toggle = control {
             HStack(spacing: Spacing.s) {
-                labelled
+                labelled { words }
                 Spacer(minLength: 0)
                 picture
+            }
+        } else {
+            HStack(spacing: Spacing.s) {
+                labelled { wordsUnderValue }
             }
         }
     }
 
     @ViewBuilder
-    private var labelled: some View {
+    private func labelled(@ViewBuilder _ words: () -> some View) -> some View {
         switch tile {
         case .settings(let systemImage, let tint):
             Label {
-                words
+                words()
             } icon: {
                 SettingsIconTile(systemImage: systemImage, tint: tint).opacity(UnavailableStyle.opacity)
             }
         case .icon(let systemImage):
             IconTile(systemImage: systemImage).opacity(UnavailableStyle.opacity)
-            words
+            words()
         case nil:
-            words
+            words()
         }
     }
 
@@ -88,6 +94,17 @@ struct UnavailableRow: View {
             UnavailableReason(availability: availability)
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private var wordsUnderValue: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                Text(title).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                picture.multilineTextAlignment(.trailing)
+            }
+            UnavailableReason(availability: availability).multilineTextAlignment(.leading)
+        }
     }
 
     @ViewBuilder
