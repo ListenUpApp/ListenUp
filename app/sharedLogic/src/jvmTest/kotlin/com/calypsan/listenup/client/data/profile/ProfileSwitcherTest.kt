@@ -87,6 +87,34 @@ class ProfileSwitcherTest :
             }
         }
 
+        test("when the new profile opens but can't be recorded, the previous one comes back") {
+            runTest {
+                val app = App(this)
+                app.onOpen = { if (it == ben) app.registry.remove(ben) }
+
+                app.switcher.switchTo(ben) shouldBe false
+
+                app.steps shouldContainExactly
+                    ["leave", "close Original", "open ben", "close ben", "open Original", "enter"]
+                app.registry.open() shouldBe ProfileHome.Original
+            }
+        }
+
+        test("when the open profile won't close, the failure stops the app and nothing else opens") {
+            runTest {
+                val app = App(this)
+                app.onClose = { error("it would not close") }
+
+                val asked = launch { val _ = app.switcher.switchTo(ben) }
+                advanceUntilIdle()
+
+                app.uncaught.single().message shouldBe "it would not close"
+                app.steps shouldContainExactly ["leave", "close Original"]
+                app.registry.open() shouldBe ProfileHome.Original
+                asked.cancel()
+            }
+        }
+
         test("a timeout while opening counts as not opening") {
             runTest {
                 val app = App(this)
@@ -137,6 +165,7 @@ private class App(
     val uncaught = mutableListOf<Throwable>()
     var onOpen: suspend (ProfileHome) -> Unit = {}
     var onLeave: () -> Unit = {}
+    var onClose: () -> Unit = {}
     private var current: ProfileHome? = ProfileHome.Original
 
     private val folder =
@@ -167,6 +196,7 @@ private class App(
 
     override suspend fun close() {
         steps += "close ${checkNotNull(current).name}"
+        onClose()
         delay(5)
         current = null
     }
