@@ -28,14 +28,19 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSData
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSURL
@@ -45,8 +50,12 @@ import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSURLSessionTaskPriorityLow
 import kotlin.coroutines.resume
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
+
+/** How long a closing profile waits for the system to end its sessions. */
+private val HALT_TIMEOUT = 2.seconds
 
 /** Storage headroom multiplier — require 10% more free space than the download needs. */
 private const val STORAGE_HEADROOM_FACTOR = 1.1
@@ -144,6 +153,9 @@ class AppleDownloadService internal constructor(
     private val attached = atomic(false)
     private val yielding = atomic(false)
 
+    /** Completes when the profile starts to close. From then on no operation begins, and none waits for the server. */
+    private val halted = Job()
+
     /**
      * Creates both background sessions — which hands this process any transfers the system kept while
      * it was gone — starts following the preference, the network and playback, and reconciles. Called
@@ -234,12 +246,12 @@ class AppleDownloadService internal constructor(
             serverConfig.getServerUrl()?.value
                 ?: return AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "No server configured"))
 
-        return operations.withLock {
+        return whileOpen(AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "The profile is closing"))) {
             // ONE prepare() round-trip for the whole book — the response carries every file's URL.
             val signedUrls =
-                when (val resolved = resolveSignedDownloadUrls(bookId.value, prepareRepository)) {
+                when (val resolved = signedUrlsUnlessHalted(bookId.value)) {
                     is AppResult.Success -> resolved.data
-                    is AppResult.Failure -> return@withLock AppResult.Failure(resolved.error)
+                    is AppResult.Failure -> return@whileOpen AppResult.Failure(resolved.error)
                 }
             // A file that already has bytes keeps them, so its progress does not jump back to zero.
             val rows =
@@ -279,19 +291,9 @@ class AppleDownloadService internal constructor(
      */
     override suspend fun pauseDownload(bookId: BookId) {
         attach()
-        operations.withLock {
+        whileOpen(Unit) {
             val stopped =
-                tasksForBook(bookId.value).count { [task, live] ->
-                    delegate.expectCancellation(live.key)
-                    val tag = live.tag ?: return@count false
-                    val data = (task as? NSURLSessionDownloadTask)?.cancelKeepingResumeData()
-                    data != null &&
-                        resumeData.save(
-                            tag.audioFileId,
-                            data,
-                            signedUrlExpiry(task.originalRequest?.URL?.absoluteString),
-                        )
-                }
+                tasksForBook(bookId.value).count { [task, live] -> stopKeepingResumeData(task, live) }
             downloadDao
                 .getForBook(bookId.value)
                 .filter { it.state in setOf(DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.PAUSED) }
@@ -306,7 +308,7 @@ class AppleDownloadService internal constructor(
 
     override suspend fun cancelDownload(bookId: BookId) {
         attach()
-        operations.withLock {
+        whileOpen(Unit) {
             // Rows first, so a transfer that finishes as it is cancelled finds them CANCELLED and is discarded.
             downloadRepository
                 .cancelForBook(bookId)
@@ -325,14 +327,14 @@ class AppleDownloadService internal constructor(
      */
     override suspend fun deleteDownload(bookId: BookId) {
         attach()
-        operations.withLock {
+        whileOpen(Unit) {
             logger.info { "Deleting downloads for book: ${bookId.value}" }
             stopTransfers(bookId.value)
             if (!fileManager.deleteBookFiles(bookId.value)) {
                 val bookTitle = bookDao.getById(bookId)?.title
                 errorBus.emit(DownloadError.DeleteFailed(bookTitle = bookTitle))
                 logger.error { "Failed to fully delete files for book: ${bookId.value}" }
-                return@withLock
+                return@whileOpen
             }
             downloadDao.markDeletedForBook(bookId.value)
         }
@@ -340,7 +342,7 @@ class AppleDownloadService internal constructor(
 
     override suspend fun deleteAllDownloads() {
         attach()
-        operations.withLock {
+        whileOpen(Unit) {
             logger.info { "Deleting all downloads (files + records)" }
             liveTasks().forEach { live ->
                 delegate.expectCancellation(live.live.key)
@@ -360,6 +362,25 @@ class AppleDownloadService internal constructor(
         reconcile()
     }
 
+    /**
+     * Stops every transfer, keeping its resume data, and ends both sessions. The rows stay as they are, so the next
+     * [reconcile] resumes them. Waits for the sessions to be gone: the next profile creates its own with the same
+     * identifiers, and two alive at once are undefined.
+     */
+    override suspend fun haltAll() {
+        if (!halted.complete()) return
+        // Never attached: no sessions to end, and claiming the flag keeps a late call from creating them.
+        if (attached.compareAndSet(expect = false, update = true)) return
+        operations.withLock {
+            val kept = liveTasks().count { stopKeepingResumeData(it.task, it.live) }
+            sessions.finishAndInvalidate()
+            val ended = withTimeoutOrNull(HALT_TIMEOUT) { delegate.awaitSessionsEnded(sessions.all.size) }
+            if (ended == null) logger.warn { "download: a session was still ending as the profile closed" }
+            delegate.awaitWrites()
+            logger.info { "download: halted resumable=$kept" }
+        }
+    }
+
     override fun observeBookStatus(bookId: BookId): Flow<BookDownloadStatus> =
         downloadRepository.observeBookStatus(bookId)
 
@@ -367,7 +388,7 @@ class AppleDownloadService internal constructor(
 
     /** Compares the database with the system's transfers and acts on the difference ([reconcileDownloads]). */
     private suspend fun reconcile() {
-        operations.withLock {
+        whileOpen(Unit) {
             val live = liveTasks()
             val network = networkFor(localPreferences.wifiOnlyDownloads.value)
             // A file that has just arrived is flushed to disk before its row says so; its transfer is already gone, so
@@ -421,7 +442,7 @@ class AppleDownloadService internal constructor(
     ): Int {
         val serverUrl = serverConfig.getServerUrl()?.value
         val signedUrls =
-            when (val resolved = resolveSignedDownloadUrls(bookId, prepareRepository)) {
+            when (val resolved = signedUrlsUnlessHalted(bookId)) {
                 is AppResult.Success -> resolved.data
                 is AppResult.Failure -> null
             }
@@ -508,6 +529,36 @@ class AppleDownloadService internal constructor(
         return true
     }
 
+    /** Runs [block] with the transfers to itself, or answers [closed] once the profile is closing. */
+    private suspend fun <T> whileOpen(
+        closed: T,
+        block: suspend () -> T,
+    ): T = operations.withLock { if (halted.isCompleted) closed else block() }
+
+    /** The server's download URLs for [bookId], given up at once if the profile starts to close. */
+    private suspend fun signedUrlsUnlessHalted(bookId: String): AppResult<Map<String, String>> =
+        coroutineScope {
+            val asked = async { resolveSignedDownloadUrls(bookId, prepareRepository) }
+            select {
+                halted.onJoin {
+                    asked.cancel()
+                    AppResult.Failure(DownloadError.DownloadFailed(debugInfo = "The profile is closing"))
+                }
+                asked.onAwait { it }
+            }
+        }
+
+    /** Stops [task] and saves what it needs to continue. Returns whether it can. */
+    private suspend fun stopKeepingResumeData(
+        task: NSURLSessionTask,
+        live: LiveDownloadTask,
+    ): Boolean {
+        delegate.expectCancellation(live.key)
+        val tag = live.tag ?: return false
+        val data = (task as? NSURLSessionDownloadTask)?.cancelKeepingResumeData() ?: return false
+        return resumeData.save(tag.audioFileId, data, signedUrlExpiry(task.originalRequest?.URL?.absoluteString))
+    }
+
     /** Stops every transfer of [bookId] and throws away their resume data. Returns how many stopped. */
     @IgnorableReturnValue
     private suspend fun stopTransfers(bookId: String): Int {
@@ -540,7 +591,7 @@ class AppleDownloadService internal constructor(
 
     private suspend fun setYielding(active: Boolean) {
         yielding.value = active
-        if (!attached.value) return
+        if (!attached.value || halted.isCompleted) return
         liveTasks().forEach { if (active) it.task.suspend() else it.task.resume() }
     }
 }

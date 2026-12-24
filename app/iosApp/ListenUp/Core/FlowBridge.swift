@@ -22,6 +22,14 @@ final class FlowBridge {
 
     init() {}
 
+    /// A bridge for something every screen's environment holds: it also ends when its profile closes. UIKit can keep an
+    /// environment long after its screens (a refresh control does), and the bridge would keep the closed profile with it.
+    static func endingWithProfile(_ host: ProfileHost = .shared) -> FlowBridge {
+        let bridge = FlowBridge()
+        host.add(bridge)
+        return bridge
+    }
+
     /// Subscribe `sequence`; deliver each element to `sink` on the main actor until
     /// the sequence ends or `cancelAll()` is called.
     ///
@@ -113,4 +121,11 @@ final class FlowBridge {
     isolated deinit {
         release()
     }
+}
+
+extension FlowBridge: ProfileFollower {
+    func leaveProfile() { release() }
+
+    /// The next profile's screens make their own.
+    func enterProfile() {}
 }

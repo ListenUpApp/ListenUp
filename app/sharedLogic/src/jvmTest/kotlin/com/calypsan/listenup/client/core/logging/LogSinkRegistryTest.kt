@@ -1,15 +1,20 @@
 package com.calypsan.listenup.client.core.logging
 
+import com.calypsan.listenup.client.data.local.images.StoragePaths
+import com.calypsan.listenup.client.di.loggingModule
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.io.files.Path
 import java.io.File
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 
 /**
  * Contract of the [LogSinkRegistry] bridge: pre-attach lines are buffered and replayed
@@ -70,6 +75,33 @@ class LogSinkRegistryTest :
             flushed.shouldBeTrue()
             dir.submittedLines() shouldBe (0..499).map { "line $it" }
             sink.close()
+        }
+
+        test("the next profile's graph keeps writing to the sink the first one started") {
+            val dir = tempDir()
+            val device =
+                object : StoragePaths {
+                    override val filesDir = Path(dir.absolutePath)
+                }
+
+            fun openGraph() = koinApplication { modules(module { single<StoragePaths> { device } }, loggingModule) }
+
+            val first = openGraph()
+            val sink = first.koin.get<FileLogSink>()
+            LogSinkRegistry.attach(sink)
+            LogSinkRegistry.append("first")
+            first.close()
+
+            val second = openGraph()
+            second.koin.get<FileLogSink>() shouldBeSameInstanceAs sink
+            LogSinkRegistry.attach(second.koin.get())
+            LogSinkRegistry.append("second")
+            second.close()
+            sink.close()
+
+            val lines = File(dir, FileLogSink.DIRECTORY_NAME).currentLog().readLines()
+            lines.filter { it == "first" || it == "second" } shouldBe ["first", "second"]
+            lines.count { "app log sink started" in it } shouldBe 1
         }
 
         test("flushBlocking reports false when no sink is attached to flush into") {

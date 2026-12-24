@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.download.excludeFromBackup
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 /**
  * Apple (iOS/macOS) storage module.
@@ -39,5 +40,5 @@ internal actual val platformStorageModule: Module =
 
         single<NetworkMonitor> {
             AppleNetworkMonitor()
-        }
+        } onClose { (it as? AppleNetworkMonitor)?.stop() }
     }

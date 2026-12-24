@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         backgroundDownloads.attach()
         #if DEBUG
         DebugExitOnBackground.installIfRequested()
+        DebugProfileSwitch.install()
         #endif
         return true
     }
@@ -32,7 +33,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// The phone was unlocked. A launch before the first unlock since a restart (CarPlay starts one) can't read the
     /// stored sign-in, so it is tried again now, even behind the sign-in screen; once it is decided this does nothing.
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
-        KoinHelper.shared.getSignInDecision().start()
+        // Between two profiles there is no sign-in to try; the one that opens next starts its own.
+        if !ProfileHost.shared.isSwitching { KoinHelper.shared.getSignInDecision().start() }
     }
 
     /// The app is about to end, by the listener's swipe or iOS's choice, with whatever it was playing.

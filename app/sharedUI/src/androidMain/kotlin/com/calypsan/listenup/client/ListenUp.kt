@@ -1,9 +1,5 @@
 package com.calypsan.listenup.client
 
-import com.calypsan.listenup.client.appfunctions.AssistantAccess
-import com.calypsan.listenup.client.appfunctions.assistantFunctionsModule
-import com.calypsan.listenup.client.appfunctions.assistantFunctionSwitchOrNull
-import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
@@ -15,99 +11,108 @@ import android.os.ProfilingManager
 import android.os.ProfilingResult
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import com.calypsan.listenup.core.IODispatcher
-import com.calypsan.listenup.core.appCoroutineExceptionHandler
-import com.calypsan.listenup.core.ImageLoaderFactory
 import com.calypsan.listenup.api.dto.auth.DEVICE_FIELD_MAX
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.push.PushPlatform
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onFailure
+import com.calypsan.listenup.client.appfunctions.AssistantAccess
+import com.calypsan.listenup.client.appfunctions.assistantFunctionSwitchOrNull
+import com.calypsan.listenup.client.appfunctions.assistantFunctionsModule
+import com.calypsan.listenup.client.automotive.BrowseTreeProvider
+import com.calypsan.listenup.client.automotive.CoverFetcher
+import com.calypsan.listenup.client.automotive.CoverFileLocator
+import com.calypsan.listenup.client.core.logging.LogSinkRegistry
+import com.calypsan.listenup.client.core.suspendRunCatching
+import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.profile.AndroidProfiles
+import com.calypsan.listenup.client.data.push.PushRegistrar
+import com.calypsan.listenup.client.data.push.PushTokenProvider
+import com.calypsan.listenup.client.data.remote.warmUpApiClient
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceInfoProvider
-import com.calypsan.listenup.client.notifications.NotificationChannels
 import com.calypsan.listenup.client.di.androidDownloadModule
 import com.calypsan.listenup.client.di.androidPlaybackModule
 import com.calypsan.listenup.client.di.androidPlaybackPresentationModule
-import com.calypsan.listenup.client.di.androidSharedModules
-import com.calypsan.listenup.client.core.logging.LogSinkRegistry
-import com.calypsan.listenup.client.features.bookdetail.AndroidBookDetailPlatformActions
-import com.calypsan.listenup.client.features.bookdetail.BookDetailPlatformActions
-import com.calypsan.listenup.client.handoff.ViewedBookTracker
-import com.calypsan.listenup.client.features.settings.AndroidSettingsPlatformActions
-import com.calypsan.listenup.client.features.settings.SettingsPlatformActions
-import com.calypsan.listenup.client.logging.ListenUpAndroidLogProvider
-import com.calypsan.listenup.client.logging.installCrashLogging
-import com.calypsan.listenup.client.download.DownloadService
-import com.calypsan.listenup.client.download.ListenUpWorkerFactory
-import com.calypsan.listenup.client.automotive.BrowseTreeProvider
-import com.calypsan.listenup.client.localization.SystemStringsHolder
-import com.calypsan.listenup.client.automotive.CoverFetcher
-import com.calypsan.listenup.client.automotive.CoverFileLocator
+import com.calypsan.listenup.client.di.openProfileGraph
+import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.AdminRepository
+import com.calypsan.listenup.client.domain.repository.AssistantAccessPreference
+import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
-import com.calypsan.listenup.core.BookId
-import com.calypsan.listenup.api.result.onFailure
-import com.calypsan.listenup.client.core.suspendRunCatching
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.ProcessLifecycleOwner
-import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.download.AndroidDownloadNotifications
 import com.calypsan.listenup.client.download.DownloadManager
 import com.calypsan.listenup.client.download.DownloadNotificationControls
 import com.calypsan.listenup.client.download.DownloadNotifications
-import com.calypsan.listenup.client.shortcuts.ListenUpShortcutManager
+import com.calypsan.listenup.client.download.DownloadService
+import com.calypsan.listenup.client.download.ListenUpWorkerFactory
+import com.calypsan.listenup.client.features.bookdetail.AndroidBookDetailPlatformActions
+import com.calypsan.listenup.client.features.bookdetail.BookDetailPlatformActions
+import com.calypsan.listenup.client.features.settings.AndroidSettingsPlatformActions
+import com.calypsan.listenup.client.features.settings.SettingsPlatformActions
+import com.calypsan.listenup.client.handoff.ViewedBookTracker
+import com.calypsan.listenup.client.localization.SystemStringsHolder
+import com.calypsan.listenup.client.logging.ListenUpAndroidLogProvider
+import com.calypsan.listenup.client.logging.installCrashLogging
+import com.calypsan.listenup.client.notifications.NotificationChannels
 import com.calypsan.listenup.client.playback.AndroidAudioTokenProvider
+import com.calypsan.listenup.client.playback.AndroidPlaybackController
 import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.playback.AudioTokenRecovery
-import com.calypsan.listenup.client.playback.AndroidPlaybackController
+import com.calypsan.listenup.client.playback.ContextUriPermissionGranter
 import com.calypsan.listenup.client.playback.MediaControllerHolder
-import com.calypsan.listenup.client.playback.asControllerHolder
+import com.calypsan.listenup.client.playback.OutputRoute
 import com.calypsan.listenup.client.playback.PlaybackController
 import com.calypsan.listenup.client.playback.PlaybackErrorHandler
 import com.calypsan.listenup.client.playback.PlaybackManager
 import com.calypsan.listenup.client.playback.PlaybackRefusalNotifier
 import com.calypsan.listenup.client.playback.PlaybackStateWriter
 import com.calypsan.listenup.client.playback.PlayerSession
-import com.calypsan.listenup.client.playback.SleepTimerControls
-import com.calypsan.listenup.client.playback.SleepTimerNotifier
-import com.calypsan.listenup.client.presentation.player.ChapterNaming
-import com.calypsan.listenup.client.presentation.player.PlayerSheetState
-import kotlinx.coroutines.flow.map
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SkipIntervalsHolder
-import com.calypsan.listenup.client.playback.OutputRoute
+import com.calypsan.listenup.client.playback.SleepTimerControls
+import com.calypsan.listenup.client.playback.SleepTimerNotifier
 import com.calypsan.listenup.client.playback.UriPermissionGranter
-import com.calypsan.listenup.client.playback.ContextUriPermissionGranter
+import com.calypsan.listenup.client.playback.asControllerHolder
 import com.calypsan.listenup.client.playback.cast.CastOutputRoute
 import com.calypsan.listenup.client.playback.cast.CastPreparer
-import com.calypsan.listenup.api.push.PushPlatform
-import com.calypsan.listenup.client.data.push.PushRegistrar
-import com.calypsan.listenup.client.data.push.PushTokenProvider
-import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.client.data.auth.SignInDecision
-import com.calypsan.listenup.client.data.remote.warmUpApiClient
-import com.calypsan.listenup.client.domain.repository.AdminRepository
-import com.calypsan.listenup.client.domain.repository.AuthSession
-import com.calypsan.listenup.client.domain.repository.BookRepository
-import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.playback.cast.initializeCast
+import com.calypsan.listenup.client.presentation.player.ChapterNaming
+import com.calypsan.listenup.client.presentation.player.PlayerSheetState
+import com.calypsan.listenup.client.profile.ListenUpProfileScreens
 import com.calypsan.listenup.client.push.FcmRegistrationHandoff
 import com.calypsan.listenup.client.push.FcmTokenProvider
 import com.calypsan.listenup.client.push.PushNotificationRenderer
+import com.calypsan.listenup.client.shortcuts.ListenUpShortcutManager
 import com.calypsan.listenup.client.sync.AndroidBackgroundSyncScheduler
 import com.calypsan.listenup.client.sync.BackgroundSyncScheduler
 import com.calypsan.listenup.client.widget.WakeClock
 import com.calypsan.listenup.client.widget.WidgetFeed
 import com.calypsan.listenup.client.widget.offerWidgetPreview
+import com.calypsan.listenup.client.widget.openWidgetFeed
 import com.calypsan.listenup.client.widget.widgetModule
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.core.ImageLoaderFactory
+import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -115,9 +120,10 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
+import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
-import java.io.File
+import org.koin.dsl.onClose
 
 private val logger = KotlinLogging.logger {}
 
@@ -303,7 +309,7 @@ val playbackModule =
 
         // Where audio goes when it leaves the phone: the Cast device's name for the player (spec §4.7).
         // The shared sleep timer lives in sharedLogic's playerModule.
-        single<OutputRoute> { CastOutputRoute(androidContext()) }
+        single<OutputRoute> { CastOutputRoute(androidContext()) } onClose { (it as? CastOutputRoute)?.detach() }
 
         // Cover art seams for CoverContentProvider. The provider is instantiated by Android
         // before Koin starts, so it resolves these lazily on first use — never in onCreate.
@@ -444,6 +450,18 @@ class ListenUp :
         System.setProperty("slf4j.provider", ListenUpAndroidLogProvider::class.java.name)
     }
 
+    /** Lives as long as the process, whichever profile is open. */
+    internal val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    internal val profiles by lazy {
+        AndroidProfiles(
+            context = this,
+            startGraph = ::openGraph,
+            screens = ListenUpProfileScreens(this),
+            scope = processScope,
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -467,12 +485,12 @@ class ListenUp :
         // was eager), so initializing afterwards crashed the app on launch with "WorkManager is
         // not initialized properly".
         //
-        // The factory's own dependencies stay wrapped in `lazy { get() }`: they are resolved when
-        // a Worker is first constructed, long after startKoin below has run.
+        // The factory asks for its own dependencies each time it constructs a Worker, so nothing is
+        // resolved here, and a Worker always gets the open profile's.
         val workerFactory =
             ListenUpWorkerFactory(
-                bookTransfers = lazy { get() },
-                adminRepository = lazy { get() },
+                bookTransfers = { openProfileGraph()?.get() },
+                adminRepository = { openProfileGraph()?.get() },
             )
 
         val workManagerConfig =
@@ -483,7 +501,30 @@ class ListenUp :
 
         WorkManager.initialize(this, workManagerConfig)
 
-        // Initialize Koin dependency injection
+        profiles.openLast()
+
+        // From here an uncaught exception is written to the log file, flushed, and only then handed
+        // to the handler that was already installed — so a crash leaves a shareable trace.
+        installCrashLogging()
+
+        // Register ProfilingManager callback to surface system-driven OOM/anomaly results.
+        // Android 17+ (API 37) only — no-op on earlier releases.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            registerProfilingTriggers()
+        }
+
+        // Log memory-related historical exit reasons so operators can diagnose OOM crashes
+        // from logs alone, without requiring ADB or on-device tooling.
+        logHistoricalMemoryExits()
+
+        resumeDownloadsAtEachForeground()
+    }
+
+    /**
+     * Starts Koin for one profile, and everything that runs while that profile is open. Runs once in most processes, and
+     * again after each switch, so nothing here may assume it is the first: what belongs to the process is in [onCreate].
+     */
+    private fun openGraph(sharedModules: List<Module>) {
         startKoin {
             // INFO, not DEBUG: Koin's DEBUG level logs every dependency resolution, which floods
             // logcat during sync (e.g. per-event SyncCursorStore lookups across a 1000-book scan).
@@ -494,7 +535,7 @@ class ListenUp :
 
             // Load all shared and Android-specific modules
             modules(
-                androidSharedModules() + androidModule + playbackModule + androidPlaybackModule +
+                sharedModules + androidModule + playbackModule + androidPlaybackModule +
                     androidPlaybackPresentationModule() + androidDownloadModule + downloadModule +
                     assistantFunctionsModule + widgetModule,
             )
@@ -503,10 +544,6 @@ class ListenUp :
         // Attach the rotating file sink to the logging tap. From here on, every log line
         // (plus the pre-attach buffer covering startup) is persisted under files/logs/.
         LogSinkRegistry.attach(get())
-
-        // From here an uncaught exception is written to that file, flushed, and only then handed
-        // to the handler that was already installed — so a crash leaves a shareable trace.
-        installCrashLogging()
 
         // Verify critical Koin bindings off the main thread. This resolves (and so builds) the
         // playback graph — PlaybackManager, ProgressTracker, the PlaybackController and its
@@ -524,16 +561,6 @@ class ListenUp :
                 Handler(Looper.getMainLooper()).post { throw failure }
             }
         }
-
-        // Register ProfilingManager callback to surface system-driven OOM/anomaly results.
-        // Android 17+ (API 37) only — no-op on earlier releases.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-            registerProfilingTriggers()
-        }
-
-        // Log memory-related historical exit reasons so operators can diagnose OOM crashes
-        // from logs alone, without requiring ADB or on-device tooling.
-        logHistoricalMemoryExits()
 
         // Decide who is signed in now, whatever started this process: a car, an assistant, a sync or a
         // push can each start it with no screen, and every one of them needs the answer. The process's
@@ -570,7 +597,6 @@ class ListenUp :
             ).run()
         }
 
-        resumeDownloadsAtEachForeground()
         keepWidgetsCurrent()
 
         // Recent-book launcher shortcuts follow what the listener last played.
@@ -581,7 +607,9 @@ class ListenUp :
 
     /** The home-screen widget follows the player and the library for as long as one is placed. */
     private fun keepWidgetsCurrent() {
-        get<CoroutineScope>().launch { get<WidgetFeed>().run() }
+        val feed = get<WidgetFeed>()
+        openWidgetFeed.value = feed
+        get<CoroutineScope>().launch { feed.run() }
         val _ = Handler(Looper.getMainLooper()).post { get<WakeClock>().settle() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             get<CoroutineScope>().launch { offerWidgetPreview(this@ListenUp) }
@@ -595,11 +623,12 @@ class ListenUp :
     private fun resumeDownloadsAtEachForeground() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
+                val profile = openProfileGraph()
                 if (event == Lifecycle.Event.ON_START &&
-                    get<AuthSession>().authState.value is AuthState.Authenticated
+                    profile?.run { get<AuthSession>().authState.value } is AuthState.Authenticated
                 ) {
-                    get<CoroutineScope>().launch {
-                        suspendRunCatching { get<DownloadManager>().resumeScheduling() }.onFailure { error ->
+                    profile.get<CoroutineScope>().launch {
+                        suspendRunCatching { profile.get<DownloadManager>().resumeScheduling() }.onFailure { error ->
                             logger.warn { "download: could not resume scheduling at foreground: ${error.code}" }
                         }
                     }

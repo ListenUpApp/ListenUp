@@ -16,7 +16,7 @@ import org.koin.test.verify.verify
 class ProfileModuleVerifyTest :
     FunSpec({
         test("profileModule wires up against its declared external dependencies") {
-            profileModule.verify(extraTypes = [StoragePaths::class])
+            profileModule(ProfileHome.Original).verify(extraTypes = [StoragePaths::class])
         }
 
         test("the app opens the original home, and plain StoragePaths stays the device's folder") {
@@ -24,7 +24,7 @@ class ProfileModuleVerifyTest :
                 object : StoragePaths {
                     override val filesDir: Path = Path("/device")
                 }
-            val koin = koinApplication { modules(module { single<StoragePaths> { device } }, profileModule) }.koin
+            val koin = koinApplication { modules(module { single<StoragePaths> { device } }, profileModule(ProfileHome.Original)) }.koin
 
             koin.get<ProfileHome>() shouldBe ProfileHome.Original
             koin.get<ProfileStoragePaths>().filesDir shouldBe Path("/device")

@@ -8,24 +8,23 @@ import android.os.SystemClock
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.StartEnding
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.shortcuts.ShortcutActions
 import com.calypsan.listenup.core.BookId
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ACTION_PLAY = "com.calypsan.listenup.action.WIDGET_PLAY"
 private const val ACTION_PAUSE = "com.calypsan.listenup.action.WIDGET_PAUSE"
@@ -187,26 +186,19 @@ internal class WakeClock(
  *
  * Not exported (see the manifest): these intents come from our own [android.app.PendingIntent] and nowhere else.
  */
-class WidgetCommandReceiver :
-    BroadcastReceiver(),
-    KoinComponent {
-    private val commands: WidgetCommands by inject()
-    private val wakeClock: WakeClock by inject()
-    private val scope: CoroutineScope by inject()
-
+class WidgetCommandReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
         val command = WidgetCommand.from(intent) ?: return
-        val alreadySpent = wakeClock.spentStarting()
+        val profile = openProfileGraph() ?: return
+        val alreadySpent = profile.get<WakeClock>().spentStarting()
         val pending = goAsync()
-        scope.launch {
-            try {
-                commands.run(command, alreadySpent)
-            } finally {
-                pending.finish()
-            }
-        }
+        // Not a `finally`: a scope that closes first never runs the block at all.
+        profile
+            .get<CoroutineScope>()
+            .launch { profile.get<WidgetCommands>().run(command, alreadySpent) }
+            .invokeOnCompletion { pending.finish() }
     }
 }

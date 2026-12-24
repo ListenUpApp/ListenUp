@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 /**
  * Android-specific storage module.
@@ -38,5 +39,5 @@ internal actual val platformStorageModule: Module =
         single<NetworkMonitor> {
             val context: Context = get()
             AndroidNetworkMonitor(context)
-        }
+        } onClose { (it as? AndroidNetworkMonitor)?.stop() }
     }

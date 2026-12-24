@@ -226,10 +226,16 @@ extension PlayerCoordinator {
 
     /// Unload the engine — sign-out's teardown, awaited so the audio session is deactivated and the
     /// engine unloaded before it returns — and tell the shared player. Not terminal: the coordinator
-    /// is an app-lifetime singleton and plays the next book.
+    /// lasts as long as the open profile and plays the next book (see `close`).
     func stop() async {
         await stopEngine()
         facts.unloaded(generation: factGeneration)
+    }
+
+    /// `stop`, for good: the profile is closing, and the next one builds a player of its own.
+    func close() async {
+        await stop()
+        await engine.release()
     }
 
     /// Abandon any in-flight load: `Task.cancel()` alone does not interrupt its awaits, so bump the epoch and it

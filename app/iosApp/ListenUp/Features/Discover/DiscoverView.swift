@@ -102,11 +102,11 @@ struct DiscoverView: View {
                 }
                 .padding(.vertical, Spacing.xs)
             }
-            .refreshable {
+            .refreshable { [weak leaderboard, weak discover, weak activity] in
                 // The leaderboard only re-runs a failed observation (nothing to wait for).
-                leaderboard.refresh()
-                async let shelves: Void = discover.refreshNow()
-                async let feed: Void = activity.refreshNow()
+                leaderboard?.refresh()
+                async let shelves: Void? = discover?.refreshNow()
+                async let feed: Void? = activity?.refreshNow()
                 _ = await (shelves, feed)
             }
             .onAppear { landIfRequested(proxy, leaderboard: leaderboard) }

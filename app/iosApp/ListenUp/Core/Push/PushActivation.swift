@@ -21,6 +21,9 @@ struct PushActivation {
     private var promptRequested = false
     private var registeredWithAPNs = false
 
+    /// The next profile's own storage needs the device's token too, and only a new registration delivers it.
+    mutating func forgetRegistration() { registeredWithAPNs = false }
+
     /// The steps to take now, given the current [authorization]. Call on every sign-in, and again
     /// with `.granted` when the permission prompt is answered yes.
     mutating func steps(for authorization: PushAuthorization) -> [PushActivationStep] {

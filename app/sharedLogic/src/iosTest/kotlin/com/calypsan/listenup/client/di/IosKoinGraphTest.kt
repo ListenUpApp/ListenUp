@@ -5,6 +5,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.buildConfigured
+import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import io.kotest.core.spec.style.FunSpec
@@ -71,7 +72,7 @@ private fun startIosGraph() {
     startKoin {
         allowOverride(true)
         modules(
-            iosModules +
+            iosModules(ProfileHome.Original) +
                 module {
                     single<ListenUpDatabase> {
                         Room.inMemoryDatabaseBuilder<ListenUpDatabase>().buildConfigured(BundledSQLiteDriver())

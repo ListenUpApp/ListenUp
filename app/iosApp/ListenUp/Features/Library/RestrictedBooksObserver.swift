@@ -8,11 +8,9 @@ import Shared
 final class RestrictedBooksObserver {
     private(set) var restrictedBookIds: Set<String> = []
 
-    private let viewModel: RestrictedBooksViewModel
-    private let bridge = FlowBridge()
+    private let bridge = FlowBridge.endingWithProfile()
 
     init(viewModel: RestrictedBooksViewModel) {
-        self.viewModel = viewModel
         bridge.own(viewModel)
         bridge.bind(viewModel.restrictedBookIds) { [weak self] ids in self?.restrictedBookIds = Set(ids) }
     }

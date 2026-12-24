@@ -72,8 +72,8 @@ internal object NetworkStatusPolicy {
  * [NetworkStatusPolicy].
  *
  * Lifecycle: Should be created once and kept alive for the app's lifetime.
- * The network callback is registered in init and never unregistered since
- * we want continuous monitoring.
+ * The network callback is registered in init and lives as long as the open profile: [stop] removes it. The system
+ * allows an app only so many, so one left behind at every profile switch would end in a crash.
  *
  * @param context Application context for accessing ConnectivityManager
  */
@@ -94,23 +94,23 @@ class AndroidNetworkMonitor(
     override val onLocalNetworkFlow: StateFlow<Boolean>
         field = MutableStateFlow(NetworkStatusPolicy.isOnLocalNetwork(connectedNetworkFacts()))
 
+    private val networkCallback =
+        object : ConnectivityManager.NetworkCallback() {
+            // All three callbacks re-derive from the ACTIVE network rather than from the
+            // network the callback happens to be about. On a device holding Wi-Fi plus
+            // cellular or a VPN, a capability change on the network the app is NOT using
+            // used to overwrite the process-wide answer.
+            override fun onAvailable(network: Network) = refresh()
+
+            override fun onLost(network: Network) = refresh()
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities,
+            ) = refresh()
+        }
+
     init {
-        val networkCallback =
-            object : ConnectivityManager.NetworkCallback() {
-                // All three callbacks re-derive from the ACTIVE network rather than from the
-                // network the callback happens to be about. On a device holding Wi-Fi plus
-                // cellular or a VPN, a capability change on the network the app is NOT using
-                // used to overwrite the process-wide answer.
-                override fun onAvailable(network: Network) = refresh()
-
-                override fun onLost(network: Network) = refresh()
-
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    capabilities: NetworkCapabilities,
-                ) = refresh()
-            }
-
         val request =
             NetworkRequest
                 .Builder()
@@ -121,6 +121,9 @@ class AndroidNetworkMonitor(
     }
 
     override fun isOnline(): Boolean = onlineFlow.value
+
+    /** Stops watching. The flows keep their last answer. Call it once. */
+    internal fun stop() = connectivityManager.unregisterNetworkCallback(networkCallback)
 
     /** Re-derive the flows: online and unmetered from the active network, local from every network. */
     private fun refresh() {

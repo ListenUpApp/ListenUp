@@ -53,6 +53,12 @@ final class PushCoordinator: NSObject {
         }
     }
 
+    /// Drops a tap meant for the profile being closed, and registers again for the next one.
+    func leaveProfile() {
+        tapRouter.forgetPending()
+        activation.forgetRegistration()
+    }
+
     private func perform(_ steps: [PushActivationStep]) async {
         for step in steps {
             switch step {
