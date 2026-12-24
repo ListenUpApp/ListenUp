@@ -38,6 +38,8 @@ final class QuickActionRouter {
         return true
     }
 
+    func forgetPending() { pendingBookId = nil }
+
     /// THE decision: wait while the session is settling, play when signed in (a lapsed session keeps
     /// its library, so playback still works), drop when signed out.
     static func disposition(pendingBookId: String?, authState: AuthStateKind) -> QuickActionDisposition {

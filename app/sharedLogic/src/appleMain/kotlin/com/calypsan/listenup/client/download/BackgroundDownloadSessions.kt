@@ -99,12 +99,12 @@ internal fun backgroundDownloadConfiguration(
     }
 
 /**
- * The two background download sessions, created once per process.
+ * The two background download sessions, created once per open profile.
  *
  * Creating a background session with a known identifier is what hands a relaunched app the
  * transfers the system kept running while it was gone, so both are created eagerly, at launch, before
  * the system delivers their events. [delegate] is held strongly by each session until it is
- * invalidated, which never happens while the process lives.
+ * invalidated, which happens only when the profile closes ([finishAndInvalidate]).
  *
  * [configurationFor] is replaced in tests, whose process has no app bundle to own a background session.
  */
@@ -126,4 +126,7 @@ internal class BackgroundDownloadSessions(
     fun session(network: DownloadNetwork): NSURLSession = sessions.getValue(network)
 
     val all: Map<DownloadNetwork, NSURLSession> get() = sessions
+
+    /** Ends both sessions. Each tells the delegate when it is gone; creating a task in one after this crashes. */
+    fun finishAndInvalidate() = sessions.values.forEach { it.finishTasksAndInvalidate() }
 }

@@ -9,5 +9,11 @@
             android:name="com.calypsan.listenup.client.PreviewGalleryActivity"
             android:exported="false"
             android:theme="@style/Theme.ListenUp" />
+
+        <!-- Debug-only: switches profile from adb. DUMP is a permission the shell holds and apps can't get. -->
+        <receiver
+            android:name="com.calypsan.listenup.client.profile.ProfileSwitchReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

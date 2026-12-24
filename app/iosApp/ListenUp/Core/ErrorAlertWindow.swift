@@ -10,6 +10,9 @@ final class ErrorAlertWindow {
     private weak var previousKeyWindow: UIWindow?
     private var shownID: UUID?
 
+    /// The screens that showed the alert are gone, with whoever it was meant for. UIKit would keep the window up.
+    isolated deinit { close() }
+
     /// Shows `alert` in `scene`, in place of one already there; nil takes it away. `onDismiss` is called once the
     /// reader has closed it, not when it is taken away.
     func show(_ alert: ErrorAlert?, in scene: UIWindowScene?, onDismiss: @escaping () -> Void) {

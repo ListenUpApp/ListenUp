@@ -108,10 +108,12 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredWidth = $0 }
-        .refreshable {
+        // Weak, like every refresh action a tab's root has: UIKit can keep the refresh control, and what its action holds,
+        // after the tabs are gone.
+        .refreshable { [weak stats, weak home] in
             // The stats card only re-runs a failed observation (nothing to wait for), so only Home's sync is awaited.
-            stats.refresh()
-            await home.refreshNow()
+            stats?.refresh()
+            await home?.refreshNow()
         }
         .onChange(of: home.inlineError) { _, message in
             // An inline banner appearing is not narrated, so say it (HIG, Feedback).

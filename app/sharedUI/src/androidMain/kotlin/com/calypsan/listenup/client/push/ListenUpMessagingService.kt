@@ -5,11 +5,10 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.client.data.push.PushRegistrar
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 /**
  * Receives FCM registrations and incoming data messages for push notifications.
@@ -26,14 +25,11 @@ import org.koin.core.component.inject
  * is no UI thread to block and no caller expecting a faster return. This is the same "bridge a
  * synchronous platform callback into a suspend call" idiom as
  * [com.calypsan.listenup.client.playback.AudioTokenAuthenticator].
+ *
+ * Between two profiles a message still shows, as the generic notification, and a new installation ID waits for the
+ * next sign-in, which registers it.
  */
-class ListenUpMessagingService :
-    FirebaseMessagingService(),
-    KoinComponent {
-    private val renderer: PushNotificationRenderer by inject()
-    private val registrar: PushRegistrar by inject()
-    private val registrationHandoff: FcmRegistrationHandoff by inject()
-
+class ListenUpMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         // Decode BEFORE deciding: whether to render depends on what arrived, and a test
         // notification is exempt from foreground suppression (see PushForegroundPolicy).
@@ -46,13 +42,29 @@ class ListenUpMessagingService :
                 .isAtLeast(Lifecycle.State.STARTED)
         if (!PushForegroundPolicy.shouldRender(payload, appInForeground = foreground)) return
 
-        runBlocking { renderer.render(payload) }
+        val profile = openProfileGraph()
+        runBlocking {
+            if (profile == null) {
+                genericNotifications().render(payload = null)
+            } else {
+                profile.get<PushNotificationRenderer>().render(payload)
+            }
+        }
     }
 
     override fun onRegistered(installationId: String) {
-        if (registrationHandoff.offer(installationId)) return
-        runBlocking { registrar.onTokenRotated(installationId) }
+        val profile = openProfileGraph() ?: return
+        if (profile.get<FcmRegistrationHandoff>().offer(installationId)) return
+        runBlocking { profile.get<PushRegistrar>().onTokenRotated(installationId) }
     }
+
+    private fun genericNotifications() =
+        PushNotificationRenderer(
+            context = this,
+            bookTitleLookup = { null },
+            inviterNameLookup = { null },
+            pendingUserNameLookup = { null },
+        )
 }
 
 /**

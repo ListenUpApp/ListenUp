@@ -1,12 +1,12 @@
 package com.calypsan.listenup.client.playback
 
-import android.service.media.MediaBrowserService
-import com.calypsan.listenup.client.automotive.CarSignIn
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Bundle
+import android.service.media.MediaBrowserService
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -15,10 +15,12 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import com.calypsan.listenup.client.automotive.BrowseTreeProvider
+import com.calypsan.listenup.client.automotive.CarSignIn
 import com.calypsan.listenup.client.automotive.refreshAfterFirstSync
 import com.calypsan.listenup.client.automotive.refreshAtWallChanges
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.di.activatePlaybackController
+import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
@@ -27,9 +29,11 @@ import com.calypsan.listenup.client.localization.SystemStrings
 import com.calypsan.listenup.client.localization.SystemStringsHolder
 import com.calypsan.listenup.client.playback.cast.CastPreparer
 import com.calypsan.listenup.client.playback.cast.CastSessionController
+import com.calypsan.listenup.client.profile.PerProfile
 import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,8 +41,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
-import org.koin.android.ext.android.inject
+import org.koin.core.context.GlobalContext
 
 private val logger = KotlinLogging.logger {}
 
@@ -57,6 +62,14 @@ class PlaybackService :
     MediaLibraryService(),
     PlaybackTransport,
     PlaybackBookkeeperHost {
+    /**
+     * Everything here that belongs to one person. A car can keep this service bound while the app moves to another
+     * profile, so the service lets go of the first ([closeProfile]) and opens itself again for the next.
+     */
+    private val profile = PerProfile()
+
+    private var isProfileOpen = false
+
     private var mediaLibrarySession: MediaLibrarySession? = null
     private var player: ExoPlayer? = null
     private var chapterWindowPlayer: ChapterWindowPlayer? = null
@@ -77,10 +90,10 @@ class PlaybackService :
      * transition ignores — either player reporting on a session the other one is driving — never
      * reach the tracker at all; [transport] is what routes them.
      */
-    private val refusalTracker = PlaybackRefusalTracker()
+    private val refusalTracker by profile.held { PlaybackRefusalTracker() }
 
     /** Which player is the transport; moved only by the cast hand-offs. See [ActiveTransport]. */
-    private val transport = ActiveTransport(refusalTracker)
+    private val transport by profile.held { ActiveTransport(refusalTracker) }
 
     // True while the session player is the cast player. Main-thread only (moved in the
     // cast handoffs, read by the idle-timer guard). The LocalPlayerListener is attached only
@@ -93,41 +106,41 @@ class PlaybackService :
      * outliving individual books — it is a member of the player, not of a playback session.
      * [GainAudioProcessor.beginBook] is what scopes its loudness measurement to one book.
      */
-    private val gainProcessor = GainAudioProcessor()
+    private val gainProcessor by profile.held { GainAudioProcessor() }
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val serviceScope by profile.held { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
 
     // Inject dependencies
-    private val playbackManager: PlaybackManager by inject()
-    private val playbackStateWriter: PlaybackStateWriter by inject()
-    private val reporter: PlaybackProgressReporter by inject()
-    private val progressTracker: ProgressTracker by inject()
-    private val listeningEventRecorder: ListeningEventRecorder by inject()
-    private val loadedBookRepository: LoadedBookRepository by inject()
-    private val errorHandler: PlaybackErrorHandler by inject()
-    private val errorBus: ErrorBus by inject()
-    private val tokenProvider: AndroidAudioTokenProvider by inject()
-    private val sleepTimerManager: SleepTimerManager by inject()
-    private val browseTreeProvider: BrowseTreeProvider by inject()
-    private val authSession: AuthSession by inject()
-    private val syncRepository: SyncRepository by inject()
+    private val playbackManager: PlaybackManager by profile.held { get() }
+    private val playbackStateWriter: PlaybackStateWriter by profile.held { get() }
+    private val reporter: PlaybackProgressReporter by profile.held { get() }
+    private val progressTracker: ProgressTracker by profile.held { get() }
+    private val listeningEventRecorder: ListeningEventRecorder by profile.held { get() }
+    private val loadedBookRepository: LoadedBookRepository by profile.held { get() }
+    private val errorHandler: PlaybackErrorHandler by profile.held { get() }
+    private val errorBus: ErrorBus by profile.held { get() }
+    private val tokenProvider: AndroidAudioTokenProvider by profile.held { get() }
+    private val sleepTimerManager: SleepTimerManager by profile.held { get() }
+    private val browseTreeProvider: BrowseTreeProvider by profile.held { get() }
+    private val authSession: AuthSession by profile.held { get() }
+    private val syncRepository: SyncRepository by profile.held { get() }
 
-    private val signInDecision: SignInDecision by inject()
+    private val signInDecision: SignInDecision by profile.held { get() }
 
     /** The sign-in as a browsing car waits for it, until [onUnbind] says the car has gone. */
-    internal val carSignIn by lazy { CarSignIn(signInDecision, authSession.authState, serviceScope) }
-    private val voiceIntentResolver: VoiceIntentResolver by inject()
-    private val homeRepository: HomeRepository by inject()
-    private val castPreparer: CastPreparer by inject()
-    private val uriPermissionGranter: UriPermissionGranter by inject()
-    private val systemStrings: SystemStringsHolder by inject()
-    private val skipIntervals: SkipIntervalsHolder by inject()
-    private val failedStartReasons: FailedStartReasons by inject()
+    internal val carSignIn by profile.held { CarSignIn(signInDecision, authSession.authState, serviceScope) }
+    private val voiceIntentResolver: VoiceIntentResolver by profile.held { get() }
+    private val homeRepository: HomeRepository by profile.held { get() }
+    private val castPreparer: CastPreparer by profile.held { get() }
+    private val uriPermissionGranter: UriPermissionGranter by profile.held { get() }
+    private val systemStrings: SystemStringsHolder by profile.held { get() }
+    private val skipIntervals: SkipIntervalsHolder by profile.held { get() }
+    private val failedStartReasons: FailedStartReasons by profile.held { get() }
 
     /** Offers a way back in when the platform refuses a background start. */
-    private val refusalNotifier: PlaybackRefusalNotifier by inject()
+    private val refusalNotifier: PlaybackRefusalNotifier by profile.held { get() }
 
-    private val bookkeeper: PlaybackBookkeeper by lazy {
+    private val bookkeeper: PlaybackBookkeeper by profile.held {
         PlaybackBookkeeper(
             host = this,
             serviceScope = serviceScope,
@@ -149,7 +162,7 @@ class PlaybackService :
      * ExoPlayer captured in its `onPlayerError`, so attaching it to the cast player would
      * recover the wrong player on a receiver-side failure.
      */
-    private val castPlaybackListener: Player.Listener by lazy {
+    private val castPlaybackListener: Player.Listener by profile.held {
         object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) =
                 bookkeeper.handleIsPlayingChanged(TransportSource.CAST, isPlaying)
@@ -171,7 +184,7 @@ class PlaybackService :
         }
     }
 
-    private val castHandoff: CastHandoffCoordinator by lazy {
+    private val castHandoff: CastHandoffCoordinator by profile.held {
         CastHandoffCoordinator(
             context = this,
             playbackManager = playbackManager,
@@ -217,11 +230,37 @@ class PlaybackService :
     companion object {
         /** One minute: how often the system card's time left can change. */
         private const val MS_PER_MINUTE = 60_000L
+
+        /** The service, while the system keeps one. Main thread only. */
+        private var running: WeakReference<PlaybackService>? = null
+
+        /**
+         * Ends playback for the profile about to close: saves the place in the book, disconnects every controller and
+         * lets go of all that profile's objects. The service itself goes once nothing else has it bound.
+         */
+        fun leaveProfile(context: Context) {
+            GlobalContext.get().get<PlaybackController>().releasePlayer()
+            running?.get()?.closeProfile()
+            val _ = context.stopService(Intent(context, PlaybackService::class.java))
+        }
+
+        /** Opens a service a car kept bound through the change, for the profile now open. */
+        fun enterProfile() {
+            running?.get()?.openProfile()
+        }
     }
 
     override fun onCreate() {
         super.onCreate()
         logger.info { "PlaybackService created" }
+        running = WeakReference(this)
+        openProfile()
+    }
+
+    /** Builds the player and its session for the open profile. Between two profiles there is none, and it waits. */
+    private fun openProfile() {
+        if (isProfileOpen || openProfileGraph() == null) return
+        isProfileOpen = true
 
         refreshSystemStrings()
         followSkipIntervals()
@@ -480,7 +519,7 @@ class PlaybackService :
      */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        refreshSystemStrings()
+        if (isProfileOpen) refreshSystemStrings()
     }
 
     /** Keeps a browsing car in step with the sign-in and the first sync: [refreshAtWallChanges], [refreshAfterFirstSync]. */
@@ -527,6 +566,7 @@ class PlaybackService :
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!isProfileOpen) return
         // Legitimately the session player, not activeTransportPlayer(): this only issues a
         // pause command (ForwardingSimpleBasePlayer forwards setPlayWhenReady verbatim to the
         // wrapped local player) and checks session liveness — it never reads a chapter-relative
@@ -571,12 +611,20 @@ class PlaybackService :
      * @return true, or Android would not say so again when the next car, or this one come back, leaves.
      */
     override fun onUnbind(intent: Intent?): Boolean {
-        if (intent?.action == MediaBrowserService.SERVICE_INTERFACE) carSignIn.leave()
+        if (intent?.action == MediaBrowserService.SERVICE_INTERFACE && openProfileGraph() != null) carSignIn.leave()
         return true
     }
 
     override fun onDestroy() {
         logger.info { "PlaybackService destroying" }
+        closeProfile()
+        if (running?.get() === this) running = null
+        super.onDestroy()
+    }
+
+    private fun closeProfile() {
+        if (!isProfileOpen) return
+        isProfileOpen = false
 
         // Save position before releasing player — player.release() does not fire
         // onIsPlayingChanged, so without this the position would be lost.
@@ -592,7 +640,11 @@ class PlaybackService :
         // Release session before player — the session holds a reference to the player.
         // player?.release() runs unconditionally so the native decoder is freed even
         // when mediaLibrarySession was never built or was already null.
-        mediaLibrarySession?.release()
+        mediaLibrarySession?.let { session ->
+            // Unlike a destroyed service, a kept one would go on offering the released session.
+            if (isSessionAdded(session)) removeSession(session)
+            session.release()
+        }
         mediaLibrarySession = null
         chapterWindowPlayer = null
         castSessionController?.release()
@@ -604,7 +656,7 @@ class PlaybackService :
         notificationProvider = null
 
         serviceScope.cancel()
-        super.onDestroy()
+        profile.letGo()
     }
 
     /** Applies a book's saved speed to the local player, for the starts [SessionMediaResolver] resolves. */

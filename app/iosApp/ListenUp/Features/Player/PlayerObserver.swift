@@ -355,8 +355,9 @@ final class PlayerObserver {
     /// front window's shell claims one — so a second iPad window never acts on the same request.
     let requests = PlayerRequestRouter()
 
-    // view-model-owner: nobody — the observer is an app-lifetime singleton (`Dependencies.playerObserver`),
-    // so its `PlayerViewModel` lives for the process. Both are nil only for a detached observer (tests, snapshots).
+    // view-model-owner: nobody. The observer lasts as long as the open profile (`Dependencies.playerObserver`),
+    // and the shared `IosProfiles` closes its `PlayerViewModel` with that profile. Both are nil only for a detached
+    // observer (tests, snapshots).
     private let viewModel: PlayerViewModel?
     private let coordinator: PlayerCoordinator?
     private let bridge = FlowBridge()

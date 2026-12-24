@@ -22,6 +22,9 @@ final class CoverPersistence {
         self.persist = persist
     }
 
+    /// Each profile keeps its own covers, so what one has stored says nothing about the next.
+    func forgetRequests() { requested = [] }
+
     /// Persists the cover if `CoverImageRequest.shouldPersist` says it needs it and this version
     /// hasn't been asked for already.
     func ensureCached(bookId: String?, coverPath: String?, coverHash: String?) {

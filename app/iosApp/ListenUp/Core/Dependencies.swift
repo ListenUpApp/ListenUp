@@ -32,7 +32,7 @@ final class Dependencies: Sendable {
     // released (there is no ViewModelStore on iOS to call `onCleared`). They must be resolved FRESH
     // each time: a `resolve {}`-memoized instance, once cleared on the first dismiss, would be handed
     // back to the next screen already torn down. The three properties under "singletons" below are
-    // the opposite — shared for the life of the process, and never owned. `make*` signals factory
+    // the opposite: shared for as long as the profile is open, and never owned. `make*` signals factory
     // semantics (mirrors `makePendingApprovalViewModel`).
     func makeServerConnectViewModel() -> ServerConnectViewModel { KoinHelper.shared.getServerConnectViewModel() }
     func makeLoginViewModel() -> LoginViewModel { KoinHelper.shared.getLoginViewModel() }
@@ -47,8 +47,8 @@ final class Dependencies: Sendable {
 
     // MARK: - ViewModels (singletons)
 
-    // view-model-owner: nobody — these three are shared for the process and never cleared, because
-    // the next screen receives the same instance.
+    // view-model-owner: nobody. These three are shared by every screen of the open profile, so no screen
+    // clears them; the shared `IosProfiles` does when the profile closes.
     var libraryViewModel: LibraryViewModel { resolve { KoinHelper.shared.getLibraryViewModel() } }
     var syncRepository: any SyncRepository { resolve { KoinHelper.shared.getSyncRepository() } }
     var homeStatsViewModel: HomeStatsViewModel { resolve { KoinHelper.shared.getHomeStatsViewModel() } }
@@ -99,12 +99,22 @@ final class Dependencies: Sendable {
     private let observerSlot = PlayerObserverSlot()
 
     /// The app-wide SwiftUI model of the shared player. Built lazily, with the coordinator, so the shared
-    /// player's instructions are drained from the first read. App-lifetime, so its `PlayerViewModel` is not owned.
+    /// player's instructions are drained from the first read. It lasts as long as the open profile, which closes its
+    /// `PlayerViewModel`.
     var playerObserver: PlayerObserver {
         if let observer = observerSlot.observer { return observer }
         let observer = PlayerObserver(viewModel: KoinHelper.shared.getPlayerViewModel(), coordinator: playerCoordinator)
         observerSlot.observer = observer
         return observer
+    }
+
+    /// Saves the listener's place, ends the player and forgets every object of the open profile. The next read of
+    /// anything here resolves from whichever profile is open then.
+    func closeProfile() async {
+        await playerSlot.coordinator?.close()
+        observerSlot.observer = nil
+        playerSlot.coordinator = nil
+        lockedCache.removeAll()
     }
 
     /// What Siri, Shortcuts, Control Center and widgets ask. The answers go through the shared player, which only
@@ -305,6 +315,15 @@ nonisolated final class LockedCache: Sendable {
             entries[key] = instance
             return instance
         }
+    }
+
+    func removeAll() {
+        // Released outside the lock: the last reference to an object may run its deinit.
+        let removed = storage.withLockUnchecked { entries in
+            defer { entries = [:] }
+            return entries
+        }
+        _ = removed
     }
 
     var count: Int { storage.withLockUnchecked { $0.count } }

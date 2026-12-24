@@ -86,4 +86,32 @@ struct CarPlayLibraryRenderTests {
         #expect(filled)
         #expect(stale.allSatisfy { $0.image == nil })
     }
+    @Test func theCarForgetsAProfilesBooksWhenItCloses() async {
+        let gate = DecodeGate()
+        let delegate = CarPlaySceneDelegate()
+        delegate.decodeArtwork = { _, _ in
+            await gate.wait()
+            return await MainActor.run { Self.swatch() }
+        }
+        let (kinds, signIn) = AsyncStream.makeStream(of: AuthStateKind.self)
+        let wall = CarPlaySignInWrapper(kinds: kinds)
+        delegate.observeLibrary(signIn: wall) { Self.books(["a", "b"]) }
+        delegate.observeHome(signIn: wall) { .failure("Couldn't load") }
+        signIn.yield(.authenticated)
+        #expect(await Self.eventually {
+            Self.items(of: delegate).count == 2 && !delegate.homeTemplate.sections.flatMap(\.items).isEmpty
+        })
+        let closed = Self.items(of: delegate)
+
+        delegate.leaveProfile()
+        // What the closed profile still had on its way must not reach the car.
+        signIn.yield(.needsLogin)
+        signIn.yield(.authenticated)
+        await gate.open()
+        try? await Task.sleep(for: .milliseconds(200))
+
+        #expect(Self.items(of: delegate).isEmpty)
+        #expect(delegate.homeTemplate.sections.flatMap(\.items).isEmpty)
+        #expect(closed.allSatisfy { $0.image == nil })
+    }
 }

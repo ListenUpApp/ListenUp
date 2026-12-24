@@ -33,6 +33,9 @@ final class GlobalErrorObserver {
         if shared == nil { shared = GlobalErrorObserver(center: .shared) }
     }
 
+    /// Stops listening to the open profile's bus. The next sign-in's `activate` listens to its own.
+    static func deactivate() { shared = nil }
+
     private let bridge = FlowBridge()
 
     init(center: ErrorAlertCenter, errorBus: ErrorBus = Dependencies.shared.errorBus) {

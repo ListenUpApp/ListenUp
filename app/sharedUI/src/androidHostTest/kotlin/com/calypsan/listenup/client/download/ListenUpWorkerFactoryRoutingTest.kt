@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import com.calypsan.listenup.client.push.RegistrationDecisionWorker
 import io.kotest.matchers.shouldBe
 import org.junit.Before
 import org.junit.Test
@@ -60,18 +61,30 @@ class ListenUpWorkerFactoryRoutingTest {
         (worker is DownloadWorker) shouldBe true
     }
 
+    // ─────────────────────── between two profiles ────────────────────────────
+
+    @Test
+    fun `with no profile open, work that needs one waits`() {
+        val factory = ListenUpWorkerFactory(bookTransfers = { null }, adminRepository = { null })
+
+        for (name in listOf(BookTransferWorker::class.java.name, RegistrationDecisionWorker::class.java.name)) {
+            val worker = factory.createWorker(context, name, fakeWorkerParams())
+            (worker is RetryLaterWorker) shouldBe true
+        }
+    }
+
     // ─────────────────────── factory builders ────────────────────────────────
 
     /**
-     * Factory where ALL dependencies are sentinel lazies that throw on access.
+     * Factory where asking for ANY dependency throws.
      *
      * Used for the `null` routing branch, which returns without touching any dep.
      * If any dep is accidentally accessed the sentinel fires and the test fails.
      */
     private fun buildFactoryWithSentinelDeps(): ListenUpWorkerFactory =
         ListenUpWorkerFactory(
-            bookTransfers = lazy { error("bookTransfers should not be accessed") },
-            adminRepository = lazy { error("adminRepository should not be accessed") },
+            bookTransfers = { error("bookTransfers should not be accessed") },
+            adminRepository = { error("adminRepository should not be accessed") },
         )
 
     /**

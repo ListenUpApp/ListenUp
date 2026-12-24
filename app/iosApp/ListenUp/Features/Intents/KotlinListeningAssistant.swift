@@ -9,10 +9,11 @@ import ListenupContract
 struct KotlinListeningAssistant: ListeningAssistant {
 
     /// The answers' source, resolved per call: Koin is started after the dependency is registered.
-    private let answers: @MainActor @Sendable () -> any AssistantAnswering
+    private let answers: @MainActor @Sendable () async throws -> any AssistantAnswering
 
-    init(answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = {
-        Dependencies.shared.assistantIntents
+    init(answers: @escaping @MainActor @Sendable () async throws -> any AssistantAnswering = {
+        try await ProfileHost.shared.untilOpen()
+        return Dependencies.shared.assistantIntents
     }) {
         self.answers = answers
     }

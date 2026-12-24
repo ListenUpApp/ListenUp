@@ -11,7 +11,7 @@ final class CurrentUserObserver {
 
     // MARK: - Dependencies
 
-    private let bridge = FlowBridge()
+    private let bridge = FlowBridge.endingWithProfile()
 
     // MARK: - Init
 

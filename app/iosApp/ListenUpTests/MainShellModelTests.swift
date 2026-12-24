@@ -378,6 +378,24 @@ struct MainShellModelTests {
         #expect(restored.path(for: .discover).isEmpty)
     }
 
+    /// Signing out, or another profile opening, in a window that remembers a book someone was looking at.
+    @Test func aWindowNeverOpensWhereSomeoneElseLeftIt() throws {
+        let annas = MainShellModel(owner: "anna")
+        annas.selectedTab = .discover
+        annas.open(BookDestination(id: "hidden"), on: .home)
+        let saved = try #require(annas.sceneState())
+
+        let bens = MainShellModel(owner: "ben")
+        bens.restore(from: saved)
+        #expect(bens.selectedTab == .home)
+        #expect(bens.path(for: .home).isEmpty)
+
+        let annasAgain = MainShellModel(owner: "anna")
+        annasAgain.restore(from: saved)
+        #expect(annasAgain.selectedTab == .discover)
+        #expect(annasAgain.path(for: .home).count == 1)
+    }
+
     /// A path's encoded form — type names and each destination's JSON, with keys sorted, since a
     /// destination's own encoding does not fix its key order.
     private func encoded(_ path: NavigationPath) -> [String]? {

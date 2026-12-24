@@ -11,7 +11,9 @@ import Observation
 final class PlaybackController: PlaybackControlling {
 
     /// The assistant's answers, resolved per call: Koin is started after the dependency is registered.
-    private let answers: @MainActor @Sendable () -> any AssistantAnswering
+    private let answers: @MainActor @Sendable () async throws -> any AssistantAnswering
+    /// True while no profile is open, and so there is no player to ask.
+    private let isBetweenProfiles: @MainActor @Sendable () -> Bool
     private let currentPlayer: @MainActor @Sendable () -> PlayerObserver
     /// Keeps the app running until the task it is given ends.
     private let keepRunning: @MainActor @Sendable (Task<Void, Never>) -> Void
@@ -25,7 +27,11 @@ final class PlaybackController: PlaybackControlling {
     private let isSignedOut: @MainActor @Sendable () -> Bool
 
     init(
-        answers: @escaping @MainActor @Sendable () -> any AssistantAnswering = { Dependencies.shared.assistantIntents },
+        answers: @escaping @MainActor @Sendable () async throws -> any AssistantAnswering = {
+            try await ProfileHost.shared.untilOpen()
+            return Dependencies.shared.assistantIntents
+        },
+        isBetweenProfiles: @escaping @MainActor @Sendable () -> Bool = { ProfileHost.shared.isSwitching },
         player: @escaping @MainActor @Sendable () -> PlayerObserver = { Dependencies.shared.playerObserver },
         keepRunning: @escaping @MainActor @Sendable (Task<Void, Never>) -> Void = { settled in
             PlaybackController.holdBackgroundTime(until: settled)
@@ -41,6 +47,7 @@ final class PlaybackController: PlaybackControlling {
         isSignedOut: @escaping @MainActor @Sendable () -> Bool = { NowListeningFeed.shared.isSignedOut }
     ) {
         self.answers = answers
+        self.isBetweenProfiles = isBetweenProfiles
         self.currentPlayer = player
         self.keepRunning = keepRunning
         self.widgetsSay = widgetsSay
@@ -52,12 +59,17 @@ final class PlaybackController: PlaybackControlling {
 
     private var player: PlayerObserver { currentPlayer() }
 
-    func togglePlayPause() { player.togglePlayback() }
-    func skipForward() { player.skipForward() }
-    func skipBackward() { player.skipBackward() }
+    func togglePlayPause() { withPlayer { $0.togglePlayback() } }
+    func skipForward() { withPlayer { $0.skipForward() } }
+    func skipBackward() { withPlayer { $0.skipBackward() } }
+
+    /// A command that arrives between two profiles was meant for a book that has stopped, so it is dropped.
+    private func withPlayer(_ command: (PlayerObserver) -> Void) {
+        if !isBetweenProfiles() { command(player) }
+    }
 
     /// The Home Screen quick action's play: started, not waited for.
-    func playBook(id: String) { player.play(bookId: id) }
+    func playBook(id: String) { withPlayer { $0.play(bookId: id) } }
 
     /// "Play <book> in ListenUp": answered once the book plays, or still starting, through the shared starter.
     func play(bookId: String) async throws -> StartedBook {
@@ -96,6 +108,7 @@ final class PlaybackController: PlaybackControlling {
     }
 
     func pauseInPlace() async {
+        guard !isBetweenProfiles() else { return }
         pausePlayer()
         await widgetsSay(false)
     }

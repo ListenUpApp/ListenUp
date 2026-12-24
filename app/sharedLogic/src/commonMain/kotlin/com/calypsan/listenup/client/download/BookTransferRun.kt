@@ -63,12 +63,14 @@ internal data class BookTransferEnd(
     /**
      * Whether the run should say its download is waiting, if it is. Not after it completed, and not when the person
      * paused or cancelled it: those actions say what they did themselves, and a cancelled download is not waiting.
+     * Nor when its profile closed: the next person must not be told about it.
      */
     val announcesWait: Boolean
         get() =
             outcome != BookTransferOutcome.COMPLETED &&
                 appStop != DownloadStopReason.USER_CANCELLED &&
-                appStop != DownloadStopReason.USER_PAUSED
+                appStop != DownloadStopReason.USER_PAUSED &&
+                appStop != DownloadStopReason.PROFILE_CLOSED
 }
 
 /** What runs a book: the platform's job or worker, seen by [BookTransferRun]. */
