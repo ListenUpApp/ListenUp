@@ -7,7 +7,9 @@ import com.calypsan.listenup.api.dto.ContributorUpdate
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.dto.image.ImageFraming
+import com.calypsan.listenup.api.dto.profile.PinRecord
 import com.calypsan.listenup.api.dto.profile.Profile
+import com.calypsan.listenup.api.dto.profile.SetPinRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ContributorSyncPayload
@@ -127,4 +129,10 @@ private class RecordingProfiles(
         received += request
         return AppResult.Success(Profile(UserId("u1"), "Ada", updatedAt = 1))
     }
+
+    override suspend fun getMyPin(): AppResult<PinRecord?> = unused()
+
+    override suspend fun setMyPin(request: SetPinRequest): AppResult<Unit> = unused()
+
+    private fun unused(): Nothing = error("not part of this test")
 }
