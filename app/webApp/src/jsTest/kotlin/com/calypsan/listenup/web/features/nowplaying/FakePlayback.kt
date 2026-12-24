@@ -121,6 +121,8 @@ internal class FakePlaybackManager(
         currentBookId.value = bookId
     }
 
+    override fun forgetPause() = Unit
+
     override suspend fun prepareForPlayback(
         bookId: BookId,
         start: PlaybackStart,

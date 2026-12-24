@@ -474,7 +474,7 @@ class PlayerSession(
             is ResumePlan.Resume -> {
                 plan.seekToMs?.let(::seekEngineTo)
                 engine.clearError()
-                engine.play()
+                if (plan.isPicked) engine.playFromHere() else engine.play()
             }
         }
     }

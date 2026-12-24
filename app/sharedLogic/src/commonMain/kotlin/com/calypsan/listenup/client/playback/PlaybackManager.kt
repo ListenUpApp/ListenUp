@@ -92,6 +92,9 @@ interface PlaybackManager :
     /** Set the current book ID — call only when playback is confirmed to proceed. */
     fun activateBook(bookId: BookId)
 
+    /** The listener has picked the place the paused book plays from next, so it isn't backed up for the time away. */
+    fun forgetPause()
+
     /**
      * Prepare for playback of a book, through [PlaybackPreparer.prepare] — the playback choke point.
      *

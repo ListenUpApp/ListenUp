@@ -140,6 +140,8 @@ internal class PlaybackManagerImpl(
      *
      * Steps:
      * 1. Ensure fresh auth token
+    override fun forgetPause() = reporter.resetAutoRewindWindow()
+
      * 2. Get book from database
      * 3. Parse audio files from JSON
      * 4. Build PlaybackTimeline

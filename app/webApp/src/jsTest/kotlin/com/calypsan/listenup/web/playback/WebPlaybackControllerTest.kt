@@ -107,6 +107,8 @@ private val neverCalledPlaybackManager: PlaybackManager =
 
         override fun activateBook(bookId: BookId) = unexpected()
 
+        override fun forgetPause() = unexpected()
+
         override suspend fun prepareForPlayback(
             bookId: BookId,
             start: PlaybackStart,

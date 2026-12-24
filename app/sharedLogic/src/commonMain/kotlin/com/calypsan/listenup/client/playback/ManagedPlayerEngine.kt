@@ -108,6 +108,11 @@ internal class ManagedPlayerEngine(
         playbackController.play()
     }
 
+    override fun playFromHere() {
+        playbackManager.forgetPause()
+        play()
+    }
+
     override fun pause() = playbackController.pause()
 
     override fun seekTo(positionMs: Long) {

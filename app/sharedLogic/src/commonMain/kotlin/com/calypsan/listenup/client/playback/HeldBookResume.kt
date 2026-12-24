@@ -22,9 +22,10 @@ internal sealed interface ResumePlan {
         val positionMs: Long,
     ) : ResumePlan
 
-    /** Play the engine as it is, after a seek to [seekToMs] when it is set. */
+    /** Play the engine as it is, after a seek to [seekToMs] if set; [isPicked] when the listener picked it. */
     data class Resume(
         val seekToMs: Long?,
+        val isPicked: Boolean,
     ) : ResumePlan
 }
 
@@ -86,7 +87,7 @@ internal class HeldBookResume(
         return if (streamUrlsHaveLapsed(bookId)) {
             ResumePlan.Reprepare(target ?: engine.positionMs.value)
         } else {
-            ResumePlan.Resume(seekToMs = target)
+            ResumePlan.Resume(seekToMs = target, isPicked = startAtMs != null)
         }
     }
 
