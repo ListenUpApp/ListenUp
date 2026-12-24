@@ -26,11 +26,10 @@ struct ExplainedOption<Content: View>: View {
     }
 
     var body: some View {
-        content(availability.isAvailable ? nil : explain)
+        let explain: (() -> Void)? = availability.isAvailable ? nil : { isExplaining = true }
+        content(explain)
             .serverSupportSheet(name, availability, isPresented: $isExplaining)
     }
-
-    private func explain() { isExplaining = true }
 }
 
 extension View {
