@@ -7,6 +7,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
+ * The key beside a payload's own fields that names the user a push is for. The server adds it to every push sent to an
+ * account, so a device several people share can tell whose it is. Missing from an older server, and from a push to someone
+ * who has no account yet.
+ */
+const val PUSH_RECIPIENT_KEY = "recipientUserId"
+
+/**
  * Wire payload of a push notification, forwarded as an opaque JSON blob by the
  * relay and rendered CLIENT-SIDE (localized text, local enrichment, action
  * buttons). Payloads carry type + IDs ONLY — never names or titles; only the
