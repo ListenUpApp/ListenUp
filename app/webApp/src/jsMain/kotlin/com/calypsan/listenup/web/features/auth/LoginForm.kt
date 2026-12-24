@@ -158,9 +158,8 @@ fun LoginForm(
 /**
  * User-facing copy for a login failure.
  *
- * `InvalidCredentials` deliberately does not say which half was wrong — the shared ViewModel
- * already folds `AccountDenied` and `PendingApproval` into it, and distinguishing them here would
- * leak account existence to anyone guessing.
+ * `InvalidCredentials` deliberately does not say which half was wrong, which would tell anyone guessing whether
+ * the account exists. An account still waiting for approval, or denied, arrives as `ServerError` with its reason.
  */
 private fun LoginErrorType.userMessage(): String =
     when (this) {

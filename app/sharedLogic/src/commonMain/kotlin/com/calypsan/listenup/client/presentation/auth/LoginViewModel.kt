@@ -65,14 +65,15 @@ class LoginViewModel(
 
 private fun AppError.toLoginErrorType(): LoginErrorType =
     when (this) {
-        is AuthError.InvalidCredentials,
+        is AuthError.InvalidCredentials -> LoginErrorType.InvalidCredentials
+
+        // The server answers these only once the password was right, so saying so gives nothing away.
         is AuthError.AccountDenied,
         is AuthError.PendingApproval,
-        -> LoginErrorType.InvalidCredentials
+        is AuthError.CredentialsUnavailable,
+        -> LoginErrorType.ServerError(message)
 
         is AuthError.RateLimited -> LoginErrorType.ServerError("Too many attempts; try again in ${retryAfterSeconds}s.")
-
-        is AuthError.CredentialsUnavailable -> LoginErrorType.ServerError(message)
 
         is AuthError.SessionExpired,
         is AuthError.SessionNotFound,
