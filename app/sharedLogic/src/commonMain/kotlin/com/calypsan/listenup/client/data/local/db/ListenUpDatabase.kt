@@ -50,6 +50,8 @@ import com.calypsan.listenup.client.data.local.db.entity.LibraryFolderEntity
  * [MIGRATION_27_28] is data only: it rewinds the `contributors` and `public_profiles` cursors so photo frames arrive.
  * [MIGRATION_28_29] adds the `pending_heal` table: entities owed a re-fetch of server truth after a refused edit.
  * [MIGRATION_29_30] adds `book_readership.currentPositionMs` and `lastPlayedAtMs`, so readers land on their chapter.
+ * [MIGRATION_36_37] adds the parts of books in reading orders (#1728): the `reading_order_parts` and
+ * `reading_order_part_marks` tables, and on `playback_positions` the part a place belongs to and two times.
  * **v1** was the squashed starting point: the pre-1.0 chain (old v1 → v2 → v3) was squashed to a
  * single starting point alongside the Room 2.8.4 → Room 3 migration, while the app was still
  * pre-production and no install base held a database worth preserving. Everything those migrations
@@ -117,13 +119,15 @@ import com.calypsan.listenup.client.data.local.db.entity.LibraryFolderEntity
         ReadingOrderEntity::class,
         ReadingOrderBookEntity::class,
         ReadingOrderFollowEntity::class,
+        ReadingOrderPartEntity::class,
+        ReadingOrderPartMarkEntity::class,
         WorldEventEntity::class,
         WorldEventMentionEntity::class,
         PendingImageUploadEntity::class,
         PendingHealEntity::class,
         DownloadStopEventEntity::class,
     ],
-    version = 36,
+    version = 37,
     exportSchema = true,
 )
 @ColumnTypeConverters(
@@ -229,6 +233,10 @@ internal abstract class ListenUpDatabase : RoomDatabase() {
     abstract fun readingOrderBookDao(): ReadingOrderBookDao
 
     abstract fun readingOrderFollowDao(): ReadingOrderFollowDao
+
+    abstract fun readingOrderPartDao(): ReadingOrderPartDao
+
+    abstract fun readingOrderPartMarkDao(): ReadingOrderPartMarkDao
 
     abstract fun pendingImageUploadDao(): PendingImageUploadDao
 

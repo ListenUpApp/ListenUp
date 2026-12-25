@@ -53,6 +53,8 @@ internal fun syncDomainCatalog(
                 readingOrdersDomain(database = database),
                 readingOrderBooksDomain(database = database),
                 readingOrderFollowsDomain(database = database),
+                readingOrderPartsDomain(database = database),
+                readingOrderPartMarksDomain(database = database),
                 playbackPositionsDomain(database = database),
                 listeningEventsDomain(database = database, authSession = authSession),
                 activitiesDomain(database = database),

@@ -299,6 +299,15 @@ internal data class PlaybackPositionEntity(
     // Hides the card only for a finish at or before it. Synced, and merged apart from lastPlayedAt: it only ever
     // rises, because dismissing a card is not listening (spec S2).
     val finishedCardDismissedAt: Long? = null,
+    // The part of a reading order that was playing when this place was saved, null for the book itself. As synced: a
+    // null clears it.
+    val readingOrderEntryId: String? = null,
+    // Only listening from here on counts for the parts of this book (epoch ms), null when all of it does. Set by
+    // "Discard progress". Like finishedCardDismissedAt it only ever rises.
+    val listeningCountsFrom: Long? = null,
+    // When the reader last answered the question whether to listen to this book in parts (epoch ms), null when never.
+    // Only ever rises.
+    val partsQuestionAt: Long? = null,
 )
 
 /**

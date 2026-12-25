@@ -823,3 +823,48 @@ internal val MIGRATION_35_36 =
             )
         }
     }
+
+/**
+ * v36 → v37: parts of books in reading orders (#1728). Adds the `reading_order_parts` and `reading_order_part_marks`
+ * mirrors, and on `playback_positions` the part a place belongs to, the time from which listening counts for the book's
+ * parts, and when the question about parts was answered. Non-destructive by construction: two new tables and three
+ * nullable columns.
+ *
+ * The new mirrors have no cursor yet, so the first catch-up reads them whole. The `playback_positions` cursor stays
+ * where it is, for the reasons given on [MIGRATION_26_27]: what another device stored in the new columns before this
+ * one was updated arrives with the next save of that book.
+ */
+internal val MIGRATION_36_37 =
+    object : Migration(36, 37) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.executeDdl(
+                "CREATE TABLE IF NOT EXISTS `reading_order_parts` (`id` TEXT NOT NULL, " +
+                    "`readingOrderId` TEXT NOT NULL, `bookId` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                    "`name` TEXT NOT NULL, `firstNumber` INTEGER NOT NULL, `firstTitle` TEXT NOT NULL, " +
+                    "`firstStartMs` INTEGER NOT NULL, `lastNumber` INTEGER NOT NULL, `lastTitle` TEXT NOT NULL, " +
+                    "`lastStartMs` INTEGER NOT NULL, `endMs` INTEGER NOT NULL, `chaptersLost` INTEGER NOT NULL, " +
+                    "`revision` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            connection.createIndex(table = "reading_order_parts", column = "readingOrderId")
+            connection.createIndex(table = "reading_order_parts", column = "bookId")
+            connection.createIndex(table = "reading_order_parts", column = "deletedAt")
+            connection.executeDdl(
+                "CREATE TABLE IF NOT EXISTS `reading_order_part_marks` (`id` TEXT NOT NULL, " +
+                    "`entryId` TEXT NOT NULL, `finishedAt` INTEGER, `countsFrom` INTEGER, " +
+                    "`revision` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                    "`deletedAt` INTEGER, PRIMARY KEY(`id`))",
+            )
+            connection.createIndex(table = "reading_order_part_marks", column = "entryId")
+            connection.createIndex(table = "reading_order_part_marks", column = "deletedAt")
+            connection.executeDdl("ALTER TABLE `playback_positions` ADD COLUMN `readingOrderEntryId` TEXT")
+            connection.executeDdl("ALTER TABLE `playback_positions` ADD COLUMN `listeningCountsFrom` INTEGER")
+            connection.executeDdl("ALTER TABLE `playback_positions` ADD COLUMN `partsQuestionAt` INTEGER")
+        }
+    }
+
+/** Creates the index Room expects for an `@Index` on [column] of [table]. */
+private suspend fun SQLiteConnection.createIndex(
+    table: String,
+    column: String,
+) = executeDdl("CREATE INDEX IF NOT EXISTS `index_${table}_$column` ON `$table` (`$column`)")

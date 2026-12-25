@@ -26,6 +26,7 @@ import com.calypsan.listenup.client.data.local.db.MoodEntity
 import com.calypsan.listenup.client.data.local.db.NotificationEntity
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.PublicProfileEntity
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.local.db.SeriesEntity
 import com.calypsan.listenup.client.data.local.db.ShelfBookEntity
@@ -411,6 +412,25 @@ class LibraryResetHelperTest :
                                 )
                             },
                             isGone = { db.readingOrderFollowDao().findById("u1:s1") == null },
+                        ),
+                        DomainProbe(
+                            domainName = "reading_order_parts",
+                            seed = { db.readingOrderPartDao().upsert(unsentPart("seed-part", "seed-ro")) },
+                            isGone = { db.readingOrderPartDao().findById("seed-part") == null },
+                        ),
+                        DomainProbe(
+                            domainName = "reading_order_part_marks",
+                            seed = {
+                                db.readingOrderPartMarkDao().upsert(
+                                    ReadingOrderPartMarkEntity(
+                                        id = "u1:seed-part",
+                                        entryId = "seed-part",
+                                        createdAt = 0L,
+                                        updatedAt = 0L,
+                                    ),
+                                )
+                            },
+                            isGone = { db.readingOrderPartMarkDao().findById("u1:seed-part") == null },
                         ),
                         DomainProbe(
                             domainName = "playback_positions",

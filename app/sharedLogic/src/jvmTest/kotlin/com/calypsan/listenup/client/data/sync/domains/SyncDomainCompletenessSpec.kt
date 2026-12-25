@@ -124,7 +124,8 @@ class SyncDomainCompletenessSpec :
                 // entities is outbox-backed from the start — create and edit are one Upsert snapshot
                 // (client-minted id), delete is Delete; merge and revert stay online.
                 // reading_orders, reading_order_books and reading_order_follows are offline-first from the
-                // start, create included — the client mints the order id (#962).
+                // start, create included — the client mints the order id (#962). So are reading_order_parts, and
+                // reading_order_part_marks, a terminal state like book_ratings (#1728).
                 // world_events is outbox-backed from the start — every write is one atomic EventsBatch; revert
                 // stays online.
                 outboxDomains.map { it.key.name }.toSet() shouldBe
@@ -144,6 +145,8 @@ class SyncDomainCompletenessSpec :
                         "reading_orders",
                         "reading_order_books",
                         "reading_order_follows",
+                        "reading_order_parts",
+                        "reading_order_part_marks",
                         "collections",
                         "collection_books",
                         "notifications",
@@ -354,6 +357,7 @@ class SyncDomainCompletenessSpec :
                         "entities",
                         "world_events",
                         "reading_order_books",
+                        "reading_order_parts",
                     )
 
                 // The Targeted domains, in their declared dependency order. Changing an order or moving a
@@ -377,6 +381,7 @@ class SyncDomainCompletenessSpec :
                         "entities",
                         "reading_order_books",
                         "world_events",
+                        "reading_order_parts",
                     ]
 
                 // The one LiveTailOnly domain — deliberately NOT fetched in the delta.

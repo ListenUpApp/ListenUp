@@ -4,7 +4,11 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMarkMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
@@ -17,12 +21,14 @@ import com.calypsan.listenup.client.data.local.db.PendingOperationV2Dao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderFollowEntity
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
@@ -52,6 +58,33 @@ internal fun followOfOrder(
     revision = revision,
     createdAt = 1,
     updatedAt = 1,
+)
+
+/** A part of one chapter. */
+internal fun rigPart(entryId: String): ReadingOrderPart {
+    val only = ReadingOrderPartChapter(number = 1, title = "One", startMs = 0)
+    return ReadingOrderPart(BookId("book-$entryId"), name = "Part $entryId", first = only, last = only)
+}
+
+internal fun unsentPart(
+    id: String,
+    orderId: String,
+    revision: Long = 0,
+) = ReadingOrderPartEntity(
+    id = id,
+    readingOrderId = orderId,
+    bookId = "book-$id",
+    position = 0,
+    name = "Part $id",
+    firstNumber = 1,
+    firstTitle = "One",
+    firstStartMs = 0,
+    lastNumber = 1,
+    lastTitle = "One",
+    lastStartMs = 0,
+    endMs = 1_000,
+    revision = revision,
+    createdAt = 1,
 )
 
 private fun serverEntry(mutation: ReadingOrderBookMutation.Add) =
@@ -108,6 +141,9 @@ internal class OrderServer : CatchUp {
     var follow: ReadingOrderFollowSyncPayload? = null
     private val entries = mutableMapOf<String, ReadingOrderBookSyncPayload>()
 
+    /** The parts in an order. */
+    val parts = mutableSetOf<String>()
+
     fun answer(op: PendingOperation): AppResult<Unit> =
         when (op.domainName) {
             OutboxChannels.ReadingOrders.name -> {
@@ -116,6 +152,14 @@ internal class OrderServer : CatchUp {
 
             OutboxChannels.ReadingOrderBooks.name -> {
                 answerEntry(contractJson.decodeFromString(ReadingOrderBookMutation.serializer(), op.payload))
+            }
+
+            OutboxChannels.ReadingOrderParts.name -> {
+                answerPart(contractJson.decodeFromString(ReadingOrderPartMutation.serializer(), op.payload))
+            }
+
+            OutboxChannels.ReadingOrderPartMarks.name -> {
+                answerMark(contractJson.decodeFromString(ReadingOrderPartMarkMutation.serializer(), op.payload))
             }
 
             else -> {
@@ -162,6 +206,43 @@ internal class OrderServer : CatchUp {
             entries[mutation.entryId] = serverEntry(mutation)
         }
         return ifKnown(orderId)
+    }
+
+    private fun answerPart(mutation: ReadingOrderPartMutation): AppResult<Unit> {
+        val id = mutation.entryId
+        val call =
+            when (mutation) {
+                is ReadingOrderPartMutation.Add -> "add part $id"
+                is ReadingOrderPartMutation.Change -> "change part $id"
+                is ReadingOrderPartMutation.Remove -> "remove part $id"
+                is ReadingOrderPartMutation.Restore -> "restore part $id"
+            }
+        calls += call
+        entryFailures.remove(call)?.let { return AppResult.Failure(it) }
+        if (mutation.readingOrderId !in orders) return AppResult.Failure(ReadingOrderError.NotFound())
+        when (mutation) {
+            is ReadingOrderPartMutation.Add, is ReadingOrderPartMutation.Restore -> {
+                parts += id
+            }
+
+            is ReadingOrderPartMutation.Remove -> {
+                parts -= id
+            }
+
+            is ReadingOrderPartMutation.Change -> {}
+        }
+        return AppResult.Success(Unit)
+    }
+
+    private fun answerMark(mutation: ReadingOrderPartMarkMutation): AppResult<Unit> {
+        calls += "mark ${mutation.entryId}"
+        return if (mutation.entryId in
+            parts
+        ) {
+            AppResult.Success(Unit)
+        } else {
+            AppResult.Failure(ReadingOrderError.NotFound())
+        }
     }
 
     private fun answerFollow(mutation: ReadingOrderFollowMutation): AppResult<Unit> =
@@ -336,6 +417,48 @@ internal class OrderRig(
         OpKind.Update,
         ReadingOrderBookMutation.Reorder(orderId, entryIds),
     )
+
+    @IgnorableReturnValue
+    suspend fun addPart(
+        entryId: String,
+        orderId: String,
+    ) = enqueue(
+        OutboxChannels.ReadingOrderParts,
+        entryId,
+        OpKind.Create,
+        ReadingOrderPartMutation.Add(entryId, orderId, rigPart(entryId)),
+    )
+
+    @IgnorableReturnValue
+    suspend fun removePart(
+        entryId: String,
+        orderId: String,
+    ) = enqueue(
+        OutboxChannels.ReadingOrderParts,
+        entryId,
+        OpKind.Delete,
+        ReadingOrderPartMutation.Remove(entryId, orderId),
+    )
+
+    @IgnorableReturnValue
+    suspend fun restorePart(
+        entryId: String,
+        orderId: String,
+    ) = enqueue(
+        OutboxChannels.ReadingOrderParts,
+        entryId,
+        OpKind.Upsert,
+        ReadingOrderPartMutation.Restore(entryId, orderId),
+    )
+
+    @IgnorableReturnValue
+    suspend fun markPart(entryId: String) =
+        enqueue(
+            OutboxChannels.ReadingOrderPartMarks,
+            "$RIG_USER:$entryId",
+            OpKind.Upsert,
+            ReadingOrderPartMarkMutation(entryId, finishedAt = 5),
+        )
 
     @IgnorableReturnValue
     suspend fun follow(orderId: String) =

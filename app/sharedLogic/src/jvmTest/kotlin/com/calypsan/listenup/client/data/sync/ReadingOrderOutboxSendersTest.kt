@@ -5,6 +5,8 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMarkMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoiceKind
@@ -87,9 +89,40 @@ class ReadingOrderOutboxSendersTest :
             }
         }
 
-        test("the bindings cover exactly the three reading-order channels") {
+        test("a part's add, change, remove and put-back, and a mark on it, each reach their own method") {
+            runTest {
+                val service = RecordingReadingOrderService()
+                val senders = sendersFor(service)
+                val part = rigPart("e1")
+                senders.send(OutboxChannels.ReadingOrderParts, "e1", ReadingOrderPartMutation.Add("e1", "ro", part))
+                senders.send(OutboxChannels.ReadingOrderParts, "e1", ReadingOrderPartMutation.Change("e1", "ro", part))
+                senders.send(OutboxChannels.ReadingOrderParts, "e1", ReadingOrderPartMutation.Remove("e1", "ro"))
+                senders.send(OutboxChannels.ReadingOrderParts, "e1", ReadingOrderPartMutation.Restore("e1", "ro"))
+                senders.send(
+                    OutboxChannels.ReadingOrderPartMarks,
+                    "u1:e1",
+                    ReadingOrderPartMarkMutation("e1", finishedAt = 5, countsFrom = null),
+                )
+                service.calls shouldContainExactly
+                    [
+                        "add part ro e1 $part",
+                        "change part ro e1 $part",
+                        "remove ro e1",
+                        "restore part ro e1",
+                        "mark part e1 5 always",
+                    ]
+            }
+        }
+
+        test("the bindings cover exactly the five reading-order channels") {
             sendersFor(RecordingReadingOrderService()).keys.map { it.name } shouldContainExactly
-                ["reading_orders", "reading_order_books", "reading_order_follows"]
+                [
+                    "reading_orders",
+                    "reading_order_books",
+                    "reading_order_follows",
+                    "reading_order_parts",
+                    "reading_order_part_marks",
+                ]
         }
     })
 
