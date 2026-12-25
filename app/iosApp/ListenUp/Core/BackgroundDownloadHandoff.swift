@@ -33,22 +33,31 @@ final class BackgroundDownloadHandoff {
     static let shared = BackgroundDownloadHandoff()
 
     private let events: any BackgroundDownloadEvents
+    private let isOutsideLibraries: () -> Bool
     private let launchedAt: Date
     private var pending: [String: [() -> Void]] = [:]
 
-    init(events: any BackgroundDownloadEvents = SharedBackgroundDownloads(), launchedAt: Date = Date()) {
+    init(
+        events: any BackgroundDownloadEvents = SharedBackgroundDownloads(),
+        isOutsideLibraries: @escaping () -> Bool = { ProfileHost.shared.isOutsideLibraries },
+        launchedAt: Date = Date()
+    ) {
         self.events = events
+        self.isOutsideLibraries = isOutsideLibraries
         self.launchedAt = launchedAt
     }
 
     /// At every launch, signed in or not, with or without a scene: creating the sessions is what hands this process
-    /// the transfers the system kept running while it was gone.
+    /// the transfers the system kept running while it was gone. With nobody's library open there is no database to file
+    /// them in; the system keeps them until the library they belong to opens and attaches.
     func attach() {
+        guard !isOutsideLibraries() else { return }
         events.attach()
     }
 
     /// Hold `completionHandler` until the session `identifier`'s events are filed.
     func handleEvents(identifier: String, completionHandler: @escaping () -> Void) {
+        guard !isOutsideLibraries() else { return completionHandler() }
         let alreadyDraining = pending[identifier] != nil
         pending[identifier, default: []].append(completionHandler)
         // The uptime tells a relaunch in the background (seconds) from a wake of a suspended app (much longer).

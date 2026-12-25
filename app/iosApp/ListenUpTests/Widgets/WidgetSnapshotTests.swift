@@ -10,6 +10,7 @@ struct WidgetSnapshotTests {
 
     @Test(arguments: [
         WidgetContent.signedOut,
+        WidgetContent.chooseProfile,
         WidgetContent.nothingPlayed,
         WidgetContent.fixture(.fixture(cover: "c.jpg"), isPlaying: true, upNext: [.fixture("b2")]),
     ])
@@ -111,6 +112,7 @@ struct WidgetSnapshotTests {
 
     @Test(arguments: [
         WidgetTap.book(id: "b 1&x=2"), WidgetTap.play(bookId: "b2"), WidgetTap.library, WidgetTap.signIn,
+        WidgetTap.chooseProfile,
     ])
     func aTapSurvivesItsURL(tap: WidgetTap) {
         #expect(WidgetTap(url: tap.url) == tap)

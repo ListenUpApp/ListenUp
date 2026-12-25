@@ -69,6 +69,7 @@ extension WidgetContent {
     var tap: WidgetTap {
         switch self {
         case .signedOut: .signIn
+        case .chooseProfile: .chooseProfile
         case .nothingPlayed: .library
         case .listening(let listening): .book(id: listening.book.id)
         }

@@ -31,6 +31,8 @@ struct MainTabView: View {
     /// Whether the tab bar lists the Library sections (sidebar shown) or collapses them into one
     /// item (sidebar hidden); reported by every tab's stack through `TabBarSectionsProbe`.
     @State private var isTabBarShowingSections = true
+    /// What the avatar's menu offers about PINs, one for every tab.
+    @State private var pinSetup: PinSetupObserver?
     /// The window's book share links, for every book context menu under the shell.
     @State private var shareLinks = BookShareLinks()
     /// Identifies this window to the process-wide `PushTapRouter`, so a tap lands in one window.
@@ -185,6 +187,7 @@ struct MainTabView: View {
         .fullScreenCover(item: $shell.presentedCover) { cover in
             ShellCoverContent(cover: cover, shell: shell)
         }
+        .environment(pinSetup)
         // The menu bar's Playback and View commands act on the focused window's shell and player.
         .focusedSceneValue(\.mainShell, shell)
         .focusedSceneValue(\.playerObserver, playerObserver)
@@ -198,6 +201,9 @@ struct MainTabView: View {
         .onAppear {
             if playerObserver == nil {
                 playerObserver = deps.playerObserver
+            }
+            if pinSetup == nil {
+                pinSetup = PinSetupObserver()
             }
             if libraryObserver == nil {
                 libraryObserver = LibraryObserver(viewModel: deps.libraryViewModel, downloadService: deps.downloadService)
@@ -494,6 +500,7 @@ struct ShellNavigationActions: ViewModifier {
             .environment(\.openSettingPage, { shell.open($0, landingOn: $1) })
             .environment(\.presentShellSheet, { shell.present($0) })
             .environment(\.presentShellCover, { shell.present($0) })
+            .environment(\.openOwnProfile, { shell.open(UserProfileDestination()) })
     }
 }
 

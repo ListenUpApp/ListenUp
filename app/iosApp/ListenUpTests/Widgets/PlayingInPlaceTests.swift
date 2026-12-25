@@ -151,7 +151,10 @@ struct PlayingInPlaceTests {
 
     /// iOS draws the turned-on state while the tap runs; with no book there is still nothing playing.
     @Test func theControlWithoutABookNeverSaysPlaying() {
-        for state in [NowListeningControlState(.signedOut), NowListeningControlState(.nothingPlayed)] {
+        for state in [
+            NowListeningControlState(.signedOut), NowListeningControlState(.chooseProfile),
+            NowListeningControlState(.nothingPlayed),
+        ] {
             #expect(state.bookId == nil)
             #expect(!state.isPlaying)
             #expect(state.status(isPlaying: true) == state.status(isPlaying: false))
@@ -159,6 +162,7 @@ struct PlayingInPlaceTests {
         }
         #expect(NowListeningControlState(nil) == NowListeningControlState(.nothingPlayed))
         #expect(NowListeningControlState(.signedOut).title == "Sign in to ListenUp")
+        #expect(NowListeningControlState(.chooseProfile).title == "Choose a profile")
     }
 
     // MARK: - The notice

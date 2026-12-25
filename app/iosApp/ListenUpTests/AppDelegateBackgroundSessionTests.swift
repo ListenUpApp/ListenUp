@@ -121,6 +121,20 @@ struct AppDelegateBackgroundSessionTests {
         #expect(second.calls == 1)
     }
 
+    /// No library, no database to file the events in. The system waits for its handler all the same.
+    @Test func withNoLibraryOpenAWakeIsAnsweredAtOnce() {
+        let events = FakeEvents()
+        let handoff = BackgroundDownloadHandoff(events: events, isOutsideLibraries: { true })
+        let handler = Handler()
+
+        handoff.attach()
+        handoff.handleEvents(identifier: "app.downloads", completionHandler: handler.completion)
+
+        #expect(handler.calls == 1)
+        #expect(events.attaches == 0)
+        #expect(events.drained.isEmpty)
+    }
+
     @Test func launchingReattachesTheSessionsWhateverTheSignInState() {
         let events = FakeEvents()
         let delegate = AppDelegate()

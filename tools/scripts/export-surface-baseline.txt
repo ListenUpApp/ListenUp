@@ -351,6 +351,9 @@ DeviceGlyph
 DeviceInfo
 DeviceInfoProvider
 DeviceRow
+DeviceScreen
+DeviceScreen_SealedType
+DeviceScreens
 DeviceType
 DevicesUiState
 DevicesUiState_SealedType
@@ -613,6 +616,7 @@ LeaderboardSnapshot
 LeaderboardUiState
 LeaderboardUiState_SealedType
 LeaderboardViewModel
+LeaveToAdd
 LetterSection
 Library
 LibraryCoverUi
@@ -722,6 +726,7 @@ NativePlayerEngine
 NetworkMonitor
 NewBooksNudgeUi
 NewOrderUi
+NewPinProblem
 NewSeriesDraft
 NextInOrder
 NextInSeries
@@ -776,6 +781,8 @@ PartGroup
 PartSuggestion
 PartialFailure
 PasswordChange
+PasswordProblem
+PasswordReason
 PasswordResetRepository
 PasswordResetRequest
 PasswordResetStatus
@@ -791,6 +798,10 @@ PendingOperationType
 PendingOperationUi
 PendingRegistration
 PendingSubSeriesMove
+PeopleNotice
+PeopleNotice_SealedType
+PeopleQuestion
+PeopleQuestion_SealedType
 Permission
 PermissionGroup
 PermissionPreset
@@ -812,6 +823,13 @@ PersonSearchStep
 PersonSearchStep_SealedType
 PhotoOptionUi
 PhotoUi
+PinGoal
+PinOffer
+PinProblem
+PinProblem_SealedType
+PinSetupUiState
+PinSetupUiState_SealedType
+PinSetupViewModel
 PlaybackBandwidthCoordinator
 PlaybackController
 PlaybackError
@@ -883,6 +901,7 @@ PrimaryControl_SealedType
 ProfileEditRepository
 ProfileError
 ProfileError_SealedType
+ProfileFace
 ProfilePinRepository
 ProfileRecentBook
 ProfileShelfSummary

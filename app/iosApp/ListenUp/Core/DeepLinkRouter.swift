@@ -34,7 +34,11 @@ final class DeepLinkRouter {
     private(set) var frontSceneID: UUID?
 
     private let currentManager: () -> DeepLinkManager
-    private var deepLinkManager: DeepLinkManager
+    /// Nil while nobody's library is open.
+    private var deepLinkManager: DeepLinkManager?
+    /// A link that arrived while nobody's library was open, for whoever opens one next: following it is what they are
+    /// opening ListenUp for.
+    private var heldLink: URL?
     private let connectedServerID: () async -> String?
     private let bridge = FlowBridge()
 
@@ -42,34 +46,38 @@ final class DeepLinkRouter {
     /// what lets `claimShellOutcome(for:)` hand a link to exactly one of them.
     static let shared = DeepLinkRouter()
 
-    /// - Parameter connectedServerID: The id of the server this app is connected to, or nil for none;
-    ///   a book link opens only on the server it came from.
+    /// - Parameters:
+    ///   - connectedServerID: The id of the server this app is connected to, or nil for none;
+    ///     a book link opens only on the server it came from.
+    ///   - isOutsideLibraries: Whether nobody's library is open now.
     init(
+        isOutsideLibraries: Bool = ProfileHost.shared.isOutsideLibraries,
         deepLinkManager: @escaping @autoclosure () -> DeepLinkManager = Dependencies.shared.deepLinkManager,
         connectedServerID: @escaping () async -> String? = {
             try? await Dependencies.shared.serverConfig.getConnectedServerId()
         }
     ) {
         currentManager = deepLinkManager
-        self.deepLinkManager = deepLinkManager()
         self.connectedServerID = connectedServerID
-        follow()
+        if !isOutsideLibraries { enterProfile() }
     }
 
     /// Drops a link meant for the profile being closed.
     func leaveProfile() {
         bridge.cancelAll()
+        deepLinkManager = nil
         outcome = .none
     }
 
     func enterProfile() {
-        deepLinkManager = currentManager()
-        follow()
-    }
-
-    private func follow() {
-        bridge.bind(deepLinkManager.pendingTarget) { [weak self] target in
+        let manager = currentManager()
+        deepLinkManager = manager
+        bridge.bind(manager.pendingTarget) { [weak self] target in
             self?.resolve(target)
+        }
+        if let heldLink {
+            self.heldLink = nil
+            receive(url: heldLink)
         }
     }
 
@@ -77,6 +85,10 @@ final class DeepLinkRouter {
     /// seam; the `pendingTarget` binding above drives `resolve`.
     func receive(url: URL) {
         if let tap = WidgetTap(url: url) { return receive(tap) }
+        guard let deepLinkManager else {
+            heldLink = url
+            return
+        }
         // Redact the query when logging — it carries the invite `code` (a bearer secret)
         // and the server URL. Host + path (`link.listenup.audio/o`) is enough to trace delivery.
         let safe = "\(url.host ?? "?")\(url.path)"
@@ -88,26 +100,28 @@ final class DeepLinkRouter {
         deepLinkManager.setPendingTarget(target: target)
     }
 
-    /// Holds a widget's tap until the front window's shell claims it. "Sign in" holds nothing: the app opens there.
+    /// Holds a widget's tap until the front window's shell claims it. "Sign in" and "Choose a profile" hold nothing: the
+    /// app opens there. Nor does any tap while nobody's library is open: its book is the last listener's.
     func receive(_ tap: WidgetTap) {
+        guard deepLinkManager != nil else { return }
         switch tap {
         case .book(let id): deliver(.openListening(bookId: id))
         case .play(let bookId): deliver(.playBook(id: bookId))
         case .library: deliver(.openLibrary)
-        case .signIn: break
+        case .signIn, .chooseProfile: break
         }
     }
 
     /// Clear the outcome + the shared pending target after the UI has consumed it.
     func consume() {
         outcome = .none
-        deepLinkManager.consumeTarget()
+        deepLinkManager?.consumeTarget()
     }
 
     /// "Search ListenUp" asked the shell to open Search. Held like a book link until the front
     /// window's shell claims it, so it survives a cold launch from the shortcut.
     func requestSearch() {
-        deliver(.openSearch)
+        if deepLinkManager != nil { deliver(.openSearch) }
     }
 
     /// Sets the resolved outcome. The Kotlin resolution calls it; tests use it to stand in for a

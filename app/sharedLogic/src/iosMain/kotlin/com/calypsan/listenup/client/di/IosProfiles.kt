@@ -4,11 +4,11 @@ import com.calypsan.listenup.client.data.local.db.originalDatabasePath
 import com.calypsan.listenup.client.data.local.images.AppleStoragePaths
 import com.calypsan.listenup.client.data.profile.DeviceStage
 import com.calypsan.listenup.client.data.profile.ProfileEraser
-import com.calypsan.listenup.client.data.profile.ProfileHome
-import com.calypsan.listenup.client.data.profile.ProfileId
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
 import com.calypsan.listenup.client.data.profile.ProfileUi
 import com.calypsan.listenup.client.data.profile.SharedDevice
+import com.calypsan.listenup.client.data.repository.AppleNetworkMonitor
+import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import com.calypsan.listenup.core.AppleSecureStorage
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -18,7 +18,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
+import org.koin.core.module.Module
 import kotlin.experimental.ExperimentalNativeApi
 
 /**
@@ -62,12 +64,25 @@ object IosProfiles {
                 },
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(originalDatabasePath())),
-            scope = processScope(),
-            openAtStart = registry.last(),
+            scope = scope,
+            openAtStart = registry.atStart(),
         )
     }
 
-    /** True: put away everything that belongs to the open profile. False: show the profile that has just opened. */
+    /** What the app shows about the people here. Outlives every window, so a change of profile can't lose it. */
+    val screens: DeviceScreens by lazy { DeviceScreens(device, AppleNetworkMonitor().onlineFlow, scope) }
+
+    /**
+     * Whether launch opened somebody's library. Without one there is no graph, so nothing may ask [KoinHelper] for
+     * anything until [requests] says that one has opened.
+     */
+    var openedAtStart: Boolean = false
+        private set
+
+    /**
+     * True: put away everything that reads the open graph, which may be the one for signing in. False: show the library
+     * that has just opened.
+     */
     val requests: Flow<Boolean> = asked.receiveAsFlow()
 
     /** Swift has done what the last of the [requests] asked. */
@@ -75,17 +90,14 @@ object IosProfiles {
         val _ = answered.trySend(Unit)
     }
 
-    /** Lists a profile called [id] on this device, empty and signed out. */
-    fun add(id: String) {
-        registry.add(ProfileHome.Own(ProfileId(id)))
+    /** Opens the only person's library, or none when several share the device: then [screens] asks who is listening. */
+    internal fun start(additionalModules: List<Module>) {
+        registry.atStart()?.let { home ->
+            startProfileGraph(home, additionalModules)
+            openedAtStart = true
+        }
+        val _ = scope.launch { device.tidyUp() }
     }
-
-    /** Moves the app to the profile called [id], or to the device's first when null. False when it would not open. */
-    suspend fun switchTo(id: String?): Boolean =
-        device.switchTo(id?.let { ProfileHome.Own(ProfileId(it)) } ?: ProfileHome.Original)
-
-    /** The profile that was open last. */
-    internal fun lastOpen(): ProfileHome = registry.last()
 
     private suspend fun ask(leaving: Boolean) {
         asked.send(leaving)
@@ -93,5 +105,5 @@ object IosProfiles {
     }
 
     @Suppress("InjectDispatcher") // it closes every graph that could inject one
-    private fun processScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main + stopTheApp)
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main + stopTheApp) }
 }

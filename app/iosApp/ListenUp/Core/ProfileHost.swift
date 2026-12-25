@@ -1,4 +1,5 @@
 import Foundation
+import ListenUpActivityKit
 import Nuke
 import Observation
 import UIKit
@@ -12,10 +13,12 @@ protocol ProfileFollower: AnyObject {
     func enterProfile()
 }
 
-/// The app's side of a change of profile: puts one person's screens, player and widgets away, and shows the next one's.
+/// The app's side of opening and closing a library: puts one person's screens, player and widgets away, and shows the
+/// next one's.
 ///
 /// The shared `IosProfiles` decides and closes the graph; it asks this host to leave, waits, and later asks it to enter.
-/// While `isSwitching`, no graph is open and any call to `KoinHelper` would end the app.
+/// While `isOutsideLibraries`, a graph is open only for someone signing in, and any other call to `KoinHelper` would end
+/// the app.
 @Observable
 final class ProfileHost {
     static let shared = ProfileHost()
@@ -23,22 +26,27 @@ final class ProfileHost {
     /// How long the screens get to go away. A window in the background isn't redrawn, so its screens may not.
     static let screensLimit: Duration = .seconds(1)
 
-    /// True while no profile is open.
-    private(set) var isSwitching = false
+    /// True while nobody's library is open: the app asks who is listening, or someone is signing in or being let in.
+    private(set) var isOutsideLibraries: Bool
     /// Counts the profiles opened after the first: a window's screens are rebuilt when it changes.
     private(set) var generation = 0
 
     @ObservationIgnored private let putAway: @MainActor () async -> Void
+    @ObservationIgnored private let putSignInAway: @MainActor () async -> Void
     @ObservationIgnored private let start: @MainActor () -> Void
     @ObservationIgnored private let bridge = FlowBridge()
     @ObservationIgnored private var followers: [Weak<any ProfileFollower>] = []
     @ObservationIgnored private var screens: [Weak<ProfileScreens>] = []
 
     init(
+        isOutsideLibraries: Bool = !IosProfiles.shared.openedAtStart,
         putAway: @escaping @MainActor () async -> Void = { await ProfileHost.putProfileAway() },
+        putSignInAway: @escaping @MainActor () async -> Void = { await Dependencies.shared.closeProfile() },
         start: @escaping @MainActor () -> Void = { ProfileHost.startNextProfile() }
     ) {
+        self.isOutsideLibraries = isOutsideLibraries
         self.putAway = putAway
+        self.putSignInAway = putSignInAway
         self.start = start
     }
 
@@ -52,26 +60,26 @@ final class ProfileHost {
         }
     }
 
-    /// Returns once nothing here holds the open profile's objects.
+    /// Returns once nothing here holds the open graph's objects: a library's, or those of someone signing in.
     func leave() async {
-        isSwitching = true
-        for follower in followers { follower.value?.leaveProfile() }
+        let wasInLibrary = !isOutsideLibraries
+        isOutsideLibraries = true
+        if wasInLibrary { for follower in followers { follower.value?.leaveProfile() } }
         await screensAreGone()
-        await putAway()
+        if wasInLibrary { await putAway() } else { await putSignInAway() }
     }
 
     func enter() {
         start()
         generation += 1
-        isSwitching = false
+        isOutsideLibraries = false
         for follower in followers { follower.value?.enterProfile() }
     }
 
-    /// Returns once a profile is open, or throws if the caller is cancelled before that.
-    func untilOpen() async throws {
-        guard isSwitching else { return }
-        for await switching in Observations({ self.isSwitching }) where !switching { return }
-        throw CancellationError()
+    /// Refuses what the assistant, a widget or Control Center asked for while nobody's library is open. Waiting would not
+    /// help: only the person at the device can choose whose library opens.
+    func requireLibrary() throws {
+        if isOutsideLibraries { throw IntentRefusal(message: String(localized: "profiles.outside_assistant")) }
     }
 
     /// Tells `follower` about every change of profile for as long as it lives.
@@ -140,6 +148,14 @@ extension ProfileHost {
         // Follow the book for the home-screen and lock-screen widgets, in launches with no window as well: a widget's
         // own button can be what started this one.
         NowListeningFeed.shared.start()
+        PushListener.shared.start()
+    }
+
+    /// Launches with several people sharing the device: nobody's library is open until one of them chooses.
+    static func startOutsideLibraries() {
+        NowListeningFeed.shared.askForProfile()
+        PushListener.shared.stop()
+        UIApplication.shared.shortcutItems = []
     }
 
     private static func startNextProfile() {
@@ -151,6 +167,8 @@ extension ProfileHost {
     /// Stops everything `startProfile` and the signed-in screens started, and forgets what it was about.
     private static func putProfileAway() async {
         NowListeningFeed.shared.stop()
+        NowListeningFeed.shared.askForProfile()
+        PushListener.shared.stop()
         ImageServerBase.shared.stopObserving()
         GlobalErrorObserver.deactivate()
         ErrorAlertCenter.shared.clear()
@@ -163,30 +181,3 @@ extension ProfileHost {
         await Dependencies.shared.closeProfile()
     }
 }
-
-#if DEBUG
-/// Switches profile from a Mac, until the app has a screen for it:
-/// `xcrun simctl spawn <device> notifyutil -p com.calypsan.listenup.debug.profile.ben` (or `.cat`, or `.first`).
-enum DebugProfileSwitch {
-    private static let prefix = "com.calypsan.listenup.debug.profile."
-
-    static func install() {
-        for name in ["first", "ben", "cat"] {
-            CFNotificationCenterAddObserver(
-                CFNotificationCenterGetDarwinNotifyCenter(), nil,
-                { _, _, name, _, _ in
-                    guard let name = name?.rawValue as String? else { return }
-                    Task { @MainActor in await DebugProfileSwitch.open(String(name.dropFirst(DebugProfileSwitch.prefix.count))) }
-                },
-                (prefix + name) as CFString, nil, .deliverImmediately)
-        }
-    }
-
-    private static func open(_ name: String) async {
-        let id = name == "first" ? nil : name
-        if let id { IosProfiles.shared.add(id: id) }
-        let opened = try? await IosProfiles.shared.switchTo(id: id)
-        Log.info("Switched to profile \(name): \(opened == true)")
-    }
-}
-#endif

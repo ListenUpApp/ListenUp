@@ -9,13 +9,14 @@ extension View {
 }
 
 private struct HapticModifier<T: Equatable>: ViewModifier {
-    @Environment(HapticsSettings.self) private var settings
+    /// Nil while nobody's library is open: the setting is one person's, and there is nobody to ask.
+    @Environment(HapticsSettings.self) private var settings: HapticsSettings?
     let haptic: Haptic
     let trigger: T
 
     func body(content: Content) -> some View {
         content.sensoryFeedback(trigger: trigger) { _, _ in
-            haptic.feedback(enabled: settings.isEnabled)
+            haptic.feedback(enabled: settings?.isEnabled ?? true)
         }
     }
 }

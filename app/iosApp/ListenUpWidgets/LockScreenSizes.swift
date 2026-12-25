@@ -25,6 +25,8 @@ struct CircularAccessory: View {
                 .accessibilityLabel(WidgetNotice.startBook.title)
         case .signedOut:
             disc { mark }.accessibilityLabel(WidgetNotice.signIn.title)
+        case .chooseProfile:
+            disc { mark }.accessibilityLabel(WidgetNotice.chooseProfile.title)
         case nil:
             disc { mark }.accessibilityLabel("ListenUp")
         }
@@ -66,6 +68,8 @@ struct RectangularAccessory: View {
             words(title: WidgetNotice.startBook.title, detail: "Pick from your library")
         case .signedOut:
             words(title: WidgetNotice.signIn.title, detail: nil)
+        case .chooseProfile:
+            words(title: WidgetNotice.chooseProfile.title, detail: "Open ListenUp")
         case nil:
             words(title: "ListenUp", detail: nil)
         }
@@ -113,6 +117,7 @@ struct InlineAccessory: View {
             .privacySensitive()
         case .nothingPlayed: Label(WidgetNotice.startBook.title, systemImage: "headphones")
         case .signedOut: Label(WidgetNotice.signIn.title, systemImage: "headphones")
+        case .chooseProfile: Label(WidgetNotice.chooseProfile.title, systemImage: "headphones")
         case nil: Label("ListenUp", systemImage: "headphones")
         }
     }

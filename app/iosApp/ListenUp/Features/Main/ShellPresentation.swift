@@ -32,10 +32,13 @@ enum ShellSheet: Identifiable, Equatable {
 /// A full-screen cover presented by the window's shell, for the same reason as ``ShellSheet``.
 enum ShellCover: Identifiable, Equatable {
     case documentReader(ReaderDocument)
+    /// Someone else joins this device, starting with a PIN for the listener.
+    case addProfile(ProfileFaceValue)
 
     var id: String {
         switch self {
         case .documentReader(let document): "documentReader.\(document.id)"
+        case .addProfile: "addProfile"
         }
     }
 }
@@ -80,6 +83,8 @@ struct ShellCoverContent: View {
         switch cover {
         case .documentReader(let document):
             DocumentReaderView(document: document, onDone: { shell.dismissPresentation() })
+        case .addProfile(let user):
+            AddProfileView(user: user, onClose: { shell.dismissPresentation() })
         }
     }
 }

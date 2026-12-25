@@ -16,7 +16,8 @@ struct ListenUpApp: App {
         // Before any image view: covers build their requests synchronously from the mirrored server
         // URL, and the pipeline's loader authenticates them (see `ListenUpImagePipeline`).
         ListenUpImagePipeline.install()
-        ProfileHost.startProfile()
+        // With several people on the device nobody's library opens until one of them chooses.
+        if !ProfileHost.shared.isOutsideLibraries { ProfileHost.startProfile() }
         ProfileHost.shared.attach()
         Log.info("ListenUp iOS app initialized")
         // Make the app's player available to the playback App Intents (Siri, Shortcuts, Control Center).
@@ -45,8 +46,9 @@ struct ListenUpApp: App {
         // (the shared engine auth gate owns that), so no auth check is needed here.
         .backgroundTask(.appRefresh(BackgroundSync.taskIdentifier)) {
             await BackgroundSync.run {
+                // Nobody's library is open, so there is nothing to bring up to date.
+                guard await !ProfileHost.shared.isOutsideLibraries else { return }
                 do {
-                    try await ProfileHost.shared.untilOpen()
                     try await Dependencies.shared.syncRepository.connectRealtime()
                 } catch is CancellationError {
                 } catch {
@@ -55,7 +57,6 @@ struct ListenUpApp: App {
                 // A download whose URL expired while it waited gets a fresh one here, without waiting for the
                 // app to be opened.
                 do {
-                    try await ProfileHost.shared.untilOpen()
                     try await Dependencies.shared.downloadService.resumeIncompleteDownloads()
                 } catch is CancellationError {
                 } catch {
@@ -66,13 +67,18 @@ struct ListenUpApp: App {
     }
 }
 
-/// One window: the open profile's screens, or the launch screen while one profile closes and another opens.
+/// One window: the open library, or while nobody's is open the people on this device.
 private struct ProfileWindow: View {
     private var host: ProfileHost { .shared }
 
     var body: some View {
-        if host.isSwitching {
-            LaunchScreen()
+        if host.isOutsideLibraries {
+            DeviceScreensView()
+                // Held for whoever's library opens next.
+                .onOpenURL { DeepLinkRouter.shared.receive(url: $0) }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { DeepLinkRouter.shared.receive(url: url) }
+                }
         } else {
             // Its observers read the open profile, so each profile gets new ones.
             RootView().id(host.generation)

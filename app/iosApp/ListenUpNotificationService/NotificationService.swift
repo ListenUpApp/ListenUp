@@ -33,7 +33,12 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
 
-        if let payload = PushPayloadContent.from(userInfo: request.content.userInfo),
+        if !NotificationReader.isListening(userInfo: request.content.userInfo) {
+            if let text = NotificationCopy.forSomeoneElse {
+                content.title = text.title
+                content.body = text.body
+            }
+        } else if let payload = PushPayloadContent.from(userInfo: request.content.userInfo),
            let text = NotificationCopy.forPayload(payload) {
             content.title = text.title
             content.body = text.body
