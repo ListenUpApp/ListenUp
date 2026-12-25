@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.Flow
  * that is gone fails with [com.calypsan.listenup.api.error.ReadingOrderError.NotFound]. Who may edit an order is
  * for the caller to ask first; a write the server refuses is undone when it syncs, and reported.
  */
-internal interface ReadingOrderRepository {
+internal interface ReadingOrderRepository : ReadingOrderParts {
     /** Every live order and the reader's choices. Emits again only when one of them changes. */
     fun observeReadingOrders(): Flow<ReadingOrders>
 
@@ -69,6 +69,9 @@ internal interface ReadingOrderRepository {
     /**
      * Adds [bookIds] at the end, in this order, skipping books already in it. Returns how many were added. If any
      * is held for review, fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] and adds none.
+     *
+     * They may come from outside the order's series, if the server allows that; otherwise it fails with
+     * [com.calypsan.listenup.api.error.TransportError.ContractMismatch] and adds none.
      */
     suspend fun addBooks(
         id: ReadingOrderId,
@@ -91,7 +94,8 @@ internal interface ReadingOrderRepository {
      *
      * The book returns as a new entry, because the server keeps a removed entry removed. A book that is already in the
      * order stays where it is. Fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] if the book is held
-     * for review.
+     * for review, and as [addBooks] does if it is from outside the order's series. To put back a part of a book, use
+     * [restorePart].
      */
     suspend fun restoreBook(
         id: ReadingOrderId,

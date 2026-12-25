@@ -51,6 +51,7 @@ internal fun readingOrdersDomain(database: ListenUpDatabase): MirroredDomain<Rea
 private suspend fun ListenUpDatabase.discardUnacknowledgedOrder(id: String) {
     if (readingOrderDao().deleteUnacknowledged(id) == 0) return
     readingOrderBookDao().deleteUnacknowledgedOfOrder(id)
+    readingOrderPartDao().deleteUnacknowledgedOfOrder(id)
     readingOrderFollowDao().deleteUnacknowledgedOfOrder(id)
 }
 

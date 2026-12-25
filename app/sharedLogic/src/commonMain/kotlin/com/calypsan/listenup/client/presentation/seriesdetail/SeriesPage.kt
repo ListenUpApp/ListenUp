@@ -211,7 +211,7 @@ private fun ShownOrder.listing(
         is ShownOrder.UserMade -> {
             val booksById = books.associateBy { it.id }
             val rows =
-                places.mapNotNull { entry ->
+                listed.mapNotNull { entry ->
                     val book = booksById[entry.bookId] ?: return@mapNotNull null
                     val place = bookPlaces[entry.bookId] ?: return@mapNotNull null
                     OrderedBookRow(entryId = entry.entryId.value, number = entry.number, book = book, place = place)
@@ -220,7 +220,7 @@ private fun ShownOrder.listing(
             SeriesOrderList.Numbered(
                 name = order.name,
                 rows = rows,
-                total = total,
+                total = listedTotal,
                 fullOrderOn = lineage.crumbAbove(order.seriesId),
                 notInOrder = books.filter { it.id !in inOrder },
                 isNotInOrderCollapsed = rows.isNotEmpty(),

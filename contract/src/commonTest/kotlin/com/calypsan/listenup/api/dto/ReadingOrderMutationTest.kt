@@ -24,12 +24,19 @@ class ReadingOrderMutationTest :
             [
                 ReadingOrderBookMutation.Add(entryId = "e1", readingOrderId = "ro", bookId = "b1"),
                 ReadingOrderBookMutation.Remove(entryId = "e1", readingOrderId = "ro"),
+                ReadingOrderBookMutation.Remove(entryId = "e1", readingOrderId = "ro", replacedBy = ["p1", "p2"]),
                 ReadingOrderBookMutation.Reorder(readingOrderId = "ro", orderedEntryIds = ["e2", "e1"]),
             ].forEach { mutation ->
                 contractJson.decodeFromString<ReadingOrderBookMutation>(
                     contractJson.encodeToString<ReadingOrderBookMutation>(mutation),
                 ) shouldBe mutation
             }
+        }
+
+        test("a removal queued before books could be split still reads") {
+            contractJson.decodeFromString<ReadingOrderBookMutation>(
+                """{"type":"ReadingOrderBookMutation.Remove","entryId":"e1","readingOrderId":"ro"}""",
+            ) shouldBe ReadingOrderBookMutation.Remove(entryId = "e1", readingOrderId = "ro")
         }
 
         test("membership mutations name entries by their entry id on the wire") {

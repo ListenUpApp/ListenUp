@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.AccessScope
 import com.calypsan.listenup.client.data.sync.domains.AccessDeltaPolicy
@@ -73,6 +74,10 @@ internal class AccessReconciler(
                         (handler as AccessFilteredSyncHandler).pruneTo(ids.data, ts)
                     }
 
+                    is AppResult.Failure if ids.error is SyncError.UnknownDomain -> {
+                        skipUnknown(handler)
+                    }
+
                     is AppResult.Failure -> {
                         logger.warn {
                             "AccessChanged coarse reconcile failed for ${handler.domainName}: ${ids.error.code}"
@@ -125,6 +130,10 @@ internal class AccessReconciler(
                         (handler as AccessFilteredSyncHandler).pruneWithin(policy.candidatesFor(ids), returned.data, ts)
                     }
 
+                    is AppResult.Failure if returned.error is SyncError.UnknownDomain -> {
+                        skipUnknown(handler)
+                    }
+
                     is AppResult.Failure -> {
                         logger.warn {
                             "AccessChanged delta fetch failed for ${handler.domainName}: ${returned.error.code}"
@@ -144,6 +153,10 @@ internal class AccessReconciler(
             AccessReconcileOutcome.Requeue(AccessScope(failedCollectionIds.toList(), failedBookIds.toList()))
         }
     }
+
+    /** The server is older than [handler]'s domain. It has no row this device could have lost, and asking again won't help. */
+    private fun skipUnknown(handler: SyncDomainHandler<*>) =
+        logger.debug { "AccessChanged: the server doesn't know '${handler.domainName}'; nothing to reconcile" }
 }
 
 /**

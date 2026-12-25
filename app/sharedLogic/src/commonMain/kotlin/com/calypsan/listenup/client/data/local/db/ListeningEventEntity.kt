@@ -6,6 +6,7 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Upsert
+import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
         Index(value = ["userId", "endedAt"]),
         Index(value = ["userId", "revision"]),
         Index(value = ["userId", "bookId"]),
+        Index(value = ["bookId"]),
     ],
 )
 internal data class ListeningEventEntity(
@@ -55,6 +57,25 @@ internal data class ListeningEventEntity(
 }
 
 /**
+ * One stretch of a book heard without a break: a row of [ListeningEventDao.observeHeardSpans]. The one still open counts
+ * as far as its last heartbeat.
+ */
+internal data class HeardSpanRow(
+    val bookId: BookId,
+    val startPositionMs: Long,
+    val endPositionMs: Long,
+    val startedAt: Long,
+    val endedAt: Long,
+)
+
+/** Finds what was heard by its book, so its cost follows the books asked for and not the whole history. */
+internal const val HEARD_SPANS_SQL =
+    "SELECT bookId, startPositionMs, endPositionMs, startedAt, endedAt FROM listening_events " +
+        "WHERE bookId IN (:bookIds) AND deletedAt IS NULL " +
+        "UNION ALL SELECT bookId, startPositionMs, currentPositionMs, startedAt, lastHeartbeatAt FROM tentative_span " +
+        "WHERE bookId IN (:bookIds) AND currentPositionMs > startPositionMs"
+
+/**
  * DAO for [ListeningEventEntity] operations.
  *
  * Provides queries for:
@@ -69,6 +90,14 @@ internal interface ListeningEventDao {
      */
     @Query("SELECT * FROM listening_events WHERE bookId = :bookId AND deletedAt IS NULL ORDER BY endedAt DESC")
     fun observeEventsForBook(bookId: String): Flow<List<ListeningEventEntity>>
+
+    /** What was heard of each of [bookIds], and when. */
+    @Query(HEARD_SPANS_SQL)
+    fun observeHeardSpans(bookIds: List<BookId>): Flow<List<HeardSpanRow>>
+
+    /** [observeHeardSpans], once. */
+    @Query(HEARD_SPANS_SQL)
+    suspend fun heardSpans(bookIds: List<BookId>): List<HeardSpanRow>
 
     /**
      * Get an event by ID.

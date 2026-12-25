@@ -181,6 +181,8 @@ BookMultiSelectViewModel
 BookOrderLine
 BookOrderRow
 BookOrders
+BookPart
+BookPartInProgress
 BookPlaceUi
 BookPlayhead
 BookProgress

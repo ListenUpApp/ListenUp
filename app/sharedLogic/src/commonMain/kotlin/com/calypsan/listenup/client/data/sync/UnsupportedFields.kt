@@ -41,9 +41,19 @@ internal fun ContributorUpdate.supportedBy(server: ServerAbilities?): Contributo
 internal fun UpdateProfileRequest.supportedBy(server: ServerAbilities?): UpdateProfileRequest =
     copy(avatarFrame = avatarFrame.takeUnless { server.lacks(ServerFeature.IMAGE_FRAMING) })
 
-/** This position without the start and finish days, as far as [server] can't keep them. The finish itself stays. */
-internal fun RecordPositionRequest.supportedBy(server: ServerAbilities?): RecordPositionRequest =
-    copy(
-        startedAt = startedAt.takeUnless { server.lacks(ServerFeature.START_DAY) },
-        finishedAt = finishedAt.takeUnless { server.lacks(ServerFeature.FINISH_DAY) },
-    )
+/**
+ * This position without the start and finish days, and what it says about parts in reading orders, as far as [server]
+ * can't keep them. The finish itself stays.
+ */
+internal fun RecordPositionRequest.supportedBy(server: ServerAbilities?): RecordPositionRequest {
+    val withDays =
+        copy(
+            startedAt = startedAt.takeUnless { server.lacks(ServerFeature.START_DAY) },
+            finishedAt = finishedAt.takeUnless { server.lacks(ServerFeature.FINISH_DAY) },
+        )
+    return if (server.lacks(ServerFeature.READING_ORDER_PARTS)) withDays.withoutParts() else withDays
+}
+
+/** This position with nothing in it that only a server that knows parts in reading orders can keep. */
+internal fun RecordPositionRequest.withoutParts(): RecordPositionRequest =
+    copy(readingOrderEntryId = null, listeningCountsFrom = null, partsQuestionAt = null, finishRecordedAt = null)

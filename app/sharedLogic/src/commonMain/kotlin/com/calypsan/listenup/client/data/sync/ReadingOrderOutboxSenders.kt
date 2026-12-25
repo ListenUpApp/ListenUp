@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
@@ -14,7 +15,7 @@ import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 
 /**
- * The outbox sender bindings for the three reading-order channels (#962), each dispatching a queued
+ * The outbox sender bindings for the five reading-order channels (#962, #1728), each dispatching a queued
  * mutation to its one [ReadingOrderService] method. Every method is idempotent on replay server-side;
  * a delete of an order the server no longer has drains as success ([orSuccessIfNotFound]).
  */
@@ -91,6 +92,38 @@ internal fun readingOrderOutboxBindings(
                 is ReadingOrderFollowMutation.Clear -> {
                     channel.call { it.clearReadingOrderChoice(SeriesId(mutation.seriesId)) }
                 }
+            }
+        },
+        // The payload names the part and its order; the op's entityId is the same entry id.
+        outboxBinding(OutboxChannels.ReadingOrderParts) { _, mutation ->
+            val orderId = ReadingOrderId(mutation.readingOrderId)
+            val entryId = ReadingOrderEntryId(mutation.entryId)
+            when (mutation) {
+                is ReadingOrderPartMutation.Add -> {
+                    channel.call { it.addReadingOrderPart(orderId, entryId, mutation.part) }
+                }
+
+                is ReadingOrderPartMutation.Change -> {
+                    channel.call { it.changeReadingOrderPart(orderId, entryId, mutation.part) }
+                }
+
+                is ReadingOrderPartMutation.Remove -> {
+                    channel.call { it.removeReadingOrderEntry(orderId, entryId) }
+                }
+
+                is ReadingOrderPartMutation.Restore -> {
+                    channel.call { it.restoreReadingOrderPart(orderId, entryId) }
+                }
+            }
+        },
+        // The op's entityId is the mark's id; the payload carries the part.
+        outboxBinding(OutboxChannels.ReadingOrderPartMarks) { _, mutation ->
+            channel.call { service ->
+                service.markReadingOrderPart(
+                    entryId = ReadingOrderEntryId(mutation.entryId),
+                    finishedAt = mutation.finishedAt,
+                    countsFrom = mutation.countsFrom,
+                )
             }
         },
     ]

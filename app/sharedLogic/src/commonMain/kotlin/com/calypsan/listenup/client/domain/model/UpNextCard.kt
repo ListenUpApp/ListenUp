@@ -1,11 +1,12 @@
 package com.calypsan.listenup.client.domain.model
 
 /**
- * One Up next card on Home: the next book in a reading order the reader follows, "Up next · 8 of 12".
+ * One Up next card on Home: the next entry of a reading order the reader follows, "Up next · 8 of 12".
  *
  * @property seriesId the series page to open for the order.
  * @property narratorNames the narrators joined with ", ", or null when the book names none.
  * @property isDownloaded every file is on this device, so it plays with no server.
+ * @property part the part of the book that is next, or null for the whole book.
  */
 data class UpNextCard(
     val orderId: String,
@@ -20,4 +21,5 @@ data class UpNextCard(
     val coverPath: String?,
     val coverHash: String?,
     val isDownloaded: Boolean,
+    val part: BookPart? = null,
 )

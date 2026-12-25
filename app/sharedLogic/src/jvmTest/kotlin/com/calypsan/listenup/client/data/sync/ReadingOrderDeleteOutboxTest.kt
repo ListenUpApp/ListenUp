@@ -10,9 +10,9 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
-import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
+import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -94,15 +94,10 @@ class ReadingOrderDeleteOutboxTest :
 
 private fun OrderRig.readingOrders(): ReadingOrderRepository {
     val authSession = FakeAuthSession(userId = RIG_USER)
-    return ReadingOrderRepositoryImpl(
-        orderDao = db.readingOrderDao(),
-        entryDao = db.readingOrderBookDao(),
-        followDao = db.readingOrderFollowDao(),
-        publicProfileDao = db.publicProfileDao(),
-        playbackPositionDao = db.playbackPositionDao(),
+    return realReadingOrderRepository(
+        db = db,
         offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
         authSession = authSession,
-        collectionBookDao = db.collectionBookDao(),
         channel = RpcChannel.forTest(mock<ReadingOrderService>()),
         appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )

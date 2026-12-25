@@ -30,6 +30,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperation
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -236,7 +237,7 @@ class ReadingOrderWritesTest :
                     .shouldNotBeNull()
                     .deletedAt
                     .shouldBeNull()
-                queuedLines() shouldContainExactly ["Remove(entryId=e1, readingOrderId=ro)"]
+                queuedLines() shouldContainExactly ["Remove(entryId=e1, readingOrderId=ro, replacedBy=[])"]
             }
         }
 
@@ -701,15 +702,11 @@ private class OrdersRig(
         )
     val authSession = FakeAuthSession(userId = userId)
     val repository =
-        ReadingOrderRepositoryImpl(
-            orderDao = db.readingOrderDao(),
+        realReadingOrderRepository(
+            db = db,
             entryDao = wrapEntryDao(db.readingOrderBookDao()),
-            followDao = db.readingOrderFollowDao(),
-            publicProfileDao = db.publicProfileDao(),
-            playbackPositionDao = db.playbackPositionDao(),
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
-            collectionBookDao = db.collectionBookDao(),
             channel = RpcChannel.forTest(CountingService { followers() }),
             appScope = scope,
         )

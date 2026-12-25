@@ -796,6 +796,11 @@ private class CountingDao(
         entityId: String,
     ) = delegate.maxEnqueuedAtFor(domainName, entityId)
 
+    override suspend fun expiredDeadLetters(
+        cutoffMillis: Long,
+        maxAttempts: Int,
+    ) = delegate.expiredDeadLetters(cutoffMillis, maxAttempts)
+
     override suspend fun gcDeadLetters(
         cutoffMillis: Long,
         maxAttempts: Int,

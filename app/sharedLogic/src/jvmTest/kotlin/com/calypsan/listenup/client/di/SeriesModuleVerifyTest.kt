@@ -2,12 +2,16 @@ package com.calypsan.listenup.client.di
 
 import kotlinx.coroutines.CoroutineScope
 import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
+import com.calypsan.listenup.client.data.local.db.ListeningEventDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderFollowDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
 import com.calypsan.listenup.client.data.local.db.SearchDao
 import com.calypsan.listenup.client.data.local.db.SeriesDao
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
@@ -25,6 +29,7 @@ import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -39,8 +44,10 @@ import org.koin.test.verify.verify
  *  - [SeriesDao] — owned by `persistenceModule`.
  *  - [BookDao] — owned by `persistenceModule`.
  *  - [SearchDao] — owned by `persistenceModule`.
- *  - [ReadingOrderDao], [ReadingOrderBookDao], [ReadingOrderFollowDao], [PublicProfileDao] — owned by
- *    `persistenceModule`.
+ *  - [ReadingOrderDao], [ReadingOrderBookDao], [ReadingOrderPartDao], [ReadingOrderPartMarkDao],
+ *    [ReadingOrderFollowDao], [PublicProfileDao] — owned by `persistenceModule`.
+ *  - [ChapterDao], [ListeningEventDao] — owned by `persistenceModule`.
+ *  - [ServerSupport] — owned by `connectionModule`.
  *  - [OfflineEditor] — owned by `clientSyncModule`.
  *  - [AuthSession] — owned by `authModule`.
  *  - [CollectionBookDao] — owned by `persistenceModule`.
@@ -73,6 +80,11 @@ class SeriesModuleVerifyTest :
                         ReadingOrderDao::class,
                         ReadingOrderBookDao::class,
                         ReadingOrderFollowDao::class,
+                        ReadingOrderPartDao::class,
+                        ReadingOrderPartMarkDao::class,
+                        ChapterDao::class,
+                        ListeningEventDao::class,
+                        ServerSupport::class,
                         PublicProfileDao::class,
                         PlaybackPositionDao::class,
                         LoadedBookRepository::class,

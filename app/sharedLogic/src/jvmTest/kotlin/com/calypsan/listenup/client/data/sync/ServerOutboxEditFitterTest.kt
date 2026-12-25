@@ -321,6 +321,27 @@ class ServerOutboxEditFitterTest :
             }
         }
 
+        test("a place goes without what it says about parts to a server that doesn't know them, once it has answered") {
+            val place = finish(startedAt = null, finishedAt = null).copy(finished = false)
+            val withParts =
+                place.copy(
+                    readingOrderEntryId = "story",
+                    listeningCountsFrom = 1,
+                    partsQuestionAt = 2,
+                    finishRecordedAt = 3,
+                )
+            edits(serverRunning("0.9.21")) {
+                server.hasAnswered = false
+                waiting(OutboxChannels.Positions, "b1", withParts, OpKind.Upsert)
+                queue.drain().sent shouldBe 0
+
+                server.hasAnswered = true
+                val _ = queue.drain()
+
+                sentOn(OutboxChannels.Positions) shouldContainExactly [place]
+            }
+        }
+
         test("an edit made for a newer server than the one that comes back is not sent whole, nor the other way round") {
             val patch = ContributorUpdate(website = "https://x.example", imageFrame = FRAME)
             [

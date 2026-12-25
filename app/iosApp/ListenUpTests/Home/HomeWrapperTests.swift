@@ -24,7 +24,8 @@ struct HomeWrapperTests {
             currentPositionMs: 4_200,
             totalDurationMs: 10_000,
             lastPlayedAtMs: 1_760_000_000_000,
-            isDownloaded: true
+            isDownloaded: true,
+            part: nil
         )
         let item = ContinueItem(from: ContinueListeningItemReady(bookId: "book-1", book: book))
 
@@ -213,7 +214,7 @@ struct HomeWrapperTests {
     private func clBook(_ id: String) -> ContinueListeningBook {
         ContinueListeningBook(
             bookId: id, title: "Book \(id)", authorNames: "A. Writer", narratorNames: nil, coverPath: nil, coverHash: nil,
-            currentPositionMs: 1_000, totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false
+            currentPositionMs: 1_000, totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: nil
         )
     }
 

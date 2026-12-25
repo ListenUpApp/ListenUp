@@ -308,6 +308,25 @@ class ListeningEventRecorder internal constructor(
     }
 
     /**
+     * Ends [bookId]'s open span at its last heartbeat and begins the next one there, so that what is heard from now on
+     * is a listen of its own. No-op when this process has no span open for that book.
+     */
+    internal suspend fun splitSpan(bookId: String) {
+        spanLock.withLock {
+            val existing = currentSpan()?.takeIf { it.bookId == bookId && it.processId == processId } ?: return
+            val cleared =
+                finalizeThenCheckCleared(
+                    tentative = existing,
+                    endPositionMs = existing.currentPositionMs,
+                    endedAt = existing.lastHeartbeatAt,
+                    caller = "splitSpan",
+                )
+            if (!cleared) return
+            openSpan(existing.bookId, existing.currentPositionMs, existing.playbackSpeed)
+        }
+    }
+
+    /**
      * Detects every orphan [TentativeSpanEntity] on app start — the span left open, and any set
      * aside — and finalizes each using [TentativeSpanEntity.lastHeartbeatAt] as the end timestamp.
      * Loss is bounded to one heartbeat interval (10 s on Android, 5 s on iOS). No-op if no orphan exists.

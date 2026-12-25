@@ -101,6 +101,7 @@ private fun withRepository(block: suspend (PlaybackPositionRepositoryImpl, Liste
             val repository =
                 PlaybackPositionRepositoryImpl(
                     dao = db.playbackPositionDao(),
+                    partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
                     transactionRunner = RoomTransactionRunner(db),
                     pendingQueue =
                         PendingOperationQueue(

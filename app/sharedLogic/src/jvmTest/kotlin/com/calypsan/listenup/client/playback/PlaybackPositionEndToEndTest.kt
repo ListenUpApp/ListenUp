@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -90,6 +91,7 @@ class PlaybackPositionEndToEndTest :
                 val repo =
                     PlaybackPositionRepositoryImpl(
                         dao = clientDatabase.playbackPositionDao(),
+                        partMarks = PartMarksAtFinish(clientDatabase.readingOrderPartMarkDao(), clientDatabase.bookDao()),
                         transactionRunner = RoomTransactionRunner(clientDatabase),
                         pendingQueue = queue,
                         authSession = authSession,

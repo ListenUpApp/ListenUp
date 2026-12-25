@@ -161,6 +161,10 @@ internal interface BookDao {
     @Query("SELECT totalDuration FROM books WHERE id = :id LIMIT 1")
     fun observeTotalDuration(id: BookId): Flow<Long?>
 
+    /** [observeTotalDuration], once: also inside a write transaction, where a flow would wait for itself. */
+    @Query("SELECT totalDuration FROM books WHERE id = :id LIMIT 1")
+    suspend fun totalDurationOf(id: BookId): Long?
+
     /**
      * The id of the book's first series, or null: the first `book_series` row (insertion order, as the detail read's
      * relation loads them) whose `series` row is present — exactly `BookDetail.series.first().seriesId`.

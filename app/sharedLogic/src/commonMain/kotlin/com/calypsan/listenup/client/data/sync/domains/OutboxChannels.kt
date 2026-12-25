@@ -13,6 +13,8 @@ import com.calypsan.listenup.api.dto.ShelfBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderFollowMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMarkMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.ShelfMutation
 import com.calypsan.listenup.api.dto.TagMutation
 import com.calypsan.listenup.api.dto.RecordListeningEventRequest
@@ -35,6 +37,21 @@ import com.calypsan.listenup.api.sync.SyncDomains
  * mirror; preferences' via the `PreferencesChanged` refreshed domain).
  */
 internal object OutboxChannels {
+    // The ops on the entries of a reading order, by what they do to its sequence. Whole books and parts are on two
+    // channels and share one sequence. First here, because the channels below are built from them.
+    private val entryAdds =
+        setOf(
+            OpOn(SyncDomains.READING_ORDER_BOOKS.name, OpKind.Create),
+            OpOn(SyncDomains.READING_ORDER_PARTS.name, OpKind.Create),
+            OpOn(SyncDomains.READING_ORDER_PARTS.name, OpKind.Upsert),
+        )
+    private val entryReorders = setOf(OpOn(SyncDomains.READING_ORDER_BOOKS.name, OpKind.Update))
+    private val entryRemoves =
+        setOf(
+            OpOn(SyncDomains.READING_ORDER_BOOKS.name, OpKind.Delete),
+            OpOn(SyncDomains.READING_ORDER_PARTS.name, OpKind.Delete),
+        )
+
     // The unified book-edit payload: the PATCH plus every replace-set (contributors, series, genres,
     // chapters, collections, cover removal), each last-write-wins → inherently idempotent. One channel
     // so a book's edits share per-entity FIFO and the domain-keyed anti-flicker shield.
@@ -176,14 +193,16 @@ internal object OutboxChannels {
 
     // Reading orders (#962) are offline-first from the start, create included: the client mints the id, so
     // a create replays idempotently (same id, same maker → Success). Rename is last-write-wins; delete is
-    // idempotent (NotFound drains as success). The server looks for the id before it judges the name, so a create
-    // refused for its name was never stored, whatever became of the attempts before it.
+    // idempotent (NotFound drains as success). It also drops, on this device, what the reader said about the order's
+    // parts and hadn't sent. The server looks for the id before it judges the name, so a create refused for its name was
+    // never stored, whatever became of the attempts before it.
     val ReadingOrders =
         OutboxChannel(
             name = SyncDomains.READING_ORDERS.name,
             serializer = ReadingOrderMutation.serializer(),
             ops = setOf(OpKind.Create, OpKind.Update, OpKind.Delete),
             idempotent = true,
+            alsoChanges = mapOf(OpKind.Delete to setOf(SyncDomains.READING_ORDER_PART_MARKS.name)),
             createNeverLanded = { it is ReadingOrderError.NameAlreadyExists || it is ReadingOrderError.InvalidName },
         )
 
@@ -195,7 +214,10 @@ internal object OutboxChannels {
     // reorders, because one that doesn't name the new entry would carry it along behind whatever it follows. A
     // reorder waits for earlier adds, because it can't place a book that isn't there yet. A remove waits for earlier
     // reorders, because an entry this device doesn't know travels with the one it follows, and has to have moved
-    // before that one goes.
+    // before that one goes. The parts of the same order count as entries in all of this, and a reorder moves them too.
+    // A book split into parts goes only once the server has every part, or a refused one would leave the reader without
+    // either. The reorder behind it goes whatever became of them: it places the parts the server took, and a book it
+    // doesn't name stays right behind the entry it followed, so in front of them.
     val ReadingOrderBooks =
         OutboxChannel(
             name = SyncDomains.READING_ORDER_BOOKS.name,
@@ -212,10 +234,47 @@ internal object OutboxChannels {
                 },
             sentAfter =
                 mapOf(
-                    OpKind.Create to setOf(OpKind.Delete, OpKind.Create, OpKind.Update),
-                    OpKind.Update to setOf(OpKind.Create),
-                    OpKind.Delete to setOf(OpKind.Update),
+                    OpKind.Create to entryAdds + entryReorders + entryRemoves,
+                    OpKind.Update to entryAdds,
+                    OpKind.Delete to entryReorders,
                 ),
+            needsCreates =
+                NeededCreates(SyncDomains.READING_ORDER_PARTS.name) { mutation ->
+                    (mutation as? ReadingOrderBookMutation.Remove)?.replacedBy.orEmpty()
+                },
+            alsoChanges = mapOf(OpKind.Update to setOf(SyncDomains.READING_ORDER_PARTS.name)),
+        )
+
+    // The parts of books in reading orders: add (Create), change (Update, the whole part), remove (Delete), and put
+    // back (Upsert, because it brings back a row the server still has). All idempotent and keyed by the entry id, so
+    // one part's ops stay in order by themselves. Towards the order's other entries an add, a put-back and a remove
+    // wait as those on [ReadingOrderBooks] do, and for the same reasons; both the first two put the part last. A
+    // change moves nothing and waits only for the order. The server may take the user's mark away with it.
+    val ReadingOrderParts =
+        OutboxChannel(
+            name = SyncDomains.READING_ORDER_PARTS.name,
+            serializer = ReadingOrderPartMutation.serializer(),
+            ops = setOf(OpKind.Create, OpKind.Update, OpKind.Delete, OpKind.Upsert),
+            idempotent = true,
+            waitsForCreate = CreateDependency(ReadingOrders) { it.readingOrderId },
+            sentAfter =
+                mapOf(
+                    OpKind.Create to entryAdds + entryReorders + entryRemoves,
+                    OpKind.Upsert to entryAdds + entryReorders + entryRemoves,
+                    OpKind.Delete to entryReorders,
+                ),
+        )
+
+    // What the user marked by hand on a part: the whole terminal state under one kind, so a mark and its undo leave one
+    // op. It waits for whatever is queued for the part itself: the server refuses a mark on a part it doesn't have yet,
+    // or one still out of its order.
+    val ReadingOrderPartMarks =
+        OutboxChannel(
+            name = SyncDomains.READING_ORDER_PART_MARKS.name,
+            serializer = ReadingOrderPartMarkMutation.serializer(),
+            ops = setOf(OpKind.Upsert),
+            idempotent = true,
+            waitsForCreate = CreateDependency(ReadingOrderParts, onEveryOp = true) { it.entryId },
         )
 
     // A user's choice of order on one series: Choose and Clear each carry the whole terminal state for
@@ -307,6 +366,8 @@ internal object OutboxChannels {
             ReadingOrders,
             ReadingOrderBooks,
             ReadingOrderFollows,
+            ReadingOrderParts,
+            ReadingOrderPartMarks,
             Collections,
             CollectionBooks,
             Notifications,
@@ -329,4 +390,7 @@ internal object OutboxChannels {
     /** The channels whose ops wait for a create queued on the channel called [domainName]. */
     fun waitingOn(domainName: String): List<OutboxChannel<*>> =
         all.filter { it.waitsForCreate?.run { channel.name } == domainName }
+
+    /** The channels with ops that must never be sent without a create queued on the channel called [domainName]. */
+    fun needing(domainName: String): List<OutboxChannel<*>> = all.filter { it.needsCreates?.channelName == domainName }
 }

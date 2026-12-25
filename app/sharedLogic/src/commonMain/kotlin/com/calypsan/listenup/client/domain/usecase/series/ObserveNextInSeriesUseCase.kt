@@ -35,8 +35,14 @@ class ObserveNextInSeriesUseCase internal constructor(
 ) {
     operator fun invoke(bookId: String): Flow<NextInSeries?> =
         observeFollowedReading()
-            .map { nextAfter(BookId(bookId), it.orders, it.states) }
-            .distinctUntilChanged()
+            .map { reading ->
+                nextAfter(
+                    finished = BookId(bookId),
+                    followed = reading.orders,
+                    states = reading.states,
+                    partStates = reading.partStates,
+                )
+            }.distinctUntilChanged()
             .flatMapLatest { next -> if (next == null) nextInFirstSeries(bookId) else nextInOrder(next) }
             .distinctUntilChanged()
 

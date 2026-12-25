@@ -41,7 +41,7 @@ enum ElsewhereFixture {
         UpNextCard(
             orderId: orderId, orderName: orderName, number: 8, total: 12, seriesId: "cosmere", bookId: bookId,
             title: title, authorNames: "Brandon Sanderson", narratorNames: "Michael Kramer", coverPath: nil,
-            coverHash: nil, isDownloaded: isDownloaded
+            coverHash: nil, isDownloaded: isDownloaded, part: nil
         )
     }
 

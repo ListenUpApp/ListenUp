@@ -173,6 +173,16 @@ internal class OutboxBatch(
         hasQueued = true
     }
 
+    /**
+     * Drops what is queued as [op] for [entityId]: it is about something this edit deletes. Only inside
+     * [OfflineEditor.delete].
+     */
+    suspend fun withdraw(
+        channel: OutboxChannel<*>,
+        entityId: String,
+        op: OpKind,
+    ) = pendingQueue.withdraw(channel, entityId, op)
+
     /** Puts [patch] in the place of the [op] still queued for [entityId]. Does nothing when none is. */
     suspend fun <T : Any> replaceQueued(
         channel: OutboxChannel<T>,

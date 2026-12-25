@@ -41,6 +41,8 @@ internal val persistenceModule: Module =
         single { get<ListenUpDatabase>().readingOrderDao() }
         single { get<ListenUpDatabase>().readingOrderBookDao() }
         single { get<ListenUpDatabase>().readingOrderFollowDao() }
+        single { get<ListenUpDatabase>().readingOrderPartDao() }
+        single { get<ListenUpDatabase>().readingOrderPartMarkDao() }
         single { get<ListenUpDatabase>().pendingImageUploadDao() }
         single { get<ListenUpDatabase>().genreDao() }
         single { get<ListenUpDatabase>().audioFileDao() }

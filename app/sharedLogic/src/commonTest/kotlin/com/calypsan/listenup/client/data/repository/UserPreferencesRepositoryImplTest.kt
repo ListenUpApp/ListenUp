@@ -226,6 +226,12 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
         entityId: String,
     ): Long? = inserted.filter { it.domainName == domainName && it.entityId == entityId }.maxOfOrNull { it.enqueuedAt }
 
+    override suspend fun expiredDeadLetters(
+        cutoffMillis: Long,
+        maxAttempts: Int,
+    ): List<PendingOperationV2Entity> =
+        inserted.filter { it.failureCount > maxAttempts && (it.lastAttemptAt ?: it.enqueuedAt) < cutoffMillis }
+
     override suspend fun gcDeadLetters(
         cutoffMillis: Long,
         maxAttempts: Int,

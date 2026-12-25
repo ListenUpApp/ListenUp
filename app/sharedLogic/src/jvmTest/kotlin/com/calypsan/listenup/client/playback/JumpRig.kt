@@ -15,6 +15,7 @@ import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -180,6 +181,7 @@ internal class JumpRig(
     val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
+            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue =
                 PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),

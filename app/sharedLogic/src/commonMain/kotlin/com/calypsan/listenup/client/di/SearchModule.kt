@@ -3,9 +3,11 @@ package com.calypsan.listenup.client.di
 import com.calypsan.listenup.client.data.repository.SearchRepositoryImpl
 import com.calypsan.listenup.client.data.sync.FtsPopulator
 import com.calypsan.listenup.client.data.sync.FtsPopulatorContract
+import com.calypsan.listenup.client.domain.repository.AddableBookSearch
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import org.koin.core.module.Module
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 /**
@@ -21,6 +23,7 @@ import org.koin.dsl.module
  *  - [com.calypsan.listenup.client.data.local.db.SearchDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.domain.repository.ImageStorage] — platform storage module
  *  - [com.calypsan.listenup.client.data.local.db.BookDao] — `persistenceModule`
+ *  - [com.calypsan.listenup.client.data.local.db.ChapterDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.ContributorDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.SeriesDao] — `persistenceModule`
  */
@@ -38,11 +41,12 @@ internal val searchModule: Module =
         } bind FtsPopulatorContract::class
 
         // SearchRepository — local FTS5 search, the only search path there is.
-        single<SearchRepository> {
+        single {
             SearchRepositoryImpl(
                 searchDao = get(),
                 seriesDao = get(),
+                chapterDao = get(),
                 imageStorage = get(),
             )
-        }
+        } binds arrayOf(SearchRepository::class, AddableBookSearch::class)
     }

@@ -610,7 +610,7 @@ private fun ReadingOrderContents.Open.entriesAs(rows: List<OrderedBookRow>): Lis
     return ReadingOrderArrangement.arrange(byId.keys.toList(), rows.map { it.entryId }).map(byId::getValue)
 }
 
-private fun OrderedBookRow.asEntry() = ReadingOrderEntry(ReadingOrderEntryId(entryId), book.id)
+private fun OrderedBookRow.asEntry() = ReadingOrderEntry.WholeBook(ReadingOrderEntryId(entryId), book.id)
 
 /**
  * A row picked up.

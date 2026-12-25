@@ -410,6 +410,7 @@ internal fun PlaybackPositionSyncPayload.toPlace() =
         isFinished = finished,
         finishedAtMs = finishedAt,
         finishedCardDismissedAtMs = finishedCardDismissedAt,
+        readingOrderEntryId = readingOrderEntryId,
     )
 
 private fun PlaybackPosition.isSamePlaceAs(other: PlaybackPosition?): Boolean =

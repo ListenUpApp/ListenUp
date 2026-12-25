@@ -17,4 +17,4 @@ internal fun unreadableIndex(): SearchDao =
 
 /** The app's own search, reading [index]. */
 internal fun searchRepositoryOver(index: SearchDao) =
-    SearchRepositoryImpl(index, seriesDao = mock(), imageStorage = mock())
+    SearchRepositoryImpl(index, seriesDao = mock(), chapterDao = mock(), imageStorage = mock())

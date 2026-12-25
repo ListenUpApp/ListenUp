@@ -58,6 +58,7 @@ class PlaybackPositionOutboxTest :
         fun repoAgainst(db: ListenUpDatabase): PlaybackPositionRepositoryImpl =
             PlaybackPositionRepositoryImpl(
                 dao = db.playbackPositionDao(),
+                partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
                 transactionRunner = RoomTransactionRunner(db),
                 pendingQueue =
                     PendingOperationQueue(
@@ -85,6 +86,7 @@ class PlaybackPositionOutboxTest :
                 }
             return PlaybackPositionRepositoryImpl(
                 dao = db.playbackPositionDao(),
+                partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
                 transactionRunner = RoomTransactionRunner(db),
                 pendingQueue = PendingOperationQueue(dao = throwingDao, sender = { AppResult.Success(Unit) }),
                 authSession = FakeAuthSession(userId = "u1"),

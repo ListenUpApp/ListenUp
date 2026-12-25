@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.ReadingOrderPartMarkMutation
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
@@ -11,10 +12,12 @@ import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkEntity
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
+import com.calypsan.listenup.client.data.sync.withoutParts
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -49,6 +52,7 @@ import kotlinx.coroutines.withContext
  * save as its playback service is torn down, and a holder that needed that thread would never let go.
  *
  * @property dao Room DAO for position operations
+ * @property partMarks What a finish of the book does to what was said by hand about its parts in reading orders
  * @property transactionRunner Runs each variant handler inside a write transaction
  * @property pendingQueue Outbox queue for server-side position writes
  * @property authSession Source of the current user ID for queue ownership
@@ -57,6 +61,7 @@ import kotlinx.coroutines.withContext
  */
 internal class PlaybackPositionRepositoryImpl(
     private val dao: PlaybackPositionDao,
+    private val partMarks: PartMarksAtFinish,
     private val transactionRunner: TransactionRunner,
     private val pendingQueue: PendingOperationQueue,
     private val authSession: AuthSession,
@@ -143,9 +148,20 @@ internal class PlaybackPositionRepositoryImpl(
                     // the transaction races the drain collector against pre-commit state (see OfflineEditor).
                     val sent =
                         transactionRunner.atomically {
+                            val before = dao.get(bookId)
                             val isWritten =
                                 handle(bookId = bookId, update = update, now = now, newestSentAt = writes.newestSentAt)
-                            if (isWritten) enqueueIfPositionMoving(bookId, update, now) else null
+                            ifOrNull(isWritten) {
+                                sendPartMarks(
+                                    partMarks.clear(bookId = bookId, update = update, before = before, now = now),
+                                )
+                                enqueueIfPositionMoving(
+                                    bookId = bookId,
+                                    update = update,
+                                    now = now,
+                                    finishMadeAt = update.finishMadeAt(before, now),
+                                )
+                            }
                         }
                     if (sent != null) {
                         writes.newestSentAt = maxOf(sent.lastPlayedAt, writes.newestSentAt ?: Long.MIN_VALUE)
@@ -244,6 +260,24 @@ internal class PlaybackPositionRepositoryImpl(
 
     // ----- Outbox enqueue -------------------------------------------------------------------
 
+    private suspend fun sendPartMarks(marks: List<ReadingOrderPartMarkEntity>) {
+        val userId = authSession.getUserId() ?: return
+        if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) return
+        for (mark in marks) {
+            pendingQueue.enqueue(
+                channel = OutboxChannels.ReadingOrderPartMarks,
+                entityId = mark.id,
+                op = OpKind.Upsert,
+                payload = contractJson.encodeToString(ReadingOrderPartMarkMutation.serializer(), mark.toMutation()),
+                ownerUserId = userId,
+                coalesce = true,
+                signal = false,
+                // Behind whatever is queued for the part itself, which the server has to have first.
+                inSequence = true,
+            )
+        }
+    }
+
     /**
      * Enqueues a [RecordPositionRequest] for the position-moving [PlaybackUpdate] variants,
      * returning it when an op was enqueued so the caller can tick the drain signal once the
@@ -264,6 +298,7 @@ internal class PlaybackPositionRepositoryImpl(
         bookId: BookId,
         update: PlaybackUpdate,
         now: Long,
+        finishMadeAt: Long?,
     ): RecordPositionRequest? {
         val userId = authSession.getUserId() ?: return null
         // Post-transaction snapshot of the row handle() just wrote — requestFor reads the
@@ -272,10 +307,9 @@ internal class PlaybackPositionRepositoryImpl(
         // the just-written row regardless of tombstone status, or a still-tombstoned row (a
         // variant that doesn't heal it) would look absent here and push a blank-defaults request.
         val entity = dao.get(bookId)
-        val request =
-            requestFor(bookId = bookId, update = update, entity = entity, now = now)
-                ?.carryingOverFromQueued(bookId)
-                ?: return null
+        val snapshot = requestFor(bookId = bookId, update = update, entity = entity, now = now) ?: return null
+        val whole = snapshot.copy(finishRecordedAt = finishMadeAt).carryingOverFromQueued(bookId)
+        val request = if (serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) whole else whole.withoutParts()
 
         // signal = false: the row write stays in the transaction, but the drain signal must fire
         // only AFTER commit (savePlaybackState calls signalEnqueued). No swallow: a failed enqueue
@@ -298,8 +332,8 @@ internal class PlaybackPositionRepositoryImpl(
      * Position writes coalesce, so a later write for the book (a speed change, say) replaces a queued finish before it
      * drains. The replacement is a fresh snapshot of the row: it carries the finish and its day, which the row keeps,
      * but not the start the reader picked, which only the [PlaybackUpdate.MarkComplete] request ever holds, nor that
-     * the finish undoes a re-listen, which only the [PlaybackUpdate.PutBack] request does. Without this neither would
-     * ever reach the server. A request that is no longer a finish (a reset) drops both.
+     * the finish undoes a re-listen, which only the [PlaybackUpdate.PutBack] request does, nor when the reader made the
+     * finish. Without this none would ever reach the server. A request that is no longer a finish (a reset) drops all.
      */
     private suspend fun RecordPositionRequest.carryingOverFromQueued(bookId: BookId): RecordPositionRequest {
         if (!finished) return this
@@ -311,6 +345,7 @@ internal class PlaybackPositionRepositoryImpl(
             startedAt = startedAt ?: queued.startedAt,
             undoesRelisten = undoesRelisten || queued.undoesRelisten,
             deviceLabel = deviceLabel ?: queued.deviceLabel,
+            finishRecordedAt = finishRecordedAt ?: queued.finishRecordedAt,
         )
     }
 
@@ -480,42 +515,6 @@ internal class PlaybackPositionRepositoryImpl(
             lastPlayedAt = row.lastPlayedAt ?: row.updatedAt,
         )
 
-    /**
-     * The common "request from current entity snapshot + position" construction: every wire
-     * field a variant doesn't override defaults to the row's current value (or the blank-row
-     * fallback when no row exists yet).
-     */
-    private fun snapshotRequest(
-        bookId: BookId,
-        entity: PlaybackPositionEntity?,
-        positionMs: Long,
-        lastPlayedAt: Long,
-        finished: Boolean = entity?.isFinished == true,
-        playbackSpeed: Float = entity?.playbackSpeed ?: 1.0f,
-        volumeBoostDb: Float = entity?.volumeBoostDb ?: 0f,
-        measuredGainDb: Float? = entity?.measuredGainDb,
-        finishedAt: Long? = entity?.finishedAt,
-        hasCustomSpeed: Boolean = entity?.hasCustomSpeed == true,
-        hasCustomBoost: Boolean = entity?.hasCustomBoost == true,
-        startedAt: Long? = null,
-        finishedCardDismissedAt: Long? = entity?.finishedCardDismissedAt,
-    ): RecordPositionRequest =
-        RecordPositionRequest(
-            bookId = bookId.value,
-            positionMs = positionMs,
-            lastPlayedAt = lastPlayedAt,
-            finished = finished,
-            playbackSpeed = playbackSpeed,
-            currentChapterId = null,
-            volumeBoostDb = volumeBoostDb,
-            measuredGainDb = measuredGainDb,
-            finishedAt = finishedAt,
-            hasCustomSpeed = hasCustomSpeed,
-            hasCustomBoost = hasCustomBoost,
-            startedAt = startedAt,
-            finishedCardDismissedAt = finishedCardDismissedAt,
-        )
-
     // ----- Per-variant handlers -------------------------------------------------------------
 
     private suspend fun handlePosition(
@@ -620,6 +619,7 @@ internal class PlaybackPositionRepositoryImpl(
                 lastPlayedAt = existing.lastPlayedAt,
                 updatedAt = now,
                 syncedAt = null,
+                readingOrderEntryId = null,
             ) ?: blank(bookId, now).copy(
                 positionMs = u.positionMs,
                 playbackSpeed = u.speed,
@@ -707,6 +707,7 @@ internal class PlaybackPositionRepositoryImpl(
                 // tombstone rather than leaving it permanently excluded from resume/Continue-
                 // Listening reads and the streak (C-C04).
                 deletedAt = null,
+                readingOrderEntryId = null,
             ) ?: blank(bookId, now).copy(
                 positionMs = u.finalPositionMs,
                 isFinished = true,
@@ -734,6 +735,8 @@ internal class PlaybackPositionRepositoryImpl(
                 // An active local write must be visible to the reads that follow; a server tombstone
                 // would otherwise hide the finished state.
                 deletedAt = null,
+                // The part it was in is finished with it, so there is nothing to go on with.
+                readingOrderEntryId = null,
             ) ?: PlaybackPositionEntity(
                 bookId = bookId,
                 positionMs = 0L,
@@ -761,6 +764,9 @@ internal class PlaybackPositionRepositoryImpl(
                 updatedAt = now,
                 lastPlayedAt = now,
                 syncedAt = null,
+                readingOrderEntryId = null,
+                // Its parts in reading orders start afresh too.
+                listeningCountsFrom = maxOf(now, existing.listeningCountsFrom ?: now),
             ),
         )
     }
@@ -783,6 +789,7 @@ internal class PlaybackPositionRepositoryImpl(
                 // An active local write must be visible to the reads that follow; a server tombstone
                 // would otherwise hide the restarted position.
                 deletedAt = null,
+                readingOrderEntryId = null,
             ),
         )
     }
@@ -831,6 +838,7 @@ internal class PlaybackPositionRepositoryImpl(
                 lastPlayedAt = jumpSavedAt + 1,
                 syncedAt = null,
                 deletedAt = null,
+                readingOrderEntryId = place?.readingOrderEntryId,
             ),
         )
     }
@@ -870,6 +878,45 @@ private class BookWrites {
 }
 
 /**
+ * The common "request from current entity snapshot + position" construction: every wire
+ * field a variant doesn't override defaults to the row's current value (or the blank-row
+ * fallback when no row exists yet).
+ */
+private fun snapshotRequest(
+    bookId: BookId,
+    entity: PlaybackPositionEntity?,
+    positionMs: Long,
+    lastPlayedAt: Long,
+    finished: Boolean = entity?.isFinished == true,
+    playbackSpeed: Float = entity?.playbackSpeed ?: 1.0f,
+    volumeBoostDb: Float = entity?.volumeBoostDb ?: 0f,
+    measuredGainDb: Float? = entity?.measuredGainDb,
+    finishedAt: Long? = entity?.finishedAt,
+    hasCustomSpeed: Boolean = entity?.hasCustomSpeed == true,
+    hasCustomBoost: Boolean = entity?.hasCustomBoost == true,
+    startedAt: Long? = null,
+    finishedCardDismissedAt: Long? = entity?.finishedCardDismissedAt,
+): RecordPositionRequest =
+    RecordPositionRequest(
+        bookId = bookId.value,
+        positionMs = positionMs,
+        lastPlayedAt = lastPlayedAt,
+        finished = finished,
+        playbackSpeed = playbackSpeed,
+        currentChapterId = null,
+        volumeBoostDb = volumeBoostDb,
+        measuredGainDb = measuredGainDb,
+        finishedAt = finishedAt,
+        hasCustomSpeed = hasCustomSpeed,
+        hasCustomBoost = hasCustomBoost,
+        startedAt = startedAt,
+        finishedCardDismissedAt = finishedCardDismissedAt,
+        readingOrderEntryId = entity?.readingOrderEntryId,
+        listeningCountsFrom = entity?.listeningCountsFrom,
+        partsQuestionAt = entity?.partsQuestionAt,
+    )
+
+/**
  * Convert PlaybackPositionEntity to PlaybackPosition domain model.
  */
 private fun PlaybackPositionEntity.toDomain(): PlaybackPosition =
@@ -888,4 +935,5 @@ private fun PlaybackPositionEntity.toDomain(): PlaybackPosition =
         finishedAtMs = finishedAt,
         startedAtMs = startedAt,
         finishedCardDismissedAtMs = finishedCardDismissedAt,
+        readingOrderEntryId = readingOrderEntryId,
     )

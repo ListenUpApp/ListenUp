@@ -68,6 +68,7 @@ private suspend fun placeSavedWhile(underWay: suspend (PlaybackPositionRepositor
     val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
+            partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
             authSession = FakeAuthSession(userId = "u1"),

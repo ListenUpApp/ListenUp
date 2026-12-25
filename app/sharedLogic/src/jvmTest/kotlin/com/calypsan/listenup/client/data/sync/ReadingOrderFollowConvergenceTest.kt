@@ -17,11 +17,11 @@ import com.calypsan.listenup.api.sync.ReadingOrderSyncPayload
 import com.calypsan.listenup.api.sync.SyncEvent
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
-import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.SeriesId
 import io.kotest.core.spec.style.FunSpec
@@ -339,15 +339,10 @@ private class FollowRig(
 
     private val authSession = FakeAuthSession(userId = "me")
     val repository =
-        ReadingOrderRepositoryImpl(
-            orderDao = db.readingOrderDao(),
-            entryDao = db.readingOrderBookDao(),
-            followDao = db.readingOrderFollowDao(),
-            publicProfileDao = db.publicProfileDao(),
-            playbackPositionDao = db.playbackPositionDao(),
+        realReadingOrderRepository(
+            db = db,
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
-            collectionBookDao = db.collectionBookDao(),
             channel = RpcChannel.forTest(mock<ReadingOrderService>()),
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )

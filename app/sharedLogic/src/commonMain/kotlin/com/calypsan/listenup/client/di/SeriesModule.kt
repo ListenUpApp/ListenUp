@@ -4,10 +4,13 @@ import com.calypsan.listenup.api.SeriesService
 import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.api.sync.SyncDomains
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.data.repository.ReadingOrderEdits
+import com.calypsan.listenup.client.data.repository.ReadingOrderPartsImpl
 import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SeriesEditRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SeriesRepositoryImpl
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
+import com.calypsan.listenup.client.domain.repository.ReadingOrderParts
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
@@ -15,6 +18,7 @@ import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveFollowedR
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
+import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -31,8 +35,12 @@ private const val APP_SCOPE = "appScope"
  *  - [com.calypsan.listenup.client.data.local.db.SeriesDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.BookDao] — `persistenceModule`
  *  - [com.calypsan.listenup.client.data.local.db.SearchDao] — `persistenceModule`
- *  - the three reading-order DAOs, [com.calypsan.listenup.client.data.local.db.PublicProfileDao] and
+ *  - the five reading-order DAOs, [com.calypsan.listenup.client.data.local.db.PublicProfileDao] and
  *    [com.calypsan.listenup.client.data.local.db.PlaybackPositionDao] — `persistenceModule`
+ *  - [com.calypsan.listenup.client.data.local.db.ChapterDao] and
+ *    [com.calypsan.listenup.client.data.local.db.ListeningEventDao] — `persistenceModule`
+ *  - [com.calypsan.listenup.client.domain.repository.ServerSupport] — `connectionModule`
+ *  - [com.calypsan.listenup.client.playback.ListeningEventRecorder] — `listeningModule`
  *  - [com.calypsan.listenup.client.domain.repository.LoadedBookRepository] — `playerModule`
  *  - [com.calypsan.listenup.client.domain.repository.DownloadRepository] — `mediaModule`
  *  - [com.calypsan.listenup.client.domain.repository.AuthSession] — `authModule`
@@ -75,17 +83,45 @@ internal val seriesModule: Module =
             )
         }
 
+        single {
+            ReadingOrderEdits(
+                orderDao = get(),
+                entryDao = get(),
+                partDao = get(),
+                collectionBookDao = get(),
+                offlineEditor = get(),
+                serverSupport = get(),
+            )
+        }
+
+        single<ReadingOrderParts> {
+            ReadingOrderPartsImpl(
+                edits = get(),
+                partDao = get(),
+                markDao = get(),
+                chapterDao = get(),
+                bookDao = get(),
+                playbackPositionDao = get(),
+                listeningEventDao = get(),
+                offlineEditor = get(),
+                serverSupport = get(),
+                splitOpenSpan = { bookId -> get<ListeningEventRecorder>().splitSpan(bookId.value) },
+            )
+        }
+
         // ReadingOrderRepository — the orders made for a series, and which one the reader follows.
         single<ReadingOrderRepository> {
             ReadingOrderRepositoryImpl(
                 orderDao = get(),
                 entryDao = get(),
+                partDao = get(),
                 followDao = get(),
                 publicProfileDao = get(),
                 playbackPositionDao = get(),
                 offlineEditor = get(),
+                edits = get(),
+                parts = get(),
                 authSession = get(),
-                collectionBookDao = get(),
                 channel = rpcChannel(),
                 appScope = get(qualifier = named(APP_SCOPE)),
             )

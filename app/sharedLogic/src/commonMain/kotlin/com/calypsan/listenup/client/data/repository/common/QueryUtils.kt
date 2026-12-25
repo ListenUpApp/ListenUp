@@ -77,6 +77,15 @@ internal object QueryUtils {
      * @return Sanitized FTS5-formatted query
      */
     fun toSanitizedFtsQuery(query: String): String = toFtsQuery(sanitize(query))
+
+    /**
+     * A SQL `LIKE` pattern, with `\` as its escape character, for text that has [query] anywhere in it. What `LIKE`
+     * would take for a wildcard is an ordinary character. `LIKE` ignores case for A to Z only.
+     */
+    fun toContainsPattern(query: String): String {
+        val literal = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return "%$literal%"
+    }
 }
 
 /**

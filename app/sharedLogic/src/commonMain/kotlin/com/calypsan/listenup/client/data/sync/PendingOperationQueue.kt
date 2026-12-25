@@ -11,7 +11,9 @@ import com.calypsan.listenup.client.data.local.db.PendingHealEntity
 import com.calypsan.listenup.client.data.local.db.PendingOperationV2Dao
 import com.calypsan.listenup.client.data.local.db.PendingOperationV2Entity
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
+import com.calypsan.listenup.client.data.sync.domains.CreateDependency
 import com.calypsan.listenup.client.data.sync.domains.OpKind
+import com.calypsan.listenup.client.data.sync.domains.OpOn
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -126,11 +128,16 @@ private sealed interface Awaited {
         val entityId: String,
     ) : Awaited
 
-    /** Any [op] queued on [channel] for [parentId] before the op that waits: see [OutboxChannel.sentAfter]. */
+    /** Any of [ops] queued for [parentId] before the op that waits: see [OutboxChannel.sentAfter]. */
     data class Earlier(
-        val channel: OutboxChannel<*>,
-        val op: OpKind,
+        val ops: OpOn,
         val parentId: String,
+    ) : Awaited
+
+    /** Anything queued on [domainName] for [entityId] before the op that waits: see [CreateDependency.onEveryOp]. */
+    data class EarlierOn(
+        val domainName: String,
+        val entityId: String,
     ) : Awaited
 }
 
@@ -291,7 +298,8 @@ private fun classifyFailure(
  *   [OutboxChannel.sentAfter] puts ahead of it is still queued. And an op on a channel that declares
  *   [OutboxChannel.waitsForCreate] is held back while the create it names is still queued. If the server
  *   refuses that create, the op is [SET_ASIDE] with it: not queued, not a failure of its own, back in the
- *   queue when the create is retried, and gone when the create is dismissed or collected.
+ *   queue when the create is retried, and gone when the create is dismissed or collected. The same goes for an op
+ *   that [OutboxChannel.needsCreates] says replaces something with new entities, if any of their creates fails.
  * - [hasQueuedOpFor] is the anti-flicker shield's primitive: a still-dispatchable
  *   op for (domain, entity) means a local edit is in flight, so an inbound echo/
  *   catch-up for that entity is shielded rather than clobbering the optimistic state.
@@ -431,9 +439,9 @@ internal class PendingOperationQueue(
      *   [signalEnqueued] once the transaction commits — the row write stays inside the transaction
      *   for atomicity, but the drain signal must not fire against pre-commit state where the row is
      *   not yet visible to another connection's reader.
-     * @param inSequence When true, stamps the op later than every op already queued on [channel], not only the
-     *   entity's own, so ops for different entities go out in the order they were queued even when one instant
-     *   queued them all. For writes whose order the server turns into data, such as books appended to a list.
+     * @param inSequence When true, stamps the op later than every op already queued on [channel] and on the channels
+     *   whose ops it waits for ([OutboxChannel.sequencedWith]), not only the entity's own, so ops for different
+     *   entities go out in the order they were queued even when one instant queued them all. For writes whose order the server turns into data, such as books appended to a list.
      */
     @IgnorableReturnValue
     suspend fun enqueue(
@@ -460,7 +468,11 @@ internal class PendingOperationQueue(
                 dao.deleteQueuedOps(channel.name, entityId, op.wire)
             }
             val lastEnqueuedAt =
-                if (inSequence) dao.maxEnqueuedAtIn(channel.name) else dao.maxEnqueuedAtFor(channel.name, entityId)
+                if (inSequence) {
+                    channel.sequencedWith.mapNotNull { dao.maxEnqueuedAtIn(it) }.maxOrNull()
+                } else {
+                    dao.maxEnqueuedAtFor(channel.name, entityId)
+                }
             // Bump strictly past any op already queued for this entity so two ops for the same
             // entity never tie on enqueuedAt, even when enqueued in the same clock millisecond
             // (fast double-actions, batch paths). Makes per-entity FIFO hold by construction at
@@ -612,6 +624,16 @@ internal class PendingOperationQueue(
         signalEnqueued()
     }
 
+    /**
+     * Drops every [op] for [entityId] on [channel], dead letters included, telling the server nothing. Only from the
+     * `alongside` of [enqueueDelete], which holds the drain lock: none of them is then on its way.
+     */
+    suspend fun withdraw(
+        channel: OutboxChannel<*>,
+        entityId: String,
+        op: OpKind,
+    ) = dao.opsInSlot(channel.name, entityId, op.wire).forEach { dao.delete(it.clientOpId) }
+
     /** Every op [ownerUserId] has on [channel], dead letters included. */
     private suspend fun everyOpIn(
         channel: OutboxChannel<*>,
@@ -684,7 +706,7 @@ internal class PendingOperationQueue(
     suspend fun drain(): DrainOutcome =
         drainMutex.withLock {
             val owner = currentOwnerFlow.value
-            dao.gcDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
+            collectDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
             val ops = dao.nextDispatchable(ownerUserId = owner)
             var sent = 0
             var dropped = 0
@@ -695,7 +717,7 @@ internal class PendingOperationQueue(
             val setAside = mutableSetOf<String>()
             for (entity in ops) {
                 val awaits = awaitedBy(entity)
-                if (entity.clientOpId in setAside || isDismissed(entity, awaits)) continue
+                if (entity.clientOpId in setAside || isDismissed(entity, awaits) || lacksNeeded(entity)) continue
                 val op = entity.toDomain()
                 val overtakes =
                     firstStillQueued(
@@ -897,15 +919,76 @@ internal class PendingOperationQueue(
     /** Everything [op] must not overtake, queued or not. */
     private fun awaitedBy(op: PendingOperationV2Entity): List<Awaited> {
         val channel = OutboxChannels.named(op.domainName) ?: return []
-        val parent = channel.waitsForCreate?.channel ?: return []
-        val parentId = channel.awaitedCreateId(op.payload) ?: return []
+        val needed = neededBy(op)
+        val dependency = channel.waitsForCreate ?: return needed
+        val parentId = channel.awaitedCreateId(op.payload) ?: return needed
         val goFirst =
             channel.sentAfter.entries
                 .firstOrNull { it.key.wire == op.opType }
                 ?.value
                 .orEmpty()
-        val create: List<Awaited> = [Awaited.Create(parent.name, parentId)]
-        return create + goFirst.map { Awaited.Earlier(channel = channel, op = it, parentId = parentId) }
+        val parent = dependency.channel.name
+        return buildList {
+            add(Awaited.Create(parent, parentId))
+            if (dependency.onEveryOp) add(Awaited.EarlierOn(parent, parentId))
+            goFirst.mapTo(this) { Awaited.Earlier(ops = it, parentId = parentId) }
+            addAll(needed)
+        }
+    }
+
+    /** The creates [op] must never be sent without: see [OutboxChannel.needsCreates]. */
+    private fun neededBy(op: PendingOperationV2Entity): List<Awaited.Create> {
+        val channel = OutboxChannels.named(op.domainName) ?: return []
+        val needed = channel.needsCreates ?: return []
+        return channel.neededCreateIds(op.payload).map { Awaited.Create(needed.channelName, it) }
+    }
+
+    /**
+     * Whether a create that [op] needs is a dead letter. [op] is then [SET_ASIDE] with it, and its entity owed a heal,
+     * which brings back what it took away on this device. Asked as the op's turn comes, so one that needs several
+     * creates, and came back with one of them, finds the next.
+     */
+    private suspend fun lacksNeeded(op: PendingOperationV2Entity): Boolean {
+        val failed =
+            neededBy(op).firstNotNullOfOrNull { create ->
+                dao
+                    .opsInSlot(create.domainName, create.entityId, OpKind.Create.wire)
+                    .firstOrNull { it.failureCount > MAX_RETRYABLE_ATTEMPTS }
+            } ?: return false
+        transactionRunner.atomically {
+            dao.update(op.copy(failureCount = SET_ASIDE, lastError = failed.clientOpId))
+            requestHeal(op.domainName, op.entityId)
+        }
+        healSignal.update { it + 1 }
+        return true
+    }
+
+    /**
+     * Deletes the dead letters last tried before [cutoffMillis]. What needs one of them goes too, as when it is
+     * dismissed: with the create gone from the queue, it would look delivered.
+     */
+    private suspend fun collectDeadLetters(cutoffMillis: Long) {
+        val expired =
+            transactionRunner.atomically {
+                val expired = dao.expiredDeadLetters(cutoffMillis)
+                expired.forEach { dropOpsNeeding(it) }
+                dao.gcDeadLetters(cutoffMillis)
+                expired
+            }
+        if (expired.isNotEmpty()) healSignal.update { it + 1 }
+    }
+
+    /** Drops every op that needs the [dismissed] create, whatever state it is in, and owes each entity a heal. */
+    private suspend fun dropOpsNeeding(dismissed: PendingOperationV2Entity) {
+        if (dismissed.opType != OpKind.Create.wire) return
+        OutboxChannels.needing(dismissed.domainName).forEach { channel ->
+            everyOpIn(channel, dismissed.ownerUserId)
+                .filter { dismissed.entityId in channel.neededCreateIds(it.payload) }
+                .forEach { op ->
+                    dao.delete(op.clientOpId)
+                    requestHeal(op.domainName, op.entityId)
+                }
+        }
     }
 
     /**
@@ -946,13 +1029,20 @@ internal class PendingOperationQueue(
             }
 
             is Awaited.Earlier -> {
+                val channel = OutboxChannels.named(awaited.ops.channelName)
                 dao
                     .queuedPayloadsBefore(
-                        domainName = awaited.channel.name,
-                        opType = awaited.op.wire,
+                        domainName = awaited.ops.channelName,
+                        opType = awaited.ops.op.wire,
                         before = before,
                         ownerUserId = owner,
-                    ).any { awaited.channel.awaitedCreateId(it) == awaited.parentId }
+                    ).any { channel?.awaitedCreateId(it) == awaited.parentId }
+            }
+
+            is Awaited.EarlierOn -> {
+                dao.queuedOpsIn(awaited.domainName, owner).any {
+                    it.entityId == awaited.entityId && it.enqueuedAt < before
+                }
             }
         }
 
@@ -1000,9 +1090,19 @@ internal class PendingOperationQueue(
      * entity in the domains that wait for its create, so those are owed one too, under the entity's own id.
      */
     private suspend fun requestHealsOf(op: PendingOperationV2Entity) {
-        requestHeal(op.domainName, op.entityId)
+        requestHealOf(op)
         if (op.opType != OpKind.Delete.wire) return
         OutboxChannels.waitingOn(op.domainName).forEach { requestHeal(it.name, op.entityId) }
+    }
+
+    /** Owes a heal to what [op] itself changed: its entity, and rows of other domains it wrote to with it. */
+    private suspend fun requestHealOf(op: PendingOperationV2Entity) {
+        requestHeal(op.domainName, op.entityId)
+        OutboxChannels
+            .named(op.domainName)
+            ?.alsoChanged(op.opType)
+            .orEmpty()
+            .forEach { requestHeal(it, op.entityId) }
     }
 
     /**
@@ -1010,25 +1110,20 @@ internal class PendingOperationQueue(
      * entity a heal. They are [SET_ASIDE] rather than deleted: they hold work the user would expect Retry to send.
      *
      * Applies to a create on a channel others wait for ([OutboxChannel.waitsForCreate]); anything else sets
-     * nothing aside. Both the ops waiting from those channels and the entity's own later ops go, such as a rename queued
-     * behind the create: each would come back refused, and the user would be told once per op about one refusal.
+     * nothing aside. Both the ops waiting for it, directly or not, and the entity's own later ops go, such as a rename
+     * queued behind the create: each would come back refused, and the user would be told once per op about one refusal.
      * The entity's own must go for another reason too: a heal leaves an entity alone while it has an op queued.
      *
      * If the user has dismissed the create there is nothing left to retry, so they are deleted.
      */
     private suspend fun setAsideOpsWaitingOn(refused: PendingOperationV2Entity): Set<String> {
-        val dependents = OutboxChannels.waitingOn(refused.domainName)
-        if (refused.opType != OpKind.Create.wire || dependents.isEmpty()) return emptySet()
+        if (refused.opType != OpKind.Create.wire || OutboxChannels.waitingOn(refused.domainName).isEmpty()) {
+            return emptySet()
+        }
         val ownLater =
             dao.queuedOpsIn(refused.domainName, refused.ownerUserId).filter { it.entityId == refused.entityId }
-        val waiting =
-            dependents.flatMap { channel ->
-                dao
-                    .queuedOpsIn(channel.name, refused.ownerUserId)
-                    .filter { channel.awaitedCreateId(it.payload) == refused.entityId }
-            }
         val isDismissed = dao.get(refused.clientOpId) == null
-        return (ownLater + waiting).mapTo(mutableSetOf()) { op ->
+        return (ownLater + waitingFor(refused)).mapTo(mutableSetOf()) { op ->
             if (isDismissed) {
                 dao.delete(op.clientOpId)
             } else {
@@ -1037,6 +1132,20 @@ internal class PendingOperationQueue(
             requestHeal(op.domainName, op.entityId)
             op.clientOpId
         }
+    }
+
+    /**
+     * The queued ops waiting for the [create], and those waiting for one of these in turn: a mark waits for its part,
+     * and the part for its order.
+     */
+    private suspend fun waitingFor(create: PendingOperationV2Entity): List<PendingOperationV2Entity> {
+        val waiting =
+            OutboxChannels.waitingOn(create.domainName).flatMap { channel ->
+                dao
+                    .queuedOpsIn(channel.name, create.ownerUserId)
+                    .filter { channel.awaitedCreateId(it.payload) == create.entityId }
+            }
+        return waiting + waiting.filter { it.opType == OpKind.Create.wire }.flatMap { waitingFor(it) }
     }
 
     /**
@@ -1100,7 +1209,8 @@ internal class PendingOperationQueue(
      * Ops [SET_ASIDE] with it are dropped too; their heals have been owed since the refusal. So are those waiting on
      * a create that Retry had put back in the queue, which nothing else would keep from being sent without it. Those
      * behind a create still in the dead letters stay: it may have landed. Dismissing an op still in the queue wakes
-     * the drain, because what it held back is now free to go.
+     * the drain, because what it held back is now free to go. An op that needs a dismissed create
+     * ([OutboxChannel.needsCreates]) goes in every case: what it takes away would have nothing in its place.
      */
     suspend fun dismissOp(clientOpId: String) {
         val dismissed =
@@ -1108,7 +1218,8 @@ internal class PendingOperationQueue(
                 dao.get(clientOpId)?.also { op ->
                     dao.delete(clientOpId)
                     dao.deleteSetAsideWith(clientOpId)
-                    requestHeal(op.domainName, op.entityId)
+                    dropOpsNeeding(op)
+                    requestHealOf(op)
                     if (op.failureCount <= MAX_RETRYABLE_ATTEMPTS) {
                         val _ = setAsideOpsWaitingOn(op)
                     }
