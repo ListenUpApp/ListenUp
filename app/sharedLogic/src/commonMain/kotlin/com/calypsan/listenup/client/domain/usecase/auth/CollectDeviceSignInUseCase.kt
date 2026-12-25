@@ -19,6 +19,15 @@ internal class CollectDeviceSignInUseCase(
 ) {
     suspend operator fun invoke(deviceSecret: String): AppResult<User> =
         deviceSignIn.collect(deviceSecret).flatMap { session ->
-            storingSignIn { AppResult.Success(keepSession(session, beforeSignIn, userRepository, authSession)) }
+            storingSignIn {
+                AppResult.Success(
+                    keepSession(
+                        session = session,
+                        beforeSignIn = beforeSignIn,
+                        userRepository = userRepository,
+                        authSession = authSession,
+                    ),
+                )
+            }
         }
 }

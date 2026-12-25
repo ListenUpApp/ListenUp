@@ -23,7 +23,7 @@ internal interface DeviceSignInRepository {
      */
     suspend fun awaitAnswer(
         deviceSecret: String,
-        onWaiting: () -> Unit,
+        onWaiting: suspend () -> Unit,
     ): AppResult<DeviceSignInStatus>
 
     /** Collects the session of whoever approved. It works once and stores nothing on this device. */

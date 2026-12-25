@@ -51,7 +51,13 @@ internal class InviteRepositoryImpl(
             }.onSuccess { onPasswordAccepted(password) }
             .flatMap { session ->
                 storingSignIn(InviteError.EmailInUse()) {
-                    val _ = keepSession(session, beforeSignIn, userRepository, authSession)
+                    val _ =
+                        keepSession(
+                            session = session,
+                            beforeSignIn = beforeSignIn,
+                            userRepository = userRepository,
+                            authSession = authSession,
+                        )
                     AppResult.Success(session)
                 }
             }

@@ -58,7 +58,14 @@ open class SetupUseCase(
             .setup(request)
             .flatMap { session ->
                 storingSignIn(AuthError.SetupAlreadyComplete()) {
-                    AppResult.Success(keepSession(session, beforeSignIn, userRepository, authSession))
+                    AppResult.Success(
+                        keepSession(
+                            session = session,
+                            beforeSignIn = beforeSignIn,
+                            userRepository = userRepository,
+                            authSession = authSession,
+                        ),
+                    )
                 }
             }
     }

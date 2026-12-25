@@ -28,7 +28,10 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -36,6 +39,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** The device that shows a code: what it says while it waits, and what it does by itself. */
@@ -51,11 +55,24 @@ class DeviceCodeViewModelTest :
             isOffline: Boolean = false,
         ) = DeviceCodeUiState.Showing("CODE-000$number", isOffline)
 
+        var watching: Job? = null
+
+        fun TestScope.leaveFor(time: Duration) {
+            watching?.cancel()
+            advanceTimeBy(time)
+        }
+
+        fun TestScope.comeBack(viewModel: DeviceCodeViewModel) {
+            watching = backgroundScope.launch { viewModel.state.collect {} }
+            runCurrent()
+        }
+
         fun onDevice(body: suspend TestScope.(FakeDeviceSignIn, DeviceCodeViewModel) -> Unit) =
             runTest(dispatcher) {
                 val server = FakeDeviceSignIn()
                 val viewModel = DeviceCodeViewModel(server, collecting(server), hasOthers = { true })
                 viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
+                watching = backgroundScope.launch { viewModel.state.collect {} }
                 runCurrent()
                 body(server, viewModel)
                 viewModel.viewModelScope.cancel()
@@ -126,6 +143,35 @@ class DeviceCodeViewModelTest :
             }
         }
 
+        test("with nobody watching it asks for nothing, and it goes on with the same code afterwards") {
+            onDevice { server, viewModel ->
+                leaveFor(60.seconds)
+                server.answer(DeviceSignInStatus.APPROVED)
+                runCurrent()
+                server.collections shouldBe 0
+
+                comeBack(viewModel)
+
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                server.requests shouldBe 1
+            }
+        }
+
+        test("leaving while the approval is collected doesn't lose the sign-in, and coming back doesn't ask again") {
+            onDevice { server, viewModel ->
+                server.collectingTakes = 20.seconds
+                server.answer(DeviceSignInStatus.APPROVED)
+                runCurrent()
+                leaveFor(60.seconds)
+
+                comeBack(viewModel)
+
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                server.collections shouldBe 1
+                server.requests shouldBe 1
+            }
+        }
+
         test("a server that says to slow down is asked again when it said, and no sooner") {
             onDevice { server, viewModel ->
                 val slowDown = AuthError.RateLimited(retryAfterSeconds = 60)
@@ -145,6 +191,8 @@ class DeviceCodeViewModelTest :
 
 private class FakeDeviceSignIn : DeviceSignInRepository {
     var requests = 0
+    var collections = 0
+    var collectingTakes = Duration.ZERO
     var saidOthers: Boolean? = null
     var isReachable = true
     var refusal: AuthError? = null
@@ -170,14 +218,18 @@ private class FakeDeviceSignIn : DeviceSignInRepository {
 
     override suspend fun awaitAnswer(
         deviceSecret: String,
-        onWaiting: () -> Unit,
+        onWaiting: suspend () -> Unit,
     ): AppResult<DeviceSignInStatus> {
         if (!isReachable) return OFFLINE
         onWaiting()
         return answer.await()
     }
 
-    override suspend fun collect(deviceSecret: String): AppResult<Session> = collected
+    override suspend fun collect(deviceSecret: String): AppResult<Session> {
+        collections++
+        delay(collectingTakes)
+        return collected
+    }
 
     override suspend fun find(userCode: String): AppResult<DeviceSignInDetails> = error("this device only asks")
 

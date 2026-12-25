@@ -88,7 +88,13 @@ open class RegisterUseCase(
         when (outcome) {
             is RegisterResult.Authenticated -> {
                 // Open registration: the server issued a session immediately.
-                val _ = keepSession(outcome.session, beforeSignIn, userRepository, authSession)
+                val _ =
+                    keepSession(
+                        session = outcome.session,
+                        beforeSignIn = beforeSignIn,
+                        userRepository = userRepository,
+                        authSession = authSession,
+                    )
             }
 
             is RegisterResult.PendingApproval -> {

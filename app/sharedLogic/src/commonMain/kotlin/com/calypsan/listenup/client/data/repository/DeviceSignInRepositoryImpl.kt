@@ -25,7 +25,7 @@ internal class DeviceSignInRepositoryImpl(
 
     override suspend fun awaitAnswer(
         deviceSecret: String,
-        onWaiting: () -> Unit,
+        onWaiting: suspend () -> Unit,
     ): AppResult<DeviceSignInStatus> {
         val last =
             asking

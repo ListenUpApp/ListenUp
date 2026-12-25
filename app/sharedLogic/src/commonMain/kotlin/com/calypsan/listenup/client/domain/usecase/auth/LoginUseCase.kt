@@ -48,7 +48,16 @@ open class LoginUseCase(
                     timezone = TimeZoneContext.System.currentTimeZone().id,
                 ),
             ).flatMap { session ->
-                storingSignIn { AppResult.Success(keepSession(session, beforeSignIn, userRepository, authSession)) }
+                storingSignIn {
+                    AppResult.Success(
+                        keepSession(
+                            session = session,
+                            beforeSignIn = beforeSignIn,
+                            userRepository = userRepository,
+                            authSession = authSession,
+                        ),
+                    )
+                }
             }
     }
 
