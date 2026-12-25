@@ -71,6 +71,9 @@ AppleStoragePaths
 AppliedChange
 AppliedChange_SealedType
 ApplySummary
+ApproveDeviceUiState
+ApproveDeviceUiState_SealedType
+ApproveDeviceViewModel
 AssistantAccessPreference
 AssistantBookList
 AssistantChapterMove
@@ -347,6 +350,10 @@ DayBucket
 DeepLinkManager
 DeleteConfirmation
 DeleteConfirmation_SealedType
+DeviceCodeProblem
+DeviceCodeUiState
+DeviceCodeUiState_SealedType
+DeviceCodeViewModel
 DeviceContext
 DeviceContextProvider
 DeviceGlyph
@@ -356,6 +363,7 @@ DeviceRow
 DeviceScreen
 DeviceScreen_SealedType
 DeviceScreens
+DeviceToApprove
 DeviceType
 DevicesUiState
 DevicesUiState_SealedType
