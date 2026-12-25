@@ -1,0 +1,216 @@
+package com.calypsan.listenup.client.presentation.auth
+
+import androidx.lifecycle.viewModelScope
+import com.calypsan.listenup.api.dto.auth.AccessToken
+import com.calypsan.listenup.api.dto.auth.AuthSession as Session
+import com.calypsan.listenup.api.dto.auth.DeviceSignInDetails
+import com.calypsan.listenup.api.dto.auth.DeviceSignInStatus
+import com.calypsan.listenup.api.dto.auth.DeviceSignInTicket
+import com.calypsan.listenup.api.dto.auth.RefreshToken
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.User
+import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.api.dto.auth.UserRole
+import com.calypsan.listenup.api.dto.auth.UserStatus
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration.Companion.seconds
+
+/** The device that shows a code: what it says while it waits, and what it does by itself. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DeviceCodeViewModelTest :
+    FunSpec({
+        val dispatcher = StandardTestDispatcher()
+        beforeTest { Dispatchers.setMain(dispatcher) }
+        afterTest { Dispatchers.resetMain() }
+
+        fun showing(
+            number: Int,
+            isOffline: Boolean = false,
+        ) = DeviceCodeUiState.Showing("CODE-000$number", isOffline)
+
+        fun onDevice(body: suspend TestScope.(FakeDeviceSignIn, DeviceCodeViewModel) -> Unit) =
+            runTest(dispatcher) {
+                val server = FakeDeviceSignIn()
+                val viewModel = DeviceCodeViewModel(server, collecting(server), hasOthers = { true })
+                viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
+                runCurrent()
+                body(server, viewModel)
+                viewModel.viewModelScope.cancel()
+            }
+
+        test("it shows a code, and signs in once somebody approves") {
+            onDevice { server, viewModel ->
+                viewModel.state.value shouldBe showing(1)
+                server.saidOthers shouldBe true
+
+                server.answer(DeviceSignInStatus.APPROVED)
+                runCurrent()
+
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                server.requests shouldBe 1
+            }
+        }
+
+        test("a code that runs out is replaced with nobody touching anything") {
+            onDevice { server, viewModel ->
+                server.answer(DeviceSignInStatus.EXPIRED)
+                runCurrent()
+
+                viewModel.state.value shouldBe showing(2)
+            }
+        }
+
+        test("a refusal stays until a new code is asked for") {
+            onDevice { server, viewModel ->
+                server.answer(DeviceSignInStatus.DECLINED)
+                advanceTimeBy(600.seconds)
+                viewModel.state.value shouldBe DeviceCodeUiState.Declined
+                server.requests shouldBe 1
+
+                viewModel.newCode()
+                runCurrent()
+
+                viewModel.state.value shouldBe showing(2)
+            }
+        }
+
+        test("a lost connection keeps the code, says so, and picks up an answer given meanwhile") {
+            onDevice { server, viewModel ->
+                server.isReachable = false
+                server.loseConnection()
+                runCurrent()
+                viewModel.state.value shouldBe showing(1, isOffline = true)
+
+                advanceTimeBy(120.seconds)
+                server.isReachable = true
+                // The longest it may take to try again, well inside the minute an approval is kept.
+                advanceTimeBy(17.seconds)
+                viewModel.state.value shouldBe showing(1)
+
+                server.answer(DeviceSignInStatus.APPROVED)
+                runCurrent()
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+            }
+        }
+
+        test("an approval that can't be used any more leads to a new code") {
+            onDevice { server, viewModel ->
+                server.collected = AppResult.Failure(AuthError.DeviceSignInNotFound())
+                server.answer(DeviceSignInStatus.APPROVED)
+                runCurrent()
+
+                viewModel.state.value shouldBe showing(2)
+            }
+        }
+
+        test("a server that says to slow down is asked again when it said, and no sooner") {
+            onDevice { server, viewModel ->
+                val slowDown = AuthError.RateLimited(retryAfterSeconds = 60)
+                server.refusal = slowDown
+                server.answer(DeviceSignInStatus.EXPIRED)
+                runCurrent()
+                viewModel.state.value shouldBe DeviceCodeUiState.CantGetCode(slowDown)
+                server.refusal = null
+
+                advanceTimeBy(59.seconds)
+                viewModel.state.value shouldBe DeviceCodeUiState.CantGetCode(slowDown)
+                advanceTimeBy(2.seconds)
+                viewModel.state.value shouldBe showing(2)
+            }
+        }
+    })
+
+private class FakeDeviceSignIn : DeviceSignInRepository {
+    var requests = 0
+    var saidOthers: Boolean? = null
+    var isReachable = true
+    var refusal: AuthError? = null
+    var collected: AppResult<Session> = AppResult.Success(SIMONS)
+    private var answer = CompletableDeferred<AppResult<DeviceSignInStatus>>()
+
+    fun answer(status: DeviceSignInStatus) {
+        answer.complete(AppResult.Success(status))
+    }
+
+    fun loseConnection() {
+        answer.complete(OFFLINE)
+        answer = CompletableDeferred()
+    }
+
+    override suspend fun request(hasOthers: Boolean): AppResult<DeviceSignInTicket> {
+        refusal?.let { return AppResult.Failure(it) }
+        saidOthers = hasOthers
+        requests++
+        answer = CompletableDeferred()
+        return AppResult.Success(DeviceSignInTicket("CODE000$requests", "secret-$requests", expiresAt = 0L))
+    }
+
+    override suspend fun awaitAnswer(
+        deviceSecret: String,
+        onWaiting: () -> Unit,
+    ): AppResult<DeviceSignInStatus> {
+        if (!isReachable) return OFFLINE
+        onWaiting()
+        return answer.await()
+    }
+
+    override suspend fun collect(deviceSecret: String): AppResult<Session> = collected
+
+    override suspend fun find(userCode: String): AppResult<DeviceSignInDetails> = error("this device only asks")
+
+    override suspend fun decide(
+        userCode: String,
+        approve: Boolean,
+    ): AppResult<Unit> = error("this device only asks")
+}
+
+private val OFFLINE = AppResult.Failure(TransportError.NetworkUnavailable())
+
+private val SIMONS =
+    Session(
+        accessToken = AccessToken("access"),
+        accessTokenExpiresAt = 1L,
+        refreshToken = RefreshToken("refresh"),
+        refreshTokenExpiresAt = 2L,
+        sessionId = SessionId("session"),
+        user =
+            User(
+                id = UserId("simon"),
+                email = "simon@example.com",
+                displayName = "Simon",
+                role = UserRole.MEMBER,
+                status = UserStatus.ACTIVE,
+                createdAt = 0L,
+            ),
+    )
+
+private fun collecting(server: DeviceSignInRepository): CollectDeviceSignInUseCase {
+    val authSession = mock<AuthSession>()
+    val users = mock<UserRepository>()
+    everySuspend { authSession.saveAuthTokens(any(), any(), any(), any()) } returns Unit
+    everySuspend { users.saveUser(any()) } returns Unit
+    return CollectDeviceSignInUseCase(server, authSession, users, beforeSignIn = {})
+}

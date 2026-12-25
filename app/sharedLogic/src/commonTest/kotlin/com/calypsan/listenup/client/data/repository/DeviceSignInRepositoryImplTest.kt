@@ -55,10 +55,12 @@ class DeviceSignInRepositoryImplTest :
 
         test("waiting goes on until there is an answer") {
             runTest {
+                var saidWaiting = 0
                 for (answer in [DeviceSignInStatus.APPROVED, DeviceSignInStatus.DECLINED, DeviceSignInStatus.EXPIRED]) {
                     repositoryHearing(flowOf(heard(DeviceSignInStatus.WAITING), heard(answer)))
-                        .awaitAnswer("secret") shouldBe AppResult.Success(answer)
+                        .awaitAnswer("secret") { saidWaiting++ } shouldBe AppResult.Success(answer)
                 }
+                saidWaiting shouldBe 3
             }
         }
 
@@ -66,9 +68,9 @@ class DeviceSignInRepositoryImplTest :
             runTest {
                 val lost = TransportError.NetworkUnavailable()
                 repositoryHearing(flowOf(heard(DeviceSignInStatus.WAITING), RpcEvent.Error(lost)))
-                    .awaitAnswer("secret") shouldBe AppResult.Failure(lost)
+                    .awaitAnswer("secret") {} shouldBe AppResult.Failure(lost)
                 for (silence in [emptyFlow(), flowOf(heard(DeviceSignInStatus.WAITING))]) {
-                    repositoryHearing(silence).awaitAnswer("secret").shouldBeInstanceOf<AppResult.Failure>()
+                    repositoryHearing(silence).awaitAnswer("secret") {}.shouldBeInstanceOf<AppResult.Failure>()
                 }
             }
         }

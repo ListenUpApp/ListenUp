@@ -19,8 +19,12 @@ internal interface DeviceSignInRepository {
     /**
      * Waits for the answer to the request behind [deviceSecret], however long that takes, and never returns
      * [DeviceSignInStatus.WAITING]. A failure means the connection was lost: the request may still be open, so ask again.
+     * [onWaiting] runs once the server has said that it is.
      */
-    suspend fun awaitAnswer(deviceSecret: String): AppResult<DeviceSignInStatus>
+    suspend fun awaitAnswer(
+        deviceSecret: String,
+        onWaiting: () -> Unit,
+    ): AppResult<DeviceSignInStatus>
 
     /** Collects the session of whoever approved. It works once and stores nothing on this device. */
     suspend fun collect(deviceSecret: String): AppResult<AuthSession>

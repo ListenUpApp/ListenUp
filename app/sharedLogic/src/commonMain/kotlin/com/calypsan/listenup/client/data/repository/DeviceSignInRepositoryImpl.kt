@@ -23,11 +23,18 @@ internal class DeviceSignInRepositoryImpl(
     override suspend fun request(hasOthers: Boolean): AppResult<DeviceSignInTicket> =
         asking.call { it.requestDeviceSignIn(deviceInfoProvider.current(), hasOthers) }
 
-    override suspend fun awaitAnswer(deviceSecret: String): AppResult<DeviceSignInStatus> {
+    override suspend fun awaitAnswer(
+        deviceSecret: String,
+        onWaiting: () -> Unit,
+    ): AppResult<DeviceSignInStatus> {
         val last =
             asking
                 .stream { it.observeDeviceSignIn(deviceSecret) }
-                .firstOrNull { it !is RpcEvent.Data || it.value.status != DeviceSignInStatus.WAITING }
+                .firstOrNull { event ->
+                    val waiting = event is RpcEvent.Data && event.value.status == DeviceSignInStatus.WAITING
+                    if (waiting) onWaiting()
+                    !waiting
+                }
         return when (last) {
             is RpcEvent.Data -> AppResult.Success(last.value.status)
             is RpcEvent.Error -> AppResult.Failure(last.error)
