@@ -114,6 +114,13 @@ internal class SharedDevice(
 
     fun profiles(): List<ListedProfile> = registry.profiles()
 
+    /** Whoever's profile is open: in their library, or signed in on the way there. */
+    suspend fun person(): ProfilePerson? =
+        when (stage.value) {
+            is DeviceStage.Library, is DeviceStage.SigningIn -> graphs.account().person()
+            DeviceStage.List, DeviceStage.Moving -> null
+        }
+
     /** The server someone new would join. */
     fun server(): KnownServer? = registry.server()
 
