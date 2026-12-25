@@ -28,6 +28,9 @@ class NoManualStatusBarInsetInFeaturesRule :
                     "features/auth/components/AuthScaffold.kt",
                     "features/auth/CreateAccountScreen.kt",
                     "features/nowplaying/CompactNowPlaying.kt",
+                    // Full-window screens with no top app bar, shown while nobody's library is open.
+                    "features/profiles/PeopleScreen.kt",
+                    "features/profiles/PinScreens.kt",
                     "features/setup/LibrarySetupScreen.kt",
                     "features/setup/scan/LibraryScanScreen.kt",
                 ]

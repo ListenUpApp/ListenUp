@@ -80,18 +80,22 @@ sealed interface DeviceScreen {
 
 /** Something that has just happened, told on the profile list. */
 sealed interface PeopleNotice {
+    /** Their library failed to open just now. They can be tried again. */
     data class CouldNotOpen(
         val firstName: String,
     ) : PeopleNotice
 
+    /** Adding them was stopped partway. */
     data class NotAdded(
         val firstName: String,
     ) : PeopleNotice
 
+    /** They signed out, and their library left this device. */
     data class SignedOut(
         val firstName: String,
     ) : PeopleNotice
 
+    /** Someone took them off this device. */
     data class Removed(
         val firstName: String,
     ) : PeopleNotice
@@ -120,6 +124,7 @@ sealed interface PeopleQuestion {
 
 /** Why the keypad didn't let someone in. */
 sealed interface PinProblem {
+    /** Not their PIN. */
     data class Wrong(
         val triesLeft: Int,
         /** One more miss then locks the profile until the device is back online. */

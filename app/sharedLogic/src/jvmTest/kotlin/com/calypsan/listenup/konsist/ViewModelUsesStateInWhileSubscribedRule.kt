@@ -76,6 +76,9 @@ class ViewModelUsesStateInWhileSubscribedRule :
                 // transfer (pick -> stage each file -> finalize) whose state is driven by upload
                 // progress, not projected from an upstream flow.
                 "UploadBooksViewModel",
+                // By-design: a user-driven sequence of steps (password or PIN -> new PIN -> again -> save),
+                // not projected from an upstream flow.
+                "PinSetupViewModel",
             )
 
         test("every public StateFlow<…UiState> property comes from stateIn(WhileSubscribed), excluding the list") {
