@@ -79,6 +79,8 @@ class ViewModelUsesStateInWhileSubscribedRule :
                 // By-design: a user-driven sequence of steps (password or PIN -> new PIN -> again -> save),
                 // not projected from an upstream flow.
                 "PinSetupViewModel",
+                // By-design: the same shape (type or scan a code -> look at the device -> yes or no).
+                "ApproveDeviceViewModel",
             )
 
         test("every public StateFlow<…UiState> property comes from stateIn(WhileSubscribed), excluding the list") {
