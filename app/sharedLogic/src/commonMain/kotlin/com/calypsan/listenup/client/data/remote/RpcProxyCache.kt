@@ -170,7 +170,7 @@ internal class RpcProxyCache<T : Any>(
                 val closing =
                     launch {
                         hasClosed.await()
-                        call.cancel(CancellationException("The connection closed under the call"))
+                        call.cancel("The connection closed under the call")
                     }
                 block(connection.proxy).also { closing.cancel() }
             }
