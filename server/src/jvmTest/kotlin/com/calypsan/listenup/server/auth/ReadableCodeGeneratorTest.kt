@@ -5,16 +5,16 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
 
-class ResetCodeGeneratorTest :
+class ReadableCodeGeneratorTest :
     FunSpec({
-        val generator = ResetCodeGenerator()
+        val generator = ReadableCodeGenerator()
 
         test("generate returns 8 chars with no separator") {
             generator.generate() shouldMatch Regex("[0-9A-HJKMNP-TV-Z]{8}")
         }
 
         test("format grouped as XXXX-XXXX") {
-            ResetCodeGenerator.format(generator.generate()) shouldMatch Regex("[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}")
+            ReadableCodeGenerator.format(generator.generate()) shouldMatch Regex("[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}")
         }
 
         test("the alphabet excludes characters confused when read aloud") {
@@ -27,26 +27,26 @@ class ResetCodeGeneratorTest :
         }
 
         test("normalize accepts lowercase, missing dash, and surrounding space") {
-            ResetCodeGenerator.normalize(" abcd-2345 ") shouldBe "ABCD2345"
-            ResetCodeGenerator.normalize("ABCD2345") shouldBe "ABCD2345"
+            ReadableCodeGenerator.normalize(" abcd-2345 ") shouldBe "ABCD2345"
+            ReadableCodeGenerator.normalize("ABCD2345") shouldBe "ABCD2345"
         }
 
         test("normalize accepts a space instead of the dash") {
-            ResetCodeGenerator.normalize("ABCD 2345") shouldBe "ABCD2345"
+            ReadableCodeGenerator.normalize("ABCD 2345") shouldBe "ABCD2345"
         }
 
         test("normalize accepts an en-dash") {
-            ResetCodeGenerator.normalize("ABCD–2345") shouldBe "ABCD2345"
+            ReadableCodeGenerator.normalize("ABCD–2345") shouldBe "ABCD2345"
         }
 
         test("normalize drops trailing punctuation") {
-            ResetCodeGenerator.normalize("abcd-2345.") shouldBe "ABCD2345"
+            ReadableCodeGenerator.normalize("abcd-2345.") shouldBe "ABCD2345"
         }
 
         test("format then normalize returns the canonical code — display never changes the value") {
             repeat(50) {
                 val raw = generator.generate()
-                ResetCodeGenerator.normalize(ResetCodeGenerator.format(raw)) shouldBe raw
+                ReadableCodeGenerator.normalize(ReadableCodeGenerator.format(raw)) shouldBe raw
             }
         }
     })

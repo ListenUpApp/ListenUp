@@ -1,6 +1,10 @@
 package com.calypsan.listenup.api
 
 import com.calypsan.listenup.api.dto.auth.AuthSession
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.DeviceSignInDetails
+import com.calypsan.listenup.api.dto.auth.DeviceSignInEvent
+import com.calypsan.listenup.api.dto.auth.DeviceSignInTicket
 import com.calypsan.listenup.api.dto.auth.LoginRequest
 import com.calypsan.listenup.api.dto.auth.PasswordResetStatusEvent
 import com.calypsan.listenup.api.dto.auth.PasswordResetTicket
@@ -163,6 +167,28 @@ interface AuthServicePublic {
         token: String,
         newPassword: String,
     ): AppResult<Unit>
+
+    /**
+     * Asks for [device] to be signed in by somebody who already is on another one, as in the OAuth device grant
+     * (RFC 8628). The device shows the ticket's code, and that person answers with
+     * [AuthServiceAuthed.decideDeviceSignIn]. [hasOthers] says whether somebody already has a profile on the device.
+     */
+    suspend fun requestDeviceSignIn(
+        device: DeviceInfo,
+        hasOthers: Boolean,
+    ): AppResult<DeviceSignInTicket>
+
+    /**
+     * Streams where the request behind [deviceSecret] has got to: its state now, then the answer. COMPLETES once that
+     * is final. An unknown secret reads as expired.
+     */
+    fun observeDeviceSignIn(deviceSecret: String): Flow<RpcEvent<DeviceSignInEvent>>
+
+    /**
+     * Trades an approved request for the session of whoever approved it. Works once, and only within a minute of the
+     * approval. Anything else fails with [com.calypsan.listenup.api.error.AuthError.DeviceSignInNotFound].
+     */
+    suspend fun collectDeviceSignIn(deviceSecret: String): AppResult<AuthSession>
 }
 
 /**
@@ -198,4 +224,17 @@ interface AuthServiceAuthed {
      * no-op that still returns Success — no existence leak. Idempotent.
      */
     suspend fun revokeSession(sessionId: SessionId): AppResult<Unit>
+
+    /**
+     * The device showing [userCode], for the caller to recognise before they answer. The code may be typed in any case
+     * and with any separators. Fails with [com.calypsan.listenup.api.error.AuthError.DeviceSignInNotFound] when no
+     * device is waiting with it.
+     */
+    suspend fun findDeviceSignIn(userCode: String): AppResult<DeviceSignInDetails>
+
+    /** Signs the device showing [userCode] in as the caller, or with [approve] false turns it away. Works once. */
+    suspend fun decideDeviceSignIn(
+        userCode: String,
+        approve: Boolean,
+    ): AppResult<Unit>
 }

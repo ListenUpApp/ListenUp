@@ -248,6 +248,23 @@ sealed interface AuthError : AppError {
     }
 
     /**
+     * No device is waiting with that code: it is wrong, it ran out, or somebody already answered it. All of them
+     * collapse to one shape, so that nobody can probe for live codes.
+     */
+    @Serializable
+    @SerialName("AuthError.DeviceSignInNotFound")
+    data class DeviceSignInNotFound(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : AuthError {
+        override val message: String = "That code isn't valid any more. Check it, or get a new one on the other device."
+        override val code: String = "AUTH_DEVICE_SIGN_IN_NOT_FOUND"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
      * The ticket is unknown, expired, or already consumed. All three collapse to one shape
      * deliberately — distinguishing them would let a caller probe for live tickets.
      */

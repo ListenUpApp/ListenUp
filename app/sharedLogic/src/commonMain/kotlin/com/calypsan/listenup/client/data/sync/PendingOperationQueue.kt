@@ -220,6 +220,7 @@ private fun AuthError.isAboutTheSession(): Boolean =
         is AuthError.AccountDenied,
         is AuthError.WeakPassword,
         is AuthError.RegistrationNotFound,
+        is AuthError.DeviceSignInNotFound,
         is AuthError.ResetRequestNotFound,
         is AuthError.ResetNotApproved,
         is AuthError.ResetCodeIncorrect,

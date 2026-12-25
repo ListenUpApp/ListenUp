@@ -1,7 +1,7 @@
 package com.calypsan.listenup.server.di
 
 import com.calypsan.listenup.server.auth.PepperedHasher
-import com.calypsan.listenup.server.auth.ResetCodeGenerator
+import com.calypsan.listenup.server.auth.ReadableCodeGenerator
 import com.calypsan.listenup.server.auth.RootResetToken
 import com.calypsan.listenup.server.auth.SessionService
 import com.calypsan.listenup.server.auth.resolveServerSecrets
@@ -30,7 +30,7 @@ fun passwordResetModule(config: ApplicationConfig): Module {
         single {
             PepperedHasher(pepper = secrets.refreshPepper.encodeToByteArray())
         }
-        single { ResetCodeGenerator() }
+        single { ReadableCodeGenerator() }
 
         single {
             PasswordResetService(

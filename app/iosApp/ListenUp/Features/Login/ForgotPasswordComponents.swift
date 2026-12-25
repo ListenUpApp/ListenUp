@@ -109,7 +109,7 @@ struct ForgotPasswordCodeField: View {
     @ScaledMetric(relativeTo: .title3) private var boxHeight: CGFloat = 52
 
     /// How many characters the out-of-band reset code carries. Must match the server's
-    /// `ResetCodeGenerator` (4 + 4, spoken as `YGFD-NBRW`) — a shorter row of cells silently
+    /// `ReadableCodeGenerator` (4 + 4, spoken as `YGFD-NBRW`) — a shorter row of cells silently
     /// truncates real codes and makes completion impossible.
     static let length = 8
 

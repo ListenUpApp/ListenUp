@@ -13,7 +13,7 @@ import com.calypsan.listenup.server.auth.Email
 import com.calypsan.listenup.server.auth.PasswordHasher
 import com.calypsan.listenup.server.auth.PasswordPolicy
 import com.calypsan.listenup.server.auth.PepperedHasher
-import com.calypsan.listenup.server.auth.ResetCodeGenerator
+import com.calypsan.listenup.server.auth.ReadableCodeGenerator
 import com.calypsan.listenup.server.auth.constantTimeEquals
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
@@ -52,7 +52,7 @@ fun interface SessionRevoker {
 class PasswordResetService(
     private val db: ListenUpDatabase,
     private val hasher: PepperedHasher,
-    private val codes: ResetCodeGenerator,
+    private val codes: ReadableCodeGenerator,
     private val clock: Clock,
     private val sessions: SessionRevoker,
     private val passwords: Argon2Limiter = Argon2Limiter(PasswordHasher()),
@@ -112,7 +112,7 @@ class PasswordResetService(
      * pushed, and never logged; only its hash is stored.
      *
      * The returned code is the grouped display form (`ABCD-2345`) because an admin reads it
-     * aloud; the hash is over the canonical form. [ResetCodeGenerator.normalize] bridges the
+     * aloud; the hash is over the canonical form. [ReadableCodeGenerator.normalize] bridges the
      * two when the requester types it back.
      */
     suspend fun decide(
@@ -172,7 +172,7 @@ class PasswordResetService(
 
         if (!decided) return AppResult.Failure(AuthError.ResetRequestNotFound())
         return if (code != null) {
-            AppResult.Success(PasswordResetDecisionOutcome.Approved(ResetCodeGenerator.format(code)))
+            AppResult.Success(PasswordResetDecisionOutcome.Approved(ReadableCodeGenerator.format(code)))
         } else {
             AppResult.Success(PasswordResetDecisionOutcome.Denied)
         }
@@ -241,7 +241,7 @@ class PasswordResetService(
                     val claimOk = constantTimeEquals(hasher.hash(CLAIM_DOMAIN + claimSecret), row.device_claim_hash)
                     val codeOk =
                         row.code_hash?.let {
-                            constantTimeEquals(hasher.hash(CODE_DOMAIN + ResetCodeGenerator.normalize(code)), it)
+                            constantTimeEquals(hasher.hash(CODE_DOMAIN + ReadableCodeGenerator.normalize(code)), it)
                         } == true
 
                     if (!claimOk || !codeOk) {

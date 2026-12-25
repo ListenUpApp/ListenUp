@@ -259,6 +259,13 @@ ProfileService.setMyPin(request)
 SetPinRequest.pin
 SetPinRequest.proof
 
+[DEVICE_SIGN_IN] new #7b59f9285478
+AuthServiceAuthed.decideDeviceSignIn(userCode, approve)
+AuthServiceAuthed.findDeviceSignIn(userCode)
+AuthServicePublic.collectDeviceSignIn(deviceSecret)
+AuthServicePublic.observeDeviceSignIn(deviceSecret)
+AuthServicePublic.requestDeviceSignIn(device, hasOthers)
+
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
 UserPermissionsPatch.canContributeStoryWorld
 UserPermissionsPatch.canCurateLibrary

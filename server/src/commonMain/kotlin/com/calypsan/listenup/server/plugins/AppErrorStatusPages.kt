@@ -243,6 +243,7 @@ private fun AuthError.toHttpStatus(): HttpStatusCode =
         is AuthError.WeakPassword -> HttpStatusCode.BadRequest
         is AuthError.PermissionDenied -> HttpStatusCode.Forbidden
         is AuthError.RegistrationNotFound -> HttpStatusCode.NotFound
+        is AuthError.DeviceSignInNotFound -> HttpStatusCode.NotFound
         is AuthError.ResetRequestNotFound -> HttpStatusCode.NotFound
         is AuthError.ResetNotApproved -> HttpStatusCode.Forbidden
         is AuthError.ResetCodeIncorrect -> HttpStatusCode.BadRequest

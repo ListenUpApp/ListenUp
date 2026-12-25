@@ -1,7 +1,7 @@
 package com.calypsan.listenup.server.testing
 
 import com.calypsan.listenup.server.auth.PepperedHasher
-import com.calypsan.listenup.server.auth.ResetCodeGenerator
+import com.calypsan.listenup.server.auth.ReadableCodeGenerator
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.services.PasswordResetService
 import com.calypsan.listenup.server.services.SessionRevoker
@@ -24,7 +24,7 @@ fun testPasswordResetService(
     PasswordResetService(
         db = db,
         hasher = PepperedHasher(TEST_RESET_PEPPER),
-        codes = ResetCodeGenerator(),
+        codes = ReadableCodeGenerator(),
         clock = clock,
         sessions = sessions,
     )

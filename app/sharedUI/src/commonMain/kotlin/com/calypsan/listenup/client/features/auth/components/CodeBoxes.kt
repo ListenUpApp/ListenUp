@@ -30,7 +30,7 @@ import com.calypsan.listenup.client.design.components.transformedBy
 
 /**
  * How many characters the out-of-band reset code carries. Must match the server's
- * `ResetCodeGenerator` (4 + 4, spoken as `YGFD-NBRW`) — a shorter row of cells silently
+ * `ReadableCodeGenerator` (4 + 4, spoken as `YGFD-NBRW`) — a shorter row of cells silently
  * truncates real codes and makes completion impossible.
  */
 const val CODE_LENGTH: Int = 8

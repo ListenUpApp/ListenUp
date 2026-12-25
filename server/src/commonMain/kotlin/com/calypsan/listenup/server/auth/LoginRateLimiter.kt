@@ -92,6 +92,21 @@ enum class AuthRateBucket(
      * guess either. Keyed per user, like [PUSH_TEST].
      */
     SET_PIN(10),
+
+    /** `requestDeviceSignIn`. A device asks again only when its code has run out, or somebody wants a new one. */
+    REQUEST_DEVICE_SIGN_IN(5),
+
+    /** `observeDeviceSignIn` subscriptions, each held open for as long as nobody answers: [OBSERVE_REGISTRATION_STATUS]. */
+    OBSERVE_DEVICE_SIGN_IN(20),
+
+    /** `collectDeviceSignIn`. Asked once per approval, and again only after a dropped connection. */
+    COLLECT_DEVICE_SIGN_IN(10),
+
+    /**
+     * `findDeviceSignIn` and `decideDeviceSignIn`. Without a ceiling a member could try codes until one names somebody
+     * else's device. Keyed per user, like [PUSH_TEST].
+     */
+    ANSWER_DEVICE_SIGN_IN(20),
 }
 
 /** Outcome of a rate-limit probe: proceed, or reject with a client-surfaced `Retry-After`. */

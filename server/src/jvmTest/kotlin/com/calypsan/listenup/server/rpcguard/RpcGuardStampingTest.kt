@@ -3,6 +3,9 @@ package com.calypsan.listenup.server.rpcguard
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.ScannerService
 import com.calypsan.listenup.api.dto.auth.AuthSession
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.DeviceSignInEvent
+import com.calypsan.listenup.api.dto.auth.DeviceSignInTicket
 import com.calypsan.listenup.api.dto.auth.LoginRequest
 import com.calypsan.listenup.api.dto.auth.PasswordResetStatusEvent
 import com.calypsan.listenup.api.dto.auth.PasswordResetTicket
@@ -102,6 +105,15 @@ private class SessionExpiredAuthService : AuthServicePublic {
         token: String,
         newPassword: String,
     ): AppResult<Unit> = error("not used in this test")
+
+    override suspend fun requestDeviceSignIn(
+        device: DeviceInfo,
+        hasOthers: Boolean,
+    ): AppResult<DeviceSignInTicket> = error("not used in this test")
+
+    override fun observeDeviceSignIn(deviceSecret: String): Flow<RpcEvent<DeviceSignInEvent>> = error("not used in this test")
+
+    override suspend fun collectDeviceSignIn(deviceSecret: String): AppResult<AuthSession> = error("not used in this test")
 }
 
 /** `observeProgress()` throws synchronously while building the flow (a precondition/DI-style fault). */

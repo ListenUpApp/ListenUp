@@ -6,7 +6,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.server.auth.PepperedHasher
 import com.calypsan.listenup.server.auth.RefreshTokenGenerator
 import com.calypsan.listenup.server.auth.RefreshTokenHasher
-import com.calypsan.listenup.server.auth.ResetCodeGenerator
+import com.calypsan.listenup.server.auth.ReadableCodeGenerator
 import com.calypsan.listenup.server.auth.SessionService
 import com.calypsan.listenup.server.testing.FixedClock
 import com.calypsan.listenup.server.testing.migratedTestDatabase
@@ -37,7 +37,7 @@ class PasswordResetRevokesSessionsTest :
                 PasswordResetService(
                     db = db,
                     hasher = PepperedHasher(pepper),
-                    codes = ResetCodeGenerator(),
+                    codes = ReadableCodeGenerator(),
                     clock = FixedClock(now),
                     // Real wiring shape: complete() only ever needs revokeAll, so it depends on
                     // the narrowed SessionRevoker, not the full SessionService.

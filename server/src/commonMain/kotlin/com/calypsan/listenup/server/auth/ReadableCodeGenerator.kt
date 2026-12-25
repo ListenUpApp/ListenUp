@@ -3,19 +3,18 @@ package com.calypsan.listenup.server.auth
 import dev.whyoleg.cryptography.random.CryptographyRandom
 
 /**
- * Produces an 8-character reset code from a 32-symbol unambiguous alphabet (Crockford
- * Base32 minus `I`, `L`, `O`, `U`).
+ * Produces an 8-character code from a 32-symbol unambiguous alphabet (Crockford Base32 minus `I`, `L`, `O`, `U`), for
+ * a person to read out or type: a password reset, or the code a device shows to be signed in.
  *
- * Unlike [InviteCodeGenerator]'s 22-char base64url — which is built to sit in a link — this
- * is built to be **read down a phone**, because an admin has to convey it to a human. 40 bits
- * is far more than the guard rails need: a 15-minute window and a five-attempt budget mean an
- * attacker gets five guesses against 2^40. The length is chosen for legibility, not entropy.
+ * Unlike [InviteCodeGenerator]'s 22-char base64url, which is built to sit in a link, its length is chosen for
+ * legibility. 40 bits is far more than either use needs, because both codes run out within minutes and guesses at
+ * them are limited.
  *
  * [generate] returns the canonical value — the one that gets hashed and compared. [format] and
  * [normalize] are the presentation and input-parsing concerns layered on top of it; neither
  * changes what "the code" is.
  */
-class ResetCodeGenerator {
+class ReadableCodeGenerator {
     /** The canonical code: 8 characters, no separator. This is the value that gets hashed. */
     fun generate(): String =
         CharArray(CODE_LENGTH) {
