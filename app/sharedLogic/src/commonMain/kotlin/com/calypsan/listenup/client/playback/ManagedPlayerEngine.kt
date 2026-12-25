@@ -49,13 +49,15 @@ internal class ManagedPlayerEngine(
 
     /**
      * Silence the outgoing book at once when another one is asked for, so a load that fails does not leave it
-     * playing behind the new book's error (what [NativePlayerEngine] does too). The pause comes before the
+     * playing behind the new book's error (what [NativePlayerEngine] does too). One that only waits for audio is still
+     * listened to, and the pause ends that listen where it stands. The pause comes before the
      * prime: on the web a pause after it would cancel the tap's standing "play what loads next". The prime also empties
      * the browser's player, whose 0 is no place in the book it held.
      */
     override fun beginLoad(bookId: BookId) {
         val current = playbackManager.currentBookId.value
-        val silences = current != null && current != bookId && playbackManager.playing.value
+        val isHeard = playbackManager.playing.value || (current != null && progressTracker.isListeningTo(current))
+        val silences = current != null && current != bookId && isHeard
         playbackManager.letGoOfPlayer()
         if (silences) playbackController.pause()
         startGate.prime()

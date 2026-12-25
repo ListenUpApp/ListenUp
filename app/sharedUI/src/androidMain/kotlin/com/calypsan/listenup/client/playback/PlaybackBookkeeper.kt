@@ -109,7 +109,7 @@ internal class PlaybackBookkeeper(
     private var listeningTo: PlaybackTimeline? = null
 
     /** Whether the book that sounds next goes on with the listen before it. */
-    val continuity = ListenContinuity()
+    private val continuity = ListenContinuity()
 
     private var idleJob: Job? = null
     private var positionUpdateJob: Job? = null
@@ -416,7 +416,7 @@ internal class PlaybackBookkeeper(
             }
         } else {
             continuity.stopped(bookId, player)
-            endListen()
+            if (player?.isLoadingToPlay == true) suspendListen() else endListen()
 
             // Context-aware idle timer based on why playback stopped
             val isSleepTimerPause = sleepTimerManager.state.value is SleepTimerState.FadingOut
@@ -426,6 +426,39 @@ internal class PlaybackBookkeeper(
                 startIdleTimer(IDLE_TIMEOUT_SHORT, "paused")
             }
         }
+    }
+
+    /**
+     * [source]'s player was paused, by the listener or the system, or reached the end of the book. A book that sounds
+     * tells of its own stop next. One that was only waiting for audio is already silent, so its listen ends here.
+     */
+    fun listenBroken(source: TransportSource) {
+        val isInUse = transport.casting == (source == TransportSource.CAST)
+        if (!isInUse) return
+        continuity.broken()
+        endWaitingListen()
+    }
+
+    /**
+     * Ends the listen of a book that is silent only until its audio comes ([suspendListen]), if there is one. One that
+     * sounds ends as the player tells of its stop.
+     */
+    fun endWaitingListen() {
+        val bookId = currentBookId ?: return
+        if (!transport.isSounding && progressTracker.isListeningTo(bookId)) endListen()
+    }
+
+    /**
+     * The book on the transport player fell silent until its audio comes, as after a seek. The listener is still
+     * listening, so its place is saved as a playing book's is: inside the end credits that finishes nothing yet.
+     */
+    private fun suspendListen() {
+        val player = host.activeTransportPlayer() ?: return
+        val bookId = currentBookId ?: return
+        stopPositionUpdates()
+        val positionMs = bookRelativePositionMs()
+        progressTracker.onPositionUpdate(bookId, positionMs, player.playbackParameters.speed)
+        closeListenedSpan(bookId, positionMs)
     }
 
     /**
@@ -446,9 +479,14 @@ internal class PlaybackBookkeeper(
             speed = player.playbackParameters.speed,
             durationMs = bookDurationMs(),
         )
-        serviceScope.launch {
-            listeningSpans.onPause(bookId = bookId, positionMs = positionMs)
-        }
+        closeListenedSpan(bookId, positionMs)
+    }
+
+    private fun closeListenedSpan(
+        bookId: BookId,
+        positionMs: Long,
+    ) {
+        serviceScope.launch { listeningSpans.onPause(bookId = bookId, positionMs = positionMs) }
         saveRefinedMeasurement(bookId = bookId, positionMs = positionMs)
     }
 
@@ -488,3 +526,10 @@ internal class PlaybackBookkeeper(
         private const val POSITION_UI_UPDATE_INTERVAL = 250L
     }
 }
+
+/**
+ * Whether this player loads what it is to play next, as after a seek. It means to play in other silences too: while
+ * another app has the sound, once a receiver is done, and after a failure. In those nobody is listening.
+ */
+private val Player.isLoadingToPlay: Boolean
+    get() = playWhenReady && playbackState == Player.STATE_BUFFERING

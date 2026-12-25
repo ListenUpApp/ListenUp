@@ -376,6 +376,29 @@ class PlaybackPreparerTest :
             }
         }
 
+        test("a drop in the credits, which finishes the book, recovers at its end: it neither starts over nor loses its finish") {
+            runTest {
+                val positions =
+                    FakePlaybackPositionRepository(
+                        initialPositions = mapOf(bookId.value to localPosition(pos600, baseTime, isFinished = true)),
+                        nowMs = { laterTime },
+                    )
+                val tracker = buildProgressTracker(scope = this, positionRepository = positions)
+                val preparer =
+                    buildPreparer(
+                        downloadService = streamingDownloadService(),
+                        prepareRepository = preparedWith(resumePosition = null),
+                        progressTracker = tracker,
+                        autoRewindEnabled = false,
+                    )
+
+                val prepared = preparer.prepare(bookId, start = PlaybackStart.GoOn).getOrNull().shouldNotBeNull()
+
+                prepared.resumePositionMs shouldBe prepared.timeline.totalDurationMs - 1
+                positions.get(bookId).getOrNull()?.isFinished shouldBe true
+            }
+        }
+
         test("a re-listen of a finished book resumes where the listener got to, not from the start again") {
             runTest {
                 // Play a finished book: it starts at 0 for the re-listen. Listen to 40%, stop, play

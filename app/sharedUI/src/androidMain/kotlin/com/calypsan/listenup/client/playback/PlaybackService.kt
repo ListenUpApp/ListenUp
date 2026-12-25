@@ -171,35 +171,7 @@ class PlaybackService :
         )
     }
 
-    /**
-     * Play/pause bookkeeping for the Cast transport, and nothing else.
-     *
-     * Deliberately not the full [LocalPlayerListener]: that one's error handling acts on the *local*
-     * ExoPlayer captured in its `onPlayerError`, so attaching it to the cast player would
-     * recover the wrong player on a receiver-side failure.
-     */
-    private val castPlaybackListener: Player.Listener by profile.held {
-        object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) =
-                bookkeeper.handleIsPlayingChanged(TransportSource.CAST, isPlaying)
-
-            override fun onPlayWhenReadyChanged(
-                playWhenReady: Boolean,
-                reason: Int,
-            ) {
-                if (!playWhenReady) bookkeeper.continuity.broken()
-            }
-
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
-                bookkeeper.continuity.moved(newPosition.mediaItemIndex, newPosition.positionMs)
-            }
-        }
-    }
+    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper) }
 
     private val castHandoff: CastHandoffCoordinator by profile.held {
         CastHandoffCoordinator(
@@ -210,6 +182,7 @@ class PlaybackService :
             systemStrings = systemStrings,
             castPlaybackListener = castPlaybackListener,
             onEndListen = bookkeeper::endListen,
+            onEndWaitingListen = bookkeeper::endWaitingListen,
             onCancelIdleTimer = bookkeeper::cancelIdleTimer,
             onSaveCurrentPosition = bookkeeper::saveCurrentPosition,
         )
@@ -306,7 +279,7 @@ class PlaybackService :
         // which holds only the PlaybackTransport seam — see its KDoc for why aiming this at the
         // session player was a production bug, and why "unreachable" beats "documented".
         val autoRewindSeeker =
-            AutoRewindSeeker(this, bookkeeper.continuity::appSeeks) { playbackManager.currentTimeline.value }
+            AutoRewindSeeker(this) { playbackManager.currentTimeline.value }
         reporter.onAutoRewindSeek = { rewindMs ->
             autoRewindSeeker.seekBack(rewindMs)?.let { playbackManager.updatePosition(it) }
         }
@@ -331,7 +304,7 @@ class PlaybackService :
                 errorHandler = errorHandler,
                 progressTracker = progressTracker,
                 playbackManager = playbackManager,
-                listeningEventRecorder = listeningEventRecorder,
+                onSeek = listeningEventRecorder::onSeek,
             )
         player =
             buildAudiobookExoPlayer(

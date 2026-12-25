@@ -210,8 +210,8 @@ open class ProgressTracker(
     }
 
     /**
-     * [bookId] sounds again after only waiting for audio, with the listener having neither paused nor moved it. The
-     * listen goes on, so a book marked finished while it played stays finished.
+     * [bookId] sounds again after only waiting for audio, as on a slow network or where the listener moved it, with no
+     * pause between. The listen goes on, so a finished book stays finished, unless they jumped there from the history.
      */
     fun onPlaybackWentOn(
         bookId: BookId,
@@ -221,7 +221,7 @@ open class ProgressTracker(
     ) {
         val start = openSession(bookId, positionMs, speed)
         places.later(bookId) {
-            recordStart(start.copy(isStillFinished = start.isStillFinished || !start.isJump), durationMs)
+            recordStart(start.copy(isStillFinished = start.isStillFinished || !start.hasJumped), durationMs)
         }
     }
 
@@ -261,12 +261,14 @@ open class ProgressTracker(
         if (savedPositionMs != positionMs) {
             logger.info { "Start is an auto-rewind of $savedPositionMs: saving that, not the start" }
         }
+        val jumpedMs = jumpedTo.take(bookId)
         return ReportedStart(
             bookId = bookId,
             positionMs = positionMs,
             savedPositionMs = savedPositionMs,
             speed = speed,
-            isJump = jumpedTo.spend(bookId, positionMs),
+            isJump = jumpedMs != null && isSamePlace(positionMs, jumpedMs),
+            hasJumped = jumpedMs != null,
             isStillFinished = stillFinishedAt.spend(bookId, positionMs),
         )
     }
@@ -962,6 +964,7 @@ private data class RewoundStart(
  *
  * @property savedPositionMs the place to save for it: where an auto-rewind backed up from, else [positionMs].
  * @property isJump whether the listener picked the place out of their history.
+ * @property hasJumped whether they jumped into the book from there since it last sounded, wherever they went on to.
  * @property isStillFinished whether a finished book goes on from here, which is no re-listen: an undo sent it on, or it
  * had only been waiting for audio.
  */
@@ -971,6 +974,7 @@ private data class ReportedStart(
     val savedPositionMs: Long,
     val speed: Float,
     val isJump: Boolean,
+    val hasJumped: Boolean,
     val isStillFinished: Boolean,
 )
 
@@ -1028,9 +1032,12 @@ private class NotedStarts {
         bookId: BookId,
         positionMs: Long,
     ): Boolean {
-        val notedMs = places.getAndUpdate { it - bookId }[bookId] ?: return false
+        val notedMs = take(bookId) ?: return false
         return isSamePlace(positionMs, notedMs)
     }
+
+    /** The place noted for [bookId], which this spends. */
+    fun take(bookId: BookId): Long? = places.getAndUpdate { it - bookId }[bookId]
 }
 
 /** How long this listen has lasted at [nowMs]; never negative, whatever the clock did. */

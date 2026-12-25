@@ -30,14 +30,11 @@ private val logger = KotlinLogging.logger {}
  * session player in scope to aim at. That is the actual fix; the seek arithmetic is unchanged.
  *
  * @property transport The seam exposing the raw transport player and the book-relative position.
- * @property beforeSeek Told the media item and the position in it just before the player is sent there, so the seek is
- *   not taken for the listener's.
  * @property timelineProvider Snapshot of the playing book's file/offset timeline, or null before
  *   playback has been prepared.
  */
 internal class AutoRewindSeeker(
     private val transport: PlaybackTransport,
-    private val beforeSeek: (mediaItemIndex: Int, positionMs: Long) -> Unit,
     private val timelineProvider: () -> PlaybackTimeline?,
 ) {
     /**
@@ -56,12 +53,9 @@ internal class AutoRewindSeeker(
             // No timeline yet, so book coordinates cannot be resolved. Fall back to a
             // file-relative step within the current item — the same degradation
             // `onCustomCommand`'s skip-back uses, and correct within a single file.
-            val positionInFileMs = (player.currentPosition - rewindMs).coerceAtLeast(0L)
-            beforeSeek(player.currentMediaItemIndex, positionInFileMs)
-            player.seekTo(positionInFileMs)
+            player.seekTo((player.currentPosition - rewindMs).coerceAtLeast(0L))
         } else {
             val resolved = timeline.resolve(newPositionMs)
-            beforeSeek(resolved.mediaItemIndex, resolved.positionInFileMs)
             player.seekTo(resolved.mediaItemIndex, resolved.positionInFileMs)
         }
 

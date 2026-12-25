@@ -200,6 +200,22 @@ class ManagedPlayerEngineTest :
             }
         }
 
+        test("another book pauses one that only waits for audio, so that its listen ends before the next one's") {
+            runTest {
+                val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+                try {
+                    val rig = Rig(scope)
+                    rig.manager.currentBookIdFlow.value = BookId("a")
+                    rig.tracker.onPlaybackStarted(BookId("a"), positionMs = 1_000, speed = 1f, durationMs = 100_000)
+                    rig.manager.bufferingFlow.value = true
+                    rig.engine.beginLoad(BookId("b"))
+                    rig.controller.pauseCount shouldBe 1
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
         test("beginLoad pauses nothing for the same book, a paused book, or no book") {
             runTest {
                 val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
