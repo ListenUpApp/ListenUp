@@ -30,6 +30,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.domain.model.DownloadOutcome
@@ -642,6 +643,7 @@ class PlaybackPreparerTest :
             val repository =
                 PlaybackPositionRepositoryImpl(
                     dao = db.playbackPositionDao(),
+                    partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
                     transactionRunner = RoomTransactionRunner(db),
                     pendingQueue =
                         PendingOperationQueue(

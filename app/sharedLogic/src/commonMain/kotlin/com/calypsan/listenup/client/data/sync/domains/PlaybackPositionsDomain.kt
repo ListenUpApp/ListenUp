@@ -35,9 +35,12 @@ internal fun playbackPositionsDomain(database: ListenUpDatabase): MirroredDomain
                 },
                 // A dismissal on another device travels with its row's own lastPlayedAt, so it arrives "stale".
                 onSuperseded = { payload ->
-                    payload.finishedCardDismissedAt?.let { at ->
-                        database.playbackPositionDao().raiseFinishedCardDismissedAt(BookId(payload.bookId), at)
-                    }
+                    database.playbackPositionDao().raiseTimes(
+                        bookId = BookId(payload.bookId),
+                        finishedCardDismissedAt = payload.finishedCardDismissedAt,
+                        listeningCountsFrom = payload.listeningCountsFrom,
+                        partsQuestionAt = payload.partsQuestionAt,
+                    )
                 },
             ),
         deletes =
@@ -71,6 +74,9 @@ internal fun playbackPositionsDomain(database: ListenUpDatabase): MirroredDomain
  *
  * `finishedCardDismissedAt` only ever rises — the larger value wins, and a stale row still raises it
  * ([ConflictPolicy.NewerWins.onSuperseded]) — because a dismissal is not listening and carries no newer `lastPlayedAt`.
+ * `listeningCountsFrom` and `partsQuestionAt` do the same.
+ *
+ * `readingOrderEntryId` belongs to the place and is taken as it comes: null means the book itself was played.
  */
 internal class PlaybackPositionMirrorApply(
     private val database: ListenUpDatabase,
@@ -101,6 +107,9 @@ internal class PlaybackPositionMirrorApply(
                 revision = payload.revision,
                 deletedAt = payload.deletedAt,
                 finishedCardDismissedAt = latestOf(payload.finishedCardDismissedAt, existing?.finishedCardDismissedAt),
+                readingOrderEntryId = payload.readingOrderEntryId,
+                listeningCountsFrom = latestOf(payload.listeningCountsFrom, existing?.listeningCountsFrom),
+                partsQuestionAt = latestOf(payload.partsQuestionAt, existing?.partsQuestionAt),
             ),
         )
     }

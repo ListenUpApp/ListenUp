@@ -62,6 +62,7 @@ class PlaybackPositionFinishTest :
         ): PlaybackPositionRepositoryImpl =
             PlaybackPositionRepositoryImpl(
                 dao = db.playbackPositionDao(),
+                partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
                 transactionRunner = RoomTransactionRunner(db),
                 pendingQueue =
                     PendingOperationQueue(

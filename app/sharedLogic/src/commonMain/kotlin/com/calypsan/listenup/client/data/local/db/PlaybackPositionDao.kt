@@ -14,12 +14,15 @@ internal data class ReadingProgressRow(
     val isFinished: Boolean,
     val finishedAt: Long?,
     val lastPlayedAt: Long,
+    val readingOrderEntryId: String? = null,
+    val listeningCountsFrom: Long? = null,
 )
 
 /** Finds each position and its book by key, so its cost follows the books asked for and not the library. */
 internal const val READING_PROGRESS_SQL = """
     SELECT p.bookId AS bookId, p.positionMs AS positionMs, b.totalDuration AS durationMs, p.isFinished AS isFinished,
-           p.finishedAt AS finishedAt, COALESCE(p.lastPlayedAt, p.updatedAt) AS lastPlayedAt
+           p.finishedAt AS finishedAt, COALESCE(p.lastPlayedAt, p.updatedAt) AS lastPlayedAt,
+           p.readingOrderEntryId AS readingOrderEntryId, p.listeningCountsFrom AS listeningCountsFrom
       FROM playback_positions p
       INNER JOIN books b ON b.id = p.bookId
      WHERE p.bookId IN (:bookIds) AND p.deletedAt IS NULL
@@ -110,6 +113,10 @@ internal interface PlaybackPositionDao {
     @Query(READING_PROGRESS_SQL)
     fun observeReadingProgress(bookIds: List<BookId>): Flow<List<ReadingProgressRow>>
 
+    /** [observeReadingProgress], once. */
+    @Query(READING_PROGRESS_SQL)
+    suspend fun readingProgress(bookIds: List<BookId>): List<ReadingProgressRow>
+
     /**
      * Update only the playback position and timestamps for an existing record.
      *
@@ -126,11 +133,14 @@ internal interface PlaybackPositionDao {
      * clause has no `deletedAt` predicate, so this matches and heals a tombstoned row too, not
      * just a live one.
      *
+     * The place is one in the book itself, so it no longer belongs to a part in a reading order.
+     *
      * @return The number of rows updated (0 if no record exists for this book)
      */
     @Query(
         "UPDATE playback_positions SET positionMs = :positionMs, updatedAt = :updatedAt, " +
-            "syncedAt = NULL, lastPlayedAt = :lastPlayedAt, deletedAt = NULL WHERE bookId = :bookId",
+            "syncedAt = NULL, lastPlayedAt = :lastPlayedAt, deletedAt = NULL, readingOrderEntryId = NULL " +
+            "WHERE bookId = :bookId",
     )
     suspend fun updatePositionOnly(
         bookId: BookId,
@@ -150,7 +160,7 @@ internal interface PlaybackPositionDao {
      */
     @Query(
         "UPDATE playback_positions SET positionMs = :positionMs, updatedAt = :updatedAt, " +
-            "syncedAt = NULL, lastPlayedAt = :observedAt, deletedAt = NULL, " +
+            "syncedAt = NULL, lastPlayedAt = :observedAt, deletedAt = NULL, readingOrderEntryId = NULL, " +
             "isFinished = (isFinished OR :finished), " +
             "finishedAt = CASE WHEN :finished THEN COALESCE(finishedAt, :observedAt) ELSE finishedAt END " +
             "WHERE bookId = :bookId AND (lastPlayedAt IS NULL OR lastPlayedAt < :observedAt)",
@@ -205,7 +215,7 @@ internal interface PlaybackPositionDao {
 
     /**
      * Every position that could be on Continue Listening, most recently played first, re-emitting on any row change:
-     * started (`positionMs > 0`), not flagged finished, not tombstoned (see [getLive]) and not a book held for
+     * started (`positionMs > 0`), not flagged finished unless a part of the book was played since, not tombstoned (see [getLive]) and not a book held for
      * review ([HELD_BOOK_IDS_SQL]) — a held book is triage-only, so it is not offered to resume; its row is untouched
      * and reappears with the book. `COALESCE(lastPlayedAt, updatedAt)` orders legacy rows that have no last play.
      *
@@ -217,7 +227,7 @@ internal interface PlaybackPositionDao {
      */
     @Query(
         "SELECT * FROM playback_positions " +
-            "WHERE positionMs > 0 AND isFinished = 0 AND deletedAt IS NULL " +
+            "WHERE positionMs > 0 AND (isFinished = 0 OR readingOrderEntryId IS NOT NULL) AND deletedAt IS NULL " +
             "AND bookId NOT IN ($HELD_BOOK_IDS_SQL) " +
             "ORDER BY COALESCE(lastPlayedAt, updatedAt) DESC",
     )
@@ -248,16 +258,24 @@ internal interface PlaybackPositionDao {
     fun observeListenedDayTimestamps(): Flow<List<Long>>
 
     /**
-     * Record a finish-card dismissal (spec S2): only ever raises it, and touches nothing else. Used when an inbound row
-     * is otherwise stale, because a dismissal travels without a newer lastPlayedAt.
+     * Records what a row says apart from its place: each time only ever rises, and null says nothing. Used when an
+     * inbound row is otherwise stale, because none of these is listening, so they travel without a newer lastPlayedAt.
      */
     @Query(
-        "UPDATE playback_positions SET finishedCardDismissedAt = :at " +
-            "WHERE bookId = :bookId AND (finishedCardDismissedAt IS NULL OR finishedCardDismissedAt < :at)",
+        "UPDATE playback_positions SET " +
+            "finishedCardDismissedAt = MAX(COALESCE(finishedCardDismissedAt, :finishedCardDismissedAt), " +
+            "COALESCE(:finishedCardDismissedAt, finishedCardDismissedAt)), " +
+            "listeningCountsFrom = MAX(COALESCE(listeningCountsFrom, :listeningCountsFrom), " +
+            "COALESCE(:listeningCountsFrom, listeningCountsFrom)), " +
+            "partsQuestionAt = MAX(COALESCE(partsQuestionAt, :partsQuestionAt), " +
+            "COALESCE(:partsQuestionAt, partsQuestionAt)) " +
+            "WHERE bookId = :bookId",
     )
-    suspend fun raiseFinishedCardDismissedAt(
+    suspend fun raiseTimes(
         bookId: BookId,
-        at: Long,
+        finishedCardDismissedAt: Long?,
+        listeningCountsFrom: Long?,
+        partsQuestionAt: Long?,
     )
 
     /** Dates a finish by when it was [marked], where the row still shows the [picked] day its server can't keep. */

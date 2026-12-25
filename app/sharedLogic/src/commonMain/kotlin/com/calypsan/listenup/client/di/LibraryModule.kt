@@ -75,6 +75,7 @@ internal val libraryModule: Module =
                 bookRepository = get(),
                 playbackPositionDao = get(),
                 downloadRepository = get(),
+                readingOrderParts = get(),
             )
         }
 

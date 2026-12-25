@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.dto.RecordPositionResult
+import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 
 /**
  * The log line for a position write the server kept its own row over, or null when the write landed.
@@ -17,16 +18,26 @@ internal fun describeSupersededPositionWrite(
     deviceNowMs: Long,
 ): String? {
     if (result.accepted) return null
-    // A dismissal claims no newer listening, so it always "loses" the lastPlayedAt guard; it landed if the server holds it.
-    val dismissal = request.finishedCardDismissedAt
-    if (dismissal != null &&
-        request.lastPlayedAt == result.position.lastPlayedAt &&
-        (result.position.finishedCardDismissedAt ?: Long.MIN_VALUE) >= dismissal
-    ) {
-        return null
-    }
+    if (request.lastPlayedAt == result.position.lastPlayedAt && holdsEveryTimeOf(request, result.position)) return null
     return "Position write superseded for book=${request.bookId}: " +
         "sent lastPlayedAt=${request.lastPlayedAt} pos=${request.positionMs} finished=${request.finished}; " +
         "server kept lastPlayedAt=${result.position.lastPlayedAt} pos=${result.position.positionMs}; " +
         "deviceClockOffsetMs=${result.serverNowMs - deviceNowMs}"
+}
+
+/**
+ * Whether [request] sends one or more of the times that claim no newer listening, and [kept] holds them all. Such a
+ * request always "loses" the lastPlayedAt guard, but it landed all the same.
+ */
+private fun holdsEveryTimeOf(
+    request: RecordPositionRequest,
+    kept: PlaybackPositionSyncPayload,
+): Boolean {
+    val sentAndHeld =
+        [
+            request.finishedCardDismissedAt to kept.finishedCardDismissedAt,
+            request.listeningCountsFrom to kept.listeningCountsFrom,
+            request.partsQuestionAt to kept.partsQuestionAt,
+        ].mapNotNull { [sent, held] -> sent?.let { it to held } }
+    return sentAndHeld.isNotEmpty() && sentAndHeld.all { [sent, held] -> held != null && held >= sent }
 }

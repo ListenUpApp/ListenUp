@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
+import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.ClientEngineScope
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
@@ -227,6 +228,7 @@ private class ThisDevice(
     val positions =
         PlaybackPositionRepositoryImpl(
             dao = engineScope.clientDatabase.playbackPositionDao(),
+            partMarks = PartMarksAtFinish(engineScope.clientDatabase.readingOrderPartMarkDao(), engineScope.clientDatabase.bookDao()),
             transactionRunner = RoomTransactionRunner(engineScope.clientDatabase),
             pendingQueue = engineScope.queue,
             authSession = FakeAuthSession(userId = USER),

@@ -320,6 +320,52 @@ class PlaybackPositionsDomainTest :
                 row.finishedCardDismissedAt shouldBe 5000L
             }
         }
+
+        test("the times about parts in reading orders only ever rise, from stale and from newer rows") {
+            withHandler { handler, db ->
+                db.playbackPositionDao().save(
+                    localRow(bookId = "book-1", positionMs = 99_000L, lastPlayedAt = 2000L)
+                        .copy(listeningCountsFrom = 500L),
+                )
+
+                handler.onEvent(
+                    updated(
+                        payload("pos-1", "book-1", lastPlayedAt = 1000L, revision = 6L)
+                            .copy(listeningCountsFrom = 400L, partsQuestionAt = 700L),
+                    ),
+                )
+                val afterStale = db.playbackPositionDao().get(BookId("book-1"))!!
+                afterStale.positionMs shouldBe 99_000L
+                afterStale.listeningCountsFrom shouldBe 500L
+                afterStale.partsQuestionAt shouldBe 700L
+
+                handler.onEvent(
+                    updated(
+                        payload("pos-1", "book-1", lastPlayedAt = 3000L, revision = 7L).copy(listeningCountsFrom = 900L),
+                    ),
+                )
+                val afterNewer = db.playbackPositionDao().get(BookId("book-1"))!!
+                afterNewer.listeningCountsFrom shouldBe 900L
+                afterNewer.partsQuestionAt shouldBe 700L
+            }
+        }
+
+        test("the part a place belongs to comes and goes with the place") {
+            withHandler { handler, db ->
+                suspend fun entryId() = db.playbackPositionDao().get(BookId("book-1"))!!.readingOrderEntryId
+
+                handler.onEvent(
+                    created(payload("pos-1", "book-1", lastPlayedAt = 1000L).copy(readingOrderEntryId = "story")),
+                )
+                entryId() shouldBe "story"
+
+                handler.onEvent(updated(payload("pos-1", "book-1", lastPlayedAt = 900L, revision = 2L)))
+                entryId() shouldBe "story"
+
+                handler.onEvent(updated(payload("pos-1", "book-1", lastPlayedAt = 2000L, revision = 3L)))
+                entryId() shouldBe null
+            }
+        }
     })
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────

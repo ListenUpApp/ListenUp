@@ -69,4 +69,18 @@ class SupersededPositionWriteTest :
                 deviceNowMs = 0L,
             ).shouldBeNull()
         }
+
+        test("times about parts the server kept say nothing either, and one it lacks does") {
+            val discard = request.copy(lastPlayedAt = 2_000L, listeningCountsFrom = 9_000L, partsQuestionAt = 8_000L)
+
+            fun lineFor(held: PlaybackPositionSyncPayload) =
+                describeSupersededPositionWrite(
+                    discard,
+                    RecordPositionResult(position = held, accepted = false, serverNowMs = 0L),
+                    deviceNowMs = 0L,
+                )
+
+            lineFor(stored.copy(listeningCountsFrom = 9_000L, partsQuestionAt = 8_500L)).shouldBeNull()
+            lineFor(stored.copy(listeningCountsFrom = 9_000L)).shouldNotBeNull()
+        }
     })
