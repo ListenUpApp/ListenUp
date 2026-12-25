@@ -63,19 +63,7 @@ class BrowseTreeProvider(
      * The title stays a literal: it is the product name, which does not translate. Every other
      * string on this surface comes from the catalog via [copy] (#1246).
      */
-    fun getRoot(): MediaItem =
-        MediaItem
-            .Builder()
-            .setMediaId(BrowseTree.ROOT)
-            .setMediaMetadata(
-                MediaMetadata
-                    .Builder()
-                    .setTitle("ListenUp")
-                    .setIsPlayable(false)
-                    .setIsBrowsable(true)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                    .build(),
-            ).build()
+    fun getRoot(): MediaItem = browseRoot()
 
     /**
      * Get children for a browse node.
@@ -391,3 +379,18 @@ class BrowseTreeProvider(
                     .build(),
             ).build()
 }
+
+/** The top of the tree, the same whoever is listening. */
+internal fun browseRoot(): MediaItem =
+    MediaItem
+        .Builder()
+        .setMediaId(BrowseTree.ROOT)
+        .setMediaMetadata(
+            MediaMetadata
+                .Builder()
+                .setTitle("ListenUp")
+                .setIsPlayable(false)
+                .setIsBrowsable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                .build(),
+        ).build()

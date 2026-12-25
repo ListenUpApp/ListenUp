@@ -385,4 +385,21 @@ sealed interface AuthError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * An assistant asked ListenUp to act on a device several people share, while nobody's profile is open. Client-local;
+     * the server never sends it. Only choosing a profile in the app changes that, so re-firing the call never helps.
+     */
+    @Serializable
+    @SerialName("AuthError.NoProfileOpen")
+    data class NoProfileOpen(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : AuthError {
+        override val message: String = "Open ListenUp to choose a profile first."
+        override val code: String = "AUTH_NO_PROFILE_OPEN"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }

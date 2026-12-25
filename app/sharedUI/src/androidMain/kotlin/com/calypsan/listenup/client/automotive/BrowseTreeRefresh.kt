@@ -46,7 +46,8 @@ internal suspend fun MediaLibrarySession.refreshAfterFirstSync(firstSyncRunning:
     }
 }
 
-private fun MediaLibrarySession.refreshEveryNode() = BrowseTree.BROWSABLE_NODES.forEach { node -> refreshNode(node) }
+/** Has every car browsing this session ask for its tree again. */
+internal fun MediaLibrarySession.refreshEveryNode() = BrowseTree.BROWSABLE_NODES.forEach { node -> refreshNode(node) }
 
 /** Has every car subscribed to [node] ask for its children again. */
 internal fun MediaLibrarySession.refreshNode(node: String) {

@@ -30,6 +30,8 @@ import kotlin.time.Duration.Companion.seconds
 /** Set to a folder to keep the pictures these tests draw. */
 private val pictureFolder: File? = System.getenv("LISTENUP_WIDGET_PICTURES")?.let(::File)
 
+private const val CHOOSE_PROFILE = "Open ListenUp to choose a profile"
+
 private val sizes =
     mapOf(
         "2x1" to DpSize(169.dp, 107.dp),
@@ -126,6 +128,15 @@ class WidgetPicturesTest {
         }
 
     @Test
+    fun withNobodysProfileOpenItSaysOnlyToChooseOne(): Unit =
+        runBlocking<Unit> {
+            val view = drawWidget(WidgetPicture(null, sizes.getValue("4x3"), chooseProfile = CHOOSE_PROFILE))
+            val words = view.descendants().filterIsInstance<TextView>().map { it.text.toString() }
+            words.filter { it.isNotBlank() }.toList() shouldBe [CHOOSE_PROFILE]
+            view.spokenLabels() shouldContain CHOOSE_PROFILE
+        }
+
+    @Test
     fun aBookWithoutAnAuthorOrChaptersIsStillOneSentenceAndDrawsNoGaps(): Unit =
         runBlocking<Unit> {
             val book = widgetBook("Dusk", "", 33.minutes)
@@ -167,6 +178,12 @@ class WidgetPicturesTest {
             buildMap {
                 // Dark moves nothing, so it is drawn only for the pictures.
                 for (isDark in if (pictureFolder == null) [false] else [false, true]) {
+                    for ([name, size] in sizes) {
+                        put(
+                            "$folder/choose-profile-$name-${if (isDark) "dark" else "light"}",
+                            WidgetPicture(null, size, isDark, fontScale, chooseProfile = CHOOSE_PROFILE),
+                        )
+                    }
                     for ([state, model] in states) {
                         for ([name, size] in sizes) {
                             put(

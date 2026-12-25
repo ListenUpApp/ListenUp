@@ -205,6 +205,7 @@ private fun AuthError.isAboutTheSession(): Boolean =
         is AuthError.RootResetUnavailable,
         is AuthError.AssistantAccessOff,
         is AuthError.NotYourProfile,
+        is AuthError.NoProfileOpen,
         -> false
     }
 

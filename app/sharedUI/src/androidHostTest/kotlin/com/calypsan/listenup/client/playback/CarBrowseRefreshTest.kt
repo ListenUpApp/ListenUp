@@ -13,6 +13,7 @@ import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.legacy.MediaBrowserCompat
+import androidx.media3.session.legacy.MediaControllerCompat
 import androidx.test.core.app.ApplicationProvider
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
@@ -491,7 +492,7 @@ internal class BrowsedService : MediaLibraryService() {
 }
 
 /** A head unit: it opens nodes, keeps each one subscribed, and shows whatever it was last told for each. */
-private class Car(
+internal class Car(
     context: Context,
     service: ComponentName,
 ) {
@@ -505,6 +506,9 @@ private class Car(
         private set
 
     val isConnected get() = browser.isConnected
+
+    /** What the car's screen says in place of a library, or null while there is nothing to say. */
+    fun message(context: Context): String? = MediaControllerCompat(context, browser.sessionToken).playbackState?.errorMessage?.toString()
 
     fun connect() = browser.connect()
 

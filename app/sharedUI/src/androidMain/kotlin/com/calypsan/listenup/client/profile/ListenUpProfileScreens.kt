@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModelStore
 import coil3.SingletonImageLoader
 import com.calypsan.listenup.client.data.profile.AndroidProfileScreens
 import com.calypsan.listenup.client.playback.PlaybackService
-import com.calypsan.listenup.client.widget.openWidgetFeed
+import com.calypsan.listenup.client.widget.clearWidgets
 import com.calypsan.listenup.core.IODispatcher
 import kotlinx.coroutines.withContext
 
@@ -22,7 +22,7 @@ internal class ListenUpProfileScreens(
     private val screens = OpenScreens().also(app::registerActivityLifecycleCallbacks)
 
     override suspend fun leaveLibrary() {
-        openWidgetFeed.value = null
+        clearWidgets(app)
         // The place in the book is saved here, while its profile is still open to save it in.
         PlaybackService.leaveProfile(app)
         screens.leaveLibrary()

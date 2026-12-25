@@ -21,6 +21,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import com.calypsan.listenup.client.MainActivity
 import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
@@ -32,6 +33,9 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.profiles_outside_widget
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -57,18 +61,37 @@ internal val previewSizes: Set<DpSize> =
         DpSize(130.dp, 100.dp),
     )
 
-/** The open profile's feed, or null between two profiles. */
-internal val openWidgetFeed = MutableStateFlow<WidgetFeed?>(null)
+/** Whose book the widget draws. */
+internal sealed interface WidgetSource {
+    /** The app has only just started, and has yet to say. */
+    data object Starting : WidgetSource
+
+    /** Nobody's profile is open on a phone people share. */
+    data object Nobody : WidgetSource
+
+    /** The person whose profile is open. */
+    data class Listener(
+        val feed: WidgetFeed,
+    ) : WidgetSource
+}
+
+internal val widgetSource = MutableStateFlow<WidgetSource>(WidgetSource.Starting)
+
+/** Takes the last listener's book off every placed widget, which then says to choose a profile. */
+internal suspend fun clearWidgets(context: Context) {
+    widgetSource.value = WidgetSource.Nobody
+    NowListeningWidget().updateAll(context)
+}
 
 /**
  * The "Now listening" home-screen widget. Draws [WidgetFeed.model], which [WidgetFeed] keeps current.
  *
  * Glance keeps a drawing's composition alive for a while, longer than a change of profile takes, so it follows
- * [openWidgetFeed] and never one person's feed.
+ * [widgetSource] and never one person's feed.
  */
 internal class NowListeningWidget : GlanceAppWidget() {
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val openModel: Flow<WidgetModel?> = openWidgetFeed.flatMapLatest { it?.model ?: flowOf(null) }
+    private val openModel: Flow<WidgetModel?> = widgetSource.flatMapLatest { it.model }
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
@@ -79,17 +102,22 @@ internal class NowListeningWidget : GlanceAppWidget() {
         context: Context,
         id: GlanceId,
     ) {
-        val usesWallpaper =
-            withTimeoutOrNull(CONTENT_WITHIN) {
-                val feed = openWidgetFeed.filterNotNull().first()
-                feed.usesWallpaperColors.first()
-            } ?: false
-        val _ = withTimeoutOrNull(CONTENT_WITHIN) { openModel.filterNotNull().first() }
+        val chooseProfile = getString(Res.string.profiles_outside_widget)
+        val source = withTimeoutOrNull(CONTENT_WITHIN) { widgetSource.first { it != WidgetSource.Starting } }
+        val feed = (source as? WidgetSource.Listener)?.feed
+        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { feed?.usesWallpaperColors?.first() } ?: false
+        if (feed != null) withTimeoutOrNull(CONTENT_WITHIN) { val _ = feed.model.filterNotNull().first() }
         val actions = AppWidgetActions(context)
         provideContent {
             // Glance keeps one composition for a while after each drawing, and a later one must show here too.
-            val model by openModel.collectAsState(openWidgetFeed.value?.run { model.value })
-            WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
+            val now by widgetSource.collectAsState()
+            val model by openModel
+                .collectAsState((widgetSource.value as? WidgetSource.Listener)?.run { this.feed.model.value })
+            if (now == WidgetSource.Nobody) {
+                ChooseProfileContent(chooseProfile, actions)
+            } else {
+                WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
+            }
         }
     }
 
@@ -102,6 +130,9 @@ internal class NowListeningWidget : GlanceAppWidget() {
         provideContent { WidgetContent(model, actions = null) }
     }
 }
+
+private val WidgetSource.model: Flow<WidgetModel?>
+    get() = if (this is WidgetSource.Listener) feed.model else flowOf(null)
 
 /** The system's end of [NowListeningWidget]. */
 class NowListeningWidgetReceiver : GlanceAppWidgetReceiver() {

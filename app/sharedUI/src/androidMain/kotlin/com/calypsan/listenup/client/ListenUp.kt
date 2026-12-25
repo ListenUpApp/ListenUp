@@ -100,7 +100,9 @@ import com.calypsan.listenup.client.sync.BackgroundSyncScheduler
 import com.calypsan.listenup.client.widget.WakeClock
 import com.calypsan.listenup.client.widget.WidgetFeed
 import com.calypsan.listenup.client.widget.offerWidgetPreview
-import com.calypsan.listenup.client.widget.openWidgetFeed
+import com.calypsan.listenup.client.widget.WidgetSource
+import com.calypsan.listenup.client.widget.clearWidgets
+import com.calypsan.listenup.client.widget.widgetSource
 import com.calypsan.listenup.client.widget.widgetModule
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.IODispatcher
@@ -502,6 +504,8 @@ class ListenUp :
         WorkManager.initialize(this, workManagerConfig)
 
         profiles.start()
+        // The system may have closed the app with someone's book still on the home screen.
+        if (openProfileGraph() == null) processScope.launch { clearWidgets(this@ListenUp) }
 
         // From here an uncaught exception is written to the log file, flushed, and only then handed
         // to the handler that was already installed — so a crash leaves a shareable trace.
@@ -614,7 +618,7 @@ class ListenUp :
     /** The home-screen widget follows the player and the library for as long as one is placed. */
     private fun keepWidgetsCurrent() {
         val feed = get<WidgetFeed>()
-        openWidgetFeed.value = feed
+        widgetSource.value = WidgetSource.Listener(feed)
         get<CoroutineScope>().launch { feed.run() }
         val _ = Handler(Looper.getMainLooper()).post { get<WakeClock>().settle() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
