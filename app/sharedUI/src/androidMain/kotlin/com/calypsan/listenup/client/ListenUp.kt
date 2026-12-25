@@ -100,7 +100,9 @@ import com.calypsan.listenup.client.sync.BackgroundSyncScheduler
 import com.calypsan.listenup.client.widget.WakeClock
 import com.calypsan.listenup.client.widget.WidgetFeed
 import com.calypsan.listenup.client.widget.offerWidgetPreview
-import com.calypsan.listenup.client.widget.openWidgetFeed
+import com.calypsan.listenup.client.widget.WidgetSource
+import com.calypsan.listenup.client.widget.clearWidgets
+import com.calypsan.listenup.client.widget.widgetSource
 import com.calypsan.listenup.client.widget.widgetModule
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.IODispatcher
@@ -457,7 +459,7 @@ class ListenUp :
         AndroidProfiles(
             context = this,
             startGraph = ::openGraph,
-            screens = ListenUpProfileScreens(this),
+            library = ListenUpProfileScreens(this, ::followLibrary),
             scope = processScope,
         )
     }
@@ -501,7 +503,9 @@ class ListenUp :
 
         WorkManager.initialize(this, workManagerConfig)
 
-        profiles.openLast()
+        profiles.start()
+        // The system may have closed the app with someone's book still on the home screen.
+        if (openProfileGraph() == null) processScope.launch { clearWidgets(this@ListenUp) }
 
         // From here an uncaught exception is written to the log file, flushed, and only then handed
         // to the handler that was already installed — so a crash leaves a shareable trace.
@@ -521,8 +525,11 @@ class ListenUp :
     }
 
     /**
-     * Starts Koin for one profile, and everything that runs while that profile is open. Runs once in most processes, and
-     * again after each switch, so nothing here may assume it is the first: what belongs to the process is in [onCreate].
+     * Starts Koin for one profile. Runs once in most processes, and again after each switch, so nothing here may assume
+     * it is the first: what belongs to the process is in [onCreate].
+     *
+     * The profile may be that of someone still signing in, so nothing here may reach outside the sign-in screens: what
+     * runs for a library (sync, push, the widget, shortcuts, assistants) is in [followLibrary].
      */
     private fun openGraph(sharedModules: List<Module>) {
         startKoin {
@@ -566,7 +573,10 @@ class ListenUp :
         // push can each start it with no screen, and every one of them needs the answer. The process's
         // one decision, so a car's browse or an assistant's call that asks too joins it.
         get<SignInDecision>().start()
+    }
 
+    /** Starts everything that runs for as long as someone's library is open. Its graph ends it. */
+    private fun followLibrary() {
         // Everything that needs a live session follows the session: background sync, push
         // registration and the recent-book shortcuts start at each sign-in and stop at each sign-out.
         get<CoroutineScope>().launch {
@@ -608,7 +618,7 @@ class ListenUp :
     /** The home-screen widget follows the player and the library for as long as one is placed. */
     private fun keepWidgetsCurrent() {
         val feed = get<WidgetFeed>()
-        openWidgetFeed.value = feed
+        widgetSource.value = WidgetSource.Listener(feed)
         get<CoroutineScope>().launch { feed.run() }
         val _ = Handler(Looper.getMainLooper()).post { get<WakeClock>().settle() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {

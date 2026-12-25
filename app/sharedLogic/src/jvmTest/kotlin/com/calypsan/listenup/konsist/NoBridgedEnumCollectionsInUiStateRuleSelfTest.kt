@@ -30,13 +30,22 @@ class NoBridgedEnumCollectionsInUiStateRuleSelfTest :
             }
         }
 
+        context("an enum straight out of a stream is flagged") {
+            [
+                "StateFlow<ContributorRole>",
+                "Flow<MatchTier?>",
+                "SharedFlow<ContributorRole>",
+            ].forEach { type ->
+                test(type) { exposesEnumCollection(type, enums) shouldBe true }
+            }
+        }
+
         context("everything else is left alone") {
             [
                 "List<BookWithContributorRole>",
                 "List<String>",
                 "ContributorRole",
                 "(ContributorRole) -> Unit",
-                "StateFlow<ContributorRole>",
             ].forEach { type ->
                 test(type) { exposesEnumCollection(type, enums) shouldBe false }
             }

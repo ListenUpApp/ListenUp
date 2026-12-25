@@ -4,13 +4,19 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.data.profile.KnownServer
 import com.calypsan.listenup.client.data.profile.ProfileAccount
 import com.calypsan.listenup.client.data.profile.ProfilePerson
+import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
+import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
+import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.Koin
@@ -29,6 +35,44 @@ internal class KoinProfileAccount(
         koin.get<UserRepository>().getCurrentUser()?.let {
             ProfilePerson(userId = it.idString, name = it.displayName, email = it.email)
         }
+
+    override suspend fun server(): KnownServer? {
+        val config = koin.get<ServerConfig>()
+        return try {
+            config.getServerUrl()?.let { url ->
+                KnownServer(
+                    url = url.value,
+                    remoteUrl = config.getRemoteUrl()?.value,
+                    instanceId = config.getConnectedServerId(),
+                    takesNewAccounts =
+                        koin
+                            .get<ServerAbilitiesStore>()
+                            .serverAbilities.value
+                            ?.takesNewAccounts == true,
+                )
+            }
+        } catch (e: SecureStorageUnavailableException) {
+            // The one remembered from last time still stands.
+            logger.warn(e) { "Can't tell which server a profile is on" }
+            null
+        }
+    }
+
+    override suspend fun startOn(server: KnownServer) {
+        try {
+            koin.get<AdoptServerUseCase>()(server.url, server.instanceId)
+            koin.get<ServerConfig>().setRemoteUrl(server.remoteUrl)
+        } catch (e: SecureStorageUnavailableException) {
+            // They land on the screen that finds a server instead.
+            logger.warn(e) { "Couldn't hand a new profile its server" }
+        }
+    }
+
+    override fun holdTypedPassword() {
+        koin.get<TypedPassword>().isWanted = true
+    }
+
+    override fun typedPassword(): String? = koin.get<TypedPassword>().value
 
     override suspend fun signIn(
         email: String,

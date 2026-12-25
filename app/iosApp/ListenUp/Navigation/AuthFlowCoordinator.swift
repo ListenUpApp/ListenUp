@@ -5,22 +5,35 @@ import SwiftUI
 /// moves `AuthState` to `.authenticated`, which transitions the app — no success callback.
 struct AuthFlowCoordinator: View {
     let openRegistration: Bool
+    /// Set for someone joining a device others already use.
+    let joining: JoiningDevice?
 
     /// Keeps a stored sign-in from taking this flow's place until its task is cancelled. A seam for tests.
-    var holdStoredSignIn: () async -> Void = {
-        try? await KoinHelper.shared.getSignInDecision().holdWhileSigningIn()
-    }
+    let holdStoredSignIn: () async -> Void
 
-    @State private var showingRegister = false
+    @State private var showingRegister: Bool
     @State private var showingForgotPassword = false
     @State private var loginFormInUse = false
+
+    init(
+        openRegistration: Bool,
+        joining: JoiningDevice? = nil,
+        holdStoredSignIn: @escaping () async -> Void = {
+            try? await KoinHelper.shared.getSignInDecision().holdWhileSigningIn()
+        }
+    ) {
+        self.openRegistration = openRegistration
+        self.joining = joining
+        self.holdStoredSignIn = holdStoredSignIn
+        _showingRegister = State(initialValue: joining?.startsWithNewAccount == true && openRegistration)
+    }
 
     /// Whether the listener is signing in by hand: typing here, or on any of the screens that open from it.
     private var isSigningIn: Bool { loginFormInUse || showingRegister || showingForgotPassword }
 
     var body: some View {
         NavigationStack {
-            LoginView(openRegistration: openRegistration, isInUse: $loginFormInUse)
+            LoginView(openRegistration: openRegistration, joining: joining, isInUse: $loginFormInUse)
                 .navigationDestination(isPresented: $showingRegister) {
                     RegisterView()
                 }

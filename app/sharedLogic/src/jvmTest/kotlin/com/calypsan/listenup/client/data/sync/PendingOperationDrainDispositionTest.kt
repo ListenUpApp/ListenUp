@@ -53,6 +53,8 @@ private val terminalAuthErrors: List<AuthError> =
         AuthError.ResetAttemptsExhausted(),
         AuthError.RootResetUnavailable(),
         AuthError.AssistantAccessOff(),
+        AuthError.NotYourProfile(),
+        AuthError.NoProfileOpen(),
     ]
 
 /**

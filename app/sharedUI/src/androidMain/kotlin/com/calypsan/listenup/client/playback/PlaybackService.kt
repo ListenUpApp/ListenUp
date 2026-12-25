@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Bundle
+import android.os.IBinder
 import android.service.media.MediaBrowserService
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
@@ -34,6 +35,9 @@ import com.calypsan.listenup.client.voice.VoiceIntentResolver
 import com.calypsan.listenup.core.error.ErrorBus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.lang.ref.WeakReference
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.profiles_outside_car
+import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,7 +74,17 @@ class PlaybackService :
 
     private var isProfileOpen = false
 
-    private var mediaLibrarySession: MediaLibrarySession? = null
+    private val sessions =
+        ServiceSession(
+            build = ::buildSession,
+            // Unlike a destroyed service, a kept one would go on offering the released session.
+            letGo = { session -> if (isSessionAdded(session)) removeSession(session) },
+            nobody = NobodysLibrary(CoroutineScope(Dispatchers.Main)) { getString(Res.string.profiles_outside_car) },
+        )
+    private val mediaLibrarySession: MediaLibrarySession? get() = sessions.current
+
+    /** True while a media browser is binding, the one caller given a session with nobody's library behind it. */
+    private var isBrowserBinding = false
     private var player: ExoPlayer? = null
     private var chapterWindowPlayer: ChapterWindowPlayer? = null
     private var notificationProvider: AudiobookNotificationProvider? = null
@@ -157,35 +171,7 @@ class PlaybackService :
         )
     }
 
-    /**
-     * Play/pause bookkeeping for the Cast transport, and nothing else.
-     *
-     * Deliberately not the full [LocalPlayerListener]: that one's error handling acts on the *local*
-     * ExoPlayer captured in its `onPlayerError`, so attaching it to the cast player would
-     * recover the wrong player on a receiver-side failure.
-     */
-    private val castPlaybackListener: Player.Listener by profile.held {
-        object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) =
-                bookkeeper.handleIsPlayingChanged(TransportSource.CAST, isPlaying)
-
-            override fun onPlayWhenReadyChanged(
-                playWhenReady: Boolean,
-                reason: Int,
-            ) {
-                if (!playWhenReady) bookkeeper.continuity.broken()
-            }
-
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
-                bookkeeper.continuity.moved(newPosition.mediaItemIndex, newPosition.positionMs)
-            }
-        }
-    }
+    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper) }
 
     private val castHandoff: CastHandoffCoordinator by profile.held {
         CastHandoffCoordinator(
@@ -196,6 +182,7 @@ class PlaybackService :
             systemStrings = systemStrings,
             castPlaybackListener = castPlaybackListener,
             onEndListen = bookkeeper::endListen,
+            onEndWaitingListen = bookkeeper::endWaitingListen,
             onCancelIdleTimer = bookkeeper::cancelIdleTimer,
             onSaveCurrentPosition = bookkeeper::saveCurrentPosition,
         )
@@ -269,6 +256,7 @@ class PlaybackService :
         followSkipIntervals()
         initializePlayer()
         initializeMediaSession()
+        if (sessions.isCarHere) carSignIn.arrive()
         initializeCast()
         initializeNotificationProvider()
         bookkeeper.observeGain()
@@ -291,7 +279,7 @@ class PlaybackService :
         // which holds only the PlaybackTransport seam — see its KDoc for why aiming this at the
         // session player was a production bug, and why "unreachable" beats "documented".
         val autoRewindSeeker =
-            AutoRewindSeeker(this, bookkeeper.continuity::appSeeks) { playbackManager.currentTimeline.value }
+            AutoRewindSeeker(this) { playbackManager.currentTimeline.value }
         reporter.onAutoRewindSeek = { rewindMs ->
             autoRewindSeeker.seekBack(rewindMs)?.let { playbackManager.updatePosition(it) }
         }
@@ -316,7 +304,7 @@ class PlaybackService :
                 errorHandler = errorHandler,
                 progressTracker = progressTracker,
                 playbackManager = playbackManager,
-                listeningEventRecorder = listeningEventRecorder,
+                onSeek = listeningEventRecorder::onSeek,
             )
         player =
             buildAudiobookExoPlayer(
@@ -337,17 +325,48 @@ class PlaybackService :
     internal fun isPhoneSilent(): Boolean =
         !carSignIn.isCarHere && getSystemService(AudioManager::class.java).isMediaSilent()
 
-    private fun initializeMediaSession() {
-        val sessionIntent =
-            packageManager?.getLaunchIntentForPackage(packageName)?.let { intent ->
+    /** Builds the session. Its [player] and what [callback] answers from change with the open profile. */
+    private fun buildSession(
+        player: Player,
+        callback: MediaLibrarySession.Callback,
+    ): MediaLibrarySession {
+        val builder = MediaLibrarySession.Builder(this, player, callback)
+        // ⛔ The other half of the Auto sign-in fix, and the half that is easy to miss because the
+        // code reads fine without it. Android Auto is a *legacy* MediaBrowserCompat client, so an
+        // error LibraryResult from onGetChildren is flattened to `sendResult(null)` before it
+        // leaves Media3 — the typed SessionError's message, its sign-in label and its PendingIntent
+        // are all discarded on that channel (MediaLibraryServiceLegacyStub.createMediaItemsTo-
+        // BrowserItemsAsyncFunction). The head unit is simply told the request failed.
+        //
+        // They survive by a side channel instead: for legacy browsers only, Media3 replicates
+        // ERROR_SESSION_AUTHENTICATION_EXPIRED into the platform PlaybackStateCompat
+        // (MediaLibrarySessionImpl.maybeUpdateLegacyErrorState). But the default mode is
+        // NON_FATAL, which merges the extras into an otherwise ordinary state — and with nothing
+        // playing that state is STATE_NONE. Auto's sign-in template keys off STATE_ERROR, which
+        // only the FATAL branch produces. So the default is a wall that renders as nothing at all.
+        //
+        // onGetLibraryRoot is exempt from replication by design (it is part of a legacy browser's
+        // connection handshake), which is why the root must stay ungated and this must be set:
+        // the two are complementary, not alternatives. The state self-clears on the next
+        // successful library result, which is exactly what refreshAtWallChanges's
+        // notifyChildrenChanged provokes.
+        builder.setLibraryErrorReplicationMode(
+            MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL,
+        )
+        packageManager?.getLaunchIntentForPackage(packageName)?.let { intent ->
+            val open =
                 PendingIntent.getActivity(
                     this,
                     0,
                     intent,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
-            }
+            val _ = builder.setSessionActivity(open)
+        }
+        return builder.build()
+    }
 
+    private fun initializeMediaSession() {
         val activePlayer =
             player ?: run {
                 logger.error { "initializeMediaSession called before player init" }
@@ -383,9 +402,8 @@ class PlaybackService :
             )
         chapterWindowPlayer = wrapper
 
-        val builder =
-            MediaLibrarySession.Builder(
-                this,
+        val _ =
+            sessions.open(
                 wrapper,
                 ListenUpSessionCallback(
                     context = applicationContext,
@@ -409,33 +427,6 @@ class PlaybackService :
                     skipIntervals = skipIntervals,
                 ),
             )
-        // ⛔ The other half of the Auto sign-in fix, and the half that is easy to miss because the
-        // code reads fine without it. Android Auto is a *legacy* MediaBrowserCompat client, so an
-        // error LibraryResult from onGetChildren is flattened to `sendResult(null)` before it
-        // leaves Media3 — the typed SessionError's message, its sign-in label and its PendingIntent
-        // are all discarded on that channel (MediaLibraryServiceLegacyStub.createMediaItemsTo-
-        // BrowserItemsAsyncFunction). The head unit is simply told the request failed.
-        //
-        // They survive by a side channel instead: for legacy browsers only, Media3 replicates
-        // ERROR_SESSION_AUTHENTICATION_EXPIRED into the platform PlaybackStateCompat
-        // (MediaLibrarySessionImpl.maybeUpdateLegacyErrorState). But the default mode is
-        // NON_FATAL, which merges the extras into an otherwise ordinary state — and with nothing
-        // playing that state is STATE_NONE. Auto's sign-in template keys off STATE_ERROR, which
-        // only the FATAL branch produces. So the default is a wall that renders as nothing at all.
-        //
-        // onGetLibraryRoot is exempt from replication by design (it is part of a legacy browser's
-        // connection handshake), which is why the root must stay ungated and this must be set:
-        // the two are complementary, not alternatives. The state self-clears on the next
-        // successful library result, which is exactly what refreshAtWallChanges's
-        // notifyChildrenChanged provokes.
-        builder.setLibraryErrorReplicationMode(
-            MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL,
-        )
-        if (sessionIntent != null) {
-            builder.setSessionActivity(sessionIntent)
-        }
-
-        mediaLibrarySession = builder.build()
         serviceScope.launch { skipIntervals.changes.collect { pushMediaButtons() } }
 
         logger.info { "MediaLibrarySession initialized" }
@@ -567,7 +558,20 @@ class PlaybackService :
         if (castSessionController != null) logger.info { "Cast initialized" }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession
+    /** With nobody's library open there is nothing to control: a headset's play button then finds no session. */
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        mediaLibrarySession.takeIf { isProfileOpen || isBrowserBinding }
+
+    override fun onBind(intent: Intent?): IBinder? {
+        if (intent?.action != MediaBrowserService.SERVICE_INTERFACE) return super.onBind(intent)
+        sessions.promise()
+        isBrowserBinding = true
+        return try {
+            super.onBind(intent)
+        } finally {
+            isBrowserBinding = false
+        }
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!isProfileOpen) return
@@ -615,13 +619,17 @@ class PlaybackService :
      * @return true, or Android would not say so again when the next car, or this one come back, leaves.
      */
     override fun onUnbind(intent: Intent?): Boolean {
-        if (intent?.action == MediaBrowserService.SERVICE_INTERFACE && openProfileGraph() != null) carSignIn.leave()
+        if (intent?.action == MediaBrowserService.SERVICE_INTERFACE) {
+            sessions.carLeft()
+            if (openProfileGraph() != null) carSignIn.leave()
+        }
         return true
     }
 
     override fun onDestroy() {
         logger.info { "PlaybackService destroying" }
         closeProfile()
+        sessions.release()
         if (running?.get() === this) running = null
         super.onDestroy()
     }
@@ -641,15 +649,9 @@ class PlaybackService :
         playbackManager.onChapterChanged = null
         reporter.onAutoRewindSeek = null
 
-        // Release session before player — the session holds a reference to the player.
-        // player?.release() runs unconditionally so the native decoder is freed even
-        // when mediaLibrarySession was never built or was already null.
-        mediaLibrarySession?.let { session ->
-            // Unlike a destroyed service, a kept one would go on offering the released session.
-            if (isSessionAdded(session)) removeSession(session)
-            session.release()
-        }
-        mediaLibrarySession = null
+        // Session before player: the session holds a reference to the player. player?.release() runs
+        // unconditionally so the native decoder is freed even when no session was ever built.
+        sessions.close(isCarHere = carSignIn.isCarHere)
         chapterWindowPlayer = null
         castSessionController?.release()
         castSessionController = null

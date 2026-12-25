@@ -28678,6 +28678,1315 @@
         }
       }
     },
+    "profiles.add_finish_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. ListenUp needs your server to finish adding you."
+          }
+        }
+      }
+    },
+    "profiles.add_finish_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp couldn’t finish adding you. Try again in a moment."
+          }
+        }
+      }
+    },
+    "profiles.add_finish_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Almost there"
+          }
+        }
+      }
+    },
+    "profiles.add_first_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@’s ListenUp password"
+          }
+        }
+      }
+    },
+    "profiles.add_first_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon two people will share this %1$@, so each of you needs a PIN. You’re signed in, so you go first. Enter your own password, not theirs."
+          }
+        }
+      }
+    },
+    "profiles.add_first_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, a PIN for you, %1$@"
+          }
+        }
+      }
+    },
+    "profiles.add_handover_go": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I’m the new person"
+          }
+        }
+      }
+    },
+    "profiles.add_handover_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person you’re adding signs in next, as themselves. You stay signed in, and your PIN is ready."
+          }
+        }
+      }
+    },
+    "profiles.add_handover_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now hand over the %1$@"
+          }
+        }
+      }
+    },
+    "profiles.add_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. Adding a profile needs your server."
+          }
+        }
+      }
+    },
+    "profiles.add_sign_in_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person you’re adding signs in here. %1$@ stays on this %2$@."
+          }
+        }
+      }
+    },
+    "profiles.add_sign_in_text_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person you’re adding signs in here."
+          }
+        }
+      }
+    },
+    "profiles.add_sign_in_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a profile"
+          }
+        }
+      }
+    },
+    "profiles.add_step_new_person": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New person"
+          }
+        }
+      }
+    },
+    "profiles.add_step_signs_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signs in"
+          }
+        }
+      }
+    },
+    "profiles.add_step_you": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes a PIN"
+          }
+        }
+      }
+    },
+    "profiles.add_waiting_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone who runs your server has to approve it first. Once they have, add yourself here again."
+          }
+        }
+      }
+    },
+    "profiles.add_waiting_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is waiting for approval"
+          }
+        }
+      }
+    },
+    "profiles.again_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t open %1$@’s library on this %2$@. Signing in brings it back from your server. Books will need downloading again."
+          }
+        }
+      }
+    },
+    "profiles.again_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ needs to sign in again"
+          }
+        }
+      }
+    },
+    "profiles.back_to_list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to profiles"
+          }
+        }
+      }
+    },
+    "profiles.back_to_pin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to keypad"
+          }
+        }
+      }
+    },
+    "profiles.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        }
+      }
+    },
+    "profiles.device_phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "phone"
+          }
+        }
+      }
+    },
+    "profiles.device_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tablet"
+          }
+        }
+      }
+    },
+    "profiles.forgot_offline_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your server has to check your password first, and this %1$@ can’t reach it. If you remember your PIN, it still works."
+          }
+        }
+      }
+    },
+    "profiles.forgot_offline_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need to be online to reset your PIN"
+          }
+        }
+      }
+    },
+    "profiles.list_manage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage profiles"
+          }
+        }
+      }
+    },
+    "profiles.list_manage_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "profiles.list_new_account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a new account"
+          }
+        }
+      }
+    },
+    "profiles.list_sign_in_again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again"
+          }
+        }
+      }
+    },
+    "profiles.list_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your profile, then enter your PIN."
+          }
+        }
+      }
+    },
+    "profiles.list_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who’s listening?"
+          }
+        }
+      }
+    },
+    "profiles.list_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unnamed profile"
+          }
+        }
+      }
+    },
+    "profiles.locked_offline_do": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get this %1$@ back online and this screen carries on by itself."
+          }
+        }
+      }
+    },
+    "profiles.locked_offline_safe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is lost. %1$@’s downloads and place in every book are still on this %2$@."
+          }
+        }
+      }
+    },
+    "profiles.locked_offline_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After three wrong PINs, only %1$@’s password opens it. Your server has to check that password, and this %2$@ can’t reach it."
+          }
+        }
+      }
+    },
+    "profiles.locked_offline_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@’s profile is locked for now"
+          }
+        }
+      }
+    },
+    "profiles.menu_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add profile"
+          }
+        }
+      }
+    },
+    "profiles.menu_switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch profile"
+          }
+        }
+      }
+    },
+    "profiles.menu_switch_playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops your book and keeps your place"
+          }
+        }
+      }
+    },
+    "profiles.new_pin_again_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just to be sure"
+          }
+        }
+      }
+    },
+    "profiles.new_pin_again_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter it again"
+          }
+        }
+      }
+    },
+    "profiles.new_pin_different": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Those PINs don’t match. Start again."
+          }
+        }
+      }
+    },
+    "profiles.new_pin_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your PIN wasn’t saved. Choose it again."
+          }
+        }
+      }
+    },
+    "profiles.new_pin_no_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t reach your server. Choose your PIN again in a moment."
+          }
+        }
+      }
+    },
+    "profiles.new_pin_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four digits you’ll remember"
+          }
+        }
+      }
+    },
+    "profiles.new_pin_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a PIN"
+          }
+        }
+      }
+    },
+    "profiles.new_pin_welcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome, %1$@"
+          }
+        }
+      }
+    },
+    "profiles.new_pin_welcome_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a PIN for your profile"
+          }
+        }
+      }
+    },
+    "profiles.not_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        }
+      }
+    },
+    "profiles.notice_cant_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This %1$@’s secure storage isn’t answering, so nobody can be added right now. Try again in a moment."
+          }
+        }
+      }
+    },
+    "profiles.notice_not_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wasn’t added"
+          }
+        }
+      }
+    },
+    "profiles.notice_not_opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open %1$@’s profile. Try again."
+          }
+        }
+      }
+    },
+    "profiles.notice_not_opened_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t open that profile. Try again."
+          }
+        }
+      }
+    },
+    "profiles.notice_removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ was removed from this %2$@"
+          }
+        }
+      }
+    },
+    "profiles.notice_signed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ signed out of this %2$@"
+          }
+        }
+      }
+    },
+    "profiles.opening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening %1$@’s library"
+          }
+        }
+      }
+    },
+    "profiles.opening_slow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still opening. This can take a few seconds."
+          }
+        }
+      }
+    },
+    "profiles.opening_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening your library"
+          }
+        }
+      }
+    },
+    "profiles.outside_assistant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open ListenUp to choose a profile first."
+          }
+        }
+      }
+    },
+    "profiles.outside_car": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open ListenUp on your phone to choose a profile."
+          }
+        }
+      }
+    },
+    "profiles.outside_push_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to your profile to see it."
+          }
+        }
+      }
+    },
+    "profiles.outside_push_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something new in ListenUp"
+          }
+        }
+      }
+    },
+    "profiles.outside_widget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open ListenUp to choose a profile"
+          }
+        }
+      }
+    },
+    "profiles.outside_widget_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a profile"
+          }
+        }
+      }
+    },
+    "profiles.password_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong. Try again."
+          }
+        }
+      }
+    },
+    "profiles.password_forgot_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then you’ll choose a new PIN. Use %1$@’s ListenUp password."
+          }
+        }
+      }
+    },
+    "profiles.password_forgot_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your password"
+          }
+        }
+      }
+    },
+    "profiles.password_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your ListenUp password"
+          }
+        }
+      }
+    },
+    "profiles.password_locked_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter %1$@’s ListenUp password, then choose a new PIN."
+          }
+        }
+      }
+    },
+    "profiles.password_locked_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many tries"
+          }
+        }
+      }
+    },
+    "profiles.password_no_pin_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon more than one person will share this %2$@, so each of you needs a PIN. Enter %1$@’s ListenUp password, then choose one."
+          }
+        }
+      }
+    },
+    "profiles.password_no_pin_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, a PIN for %1$@"
+          }
+        }
+      }
+    },
+    "profiles.password_no_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t reach your server. Try again in a moment."
+          }
+        }
+      }
+    },
+    "profiles.password_too_many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many tries. Wait a few minutes, then try again."
+          }
+        }
+      }
+    },
+    "profiles.password_wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That password isn’t right. Try again."
+          }
+        }
+      }
+    },
+    "profiles.pin_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your PIN opens your profile on a device you share. It doesn’t lock ListenUp on a phone or tablet that is only yours."
+          }
+        }
+      }
+    },
+    "profiles.pin_about_set": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your PIN opens your profile on a device you share. It works on every device you’re added to."
+          }
+        }
+      }
+    },
+    "profiles.pin_about_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your PIN opens your profile on a device you share. ListenUp asks for it when someone switches to you. It isn’t used on the web, and it doesn’t lock ListenUp on a phone or tablet that is only yours."
+          }
+        }
+      }
+    },
+    "profiles.pin_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a PIN"
+          }
+        }
+      }
+    },
+    "profiles.pin_add_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. Adding a PIN needs your server."
+          }
+        }
+      }
+    },
+    "profiles.pin_added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN added"
+          }
+        }
+      }
+    },
+    "profiles.pin_already_here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re already on this %1$@. Your PIN opens your profile."
+          }
+        }
+      }
+    },
+    "profiles.pin_cant_check_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This %1$@’s secure storage isn’t answering. It usually passes in a moment, and it didn’t use up a try."
+          }
+        }
+      }
+    },
+    "profiles.pin_cant_check_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t check your PIN right now"
+          }
+        }
+      }
+    },
+    "profiles.pin_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change PIN"
+          }
+        }
+      }
+    },
+    "profiles.pin_change_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. Changing your PIN needs your server."
+          }
+        }
+      }
+    },
+    "profiles.pin_changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN changed"
+          }
+        }
+      }
+    },
+    "profiles.pin_current_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then choose a new one"
+          }
+        }
+      }
+    },
+    "profiles.pin_current_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your current PIN"
+          }
+        }
+      }
+    },
+    "profiles.pin_current_wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s not your current PIN. %1$d tries left."
+          }
+        }
+      }
+    },
+    "profiles.pin_current_wrong_last": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s not your current PIN. 1 try left."
+          }
+        }
+      }
+    },
+    "profiles.pin_delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "profiles.pin_different_web": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Those PINs don’t match. Type the new one again."
+          }
+        }
+      }
+    },
+    "profiles.pin_entered_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of 4 digits entered"
+          }
+        }
+      }
+    },
+    "profiles.pin_forgot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgot PIN?"
+          }
+        }
+      }
+    },
+    "profiles.pin_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your PIN"
+          }
+        }
+      }
+    },
+    "profiles.pin_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN"
+          }
+        }
+      }
+    },
+    "profiles.pin_setup_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp will ask for your PIN when someone switches to you on a shared device. It isn’t a lock for the app. This %1$@ still opens straight to your library."
+          }
+        }
+      }
+    },
+    "profiles.pin_setup_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, your password"
+          }
+        }
+      }
+    },
+    "profiles.pin_wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s not it. %1$d tries left."
+          }
+        }
+      }
+    },
+    "profiles.pin_wrong_last": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s not it. 1 try left, then you’ll need your password."
+          }
+        }
+      }
+    },
+    "profiles.pin_wrong_last_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s not it. 1 try left. You’re offline, so one more miss locks this profile until you’re back online."
+          }
+        }
+      }
+    },
+    "profiles.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@"
+          }
+        }
+      }
+    },
+    "profiles.remove_anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove anyway"
+          }
+        }
+      }
+    },
+    "profiles.remove_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "profiles.remove_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes their library and downloads from this %1$@. Their account and their place in every book stay on your server."
+          }
+        }
+      }
+    },
+    "profiles.remove_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@ from this %2$@?"
+          }
+        }
+      }
+    },
+    "profiles.remove_unsent_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of what %1$@ did offline hasn’t reached your server yet. Removing them now loses it."
+          }
+        }
+      }
+    },
+    "profiles.remove_unsent_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@ anyway?"
+          }
+        }
+      }
+    },
+    "profiles.sign_out_switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch profile instead"
+          }
+        }
+      }
+    },
+    "profiles.sign_out_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes your library and downloads from this %1$@. Other profiles stay."
+          }
+        }
+      }
+    },
+    "profiles.sign_out_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out %1$@?"
+          }
+        }
+      }
+    },
+    "profiles.stop_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop adding"
+          }
+        }
+      }
+    },
+    "profiles.stop_keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep going"
+          }
+        }
+      }
+    },
+    "profiles.stop_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is signed in but has no PIN yet. Without one, this profile can’t stay on a shared %2$@."
+          }
+        }
+      }
+    },
+    "profiles.stop_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop adding %1$@?"
+          }
+        }
+      }
+    },
+    "profiles.try_again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
     "push.campfire_invite_body": {
       "extractionState": "manual",
       "localizations": {

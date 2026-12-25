@@ -28,6 +28,18 @@ internal interface ProfileAccount {
     /** Whoever is signed in here, or null when nobody is. */
     suspend fun person(): ProfilePerson?
 
+    /** The server this profile is on, or null when it has none. */
+    suspend fun server(): KnownServer?
+
+    /** Puts an empty profile on [server], so whoever signs in next needn't find it. */
+    suspend fun startOn(server: KnownServer)
+
+    /** From now on holds on to the password someone signs in with, for [typedPassword]. */
+    fun holdTypedPassword()
+
+    /** The password they signed in with since [holdTypedPassword], or null when nobody has. */
+    fun typedPassword(): String?
+
     /** Signs the same person in again, which proves it is them and brings a lapsed session back. */
     suspend fun signIn(
         email: String,

@@ -70,8 +70,9 @@ internal val socialModule: Module =
         }
 
         // The signed-in person's PIN. SecureStorage here is the open profile's own.
+        single { ProfilePinLock(get()) }
         single<ProfilePinRepository> {
-            ProfilePinRepositoryImpl(channel = rpcChannel(), lock = ProfilePinLock(get()), serverSupport = get())
+            ProfilePinRepositoryImpl(channel = rpcChannel(), lock = get(), serverSupport = get())
         }
 
         // UserRepository for current user profile data (SOLID: interface in domain, impl in data).

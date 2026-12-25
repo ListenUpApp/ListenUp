@@ -44,6 +44,7 @@ class LibraryOwnerGuardTest :
             persistedUserId: String? = null,
             storedUserId: String? = null,
             signOutFails: Boolean = false,
+            hasPin: Boolean = false,
         ) {
             val calls = mutableListOf<String>()
             val storage = MemoryStorage().also { s -> owner?.let { s.data[OWNER_KEY] = it } }
@@ -57,6 +58,7 @@ class LibraryOwnerGuardTest :
                         calls += "signOut"
                     },
                     deleteDeviceFiles = { calls += "deleteFiles" },
+                    hasPin = { hasPin },
                 )
         }
 
@@ -77,6 +79,18 @@ class LibraryOwnerGuardTest :
                 rig.guard.beforeSignIn("alice")
 
                 rig.calls.shouldBeEmpty()
+            }
+        }
+
+        test("a profile with a PIN is left alone, and stays its owner's") {
+            runTest {
+                val rig = Rig(owner = "alice", hasPin = true)
+
+                shouldThrow<NotYourProfileException> { rig.guard.beforeSignIn("bob") }
+
+                rig.calls.shouldBeEmpty()
+                rig.storage.read(OWNER_KEY) shouldBe "alice"
+                rig.guard.beforeSignIn("alice")
             }
         }
 
@@ -151,7 +165,7 @@ class LibraryOwnerGuardTest :
 
                         override suspend fun readCredential(key: String): String? = throw SecureStorageUnavailableException(key)
                     }
-                val guard = LibraryOwnerGuard(unreadable, { null }, { null }, { error("wiped") }, { error("wiped") })
+                val guard = LibraryOwnerGuard(unreadable, { null }, { null }, { error("wiped") }, { error("wiped") }, { false })
 
                 shouldThrow<SecureStorageUnavailableException> { guard.beforeSignIn("bob") }
 

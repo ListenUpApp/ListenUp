@@ -3,12 +3,17 @@ package com.calypsan.listenup.client.push
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.push.PUSH_RECIPIENT_KEY
 import com.calypsan.listenup.api.push.PushPayload
 import com.calypsan.listenup.client.data.push.PushRegistrar
 import com.calypsan.listenup.client.di.openProfileGraph
+import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Receives FCM registrations and incoming data messages for push notifications.
@@ -26,8 +31,8 @@ import kotlinx.coroutines.runBlocking
  * synchronous platform callback into a suspend call" idiom as
  * [com.calypsan.listenup.client.playback.AudioTokenAuthenticator].
  *
- * Between two profiles a message still shows, as the generic notification, and a new installation ID waits for the
- * next sign-in, which registers it.
+ * On a device people share, a message shows only to the person it is for: see [isForSomeoneElse]. With nobody's profile
+ * open a new installation ID waits for the next sign-in, which registers it.
  */
 class ListenUpMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
@@ -44,6 +49,8 @@ class ListenUpMessagingService : FirebaseMessagingService() {
 
         val profile = openProfileGraph()
         runBlocking {
+            val listener = profile?.run { get<AuthSession>().getUserId() }
+            if (isForSomeoneElse(recipientOf(message.data), listener)) return@runBlocking
             if (profile == null) {
                 genericNotifications().render(payload = null)
             } else {
@@ -76,3 +83,20 @@ internal fun decodePushPayload(data: Map<String, String>): PushPayload? =
     data["payload"]?.let { raw ->
         runCatching { contractJson.decodeFromString(PushPayload.serializer(), raw) }.getOrNull()
     }
+
+/** Whom the server addressed this push to: null from an older server, and to someone with no account yet. */
+internal fun recipientOf(data: Map<String, String>): String? =
+    data["payload"]?.let { raw ->
+        runCatching {
+            (contractJson.parseToJsonElement(raw).jsonObject[PUSH_RECIPIENT_KEY] as? JsonPrimitive)?.contentOrNull
+        }.getOrNull()
+    }
+
+/**
+ * Whether a push addressed to [recipient] is kept from the [listener] whose profile is open, or from whoever holds the
+ * phone while none is. They see it in the app's own list when they next open their profile.
+ */
+internal fun isForSomeoneElse(
+    recipient: String?,
+    listener: String?,
+): Boolean = recipient != null && recipient != listener

@@ -160,7 +160,7 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
     suspend fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)
 }
 
-/** What answers a call, from the open profile. Between two profiles the assistant is told to try again. */
+/** What answers a call, from the open profile. With none open the assistant says to choose one. */
 private inline fun <reified T : Any> fromOpenProfile(): T =
     openProfileGraph()?.get<T>()
-        ?: throw AuthError.CredentialsUnavailable(debugInfo = "no profile is open").toAppFunctionException()
+        ?: throw AuthError.NoProfileOpen().toAppFunctionException()

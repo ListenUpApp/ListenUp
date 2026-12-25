@@ -12,8 +12,8 @@ final class PlaybackController: PlaybackControlling {
 
     /// The assistant's answers, resolved per call: Koin is started after the dependency is registered.
     private let answers: @MainActor @Sendable () async throws -> any AssistantAnswering
-    /// True while no profile is open, and so there is no player to ask.
-    private let isBetweenProfiles: @MainActor @Sendable () -> Bool
+    /// True while nobody's library is open, and so there is no player to ask.
+    private let isOutsideLibraries: @MainActor @Sendable () -> Bool
     private let currentPlayer: @MainActor @Sendable () -> PlayerObserver
     /// Keeps the app running until the task it is given ends.
     private let keepRunning: @MainActor @Sendable (Task<Void, Never>) -> Void
@@ -28,10 +28,10 @@ final class PlaybackController: PlaybackControlling {
 
     init(
         answers: @escaping @MainActor @Sendable () async throws -> any AssistantAnswering = {
-            try await ProfileHost.shared.untilOpen()
+            try ProfileHost.shared.requireLibrary()
             return Dependencies.shared.assistantIntents
         },
-        isBetweenProfiles: @escaping @MainActor @Sendable () -> Bool = { ProfileHost.shared.isSwitching },
+        isOutsideLibraries: @escaping @MainActor @Sendable () -> Bool = { ProfileHost.shared.isOutsideLibraries },
         player: @escaping @MainActor @Sendable () -> PlayerObserver = { Dependencies.shared.playerObserver },
         keepRunning: @escaping @MainActor @Sendable (Task<Void, Never>) -> Void = { settled in
             PlaybackController.holdBackgroundTime(until: settled)
@@ -47,7 +47,7 @@ final class PlaybackController: PlaybackControlling {
         isSignedOut: @escaping @MainActor @Sendable () -> Bool = { NowListeningFeed.shared.isSignedOut }
     ) {
         self.answers = answers
-        self.isBetweenProfiles = isBetweenProfiles
+        self.isOutsideLibraries = isOutsideLibraries
         self.currentPlayer = player
         self.keepRunning = keepRunning
         self.widgetsSay = widgetsSay
@@ -63,9 +63,9 @@ final class PlaybackController: PlaybackControlling {
     func skipForward() { withPlayer { $0.skipForward() } }
     func skipBackward() { withPlayer { $0.skipBackward() } }
 
-    /// A command that arrives between two profiles was meant for a book that has stopped, so it is dropped.
+    /// A command that arrives while nobody's library is open was meant for a book that has stopped, so it is dropped.
     private func withPlayer(_ command: (PlayerObserver) -> Void) {
-        if !isBetweenProfiles() { command(player) }
+        if !isOutsideLibraries() { command(player) }
     }
 
     /// The Home Screen quick action's play: started, not waited for.
@@ -108,14 +108,15 @@ final class PlaybackController: PlaybackControlling {
     }
 
     func pauseInPlace() async {
-        guard !isBetweenProfiles() else { return }
+        guard !isOutsideLibraries() else { return }
         pausePlayer()
         await widgetsSay(false)
     }
 
-    /// Signed out, the app opens on sign-in, and nothing may be left waiting there to happen after it.
+    /// Signed out, the app opens on sign-in, and with nobody's library open on the list of people. Nothing may be left
+    /// waiting there to happen afterwards.
     func openLibrary() {
-        if !isSignedOut() { showLibrary() }
+        if !isSignedOut(), !isOutsideLibraries() { showLibrary() }
     }
 
     /// Ends once the start has come to something.

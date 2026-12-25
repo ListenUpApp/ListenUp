@@ -7,6 +7,10 @@ import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.profile.DeviceStage
+import com.calypsan.listenup.client.data.profile.newPinRecord
+import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import com.calypsan.listenup.client.data.profile.ProfilePinLock
+import com.calypsan.listenup.client.data.profile.DeviceAnswer
 import com.calypsan.listenup.client.data.profile.ProfileAccount
 import com.calypsan.listenup.client.data.profile.ProfileEraser
 import com.calypsan.listenup.client.data.profile.ProfileGraphs
@@ -95,16 +99,16 @@ class ProfileIsolationE2ETest :
                 current.readTheSecretBook()
                 current.whereTheSecretShows().size shouldBe PLACES
 
-                switcher.switchTo(ben) shouldBe true
+                switchTo(ben) shouldBe true
                 current.signIn("ben")
                 current.awaitBook(SHARED)
                 current.whereTheSecretShows().shouldBeEmpty()
 
                 repeat(2) {
-                    switcher.switchTo(ProfileHome.Original) shouldBe true
+                    switchTo(ProfileHome.Original) shouldBe true
                     current.whereTheSecretShows().size shouldBe PLACES
 
-                    switcher.switchTo(ben) shouldBe true
+                    switchTo(ben) shouldBe true
                     current.whereTheSecretShows().shouldBeEmpty()
                     current.comeBack()
                     current.awaitBook(SHARED)
@@ -118,7 +122,7 @@ class ProfileIsolationE2ETest :
                 current.signIn("anna")
                 current.readTheSecretBook()
 
-                switcher.switchTo(ben) shouldBe true
+                switchTo(ben) shouldBe true
 
                 current.whereTheSecretShows().shouldNotBeEmpty()
             }
@@ -135,7 +139,7 @@ class ProfileIsolationE2ETest :
                 annasPlayer.places.awaitWaiting()
                 undo.canUndo() shouldBe true
 
-                switcher.switchTo(ben) shouldBe true
+                switchTo(ben) shouldBe true
                 current.signIn("ben")
                 current.awaitBook(SHARED)
                 current.place(SHARED) shouldNotBe JUMPED_TO
@@ -152,7 +156,7 @@ class ProfileIsolationE2ETest :
                 bensPlayer.places.awaitWaiting()
                 current.place(SHARED) shouldBe BENS_PLACE + 1_000L
 
-                switcher.switchTo(ProfileHome.Original) shouldBe true
+                switchTo(ProfileHome.Original) shouldBe true
                 current.place(SHARED) shouldBe JUMPED_TO
             }
         }
@@ -171,8 +175,8 @@ class ProfileIsolationE2ETest :
                 repeat(SAVES_AHEAD) { player.onPositionUpdate(BookId(SHARED), JUMPED_TO + it * 1_000L, 1f) }
                 undo.undo()
 
-                switcher.switchTo(ben) shouldBe true
-                switcher.switchTo(ProfileHome.Original) shouldBe true
+                switchTo(ben) shouldBe true
+                switchTo(ProfileHome.Original) shouldBe true
 
                 current.place(SHARED) shouldBe ANNAS_PLACE
             }
@@ -188,8 +192,8 @@ class ProfileIsolationE2ETest :
                 repeat(SAVES_AHEAD) { player.onPositionUpdate(BookId(SHARED), ANNAS_PLACE + it, 1f) }
                 player.onPlaybackPaused(BookId(SHARED), JUMPED_TO, 1f, BOOK_MS)
 
-                switcher.switchTo(ben) shouldBe true
-                switcher.switchTo(ProfileHome.Original) shouldBe true
+                switchTo(ben) shouldBe true
+                switchTo(ProfileHome.Original) shouldBe true
 
                 current.place(SHARED) shouldBe JUMPED_TO
             }
@@ -197,6 +201,8 @@ class ProfileIsolationE2ETest :
     })
 
 /** The app on one device: its real switcher over whole client graphs, with no screens to put away. */
+private const val TURNS_PIN = "1111"
+
 private class Turns(
     private val device: ProfileDevice,
     private val url: String,
@@ -208,7 +214,7 @@ private class Turns(
 
     private val folder = Path(Files.createTempDirectory("turns-").toString())
 
-    val switcher =
+    private val sharedDevice =
         SharedDevice(
             registry = ProfileRegistry(folder).apply { add(ben) },
             graphs = this,
@@ -223,6 +229,12 @@ private class Turns(
             scope = scope,
             openAtStart = ProfileHome.Original,
         )
+
+    /** Goes to [home] as its person would, by PIN. It is put there just before, for syncing brings the account's own. */
+    suspend fun switchTo(home: ProfileHome): Boolean {
+        ProfilePinLock(ProfileSecureStorage(device.keychain, home)).keep(newPinRecord(TURNS_PIN))
+        return sharedDevice.showList() == DeviceAnswer.Done && sharedDevice.open(home, TURNS_PIN) == DeviceAnswer.Done
+    }
 
     override suspend fun open(home: ProfileHome): ProfileAccount {
         current = device.open(homeOf(home), url)

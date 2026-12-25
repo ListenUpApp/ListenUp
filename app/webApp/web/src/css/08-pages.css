@@ -202,6 +202,29 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
 /* Right-aligned under the field it counts, where a counter is read only when it is nearly full. */
 .luw .pedit-count { align-self: flex-end; font-size: 0.75rem; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-top: -12px; }
 
+.luw .pedit-pin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-16); }
+.luw .pedit-pin .pedit-hint { flex: 1 1 16rem; }
+
+/* A PIN: four cells drawn under one invisible input, so typing, pasting and deleting stay the browser's own. */
+.pin-cells { position: relative; display: flex; gap: 10px; width: max-content; }
+.pin-cell {
+  width: 48px; height: 52px; display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--ink-3); border-radius: var(--r-md); background: var(--surface);
+  transition: border-color var(--dur), box-shadow var(--dur);
+}
+.pin-cell.on::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }
+.pin-cells.err .pin-cell { border-color: var(--coral); }
+.pin-cells:focus-within .pin-cell.next, .pin-cells:focus-within .pin-cell.on:nth-child(4) {
+  border-color: var(--coral); box-shadow: 0 0 0 4px var(--coral-ring);
+}
+.pin-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; outline: none;
+  background: none; color: transparent; caret-color: transparent; font-size: 1rem;
+}
+/* The cell that is next carries the ring. */
+.luw .pin-input:focus-visible { outline: none; }
+.pin-input::selection { background: transparent; }
+
 /* ---- library folders (admin). The other half of library management: the setup wizard picks
    folders once, before the app exists; this is where they change afterwards. */
 .luw .lset { width: 100%; max-width: 720px; margin: 0 auto; padding: var(--sp-24) 28px 40px; display: flex; flex-direction: column; gap: var(--sp-16); }

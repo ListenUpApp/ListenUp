@@ -172,6 +172,7 @@ struct WidgetNotice {
     static let signIn = WidgetNotice(
         title: "Sign in to ListenUp", detail: "The book you are listening to shows here."
     )
+    static let chooseProfile = WidgetNotice(title: "Choose a profile", detail: "Open ListenUp to choose a profile.")
 }
 
 /// A grey bar standing in for a line of text before the app has written anything.

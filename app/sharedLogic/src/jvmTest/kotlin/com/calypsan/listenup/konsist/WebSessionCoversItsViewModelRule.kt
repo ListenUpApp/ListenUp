@@ -264,6 +264,13 @@ private val EXCUSED =
         "AdminSettingsViewModel.refreshNow",
         "AdminBackupViewModel.refreshNow",
         "ABSImportHubViewModel.refreshNow",
+        // Web sets a PIN in one form through `submit`; these are the apps' one-screen-per-step way there.
+        // `handOver` passes a shared phone to the person joining it, which a browser never is.
+        "PinSetupViewModel.enterPassword",
+        "PinSetupViewModel.enterCurrentPin",
+        "PinSetupViewModel.choosePin",
+        "PinSetupViewModel.back",
+        "PinSetupViewModel.handOver",
         // ── FALSE POSITIVE (capability present under another name) ────────────────────────────
         // Reached through the session's `close = store::clear`: clearing the ViewModelStore runs
         // `onCleared`, which calls `close()`. `close` exists for iOS, which has no store to clear.

@@ -229,6 +229,35 @@ struct DeepLinkRouterTests {
         #expect(router.claimShellOutcome(for: front) == nil)
     }
 
+    // MARK: - Nobody's library open
+
+    /// Someone who follows a link and must first say who they are still gets where the link leads.
+    @Test func aLinkWaitsForTheNextLibraryToOpen() async throws {
+        let router = DeepLinkRouter(isOutsideLibraries: true, deepLinkManager: DeepLinkManager())
+        let url = try #require(URL(
+            string: "https://link.listenup.audio/o?t=invite&server=http%3A%2F%2F192.168.1.5%3A8080&code=JOIN9"
+        ))
+        router.receive(url: url)
+        #expect(router.outcome == .none)
+
+        router.enterProfile()
+
+        let expected = DeepLinkRouter.Outcome.claimInvite(
+            serverURL: "http://192.168.1.5:8080", code: "JOIN9", remoteURL: nil
+        )
+        await awaitObservation { router.outcome == expected }
+        #expect(router.outcome == expected)
+    }
+
+    /// A widget still on screen shows the last listener's book, which is not the next one's to open.
+    @Test func aWidgetTapDoesNotWaitForTheNextLibrary() {
+        let router = DeepLinkRouter(isOutsideLibraries: true, deepLinkManager: DeepLinkManager())
+        router.receive(url: WidgetTap.play(bookId: "b1").url)
+        router.requestSearch()
+        router.enterProfile()
+        #expect(router.outcome == .none)
+    }
+
     /// "Sign in" only opens the app, which is already on sign-in: nothing may wait there to happen after it.
     @Test func aSignInTapLeavesNothingWaiting() {
         let router = DeepLinkRouter(deepLinkManager: DeepLinkManager())

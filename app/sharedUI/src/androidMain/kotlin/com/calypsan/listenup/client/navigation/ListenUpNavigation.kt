@@ -1,5 +1,14 @@
 package com.calypsan.listenup.client.navigation
 
+import org.jetbrains.compose.resources.stringResource
+import listenup.composeapp.generated.resources.profiles_device_tablet
+import listenup.composeapp.generated.resources.profiles_device_phone
+import listenup.composeapp.generated.resources.Res
+import com.calypsan.listenup.client.device.DeviceType
+import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.design.DeviceProfiles
+import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.client.core.suspendRunCatching
@@ -124,6 +133,7 @@ fun ListenUpNavigation(
     authSession: AuthSession = koinInject(),
     deepLinkManager: DeepLinkManager = koinInject(),
     signInDecision: SignInDecision = koinInject(),
+    deviceScreens: DeviceScreens,
 ) {
     // The process decides who is signed in at launch (ListenUp.onCreate); this joins that decision rather than
     // making a second one over a sign-in that may just have landed.
@@ -157,7 +167,7 @@ fun ListenUpNavigation(
     // Sharing one call site keeps the composition — and therefore the back stack — stable across
     // the lapse/re-auth transition.
     if (currentAuthState.isInShell) {
-        AuthenticatedNavigation(authSession)
+        ProvideDeviceProfiles(deviceScreens) { AuthenticatedNavigation(authSession) }
         return
     }
 
@@ -202,6 +212,40 @@ fun ListenUpNavigation(
         is AuthState.Authenticated, is AuthState.SessionLapsed -> {}
     }
 }
+
+private val NavKey?.coversPlayer get() = this is DocumentViewer || this is PinSetup
+
+/** Lets every screen of the library reach the people it shares the device with. */
+@Composable
+private fun ProvideDeviceProfiles(
+    screens: DeviceScreens,
+    users: UserRepository = koinInject(),
+    device: DeviceContext = koinInject(),
+    content: @Composable () -> Unit,
+) {
+    val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
+    val name = user?.run { firstName?.ifBlank { null } ?: displayName.trim().substringBefore(' ') }.orEmpty()
+    val noun = deviceNoun(device)
+    val profiles =
+        remember(screens, name, noun) {
+            DeviceProfiles(
+                isShared = screens.isShared,
+                firstName = name,
+                device = noun,
+                switchProfile = screens::switchProfile,
+                signOut = screens::signOut,
+                leaveToAdd = screens::leaveToAdd,
+            )
+        }
+    CompositionLocalProvider(LocalDeviceProfiles provides profiles, content = content)
+}
+
+/** What to call this device in a sentence. */
+@Composable
+internal fun deviceNoun(device: DeviceContext): String =
+    stringResource(
+        if (device.type == DeviceType.Tablet) Res.string.profiles_device_tablet else Res.string.profiles_device_phone,
+    )
 
 /** Signs out, as Settings does: a sign-out that can't finish is reported rather than ending the app. */
 internal suspend fun signOut(
@@ -275,8 +319,8 @@ private fun AuthenticatedNavigation(
     // (rubric §Navigation rule); the back stack survives when isChecking toggles,
     // preventing navigation position from being lost on app resume.
     val backStack = rememberNavBackStack(Shell)
-    // The PDF reader carries its own player, so the mini-player gives way to it there.
-    val isReaderShowing = backStack.lastOrNull() is DocumentViewer
+    // The PDF reader carries its own player and a PIN needs the room, so the mini-player gives way to both.
+    val isReaderShowing = backStack.lastOrNull().coversPlayer
     val barVisible =
         isMiniPlayerShown(
             isBookLoaded = playerState is PlayerUiState.Loaded,
@@ -428,7 +472,7 @@ private fun UnderStandingOffer(
     screens: @Composable () -> Unit,
 ) {
     val top = backStack.lastOrNull()
-    StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && top !is DocumentViewer, screens = screens)
+    StandingOfferArea(isShellUp = top == Shell, isAllowed = top != Login && !top.coversPlayer, screens = screens)
 }
 
 /**
@@ -586,6 +630,8 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
         backStack = backStack,
         profileRefreshKey = profileRefreshKey,
         onProfileRefreshed = onProfileRefreshed,
+        scope = scope,
+        snackbarHostState = snackbarHostState,
     )
     listeningHistoryEntry(backStack = backStack, onOpenLibrary = onOpenLibrary)
     shelfEntries(backStack)
@@ -631,7 +677,7 @@ private fun BoxScope.AuthenticatedNavOverlays(
     // as NowPlayingBar in AppShell - prevents state divergence between screens
     NowPlayingHost(
         isShellShowing = backStack.lastOrNull() == Shell,
-        isReaderShowing = backStack.lastOrNull() is DocumentViewer,
+        isReaderShowing = backStack.lastOrNull().coversPlayer,
         snackbarHostState = snackbarHostState,
         onNavigateToSeries = { seriesId ->
             backStack.add(SeriesDetail(seriesId))

@@ -97,8 +97,12 @@ import listenup.composeapp.generated.resources.invite_have_invite_prompt
  */
 @Composable
 fun LoginScreen(
-    onChangeServer: suspend () -> Unit,
+    // Null where the server is given: someone joining a device others already use signs in to theirs.
+    onChangeServer: (suspend () -> Unit)?,
     modifier: Modifier = Modifier,
+    title: String = stringResource(Res.string.auth_sign_in),
+    subtitle: String = stringResource(Res.string.auth_sign_in_to_access_your),
+    onBack: (() -> Unit)? = null,
     openRegistration: Boolean = false,
     onRegister: () -> Unit = {},
     // No default: a call site that forgets this ships a visible button that silently does
@@ -137,8 +141,9 @@ fun LoginScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         AuthScaffold(
-            title = stringResource(Res.string.auth_sign_in),
-            subtitle = stringResource(Res.string.auth_sign_in_to_access_your),
+            title = title,
+            subtitle = subtitle,
+            onBack = onBack,
         ) {
             LoginFields(
                 state = state,
@@ -149,12 +154,15 @@ fun LoginScreen(
             LoginFooter(
                 openRegistration = openRegistration,
                 onRegister = onRegister,
-                onChangeServer = {
-                    scope.launch {
-                        suspendRunCatching { onChangeServer() }
-                            .onFailure { snackbarHostState.showSnackbar(it.localizedString()) }
-                    }
-                },
+                onChangeServer =
+                    onChangeServer?.let { change ->
+                        {
+                            scope.launch {
+                                suspendRunCatching { change() }
+                                    .onFailure { snackbarHostState.showSnackbar(it.localizedString()) }
+                            }
+                        }
+                    },
                 showRootReset = showRootResetEntry,
                 onResetRoot = { showRootReset = true },
                 onClaimInvite = onClaimInvite,
@@ -248,7 +256,7 @@ internal fun LoginFields(
 internal fun LoginFooter(
     openRegistration: Boolean,
     onRegister: () -> Unit,
-    onChangeServer: () -> Unit,
+    onChangeServer: (() -> Unit)?,
     showRootReset: Boolean,
     onResetRoot: () -> Unit = {},
     onClaimInvite: (() -> Unit)?,
@@ -299,16 +307,18 @@ internal fun LoginFooter(
         }
     }
 
-    FilledTonalButton(
-        onClick = {
-            haptics.press()
-            onChangeServer()
-        },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-    ) {
-        Icon(ListenUpIcons.Dns, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(Res.string.auth_change_server))
+    if (onChangeServer != null) {
+        FilledTonalButton(
+            onClick = {
+                haptics.press()
+                onChangeServer()
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Icon(ListenUpIcons.Dns, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(Res.string.auth_change_server))
+        }
     }
 
     // Only while the server reports the LISTENUP_ROOT_RESET hatch armed: the operator who just

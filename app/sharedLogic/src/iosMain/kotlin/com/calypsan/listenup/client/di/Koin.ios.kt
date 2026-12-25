@@ -109,6 +109,7 @@ import com.calypsan.listenup.client.presentation.notifications.NotificationPrefs
 import com.calypsan.listenup.client.presentation.notifications.NotificationsViewModel
 import com.calypsan.listenup.client.presentation.profile.EditProfileViewModel
 import com.calypsan.listenup.client.presentation.profile.UserProfileViewModel
+import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
 import com.calypsan.listenup.client.presentation.search.SearchViewModel
 import com.calypsan.listenup.client.presentation.search.SeeAllSearchViewModel
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
@@ -143,10 +144,10 @@ internal actual fun initializeKoin(additionalModules: List<Module>) {
     installUnhandledExceptionLogging()
     configureLogging()
 
-    startProfileGraph(IosProfiles.lastOpen(), additionalModules)
+    IosProfiles.start(additionalModules)
 }
 
-/** Starts Koin with [home]'s graph: at launch, and again for each profile opened after it. */
+/** Starts Koin with [home]'s graph: at launch if one library opens by itself, and for each profile opened after it. */
 internal fun startProfileGraph(
     home: ProfileHome,
     additionalModules: List<Module> = [],
@@ -267,6 +268,8 @@ object KoinHelper {
     fun getRegisterViewModel(): RegisterViewModel = resolve(RegisterViewModel::class)
 
     fun getSetupViewModel(): SetupViewModel = resolve(SetupViewModel::class)
+
+    fun getPinSetupViewModel(): PinSetupViewModel = resolve(PinSetupViewModel::class)
 
     fun getClaimInviteViewModel(): ClaimInviteViewModel = resolve(ClaimInviteViewModel::class)
 

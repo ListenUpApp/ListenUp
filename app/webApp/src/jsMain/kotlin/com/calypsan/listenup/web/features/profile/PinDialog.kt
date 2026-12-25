@@ -1,0 +1,362 @@
+package com.calypsan.listenup.web.features.profile
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.presentation.profiles.NewPinProblem
+import com.calypsan.listenup.client.presentation.profiles.PasswordProblem
+import com.calypsan.listenup.client.presentation.profiles.PasswordReason
+import com.calypsan.listenup.client.presentation.profiles.PinOffer
+import com.calypsan.listenup.client.presentation.profiles.PinProblem
+import com.calypsan.listenup.client.presentation.profiles.PinSetupUiState
+import com.calypsan.listenup.web.design.Button
+import com.calypsan.listenup.web.design.ButtonKind
+import com.calypsan.listenup.web.design.DialogActions
+import com.calypsan.listenup.web.design.DialogForm
+import com.calypsan.listenup.web.design.DialogText
+import com.calypsan.listenup.web.design.LocalToastQueue
+import com.calypsan.listenup.web.design.ModalDialog
+import com.calypsan.listenup.web.design.PasswordField
+import com.calypsan.listenup.web.design.ToastTone
+import com.calypsan.listenup.web.design.describeField
+import com.calypsan.listenup.web.design.fieldErrorId
+import kotlinx.browser.document
+import org.jetbrains.compose.web.attributes.InputType
+import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.Input
+import org.jetbrains.compose.web.dom.Label
+import org.jetbrains.compose.web.dom.P
+import org.jetbrains.compose.web.dom.Span
+import org.jetbrains.compose.web.dom.Text
+import org.w3c.dom.HTMLElement
+
+private const val PIN_LENGTH = 4
+private const val PROOF_ID = "pin-proof"
+private const val NEW_ID = "pin-new"
+private const val AGAIN_ID = "pin-again"
+private const val CANT_CHECK = "ListenUp can’t check your PIN right now. Try again in a moment."
+private const val NO_SERVER = "ListenUp can’t reach your server. Try again in a moment."
+
+/** The dialog over the page, from the button's press until the PIN is saved and a toast has said so. */
+@Composable
+internal fun PinDialogRoute(session: PinSetupSession) {
+    val state by session.state.collectAsState()
+    val offer by session.offer.collectAsState()
+    val toasts = LocalToastQueue.current
+    // Saving the first PIN turns the offer into "change" while the dialog is still up.
+    var hadPin by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state) {
+        when (val now = state) {
+            PinSetupUiState.Starting -> {
+                hadPin = offer == PinOffer.Change
+            }
+
+            is PinSetupUiState.Saved -> {
+                toasts?.show(if (now.isNew) "PIN added" else "PIN changed", ToastTone.Notice)
+                session.onClose()
+            }
+
+            PinSetupUiState.Closed, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
+            is PinSetupUiState.EnterPassword, is PinSetupUiState.EnterCurrentPin, is PinSetupUiState.ChoosePin,
+            -> {
+                return@LaunchedEffect
+            }
+        }
+    }
+
+    if (state.isInDialog) {
+        PinDialog(
+            state = state,
+            hadPin = hadPin,
+            onSubmit = session.onSubmit,
+            onForgotPin = session.onForgotPin,
+            onDismiss = session.onClose,
+        )
+    }
+}
+
+/** What is typed in the dialog so far. */
+private class PinForm {
+    var password by mutableStateOf("")
+    var currentPin by mutableStateOf("")
+    var newPin by mutableStateOf("")
+    var again by mutableStateOf("")
+    var differ by mutableStateOf(false)
+
+    /** What shows it is the account's owner, or nothing while that is unfinished or no longer asked for. */
+    fun proof(state: PinSetupUiState): String =
+        when (state) {
+            is PinSetupUiState.EnterPassword -> password
+
+            is PinSetupUiState.EnterCurrentPin -> currentPin.takeIf { it.length == PIN_LENGTH }.orEmpty()
+
+            PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
+            is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
+            -> ""
+        }
+
+    fun isReady(state: PinSetupUiState): Boolean {
+        val isProven = proof(state).isNotEmpty() || state is PinSetupUiState.ChoosePin
+        return isProven && newPin.length == PIN_LENGTH && again.length == PIN_LENGTH && state.isOnline
+    }
+
+    /** Hands both over to [onSubmit] once the new PIN was typed the same twice. */
+    fun submit(
+        state: PinSetupUiState,
+        onSubmit: (String, String) -> Unit,
+    ) {
+        if (newPin == again) {
+            onSubmit(proof(state), newPin)
+        } else {
+            differ = true
+            again = ""
+            focus(AGAIN_ID)
+        }
+    }
+}
+
+/**
+ * Adding or changing your PIN: what proves it is you, and the new PIN twice, all in one form.
+ *
+ * Nothing typed is lost to a refusal except what was wrong: a new PIN stays while the password is typed again.
+ */
+@Composable
+internal fun PinDialog(
+    state: PinSetupUiState,
+    hadPin: Boolean,
+    onSubmit: (String, String) -> Unit,
+    onForgotPin: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val form = remember { PinForm() }
+
+    // The dialog can open before it is known what to ask for, and "Forgot PIN?" asks for something else.
+    val asksPassword = state is PinSetupUiState.EnterPassword
+    val asksPin = state is PinSetupUiState.EnterCurrentPin
+    LaunchedEffect(asksPassword, asksPin) {
+        if (asksPassword || asksPin) focus(PROOF_ID)
+    }
+
+    LaunchedEffect(state) {
+        if (state is PinSetupUiState.EnterCurrentPin && state.problem is PinProblem.Wrong) {
+            form.currentPin = ""
+            focus(PROOF_ID)
+        }
+    }
+
+    ModalDialog(open = true, title = if (hadPin) "Change PIN" else "Add a PIN", onDismiss = onDismiss) {
+        DialogForm(
+            enabled = form.isReady(state) && !state.isBusy,
+            onSubmit = { form.submit(state, onSubmit) },
+        ) {
+            if (!hadPin) {
+                DialogText(
+                    "Your PIN opens your profile on a device you share. It isn’t used on the web, and it doesn’t " +
+                        "lock the app.",
+                )
+            }
+            if (state is PinSetupUiState.EnterPassword) PasswordProof(state, form.password) { form.password = it }
+            if (state is PinSetupUiState.EnterCurrentPin) {
+                CurrentPinProof(state, form.currentPin, { form.currentPin = it }, onForgotPin)
+            }
+            NewPinFields(form)
+            state.banner(hadPin)?.let { message ->
+                Div(attrs = { classes("edit-error") }) { P(attrs = { attr("role", "alert") }) { Text(message) } }
+            }
+            DialogActions(
+                confirmLabel = confirmLabel(hadPin, state.isBusy),
+                onConfirm = {},
+                onDismiss = onDismiss,
+                confirmEnabled = form.isReady(state),
+                submit = true,
+                busy = state.isBusy,
+            )
+        }
+    }
+}
+
+private fun confirmLabel(
+    hadPin: Boolean,
+    isBusy: Boolean,
+): String =
+    when {
+        isBusy -> if (hadPin) "Changing…" else "Adding…"
+        hadPin -> "Change PIN"
+        else -> "Add PIN"
+    }
+
+@Composable
+private fun NewPinFields(form: PinForm) {
+    PinCells(label = "New PIN", id = NEW_ID, value = form.newPin) {
+        form.newPin = it
+        if (it.length == PIN_LENGTH) focus(AGAIN_ID)
+    }
+    PinCells(
+        label = "New PIN again",
+        id = AGAIN_ID,
+        value = form.again,
+        errorText = if (form.differ) "Those PINs don’t match. Type the new one again." else null,
+    ) {
+        form.again = it
+        form.differ = false
+    }
+}
+
+@Composable
+private fun PasswordProof(
+    state: PinSetupUiState.EnterPassword,
+    value: String,
+    onInput: (String) -> Unit,
+) {
+    if (state.reason == PasswordReason.TOO_MANY_TRIES) {
+        DialogText("Too many tries. Enter your ListenUp password, then choose a new PIN.")
+    }
+    PasswordField(
+        label = "Current password",
+        value = value,
+        onInput = onInput,
+        id = PROOF_ID,
+        autocomplete = "current-password",
+        errorText =
+            when (state.problem) {
+                PasswordProblem.WRONG -> "That password isn’t right. Try again."
+                PasswordProblem.TOO_MANY_TRIES -> "Too many tries. Wait a few minutes, then try again."
+                PasswordProblem.NO_SERVER, PasswordProblem.OTHER, null -> null
+            },
+    )
+}
+
+@Composable
+private fun CurrentPinProof(
+    state: PinSetupUiState.EnterCurrentPin,
+    value: String,
+    onInput: (String) -> Unit,
+    onForgotPin: () -> Unit,
+) {
+    val wrong = state.problem as? PinProblem.Wrong
+    PinCells(
+        label = "Current PIN",
+        id = PROOF_ID,
+        value = value,
+        errorText =
+            wrong?.let {
+                val left = if (it.triesLeft == 1) "1 try left." else "${it.triesLeft} tries left."
+                "That’s not your current PIN. $left"
+            },
+    ) {
+        onInput(it)
+        if (it.length == PIN_LENGTH) focus(NEW_ID)
+    }
+    Div {
+        Button(kind = ButtonKind.Ghost, onClick = onForgotPin, enabled = !state.isChecking) { Text("Forgot PIN?") }
+    }
+}
+
+/**
+ * Four cells over one input, which keeps typing, pasting, deleting and the label as the browser has them.
+ *
+ * The input is text, not a password: a password manager would offer to save the PIN in place of the account's password.
+ */
+@Composable
+private fun PinCells(
+    label: String,
+    id: String,
+    value: String,
+    errorText: String? = null,
+    onInput: (String) -> Unit,
+) {
+    Div(attrs = { classes("f-wrap") }) {
+        Label(attrs = {
+            classes("f-label")
+            attr("for", id)
+        }) { Text(label) }
+        Div(attrs = {
+            classes("pin-cells")
+            if (errorText != null) classes("err")
+        }) {
+            repeat(PIN_LENGTH) { index ->
+                Span(attrs = {
+                    classes("pin-cell")
+                    if (index < value.length) classes("on")
+                    if (index == value.length) classes("next")
+                    attr("aria-hidden", "true")
+                })
+            }
+            Input(type = InputType.Text) {
+                classes("pin-input")
+                value(value)
+                attr("id", id)
+                attr("inputmode", "numeric")
+                attr("autocomplete", "off")
+                describeField(id, errorText = errorText)
+                onInput { event -> onInput(event.value.filter { it in '0'..'9' }.take(PIN_LENGTH)) }
+            }
+        }
+        errorText?.let { message ->
+            Div(attrs = {
+                classes("f-err")
+                attr("id", fieldErrorId(id))
+                attr("role", "alert")
+            }) { Text(message) }
+        }
+    }
+}
+
+private fun focus(id: String) {
+    (document.getElementById(id) as? HTMLElement)?.focus()
+}
+
+private val PinSetupUiState.isInDialog: Boolean
+    get() =
+        when (this) {
+            PinSetupUiState.Starting, is PinSetupUiState.EnterPassword, is PinSetupUiState.EnterCurrentPin,
+            is PinSetupUiState.ChoosePin,
+            -> true
+
+            PinSetupUiState.Closed, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd, is PinSetupUiState.Saved,
+            -> false
+        }
+
+private val PinSetupUiState.isBusy: Boolean
+    get() =
+        when (this) {
+            is PinSetupUiState.EnterPassword -> isSaving
+
+            is PinSetupUiState.EnterCurrentPin -> isChecking
+
+            is PinSetupUiState.ChoosePin -> isSaving
+
+            PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
+            is PinSetupUiState.Saved,
+            -> false
+        }
+
+private val PinSetupUiState.isOnline: Boolean
+    get() =
+        when (this) {
+            is PinSetupUiState.EnterPassword -> isOnline
+
+            is PinSetupUiState.EnterCurrentPin -> isOnline
+
+            PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
+            is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
+            -> true
+        }
+
+/** What went wrong with the whole form rather than with one field. */
+private fun PinSetupUiState.banner(hadPin: Boolean): String? =
+    when {
+        !isOnline && hadPin -> "You’re offline. Changing your PIN needs your server."
+        !isOnline -> "You’re offline. Adding a PIN needs your server."
+        this is PinSetupUiState.EnterPassword && problem == PasswordProblem.NO_SERVER -> NO_SERVER
+        this is PinSetupUiState.EnterPassword && problem == PasswordProblem.OTHER -> "Something went wrong. Try again."
+        this is PinSetupUiState.EnterCurrentPin && problem == PinProblem.CantCheck -> CANT_CHECK
+        this is PinSetupUiState.ChoosePin && problem == NewPinProblem.NO_SERVER -> NO_SERVER
+        this is PinSetupUiState.ChoosePin && problem != null -> "Your PIN wasn’t saved. Try again."
+        else -> null
+    }

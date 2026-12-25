@@ -50,11 +50,13 @@ internal fun AppError.toAppFunctionException(): AppFunctionException =
         is AuthError.SessionNotFound,
         is AuthError.InvalidRefreshToken,
         is AuthError.ServerInstanceChanged,
+        is AuthError.NoProfileOpen,
         -> AppFunctionPermissionRequiredException(message)
 
         is ShelfError.Forbidden,
         is AuthError.PermissionDenied,
         is AuthError.AssistantAccessOff,
+        is AuthError.NotYourProfile,
         -> AppFunctionDeniedException(message)
 
         else -> AppFunctionAppUnknownException(message)

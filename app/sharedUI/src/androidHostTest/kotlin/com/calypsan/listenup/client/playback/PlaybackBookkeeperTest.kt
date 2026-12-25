@@ -36,6 +36,7 @@ private val BOOK = BookId("b1")
 private val DURATION_MS = 120.minutes.inWholeMilliseconds
 private val SAVED_PLACE_MS = 10.minutes.inWholeMilliseconds
 private val LATER_PLACE_MS = 11.minutes.inWholeMilliseconds
+private val IN_END_CREDITS_MS = DURATION_MS - 10.seconds.inWholeMilliseconds
 private val ONE_TICK = 10.seconds
 
 /**
@@ -126,7 +127,7 @@ class PlaybackBookkeeperTest {
             positions.markFinished()
 
             isPlayWanted = false
-            bookkeeper.continuity.broken()
+            saysPlayIsNotWanted(local)
             soundStops(Player.STATE_READY)
             isPlayWanted = true
             soundReturns()
@@ -144,7 +145,7 @@ class PlaybackBookkeeperTest {
             // The app pauses the player that failed. The headset's Play then reaches the player and not the app.
             soundStops(Player.STATE_IDLE)
             isPlayWanted = false
-            bookkeeper.continuity.broken()
+            saysPlayIsNotWanted(local)
             brokenOffByFailure = BOOK
             isPlayWanted = true
             soundReturns()
@@ -160,7 +161,7 @@ class PlaybackBookkeeperTest {
             positions.markFinished()
 
             isPlayWanted = false
-            bookkeeper.continuity.broken()
+            saysPlayIsNotWanted(local)
             soundStops(Player.STATE_IDLE)
             isPlayWanted = true
             soundReturns()
@@ -176,7 +177,7 @@ class PlaybackBookkeeperTest {
 
             soundStops(Player.STATE_BUFFERING)
             isPlayWanted = false
-            bookkeeper.continuity.broken()
+            saysPlayIsNotWanted(local)
             isPlayWanted = true
             soundReturns()
 
@@ -184,15 +185,69 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
-    fun `a book moved by the listener is a new start, though it too waits for audio`() =
+    fun `a finished book the listener moves while it plays stays finished, though it too waits for audio`() =
         withRig {
             plays()
             positions.markFinished()
 
-            // The player tells of the seek before the stop it causes.
-            isMovedTo(LATER_PLACE_MS)
-            soundStops(Player.STATE_BUFFERING)
+            seeksTo(LATER_PLACE_MS)
+
+            positions.row.isFinished shouldBe true
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a finished book moved while it plays, then paused and played, is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+            seeksTo(LATER_PLACE_MS)
+
+            pauses()
+            isPlayWanted = true
             soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book dragged into its end credits and back while it plays is never finished`() =
+        withRig {
+            plays()
+
+            playerPositionMs = IN_END_CREDITS_MS
+            soundStops(Player.STATE_BUFFERING)
+            positions.row.isFinished shouldBe false
+            positions.row.positionMs shouldBe IN_END_CREDITS_MS
+            soundReturns()
+            seeksTo(LATER_PLACE_MS)
+
+            positions.row.isFinished shouldBe false
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a book paused in its end credits while it waits for audio is finished`() =
+        withRig {
+            plays()
+            playerPositionMs = IN_END_CREDITS_MS
+            soundStops(Player.STATE_BUFFERING)
+
+            // Nothing sounds, so the player has only this to tell.
+            isPlayWanted = false
+            saysPlayIsNotWanted(local)
+
+            positions.row.isFinished shouldBe true
+        }
+
+    @Test
+    fun `a pause of the player that is not in use changes nothing`() =
+        withRig {
+            plays()
+            playerPositionMs = IN_END_CREDITS_MS
+            soundStops(Player.STATE_BUFFERING)
+
+            saysPlayIsNotWanted(cast)
 
             positions.row.isFinished shouldBe false
         }
@@ -228,36 +283,6 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
-    fun `a seek of the app's own that came to nothing hides none by the listener`() =
-        withRig {
-            plays()
-            positions.markFinished()
-
-            bookkeeper.continuity.appSeeks(mediaItemIndex = 0, positionMs = SAVED_PLACE_MS)
-            isMovedTo(LATER_PLACE_MS)
-            soundStops(Player.STATE_BUFFERING)
-            soundReturns()
-
-            positions.row.isFinished shouldBe false
-        }
-
-    @Test
-    fun `a seek of the app's own that came to nothing is forgotten once the book has sounded`() =
-        withRig {
-            plays()
-            positions.markFinished()
-
-            bookkeeper.continuity.appSeeks(mediaItemIndex = 0, positionMs = LATER_PLACE_MS)
-            soundStops(Player.STATE_BUFFERING)
-            soundReturns()
-            isMovedTo(LATER_PLACE_MS)
-            soundStops(Player.STATE_BUFFERING)
-            soundReturns()
-
-            positions.row.isFinished shouldBe false
-        }
-
-    @Test
     fun `a book played again from its end is a new start`() =
         withRig {
             plays()
@@ -267,6 +292,115 @@ class PlaybackBookkeeperTest {
             soundReturns()
 
             positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a finished book dragged to its very end, then played again, is a new start`() =
+        withRig {
+            plays()
+            positions.markFinished()
+
+            playerPositionMs = IN_END_CREDITS_MS
+            soundStops(Player.STATE_BUFFERING)
+            reachesTheEnd()
+            playerPositionMs = SAVED_PLACE_MS
+            soundReturns()
+
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `an end told far from the end of the book ends the listen without finishing it`() =
+        withRig {
+            plays()
+            soundStops(Player.STATE_BUFFERING)
+
+            reachesTheEnd()
+
+            progressTracker.isListeningTo(BOOK) shouldBe false
+            positions.row.isFinished shouldBe false
+        }
+
+    @Test
+    fun `a book that plays to its end on a cast device is finished`() =
+        withRig {
+            castsTo()
+            plays(cast)
+            playerPositionMs = IN_END_CREDITS_MS
+
+            // A receiver that is done tells of no end: it goes idle, and still seems to want to play.
+            soundStops(Player.STATE_IDLE, cast)
+
+            positions.row.isFinished shouldBe true
+        }
+
+    @Test
+    fun `a book another app talks over rests where it was, so that its place never outranks another device`() =
+        withRig {
+            plays()
+
+            // Media3 still means to play while another app has the sound: the player is ready and silent.
+            soundStops(Player.STATE_READY)
+
+            progressTracker.isListeningTo(BOOK) shouldBe false
+        }
+
+    @Test
+    fun `a failure while a book waits inside its end credits finishes nothing once it recovers`() =
+        withRig {
+            plays()
+            playerPositionMs = IN_END_CREDITS_MS
+            soundStops(Player.STATE_BUFFERING)
+
+            recoversFromStuck() shouldBe true
+            soundReturns()
+            seeksTo(LATER_PLACE_MS)
+
+            positions.row.isFinished shouldBe false
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a pause before the receiver answers keeps the place the book was cast from`() =
+        withRig {
+            plays()
+            playerPositionMs = LATER_PLACE_MS
+            soundStops(Player.STATE_BUFFERING)
+            castsTo()
+
+            // The cast player stands at 0 until its receiver tells where it is.
+            playerPositionMs = 0L
+            saysPlayIsNotWanted(cast)
+
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `a book closed while it waits for audio leaves nothing for the next start to save`() =
+        withRig {
+            plays()
+            soundStops(Player.STATE_BUFFERING)
+            progressTracker.onPlaybackPaused(BOOK, playerPositionMs, speed = 1f, durationMs = DURATION_MS)
+            val closed = positions.row
+
+            // Loaded again, and paused before it sounds.
+            playerPositionMs = LATER_PLACE_MS
+            saysPlayIsNotWanted(local)
+
+            positions.row shouldBe closed
+        }
+
+    @Test
+    fun `a book another app silences while it waits for audio rests there`() =
+        withRig {
+            plays()
+            soundStops(Player.STATE_BUFFERING)
+
+            local.onPlaybackSuppressionReasonChanged(
+                Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
+            )
+
+            progressTracker.isListeningTo(BOOK) shouldBe false
         }
 
     @Test
@@ -329,7 +463,7 @@ private class BookkeeperRig(
             every { seekTo(any<Long>()) } calls { seekedTo(it.arg(0)) }
         }
 
-    private val progressTracker =
+    val progressTracker =
         ProgressTracker(
             downloadRepository = mock(MockMode.autoUnit),
             positionRepository = positions,
@@ -338,6 +472,15 @@ private class BookkeeperRig(
             nowMillis = { NOW },
             saveDispatcher = Dispatchers.Unconfined,
         )
+
+    private val refusalTracker = PlaybackRefusalTracker()
+    private val transport = ActiveTransport(refusalTracker)
+    private val refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication())
+    private val playbackManager =
+        mock<PlaybackManager> {
+            every { currentBookId } returns knownBook
+            every { currentTimeline } returns MutableStateFlow(null)
+        }
 
     val bookkeeper =
         PlaybackBookkeeper(
@@ -352,30 +495,67 @@ private class BookkeeperRig(
                     override fun stopService() = Unit
                 },
             serviceScope = serviceScope,
-            transport = ActiveTransport(PlaybackRefusalTracker()),
+            transport = transport,
             gainProcessor = GainAudioProcessor(),
-            playbackManager =
-                mock<PlaybackManager> {
-                    every { currentBookId } returns knownBook
-                    every { currentTimeline } returns MutableStateFlow(null)
-                },
+            playbackManager = playbackManager,
             playbackStateWriter = mock(MockMode.autoUnit),
             progressTracker = progressTracker,
             listeningSpans = NoListeningSpans,
             sleepTimerManager = SleepTimerManager(serviceScope),
-            refusalNotifier = PlaybackRefusalNotifier(RuntimeEnvironment.getApplication()),
+            refusalNotifier = refusalNotifier,
             goesOnAfterFailure = { it == brokenOffByFailure },
         )
 
-    private fun seekedTo(positionMs: Long) {
-        seeks++
-        isMovedTo(positionMs)
+    private val errorHandler = PlaybackErrorHandler(progressTracker, tokenProvider = NoTokens)
+
+    /** What the service listens to each player with. */
+    val local: Player.Listener =
+        LocalPlayerListener(
+            localPlayer = { player },
+            serviceScope = serviceScope,
+            bookkeeper = bookkeeper,
+            refusalTracker = refusalTracker,
+            refusalNotifier = refusalNotifier,
+            errorBus = ErrorBus(),
+            errorHandler = errorHandler,
+            progressTracker = progressTracker,
+            playbackManager = playbackManager,
+            onSeek = { _, _ -> },
+        )
+    val cast: Player.Listener = CastPlaybackListener(bookkeeper)
+
+    /** What the hand-off to a cast device does with the listen. */
+    fun castsTo() {
+        bookkeeper.endWaitingListen()
+        transport.handOff(TransportSource.CAST, endOutgoingListen = bookkeeper::endListen)
     }
 
-    /** The player tells of a move, whoever asked for it. */
-    fun isMovedTo(positionMs: Long) {
+    private fun seekedTo(positionMs: Long) {
+        seeks++
         playerPositionMs = positionMs
-        bookkeeper.continuity.moved(mediaItemIndex = 0, positionMs = positionMs)
+    }
+
+    /** The listener moves the playing book, which waits for audio there before it sounds again. */
+    fun seeksTo(positionMs: Long) {
+        playerPositionMs = positionMs
+        soundStops(Player.STATE_BUFFERING)
+        soundReturns()
+    }
+
+    /** The listener pauses the playing book: the player tells of the pause before the stop it causes. */
+    fun pauses() {
+        isPlayWanted = false
+        saysPlayIsNotWanted(local)
+        soundStops(Player.STATE_READY)
+    }
+
+    fun saysPlayIsNotWanted(listener: Player.Listener) =
+        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+
+    /** The player is at the end of what it has, silent already. */
+    fun reachesTheEnd() {
+        playerState = Player.STATE_ENDED
+        local.onPlaybackStateChanged(Player.STATE_ENDED)
     }
 
     val autoRewind =
@@ -388,41 +568,42 @@ private class BookkeeperRig(
 
                     override fun applyResumeSpeed(speed: Float) = Unit
                 },
-            beforeSeek = bookkeeper.continuity::appSeeks,
             timelineProvider = { null },
         )
 
     suspend fun recoversFromStuck(): Boolean =
-        PlaybackErrorHandler(progressTracker, tokenProvider = NoTokens).handle(
+        errorHandler.handle(
             error = PlaybackErrorHandler.ClassifiedError.Stuck("stuck"),
             player = player,
             currentBookId = BOOK,
             bookPositionMs = playerPositionMs,
             bookDurationMs = DURATION_MS,
-            beforeSeek = bookkeeper.continuity::appSeeks,
             onShowError = {},
         )
 
-    fun plays() {
+    fun plays(on: Player.Listener = local) {
         knownBook.value = BOOK
-        soundReturns()
+        soundReturns(on)
     }
 
-    fun soundStops(state: Int) {
+    fun soundStops(
+        state: Int,
+        on: Player.Listener = local,
+    ) {
         playerState = state
         isPlayerPlaying = false
-        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = false)
+        on.onIsPlayingChanged(false)
     }
 
-    fun soundReturns() {
+    fun soundReturns(on: Player.Listener = local) {
         playerState = Player.STATE_READY
         isPlayerPlaying = true
-        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = true)
+        on.onIsPlayingChanged(true)
     }
 
     fun playsBeforeTheBookIsKnown() {
         isPlayerPlaying = true
-        bookkeeper.handleIsPlayingChanged(TransportSource.LOCAL, isPlaying = true)
+        local.onIsPlayingChanged(true)
         knownBook.value = BOOK
     }
 }
@@ -501,6 +682,10 @@ private class OneBookPositions(
                     row.copy(positionMs = update.positionMs, isFinished = false, lastPlayedAtMs = NOW)
                 }
 
+                is PlaybackUpdate.BookFinished -> {
+                    row.copy(positionMs = update.finalPositionMs, isFinished = true, lastPlayedAtMs = NOW)
+                }
+
                 is PlaybackUpdate.Position,
                 is PlaybackUpdate.Speed,
                 is PlaybackUpdate.SpeedReset,
@@ -508,7 +693,6 @@ private class OneBookPositions(
                 is PlaybackUpdate.BoostReset,
                 is PlaybackUpdate.MeasuredGain,
                 is PlaybackUpdate.PlaybackPaused,
-                is PlaybackUpdate.BookFinished,
                 is PlaybackUpdate.MarkComplete,
                 PlaybackUpdate.DiscardProgress,
                 is PlaybackUpdate.DismissFinishedCard,

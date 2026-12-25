@@ -1,0 +1,185 @@
+package com.calypsan.listenup.client.data.profile
+
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.uuid.Uuid
+
+internal const val DEVICE_PIN = "4071"
+internal const val DEVICE_PASSWORD = "correct-pass"
+internal val bensHome = ProfileHome.Own(ProfileId("ben"))
+internal val annasHome = ProfileHome.Original
+internal val annaHerself = ProfilePerson("u-anna", "Anna", "anna@example.com")
+internal val benHimself = ProfilePerson("u-ben", "Ben", "ben@example.com")
+internal val homeServer =
+    KnownServer(
+        url = "http://192.168.1.20:8080",
+        remoteUrl = "https://books.example",
+        instanceId = "i-1",
+        takesNewAccounts = true,
+    )
+internal val cat = ProfilePerson("u-cat", "Cat", "cat@example.com")
+
+private val ProfileHome.name get() = if (this is ProfileHome.Own) id.value else "anna"
+
+/** A process, Anna's library open at first, recording what happens to it. */
+internal class FakeDevice(
+    private val test: TestScope,
+    val folder: Path =
+        Path(SystemTemporaryDirectory, "device-${Uuid.random()}").also { SystemFileSystem.createDirectories(it) },
+    val storage: InMemorySecureStorage = InMemorySecureStorage(),
+    private val opensAtStart: ProfileHome? = annasHome,
+) : ProfileGraphs,
+    ProfileUi {
+    val steps = mutableListOf<String>()
+    val uncaught = mutableListOf<Throwable>()
+    var onOpen: suspend (ProfileHome) -> Unit = {}
+    var onLeave: () -> Unit = {}
+    var onClose: () -> Unit = {}
+    var current: ProfileHome? = opensAtStart
+        private set
+    val accounts = mutableMapOf<String, FakeAccount>()
+    val registry = ProfileRegistry(folder)
+    val device =
+        SharedDevice(
+            registry = registry,
+            graphs = this,
+            ui = this,
+            storage = storage,
+            eraser = ProfileEraser(folder, storage, Path(folder, "listenup.db")),
+            scope =
+                CoroutineScope(
+                    SupervisorJob() + StandardTestDispatcher(test.testScheduler) +
+                        CoroutineExceptionHandler { _, e -> uncaught += e },
+                ),
+            openAtStart = opensAtStart,
+        )
+
+    init {
+        accounts["anna"] = FakeAccount(lock(annasHome), annaHerself)
+        accounts["ben"] = FakeAccount(lock(bensHome), benHimself)
+    }
+
+    /** Ben is here as well, and both have a DEVICE_PIN. */
+    suspend fun shared() =
+        apply {
+            registry.add(bensHome, benHimself)
+            SystemFileSystem.createDirectories(profileFolder(folder, bensHome))
+            [annasHome, bensHome].forEach { lock(it).keep(newPinRecord(DEVICE_PIN)) }
+        }
+
+    fun restarted() = FakeDevice(test, folder, storage, opensAtStart = registry.atStart())
+
+    fun lock(home: ProfileHome) = ProfilePinLock(ProfileSecureStorage(storage, home))
+
+    fun listed(home: ProfileHome) = registry.profiles().first { it.home == home }
+
+    /** The sign-in screens sign [person] in to whatever is open. */
+    fun signsIn(
+        person: ProfilePerson,
+        accountPin: String? = null,
+    ) = accounts.getValue(checkNotNull(current).name).also { account ->
+        account.signedIn = person
+        account.accountPin = accountPin
+    }
+
+    override suspend fun open(home: ProfileHome): ProfileAccount {
+        check(current == null) { "two profiles open at once" }
+        current = home
+        steps += "open ${home.name}"
+        onOpen(home)
+        if (home is ProfileHome.Own) SystemFileSystem.createDirectories(profileFolder(folder, home))
+        return accounts.getOrPut(home.name) { FakeAccount(lock(home), null) }
+    }
+
+    override fun account() = accounts.getValue(checkNotNull(current).name)
+
+    override suspend fun close() {
+        steps += "close ${checkNotNull(current).name}"
+        onClose()
+        delay(5)
+        current = null
+    }
+
+    override suspend fun leave() {
+        steps += "leave"
+        onLeave()
+    }
+
+    override suspend fun enter(stage: DeviceStage) {
+        steps +=
+            when (stage) {
+                is DeviceStage.Library -> "enter Library"
+                DeviceStage.List -> "enter List"
+                is DeviceStage.SigningIn -> "enter SigningIn"
+                DeviceStage.Moving -> "enter Moving"
+            }
+    }
+}
+
+internal class FakeAccount(
+    private val lock: ProfilePinLock,
+    var signedIn: ProfilePerson?,
+) : ProfileAccount {
+    var accountPin: String? = null
+    var unsent = false
+    var offline = false
+    var signedOut = false
+    var onServer: KnownServer? = null
+    var typedPassword: String? = DEVICE_PASSWORD
+    var pinProvenBy: String? = null
+
+    override suspend fun person() = signedIn
+
+    override suspend fun server() = onServer
+
+    override suspend fun startOn(server: KnownServer) {
+        onServer = server
+    }
+
+    override fun holdTypedPassword() = Unit
+
+    override fun typedPassword() = typedPassword
+
+    override suspend fun signIn(
+        email: String,
+        password: String,
+    ): AppResult<Unit> =
+        if (email == signedIn?.email && password == DEVICE_PASSWORD) {
+            AppResult.Success(Unit)
+        } else {
+            AppResult.Failure(AuthError.InvalidCredentials())
+        }
+
+    override suspend fun refreshPin(): AppResult<Unit> {
+        if (offline) return AppResult.Failure(TransportError.NetworkUnavailable())
+        accountPin?.let { lock.keep(newPinRecord(it)) }
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun setPin(
+        pin: String,
+        password: String,
+    ): AppResult<Unit> {
+        accountPin = pin
+        pinProvenBy = password
+        lock.keep(newPinRecord(pin))
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun sendUnsent() = !unsent
+
+    override suspend fun signOut() {
+        signedOut = true
+    }
+}

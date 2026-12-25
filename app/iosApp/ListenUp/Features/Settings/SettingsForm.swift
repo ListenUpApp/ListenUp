@@ -40,18 +40,7 @@ struct SettingsForm: View {
             aboutSection(observer)
             signOutSection(observer)
         }
-        .confirmationDialog(
-            String(localized: "settings.sign_out_confirm_title"),
-            isPresented: $showingSignOutConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button(String(localized: "common.sign_out"), role: .destructive) {
-                Task { await observer.signOut() }
-            }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "settings.are_you_sure_you_want"))
-        }
+        .signOutConfirmation(isPresented: $showingSignOutConfirmation)
     }
 
     // MARK: - Account header

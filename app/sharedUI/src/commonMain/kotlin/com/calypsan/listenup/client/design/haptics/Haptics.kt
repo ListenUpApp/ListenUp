@@ -30,6 +30,9 @@ interface Haptics {
 
     /** A deliberate action completed — a download started, a delete confirmed, a book shelved. */
     fun commit()
+
+    /** What was entered is wrong: a firm double buzz, never used for anything that worked. */
+    fun reject()
 }
 
 /** [Haptics] backed by a Compose [HapticFeedback]. Gating lives in the supplied [feedback]. */
@@ -58,6 +61,8 @@ internal class HapticFeedbackHaptics(
     // iOS maps this verb to `.success` — Apple's notification family is what "a task completed"
     // means there. The divergence is the point; don't "fix" either side into parity.
     override fun commit() = feedback.performHapticFeedback(HapticFeedbackType.Confirm)
+
+    override fun reject() = feedback.performHapticFeedback(HapticFeedbackType.Reject)
 }
 
 /** A [Haptics] that does nothing — the default on platforms/contexts without haptics (Desktop). */
@@ -73,4 +78,6 @@ internal object NoOpHaptics : Haptics {
     override fun thresholdActivate() = Unit
 
     override fun commit() = Unit
+
+    override fun reject() = Unit
 }

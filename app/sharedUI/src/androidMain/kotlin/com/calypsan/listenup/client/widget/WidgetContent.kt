@@ -118,6 +118,24 @@ internal fun WidgetContent(
     }
 }
 
+/**
+ * The widget while nobody's profile is open: no book and no cover, only [words] and the way into the app. The smallest
+ * sizes have room for [shortWords] alone.
+ */
+@Composable
+internal fun ChooseProfileContent(
+    words: String,
+    shortWords: String,
+    actions: WidgetActions?,
+) {
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    val layout = widgetLayout(LocalSize.current, fontScale, hasUpNext = false)
+    val colors = widgetColors(usesWallpaperColors = false)
+    Surface(colors = colors, layout = layout, onClick = actions?.openApp(), label = words) {
+        Invitation(layout, colors, Invite.chooseProfile(words, shortWords))
+    }
+}
+
 /** The widget's surface: one tap target, which TalkBack reads as [label]. */
 @Composable
 private fun Surface(
@@ -464,7 +482,7 @@ private data class Invite(
     val title: String,
     /** The title where there is room for two words. */
     val shortTitle: String,
-    val hint: String,
+    val hint: String?,
     /** Whether the 2×2 has room for the hint under the title. */
     val hintFitsSquare: Boolean,
     val picture: @Composable (side: Dp, colors: WidgetColors) -> Unit,
@@ -486,6 +504,13 @@ private data class Invite(
                     )
                 }
             }
+
+        fun chooseProfile(
+            words: String,
+            shortWords: String,
+        ) = Invite(title = words, shortTitle = shortWords, hint = null, hintFitsSquare = false) { side, _ ->
+            Image(ImageProvider(R.drawable.widget_app_mark), null, GlanceModifier.size(side))
+        }
 
         fun signIn(strings: WidgetStrings) =
             Invite(
@@ -559,15 +584,18 @@ private fun Invitation(
                     color = colors.onSurface,
                     weight = FontWeight.Medium,
                     align = TextAlign.Center,
-                )
-                Label(
-                    text = invite.hint,
-                    size = 14.sp,
-                    color = colors.onSurfaceVariant,
-                    modifier = GlanceModifier.padding(top = 4.dp),
                     maxLines = 2,
-                    align = TextAlign.Center,
                 )
+                if (invite.hint != null) {
+                    Label(
+                        text = invite.hint,
+                        size = 14.sp,
+                        color = colors.onSurfaceVariant,
+                        modifier = GlanceModifier.padding(top = 4.dp),
+                        maxLines = 2,
+                        align = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -583,7 +611,7 @@ private fun InviteText(
     // Where large text wraps even the time left, only the short title is sure to fit.
     val title = if (layout.timeLines > 1) invite.shortTitle else invite.title
     Label(text = title, size = 16.sp, color = colors.onSurface, weight = FontWeight.Medium, maxLines = 2)
-    if (hint && !layout.isLargeText) {
+    if (hint && invite.hint != null && !layout.isLargeText) {
         Label(
             text = invite.hint,
             size = 14.sp,

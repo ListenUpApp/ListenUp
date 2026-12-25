@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.domain.FinishedPolicy
 import kotlin.math.abs
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,6 +49,7 @@ internal class HeldBookResume(
     private val engineBound: StateFlow<Boolean> = readout.engineBound
     private val pendingStart: StateFlow<PlaybackStart> = readout.pendingStart
     private val savedPosition: StateFlow<PlaybackPosition?> = readout.savedPosition
+    private val durationMs: StateFlow<Long> = readout.durationMs
 
     /**
      * The newest position-row stamp this device accounts for on the engine-bound book: the row it bound with, then
@@ -94,10 +96,28 @@ internal class HeldBookResume(
     }
 
     /**
+     * Where the listener's Play starts [loaded] when it has to be prepared: where they moved it since, else its saved
+     * place. A finished book starts over, unless a failure broke off its listen, which no failed Retry or dismissal
+     * ends. A finish on another device since does end it, and so does having nothing left to hear.
+     */
+    fun startOnPlay(loaded: PlayerSessionState.Loaded): PlaybackStart {
+        val isOver = newerPositionFromElsewhere(loaded.bookId)?.isFinished == true || isAtItsEnd(loaded.bookId)
+        val pending = pendingStart.value.takeUnless { loaded.phase == PlayerPhase.Finished } ?: PlaybackStart.Resume
+        return if (pending == PlaybackStart.Resume && !isOver && goesOn(loaded.bookId)) PlaybackStart.GoOn else pending
+    }
+
+    /** Whether [bookId] is finished, and saved where nothing is left to hear. A finish in the credits is saved there. */
+    private fun isAtItsEnd(bookId: BookId): Boolean {
+        val row = savedPosition.value?.takeIf { it.bookId == bookId.value && it.isFinished } ?: return false
+        return FinishedPolicy.failureEndsBook(row.positionMs, durationMs.value)
+    }
+
+    /**
      * Where [loaded] starts again after a failure: a pending move the listener made since, which was never saved; else
      * the saved place, when another device's is newer; else the engine's own place, unless that is 0 (a reset player,
-     * never a reason to lose the saved place). A book the engine never took replays the pending start, like Play. This is
-     * no new listen when it [goesOn] with one the failure broke off.
+     * never a reason to lose the saved place). A book the engine never took replays the pending start, like Play, which
+     * the bar's Retry takes for the listen a failure broke off, if there is one ([PlayerRetry.fromBar]). The engine's
+     * place is no new listen either when it [goesOn] with one.
      */
     fun restart(loaded: PlayerSessionState.Loaded): PlaybackStart {
         val pending = pendingStart.value

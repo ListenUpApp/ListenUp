@@ -299,16 +299,20 @@ internal class JumpRig(
         val asked = player.calls.drop(callsSettled)
         callsSettled = player.calls.size
         val isSeek = asked.any { it is FakePlayer.Call.SeekTo } && asked.none { it is FakePlayer.Call.Load }
-        if (isServiceUp && isSeek && manager.playing.value) [false, true].forEach(::serviceReports)
+        if (isServiceUp && isSeek && manager.playing.value) serviceWaitsForAudio()
         testScope.runCurrent()
     }
 
     /** Android's player runs out of audio and gets more, and the service says so. */
     fun waitForAudio() {
-        val bookId = checkNotNull(session.session.currentBookId)
-        tracker.onPlaybackPaused(bookId, playheadMs, speed = 1f, durationMs = BOOK_MS)
-        tracker.onPlaybackWentOn(bookId, playheadMs, speed = 1f, durationMs = BOOK_MS)
+        serviceWaitsForAudio()
         testScope.runCurrent()
+    }
+
+    private fun serviceWaitsForAudio() {
+        val bookId = checkNotNull(session.session.currentBookId)
+        tracker.onPositionUpdate(bookId, playheadMs, speed = 1f)
+        tracker.onPlaybackWentOn(bookId, playheadMs, speed = 1f, durationMs = BOOK_MS)
     }
 
     /** The listener pauses the book that plays. */

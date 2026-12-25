@@ -27,6 +27,8 @@ internal data class WidgetPicture(
     /** The space the launcher really gives a widget it promised [size]. */
     val shownIn: DpSize = size,
     val loadingUsesWallpaper: Boolean = false,
+    /** What the widget says while nobody's profile is open; it then has no [model]. */
+    val chooseProfile: String? = null,
 ) {
     private val context: Context by lazy {
         val base = ApplicationProvider.getApplicationContext<Context>()
@@ -39,7 +41,7 @@ internal data class WidgetPicture(
         base.createConfigurationContext(configuration)
     }
 
-    suspend fun compose(): RemoteViews = StillWidget(model, loadingUsesWallpaper).compose(context, size = size)
+    suspend fun compose(): RemoteViews = StillWidget(this).compose(context, size = size)
 
     fun show(composed: RemoteViews): View {
         val density = context.resources.displayMetrics.density
@@ -83,15 +85,21 @@ internal suspend fun drawWidgets(
 }
 
 private class StillWidget(
-    private val model: WidgetModel?,
-    private val loadingUsesWallpaper: Boolean,
+    private val picture: WidgetPicture,
 ) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
-    ) = provideContent { WidgetContent(model, AppWidgetActions(context), loadingUsesWallpaper) }
+    ) = provideContent {
+        val words = picture.chooseProfile
+        if (words == null) {
+            WidgetContent(picture.model, AppWidgetActions(context), picture.loadingUsesWallpaper)
+        } else {
+            ChooseProfileContent(words, "Choose a profile", AppWidgetActions(context))
+        }
+    }
 }
 
 internal fun View.descendants(): Sequence<View> =

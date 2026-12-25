@@ -15,6 +15,9 @@ struct LoginView: View {
 
     let openRegistration: Bool
 
+    /// Set for someone joining a device others already use: Cancel takes them back to the others, in place of Servers.
+    let joining: JoiningDevice?
+
     /// Whether the listener has typed anything or is entering an invite code.
     @Binding var isInUse: Bool
 
@@ -35,8 +38,9 @@ struct LoginView: View {
 
     // MARK: - Initialization
 
-    init(openRegistration: Bool = false, isInUse: Binding<Bool> = .constant(false)) {
+    init(openRegistration: Bool = false, joining: JoiningDevice? = nil, isInUse: Binding<Bool> = .constant(false)) {
         self.openRegistration = openRegistration
+        self.joining = joining
         _isInUse = isInUse
         // ViewModel initialized immediately, not in onAppear
         // Uses Dependencies.shared since @Environment isn't available in init
@@ -57,11 +61,10 @@ struct LoginView: View {
     var body: some View {
         AuthScaffold(
             deep: true,
-            leadingAction: AuthNav(label: String(localized: "connect.servers")) {
-                changeServer()
-            }
+            leadingAction: joining.map { AuthNav(label: String(localized: "common.cancel"), action: $0.onCancel) }
+                ?? AuthNav(label: String(localized: "connect.servers")) { changeServer() }
         ) {
-            AuthIntro(title: String(localized: "auth.sign_in"))
+            AuthIntro(title: joining?.title ?? String(localized: "auth.sign_in"), subtitle: joining?.subtitle)
 
             // serverSubtitle omitted: ServerConfig has no synchronous currentServerHost
             // accessor (only async getServerUrl/getActiveUrl). Pending a follow-up to

@@ -65,6 +65,9 @@ internal class ProfileRegistry(
     /** The home of someone who was being added and never finished. */
     fun joining(): ProfileHome.Own? = read().joining
 
+    /** The server of the library that was open last. */
+    fun server(): KnownServer? = read().server
+
     /** Lists [home] last: people keep the order they were added in. */
     fun add(
         home: ProfileHome.Own,
@@ -88,8 +91,11 @@ internal class ProfileRegistry(
             all.copy(profiles = left)
         }
 
-    /** Forgets every profile and lists [home] alone, signed out, as on a new device. */
-    fun startAfresh(home: ProfileHome.Own) = update { Listing(last = home, profiles = [ListedProfile(home)]) }
+    /** Forgets every profile and lists [home] alone, signed out. The server stays, as it does at any sign-out. */
+    fun startAfresh(home: ProfileHome.Own) =
+        update { Listing(last = home, profiles = [ListedProfile(home)], server = it.server) }
+
+    fun rememberServer(server: KnownServer) = update { it.copy(server = server) }
 
     fun describe(
         home: ProfileHome,
@@ -147,6 +153,7 @@ private data class Listing(
     val profiles: List<ListedProfile> = [ListedProfile(ProfileHome.Original)],
     val nobodyOpen: Boolean = false,
     val joining: ProfileHome.Own? = null,
+    val server: KnownServer? = null,
 ) {
     fun lists(home: ProfileHome) = profiles.any { it.home == home }
 
@@ -162,6 +169,7 @@ private data class RegistryFile(
     @SerialName("profiles") val profiles: List<RegistryEntry>,
     @SerialName("nobodyOpen") val nobodyOpen: Boolean = false,
     @SerialName("joining") val joining: String? = null,
+    @SerialName("server") val server: KnownServer? = null,
 )
 
 /** One listed profile. A null [id] is the original home. */
@@ -181,6 +189,7 @@ private fun RegistryFile.toListing(): Listing {
         profiles = listed,
         nobodyOpen = nobodyOpen,
         joining = joining?.let { ProfileHome.Own(ProfileId(it)) },
+        server = server,
     )
 }
 
@@ -190,6 +199,7 @@ private fun Listing.toFile() =
         profiles = profiles.map { RegistryEntry(it.home.key, it.person, it.failedOpens) },
         nobodyOpen = nobodyOpen,
         joining = joining?.key,
+        server = server,
     )
 
 private fun homeOf(id: String?): ProfileHome = id?.let { ProfileHome.Own(ProfileId(it)) } ?: ProfileHome.Original

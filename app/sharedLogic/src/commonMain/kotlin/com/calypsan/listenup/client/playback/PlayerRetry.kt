@@ -81,10 +81,17 @@ internal class PlayerRetry(
         ask = null
     }
 
-    /** The listener paused a book on its way to audio: nothing is asked for, and a listen a failure broke off is over. */
-    private fun pausedOnTheWay() {
-        takenBack()
+    /** The book starts anew: there is no listen left to go on with. */
+    fun listenOver() {
         brokenOff = null
+    }
+
+    /**
+     * The book was closed, or paused on its way to audio: nothing is asked for, and a listen a failure broke off is over.
+     */
+    fun letGo() {
+        takenBack()
+        listenOver()
     }
 
     /** The listener pressed play/pause on [loaded], which a Play would start from [pending]. */
@@ -93,11 +100,9 @@ internal class PlayerRetry(
         pending: PlaybackStart,
     ) {
         when (loaded.phase) {
-            PlayerPhase.Paused, PlayerPhase.Restored -> asked(loaded.bookId, pending)
+            PlayerPhase.Paused, PlayerPhase.Restored, PlayerPhase.Finished -> asked(loaded.bookId, pending)
 
-            PlayerPhase.Finished -> asked(loaded.bookId, PlaybackStart.Resume)
-
-            PlayerPhase.Buffering, PlayerPhase.Reconnecting -> pausedOnTheWay()
+            PlayerPhase.Buffering, PlayerPhase.Reconnecting -> letGo()
 
             // A pause of these shows as Paused, which takes the ask back.
             PlayerPhase.Playing, PlayerPhase.SleepFading -> Unit
@@ -154,18 +159,21 @@ internal class PlayerRetry(
         }
     }
 
-    /** The bar's Retry on [loaded]: again from [start], where the bar shows it, or else where the listener asked for it. */
+    /**
+     * The bar's Retry on [loaded]: again from [start], where the bar shows it, or else where the listener asked for it.
+     * With nothing asked for any more, it is a Play, from [startOnPlay].
+     */
     fun fromBar(
         loaded: PlayerSessionState.Loaded,
-        pending: PlaybackStart,
         start: PlaybackStart,
+        startOnPlay: PlaybackStart,
     ) {
         val cause =
             (loaded.phase as? PlayerPhase.Failed)?.error ?: (loaded.phase as? PlayerPhase.Unavailable)?.reason
         // The phase lags a Retry made in this same tick: its load is already on its way.
         if (cause == null || !cause.canBeRetried() || stage.value is SessionStage.Preparing) return
-        val picked = pending.takeUnless { it == PlaybackStart.Resume }
-        val asked = ListenerAsk(loaded.bookId, picked ?: askFor(loaded.bookId)?.start ?: PlaybackStart.Resume)
+        val picked = startOnPlay.takeIf { it is PlaybackStart.At || it is PlaybackStart.Moved }
+        val asked = ListenerAsk(loaded.bookId, picked ?: askFor(loaded.bookId)?.start ?: startOnPlay)
         val from = start.takeUnless { it == PlaybackStart.Resume } ?: asked.start
         again(asked, from, probe = cause.isCurableByNetwork())
     }

@@ -23,9 +23,14 @@ final class QuickActionRouter {
     private(set) var pendingBookId: String?
 
     private let bundleIdentifier: String
+    private let isOutsideLibraries: () -> Bool
 
-    init(bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "com.calypsan.listenup.client.ios") {
+    init(
+        bundleIdentifier: String = Bundle.main.bundleIdentifier ?? "com.calypsan.listenup.client.ios",
+        isOutsideLibraries: @escaping () -> Bool = { ProfileHost.shared.isOutsideLibraries }
+    ) {
         self.bundleIdentifier = bundleIdentifier
+        self.isOutsideLibraries = isOutsideLibraries
     }
 
     /// Records a tapped item. False when it is not one of ours (the system still opens the app).
@@ -34,7 +39,8 @@ final class QuickActionRouter {
         guard let bookId = RecentBookQuickActions.bookId(from: item, bundleIdentifier: bundleIdentifier) else {
             return false
         }
-        pendingBookId = bookId
+        // The book is the last listener's, and whoever opens a library next may be someone else.
+        if !isOutsideLibraries() { pendingBookId = bookId }
         return true
     }
 

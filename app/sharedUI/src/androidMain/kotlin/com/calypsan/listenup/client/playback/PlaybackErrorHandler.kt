@@ -178,8 +178,6 @@ class PlaybackErrorHandler(
      *
      * [bookDurationMs] is the whole book's length, or 0 when unknown: a failure in the book's last
      * second ([FinishedPolicy.failureEndsBook]) finishes it rather than surfacing an error.
-     *
-     * [beforeSeek] is told where a recovery is about to send the player, so that is not taken for the listener's seek.
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun handle(
@@ -188,7 +186,6 @@ class PlaybackErrorHandler(
         currentBookId: BookId?,
         bookPositionMs: Long,
         bookDurationMs: Long,
-        beforeSeek: (mediaItemIndex: Int, positionMs: Long) -> Unit,
         onShowError: (AppError) -> Unit,
     ): Boolean {
         // ALWAYS save position first - position is sacred.
@@ -199,7 +196,9 @@ class PlaybackErrorHandler(
         // whose stream died before its first byte) has no new place, and saving its untouched start would create
         // a row that syncs as "started".
         currentBookId?.takeIf { progressTracker.sessionState.value.bookIdOrNull == it }?.let { bookId ->
-            progressTracker.savePositionNow(bookId, bookPositionMs, bookDurationMs)
+            // Without the duration, so that a place in the end credits finishes nothing: the player may recover, and the
+            // listener go back from there. The stop that follows a failure for good finishes the book.
+            progressTracker.savePositionNow(bookId, bookPositionMs, durationMs = 0L)
             logger.debug { "Position saved before error handling: $bookPositionMs" }
         }
 
@@ -302,7 +301,6 @@ class PlaybackErrorHandler(
                     stuck.prepare()
 
                     if (currentPosition > 0) {
-                        beforeSeek(currentMediaItemIndex, currentPosition)
                         stuck.seekTo(currentMediaItemIndex, currentPosition)
                     }
 
