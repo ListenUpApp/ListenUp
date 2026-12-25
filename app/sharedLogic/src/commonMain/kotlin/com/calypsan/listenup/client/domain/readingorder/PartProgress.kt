@@ -103,6 +103,23 @@ internal fun partProgressOf(
     }
 }
 
+/**
+ * How far into [part] its listener is, when [place] was saved while they listened to it as an entry of its own; null when
+ * there is nothing to go on with. Their latest listening decides, so a part, or a whole book, that they had finished
+ * before and began again is in progress. It isn't at the part's start, where its end leaves the place, nor once half its
+ * ending is past, nor when [mark] says something about the part since.
+ */
+internal fun progressWhereLeft(
+    part: BookStretch,
+    place: SavedPlace,
+    mark: PartMark = PartMark(),
+): PartProgress.InProgress? {
+    val endingMs = minOf(ENDING_MS, part.lengthMs)
+    val isInside = place.positionMs > part.startMs && place.positionMs < part.endMs - endingMs / 2
+    val isMarkedSince = listOfNotNull(mark.finishedAtMs, mark.countsFromMs).any { it >= place.savedAtMs }
+    return if (isInside && !isMarkedSince) part.inProgressAt(place.positionMs) else null
+}
+
 /** This mark once the part is marked as finished. */
 internal fun PartMark.markedFinished(nowMs: Long): PartMark = copy(finishedAtMs = nowMs)
 

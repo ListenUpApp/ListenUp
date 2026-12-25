@@ -3,14 +3,17 @@ package com.calypsan.listenup.client.domain.usecase.readingorder
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.LoadedBook
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.readingorder.FollowedOrder
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderResolver
+import com.calypsan.listenup.client.domain.readingorder.toReadingState
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,10 +35,12 @@ private const val STOP_TIMEOUT_MS = 5_000L
  * The orders the reader follows, and where they are with the books in them.
  *
  * @property states by book. One that isn't there is unfinished.
+ * @property partStates the same for the parts of books in them, by entry.
  */
 internal data class FollowedReading(
     val orders: List<FollowedOrder> = [],
     val states: Map<BookId, BookReadingState> = emptyMap(),
+    val partStates: Map<ReadingOrderEntryId, BookReadingState> = emptyMap(),
 )
 
 /**
@@ -83,12 +88,21 @@ internal class ObserveFollowedReadingUseCase(
             .map { [hierarchy, orders] -> ReadingOrderResolver(hierarchy, orders).followed() }
             .distinctUntilChanged()
             .flatMapLatest { followed ->
-                val books = followed.flatMapTo(HashSet()) { order -> order.places.map { it.bookId } }
+                val [parts, books] = followed.flatMap { it.places }.partition { it.part != null }
                 combine(
-                    readingOrderRepository.observeReadingStates(books),
+                    readingOrderRepository.observeReadingStates(books.mapTo(HashSet()) { it.bookId }),
+                    observePartStates(parts.mapNotNull { it.part }),
                     loadedUnfinishedBook(),
-                ) { states, loaded -> FollowedReading(followed, states.withLoaded(loaded)) }
+                ) { states, partStates, loaded -> FollowedReading(followed, states.withLoaded(loaded), partStates) }
             }
+
+    private fun observePartStates(
+        parts: List<ReadingOrderEntry.Part>,
+    ): Flow<Map<ReadingOrderEntryId, BookReadingState>> =
+        readingOrderRepository
+            .observePartProgress(parts)
+            .map { progress -> progress.mapValues { it.value.toReadingState() } }
+            .distinctUntilChanged()
 
     /** The unfinished book in the player: its first position may take a while to be saved. */
     private fun loadedUnfinishedBook(): Flow<BookId?> =

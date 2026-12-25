@@ -9,13 +9,20 @@ import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
 import com.calypsan.listenup.client.domain.model.ShelfCover
+import com.calypsan.listenup.client.domain.readingorder.SavedPlace
+import com.calypsan.listenup.client.domain.readingorder.progressWhereLeft
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
+import com.calypsan.listenup.client.domain.repository.MarkedPart
+import com.calypsan.listenup.client.domain.repository.ReadingOrderParts
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,11 +48,13 @@ private const val SHOWCASE_OVERSCAN = 4
  * @property bookRepository Repository for fetching book details
  * @property playbackPositionDao DAO for playback positions
  * @property downloadRepository whether each card's book is on this device
+ * @property readingOrderParts the parts of books that places were saved in
  */
 internal class HomeRepositoryImpl(
     private val bookRepository: BookRepository,
     private val playbackPositionDao: PlaybackPositionDao,
     private val downloadRepository: DownloadRepository,
+    private val readingOrderParts: ReadingOrderParts,
 ) : HomeRepository {
     private val logger = KotlinLogging.logger {}
 
@@ -105,7 +114,17 @@ internal class HomeRepositoryImpl(
                     combine(
                         bookRepository.observeBookListItems(positions.map { it.bookId.value }),
                         downloadRepository.observeAllStatuses(),
-                    ) { books, downloads -> continueListeningItemsOf(positions, books, downloads) }
+                        readingOrderParts.observeParts(
+                            positions.mapNotNullTo(HashSet()) { it.readingOrderEntryId?.let(::ReadingOrderEntryId) },
+                        ),
+                    ) { books, downloads, parts ->
+                        continueListeningItemsOf(
+                            positions = positions,
+                            books = books,
+                            downloads = downloads,
+                            parts = parts,
+                        )
+                    }
                 }
             }
 
@@ -114,16 +133,35 @@ internal class HomeRepositoryImpl(
      * synced into Room (dropping it made the shelf look half-empty), left out when [BookProgress] says it is finished
      * (the flag or the end credits), [ContinueListeningItem.Ready] otherwise. Never-started books never get here: the
      * candidate query only returns positions past the start.
+     *
+     * A place reached in a part of a book is about that part: the book is on the shelf for as long as the part is in
+     * progress, finished or not. When the part is no longer in any order, the place is the book's again.
      */
     private fun continueListeningItemsOf(
         positions: List<PlaybackPositionEntity>,
         books: List<BookListItem>,
         downloads: Map<String, BookDownloadStatus>,
+        parts: List<MarkedPart>,
     ): List<ContinueListeningItem> {
         val bookMap = books.associateBy { it.id.value }
+        val partsById = parts.associateBy { it.part.id.value }
         return positions.mapNotNull { position ->
             val book =
                 bookMap[position.bookId.value] ?: return@mapNotNull ContinueListeningItem.Loading(position.bookId.value)
+            val left = partsById[position.readingOrderEntryId]
+            if (left != null) {
+                val inProgress = left.inProgressAt(position) ?: return@mapNotNull null
+                return@mapNotNull ContinueListeningItem.Ready(
+                    bookId = position.bookId.value,
+                    book =
+                        toContinueListeningBook(
+                            position = position,
+                            book = book,
+                            downloads = downloads,
+                            part = inProgress,
+                        ),
+                )
+            }
             // Only a finished book leaves. A started book whose length is not measured yet stays, at 0%: losing your
             // place on the shelf is worse than a bar that has nothing to show yet.
             if (BookProgress.of(position.positionMs, book.duration, position.isFinished) is BookProgress.Finished) {
@@ -140,6 +178,7 @@ internal class HomeRepositoryImpl(
         position: PlaybackPositionEntity,
         book: BookListItem,
         downloads: Map<String, BookDownloadStatus>,
+        part: BookPartInProgress? = null,
     ): ContinueListeningBook =
         ContinueListeningBook(
             bookId = position.bookId.value,
@@ -152,5 +191,16 @@ internal class HomeRepositoryImpl(
             totalDurationMs = book.duration,
             lastPlayedAtMs = position.lastPlayedAt ?: position.updatedAt,
             isDownloaded = downloads[position.bookId.value] is BookDownloadStatus.Completed,
+            part = part,
         )
+}
+
+private fun MarkedPart.inProgressAt(position: PlaybackPositionEntity): BookPartInProgress? {
+    val place = SavedPlace(position.positionMs, position.lastPlayedAt ?: position.updatedAt)
+    val progress = progressWhereLeft(part.stretch, place, mark) ?: return null
+    return BookPartInProgress(
+        part = BookPart(entryId = part.id.value, name = part.name),
+        percent = progress.percent,
+        remainingMs = progress.remainingMs,
+    )
 }

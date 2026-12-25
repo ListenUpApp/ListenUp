@@ -12,13 +12,17 @@ import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.BookEntityMapper
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.repository.BookDetailJoinSources
 import com.calypsan.listenup.client.data.repository.BookRepositoryImpl
 import com.calypsan.listenup.client.data.repository.ContributorRepositoryImpl
+import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
+import com.calypsan.listenup.client.data.repository.ReadingOrderEdits
+import com.calypsan.listenup.client.data.repository.ReadingOrderPartsImpl
 import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.client.data.repository.SeriesRepositoryImpl
 import com.calypsan.listenup.client.data.sync.ClientSyncDomainRegistry
@@ -33,9 +37,11 @@ import com.calypsan.listenup.client.domain.repository.GenreRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.MoodRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.domain.repository.TagRepository
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.stubImageStorage
+import com.calypsan.listenup.core.BookId
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
@@ -107,6 +113,7 @@ internal fun realPlaybackPositionRepository(
 ): PlaybackPositionRepositoryImpl =
     PlaybackPositionRepositoryImpl(
         dao = db.playbackPositionDao(),
+        partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
         transactionRunner = RoomTransactionRunner(db),
         pendingQueue =
             PendingOperationQueue(
@@ -122,21 +129,50 @@ internal fun realReadingOrderRepository(
     db: ListenUpDatabase,
     authSession: AuthSession,
     appScope: CoroutineScope,
-): ReadingOrderRepositoryImpl =
-    ReadingOrderRepositoryImpl(
+    offlineEditor: OfflineEditor =
+        OfflineEditor(
+            PendingOperationQueue(db.pendingOperationV2Dao(), PendingOperationSender { AppResult.Success(Unit) }),
+            RoomTransactionRunner(db),
+            authSession,
+        ),
+    channel: RpcChannel<ReadingOrderService> = RpcChannel.forTest(mock<ReadingOrderService>()),
+    serverSupport: ServerSupport = FakeServerSupport(),
+    entryDao: ReadingOrderBookDao = db.readingOrderBookDao(),
+    splitOpenSpan: suspend (BookId) -> Unit = {},
+): ReadingOrderRepositoryImpl {
+    val edits =
+        ReadingOrderEdits(
+            orderDao = db.readingOrderDao(),
+            entryDao = entryDao,
+            partDao = db.readingOrderPartDao(),
+            collectionBookDao = db.collectionBookDao(),
+            offlineEditor = offlineEditor,
+            serverSupport = serverSupport,
+        )
+    return ReadingOrderRepositoryImpl(
         orderDao = db.readingOrderDao(),
-        entryDao = db.readingOrderBookDao(),
+        entryDao = entryDao,
+        partDao = db.readingOrderPartDao(),
         followDao = db.readingOrderFollowDao(),
         publicProfileDao = db.publicProfileDao(),
         playbackPositionDao = db.playbackPositionDao(),
-        offlineEditor =
-            OfflineEditor(
-                PendingOperationQueue(db.pendingOperationV2Dao(), PendingOperationSender { AppResult.Success(Unit) }),
-                RoomTransactionRunner(db),
-                authSession,
+        offlineEditor = offlineEditor,
+        edits = edits,
+        parts =
+            ReadingOrderPartsImpl(
+                edits = edits,
+                partDao = db.readingOrderPartDao(),
+                markDao = db.readingOrderPartMarkDao(),
+                chapterDao = db.chapterDao(),
+                bookDao = db.bookDao(),
+                playbackPositionDao = db.playbackPositionDao(),
+                listeningEventDao = db.listeningEventDao(),
+                offlineEditor = offlineEditor,
+                serverSupport = serverSupport,
+                splitOpenSpan = splitOpenSpan,
             ),
         authSession = authSession,
-        collectionBookDao = db.collectionBookDao(),
-        channel = RpcChannel.forTest(mock<ReadingOrderService>()),
+        channel = channel,
         appScope = appScope,
     )
+}

@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.domain.usecase.readingorder
 
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
 import com.calypsan.listenup.client.domain.model.UpNextCard
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.upNextCards
@@ -27,14 +28,14 @@ internal class ObserveUpNextUseCase(
 ) {
     operator fun invoke(): Flow<List<UpNextCard>> =
         observeFollowedReading()
-            .map { upNextCards(it.orders, it.states) }
+            .map { upNextCards(it.orders, it.states, it.partStates) }
             .distinctUntilChanged()
             .flatMapLatest { upNext -> if (upNext.isEmpty()) flowOf([]) else cardsFor(upNext) }
             .distinctUntilChanged()
 
     private fun cardsFor(upNext: List<UpNext>): Flow<List<UpNextCard>> =
         combine(
-            bookRepository.observeBookListItems(upNext.map { it.bookId.value }),
+            bookRepository.observeBookListItems(upNext.map { it.bookId.value }.distinct()),
             downloadRepository.observeAllStatuses(),
         ) { books, downloads ->
             val booksById = books.associateBy { it.id }
@@ -58,4 +59,5 @@ private fun UpNext.toCard(
     coverPath = book.coverPath,
     coverHash = book.coverHash,
     isDownloaded = downloads[bookId.value] is BookDownloadStatus.Completed,
+    part = part?.let { BookPart(entryId = it.id.value, name = it.name) },
 )

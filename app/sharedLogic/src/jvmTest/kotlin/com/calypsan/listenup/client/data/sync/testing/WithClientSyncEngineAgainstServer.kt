@@ -4,7 +4,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.client.data.sync.readingOrderOutboxBindings
-import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.api.ReadingOrderService
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import com.calypsan.listenup.api.BookService
@@ -130,6 +129,7 @@ import com.calypsan.listenup.server.sync.SyncRegistry
 import com.calypsan.listenup.server.sync.TagRepository
 import com.calypsan.listenup.server.plugins.JWT_PROVIDER
 import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
+import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.server.sync.createSyncStreamService
 import io.ktor.client.HttpClient
 import kotlin.time.Clock
@@ -725,15 +725,10 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                 db: ListenUpDatabase,
                 editor: OfflineEditor,
             ): ClientReadingOrderRepository =
-                ReadingOrderRepositoryImpl(
-                    orderDao = db.readingOrderDao(),
-                    entryDao = db.readingOrderBookDao(),
-                    followDao = db.readingOrderFollowDao(),
-                    publicProfileDao = db.publicProfileDao(),
-                    playbackPositionDao = db.playbackPositionDao(),
+                realReadingOrderRepository(
+                    db = db,
                     offlineEditor = editor,
                     authSession = FakeAuthSession(),
-                    collectionBookDao = db.collectionBookDao(),
                     channel = readingOrderChannel,
                     appScope = clientScope,
                 )

@@ -1,12 +1,16 @@
 package com.calypsan.listenup.client.test.fake
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
+import com.calypsan.listenup.client.domain.readingorder.PartMark
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
+import com.calypsan.listenup.client.domain.repository.MarkedPart
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -15,6 +19,7 @@ import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -42,6 +47,32 @@ internal class FakeReadingOrderRepository(
 
     override fun observeReadingStates(bookIds: Set<BookId>): Flow<Map<BookId, BookReadingState>> =
         readingStates.map { states -> states.filterKeys { it in bookIds } }.distinctUntilChanged()
+
+    /** What [observePartProgress] answers, by entry. */
+    val partProgress = MutableStateFlow<Map<ReadingOrderEntryId, PartProgress>>(emptyMap())
+
+    private val removedParts = mutableMapOf<ReadingOrderEntryId, ReadingOrderEntry.Part>()
+
+    /** What the reader set on parts, by entry. */
+    val partMarks = MutableStateFlow<Map<ReadingOrderEntryId, PartMark>>(emptyMap())
+
+    override fun observePartProgress(
+        parts: List<ReadingOrderEntry.Part>,
+    ): Flow<Map<ReadingOrderEntryId, PartProgress>> =
+        partProgress
+            .map { progress -> parts.associate { it.id to (progress[it.id] ?: PartProgress.NotStarted) } }
+            .distinctUntilChanged()
+
+    override fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<MarkedPart>> =
+        combine(readingOrders, partMarks) { current, marks ->
+            current.orders
+                .asSequence()
+                .flatMap { it.entries }
+                .filterIsInstance<ReadingOrderEntry.Part>()
+                .filter { it.id in entryIds }
+                .map { MarkedPart(it, marks[it.id] ?: PartMark()) }
+                .toList()
+        }
 
     override suspend fun choose(
         seriesId: SeriesId,
@@ -140,7 +171,15 @@ internal class FakeReadingOrderRepository(
         id: ReadingOrderId,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> =
-        edit { change(id) { order -> order.copy(entries = order.entries.filterNot { it.id == entryId }) } }
+        edit {
+            change(id) { order ->
+                order.entries
+                    .filterIsInstance<ReadingOrderEntry.Part>()
+                    .find { it.id == entryId }
+                    ?.let { removedParts[entryId] = it }
+                order.copy(entries = order.entries.filterNot { it.id == entryId })
+            }
+        }
 
     override suspend fun reorder(
         id: ReadingOrderId,
@@ -165,6 +204,88 @@ internal class FakeReadingOrderRepository(
                 val requested = seen.take(index) + restored.id + seen.drop(index)
                 order.copy(entries = (order.entries + restored).arrangedBy(requested))
             }
+        }
+
+    override suspend fun addParts(
+        id: ReadingOrderId,
+        parts: List<ReadingOrderPart>,
+    ): AppResult<List<ReadingOrderEntryId>> =
+        edit {
+            val added = parts.map { it.toEntry(ReadingOrderEntryId("entry-${nextId++}")) }
+            change(id) { it.copy(entries = it.entries + added) }
+            added.map { it.id }
+        }
+
+    override suspend fun changePart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        part: ReadingOrderPart,
+    ): AppResult<Unit> =
+        edit {
+            change(id) { order ->
+                order.copy(entries = order.entries.map { if (it.id == entryId) part.toEntry(entryId) else it })
+            }
+        }
+
+    override suspend fun splitBook(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        parts: List<ReadingOrderPart>,
+        keepsBook: Boolean,
+    ): AppResult<List<ReadingOrderEntryId>> =
+        edit {
+            val added = parts.map { it.toEntry(ReadingOrderEntryId("entry-${nextId++}")) }
+            change(id) { order ->
+                order.copy(
+                    entries =
+                        order.entries.flatMap { entry ->
+                            when {
+                                entry.id != entryId -> [entry]
+                                keepsBook -> [entry] + added
+                                else -> added
+                            }
+                        },
+                )
+            }
+            added.map { it.id }
+        }
+
+    /** Every part [removeEntry] took out, for [restorePart]. */
+    override suspend fun restorePart(
+        id: ReadingOrderId,
+        entryId: ReadingOrderEntryId,
+        after: ReadingOrderEntryId?,
+    ): AppResult<Unit> =
+        edit {
+            val part = removedParts.getValue(entryId)
+            change(id) { order ->
+                val at = order.entries.indexOfFirst { it.id == after } + 1
+                order.copy(entries = order.entries.take(at) + part + order.entries.drop(at))
+            }
+        }
+
+    override suspend fun markPartFinished(entryId: ReadingOrderEntryId): AppResult<PartMark> =
+        mark(entryId) { it.copy(finishedAtMs = 1) }
+
+    override suspend fun markPartNotFinished(entryId: ReadingOrderEntryId): AppResult<PartMark> =
+        mark(entryId) { PartMark(countsFromMs = 1) }
+
+    override suspend fun setPartMark(
+        entryId: ReadingOrderEntryId,
+        mark: PartMark,
+    ): AppResult<Unit> =
+        edit {
+            partMarks.update { it + (entryId to mark) }
+        }
+
+    private fun mark(
+        entryId: ReadingOrderEntryId,
+        change: (PartMark) -> PartMark,
+    ): AppResult<PartMark> =
+        edit {
+            val before = partMarks.value[entryId] ?: PartMark()
+            partMarks.update { it + (entryId to change(before)) }
+            before
         }
 
     override suspend fun followerCount(id: ReadingOrderId): Int? {
@@ -193,3 +314,14 @@ internal class FakeReadingOrderRepository(
         const val MAKER_ID = "u1"
     }
 }
+
+private fun ReadingOrderPart.toEntry(id: ReadingOrderEntryId) =
+    ReadingOrderEntry.Part(
+        id = id,
+        bookId = bookId,
+        name = name,
+        first = first,
+        last = last,
+        // The fake has no chapter list to look up the end in.
+        endMs = last.startMs + 1,
+    )

@@ -13,6 +13,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * @property narratorNames the narrators joined with ", ", or null when the book names none.
  * @property lastPlayedAtMs when the reader last played it, epoch ms (the position's lastPlayedAt, else its updatedAt).
  * @property isDownloaded every file is on this device, so it plays with no server.
+ * @property part the part of the book the reader is in, when that is what they were listening to; null for the book.
  */
 data class ContinueListeningBook(
     val bookId: String,
@@ -25,6 +26,7 @@ data class ContinueListeningBook(
     val totalDurationMs: Long,
     val lastPlayedAtMs: Long,
     val isDownloaded: Boolean,
+    val part: BookPartInProgress? = null,
 ) {
     /**
      * Where the reader is, by the one rule. Continue Listening holds only unfinished books, so this is

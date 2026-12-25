@@ -211,7 +211,8 @@ private fun ShownOrder.listing(
         is ShownOrder.UserMade -> {
             val booksById = books.associateBy { it.id }
             val rows =
-                places.mapNotNull { entry ->
+                // Part of a book is not that book: never list it as one.
+                places.filter { it.part == null }.mapNotNull { entry ->
                     val book = booksById[entry.bookId] ?: return@mapNotNull null
                     val place = bookPlaces[entry.bookId] ?: return@mapNotNull null
                     OrderedBookRow(entryId = entry.entryId.value, number = entry.number, book = book, place = place)

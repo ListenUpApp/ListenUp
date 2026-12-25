@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.readingorder
 
 import com.calypsan.listenup.client.domain.model.ReadingOrder
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderAccess
@@ -125,6 +126,8 @@ private fun observeOrderSeries(
 private fun ReadingOrder.rowsFrom(series: OrderSeries): List<OrderedBookRow> {
     val books = series.sections.flatMap { it.books }.associateBy { it.id }
     return entries
+        // Part of a book is not that book: never list it as one.
+        .filterIsInstance<ReadingOrderEntry.WholeBook>()
         .mapNotNull { entry ->
             val book = books[entry.bookId] ?: return@mapNotNull null
             val place = series.places[entry.bookId] ?: return@mapNotNull null

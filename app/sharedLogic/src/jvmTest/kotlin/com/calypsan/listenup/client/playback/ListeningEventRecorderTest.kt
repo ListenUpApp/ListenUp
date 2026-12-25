@@ -129,6 +129,38 @@ class ListeningEventRecorderTest :
             }
         }
 
+        test("splitting the open span ends it at its last heartbeat and goes on from there as a new listen") {
+            runTest {
+                var now = 1_000L
+                withFixture(nowMillisProvider = { now }) { recorder, db, _ ->
+                    recorder.onPlay(BOOK_ID, START_POSITION, SPEED)
+                    now = 31_000L
+                    recorder.onPeriodicTick(BOOK_ID, 31_000L, playbackSpeed = SPEED)
+                    now = 35_000L
+
+                    recorder.splitSpan("another-book")
+                    recorder.splitSpan(BOOK_ID)
+
+                    val heard = db.listeningEventDao().getByBookForUser(USER_ID, BOOK_ID).single()
+                    heard.endPositionMs shouldBe 31_000L
+                    heard.endedAt shouldBe 31_000L
+                    val open = db.tentativeSpanDao().get().shouldNotBeNull()
+                    open.startPositionMs shouldBe 31_000L
+                    open.startedAt shouldBe 35_000L
+                }
+            }
+        }
+
+        test("splitting with nothing playing opens no span") {
+            runTest {
+                withFixture(nowMillis = 1_000L) { recorder, db, _ ->
+                    recorder.splitSpan(BOOK_ID)
+
+                    db.tentativeSpanDao().get().shouldBeNull()
+                }
+            }
+        }
+
         // ── Case 5: onSeek while playing ─────────────────────────────────────────
 
         test("onSeek finalizes span at pre-seek position; new span starts at post-seek position") {

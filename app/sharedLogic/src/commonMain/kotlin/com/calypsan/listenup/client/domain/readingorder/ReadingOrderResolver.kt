@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.client.domain.model.ReadingOrder
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
 import com.calypsan.listenup.core.BookId
@@ -27,8 +28,9 @@ internal sealed interface ShownOrder {
     /**
      * An order someone made.
      *
-     * @property places the order's places that hold one of this page's books, first to last.
-     * @property total how many books the full order has for this reader. One it holds twice counts once.
+     * @property places the order's places that hold one of this page's books, first to last. On the page of the
+     *   order's own series, that is all of them, books from outside the series included.
+     * @property total how many entries the full order has for this reader. A whole book it holds twice counts once.
      */
     data class UserMade(
         override val decidedBy: SeriesId,
@@ -38,11 +40,16 @@ internal sealed interface ShownOrder {
     ) : ShownOrder
 }
 
-/** One place in a user-made order. [number] counts from 1 over the books this reader can see in the full order. */
+/**
+ * One place in a user-made order. [number] counts from 1 over what this reader can see in the full order.
+ *
+ * @property part the part of [bookId] it holds, or null for the whole book.
+ */
 internal data class OrderPlace(
     val entryId: ReadingOrderEntryId,
     val bookId: BookId,
     val number: Int,
+    val part: ReadingOrderEntry.Part? = null,
 )
 
 /** The orders a page offers that were made for one series: the page's own, or one above it. */
@@ -52,7 +59,7 @@ internal data class OfferedOrders(
     val orders: List<OfferedOrder>,
 )
 
-/** One [order] a page offers: [booksHere] of its [total] books are on the page. One it holds twice counts once. */
+/** One [order] a page offers: [booksHere] of its [total] entries are on the page. A whole book it holds twice counts once. */
 internal data class OfferedOrder(
     val order: ReadingOrder,
     val booksHere: Int,
@@ -76,7 +83,10 @@ internal data class FollowedOrder(
     fun pageHolding(bookId: BookId): SeriesId? = pages.firstOrNull { bookId.value in it.books }?.seriesId
 }
 
-/** A series page the reader follows an order on, and the [books] they can see there, by id. */
+/**
+ * A series page the reader follows an order on, and the [books] they can see there, by id: with that order showing, so
+ * on the page of its own series also the books it has from outside the series.
+ */
 internal data class FollowedPage(
     val seriesId: SeriesId,
     val books: Set<String>,
@@ -113,7 +123,10 @@ internal data class OrdersOfBook(
  *
  * A reader can see the books [SeriesHierarchy.subtreeBookIds] returns, which already leaves out held books and
  * books they have no access to. Every count and number here covers those books only, so a hidden book leaves
- * neither a gap nor a hint. A book that has left the order's series is hidden the same way.
+ * neither a gap nor a hint.
+ *
+ * A book from outside the order's series ([ReadingOrders.readableBooks]) counts too. It shows only on the page of that
+ * series. One that has left the series since it was added is such a book, and one that joins it no longer is.
  */
 internal class ReadingOrderResolver(
     private val hierarchy: SeriesHierarchy,
@@ -130,7 +143,7 @@ internal class ReadingOrderResolver(
         ordersBySeries
             .flatMap { [seriesId, orders] ->
                 val visible = hierarchy.subtreeBookIds(seriesId.value)
-                orders.map { it.id to it.placesAmong(visible) }
+                orders.map { it.id to it.placesAmong(visible, readingOrders.readableBooks) }
             }.toMap()
     }
 
@@ -139,11 +152,12 @@ internal class ReadingOrderResolver(
             .mapNotNull { page -> (shownOn(page) as? ShownOrder.UserMade)?.takeIf { it.decidedBy == page } }
             .groupBy { it.order }
             .map { [order, shown] ->
+                val all = placesOf(order)
                 val pages =
                     shown
-                        .map { FollowedPage(it.decidedBy, visibleOn(it.decidedBy)) }
-                        .sortedWith(compareBy({ depthOf(it.seriesId) }, { it.seriesId.value }))
-                val all = placesOf(order)
+                        .map {
+                            FollowedPage(it.decidedBy, visibleOn(it.decidedBy) + it.places.map { p -> p.bookId.value })
+                        }.sortedWith(compareBy({ depthOf(it.seriesId) }, { it.seriesId.value }))
                 FollowedOrder(
                     order = order,
                     pages = pages,
@@ -188,10 +202,9 @@ internal class ReadingOrderResolver(
         val booksHere = hierarchy.subtreeBookIds(seriesId.value)
         return lineageOf(seriesId).mapNotNull { owner ->
             val orders = ordersBySeries[owner] ?: return@mapNotNull null
-            val visible = hierarchy.subtreeBookIds(owner.value)
             val offered =
                 orders
-                    .map { it.offeredAmong(visible, booksHere) }
+                    .map { it.offered(placesOf(it), booksHere = booksHere.takeUnless { owner == seriesId }) }
                     .filter { owner == seriesId || it.booksHere > 0 }
                     .sortedWith(compareBy({ it.order.name.lowercase() }, { it.order.id.value }))
             OfferedOrders(owner, seriesName = seriesName(owner), orders = offered).takeIf { offered.isNotEmpty() }
@@ -263,11 +276,11 @@ internal class ReadingOrderResolver(
         if (order.seriesId !in lineageOf(chooser)) return null
         val all = placesOf(order)
         val booksHere = hierarchy.subtreeBookIds(pageId.value)
-        val here = all.filter { it.bookId.value in booksHere }
+        val here = if (pageId == order.seriesId) all else all.filter { it.bookId.value in booksHere }
         // An order with no books yet still shows on the page it was made for, so it can be filled.
         val isBeingFilled = chooser == pageId && order.seriesId == pageId
         if (here.isEmpty() && !isBeingFilled) return null
-        return ShownOrder.UserMade(decidedBy = chooser, order = order, places = here, total = all.bookCount())
+        return ShownOrder.UserMade(decidedBy = chooser, order = order, places = here, total = all.entryCount())
     }
 
     private fun placesOf(order: ReadingOrder): List<OrderPlace> = placesByOrder[order.id].orEmpty()
@@ -288,23 +301,36 @@ internal fun ShownOrder.asChoice(): ReadingOrderChoice =
         is ShownOrder.UserMade -> ReadingOrderChoice.UserMade(order.id)
     }
 
-private fun ReadingOrder.offeredAmong(
-    visible: Set<String>,
-    booksHere: Set<String>,
-): OfferedOrder {
-    val places = placesAmong(visible)
-    return OfferedOrder(
+/** This order with its [places], those of them on a page that has only [booksHere]; null when it has every one. */
+private fun ReadingOrder.offered(
+    places: List<OrderPlace>,
+    booksHere: Set<String>?,
+): OfferedOrder =
+    OfferedOrder(
         order = this,
-        booksHere = places.filter { it.bookId.value in booksHere }.bookCount(),
-        total = places.bookCount(),
+        booksHere = places.filter { booksHere == null || it.bookId.value in booksHere }.entryCount(),
+        total = places.entryCount(),
     )
-}
 
-/** How many books these places hold: an order may give a book two places. */
-private fun List<OrderPlace>.bookCount(): Int = distinctBy { it.bookId }.size
+/** How many entries these places are, by what they hold: an order may give a whole book two places. */
+private fun List<OrderPlace>.entryCount(): Int = distinctBy { if (it.part == null) it.bookId else it.entryId }.size
 
-/** This order's places for the books in [visible], numbered from 1 with no gaps. */
-private fun ReadingOrder.placesAmong(visible: Set<String>): List<OrderPlace> =
+/**
+ * This order's places for the books in [ofSeries] and [readable], numbered from 1 with no gaps. A part its book has
+ * become too short for is no place to go to.
+ */
+private fun ReadingOrder.placesAmong(
+    ofSeries: Set<String>,
+    readable: Set<BookId>,
+): List<OrderPlace> =
     entries
-        .filter { it.bookId.value in visible }
-        .mapIndexed { index, entry -> OrderPlace(entry.id, entry.bookId, number = index + 1) }
+        .filter { it.bookId.value in ofSeries || it.bookId in readable }
+        .filterNot { it is ReadingOrderEntry.Part && it.isOutOfReach }
+        .mapIndexed { index, entry ->
+            OrderPlace(
+                entryId = entry.id,
+                bookId = entry.bookId,
+                number = index + 1,
+                part = entry as? ReadingOrderEntry.Part,
+            )
+        }

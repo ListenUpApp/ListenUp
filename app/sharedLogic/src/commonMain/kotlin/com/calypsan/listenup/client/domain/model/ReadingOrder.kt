@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.domain.model
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
+import com.calypsan.listenup.client.domain.readingorder.BookStretch
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
@@ -27,17 +29,50 @@ internal data class ReadingOrder(
 )
 
 /** One place in a [ReadingOrder]. Keyed by [id], never by the book: one book may hold several places. */
-internal data class ReadingOrderEntry(
-    val id: ReadingOrderEntryId,
-    val bookId: BookId,
-)
+internal sealed interface ReadingOrderEntry {
+    val id: ReadingOrderEntryId
+
+    /** The book it is, or is part of. */
+    val bookId: BookId
+
+    /** The whole book, from start to end. */
+    data class WholeBook(
+        override val id: ReadingOrderEntryId,
+        override val bookId: BookId,
+    ) : ReadingOrderEntry
+
+    /**
+     * A run of whole chapters of a book, from [first] to [last].
+     *
+     * @property endMs where the last chapter ends, in the time of the whole book.
+     * @property hasLostChapters true when the book's chapters have changed and [first] or [last] can't be found again.
+     *   The part then still runs between its old times, until someone who may edit the order chooses again.
+     * @property isOutOfReach true when, besides, the book is now too short to reach the part's start.
+     */
+    data class Part(
+        override val id: ReadingOrderEntryId,
+        override val bookId: BookId,
+        val name: String,
+        val first: ReadingOrderPartChapter,
+        val last: ReadingOrderPartChapter,
+        val endMs: Long,
+        val hasLostChapters: Boolean = false,
+        val isOutOfReach: Boolean = false,
+    ) : ReadingOrderEntry {
+        /** Where in the book it is. */
+        val stretch: BookStretch get() = BookStretch(first.startMs, endMs)
+    }
+}
 
 /**
  * Every live reading order, and every choice the reader has made.
  *
+ * @property readableBooks the books the orders name that are in the reader's library and not held for review, from any
+ *   series or none.
  * @property choices the reader's own choice by series. A series with no key inherits from the series above it.
  */
 internal data class ReadingOrders(
     val orders: List<ReadingOrder> = [],
     val choices: Map<SeriesId, ReadingOrderChoice> = emptyMap(),
+    val readableBooks: Set<BookId> = emptySet(),
 )

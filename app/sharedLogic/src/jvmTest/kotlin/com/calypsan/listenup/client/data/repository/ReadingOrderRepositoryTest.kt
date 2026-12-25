@@ -26,6 +26,7 @@ import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -232,15 +233,10 @@ private fun withRepository(
         val queue = PendingOperationQueue(db.pendingOperationV2Dao(), PendingOperationSender { AppResult.Success(Unit) })
         block(
             db,
-            ReadingOrderRepositoryImpl(
-                orderDao = db.readingOrderDao(),
-                entryDao = db.readingOrderBookDao(),
-                followDao = db.readingOrderFollowDao(),
-                publicProfileDao = db.publicProfileDao(),
-                playbackPositionDao = db.playbackPositionDao(),
+            realReadingOrderRepository(
+                db = db,
                 offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
                 authSession = authSession,
-                collectionBookDao = db.collectionBookDao(),
                 channel = RpcChannel.forTest(mock<ReadingOrderService>()),
                 appScope = this,
             ),

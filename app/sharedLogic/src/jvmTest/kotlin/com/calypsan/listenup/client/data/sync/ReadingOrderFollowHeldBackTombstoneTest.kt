@@ -19,9 +19,9 @@ import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
-import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.db.realReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.core.SeriesId
 import io.kotest.core.spec.style.FunSpec
@@ -189,15 +189,10 @@ private class Device(
     val queue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = PendingOperationSender { server.onChoice() })
     val reconciler = DrainReconciler(queue, registry, catchUp, Mutex())
     val repository =
-        ReadingOrderRepositoryImpl(
-            orderDao = db.readingOrderDao(),
-            entryDao = db.readingOrderBookDao(),
-            followDao = db.readingOrderFollowDao(),
-            publicProfileDao = db.publicProfileDao(),
-            playbackPositionDao = db.playbackPositionDao(),
+        realReadingOrderRepository(
+            db = db,
             offlineEditor = OfflineEditor(queue, RoomTransactionRunner(db), authSession),
             authSession = authSession,
-            collectionBookDao = db.collectionBookDao(),
             channel = RpcChannel.forTest(mock<ReadingOrderService>()),
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )

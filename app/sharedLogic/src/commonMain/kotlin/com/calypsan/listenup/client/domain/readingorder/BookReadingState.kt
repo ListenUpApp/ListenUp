@@ -19,15 +19,25 @@ internal sealed interface BookReadingState {
     data object Unfinished : BookReadingState
 }
 
-/** The reading state of a book of [durationMs] whose saved position is [positionMs]. */
+/**
+ * The reading state of a book of [durationMs] whose saved position is [positionMs].
+ *
+ * @param isPlaceInPart true when that place was reached in a part of the book, as an entry of its own in a reading
+ *   order. It then says nothing about the book itself, which is finished only if it was marked so.
+ */
 internal fun bookReadingStateOf(
     positionMs: Long,
     durationMs: Long,
     isFinished: Boolean,
     finishedAtMs: Long?,
     lastPlayedAtMs: Long,
+    isPlaceInPart: Boolean = false,
 ): BookReadingState =
     when {
+        isPlaceInPart && !isFinished -> {
+            BookReadingState.Unfinished
+        }
+
         BookProgress.of(positionMs, durationMs, isFinished) is BookProgress.Finished -> {
             BookReadingState.Finished(finishedAtMs ?: lastPlayedAtMs)
         }
@@ -39,4 +49,12 @@ internal fun bookReadingStateOf(
         else -> {
             BookReadingState.Unfinished
         }
+    }
+
+/** This part's progress as picking the next entry sees it. */
+internal fun PartProgress.toReadingState(): BookReadingState =
+    when (this) {
+        is PartProgress.Finished -> BookReadingState.Finished(atMs)
+        is PartProgress.InProgress -> BookReadingState.InProgress
+        is PartProgress.NotStarted -> BookReadingState.Unfinished
     }
