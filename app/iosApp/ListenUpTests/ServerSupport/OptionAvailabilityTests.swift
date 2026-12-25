@@ -51,6 +51,15 @@ struct OptionAvailabilityTests {
         ])
     }
 
+    @Test func signingInADeviceIsSomethingToDo() throws {
+        let words = try #require(ServerSupportExplanation(.signingInDevices, old()))
+        #expect(words.title == "Signing in a device needs a newer server")
+        #expect(words.paragraphs == [
+            "This server runs ListenUp 0.9.1. Signing in a device needs 0.9.21 or newer.",
+            "Update ListenUp on the server to sign in devices."
+        ])
+    }
+
     @Test func aServerNeverReachedIsNotCalledOld() throws {
         let words = try #require(ServerSupportExplanation(.label("Bedtime"), .serverUnknown))
         #expect(words.title == "Connect to your server")

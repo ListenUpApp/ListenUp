@@ -18,6 +18,7 @@ struct TitleStyleTests {
         #expect(String.titleStyled("Find on Hardcover", languageCode: "en") == "Find on Hardcover")
         #expect(String.titleStyled("Mark as read", languageCode: "en") == "Mark as Read")
         #expect(String.titleStyled("Sign in", languageCode: "en") == "Sign In")
+        #expect(String.titleStyled("Sign in a device", languageCode: "en") == "Sign In a Device")
     }
 
     @Test func wordsWithCapitalsAreLeftAsWritten() {

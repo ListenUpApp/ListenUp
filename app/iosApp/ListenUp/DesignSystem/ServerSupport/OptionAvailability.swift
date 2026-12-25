@@ -50,6 +50,8 @@ enum ExplainedName: Equatable {
     case label(String)
     /// The chapter editor's titles. Plural, so they have sentences of their own for a translation to follow.
     case partAndBookTitles
+    /// Signing another device in, which is something to do rather than something to have.
+    case signingInDevices
 }
 
 /// Why an option can't be used on the connected server, and who can change that.
@@ -71,11 +73,14 @@ struct ServerSupportExplanation: Equatable {
         }
     }
 
+    private static var signingIn: String { String(localized: "device_sign_in.row_option") }
+
     /// "Bedtime needs a newer server"
     private static func title(_ name: ExplainedName) -> String {
         switch name {
         case .label(let label): String(format: String(localized: "server_support.explain_title"), label)
         case .partAndBookTitles: String(localized: "server_support.titles_title")
+        case .signingInDevices: title(.label(signingIn))
         }
     }
 
@@ -84,6 +89,7 @@ struct ServerSupportExplanation: Equatable {
         switch name {
         case .label(let label): String(format: String(localized: "server_support.explain_connect"), label)
         case .partAndBookTitles: String(localized: "server_support.titles_connect")
+        case .signingInDevices: String(localized: "device_sign_in.row_connect")
         }
     }
 
@@ -98,6 +104,8 @@ struct ServerSupportExplanation: Equatable {
             String(format: String(localized: "server_support.titles_version"), running, needed)
         case (.partAndBookTitles, nil):
             String(format: String(localized: "server_support.titles_newer"), running)
+        case (.signingInDevices, _):
+            fact(.label(signingIn), needed: needed, running: running)
         }
     }
 
@@ -107,6 +115,7 @@ struct ServerSupportExplanation: Equatable {
         case (false, _): String(localized: "server_support.explain_member")
         case (true, .label(let label)): String(format: String(localized: "server_support.explain_admin"), label)
         case (true, .partAndBookTitles): String(localized: "server_support.titles_admin")
+        case (true, .signingInDevices): String(localized: "device_sign_in.row_admin")
         }
     }
 }

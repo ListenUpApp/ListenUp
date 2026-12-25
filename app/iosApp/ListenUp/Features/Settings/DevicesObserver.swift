@@ -85,6 +85,8 @@ final class DevicesObserver {
     // MARK: - State
 
     private(set) var phase: DevicesPhase = .loading
+    /// Whether another device can be signed in from here with a code.
+    private(set) var signIn = OptionAvailability.serverUnknown
 
     // MARK: - Dependencies
 
@@ -97,11 +99,15 @@ final class DevicesObserver {
         self.viewModel = viewModel
         bridge.own(viewModel)
         bridge.bind(viewModel.uiState) { [weak self] in self?.apply($0) }
+        bridge.bind(viewModel.signInAvailability) { [weak self] in self?.signIn = OptionAvailability($0) }
     }
 
     // MARK: - Actions
 
     func retry() { viewModel.retry() }
+
+    /// Looks for a device that was just signed in, which joins the list a moment later.
+    func deviceApproved() { viewModel.deviceApproved() }
 
     func revokeDevice(_ sessionId: String) { viewModel.revokeDevice(sessionId: sessionId) }
 

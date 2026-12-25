@@ -42,6 +42,6 @@ struct ForgotPasswordComponentsTests {
     /// (`YGFD-NBRW`). Six cells silently truncated every real code, so completion was impossible.
     @Test("the code field holds exactly the characters a server reset code has")
     func codeLengthMatchesTheServer() {
-        #expect(ForgotPasswordCodeField.length == 8)
+        #expect(ReadableCodeField.length == 8)
     }
 }

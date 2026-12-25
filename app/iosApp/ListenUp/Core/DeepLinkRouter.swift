@@ -16,6 +16,8 @@ final class DeepLinkRouter {
         case none
         case claimInvite(serverURL: String, code: String, remoteURL: String?)
         case openBook(id: String)
+        /// Another device's code was scanned: ask whether to sign it in.
+        case signInDevice(DeviceCodeLink)
         /// The Search App Shortcut: show Search with the cursor in its field.
         case openSearch
         /// A widget's tap: show that book's player when it is loaded, else its page.
@@ -145,7 +147,8 @@ final class DeepLinkRouter {
     /// shell observes this router). Invites are never claimed here: the root presents them.
     func claimShellOutcome(for sceneID: UUID) -> Outcome? {
         switch outcome {
-        case .openBook, .openSearch, .openListening, .playBook, .openLibrary, .wrongServer, .notConnected: break
+        case .openBook, .signInDevice, .openSearch, .openListening, .playBook, .openLibrary, .wrongServer,
+             .notConnected: break
         case .none, .claimInvite: return nil
         }
         guard FrontWindow.receives(sceneID, frontSceneID: frontSceneID) else { return nil }
@@ -164,6 +167,11 @@ final class DeepLinkRouter {
         case .book(let bookType):
             let book = bookType.value
             Task { [weak self] in await self?.resolveBook(book) }
+        case .deviceSignIn(let codeType):
+            let code = codeType.value
+            deliver(.signInDevice(DeviceCodeLink(
+                code: code.userCode, serverID: code.serverInstanceId, serverName: code.serverName
+            )))
         }
     }
 
@@ -177,7 +185,7 @@ final class DeepLinkRouter {
             deliver(.wrongServer)
         case .notConnected:
             deliver(.notConnected)
-        case .openInviteClaim, .noAccess:
+        case .openInviteClaim, .openDeviceSignIn, .noAccess:
             consume()
         }
     }

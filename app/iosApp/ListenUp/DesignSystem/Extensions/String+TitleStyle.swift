@@ -17,7 +17,7 @@ extension String {
     }
 
     /// English title style: every word capitalized except articles, coordinating conjunctions and
-    /// short prepositions, which stay lowercase unless they open or close the label. A word that
+    /// short prepositions, which stay lowercase unless they open or close the label or belong to a verb. A word that
     /// already holds a capital ("ListenUp", "iPhone") is left as written.
     static func titleStyled(_ text: String, languageCode: String) -> String {
         guard languageCode.hasPrefix("en") else { return text }
@@ -25,11 +25,17 @@ extension String {
         return words.enumerated().map { index, word in
             let isEdge = index == 0 || index == words.count - 1
             if word.contains(where: \.isUppercase) { return word }
+            if index > 0, signingVerbs.contains(words[index - 1].lowercased()), ["in", "out"].contains(word) {
+                return capitalizingFirstLetter(word)
+            }
             if !isEdge, minorWords.contains(word) { return word }
             return capitalizingFirstLetter(word)
         }
         .joined(separator: " ")
     }
+
+    /// "Sign in" is a verb of two words, and its "in" is as much the verb as "sign" is: "Sign In a Device".
+    private static let signingVerbs: Set<String> = ["sign", "signing"]
 
     private static let minorWords: Set<String> = [
         "a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet",

@@ -100,7 +100,10 @@ struct ForgotPasswordView: View {
                 title: String(localized: "auth.forgot_password_title"),
                 subtitle: String(localized: "auth.forgot_password_enter_code")
             )
-            ForgotPasswordCodeField(code: codeBinding, isError: displayedError != nil)
+            ReadableCodeField(
+                code: codeBinding, label: String(localized: "invite.enter_code"), isError: displayedError != nil,
+                offersCodesFromMessages: true
+            )
             if let displayedError {
                 Text(displayedError)
                     .font(.footnote.weight(.semibold))
