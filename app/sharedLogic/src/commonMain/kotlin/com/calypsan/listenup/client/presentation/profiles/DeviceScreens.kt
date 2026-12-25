@@ -36,7 +36,7 @@ enum class LeaveToAdd {
  */
 class DeviceScreens internal constructor(
     private val device: SharedDevice,
-    private val isOnline: StateFlow<Boolean>,
+    private val online: StateFlow<Boolean>,
     private val scope: CoroutineScope,
 ) {
     val screen: StateFlow<DeviceScreen>
@@ -64,8 +64,8 @@ class DeviceScreens internal constructor(
             }
         }
         scope.launch {
-            isOnline.collect { online ->
-                screen.update { if (it is DeviceScreen.EnterPassword) it.copy(isOnline = online) else it }
+            online.collect { isOnline ->
+                screen.update { if (it is DeviceScreen.EnterPassword) it.copy(isOnline = isOnline) else it }
             }
         }
     }
@@ -76,10 +76,11 @@ class DeviceScreens internal constructor(
     // region From a library
 
     /** Closes the open library and shows who else is here. */
-    fun switchProfile() =
+    fun switchProfile() {
         act {
             if (device.showList() == DeviceAnswer.Done) screen.value = people()
         }
+    }
 
     /** Closes the open library for someone new to sign in. */
     suspend fun leaveToAdd(): LeaveToAdd {
@@ -88,8 +89,13 @@ class DeviceScreens internal constructor(
         try {
             return when (startAdding(withNewAccount = false)) {
                 DeviceAnswer.Done -> LeaveToAdd.LEFT
+
                 is DeviceAnswer.PinNeeded -> LeaveToAdd.PIN_NEEDED
-                else -> LeaveToAdd.NOT_NOW
+
+                DeviceAnswer.CantTell, DeviceAnswer.WontOpen, DeviceAnswer.NotNow, DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.UnsentChanges, is DeviceAnswer.WrongPin, is DeviceAnswer.AlreadyHere,
+                is DeviceAnswer.Failed,
+                -> LeaveToAdd.NOT_NOW
             }
         } finally {
             isActing = false
@@ -97,13 +103,14 @@ class DeviceScreens internal constructor(
     }
 
     /** Signs out whoever's library is open. The others stay. */
-    fun signOut() =
+    fun signOut() {
         act {
             val leaving = device.person()
             if (device.signOut() == DeviceAnswer.Done && device.stage.value == DeviceStage.List) {
                 screen.value = people(leaving?.let { PeopleNotice.SignedOut(firstNameOf(it.name)) })
             }
         }
+    }
 
     // endregion
 
@@ -115,16 +122,27 @@ class DeviceScreens internal constructor(
     }
 
     /** Someone new signs in, or first makes an account if [withNewAccount]. */
-    fun addSomeone(withNewAccount: Boolean = false) =
+    fun addSomeone(withNewAccount: Boolean = false) {
         act {
             if (screen.value !is DeviceScreen.People) return@act
             when (val answer = startAdding(withNewAccount)) {
                 is DeviceAnswer.PinNeeded -> askPassword(answer.home, PasswordReason.NO_PIN_YET)
+
                 DeviceAnswer.CantTell -> screen.value = people(PeopleNotice.CantAddNow)
+
                 DeviceAnswer.WontOpen -> screen.value = people(PeopleNotice.CouldNotOpen(""))
-                else -> Unit
+
+                DeviceAnswer.Done,
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                is DeviceAnswer.Failed,
+                DeviceAnswer.NotNow,
+                -> Unit
             }
         }
+    }
 
     fun askToRemove(id: String) {
         shownFace(id)?.let { screen.value = people(PeopleQuestion.Remove(it)) }
@@ -144,14 +162,16 @@ class DeviceScreens internal constructor(
     }
 
     /** The notice on the list has been read. */
-    fun noticeShown() = screen.update { if (it is DeviceScreen.People) it.copy(notice = null) else it }
+    fun noticeShown() {
+        screen.update { if (it is DeviceScreen.People) it.copy(notice = null) else it }
+    }
 
     // endregion
 
     // region Getting in
 
     /** Tries [pin], all four digits. */
-    fun enterPin(pin: String) =
+    fun enterPin(pin: String) {
         act {
             val asked = screen.value as? DeviceScreen.EnterPin ?: return@act
             if (!isPin(pin)) return@act
@@ -160,7 +180,7 @@ class DeviceScreens internal constructor(
             opening = asked.face
             when (val answer = device.open(home, pin)) {
                 is DeviceAnswer.WrongPin -> {
-                    val problem = PinProblem.Wrong(answer.triesLeft, isOffline = !isOnline.value)
+                    val problem = PinProblem.Wrong(answer.triesLeft, isOffline = !online.value)
                     screen.value = DeviceScreen.EnterPin(asked.face, problem = problem)
                 }
 
@@ -176,22 +196,33 @@ class DeviceScreens internal constructor(
                     screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
                 }
 
-                else -> {}
+                DeviceAnswer.Done -> {}
+
+                is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                is DeviceAnswer.Failed,
+                DeviceAnswer.NotNow,
+                -> {
+                    screen.value = DeviceScreen.EnterPin(asked.face)
+                }
             }
         }
+    }
 
     /** Goes back from "can't check" to an empty keypad. */
-    fun tryPinAgain() =
+    fun tryPinAgain() {
         screen.update { if (it is DeviceScreen.EnterPin && !it.isChecking) it.copy(problem = null) else it }
+    }
 
     fun forgotPin() {
         val asked = screen.value as? DeviceScreen.EnterPin ?: return
         if (isActing) return
         screen.value =
-            DeviceScreen.EnterPassword(asked.face, PasswordReason.FORGOT_PIN, isOnline = isOnline.value)
+            DeviceScreen.EnterPassword(asked.face, PasswordReason.FORGOT_PIN, isOnline = online.value)
     }
 
-    fun enterPassword(password: String) =
+    fun enterPassword(password: String) {
         act {
             val asked = screen.value as? DeviceScreen.EnterPassword ?: return@act
             val home = homeOf(asked.face.id) ?: return@act
@@ -204,21 +235,34 @@ class DeviceScreens internal constructor(
 
                 is DeviceAnswer.Failed -> {
                     screen.value =
-                        asked.copy(isOnline = isOnline.value, isChecking = false, problem = answer.error.asPasswordProblem())
+                        asked.copy(
+                            isOnline = online.value,
+                            isChecking = false,
+                            problem = answer.error.asPasswordProblem(),
+                        )
                 }
 
-                else -> {
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.CantTell,
+                DeviceAnswer.WontOpen,
+                is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                DeviceAnswer.NotNow,
+                -> {
                     screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
                 }
             }
         }
+    }
 
     // endregion
 
     // region Someone new, and a new PIN
 
     /** The sign-in screens have signed someone in. */
-    fun signedIn() =
+    fun signedIn() {
         act {
             val now = screen.value
             if (now !is DeviceScreen.SignIn && now !is DeviceScreen.FinishSignIn) return@act
@@ -241,9 +285,18 @@ class DeviceScreens internal constructor(
                     screen.value = DeviceScreen.FinishSignIn()
                 }
 
-                else -> {}
+                DeviceAnswer.Done -> {}
+
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.WontOpen,
+                DeviceAnswer.UnsentChanges,
+                -> {
+                    screen.value = DeviceScreen.FinishSignIn()
+                }
             }
         }
+    }
 
     /** A new PIN as typed: the first time it is asked for again, and the second time it is saved. */
     fun choosePin(pin: String) {
@@ -308,7 +361,9 @@ class DeviceScreens internal constructor(
         stopSigningIn(PeopleNotice.NotAdded(name))
     }
 
-    fun keepAdding() = screen.update { if (it is DeviceScreen.ChoosePin) it.copy(asksToStop = false) else it }
+    fun keepAdding() {
+        screen.update { if (it is DeviceScreen.ChoosePin) it.copy(asksToStop = false) else it }
+    }
 
     private fun backFromNewPin(now: DeviceScreen.ChoosePin) {
         when {
@@ -330,30 +385,41 @@ class DeviceScreens internal constructor(
     private fun savePin(
         asked: DeviceScreen.ChoosePin,
         pin: String,
-    ) = act {
-        screen.value = asked.copy(isSaving = true, problem = null)
-        when (val answer = device.choosePin(pin)) {
-            DeviceAnswer.Done -> {
-                firstPin = null
-            }
+    ) {
+        act {
+            screen.value = asked.copy(isSaving = true, problem = null)
+            when (val answer = device.choosePin(pin)) {
+                DeviceAnswer.Done -> {
+                    firstPin = null
+                }
 
-            is DeviceAnswer.Failed -> {
-                val problem = if (answer.error.isNoServer()) NewPinProblem.NO_SERVER else NewPinProblem.OTHER
-                startPinAgain(asked, problem)
-            }
+                is DeviceAnswer.Failed -> {
+                    val problem = if (answer.error.isNoServer()) NewPinProblem.NO_SERVER else NewPinProblem.OTHER
+                    startPinAgain(asked, problem)
+                }
 
-            else -> {
-                startPinAgain(asked, NewPinProblem.OTHER)
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.CantTell,
+                DeviceAnswer.WontOpen,
+                is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                DeviceAnswer.NotNow,
+                -> {
+                    startPinAgain(asked, NewPinProblem.OTHER)
+                }
             }
         }
     }
 
-    private fun stopSigningIn(notice: PeopleNotice? = null) =
+    private fun stopSigningIn(notice: PeopleNotice? = null) {
         act {
             firstPin = null
             opening = null
             if (device.cancelSignIn() == DeviceAnswer.Done) screen.value = people(notice)
         }
+    }
 
     private suspend fun startAdding(withNewAccount: Boolean): DeviceAnswer {
         opening = null
@@ -368,7 +434,7 @@ class DeviceScreens internal constructor(
     private suspend fun staying(): String =
         firstNameOf((device.person() ?: device.profiles().singleOrNull()?.person)?.name.orEmpty())
 
-    private fun remove(question: PeopleQuestion.Remove) =
+    private fun remove(question: PeopleQuestion.Remove) {
         act {
             val home = homeOf(question.face.id) ?: return@act
             screen.value = people(question.copy(isRemoving = true))
@@ -385,7 +451,15 @@ class DeviceScreens internal constructor(
                         screen.value = people(question.copy(losesChanges = true))
                     }
 
-                    else -> {
+                    is DeviceAnswer.WrongPin,
+                    DeviceAnswer.PasswordNeeded,
+                    DeviceAnswer.CantTell,
+                    DeviceAnswer.WontOpen,
+                    is DeviceAnswer.PinNeeded,
+                    is DeviceAnswer.AlreadyHere,
+                    is DeviceAnswer.Failed,
+                    DeviceAnswer.NotNow,
+                    -> {
                         screen.value = people()
                     }
                 }
@@ -393,12 +467,13 @@ class DeviceScreens internal constructor(
                 isRemoving = false
             }
         }
+    }
 
     private fun askPassword(
         home: ProfileHome,
         reason: PasswordReason,
     ) {
-        faceOf(home)?.let { screen.value = DeviceScreen.EnterPassword(it, reason, isOnline = isOnline.value) }
+        faceOf(home)?.let { screen.value = DeviceScreen.EnterPassword(it, reason, isOnline = online.value) }
     }
 
     private fun people(
@@ -427,8 +502,10 @@ class DeviceScreens internal constructor(
 
     private fun faceOf(home: ProfileHome) = faces().firstOrNull { it.id == home.faceId }
 
-    private fun shownFace(id: String): ProfileFace? =
-        (screen.value as? DeviceScreen.People)?.faces?.firstOrNull { it.id == id }.takeIf { !isActing }
+    private fun shownFace(id: String): ProfileFace? {
+        val list = screen.value as? DeviceScreen.People
+        return if (list == null || isActing) null else list.faces.firstOrNull { it.id == id }
+    }
 
     private fun homeOf(id: String) = device.profiles().firstOrNull { it.home.faceId == id }?.home
 

@@ -22,7 +22,12 @@ internal val annasHome = ProfileHome.Original
 internal val annaHerself = ProfilePerson("u-anna", "Anna", "anna@example.com")
 internal val benHimself = ProfilePerson("u-ben", "Ben", "ben@example.com")
 internal val homeServer =
-    KnownServer(url = "http://192.168.1.20:8080", remoteUrl = "https://books.example", instanceId = "i-1", takesNewAccounts = true)
+    KnownServer(
+        url = "http://192.168.1.20:8080",
+        remoteUrl = "https://books.example",
+        instanceId = "i-1",
+        takesNewAccounts = true,
+    )
 internal val cat = ProfilePerson("u-cat", "Cat", "cat@example.com")
 
 private val ProfileHome.name get() = if (this is ProfileHome.Own) id.value else "anna"

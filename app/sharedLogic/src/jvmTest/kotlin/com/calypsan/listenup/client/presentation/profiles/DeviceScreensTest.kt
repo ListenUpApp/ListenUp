@@ -330,7 +330,7 @@ class DeviceScreensTest :
                     screens.askToRemove("ben")
                     screens.answerYes()
                     settle()
-                    (people().question as PeopleQuestion.Remove).losesChanges shouldBe true
+                    people().question.shouldBeInstanceOf<PeopleQuestion.Remove>().losesChanges shouldBe true
                     people().faces.size shouldBe 2
 
                     screens.answerYes()
@@ -367,7 +367,9 @@ private class OnScreens(
     val screen get() = screens.screen.value
 
     /** What the screens listen to for as long as they live. */
-    private val listening = scope.coroutineContext.job.children.toSet()
+    private val listening =
+        scope.coroutineContext.job.children
+            .toSet()
 
     /** Waits for what was asked for. Checking a PIN runs on real threads, which the test's clock knows nothing of. */
     suspend fun settle() {
