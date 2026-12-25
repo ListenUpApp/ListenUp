@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlin.time.Duration.Companion.seconds
@@ -107,6 +108,8 @@ class SyncEngineStateObserversTest :
                     // invariant the failure-count flow watches, so writing to it
                     // directly is the canonical way to assert the observer wire-up.
                     val pastMax = 99
+                    // Tried just now: the engine's first drain deletes dead letters older than the retention.
+                    val triedAt = currentEpochMilliseconds()
                     db
                         .pendingOperationV2Dao()
                         .insert(
@@ -116,8 +119,8 @@ class SyncEngineStateObserversTest :
                                 entityId = "t1",
                                 opType = "upsert",
                                 payload = "{}",
-                                enqueuedAt = 1_000L,
-                                lastAttemptAt = 1_000L,
+                                enqueuedAt = triedAt,
+                                lastAttemptAt = triedAt,
                                 failureCount = pastMax,
                                 lastError = "test",
                                 ownerUserId = "u1",
