@@ -696,6 +696,7 @@ private class OneBookPositions(
                 is PlaybackUpdate.MarkComplete,
                 PlaybackUpdate.DiscardProgress,
                 is PlaybackUpdate.DismissFinishedCard,
+                is PlaybackUpdate.SettlePartsQuestion,
                 is PlaybackUpdate.PutBack,
                 -> {
                     error("$update is not part of these tests")
