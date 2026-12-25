@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.navigation
 
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.profiles_device_tablet
+import listenup.composeapp.generated.resources.profiles_device_tv
 import listenup.composeapp.generated.resources.profiles_device_phone
 import listenup.composeapp.generated.resources.Res
 import com.calypsan.listenup.client.device.DeviceType
@@ -162,6 +163,17 @@ fun ListenUpNavigation(
     // Capture to local val to enable smart casting (delegated properties can't be smart cast)
     val currentAuthState = authState
 
+    // On a TV the person just signed in is greeted before their library opens.
+    val welcome = remember { WelcomeHold() }
+    if (currentAuthState is AuthState.NeedsLogin || (currentAuthState.isInShell && welcome.isCodeOnScreen)) {
+        AndroidLoginNavigation(
+            authSession = authSession,
+            openRegistration = (currentAuthState as? AuthState.NeedsLogin)?.openRegistration == true,
+            welcome = welcome,
+        )
+        return
+    }
+
     // The shell states are defined once, by AuthState.isInShell — SessionLapsed renders the SAME
     // shell as Authenticated (M2/M3): library, downloads, playback of downloaded content all work.
     // Sharing one call site keeps the composition — and therefore the back stack — stable across
@@ -196,10 +208,6 @@ fun ListenUpNavigation(
             AndroidSetupNavigation()
         }
 
-        is AuthState.NeedsLogin -> {
-            AndroidLoginNavigation(authSession, currentAuthState.openRegistration)
-        }
-
         is AuthState.PendingApproval -> {
             AndroidPendingApprovalNavigation(
                 userId = currentAuthState.userId.value,
@@ -207,9 +215,9 @@ fun ListenUpNavigation(
             )
         }
 
-        // Unreachable: isInShell routed these into the shell above and returned. The branches stay
-        // for exhaustiveness, so adding an AuthState variant still has to be routed here explicitly.
-        is AuthState.Authenticated, is AuthState.SessionLapsed -> {}
+        // Unreachable: these were routed above and returned. The branches stay for exhaustiveness, so
+        // adding an AuthState variant still has to be routed here explicitly.
+        is AuthState.NeedsLogin, is AuthState.Authenticated, is AuthState.SessionLapsed -> {}
     }
 }
 
@@ -244,7 +252,11 @@ private fun ProvideDeviceProfiles(
 @Composable
 internal fun deviceNoun(device: DeviceContext): String =
     stringResource(
-        if (device.type == DeviceType.Tablet) Res.string.profiles_device_tablet else Res.string.profiles_device_phone,
+        when {
+            device.isLeanback -> Res.string.profiles_device_tv
+            device.type == DeviceType.Tablet -> Res.string.profiles_device_tablet
+            else -> Res.string.profiles_device_phone
+        },
     )
 
 /** Signs out, as Settings does: a sign-out that can't finish is reported rather than ending the app. */

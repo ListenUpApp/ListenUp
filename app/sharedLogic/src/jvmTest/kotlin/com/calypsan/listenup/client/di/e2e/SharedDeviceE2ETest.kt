@@ -299,7 +299,7 @@ private suspend fun KoinApplication.showingCode(
     hasOthers: Boolean,
     block: suspend (DeviceCodeViewModel) -> Unit,
 ) {
-    val screen = DeviceCodeViewModel(koin.get(), koin.get(), koin.get(), hasOthers = { hasOthers })
+    val screen = DeviceCodeViewModel(koin.get(), koin.get(), koin.get(), koin.get(), hasOthers = { hasOthers })
     try {
         block(screen)
     } finally {

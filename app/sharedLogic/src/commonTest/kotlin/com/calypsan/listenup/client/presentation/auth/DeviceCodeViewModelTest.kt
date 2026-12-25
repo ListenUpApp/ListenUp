@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.auth
 
 import androidx.lifecycle.viewModelScope
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.AuthSession as Session
 import com.calypsan.listenup.api.dto.auth.DeviceSignInDetails
@@ -12,13 +13,16 @@ import com.calypsan.listenup.api.dto.auth.User
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.dto.auth.UserRole
 import com.calypsan.listenup.api.dto.auth.UserStatus
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeInstanceRepository
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -72,16 +76,27 @@ class DeviceCodeViewModelTest :
             runCurrent()
         }
 
-        fun onDevice(body: suspend TestScope.(FakeDeviceSignIn, DeviceCodeViewModel) -> Unit) =
-            runTest(dispatcher) {
-                val server = FakeDeviceSignIn()
-                val viewModel = DeviceCodeViewModel(server, collecting(server), FakeInstanceRepository(name = "Home"), hasOthers = { true })
-                viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
-                watching = backgroundScope.launch { viewModel.state.collect {} }
-                runCurrent()
-                body(server, viewModel)
-                viewModel.viewModelScope.cancel()
-            }
+        fun onDevice(
+            availability: FeatureAvailability = FeatureAvailability.Available,
+            body: suspend TestScope.(FakeDeviceSignIn, DeviceCodeViewModel) -> Unit,
+        ) = runTest(dispatcher) {
+            val server = FakeDeviceSignIn()
+            val availabilities = FakeFeatureAvailabilities()
+            availabilities[ServerFeature.DEVICE_SIGN_IN] = availability
+            val viewModel =
+                DeviceCodeViewModel(
+                    deviceSignIn = server,
+                    collect = collecting(server),
+                    instance = FakeInstanceRepository(name = "Home"),
+                    availabilities = availabilities,
+                    hasOthers = { true },
+                )
+            viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
+            watching = backgroundScope.launch { viewModel.state.collect {} }
+            runCurrent()
+            body(server, viewModel)
+            viewModel.viewModelScope.cancel()
+        }
 
         test("it shows a code, and signs in once somebody approves") {
             onDevice { server, viewModel ->
@@ -93,6 +108,19 @@ class DeviceCodeViewModelTest :
 
                 viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("simon", "Simon")
                 server.requests shouldBe 1
+            }
+        }
+
+        test("a server that is too old is never asked for a code") {
+            onDevice(FeatureAvailability.NeedsNewerServer("0.9.0", "0.1.0", isAdmin = false)) { server, viewModel ->
+                viewModel.state.value shouldBe DeviceCodeUiState.NotSupported
+                server.requests shouldBe 0
+            }
+        }
+
+        test("a server that was never reached is asked for a code, which finds out") {
+            onDevice(FeatureAvailability.ServerUnknown) { _, viewModel ->
+                viewModel.state.value shouldBe showing(1)
             }
         }
 
@@ -190,6 +218,18 @@ class DeviceCodeViewModelTest :
             }
         }
 
+        test("no connection for a code is only mentioned once it has lasted") {
+            onDevice { server, viewModel ->
+                server.refusal = TransportError.NetworkUnavailable()
+                server.answer(DeviceSignInStatus.EXPIRED)
+                advanceTimeBy(4.seconds)
+                viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
+
+                advanceTimeBy(2.seconds)
+                viewModel.state.value shouldBe DeviceCodeUiState.CantGetCode(TransportError.NetworkUnavailable())
+            }
+        }
+
         test("a server that says to slow down is asked again when it said, and no sooner") {
             onDevice { server, viewModel ->
                 val slowDown = AuthError.RateLimited(retryAfterSeconds = 60)
@@ -213,7 +253,7 @@ private class FakeDeviceSignIn : DeviceSignInRepository {
     var collectingTakes = Duration.ZERO
     var saidOthers: Boolean? = null
     var isReachable = true
-    var refusal: AuthError? = null
+    var refusal: AppError? = null
     var collected: AppResult<Session> = AppResult.Success(SIMONS)
     private var answer = CompletableDeferred<AppResult<DeviceSignInStatus>>()
 

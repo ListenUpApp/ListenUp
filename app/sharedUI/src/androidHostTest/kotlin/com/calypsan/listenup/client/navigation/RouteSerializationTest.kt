@@ -50,7 +50,8 @@ class RouteSerializationTest :
     })
 
 /** One sample value per AuthRoute subtype. */
-private fun sampleAuthRoutes(): List<AuthRoute> = [ServerSelect, ServerSetup, Setup, Login, Register, ForgotPassword, ClaimInvite]
+private fun sampleAuthRoutes(): List<AuthRoute> =
+    [ServerSelect, ServerSetup, Setup, DeviceCode, Login, Register, ForgotPassword, ClaimInvite]
 
 /**
  * One sample value per Route subtype, with deterministic arguments where the subtype takes any.

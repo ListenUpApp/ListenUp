@@ -139,6 +139,13 @@ private val SETTINGS: List<SettingEntry> =
             "common.account",
         ),
         entry(SettingId.DEVICES, "settings.devices", "common.account", "devices.manage_active_sessions"),
+        entry(
+            SettingId.SIGN_IN_DEVICE,
+            "device_sign_in.row_title",
+            "common.account",
+            "device_sign_in.row_text",
+            pages = ["settings.devices"],
+        ),
         entry(SettingId.SIGN_OUT_OTHER_DEVICES, "devices.sign_out_all_others", "common.account", pages = ["settings.devices"]),
         entry(SettingId.HARDCOVER, "hardcover.row_title", "common.account"),
         entry(SettingId.HARDCOVER_SHARE_MODE, "hardcover.share_mode_label", "common.account", pages = HARDCOVER_PAGE),
@@ -275,6 +282,10 @@ class SettingsSearchWordsTest :
                     .single()
             match.id shouldBe SettingId.THEME
             match.matchedKeyword shouldBe "dark mode"
+        }
+
+        test("\"tv\" finds where a TV's code is typed") {
+            found("tv").first() shouldBe SettingId.SIGN_IN_DEVICE
         }
 
         test("\"sign out\" finds both ways to sign out") {

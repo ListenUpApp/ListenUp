@@ -13806,6 +13806,17 @@
         }
       }
     },
+    "device_sign_in.tv_bigger_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Back when you’re done."
+          }
+        }
+      }
+    },
     "device_sign_in.tv_cant_scan": {
       "extractionState": "manual",
       "localizations": {
@@ -13872,17 +13883,6 @@
         }
       }
     },
-    "device_sign_in.tv_lost_again": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trying again"
-          }
-        }
-      }
-    },
     "device_sign_in.tv_lost_panel": {
       "extractionState": "manual",
       "localizations": {
@@ -13911,7 +13911,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A code will be back here as soon as it answers."
+            "value": "Trying again. A code will be back here as soon as it answers."
           }
         }
       }
@@ -13922,7 +13922,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Give it a moment"
+            "value": "Give it a moment."
           }
         }
       }
@@ -14125,6 +14125,17 @@
         }
       }
     },
+    "device_sign_in.tv_used_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code is used up"
+          }
+        }
+      }
+    },
     "device_sign_in.tv_wait_panel": {
       "extractionState": "manual",
       "localizations": {
@@ -14153,7 +14164,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wait for the code, or use a password"
+            "value": "Wait for the code, or use a password."
           }
         }
       }
@@ -29833,6 +29844,17 @@
         }
       }
     },
+    "profiles.device_tv": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV"
+          }
+        }
+      }
+    },
     "profiles.forgot_offline_text": {
       "extractionState": "manual",
       "localizations": {
@@ -35692,6 +35714,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "server release"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_sign_in_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV, television, QR code, scan a code, type a code, add a device"
           }
         }
       }

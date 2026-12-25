@@ -32,6 +32,9 @@ enum class SettingId {
     /** The address of the server this device is signed in to. */
     SERVER_ADDRESS,
     DEVICES,
+
+    /** Signs another device in with the code it shows. */
+    SIGN_IN_DEVICE,
     SIGN_OUT_OTHER_DEVICES,
     HAPTIC_FEEDBACK,
 

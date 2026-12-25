@@ -75,6 +75,9 @@ class DeviceScreens internal constructor(
     /** Whether more than one person is on this device, which is when leaving a library leads to the others. */
     val isShared: Boolean get() = device.profiles().size > 1
 
+    /** Whether the person with [userId] already has a profile on this device. */
+    fun isHere(userId: String): Boolean = device.profiles().any { it.person?.userId == userId }
+
     // region From a library
 
     /** Closes the open library and shows who else is here. */

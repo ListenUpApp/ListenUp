@@ -29,6 +29,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.calypsan.listenup.client.ListenUp
 import com.calypsan.listenup.client.MainActivity
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.haptics.ProvideHaptics
 import com.calypsan.listenup.client.design.motion.ProvideMotionPreferences
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
@@ -36,6 +37,7 @@ import com.calypsan.listenup.client.device.DeviceContextProvider
 import com.calypsan.listenup.client.features.profiles.DeviceScreensHost
 import com.calypsan.listenup.client.foldable.PostureProvider
 import com.calypsan.listenup.client.navigation.JoinDeviceNavigation
+import com.calypsan.listenup.client.navigation.MakePinNavigation
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import kotlinx.coroutines.flow.first
@@ -92,7 +94,8 @@ class ProfilesActivity : ComponentActivity() {
 @Composable
 private fun ProfilesActivity.Profiles(screens: DeviceScreens) {
     val screen by screens.screen.collectAsStateWithLifecycle()
-    val device = deviceNoun(remember { DeviceContextProvider(applicationContext).detect() })
+    val deviceContext = remember { DeviceContextProvider(applicationContext).detect() }
+    val device = deviceNoun(deviceContext)
     ListenUpTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = true) {
         ProvideHaptics(hapticFeedbackEnabled = true) {
             Surface(
@@ -101,15 +104,27 @@ private fun ProfilesActivity.Profiles(screens: DeviceScreens) {
             ) {
                 // Behind the sign-in screens' own Back, which comes first while they have somewhere to go.
                 BackHandler(enabled = screen.hasBack) { val _ = screens.back() }
-                DeviceScreensHost(screens, device) { signIn ->
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides SignInOwner) {
-                        JoinDeviceNavigation(
-                            signIn = signIn,
-                            device = device,
-                            onSignedIn = screens::signedIn,
-                            onBack = { val _ = screens.back() },
-                        )
-                    }
+                CompositionLocalProvider(LocalDeviceContext provides deviceContext) {
+                    DeviceScreensHost(
+                        screens = screens,
+                        device = device,
+                        signIn = { signIn ->
+                            CompositionLocalProvider(LocalViewModelStoreOwner provides SignInOwner) {
+                                JoinDeviceNavigation(
+                                    signIn = signIn,
+                                    device = device,
+                                    isHere = screens::isHere,
+                                    onSignedIn = screens::signedIn,
+                                    onBack = { val _ = screens.back() },
+                                )
+                            }
+                        },
+                        makePin = { state ->
+                            CompositionLocalProvider(LocalViewModelStoreOwner provides SignInOwner) {
+                                MakePinNavigation(state = state, device = device, onLook = screens::signedIn)
+                            }
+                        },
+                    )
                 }
             }
         }

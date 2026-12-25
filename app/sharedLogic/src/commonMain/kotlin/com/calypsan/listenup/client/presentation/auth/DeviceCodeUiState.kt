@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.auth
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.client.presentation.profiles.firstNameOf
 
 /** What a device shows while it waits for somebody to sign it in from another one. */
 sealed interface DeviceCodeUiState {
@@ -29,9 +30,14 @@ sealed interface DeviceCodeUiState {
         val error: AppError,
     ) : DeviceCodeUiState
 
+    /** The server is too old to sign a device in from another one: the password is the only way. */
+    data object NotSupported : DeviceCodeUiState
+
     /** Signed in as the person called [name], whose [userId] colours their face. */
     data class SignedIn(
         val userId: String,
         val name: String,
-    ) : DeviceCodeUiState
+    ) : DeviceCodeUiState {
+        val firstName: String get() = firstNameOf(name)
+    }
 }

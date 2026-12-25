@@ -86,6 +86,7 @@ internal val authPresentationModule =
                 deviceSignIn = get(),
                 collect = get(),
                 instance = get(),
+                availabilities = get(),
                 hasOthers = { hasOthers },
             )
         }

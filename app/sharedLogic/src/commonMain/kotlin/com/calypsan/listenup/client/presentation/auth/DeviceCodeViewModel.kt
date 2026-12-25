@@ -10,6 +10,9 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.client.data.sync.reconnectDelayMillis
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -51,6 +55,7 @@ class DeviceCodeViewModel internal constructor(
     private val deviceSignIn: DeviceSignInRepository,
     private val collect: CollectDeviceSignInUseCase,
     private val instance: InstanceRepository,
+    private val availabilities: FeatureAvailabilities,
     private val hasOthers: () -> Boolean,
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
@@ -70,9 +75,13 @@ class DeviceCodeViewModel internal constructor(
             .flatMapLatest { flow { emit(showCodes()) } }
             .distinctUntilChanged()
             .transformLatest { next ->
-                if (next is DeviceCodeUiState.Showing && next.isOffline) delay(UNMENTIONED_LOSS)
+                if (next.isConnectionLost()) delay(UNMENTIONED_LOSS)
                 emit(next)
             }.stateIn(viewModelScope, WhileSubscribedForUi, DeviceCodeUiState.GettingCode)
+
+    private fun DeviceCodeUiState.isConnectionLost() =
+        (this is DeviceCodeUiState.Showing && isOffline) ||
+            (this is DeviceCodeUiState.CantGetCode && error !is AuthError.RateLimited)
 
     /** Starts again with a new code, after a refusal. */
     fun newCode() {
@@ -86,6 +95,7 @@ class DeviceCodeViewModel internal constructor(
         failures = 0
         while (true) {
             outcome?.let { return it }
+            if (isServerTooOld()) return DeviceCodeUiState.NotSupported
             val current = ticket ?: requestCode().also { ticket = it }
             when (awaitAnswer(current)) {
                 DeviceSignInStatus.APPROVED -> signIn(current)
@@ -95,6 +105,10 @@ class DeviceCodeViewModel internal constructor(
             ticket = null
         }
     }
+
+    /** One that was never reached may not be: asking it for a code finds out. */
+    private suspend fun isServerTooOld(): Boolean =
+        availabilities.observe(ServerFeature.DEVICE_SIGN_IN).first() is FeatureAvailability.NeedsNewerServer
 
     private suspend fun FlowCollector<DeviceCodeUiState>.requestCode(): DeviceSignInTicket {
         emit(DeviceCodeUiState.GettingCode)

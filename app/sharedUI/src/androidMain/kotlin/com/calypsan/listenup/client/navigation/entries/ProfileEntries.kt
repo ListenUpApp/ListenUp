@@ -1,7 +1,10 @@
 package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.features.devicesignin.PinOnPhoneScreen
+import com.calypsan.listenup.client.navigation.rememberServerName
 import com.calypsan.listenup.client.features.profiles.PinSetupEnd
 import com.calypsan.listenup.client.features.profiles.PinSetupScreen
 import com.calypsan.listenup.client.presentation.profiles.ProfileFace
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.features.profile.AvatarPick
 import androidx.compose.ui.platform.LocalContext
@@ -133,16 +137,30 @@ private fun PinSetupEntry(
     val users: UserRepository = koinInject()
     val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
     val profiles = LocalDeviceProfiles.current
+    val face =
+        ProfileFace(
+            id = "",
+            name = user?.displayName.orEmpty(),
+            userId = user?.idString.orEmpty(),
+            email = null,
+            needsSignIn = false,
+        )
+    // A remote is a poor way to type a password, and whoever is here has it on their phone already.
+    var asksOnPhone by rememberSaveable(args) { mutableStateOf(args.toAddSomeone) }
+    if (asksOnPhone && LocalDeviceContext.current.isLeanback) {
+        if (user == null) return
+        PinOnPhoneScreen(
+            face = face,
+            serverName = rememberServerName(),
+            isJoining = false,
+            onLook = { val _ = profiles?.leaveToAdd() },
+            onPassword = { asksOnPhone = false },
+        )
+        return
+    }
     PinSetupScreen(
         goal = if (args.toAddSomeone) PinGoal.ADD_SOMEONE else PinGoal.OWN_PIN,
-        face =
-            ProfileFace(
-                id = "",
-                name = user?.displayName.orEmpty(),
-                userId = user?.idString.orEmpty(),
-                email = null,
-                needsSignIn = false,
-            ),
+        face = face,
         device = profiles?.device.orEmpty(),
         viewModel = koinViewModel(),
         onEnd = { end ->

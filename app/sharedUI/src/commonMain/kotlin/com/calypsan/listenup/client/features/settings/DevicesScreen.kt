@@ -248,8 +248,12 @@ private fun DevicesPhoneLayout(
             state = listState,
             modifier =
                 Modifier
-                    .landingViewport(listState) {
-                        OTHER_DEVICES_INDEX.takeIf { _ -> it == SettingId.SIGN_OUT_OTHER_DEVICES }
+                    .landingViewport(listState) { setting ->
+                        when (setting) {
+                            SettingId.SIGN_IN_DEVICE -> SIGN_IN_INDEX
+                            SettingId.SIGN_OUT_OTHER_DEVICES -> OTHER_DEVICES_INDEX
+                            else -> null
+                        }
                     }.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp + bottomClearance()),
         ) {
@@ -380,6 +384,7 @@ private const val ITEM_SIGN_IN = "sign-in"
 private const val ITEM_OTHER_DEVICES = "other-devices"
 
 /** Where the other devices, and the button that signs them all out, come in the phone's list: after the hero and signing one in. */
+private const val SIGN_IN_INDEX = 1
 private const val OTHER_DEVICES_INDEX = 2
 
 // ─────────────────────────── Hero blocks ─────────────────────────────
@@ -686,6 +691,7 @@ private fun SignInDeviceRow(
             icon = ListenUpIcons.KeyboardFilled,
             availability = availability,
             explainedAs = ExplainedName.SigningInDevice,
+            anchor = SettingId.SIGN_IN_DEVICE,
             onClick = onClick,
         )
     }
