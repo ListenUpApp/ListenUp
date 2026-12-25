@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.auth.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -171,18 +172,8 @@ private fun AuthSplitLayout(
     onBack: (() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Brand panel takes ~42% of the window, clamped so it neither crushes the form nor sprawls.
-    val brandWidth = (availableWidth * 0.42f).coerceIn(360.dp, 560.dp)
     Row(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxHeight()
-                    .widthIn(max = brandWidth)
-                    .width(brandWidth)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-        ) {
-            HeroBlobs()
+        AuthBrandPanel(availableWidth) {
             Column(
                 modifier = Modifier.fillMaxSize().systemBarsPadding().padding(56.dp),
                 verticalArrangement = Arrangement.Center,
@@ -229,6 +220,24 @@ private fun AuthSplitLayout(
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp), content = content)
             }
         }
+    }
+}
+
+/** The coloured panel at the start of a wide window: ~42% of it, clamped so it neither crushes the rest nor sprawls. */
+@Composable
+internal fun AuthBrandPanel(
+    availableWidth: Dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxHeight()
+                .width((availableWidth * 0.42f).coerceIn(280.dp, 560.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        HeroBlobs()
+        content()
     }
 }
 

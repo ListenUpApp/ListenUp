@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.client.profile.ProfilesActivity
 import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.notifications.toNotificationEvent
 import com.calypsan.listenup.api.push.PushPayload
@@ -139,9 +140,11 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Opened while one profile closes and the next opens: there is nothing to show yet, and
-        // ListenUpProfileScreens opens this again when there is.
+        // Nobody's library is open: ask who is listening. That screen opens this one again.
         if (openProfileGraph() == null) {
+            startActivity(
+                ProfilesActivity.intent(this, link = intent.data.takeIf { intent.action == Intent.ACTION_VIEW }),
+            )
             finish()
             return
         }

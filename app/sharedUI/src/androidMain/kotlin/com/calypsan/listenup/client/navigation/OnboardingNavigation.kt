@@ -22,6 +22,10 @@ import com.calypsan.listenup.client.features.connect.ServerSetupScreen
 import com.calypsan.listenup.client.features.invite.JoinScreen
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
+import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.auth_sign_in
+import listenup.composeapp.generated.resources.auth_sign_in_to_access_your
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import com.calypsan.listenup.api.result.AppResult
@@ -168,19 +172,34 @@ internal fun AndroidSetupNavigation() {
     )
 }
 
+/** How signing in looks to someone new on a device others already use. */
+internal class JoiningDevice(
+    val title: String,
+    val subtitle: String,
+    val startsWithNewAccount: Boolean,
+    val onBack: () -> Unit,
+)
+
 /**
  * Login navigation - shown when server is configured but user needs to authenticate.
  * After successful login, AuthState.Authenticated triggers automatic navigation.
  *
  * @param openRegistration Whether the server allows public registration
+ * @param joining Someone new on a device others already use; null for an ordinary sign-in
  */
 @Composable
 internal fun AndroidLoginNavigation(
     authSession: AuthSession,
     openRegistration: Boolean,
+    joining: JoiningDevice? = null,
     signInDecision: SignInDecision = koinInject(),
 ) {
-    val backStack = rememberNavBackStack(Login)
+    val backStack =
+        if (joining?.startsWithNewAccount == true) {
+            rememberNavBackStack(Login, Register)
+        } else {
+            rememberNavBackStack(Login)
+        }
     val serverConfig: com.calypsan.listenup.client.domain.repository.ServerConfig = koinInject()
     val instanceRepository: com.calypsan.listenup.client.domain.repository.InstanceRepository = koinInject()
     var rootResetArmed by remember { mutableStateOf(false) }
@@ -213,6 +232,8 @@ internal fun AndroidLoginNavigation(
         onBack = {
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)
+            } else {
+                joining?.onBack?.invoke()
             }
         },
         entryProvider =
@@ -222,7 +243,10 @@ internal fun AndroidLoginNavigation(
                         .LoginScreen(
                             openRegistration = openRegistration,
                             // Clears the server URL to go back to server selection
-                            onChangeServer = serverConfig::disconnectFromServer,
+                            onChangeServer = serverConfig::disconnectFromServer.takeIf { joining == null },
+                            title = joining?.title ?: stringResource(Res.string.auth_sign_in),
+                            subtitle = joining?.subtitle ?: stringResource(Res.string.auth_sign_in_to_access_your),
+                            onBack = joining?.onBack,
                             onRegister = {
                                 backStack.add(Register)
                             },

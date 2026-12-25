@@ -2624,8 +2624,8 @@ One beautiful library.</string>
     <string name="profiles_add_step_new_person">New person</string>
     <string name="profiles_add_step_signs_in">Signs in</string>
     <string name="profiles_add_step_you">Makes a PIN</string>
-    <string name="profiles_add_waiting_text">Someone who runs your server has to approve it first. Once they have, add %1$s here again.</string>
-    <string name="profiles_add_waiting_title">%1$s’s account is waiting for approval</string>
+    <string name="profiles_add_waiting_text">Someone who runs your server has to approve it first. Once they have, add yourself here again.</string>
+    <string name="profiles_add_waiting_title">Your account is waiting for approval</string>
     <string name="profiles_again_text">ListenUp can’t open %1$s’s library on this %2$s. Signing in brings it back from your server. Books will need downloading again.</string>
     <string name="profiles_again_title">%1$s needs to sign in again</string>
     <string name="profiles_back_to_list">Back to profiles</string>

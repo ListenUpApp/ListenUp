@@ -315,15 +315,6 @@ internal class SharedDevice(
 
     // endregion
 
-    /** Opens [target] with no PIN, for debug builds and tests. */
-    suspend fun switchTo(target: ProfileHome): Boolean =
-        alone {
-            val from = stage.value
-            if (from == DeviceStage.Library(target)) return@alone true
-            if (from is DeviceStage.Library) closeLibrary(from.home)
-            openLibrary(target) == DeviceAnswer.Done
-        }
-
     private suspend fun closeLibrary(home: ProfileHome) {
         stage.value = DeviceStage.Moving
         ui.leave()

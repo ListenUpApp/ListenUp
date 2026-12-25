@@ -97,5 +97,7 @@ class ListenUpAlertDialogTest {
         override fun commit() {
             felt += "commit"
         }
+
+        override fun reject() = Unit
     }
 }

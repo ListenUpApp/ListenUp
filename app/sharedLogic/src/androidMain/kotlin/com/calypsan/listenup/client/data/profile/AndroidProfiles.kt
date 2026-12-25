@@ -2,34 +2,40 @@ package com.calypsan.listenup.client.data.profile
 
 import android.content.Context
 import com.calypsan.listenup.client.data.local.images.AndroidStoragePaths
+import com.calypsan.listenup.client.data.repository.AndroidNetworkMonitor
 import com.calypsan.listenup.client.di.KoinProfileGraphs
-import com.calypsan.listenup.client.di.isBetweenProfiles
+import com.calypsan.listenup.client.di.isOutsideLibraries
 import com.calypsan.listenup.client.di.sharedModules
+import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import com.calypsan.listenup.core.AndroidSecureStorage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import org.koin.core.module.Module
 
 /** What the Android app does around a change of profile. */
 interface AndroidProfileScreens {
     /** Puts every screen, the player and all else that shows one person's things away. Returns once they are gone. */
-    suspend fun leave()
+    suspend fun leaveLibrary()
 
-    /** Shows the app again, if it was showing. */
-    suspend fun enter()
+    /** Lets go of everything the sign-in screens made from the graph that is about to close, or to become a library. */
+    fun leaveSignIn()
+
+    /** Starts everything that runs for as long as someone's library is open. */
+    fun enterLibrary()
 }
 
 /**
  * The profiles on this device, for the Android process that opens one of them at a time.
  *
- * [startGraph] starts Koin with a profile's shared modules and everything that runs for as long as that profile is
- * open. [scope] belongs to the process and runs on the main thread.
+ * [startGraph] starts Koin with a profile's shared modules, and nothing that reaches outside the app: the graph may be
+ * for the sign-in screens alone. [scope] belongs to the process and runs on the main thread.
  */
 class AndroidProfiles(
     context: Context,
     private val startGraph: (sharedModules: List<Module>) -> Unit,
-    screens: AndroidProfileScreens,
-    scope: CoroutineScope,
+    private val library: AndroidProfileScreens,
+    private val scope: CoroutineScope,
 ) {
     private val deviceDir = AndroidStoragePaths(context).filesDir
     private val registry = ProfileRegistry(deviceDir)
@@ -44,35 +50,38 @@ class AndroidProfiles(
             ui =
                 object : ProfileUi {
                     override suspend fun leave() {
-                        isBetweenProfiles = true
-                        screens.leave()
+                        val wasSignIn = isOutsideLibraries
+                        isOutsideLibraries = true
+                        if (wasSignIn) library.leaveSignIn() else library.leaveLibrary()
                     }
 
                     override suspend fun enter(stage: DeviceStage) {
-                        if (stage !is DeviceStage.Library) return
-                        isBetweenProfiles = false
-                        screens.enter()
+                        if (stage is DeviceStage.Library) openedLibrary()
                     }
                 },
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(context.getDatabasePath("listenup.db").absolutePath)),
             scope = scope,
-            openAtStart = registry.last(),
+            openAtStart = registry.atStart(),
         )
 
-    /** Opens the profile that was open last. */
-    fun openLast() {
-        start(registry.last())
+    /** What the app shows about the people here. Outlives every screen, so a change of profile can't lose it. */
+    val screens = DeviceScreens(device, AndroidNetworkMonitor(context).onlineFlow, scope)
+
+    /** Opens the only person's library, or none when several share the device: then [screens] asks who is listening. */
+    fun start() {
+        isOutsideLibraries = true
+        registry.atStart()?.let { home ->
+            start(home)
+            openedLibrary()
+        }
+        val _ = scope.launch { device.tidyUp() }
     }
 
-    /** Lists a profile called [id] on this device, empty and signed out. */
-    fun add(id: String) {
-        registry.add(ProfileHome.Own(ProfileId(id)))
+    private fun openedLibrary() {
+        isOutsideLibraries = false
+        library.enterLibrary()
     }
-
-    /** Moves the app to the profile called [id], or to the device's first when null. False when it would not open. */
-    suspend fun switchTo(id: String?): Boolean =
-        device.switchTo(id?.let { ProfileHome.Own(ProfileId(it)) } ?: ProfileHome.Original)
 
     private fun start(home: ProfileHome) = startGraph(sharedModules(home))
 }

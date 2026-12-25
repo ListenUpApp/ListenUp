@@ -28860,7 +28860,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone who runs your server has to approve it first. Once they have, add %1$@ here again."
+            "value": "Someone who runs your server has to approve it first. Once they have, add yourself here again."
           }
         }
       }
@@ -28871,7 +28871,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@’s account is waiting for approval"
+            "value": "Your account is waiting for approval"
           }
         }
       }

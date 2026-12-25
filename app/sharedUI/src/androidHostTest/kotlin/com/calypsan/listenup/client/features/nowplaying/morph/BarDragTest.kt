@@ -221,5 +221,7 @@ class BarDragTest {
         }
 
         override fun commit() = Unit
+
+        override fun reject() = Unit
     }
 }
