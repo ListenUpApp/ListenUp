@@ -1,0 +1,76 @@
+package com.calypsan.listenup.client.playback
+
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.domain.FinishedPolicy
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Seeking to the very end of a part would already be the first moment of the next chapter. */
+private const val SHORT_OF_THE_END_MS = 1L
+
+/** A place this close to the end is the end: playing from it would stop again at once. */
+private const val AT_THE_END_MS = 1_000L
+
+/** An engine asked for the start can report a moment before it. */
+private const val EARLY_MS = 1_000L
+
+/** An engine can run past the end for a moment before it is stopped, and longer on a Cast receiver at speed. */
+private const val LATE_MS = 5_000L
+
+/** How far before the end credits a place is kept: another device may know the book as a little shorter. */
+private const val CREDITS_MARGIN_MS = 1_000L
+
+/**
+ * A part of a book, from [startMs] up to [endMs], played as an entry of its own in a reading order. It stops at its end
+ * and never finishes the book. Everything here is book time.
+ *
+ * @property chosenAtMs when the listener chose it, in epoch milliseconds: a place in the book itself that another device
+ *   saved later is newer than that choice.
+ */
+@Serializable
+data class PlayingPart(
+    @SerialName("entryId")
+    val entryId: ReadingOrderEntryId,
+    val bookId: BookId,
+    val name: String,
+    val startMs: Long,
+    val endMs: Long,
+    val bookDurationMs: Long,
+    val chosenAtMs: Long,
+) {
+    /** The last place in the part, where the player stops. */
+    val stopMs: Long get() = endMs - SHORT_OF_THE_END_MS
+
+    /** The last place in the book that doesn't count as finishing it. */
+    private val lastUnfinishedMs: Long
+        get() =
+            FinishedPolicy.creditsStartMs(bookDurationMs)?.let { (it - CREDITS_MARGIN_MS).coerceAtLeast(0) }
+                ?: Long.MAX_VALUE
+
+    /** Whether the part ends in the end credits of the book, so that playing on from there would finish the book. */
+    val endsInCredits: Boolean get() = stopMs > lastUnfinishedMs
+
+    /** Whether the player has reached the end. */
+    fun isAtEnd(positionMs: Long): Boolean = positionMs >= stopMs
+
+    /** The nearest place in the part. */
+    fun clamp(positionMs: Long): Long = positionMs.coerceIn(startMs, stopMs)
+
+    /** Whether a player that reports [positionMs] can be playing the part, allowing for how late it may be. */
+    fun holds(positionMs: Long): Boolean = positionMs in (startMs - EARLY_MS)..(endMs + LATE_MS)
+
+    /**
+     * What to keep of a listener at [positionMs]. In the end credits every device would take the place for the end of the
+     * book, so it stays just before them; and once the part has ended there, it goes back to its start.
+     */
+    fun placeToSave(positionMs: Long): Long =
+        when {
+            !isAtEnd(positionMs) -> minOf(positionMs, lastUnfinishedMs)
+            endsInCredits -> minOf(startMs, lastUnfinishedMs)
+            else -> stopMs
+        }
+
+    /** [placeMs] when the part can go on from there; null when that is its end, or outside it. */
+    fun goingOnFrom(placeMs: Long): Long? = placeMs.takeIf { it >= startMs && it < stopMs - AT_THE_END_MS }
+}
