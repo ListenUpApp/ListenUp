@@ -223,6 +223,10 @@ private val EXCUSED =
         // onConfirmServer/onCancelServer answer that prompt. A browser already knows its server, so
         // `pendingServerUrl` is never set and all three are unreachable here — see ClaimInviteSession.
         "ClaimInviteViewModel.start",
+        // A scanned code, and looking one up again. A browser has no camera to scan with, and a link that opens in one
+        // is on a phone without ListenUp. Web types the code, and sends a typed one again through enterCode.
+        "ApproveDeviceViewModel.open",
+        "ApproveDeviceViewModel.retry",
         "ClaimInviteViewModel.onConfirmServer",
         "ClaimInviteViewModel.onCancelServer",
         // Material You sources colours from the Android wallpaper. Web has its own theme switch

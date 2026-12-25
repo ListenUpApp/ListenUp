@@ -224,6 +224,15 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
 /* The cell that is next carries the ring. */
 .luw .pin-input:focus-visible { outline: none; }
 .pin-input::selection { background: transparent; }
+/* A code from another screen, in two groups. The cells shrink with a narrow dialog. */
+.code-cells { width: 100%; gap: 6px; }
+.code-cells .pin-cell { flex: 1 1 0; width: auto; min-width: 0; max-width: 44px; font-size: var(--fs-body); font-weight: 800; color: var(--ink); }
+.code-cells .pin-cell.on::after { content: none; }
+.code-cells.err:focus-within .pin-cell { box-shadow: none; }
+.code-cells.off .pin-cell { opacity: 0.5; }
+.pin-cells.code-cells:focus-within .pin-cell.on:nth-child(4) { border-color: var(--ink-3); box-shadow: none; }
+.pin-cells.code-cells.err:focus-within .pin-cell.on:nth-child(4) { border-color: var(--coral); }
+.code-dash { align-self: center; flex: none; width: 10px; height: 2px; border-radius: 1px; background: var(--ink-3); }
 
 /* ---- library folders (admin). The other half of library management: the setup wizard picks
    folders once, before the app exists; this is where they change afterwards. */
@@ -332,6 +341,18 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
 .luw .dev-card-t { font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
 .luw .dev-card-sub { font-size: var(--fs-small); color: var(--ink-2); }
 .luw .dev-card-when { font-size: var(--fs-small); color: var(--ink-3); }
+/* Signing another device in: the device as it describes itself, and what to compare with its screen. */
+.dlg-head.pictured { justify-content: flex-start; align-items: center; }
+.dlg.dsi .dlg-t:focus { outline: none; }
+/* A device names itself, in as long a word as it likes. */
+.dlg.dsi .dlg-t, .dsi-card { overflow-wrap: anywhere; }
+.dsi-code { min-height: 108px; }
+.dsi-code .f-err { text-wrap: balance; }
+.dsi-card { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.9rem 1rem; border-radius: var(--r-lg); background: var(--surface-2); }
+.dsi-fact { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 1rem; }
+.dsi-fact-v { font-size: var(--fs-small); font-weight: 700; color: var(--ink); }
+.dsi-fact-code { font-size: var(--fs-title); font-weight: 800; letter-spacing: 0.06em; color: var(--ink); white-space: nowrap; }
+.dsi-caution { margin: 0; font-size: var(--fs-ui); color: var(--ink); text-wrap: balance; }
 .luw .dev-danger { padding-top: 1.2rem; border-top: 1px solid var(--line); }
 
 /* ---- Settings. Narrow by intent: these are one-line decisions, and a full-width row makes a

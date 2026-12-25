@@ -9,6 +9,9 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverShareMode
 import com.calypsan.listenup.api.dto.hardcover.HardcoverSyncProblem
 import com.calypsan.listenup.api.error.HardcoverError
 import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.client.presentation.auth.ApproveDeviceUiState
+import com.calypsan.listenup.client.presentation.auth.DeviceCodeProblem
+import com.calypsan.listenup.client.presentation.auth.DeviceToApprove
 import com.calypsan.listenup.client.presentation.hardcover.BookHardcoverUiState
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverBookToMatch
 import com.calypsan.listenup.client.presentation.hardcover.HardcoverCandidateRow
@@ -34,6 +37,7 @@ import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsUiSta
 import com.calypsan.listenup.client.presentation.settings.SettingsUiState
 import com.calypsan.listenup.web.design.ConfirmDialog
 import com.calypsan.listenup.web.features.bulkedit.editing
+import com.calypsan.listenup.web.features.devices.DeviceSignInDialog
 import com.calypsan.listenup.web.features.devices.DevicesPage
 import com.calypsan.listenup.web.features.hardcover.BookHardcoverPanel
 import com.calypsan.listenup.web.features.hardcover.HardcoverMatchPage
@@ -308,7 +312,9 @@ private fun devicesShapes(): Map<String, @Composable () -> Unit> {
         isCurrent = isCurrent,
     )
 
-    fun page(state: DevicesUiState): @Composable () -> Unit = { DevicesPage(state, 0L, {}, {}, {}) }
+    fun signingIn(state: ApproveDeviceUiState): @Composable () -> Unit = { DeviceSignInDialog(state, {}, {}, {}, {}, {}) }
+
+    fun page(state: DevicesUiState): @Composable () -> Unit = { DevicesPage(state, 0L, {}, {}, {}, {}) }
 
     return shapes(
         "devices #1: page(DevicesUiState.Loading)" to page(DevicesUiState.Loading),
@@ -321,6 +327,22 @@ private fun devicesShapes(): Map<String, @Composable () -> Unit> {
                 DevicesUiState.Ready(
                     devices = [device("s1", "This Mac", isCurrent = true), device("s2", "Simon's iPhone")],
                     signingOut = setOf("s2"),
+                ),
+            ),
+        "devices #6: the code, wrong" to
+            signingIn(ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.NOT_VALID)),
+        "devices #7: the code, checking" to signingIn(ApproveDeviceUiState.EnterCode(isChecking = true)),
+        "devices #8: the code, too many tries" to
+            signingIn(ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.TOO_MANY_TRIES)),
+        "devices #9: the question, with its last answer lost" to
+            signingIn(
+                ApproveDeviceUiState.Asking(
+                    device = DeviceToApprove(name = "Living Room TV", platform = "Android", deviceType = "tv"),
+                    personId = "u1",
+                    personName = "Simon Archer",
+                    serverName = "Home",
+                    code = "K7QF-2M9X",
+                    problem = DeviceCodeProblem.NO_SERVER,
                 ),
             ),
         shape("devices #5: { ConfirmDialog( open = true, title = Si") {

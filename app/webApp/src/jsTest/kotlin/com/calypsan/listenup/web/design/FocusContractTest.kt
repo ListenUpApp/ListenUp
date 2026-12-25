@@ -107,6 +107,8 @@ private val FOCUS_EXEMPT =
         // never tabbed to, so a ring would only flash at a reader who did nothing.
         ".shell-main",
         ".shell-main h1",
+        // The same for the question that takes a typed code's place: focus waits on its words, not on an answer.
+        ".dlg.dsi .dlg-t",
         // Swaps to a coral border on plain :focus, which is the indicator.
         ".rel-seq",
         // The ring is drawn on the whole card by `.perm-card:has(input:focus-visible)`.

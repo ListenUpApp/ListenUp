@@ -3,7 +3,10 @@ package com.calypsan.listenup.web.features.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.web.WebGraph
@@ -12,6 +15,7 @@ import com.calypsan.listenup.web.design.ShowActionToast
 import com.calypsan.listenup.web.features.admin.AdminRoute
 import com.calypsan.listenup.web.features.admin.AdminRouteContent
 import com.calypsan.listenup.web.features.admin.CategoriesRoute
+import com.calypsan.listenup.web.features.devices.DeviceSignInRoute
 import com.calypsan.listenup.web.features.devices.DevicesPage
 import com.calypsan.listenup.web.features.devices.OpenDevices
 import com.calypsan.listenup.web.features.hardcover.HardcoverRoute
@@ -143,6 +147,7 @@ private fun LicencesRoute(
 internal fun DevicesRoute(openDevices: OpenDevices) {
     val session = rememberSession { openDevices() }
     val nowMs = remember { currentEpochMilliseconds() }
+    var isSigningIn by remember { mutableStateOf(false) }
 
     DevicesPage(
         state = session.state.collectAsState().value,
@@ -150,7 +155,12 @@ internal fun DevicesRoute(openDevices: OpenDevices) {
         onRevoke = session.onRevoke,
         onSignOutOthers = session.onSignOutOthers,
         onRetry = session.onRetry,
+        onTypeCode = {
+            session.signIn.onStartOver()
+            isSigningIn = true
+        },
     )
+    DeviceSignInRoute(session = session.signIn, isOpen = isSigningIn, onClose = { isSigningIn = false })
 }
 
 /**

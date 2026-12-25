@@ -15,6 +15,8 @@ import com.calypsan.listenup.client.presentation.profiles.PinProblem
 import com.calypsan.listenup.client.presentation.profiles.PinSetupUiState
 import com.calypsan.listenup.web.design.Button
 import com.calypsan.listenup.web.design.ButtonKind
+import com.calypsan.listenup.web.design.CellsField
+import com.calypsan.listenup.web.design.CellsLook
 import com.calypsan.listenup.web.design.DialogActions
 import com.calypsan.listenup.web.design.DialogForm
 import com.calypsan.listenup.web.design.DialogText
@@ -22,15 +24,9 @@ import com.calypsan.listenup.web.design.LocalToastQueue
 import com.calypsan.listenup.web.design.ModalDialog
 import com.calypsan.listenup.web.design.PasswordField
 import com.calypsan.listenup.web.design.ToastTone
-import com.calypsan.listenup.web.design.describeField
-import com.calypsan.listenup.web.design.fieldErrorId
 import kotlinx.browser.document
-import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.dom.Div
-import org.jetbrains.compose.web.dom.Input
-import org.jetbrains.compose.web.dom.Label
 import org.jetbrains.compose.web.dom.P
-import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLElement
 
@@ -257,11 +253,7 @@ private fun CurrentPinProof(
     }
 }
 
-/**
- * Four cells over one input, which keeps typing, pasting, deleting and the label as the browser has them.
- *
- * The input is text, not a password: a password manager would offer to save the PIN in place of the account's password.
- */
+/** Four dots. */
 @Composable
 private fun PinCells(
     label: String,
@@ -270,48 +262,22 @@ private fun PinCells(
     errorText: String? = null,
     onInput: (String) -> Unit,
 ) {
-    Div(attrs = { classes("f-wrap") }) {
-        Label(attrs = {
-            classes("f-label")
-            attr("for", id)
-        }) { Text(label) }
-        Div(attrs = {
-            classes("pin-cells")
-            if (errorText != null) classes("err")
-        }) {
-            repeat(PIN_LENGTH) { index ->
-                Span(attrs = {
-                    classes("pin-cell")
-                    if (index < value.length) classes("on")
-                    if (index == value.length) classes("next")
-                    attr("aria-hidden", "true")
-                })
-            }
-            Input(type = InputType.Text) {
-                classes("pin-input")
-                value(value)
-                attr("id", id)
-                attr("inputmode", "numeric")
-                attr("autocomplete", "off")
-                describeField(id, errorText = errorText)
-                onInput { event -> onInput(event.value.filter { it in '0'..'9' }.take(PIN_LENGTH)) }
-            }
-        }
-        errorText?.let { message ->
-            Div(attrs = {
-                classes("f-err")
-                attr("id", fieldErrorId(id))
-                attr("role", "alert")
-            }) { Text(message) }
-        }
-    }
+    CellsField(
+        label = label,
+        id = id,
+        value = value,
+        length = PIN_LENGTH,
+        look = CellsLook.Pin,
+        errorText = errorText,
+        onInput = { typed -> onInput(typed.filter { it in '0'..'9' }.take(PIN_LENGTH)) },
+    )
 }
 
 private fun focus(id: String) {
     (document.getElementById(id) as? HTMLElement)?.focus()
 }
 
-private val PinSetupUiState.isInDialog: Boolean
+internal val PinSetupUiState.isInDialog: Boolean
     get() =
         when (this) {
             PinSetupUiState.Starting, is PinSetupUiState.EnterPassword, is PinSetupUiState.EnterCurrentPin,

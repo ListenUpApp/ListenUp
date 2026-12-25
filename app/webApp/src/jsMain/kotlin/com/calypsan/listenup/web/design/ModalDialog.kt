@@ -66,6 +66,8 @@ fun ModalDialog(
     showTitle: Boolean = true,
     extraClass: String? = null,
     headerAction: (@Composable () -> Unit)? = null,
+    /** A picture before the heading. */
+    headerStart: (@Composable () -> Unit)? = null,
     /** A panel you visit and leave closes on a press outside it, as its popover does; a question waits for an answer. */
     dismissOnOutsidePress: Boolean = false,
     content: @Composable () -> Unit,
@@ -120,10 +122,14 @@ fun ModalDialog(
                 }) { Text(title) }
             }
             when {
-                showTitle && headerAction != null -> {
-                    Div(attrs = { classes("dlg-head") }) {
+                showTitle && (headerAction != null || headerStart != null) -> {
+                    Div(attrs = {
+                        classes("dlg-head")
+                        if (headerStart != null) classes("pictured")
+                    }) {
+                        headerStart?.invoke()
                         heading()
-                        headerAction()
+                        headerAction?.invoke()
                     }
                 }
 
