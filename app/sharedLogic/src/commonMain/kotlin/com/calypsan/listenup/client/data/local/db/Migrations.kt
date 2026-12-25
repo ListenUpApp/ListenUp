@@ -827,8 +827,8 @@ internal val MIGRATION_35_36 =
 /**
  * v36 → v37: parts of books in reading orders (#1728). Adds the `reading_order_parts` and `reading_order_part_marks`
  * mirrors, and on `playback_positions` the part a place belongs to, the time from which listening counts for the book's
- * parts, and when the question about parts was answered. Non-destructive by construction: two new tables and three
- * nullable columns.
+ * parts, and when the question about parts was answered. What was heard is now looked up by book, so `listening_events`
+ * gets an index for it. Non-destructive by construction: two new tables, three nullable columns and an index.
  *
  * The new mirrors have no cursor yet, so the first catch-up reads them whole. The `playback_positions` cursor stays
  * where it is, for the reasons given on [MIGRATION_26_27]: what another device stored in the new columns before this
@@ -860,6 +860,7 @@ internal val MIGRATION_36_37 =
             connection.executeDdl("ALTER TABLE `playback_positions` ADD COLUMN `readingOrderEntryId` TEXT")
             connection.executeDdl("ALTER TABLE `playback_positions` ADD COLUMN `listeningCountsFrom` INTEGER")
             connection.executeDdl("ALTER TABLE `playback_positions` ADD COLUMN `partsQuestionAt` INTEGER")
+            connection.createIndex(table = "listening_events", column = "bookId")
         }
     }
 

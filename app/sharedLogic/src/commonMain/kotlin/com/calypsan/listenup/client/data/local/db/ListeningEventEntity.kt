@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
         Index(value = ["userId", "endedAt"]),
         Index(value = ["userId", "revision"]),
         Index(value = ["userId", "bookId"]),
+        Index(value = ["bookId"]),
     ],
 )
 internal data class ListeningEventEntity(
@@ -67,7 +68,8 @@ internal data class HeardSpanRow(
     val endedAt: Long,
 )
 
-private const val HEARD_SPANS_SQL =
+/** Finds what was heard by its book, so its cost follows the books asked for and not the whole history. */
+internal const val HEARD_SPANS_SQL =
     "SELECT bookId, startPositionMs, endPositionMs, startedAt, endedAt FROM listening_events " +
         "WHERE bookId IN (:bookIds) AND deletedAt IS NULL " +
         "UNION ALL SELECT bookId, startPositionMs, currentPositionMs, startedAt, lastHeartbeatAt FROM tentative_span " +

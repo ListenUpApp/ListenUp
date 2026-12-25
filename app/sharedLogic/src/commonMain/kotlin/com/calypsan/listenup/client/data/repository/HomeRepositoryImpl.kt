@@ -14,13 +14,12 @@ import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.LibraryShowcase
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ShelfCover
-import com.calypsan.listenup.client.domain.readingorder.SavedPlace
-import com.calypsan.listenup.client.domain.readingorder.progressWhereLeft
+import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
-import com.calypsan.listenup.client.domain.repository.MarkedPart
 import com.calypsan.listenup.client.domain.repository.ReadingOrderParts
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -48,7 +47,7 @@ private const val SHOWCASE_OVERSCAN = 4
  * @property bookRepository Repository for fetching book details
  * @property playbackPositionDao DAO for playback positions
  * @property downloadRepository whether each card's book is on this device
- * @property readingOrderParts the parts of books that places were saved in
+ * @property readingOrderParts the parts of books that places were saved in, and how far the reader is with them
  */
 internal class HomeRepositoryImpl(
     private val bookRepository: BookRepository,
@@ -114,7 +113,7 @@ internal class HomeRepositoryImpl(
                     combine(
                         bookRepository.observeBookListItems(positions.map { it.bookId.value }),
                         downloadRepository.observeAllStatuses(),
-                        readingOrderParts.observeParts(
+                        observePartsWithProgress(
                             positions.mapNotNullTo(HashSet()) { it.readingOrderEntryId?.let(::ReadingOrderEntryId) },
                         ),
                     ) { books, downloads, parts ->
@@ -128,20 +127,30 @@ internal class HomeRepositoryImpl(
                 }
             }
 
+    /** Those of [entryIds] that are in an order. What was heard is read for their books only. */
+    private fun observePartsWithProgress(entryIds: Set<ReadingOrderEntryId>): Flow<List<PartWithProgress>> =
+        readingOrderParts.observeParts(entryIds).flatMapLatest { parts ->
+            readingOrderParts.observePartProgress(parts).map { progress ->
+                parts.map { PartWithProgress(it, progress[it.id]) }
+            }
+        }
+
     /**
      * Each candidate position, in order, as a shelf item: [ContinueListeningItem.Loading] while its book has not yet
      * synced into Room (dropping it made the shelf look half-empty), left out when [BookProgress] says it is finished
      * (the flag or the end credits), [ContinueListeningItem.Ready] otherwise. Never-started books never get here: the
      * candidate query only returns positions past the start.
      *
-     * A place reached in a part of a book is about that part: the book is on the shelf for as long as the part is in
-     * progress, finished or not. When the part is no longer in any order, the place is the book's again.
+     * A place reached in a part of a book is about that part, and the shelf has it only while it is in progress for the
+     * first time: [PartProgress] stays finished when a part is played again, until it is marked as not finished or the
+     * book's progress is discarded. The book doesn't take its place there. When the part is no longer in any order, the
+     * place is the book's again.
      */
     private fun continueListeningItemsOf(
         positions: List<PlaybackPositionEntity>,
         books: List<BookListItem>,
         downloads: Map<String, BookDownloadStatus>,
-        parts: List<MarkedPart>,
+        parts: List<PartWithProgress>,
     ): List<ContinueListeningItem> {
         val bookMap = books.associateBy { it.id.value }
         val partsById = parts.associateBy { it.part.id.value }
@@ -150,7 +159,7 @@ internal class HomeRepositoryImpl(
                 bookMap[position.bookId.value] ?: return@mapNotNull ContinueListeningItem.Loading(position.bookId.value)
             val left = partsById[position.readingOrderEntryId]
             if (left != null) {
-                val inProgress = left.inProgressAt(position) ?: return@mapNotNull null
+                val progress = left.progress as? PartProgress.InProgress ?: return@mapNotNull null
                 return@mapNotNull ContinueListeningItem.Ready(
                     bookId = position.bookId.value,
                     book =
@@ -158,7 +167,12 @@ internal class HomeRepositoryImpl(
                             position = position,
                             book = book,
                             downloads = downloads,
-                            part = inProgress,
+                            part =
+                                BookPartInProgress(
+                                    part = BookPart(entryId = left.part.id.value, name = left.part.name),
+                                    percent = progress.percent,
+                                    remainingMs = progress.remainingMs,
+                                ),
                         ),
                 )
             }
@@ -195,12 +209,8 @@ internal class HomeRepositoryImpl(
         )
 }
 
-private fun MarkedPart.inProgressAt(position: PlaybackPositionEntity): BookPartInProgress? {
-    val place = SavedPlace(position.positionMs, position.lastPlayedAt ?: position.updatedAt)
-    val progress = progressWhereLeft(part.stretch, place, mark) ?: return null
-    return BookPartInProgress(
-        part = BookPart(entryId = part.id.value, name = part.name),
-        percent = progress.percent,
-        remainingMs = progress.remainingMs,
-    )
-}
+/** A [part] of a book in a reading order, and how far the reader is with it. */
+private data class PartWithProgress(
+    val part: ReadingOrderEntry.Part,
+    val progress: PartProgress?,
+)

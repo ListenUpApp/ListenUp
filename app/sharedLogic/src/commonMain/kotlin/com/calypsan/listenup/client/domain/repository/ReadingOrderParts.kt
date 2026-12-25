@@ -29,8 +29,8 @@ internal interface ReadingOrderParts {
      */
     fun observePartProgress(parts: List<ReadingOrderEntry.Part>): Flow<Map<ReadingOrderEntryId, PartProgress>>
 
-    /** Those of [entryIds] that are parts in an order, each with what the reader said about it. */
-    fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<MarkedPart>>
+    /** Those of [entryIds] that are parts in an order. */
+    fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<ReadingOrderEntry.Part>>
 
     /** Adds [parts] at the end, in this order, and returns their entry ids. Parts may overlap and repeat. */
     suspend fun addParts(
@@ -84,9 +84,3 @@ internal interface ReadingOrderParts {
         mark: PartMark,
     ): AppResult<Unit>
 }
-
-/** A [part] of a book in a reading order, and what the reader set on it by hand. */
-internal data class MarkedPart(
-    val part: ReadingOrderEntry.Part,
-    val mark: PartMark,
-)

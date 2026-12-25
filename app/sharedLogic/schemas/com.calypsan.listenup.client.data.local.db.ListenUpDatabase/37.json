@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 37,
-    "identityHash": "5d9794274aa4c32da0599bb91beba476",
+    "identityHash": "c2c34e9abd95e9ffc797bbc339de74c3",
     "entities": [
       {
         "tableName": "users",
@@ -2249,6 +2249,15 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_listening_events_userId_bookId` ON `${TABLE_NAME}` (`userId`, `bookId`)"
+          },
+          {
+            "name": "index_listening_events_bookId",
+            "unique": false,
+            "columnNames": [
+              "bookId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_listening_events_bookId` ON `${TABLE_NAME}` (`bookId`)"
           }
         ]
       },
@@ -4275,7 +4284,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5d9794274aa4c32da0599bb91beba476')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c2c34e9abd95e9ffc797bbc339de74c3')"
     ]
   }
 }

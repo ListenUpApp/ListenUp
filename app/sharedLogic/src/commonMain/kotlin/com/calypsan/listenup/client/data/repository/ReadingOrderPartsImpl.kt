@@ -33,7 +33,6 @@ import com.calypsan.listenup.client.domain.readingorder.bookReadingStateOf
 import com.calypsan.listenup.client.domain.readingorder.markedFinished
 import com.calypsan.listenup.client.domain.readingorder.markedNotFinished
 import com.calypsan.listenup.client.domain.readingorder.partProgressOf
-import com.calypsan.listenup.client.domain.repository.MarkedPart
 import com.calypsan.listenup.client.domain.repository.ReadingOrderParts
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
@@ -47,6 +46,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 /**
  * [ReadingOrderParts] over Room and the outbox.
@@ -89,14 +89,12 @@ internal class ReadingOrderPartsImpl(
             .flowOn(IODispatcher) // goes through every span of these books: keep it off the collector (Main).
     }
 
-    override fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<MarkedPart>> {
+    override fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<ReadingOrderEntry.Part>> {
         if (entryIds.isEmpty()) return flowOf([])
-        return combine(partDao.observeLive(), markDao.observeLive()) { parts, marks ->
-            val markByEntry = marks.associateBy { it.entryId }
-            parts
-                .filter { ReadingOrderEntryId(it.id) in entryIds }
-                .map { MarkedPart(it.toEntry(), markByEntry[it.id].toMark()) }
-        }.distinctUntilChanged()
+        return partDao
+            .observeLive()
+            .map { parts -> parts.filter { ReadingOrderEntryId(it.id) in entryIds }.map { it.toEntry() } }
+            .distinctUntilChanged()
     }
 
     override suspend fun addParts(

@@ -181,23 +181,6 @@ class PartsAndGuestsTest :
             state(positionMs = HOUR - 1, isFinished = false) shouldBe BookReadingState.Unfinished
             state(positionMs = 20 * MINUTE, isFinished = true) shouldBe BookReadingState.Finished(7)
         }
-
-        test("a part is gone on with from inside it, short of its ending, and not once it was marked since") {
-            val part = BookStretch(20 * MINUTE, 40 * MINUTE)
-
-            fun left(
-                minute: Int,
-                mark: PartMark = PartMark(),
-            ) = progressWhereLeft(part, SavedPlace(minute * MINUTE, savedAtMs = 100), mark)
-
-            left(30) shouldBe PartProgress.InProgress(30 * MINUTE, percent = 50, remainingMs = 10 * MINUTE)
-            left(38).shouldNotBeNull()
-            for (outside in [10, 20, 39, 40, 50]) left(outside).shouldBeNull()
-            left(30, PartMark(finishedAtMs = 100)).shouldBeNull()
-            left(30, PartMark(countsFromMs = 200)).shouldBeNull()
-            // Played again after it was finished.
-            left(30, PartMark(finishedAtMs = 50)).shouldNotBeNull()
-        }
     })
 
 private const val HOUR = 60 * MINUTE

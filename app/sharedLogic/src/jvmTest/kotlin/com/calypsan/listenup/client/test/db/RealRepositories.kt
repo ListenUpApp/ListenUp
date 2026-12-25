@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.data.local.db.AudioFileDao
 import com.calypsan.listenup.client.data.local.db.BookEntityMapper
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
+import com.calypsan.listenup.client.data.local.db.ListeningEventDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.remote.RpcChannel
@@ -138,6 +139,7 @@ internal fun realReadingOrderRepository(
     channel: RpcChannel<ReadingOrderService> = RpcChannel.forTest(mock<ReadingOrderService>()),
     serverSupport: ServerSupport = FakeServerSupport(),
     entryDao: ReadingOrderBookDao = db.readingOrderBookDao(),
+    listeningEventDao: ListeningEventDao = db.listeningEventDao(),
     splitOpenSpan: suspend (BookId) -> Unit = {},
 ): ReadingOrderRepositoryImpl {
     val edits =
@@ -166,7 +168,7 @@ internal fun realReadingOrderRepository(
                 chapterDao = db.chapterDao(),
                 bookDao = db.bookDao(),
                 playbackPositionDao = db.playbackPositionDao(),
-                listeningEventDao = db.listeningEventDao(),
+                listeningEventDao = listeningEventDao,
                 offlineEditor = offlineEditor,
                 serverSupport = serverSupport,
                 splitOpenSpan = splitOpenSpan,

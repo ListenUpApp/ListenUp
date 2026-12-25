@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.readingorder
 import androidx.room3.useReaderConnection
 import com.calypsan.listenup.client.data.local.db.BookEntity
 import com.calypsan.listenup.client.data.local.db.BookSeriesCrossRef
+import com.calypsan.listenup.client.data.local.db.HEARD_SPANS_SQL
 import com.calypsan.listenup.client.data.local.db.HeldBookFixture
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.READING_PROGRESS_SQL
@@ -17,6 +18,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,14 +37,7 @@ class UpNextAtScaleTest :
             withUpNextRig {
                 seedLargeLibrary()
 
-                val plan =
-                    db.useReaderConnection { connection ->
-                        connection.usePrepared(
-                            "EXPLAIN QUERY PLAN " + READING_PROGRESS_SQL.replace(":bookIds", "'b1', 'b2', 'b3'"),
-                        ) { statement ->
-                            buildList { while (statement.step()) add(statement.getText(3)) }
-                        }
-                    }
+                val plan = planOf(READING_PROGRESS_SQL)
                 logger.info { "EXPLAIN QUERY PLAN:\n" + plan.joinToString("\n") }
                 plan.filter { it.startsWith("SCAN") } shouldHaveSize 0
                 plan.filter { it.startsWith("SEARCH") } shouldHaveSize 3
@@ -54,6 +49,16 @@ class UpNextAtScaleTest :
                 timed("the progress query alone, ${books.size} books") {
                     readingOrders.observeReadingStates(books).first().isEmpty() shouldBe false
                 }
+            }
+        }
+
+        test("what was heard is found by its book, whatever the length of the history") {
+            withUpNextRig {
+                val plan = planOf(HEARD_SPANS_SQL)
+
+                plan.single { it.startsWith("SEARCH") } shouldStartWith "SEARCH listening_events"
+                // The span that is still open, a table of one row.
+                plan.filter { it.startsWith("SCAN") } shouldBe ["SCAN tentative_span"]
             }
         }
     })
@@ -72,6 +77,14 @@ private const val BOOKS_PER_TWO_READ = 5
 private const val RUNS = 9
 
 private fun rootOf(index: Int) = "root$index"
+
+/** How SQLite would answer [sql] for three books, step by step. */
+private suspend fun UpNextRoomRig.planOf(sql: String): List<String> =
+    db.useReaderConnection { connection ->
+        connection.usePrepared("EXPLAIN QUERY PLAN " + sql.replace(":bookIds", "'b1', 'b2', 'b3'")) { statement ->
+            buildList { while (statement.step()) add(statement.getText(3)) }
+        }
+    }
 
 /** A fresh pipeline's first answer, as when Home opens. */
 private suspend fun UpNextRoomRig.firstUpNext(): List<Any> {

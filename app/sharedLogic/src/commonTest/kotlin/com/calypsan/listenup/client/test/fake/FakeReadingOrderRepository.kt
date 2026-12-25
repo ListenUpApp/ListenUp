@@ -10,7 +10,6 @@ import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.readingorder.PartMark
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
-import com.calypsan.listenup.client.domain.repository.MarkedPart
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -19,7 +18,6 @@ import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -63,14 +61,13 @@ internal class FakeReadingOrderRepository(
             .map { progress -> parts.associate { it.id to (progress[it.id] ?: PartProgress.NotStarted) } }
             .distinctUntilChanged()
 
-    override fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<MarkedPart>> =
-        combine(readingOrders, partMarks) { current, marks ->
+    override fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<ReadingOrderEntry.Part>> =
+        readingOrders.map { current ->
             current.orders
                 .asSequence()
                 .flatMap { it.entries }
                 .filterIsInstance<ReadingOrderEntry.Part>()
                 .filter { it.id in entryIds }
-                .map { MarkedPart(it, marks[it.id] ?: PartMark()) }
                 .toList()
         }
 
