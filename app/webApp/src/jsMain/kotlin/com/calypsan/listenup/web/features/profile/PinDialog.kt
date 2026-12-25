@@ -135,6 +135,13 @@ internal fun PinDialog(
 ) {
     val form = remember { PinForm() }
 
+    // The dialog can open before it is known what to ask for, and "Forgot PIN?" asks for something else.
+    val asksPassword = state is PinSetupUiState.EnterPassword
+    val asksPin = state is PinSetupUiState.EnterCurrentPin
+    LaunchedEffect(asksPassword, asksPin) {
+        if (asksPassword || asksPin) focus(PROOF_ID)
+    }
+
     LaunchedEffect(state) {
         if (state is PinSetupUiState.EnterCurrentPin && state.problem is PinProblem.Wrong) {
             form.currentPin = ""

@@ -221,6 +221,8 @@ dialog.dlg::backdrop { background: rgba(0,0,0,0.45); }
   position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: none; outline: none;
   background: none; color: transparent; caret-color: transparent; font-size: 1rem;
 }
+/* The cell that is next carries the ring. */
+.luw .pin-input:focus-visible { outline: none; }
 .pin-input::selection { background: transparent; }
 
 /* ---- library folders (admin). The other half of library management: the setup wizard picks

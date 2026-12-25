@@ -146,6 +146,22 @@ class PinDialogTest :
             forgot shouldBe true
         }
 
+        test("the dialog opens on what proves it is them, once it knows what that is") {
+            val state = MutableStateFlow<PinSetupUiState>(PinSetupUiState.Starting)
+            show(state, offer = PinOffer.Change)
+            state.value = PinSetupUiState.EnterCurrentPin(isOnline = true)
+            awaitFrame()
+            awaitFrame()
+
+            document.activeElement?.id shouldBe "pin-proof"
+
+            state.value = passwordStep.copy(reason = PasswordReason.FORGOT_PIN)
+            awaitFrame()
+            awaitFrame()
+
+            document.activeElement?.id shouldBe "pin-proof"
+        }
+
         test("a proven current PIN isn't asked for again when the server couldn't be reached") {
             val state = MutableStateFlow<PinSetupUiState>(PinSetupUiState.EnterCurrentPin(isOnline = true))
             val host = show(state, offer = PinOffer.Change)
