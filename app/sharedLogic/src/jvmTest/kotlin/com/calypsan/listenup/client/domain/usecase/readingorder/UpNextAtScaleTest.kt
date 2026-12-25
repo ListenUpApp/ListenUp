@@ -31,7 +31,7 @@ import kotlin.time.measureTime
  */
 class UpNextAtScaleTest :
     FunSpec({
-        test("the progress query finds every position and book by key, and Up next answers from the whole library") {
+        test("the progress query finds every position, book and part by key, and Up next answers from the whole library") {
             withUpNextRig {
                 seedLargeLibrary()
 
@@ -45,7 +45,7 @@ class UpNextAtScaleTest :
                     }
                 logger.info { "EXPLAIN QUERY PLAN:\n" + plan.joinToString("\n") }
                 plan.filter { it.startsWith("SCAN") } shouldHaveSize 0
-                plan.filter { it.startsWith("SEARCH") } shouldHaveSize 2
+                plan.filter { it.startsWith("SEARCH") } shouldHaveSize 3
 
                 timed("no order followed") { firstUpNext() shouldBe [] }
                 repeat(FOLLOWED) { follow(rootOf(it), "order$it") }

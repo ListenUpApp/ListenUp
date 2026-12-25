@@ -237,7 +237,7 @@ class ReadingOrderWritesTest :
                     .shouldNotBeNull()
                     .deletedAt
                     .shouldBeNull()
-                queuedLines() shouldContainExactly ["Remove(entryId=e1, readingOrderId=ro)"]
+                queuedLines() shouldContainExactly ["Remove(entryId=e1, readingOrderId=ro, replacedBy=[])"]
             }
         }
 

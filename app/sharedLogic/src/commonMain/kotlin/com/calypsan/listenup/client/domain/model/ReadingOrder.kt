@@ -68,7 +68,7 @@ internal sealed interface ReadingOrderEntry {
  * Every live reading order, and every choice the reader has made.
  *
  * @property readableBooks the books the orders name that are in the reader's library and not held for review, from any
- *   series or none.
+ *   series or none. Empty when the server takes no book from outside an order's series: only that series' own count then.
  * @property choices the reader's own choice by series. A series with no key inherits from the series above it.
  */
 internal data class ReadingOrders(

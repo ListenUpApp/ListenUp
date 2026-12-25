@@ -400,11 +400,12 @@ internal class OrderRig(
     suspend fun removeBook(
         entryId: String,
         orderId: String,
+        replacedBy: List<String> = [],
     ) = enqueue(
         OutboxChannels.ReadingOrderBooks,
         entryId,
         OpKind.Delete,
-        ReadingOrderBookMutation.Remove(entryId, orderId),
+        ReadingOrderBookMutation.Remove(entryId, orderId, replacedBy),
     )
 
     @IgnorableReturnValue

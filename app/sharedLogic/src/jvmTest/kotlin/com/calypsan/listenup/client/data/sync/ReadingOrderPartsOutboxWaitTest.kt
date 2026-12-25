@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannel
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -255,6 +256,125 @@ class ReadingOrderPartsOutboxWaitTest :
             }
         }
 
+        test("a refused order delete re-reads the marks on its parts") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.deleteFailure = ReadingOrderError.InvalidInput()
+                rig.enqueue(OutboxChannels.ReadingOrders, "ro", OpKind.Delete, ReadingOrderMutation.Delete)
+
+                rig.queue.drain()
+
+                rig.queue
+                    .pendingHeals()
+                    .map { it.entity }
+                    .filter { it.domainName == "reading_order_part_marks" } shouldBe
+                    [SentEntityRef("reading_order_part_marks", "ro")]
+            }
+        }
+
+        // ── A book split into parts ─────────────────────────────────────────────
+
+        test("a split book goes only once the server has every part, however long one takes") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add part p1"] = UNAVAILABLE
+                rig.splitBook()
+
+                rig.queue.drain()
+                rig.server.calls shouldContainExactly ["add part p1"]
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly
+                    ["add part p1", "add part p1", "add part p2", "remove e1", "reorder ro"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("a split book stays when a part is refused; the reorder still goes") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add part p2"] = ReadingOrderError.InvalidInput()
+                rig.splitBook()
+
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["add part p1", "add part p2", "reorder ro"]
+                rig.queued().shouldBeEmpty()
+                rig.deadLetters().map { it.entityId } shouldContainExactly ["p2"]
+                rig.queue.pendingHeals().map { it.entity } shouldContain SentEntityRef("reading_order_books", "e1")
+            }
+        }
+
+        test("a split book stays, too, when nobody knows whether a part arrived") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add part p1"] = TransportError.DataMalformed(detail = "cut short")
+                rig.splitBook()
+
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["add part p1", "add part p2", "reorder ro"]
+                rig.deadLetters().map { it.entityId } shouldContainExactly ["p1"]
+            }
+        }
+
+        test("with two parts refused, the split book goes once Retry has delivered both") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add part p1"] = ReadingOrderError.InvalidInput()
+                rig.server.entryFailures["add part p2"] = ReadingOrderError.InvalidInput()
+                rig.splitBook()
+                rig.queue.drain()
+                val [first, second] = rig.deadLetters().map { it.clientOpId }
+                rig.server.calls.clear()
+
+                rig.queue.retryOp(first)
+                repeat(2) { rig.queue.drain() }
+                rig.server.calls shouldContainExactly ["add part p1"]
+                rig.deadLetters().map { it.clientOpId } shouldContainExactly [second]
+
+                rig.queue.retryOp(second)
+                repeat(2) { rig.queue.drain() }
+                rig.server.calls shouldContainExactly ["add part p1", "add part p2", "remove e1"]
+                rig.queued().shouldBeEmpty()
+            }
+        }
+
+        test("letting go of one refused part keeps the split book for good") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add part p1"] = ReadingOrderError.InvalidInput()
+                rig.server.entryFailures["add part p2"] = ReadingOrderError.InvalidInput()
+                val removal = rig.splitBook()
+                rig.queue.drain()
+                val [first, second] = rig.deadLetters().map { it.clientOpId }
+
+                rig.queue.dismissOp(second)
+                rig.queue.retryOp(first)
+                repeat(2) { rig.queue.drain() }
+
+                rig.server.calls
+                    .filter { "remove" in it }
+                    .shouldBeEmpty()
+                rig.row(removal).shouldBeNull()
+                rig.deadLetters().shouldBeEmpty()
+            }
+        }
+
+        test("letting go of a part before it was sent keeps the split book too") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.splitBook()
+                val add = rig.queued().first { it.entityId == "p2" }
+
+                rig.queue.dismissOp(add.clientOpId)
+                rig.queue.drain()
+
+                rig.server.calls shouldContainExactly ["add part p1", "reorder ro"]
+                rig.queue.pendingHeals().map { it.entity } shouldContain SentEntityRef("reading_order_books", "e1")
+            }
+        }
+
         test("a dismissed reorder still in the queue owes the parts a heal too") {
             withOrderRig { rig ->
                 val op = rig.reorder("ro", ["p1", "e1"])
@@ -269,6 +389,15 @@ class ReadingOrderPartsOutboxWaitTest :
 
 private fun unsentMark(entryId: String) =
     ReadingOrderPartMarkEntity(id = "$RIG_USER:$entryId", entryId = entryId, finishedAt = 5, createdAt = 1, updatedAt = 1)
+
+/** Splits the book `e1` of the order `ro` into the parts `p1` and `p2`. Returns the removal. */
+private suspend fun OrderRig.splitBook(): String {
+    addPart("p1", "ro")
+    addPart("p2", "ro")
+    val removal = removeBook("e1", "ro", replacedBy = ["p1", "p2"])
+    reorder("ro", ["p1", "p2"])
+    return removal
+}
 
 /** Queues an add the way one edit does: every op of it at the same instant, stamped in sequence. */
 private suspend fun <T : Any> OrderRig.addAtOnce(

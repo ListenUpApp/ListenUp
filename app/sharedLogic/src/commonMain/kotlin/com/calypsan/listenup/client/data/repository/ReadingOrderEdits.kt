@@ -24,6 +24,7 @@ import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.Flow
 
 /** One live entry of an order, whichever of the two tables it is in: whole books and parts share one sequence. */
 internal data class StoredEntry(
@@ -77,6 +78,12 @@ internal class ReadingOrderEdits(
         val ofSeries = orderDao.booksOfSeries(order.seriesId, ids).toSet()
         return if (ids.all { it in ofSeries }) null else unsupportedByServer(ServerFeature.READING_ORDER_GUESTS)
     }
+
+    /**
+     * Whether a book from outside an order's series counts in it: only where the server takes such books. Anywhere else
+     * one that has left the series shows nowhere and takes no number.
+     */
+    fun observeTakesGuests(): Flow<Boolean> = serverSupport.observe(ServerFeature.READING_ORDER_GUESTS)
 
     /** The live entries of [orderId], first to last. */
     suspend fun entriesOf(orderId: String): List<StoredEntry> {
@@ -155,10 +162,14 @@ internal class ReadingOrderEdits(
         return StoredEntry(id = id, bookId = part.bookId.value, position = position, isPart = true)
     }
 
-    /** Takes [entry] out of the order and queues that. */
+    /**
+     * Takes [entry] out of the order and queues that. When it is a book split into the parts [replacedBy], the server
+     * hears of it only once it has them all.
+     */
     suspend fun OutboxBatch.remove(
         orderId: String,
         entry: StoredEntry,
+        replacedBy: List<StoredEntry> = [],
     ) {
         val now = currentEpochMilliseconds()
         if (entry.isPart) {
@@ -174,7 +185,7 @@ internal class ReadingOrderEdits(
             queue(
                 channel = OutboxChannels.ReadingOrderBooks,
                 entityId = entry.id,
-                patch = ReadingOrderBookMutation.Remove(entry.id, orderId),
+                patch = ReadingOrderBookMutation.Remove(entry.id, orderId, replacedBy.map { it.id }),
                 op = OpKind.Delete,
             )
         }

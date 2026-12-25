@@ -16,6 +16,9 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  * a heal under the order's id ([OutboxChannel.alsoChanges]), as it is after a refused delete of the order. That key
  * re-reads every part of the order's books. An order without parts here has nothing to put back, so nothing is asked:
  * the server may be too old to know this domain.
+ *
+ * **Tombstones.** Putting a part back brings the same row back, so what is queued for a part holds the tombstone of an
+ * earlier removal back, as [readingOrderFollowsDomain] does for a choice.
  */
 internal fun readingOrderPartsDomain(database: ListenUpDatabase): MirroredDomain<ReadingOrderPartSyncPayload> {
     val dao = database.readingOrderPartDao()
@@ -58,6 +61,7 @@ internal fun readingOrderPartsDomain(database: ListenUpDatabase): MirroredDomain
                         ?: dao.findById(key)?.let { TargetedFetch.ByIds([key]) }
                 },
                 discardUnacknowledged = dao::deleteUnacknowledged,
+                holdBackTombstone = dao::raiseRevision,
             ),
     )
 }

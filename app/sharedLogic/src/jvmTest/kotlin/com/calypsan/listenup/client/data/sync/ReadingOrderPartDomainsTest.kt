@@ -58,6 +58,48 @@ class ReadingOrderPartDomainsTest :
             }
         }
 
+        test("a part put back here stays while that is still queued, and its older delete is not forgotten") {
+            withDb { db ->
+                var isQueued = true
+                val handler =
+                    readingOrderPartsDomain(db).toHandler(
+                        transactionRunner = RoomTransactionRunner(db),
+                        registry = ClientSyncDomainRegistry(),
+                        inFlightOutbox = { domain, id -> isQueued && domain == "reading_order_parts" && id == "p1" },
+                    )
+                db.readingOrderPartDao().upsert(unsentPart("p1", "ro", revision = 4))
+
+                handler.onEvent(SyncEvent.Deleted(id = "p1", revision = 5, occurredAt = 700))
+
+                db
+                    .readingOrderPartDao()
+                    .liveForOrder("ro")
+                    .single()
+                    .revision shouldBe 5
+
+                isQueued = false
+                handler.onEvent(created(part("p1", "b1", revision = 6)))
+                db
+                    .readingOrderPartDao()
+                    .liveForOrder("ro")
+                    .single()
+                    .revision shouldBe 6
+            }
+        }
+
+        test("marks are re-read for a mark, and for an order that has parts, but not for one without") {
+            withDb { db ->
+                val keying = readingOrderPartMarksDomain(db).outboxKeying.shouldNotBeNull()
+                db.readingOrderPartDao().upsert(unsentPart("p1", "ro", revision = 1).copy(deletedAt = 9))
+                db.readingOrderPartMarkDao().upsert(localMark("p1", revision = 1))
+
+                keying.refetchFor("u1:p1") shouldBe TargetedFetch.WholeDomain
+                keying.refetchFor("ro") shouldBe TargetedFetch.WholeDomain
+                // The server may be too old to know what a mark is, and would then be asked again for good.
+                keying.refetchFor("order without parts").shouldBeNull()
+            }
+        }
+
         test("the books gate prunes the parts of a book the viewer may no longer see, and keeps their marks") {
             withDb { db ->
                 val domain = readingOrderPartsDomain(db)

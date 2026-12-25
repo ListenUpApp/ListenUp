@@ -320,6 +320,20 @@ internal interface ReadingOrderPartDao {
         now: Long,
     )
 
+    /** Note that the server's row for [id] has reached [revision], leaving the part as it is. Never lowers it. */
+    @Query("UPDATE reading_order_parts SET revision = :revision WHERE id = :id AND revision < :revision")
+    suspend fun raiseRevision(
+        id: String,
+        revision: Long,
+    )
+
+    /** Removes the marks on the parts of [readingOrderId] that the server never acknowledged (revision 0). */
+    @Query(
+        "DELETE FROM reading_order_part_marks WHERE revision = 0 " +
+            "AND entryId IN (SELECT id FROM reading_order_parts WHERE readingOrderId = :readingOrderId)",
+    )
+    suspend fun forgetUnsentMarksOf(readingOrderId: String)
+
     /** The part [id] in any state, or null. */
     @Query("SELECT * FROM reading_order_parts WHERE id = :id")
     suspend fun findById(id: String): ReadingOrderPartEntity?

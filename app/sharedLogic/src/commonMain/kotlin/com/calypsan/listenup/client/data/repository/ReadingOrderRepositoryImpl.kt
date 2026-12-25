@@ -103,10 +103,11 @@ internal class ReadingOrderRepositoryImpl(
     /** What is in every order, whole books and parts in their one sequence. */
     private fun observeContents(): Flow<OrderContents> =
         combine(
-            entryDao.observeLive(),
-            partDao.observeLive(),
-            orderDao.observeReadableBooks().distinctUntilChanged(),
-        ) { books, parts, readable ->
+            flow = entryDao.observeLive(),
+            flow2 = partDao.observeLive(),
+            flow3 = orderDao.observeReadableBooks().distinctUntilChanged(),
+            flow4 = edits.observeTakesGuests(),
+        ) { books, parts, readable, takesGuests ->
             val durations = readable.associate { it.bookId to it.durationMs }
             val placed =
                 books.map { PlacedEntry(it.readingOrderId, it.position, it.toEntry()) } +
@@ -119,7 +120,7 @@ internal class ReadingOrderRepositoryImpl(
                     placed
                         .sortedWith(compareBy({ it.position }, { it.entry.id.value }))
                         .groupBy(keySelector = { it.orderId }, valueTransform = { it.entry }),
-                readableBooks = durations.keys,
+                readableBooks = if (takesGuests) durations.keys else emptySet(),
             )
         }
 
@@ -241,6 +242,7 @@ internal class ReadingOrderRepositoryImpl(
             partDao.everyPartOf(id.value).forEach { part ->
                 withdraw(OutboxChannels.ReadingOrderPartMarks, "$ownerUserId:${part.id}", OpKind.Upsert)
             }
+            partDao.forgetUnsentMarksOf(id.value)
             partDao.tombstoneAllOfOrder(id.value, now)
             followDao.liveForOrder(id.value).forEach { follow ->
                 followDao.clear(id = follow.id, now = now)
@@ -365,7 +367,7 @@ private fun ReadingOrderFollowEntity.toChoice(): ReadingOrderChoice =
         readingOrderId = readingOrderId?.let(::ReadingOrderId),
     )
 
-/** What is in the orders, by order id, and those of the books that this reader can open. */
+/** What is in the orders, by order id, and [ReadingOrders.readableBooks]. */
 private data class OrderContents(
     val entriesByOrder: Map<String, List<ReadingOrderEntry>>,
     val readableBooks: Set<BookId>,

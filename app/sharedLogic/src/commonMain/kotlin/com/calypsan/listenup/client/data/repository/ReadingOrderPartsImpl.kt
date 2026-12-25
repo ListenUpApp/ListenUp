@@ -151,7 +151,7 @@ internal class ReadingOrderPartsImpl(
             if (valid.isEmpty()) return@editParts AppResult.Success([])
             edits.refusalOfHeld([BookId(book.bookId)])?.let { return@editParts it }
             val added = addAll(order.id, valid)
-            if (!keepsBook) with(edits) { remove(order.id, book) }
+            if (!keepsBook) with(edits) { remove(order.id, book, replacedBy = added) }
             val at = current.indexOf(book)
             val inItsPlace = listOfNotNull(book.takeIf { keepsBook }) + added
             val _ =

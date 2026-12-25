@@ -76,6 +76,31 @@ class ReadingOrderPartsE2ETest :
             }
         }
 
+        for ([case, changed, left] in [
+            Triple("one of its parts", setOf(3), ["a", "tales", "Story 1", "b"]),
+            Triple("all of its parts", setOf(1, 3), ["a", "tales", "b"]),
+        ]) {
+            test("a book split offline stays in its place, on every device, when the server refuses $case") {
+                withClientSyncEngineAgainstServer {
+                    val saga = seedSaga("a", "tales", "b")
+                    val id = readingOrderRepository.create(saga, "Mine").value()
+                    val _ = readingOrderRepository.addBooks(id, ["a", "tales", "b"].map(::BookId)).value()
+                    drainAll()
+                    // The server's chapters change while this device is away.
+                    renamesOnServer(saga, changed)
+                    val _ = readingOrderRepository.splitBook(id, entries(id)[1].id, [story(1), story(3)], keepsBook = false).value()
+                    labels(id) shouldContainExactly ["a", "Story 1", "Story 3", "b"]
+
+                    engine.start(currentUserId = USER)
+                    waitUntil { queue.observeQueueDepth().first() == 0 }
+
+                    queue.observeFailedOperations().first().size shouldBe changed.size
+                    elsewhere(id) shouldContainExactly left
+                    waitUntil { labels(id) == left }
+                }
+            }
+        }
+
         test("a first add the server refuses leaves the rest of the sequence the same on both sides") {
             withClientSyncEngineAgainstServer {
                 val saga = seedSaga("a", "tales")
@@ -243,6 +268,17 @@ private suspend fun ClientEngineScope.seedSaga(vararg books: String): SeriesId {
         chapters().map { ChapterEntity(ChapterId(it.id), BookId("tales"), it.title, it.duration, it.startTime) },
     )
     return saga
+}
+
+/** Gives the chapters with these [numbers] of `tales` another name on the server. */
+private suspend fun ClientEngineScope.renamesOnServer(
+    saga: SeriesId,
+    numbers: Set<Int>,
+) {
+    val renamed = chapters().mapIndexed { index, chapter -> if (index + 1 in numbers) chapter.copy(title = "Renamed") else chapter }
+    serverBookRepository
+        .upsert(bookIn(saga, "tales").copy(totalDuration = STORIES * STORY_MS, chapters = renamed))
+        .shouldBeInstanceOf<AppResult.Success<*>>()
 }
 
 private fun chapters() =

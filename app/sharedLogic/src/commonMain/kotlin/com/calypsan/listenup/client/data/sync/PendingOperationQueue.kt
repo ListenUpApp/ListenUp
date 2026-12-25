@@ -298,7 +298,8 @@ private fun classifyFailure(
  *   [OutboxChannel.sentAfter] puts ahead of it is still queued. And an op on a channel that declares
  *   [OutboxChannel.waitsForCreate] is held back while the create it names is still queued. If the server
  *   refuses that create, the op is [SET_ASIDE] with it: not queued, not a failure of its own, back in the
- *   queue when the create is retried, and gone when the create is dismissed or collected.
+ *   queue when the create is retried, and gone when the create is dismissed or collected. The same goes for an op
+ *   that [OutboxChannel.needsCreates] says replaces something with new entities, if any of their creates fails.
  * - [hasQueuedOpFor] is the anti-flicker shield's primitive: a still-dispatchable
  *   op for (domain, entity) means a local edit is in flight, so an inbound echo/
  *   catch-up for that entity is shielded rather than clobbering the optimistic state.
@@ -716,7 +717,7 @@ internal class PendingOperationQueue(
             val setAside = mutableSetOf<String>()
             for (entity in ops) {
                 val awaits = awaitedBy(entity)
-                if (entity.clientOpId in setAside || isDismissed(entity, awaits)) continue
+                if (entity.clientOpId in setAside || isDismissed(entity, awaits) || lacksNeeded(entity)) continue
                 val op = entity.toDomain()
                 val overtakes =
                     firstStillQueued(
@@ -918,8 +919,9 @@ internal class PendingOperationQueue(
     /** Everything [op] must not overtake, queued or not. */
     private fun awaitedBy(op: PendingOperationV2Entity): List<Awaited> {
         val channel = OutboxChannels.named(op.domainName) ?: return []
-        val dependency = channel.waitsForCreate ?: return []
-        val parentId = channel.awaitedCreateId(op.payload) ?: return []
+        val needed = neededBy(op)
+        val dependency = channel.waitsForCreate ?: return needed
+        val parentId = channel.awaitedCreateId(op.payload) ?: return needed
         val goFirst =
             channel.sentAfter.entries
                 .firstOrNull { it.key.wire == op.opType }
@@ -930,6 +932,47 @@ internal class PendingOperationQueue(
             add(Awaited.Create(parent, parentId))
             if (dependency.onEveryOp) add(Awaited.EarlierOn(parent, parentId))
             goFirst.mapTo(this) { Awaited.Earlier(ops = it, parentId = parentId) }
+            addAll(needed)
+        }
+    }
+
+    /** The creates [op] must never be sent without: see [OutboxChannel.needsCreates]. */
+    private fun neededBy(op: PendingOperationV2Entity): List<Awaited.Create> {
+        val channel = OutboxChannels.named(op.domainName) ?: return []
+        val needed = channel.needsCreates ?: return []
+        return channel.neededCreateIds(op.payload).map { Awaited.Create(needed.channelName, it) }
+    }
+
+    /**
+     * Whether a create that [op] needs is a dead letter. [op] is then [SET_ASIDE] with it, and its entity owed a heal,
+     * which brings back what it took away on this device. Asked as the op's turn comes, so one that needs several
+     * creates, and came back with one of them, finds the next.
+     */
+    private suspend fun lacksNeeded(op: PendingOperationV2Entity): Boolean {
+        val failed =
+            neededBy(op).firstNotNullOfOrNull { create ->
+                dao
+                    .opsInSlot(create.domainName, create.entityId, OpKind.Create.wire)
+                    .firstOrNull { it.failureCount > MAX_RETRYABLE_ATTEMPTS }
+            } ?: return false
+        transactionRunner.atomically {
+            dao.update(op.copy(failureCount = SET_ASIDE, lastError = failed.clientOpId))
+            requestHeal(op.domainName, op.entityId)
+        }
+        healSignal.update { it + 1 }
+        return true
+    }
+
+    /** Drops every op that needs the [dismissed] create, whatever state it is in, and owes each entity a heal. */
+    private suspend fun dropOpsNeeding(dismissed: PendingOperationV2Entity) {
+        if (dismissed.opType != OpKind.Create.wire) return
+        OutboxChannels.needing(dismissed.domainName).forEach { channel ->
+            everyOpIn(channel, dismissed.ownerUserId)
+                .filter { dismissed.entityId in channel.neededCreateIds(it.payload) }
+                .forEach { op ->
+                    dao.delete(op.clientOpId)
+                    requestHeal(op.domainName, op.entityId)
+                }
         }
     }
 
@@ -1151,7 +1194,8 @@ internal class PendingOperationQueue(
      * Ops [SET_ASIDE] with it are dropped too; their heals have been owed since the refusal. So are those waiting on
      * a create that Retry had put back in the queue, which nothing else would keep from being sent without it. Those
      * behind a create still in the dead letters stay: it may have landed. Dismissing an op still in the queue wakes
-     * the drain, because what it held back is now free to go.
+     * the drain, because what it held back is now free to go. An op that needs a dismissed create
+     * ([OutboxChannel.needsCreates]) goes in every case: what it takes away would have nothing in its place.
      */
     suspend fun dismissOp(clientOpId: String) {
         val dismissed =
@@ -1159,6 +1203,7 @@ internal class PendingOperationQueue(
                 dao.get(clientOpId)?.also { op ->
                     dao.delete(clientOpId)
                     dao.deleteSetAsideWith(clientOpId)
+                    dropOpsNeeding(op)
                     requestHealOf(op)
                     if (op.failureCount <= MAX_RETRYABLE_ATTEMPTS) {
                         val _ = setAsideOpsWaitingOn(op)

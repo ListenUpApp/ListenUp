@@ -6,7 +6,12 @@ import androidx.room3.Upsert
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.Flow
 
-/** How far the reader is through one book: a row of [PlaybackPositionDao.observeReadingProgress]. */
+/**
+ * How far the reader is through one book: a row of [PlaybackPositionDao.observeReadingProgress].
+ *
+ * @property readingOrderEntryId the part the place was reached in, while that is in a reading order; null when the place
+ *   is the book's own.
+ */
 internal data class ReadingProgressRow(
     val bookId: BookId,
     val positionMs: Long,
@@ -18,13 +23,14 @@ internal data class ReadingProgressRow(
     val listeningCountsFrom: Long? = null,
 )
 
-/** Finds each position and its book by key, so its cost follows the books asked for and not the library. */
+/** Finds each position, its book and its part by key, so its cost follows the books asked for and not the library. */
 internal const val READING_PROGRESS_SQL = """
     SELECT p.bookId AS bookId, p.positionMs AS positionMs, b.totalDuration AS durationMs, p.isFinished AS isFinished,
            p.finishedAt AS finishedAt, COALESCE(p.lastPlayedAt, p.updatedAt) AS lastPlayedAt,
-           p.readingOrderEntryId AS readingOrderEntryId, p.listeningCountsFrom AS listeningCountsFrom
+           r.id AS readingOrderEntryId, p.listeningCountsFrom AS listeningCountsFrom
       FROM playback_positions p
       INNER JOIN books b ON b.id = p.bookId
+      LEFT JOIN reading_order_parts r ON r.id = p.readingOrderEntryId AND r.deletedAt IS NULL
      WHERE p.bookId IN (:bookIds) AND p.deletedAt IS NULL
 """
 

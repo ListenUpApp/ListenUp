@@ -14,9 +14,13 @@ import com.calypsan.listenup.client.data.sync.TargetedFetch
  *
  * **Tombstones.** The server takes a mark away when its part is given other chapters. Marking again brings the same row
  * back, so a queued mark holds that tombstone back.
+ *
+ * **A refused delete of an order** owes this domain a heal under the order's id ([OutboxChannel.alsoChanges]). As in
+ * [readingOrderPartsDomain], nothing is asked for an order without parts: the server may be too old for them.
  */
 internal fun readingOrderPartMarksDomain(database: ListenUpDatabase): MirroredDomain<ReadingOrderPartMarkSyncPayload> {
     val dao = database.readingOrderPartMarkDao()
+    val partDao = database.readingOrderPartDao()
     return MirroredDomain(
         key = SyncDomains.READING_ORDER_PART_MARKS,
         apply = ReadingOrderPartMarkMirrorApply(database),
@@ -27,7 +31,10 @@ internal fun readingOrderPartMarksDomain(database: ListenUpDatabase): MirroredDo
         outboxKeying =
             OutboxKeying(
                 keysOf = { setOf(it.id) },
-                refetchFor = { TargetedFetch.WholeDomain },
+                refetchFor = { key ->
+                    val isAsked = dao.findById(key) != null || partDao.everyPartOf(key).isNotEmpty()
+                    if (isAsked) TargetedFetch.WholeDomain else null
+                },
                 discardUnacknowledged = dao::deleteUnacknowledged,
                 holdBackTombstone = dao::raiseRevision,
             ),

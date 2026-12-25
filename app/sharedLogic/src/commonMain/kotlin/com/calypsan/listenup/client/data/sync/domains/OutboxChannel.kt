@@ -21,6 +21,8 @@ import kotlinx.serialization.KSerializer
  *   earlier for the same [waitsForCreate] entity, is still queued. For ops on different rows of one parent where
  *   the server's answer to the later depends on the earlier. The rows can be on several channels, as the whole books
  *   and the parts of one reading order are; those channels then wait for the same parent.
+ * @param needsCreates the entities an op must never be sent without: see [NeededCreates]. Null for a channel with no
+ *   such op.
  * @param alsoChanges for a kind of op, the names of other mirrored domains whose rows it changes on this device too,
  *   filed there under the op's own key. A refused op owes them a heal as well.
  * @param createNeverLanded true for an error with which the server refuses a create only after finding that it has
@@ -34,6 +36,7 @@ internal data class OutboxChannel<T : Any>(
     val idempotent: Boolean,
     val waitsForCreate: CreateDependency<T>? = null,
     val sentAfter: Map<OpKind, Set<OpOn>> = emptyMap(),
+    val needsCreates: NeededCreates<T>? = null,
     val alsoChanges: Map<OpKind, Set<String>> = emptyMap(),
     val createNeverLanded: (error: AppError) -> Boolean = { false },
 ) {
@@ -56,14 +59,21 @@ internal data class OutboxChannel<T : Any>(
      */
     fun awaitedCreateId(payload: String): String? {
         val dependency = waitsForCreate ?: return null
-        val mutation =
-            try {
-                contractJson.decodeFromString(serializer, payload)
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
-        return dependency.entityIdOf(mutation)
+        return decoded(payload)?.let { dependency.entityIdOf(it) }
     }
+
+    /** The ids, on [NeededCreates.channelName], of the entities an op carrying [payload] must not be sent without. */
+    fun neededCreateIds(payload: String): List<String> {
+        val needed = needsCreates ?: return []
+        return decoded(payload)?.let { needed.entityIdsOf(it) }.orEmpty()
+    }
+
+    private fun decoded(payload: String): T? =
+        try {
+            contractJson.decodeFromString(serializer, payload)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
 }
 
 /** The ops of kind [op] on the channel called [channelName]. By name, because two channels can wait for each other. */
@@ -86,4 +96,20 @@ internal data class CreateDependency<in T : Any>(
     val channel: OutboxChannel<*>,
     val onEveryOp: Boolean = false,
     val entityIdOf: (mutation: T) -> String?,
+)
+
+/**
+ * Says that an op takes something away that other entities, each with a create of its own, are to replace.
+ *
+ * It waits while any of those creates is queued. Unlike an op that merely waits for its parent
+ * ([OutboxChannel.waitsForCreate]), it also stays back when a create failed and may have arrived: sending it would lose
+ * what it takes away if the create had not. It is sent once Retry has delivered them all, and dropped when the user lets
+ * go of one.
+ *
+ * @property channelName the channel their [OpKind.Create]s are queued on. By name, as in [OpOn].
+ * @property entityIdsOf their outbox keys, read from the op's payload; empty when that op replaces nothing.
+ */
+internal data class NeededCreates<in T : Any>(
+    val channelName: String,
+    val entityIdsOf: (mutation: T) -> List<String>,
 )

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.dto.ServerFeature
@@ -21,6 +22,7 @@ import com.calypsan.listenup.client.data.local.db.TentativeSpanEntity
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.readingorder.BookReadingState
 import com.calypsan.listenup.client.domain.readingorder.PartMark
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
@@ -38,6 +40,7 @@ import com.calypsan.listenup.core.Timestamp
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -254,6 +257,8 @@ class ReadingOrderPartWritesTest :
 
                 db.readingOrderPartDao().liveIds().shouldBeEmpty()
                 queuedKinds().filter { "marks" in it }.shouldBeEmpty()
+                // Nothing would ever take it away: the server never had it.
+                db.readingOrderPartMarkDao().findById("$ME:${part.value}").shouldBeNull()
             }
         }
 
@@ -400,6 +405,48 @@ class ReadingOrderPartWritesTest :
                 hold(BookId("a"))
 
                 orders.observeReadingOrders().first().readableBooks shouldBe setOf(NOVEL, TALES)
+            }
+        }
+
+        for ([case, abilities] in [
+            "never reached" to null,
+            "without guests" to serverWithout(ServerFeature.READING_ORDER_GUESTS),
+        ]) {
+            test("with a server $case, a book from outside an order's series counts nowhere") {
+                withParts {
+                    val _ = orders.addBooks(RO, [NOVEL]).value()
+                    server.serverAbilities.value = abilities
+
+                    orders.observeReadingOrders().test {
+                        awaitItem().readableBooks.shouldBeEmpty()
+
+                        server.answer(UP_TO_DATE_SERVER)
+                        awaitItem().readableBooks shouldBe setOf(NOVEL)
+                    }
+                }
+            }
+        }
+
+        test("a place says nothing about the book while its part is in an order, and is the book's own afterwards") {
+            withParts {
+                val [part] = orders.addParts(RO, [story(1)]).value()
+                db.playbackPositionDao().save(
+                    PlaybackPositionEntity(
+                        bookId = TALES,
+                        positionMs = 5 * MINUTE,
+                        playbackSpeed = 1f,
+                        updatedAt = 1,
+                        lastPlayedAt = 1,
+                        readingOrderEntryId = part.value,
+                    ),
+                )
+
+                orders.observeReadingStates(setOf(TALES)).test {
+                    awaitItem() shouldBe mapOf(TALES to BookReadingState.Unfinished)
+
+                    orders.removeEntry(RO, part).value()
+                    awaitItem() shouldBe mapOf(TALES to BookReadingState.InProgress)
+                }
             }
         }
 

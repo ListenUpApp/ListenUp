@@ -193,14 +193,16 @@ internal object OutboxChannels {
 
     // Reading orders (#962) are offline-first from the start, create included: the client mints the id, so
     // a create replays idempotently (same id, same maker → Success). Rename is last-write-wins; delete is
-    // idempotent (NotFound drains as success). The server looks for the id before it judges the name, so a create
-    // refused for its name was never stored, whatever became of the attempts before it.
+    // idempotent (NotFound drains as success). It also drops, on this device, what the reader said about the order's
+    // parts and hadn't sent. The server looks for the id before it judges the name, so a create refused for its name was
+    // never stored, whatever became of the attempts before it.
     val ReadingOrders =
         OutboxChannel(
             name = SyncDomains.READING_ORDERS.name,
             serializer = ReadingOrderMutation.serializer(),
             ops = setOf(OpKind.Create, OpKind.Update, OpKind.Delete),
             idempotent = true,
+            alsoChanges = mapOf(OpKind.Delete to setOf(SyncDomains.READING_ORDER_PART_MARKS.name)),
             createNeverLanded = { it is ReadingOrderError.NameAlreadyExists || it is ReadingOrderError.InvalidName },
         )
 
@@ -213,6 +215,9 @@ internal object OutboxChannels {
     // reorder waits for earlier adds, because it can't place a book that isn't there yet. A remove waits for earlier
     // reorders, because an entry this device doesn't know travels with the one it follows, and has to have moved
     // before that one goes. The parts of the same order count as entries in all of this, and a reorder moves them too.
+    // A book split into parts goes only once the server has every part, or a refused one would leave the reader without
+    // either. The reorder behind it goes whatever became of them: it places the parts the server took, and a book it
+    // doesn't name stays right behind the entry it followed, so in front of them.
     val ReadingOrderBooks =
         OutboxChannel(
             name = SyncDomains.READING_ORDER_BOOKS.name,
@@ -233,6 +238,10 @@ internal object OutboxChannels {
                     OpKind.Update to entryAdds,
                     OpKind.Delete to entryReorders,
                 ),
+            needsCreates =
+                NeededCreates(SyncDomains.READING_ORDER_PARTS.name) { mutation ->
+                    (mutation as? ReadingOrderBookMutation.Remove)?.replacedBy.orEmpty()
+                },
             alsoChanges = mapOf(OpKind.Update to setOf(SyncDomains.READING_ORDER_PARTS.name)),
         )
 
@@ -381,4 +390,7 @@ internal object OutboxChannels {
     /** The channels whose ops wait for a create queued on the channel called [domainName]. */
     fun waitingOn(domainName: String): List<OutboxChannel<*>> =
         all.filter { it.waitsForCreate?.run { channel.name } == domainName }
+
+    /** The channels with ops that must never be sent without a create queued on the channel called [domainName]. */
+    fun needing(domainName: String): List<OutboxChannel<*>> = all.filter { it.needsCreates?.channelName == domainName }
 }

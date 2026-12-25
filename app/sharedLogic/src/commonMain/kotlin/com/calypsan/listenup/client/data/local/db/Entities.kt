@@ -305,7 +305,7 @@ internal data class PlaybackPositionEntity(
     // Only listening from here on counts for the parts of this book (epoch ms), null when all of it does. Set by
     // "Discard progress". Like finishedCardDismissedAt it only ever rises.
     val listeningCountsFrom: Long? = null,
-    // When the reader last answered the question whether to listen to this book in parts (epoch ms), null when never.
+    // When the reader last answered whether finishing the parts finishes this book (epoch ms), null when never.
     // Only ever rises.
     val partsQuestionAt: Long? = null,
 )

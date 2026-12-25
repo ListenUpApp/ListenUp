@@ -77,12 +77,15 @@ sealed interface ReadingOrderBookMutation {
      *
      * @property entryId the entry to remove.
      * @property readingOrderId the order losing it.
+     * @property replacedBy the entry ids of the parts that take the book's place, when it was split into them. The book
+     *   goes only once the server has them all.
      */
     @Serializable
     @SerialName("ReadingOrderBookMutation.Remove")
     data class Remove(
         @SerialName("entryId") val entryId: String,
         @SerialName("readingOrderId") val readingOrderId: String,
+        @SerialName("replacedBy") val replacedBy: List<String> = [],
     ) : ReadingOrderBookMutation
 
     /**
