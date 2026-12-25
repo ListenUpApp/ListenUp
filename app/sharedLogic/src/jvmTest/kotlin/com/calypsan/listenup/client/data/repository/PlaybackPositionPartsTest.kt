@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ReadingOrderPartMarkMutation
+import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.RecordPositionRequest
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.result.AppResult
@@ -9,6 +10,7 @@ import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkEntity
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
+import com.calypsan.listenup.client.data.sync.domains.OpKind
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.unsentPart
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
@@ -127,6 +129,33 @@ class PlaybackPositionPartsTest :
                     countsFrom(STORY).shouldBeNull()
                     sentMarks() shouldContainExactly
                         [ReadingOrderPartMarkMutation(entryId = "story", finishedAt = 700, countsFrom = null)]
+                }
+            }
+
+            test("by playing on in its end credits changes no mark made since the listener got there") {
+                partsRig {
+                    row(positionMs = HOUR_MS - 2_000, lastPlayedAt = 900)
+                    markNotFinished(at = 1_000)
+
+                    save(playing(at = HOUR_MS - 1_000))
+
+                    countsFrom(STORY) shouldBe 1_000
+                    sentMarks().shouldBeEmpty()
+                }
+            }
+
+            test("sends the mark after the part was put back, though the clock was set back in between") {
+                partsRig {
+                    markNotFinished(at = 1_000)
+                    clockAheadMs = HOUR_MS
+                    putsBack("story")
+                    clockAheadMs = 0
+
+                    save(playing(at = HOUR_MS - 1_000))
+                    repeat(2) { sendEverything() }
+
+                    sentTo.filter { it != OutboxChannels.Positions.name } shouldContainExactly
+                        [OutboxChannels.ReadingOrderParts.name, OutboxChannels.ReadingOrderPartMarks.name]
                 }
             }
 
@@ -262,12 +291,27 @@ private class PartsRig(
 ) {
     val db = createInMemoryTestDatabase()
     private val outbox = db.pendingOperationV2Dao()
+
+    /** How far ahead of the real time the device's clock stamps what is queued. */
+    var clockAheadMs = 0L
+
+    /** The channel of each op the server got, in order. */
+    val sentTo = mutableListOf<String>()
+    private val queue =
+        PendingOperationQueue(
+            dao = outbox,
+            sender = { op ->
+                sentTo += op.domainName
+                AppResult.Success(Unit)
+            },
+            nowMillis = { currentEpochMilliseconds() + clockAheadMs },
+        )
     private val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
             partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
             transactionRunner = RoomTransactionRunner(db),
-            pendingQueue = PendingOperationQueue(dao = outbox, sender = { AppResult.Success(Unit) }),
+            pendingQueue = queue,
             authSession = FakeAuthSession(userId = "u1"),
             serverSupport = server,
             deviceInfo = { DeviceInfo(deviceName = "Test phone") },
@@ -326,6 +370,24 @@ private class PartsRig(
             .countsFrom
 
     suspend fun everythingWasSent() = outbox.deleteAll()
+
+    suspend fun sendEverything() {
+        val _ = queue.drain()
+    }
+
+    /** The reader puts the part [entryId] back in its order. */
+    suspend fun putsBack(entryId: String) =
+        queue.enqueue(
+            channel = OutboxChannels.ReadingOrderParts,
+            entityId = entryId,
+            op = OpKind.Upsert,
+            payload =
+                contractJson.encodeToString(
+                    ReadingOrderPartMutation.serializer(),
+                    ReadingOrderPartMutation.Restore(entryId, "order"),
+                ),
+            ownerUserId = "u1",
+        )
 
     suspend fun sent(): RecordPositionRequest =
         outbox

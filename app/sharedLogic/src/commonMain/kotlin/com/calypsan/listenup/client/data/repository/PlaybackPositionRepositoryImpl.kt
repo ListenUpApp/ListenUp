@@ -272,6 +272,8 @@ internal class PlaybackPositionRepositoryImpl(
                 ownerUserId = userId,
                 coalesce = true,
                 signal = false,
+                // Behind whatever is queued for the part itself, which the server has to have first.
+                inSequence = true,
             )
         }
     }

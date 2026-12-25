@@ -21,7 +21,8 @@ internal class PartMarksAtFinish(
     /**
      * Lets everything count again if [update] finished [bookId], whose place was [before]. Returns the marks the
      * server has to be told of: it does the same itself when it hears of a finish, but a place in the end credits
-     * finishes the book on this device only.
+     * finishes the book on this device only. Playing on in end credits the listener had already reached finishes
+     * nothing: a mark they made in between stands.
      */
     suspend fun clear(
         bookId: BookId,
@@ -34,11 +35,12 @@ internal class PartMarksAtFinish(
             markDao.bookFinished(bookId, finishMadeAt)
             return []
         }
-        val heard = update.placeHeard(now)?.takeUnless { before.isDone() } ?: return []
+        val heard = update.placeHeard(now) ?: return []
         val marks = markDao.countingFromUntil(bookId, until = heard.savedAtMs)
         if (marks.isEmpty()) return []
         val durationMs = bookDao.totalDurationOf(bookId) ?: return []
-        if (BookProgress.of(heard.positionMs, durationMs, finishedFlag = false) != BookProgress.Finished) return []
+        val isFinished = BookProgress.of(heard.positionMs, durationMs, finishedFlag = false) == BookProgress.Finished
+        if (!isFinished || before.wasFinished(durationMs)) return []
         markDao.bookFinished(bookId, heard.savedAtMs)
         return marks.map { it.copy(countsFrom = null) }
     }
@@ -80,6 +82,10 @@ internal fun ReadingOrderPartMarkEntity.toMutation() =
     ReadingOrderPartMarkMutation(entryId = entryId, finishedAt = finishedAt, countsFrom = countsFrom)
 
 private fun PlaybackPositionEntity?.isDone(): Boolean = this?.isFinished == true
+
+/** Whether the book, [durationMs] long, counted as finished here: marked so, or left in its end credits. */
+private fun PlaybackPositionEntity?.wasFinished(durationMs: Long): Boolean =
+    this != null && BookProgress.of(positionMs, durationMs, isFinished) == BookProgress.Finished
 
 /** Where the listener was heard to be in the book itself; null when the update says nothing of that. */
 private fun PlaybackUpdate.placeHeard(now: Long): SavedPlace? =
