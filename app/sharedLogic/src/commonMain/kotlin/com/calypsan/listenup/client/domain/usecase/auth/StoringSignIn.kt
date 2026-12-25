@@ -26,6 +26,6 @@ internal suspend fun <T> storingSignIn(
         logger.warn(e) { "The server accepted, but this device couldn't store the result" }
         AppResult.Failure(accountExists ?: ErrorMapper.map(e))
     } catch (e: NotYourProfileException) {
-        logger.info { "Someone else's profile was left alone: ${e.message}" }
+        logger.info(e) { "Someone else's profile was left alone" }
         AppResult.Failure(AuthError.NotYourProfile())
     }

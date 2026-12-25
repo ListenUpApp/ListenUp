@@ -129,15 +129,15 @@ class PinSetupViewModel internal constructor(
     init {
         viewModelScope.launch {
             network.onlineFlow.collect { isOnline ->
-                state.update {
-                    when (it) {
-                        is PinSetupUiState.EnterPassword -> it.copy(isOnline = isOnline)
+                state.update { step ->
+                    when (step) {
+                        is PinSetupUiState.EnterPassword -> step.copy(isOnline = isOnline)
 
-                        is PinSetupUiState.EnterCurrentPin -> it.copy(isOnline = isOnline)
+                        is PinSetupUiState.EnterCurrentPin -> step.copy(isOnline = isOnline)
 
                         PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver,
                         PinSetupUiState.ReadyToAdd, is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
-                        -> it
+                        -> step
                     }
                 }
             }
@@ -215,13 +215,22 @@ class PinSetupViewModel internal constructor(
     fun enterCurrentPin(pin: String) {
         val asked = state.value as? PinSetupUiState.EnterCurrentPin ?: return
         if (asked.isChecking || !isPin(pin)) return
+        tryCurrentPin(asked, pin) { state.value = PinSetupUiState.ChoosePin(goal) }
+    }
+
+    /** Checks [pin], and goes on with [onRight] when it is theirs. Anything else is said, or asks for the password. */
+    private fun tryCurrentPin(
+        asked: PinSetupUiState.EnterCurrentPin,
+        pin: String,
+        onRight: () -> Unit,
+    ) {
         state.value = asked.copy(isChecking = true, problem = null)
         viewModelScope.launch {
             when (val answer = lock.tryPin(pin)) {
                 PinAnswer.Right -> {
                     currentPin = pin
                     password = null
-                    state.value = PinSetupUiState.ChoosePin(goal)
+                    onRight()
                 }
 
                 is PinAnswer.Wrong -> {
@@ -266,6 +275,43 @@ class PinSetupViewModel internal constructor(
 
             else -> {
                 chooseAgain(NewPinProblem.DIFFERENT)
+            }
+        }
+    }
+
+    /**
+     * Everything at once, for a form that shows it all: [proof] is the password or the current PIN, whichever is asked
+     * for, and [newPin] has been typed the same twice. Once the current PIN is proven, only [newPin] counts.
+     */
+    fun submit(
+        proof: String,
+        newPin: String,
+    ) {
+        if (!isPin(newPin)) return
+        when (val asked = state.value) {
+            is PinSetupUiState.EnterPassword -> {
+                if (proof.isEmpty() || asked.isSaving) return
+                password = proof
+                currentPin = null
+                agreedPin = newPin
+                state.value = asked.copy(isSaving = true, problem = null)
+                save(newPin)
+            }
+
+            is PinSetupUiState.EnterCurrentPin -> {
+                if (!asked.isChecking && isPin(proof)) tryCurrentPin(asked, proof) { save(newPin) }
+            }
+
+            is PinSetupUiState.ChoosePin -> {
+                if (asked.isSaving) return
+                state.value = asked.copy(isSaving = true, problem = null)
+                save(newPin)
+            }
+
+            PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver,
+            PinSetupUiState.ReadyToAdd, is PinSetupUiState.Saved,
+            -> {
+                return
             }
         }
     }
@@ -346,7 +392,12 @@ class PinSetupViewModel internal constructor(
     }
 
     private fun passwordStep(reason: PasswordReason) =
-        PinSetupUiState.EnterPassword(firstName, reason, goal, isOnline = network.isOnline())
+        PinSetupUiState.EnterPassword(
+            firstName = firstName,
+            reason = reason,
+            goal = goal,
+            isOnline = network.isOnline(),
+        )
 
     /** Someone with a PIN gets as far as a password only by not knowing it. */
     private fun reasonForPassword() = if (hadPin) PasswordReason.FORGOT_PIN else PasswordReason.NO_PIN_YET

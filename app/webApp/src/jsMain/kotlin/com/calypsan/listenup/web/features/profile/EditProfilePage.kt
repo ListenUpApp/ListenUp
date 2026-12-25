@@ -16,6 +16,7 @@ import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.presentation.profile.AvatarChange
 import com.calypsan.listenup.client.presentation.profile.EditProfileUiState
 import com.calypsan.listenup.client.presentation.profile.EditProfileViewModel
+import com.calypsan.listenup.client.presentation.profiles.PinOffer
 import com.calypsan.listenup.web.design.EmptyState
 import com.calypsan.listenup.web.design.Field
 import com.calypsan.listenup.web.design.PageHeader
@@ -85,6 +86,9 @@ fun EditProfilePage(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     saveError: String? = null,
+    /** [PinOffer.NOTHING] on a server that knows no PINs, where nothing about them shows. */
+    pinOffer: PinOffer = PinOffer.NOTHING,
+    onSetPin: () -> Unit = {},
 ) {
     val guard = rememberUnsavedWorkGuard(dirty = (state as? EditProfileUiState.Ready)?.isDirty == true)
     guard.Dialog()
@@ -115,6 +119,8 @@ fun EditProfilePage(
                     onSave = onSave,
                     onCancel = { guard.leave(onCancel) },
                     saveError = saveError,
+                    pinOffer = pinOffer,
+                    onSetPin = onSetPin,
                 )
             }
         }
@@ -136,6 +142,8 @@ private fun ReadyForm(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     saveError: String?,
+    pinOffer: PinOffer,
+    onSetPin: () -> Unit,
 ) {
     saveError?.let { message ->
         // Not dismissible, and it does not clear itself on the next keystroke: the reader needs it
@@ -219,7 +227,29 @@ private fun ReadyForm(
                 )
             }
         }
+        if (pinOffer != PinOffer.NOTHING) PinSection(hasPin = pinOffer == PinOffer.CHANGE, onSetPin = onSetPin)
         EditActions(state, onCancel)
+    }
+}
+
+/** Your PIN for devices you share. It has its own dialog and is saved there: Save changes has nothing to do with it. */
+@Composable
+private fun PinSection(
+    hasPin: Boolean,
+    onSetPin: () -> Unit,
+) {
+    FormSection(title = "PIN") {
+        Div(attrs = { classes("pedit-pin") }) {
+            Hint(
+                if (hasPin) {
+                    "Your PIN opens your profile on a device you share. It works on every device you’re added to."
+                } else {
+                    "Your PIN opens your profile on a device you share. It isn’t used on the web, and it doesn’t " +
+                        "lock ListenUp on a phone or tablet that is only yours."
+                },
+            )
+            Button(kind = ButtonKind.Secondary, onClick = onSetPin) { Text(if (hasPin) "Change PIN" else "Add a PIN") }
+        }
     }
 }
 

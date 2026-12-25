@@ -176,6 +176,56 @@ class PinSetupViewModelTest :
             }
         }
 
+        test("one form saves a first PIN, and after a wrong password the PIN it then holds") {
+            setup(hasPin = false) {
+                start(PinGoal.OWN_PIN)
+                account.refuses = ProfileError.WrongPassword()
+                viewModel.submit("a slip", OTHER_PIN)
+                password().isSaving shouldBe true
+                settle()
+                password().problem shouldBe PasswordProblem.WRONG
+
+                account.refuses = null
+                viewModel.submit(PASSWORD, NEW_PIN)
+                settle()
+
+                state shouldBe PinSetupUiState.Saved(isNew = true)
+                account.pin shouldBe NEW_PIN
+            }
+        }
+
+        test("one form changes a PIN, and asks nothing of the server while the current one is wrong") {
+            setup(hasPin = true) {
+                start(PinGoal.OWN_PIN)
+                viewModel.submit(OTHER_PIN, NEW_PIN)
+                settle()
+                currentPin().problem shouldBe PinProblem.Wrong(triesLeft = 2, isOffline = false)
+                account.asked shouldBe emptyList()
+
+                viewModel.submit(OLD_PIN, NEW_PIN)
+                currentPin().isChecking shouldBe true
+                settle()
+
+                state shouldBe PinSetupUiState.Saved(isNew = false)
+                account.asked shouldContainExactly ["current $OLD_PIN"]
+            }
+        }
+
+        test("one form keeps the current PIN proven when the server can't be reached") {
+            setup(hasPin = true) {
+                start(PinGoal.OWN_PIN)
+                account.refuses = TransportError.NetworkUnavailable()
+                viewModel.submit(OLD_PIN, NEW_PIN)
+                settle()
+                chooser().problem shouldBe NewPinProblem.NO_SERVER
+
+                account.refuses = null
+                viewModel.submit("", NEW_PIN)
+                settle()
+                state shouldBe PinSetupUiState.Saved(isNew = false)
+            }
+        }
+
         test("letting someone else join hands over once there is a PIN") {
             setup(hasPin = false) {
                 start(PinGoal.ADD_SOMEONE)
