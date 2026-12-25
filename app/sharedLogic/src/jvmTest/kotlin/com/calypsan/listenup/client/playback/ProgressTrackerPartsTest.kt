@@ -245,8 +245,7 @@ private class PartsSpec(
         advanceUntilIdle()
     }
 
-    suspend fun stored(): PlaybackPosition =
-        (positions.get(WINTER_TALES) as AppResult.Success).data.shouldNotBeNull()
+    suspend fun stored(): PlaybackPosition = (positions.get(WINTER_TALES) as AppResult.Success).data.shouldNotBeNull()
 }
 
 private fun PlaybackPosition.isInCredits(): Boolean = FinishedPolicy.isFinished(positionMs, BOOK_MS, flag = false)

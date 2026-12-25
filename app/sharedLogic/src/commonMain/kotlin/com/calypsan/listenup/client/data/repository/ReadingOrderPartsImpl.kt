@@ -1,9 +1,9 @@
 package com.calypsan.listenup.client.data.repository
 
-import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
-import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
 import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
+import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.BookDao
@@ -28,11 +28,11 @@ import com.calypsan.listenup.client.domain.readingorder.BookStretch
 import com.calypsan.listenup.client.domain.readingorder.HeardSpan
 import com.calypsan.listenup.client.domain.readingorder.PartMark
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
-import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.client.domain.readingorder.bookReadingStateOf
 import com.calypsan.listenup.client.domain.readingorder.markedFinished
 import com.calypsan.listenup.client.domain.readingorder.markedNotFinished
 import com.calypsan.listenup.client.domain.readingorder.partProgressOf
+import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.ReadingOrderParts
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
@@ -375,7 +375,7 @@ internal fun listeningByBook(
                         endedAtMs = span.endedAt,
                     )
                 },
-            place = place?.run { SavedPlace(positionMs, lastPlayedAt, readingOrderEntryId?.let(::ReadingOrderEntryId)) },
+            place = place?.run { savedPlaceOf(positionMs, lastPlayedAt, readingOrderEntryId) },
             finishedAtMs = (place?.toReadingState() as? BookReadingState.Finished)?.atMs,
             countsFromMs = place?.listeningCountsFrom,
         )

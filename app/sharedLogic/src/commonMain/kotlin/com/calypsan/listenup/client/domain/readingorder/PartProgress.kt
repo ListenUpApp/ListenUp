@@ -26,6 +26,13 @@ internal data class SavedPlace(
     val entryId: ReadingOrderEntryId? = null,
 )
 
+/** The [SavedPlace] a stored position tells of, which names its part by [entryId]. */
+internal fun savedPlaceOf(
+    positionMs: Long,
+    savedAtMs: Long,
+    entryId: String?,
+) = SavedPlace(positionMs, savedAtMs, entryId?.let(::ReadingOrderEntryId))
+
 /**
  * What is known of someone's listening to one book.
  *

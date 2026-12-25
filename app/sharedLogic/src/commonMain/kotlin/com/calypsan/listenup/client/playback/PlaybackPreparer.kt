@@ -257,9 +257,15 @@ class PlaybackPreparer internal constructor(
         val part = partToPlay.decide(bookId, resolved, timeline.totalDurationMs)
         val resumePositionMs =
             if (part != null) {
-                startPart(part, start, resolved, chapters)
+                startPart(part = part, start = start, resolved = resolved, chapters = chapters)
             } else {
-                startBook(bookId, start, resolved, chapters, timeline.totalDurationMs)
+                startBook(
+                    bookId = bookId,
+                    start = start,
+                    resolved = resolved,
+                    chapters = chapters,
+                    totalDurationMs = timeline.totalDurationMs,
+                )
             }
 
         val resumeSpeed =
@@ -317,7 +323,13 @@ class PlaybackPreparer internal constructor(
         chapters: List<Chapter>,
         totalDurationMs: Long,
     ): Long {
-        val startMs = startPositionMs(start, resolved, chapters, totalDurationMs)
+        val startMs =
+            startPositionMs(
+                start = start,
+                resolved = resolved,
+                chapters = chapters,
+                totalDurationMs = totalDurationMs,
+            )
         // The saved position a Resume starts back from. Any other start is exactly where it begins.
         val resumedFromMs =
             resolved

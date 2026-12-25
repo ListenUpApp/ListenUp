@@ -118,8 +118,7 @@ internal class ObserveFollowedReadingUseCase(
                     loaded.isFinished -> LoadedReading()
                     else -> LoadedReading(book = BookId(loaded.bookId))
                 }
-            }
-            .distinctUntilChanged()
+            }.distinctUntilChanged()
 }
 
 /** The [book] in the player, or the [part] of one. */

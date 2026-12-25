@@ -8,11 +8,12 @@ import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.playback.ChapterInfo
+import com.calypsan.listenup.client.playback.EngineLoad
 import com.calypsan.listenup.client.playback.EnginePhase
 import com.calypsan.listenup.client.playback.PlaybackStart
-import com.calypsan.listenup.client.playback.EngineLoad
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.client.playback.PlayingParts
 import com.calypsan.listenup.client.playback.SleepTimerManager
 import com.calypsan.listenup.core.BookId
 import dev.mokkery.MockMode
@@ -46,6 +47,7 @@ internal fun idlePlayerSession(scope: CoroutineScope): PlayerSession =
         serverReachability = mock(MockMode.autoUnit),
         authSession = mock(MockMode.autoUnit),
         sleepTimer = SleepTimerManager(scope = scope),
+        parts = PlayingParts(),
         playbackPreferences =
             mock<PlaybackPreferences>(MockMode.autoUnit) {
                 every { observeDefaultPlaybackSpeed() } returns flowOf(PlaybackPreferences.DEFAULT_PLAYBACK_SPEED)

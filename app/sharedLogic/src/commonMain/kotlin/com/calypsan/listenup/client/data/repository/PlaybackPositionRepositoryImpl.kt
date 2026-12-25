@@ -872,31 +872,31 @@ internal class PlaybackPositionRepositoryImpl(
             ),
         )
     }
-
-    /**
-     * Construct a fresh blank entity for [bookId] anchored at [now].
-     * Used when a variant handler must materialize a row that doesn't yet exist.
-     */
-    private fun blank(
-        bookId: BookId,
-        now: Long,
-    ): PlaybackPositionEntity =
-        PlaybackPositionEntity(
-            bookId = bookId,
-            positionMs = 0L,
-            playbackSpeed = 1.0f,
-            hasCustomSpeed = false,
-            volumeBoostDb = 0f,
-            hasCustomBoost = false,
-            measuredGainDb = null,
-            updatedAt = now,
-            syncedAt = null,
-            lastPlayedAt = now,
-            isFinished = false,
-            finishedAt = null,
-            startedAt = now,
-        )
 }
+
+/**
+ * Construct a fresh blank entity for [bookId] anchored at [now].
+ * Used when a variant handler must materialize a row that doesn't yet exist.
+ */
+private fun blank(
+    bookId: BookId,
+    now: Long,
+): PlaybackPositionEntity =
+    PlaybackPositionEntity(
+        bookId = bookId,
+        positionMs = 0L,
+        playbackSpeed = 1.0f,
+        hasCustomSpeed = false,
+        volumeBoostDb = 0f,
+        hasCustomBoost = false,
+        measuredGainDb = null,
+        updatedAt = now,
+        syncedAt = null,
+        lastPlayedAt = now,
+        isFinished = false,
+        finishedAt = null,
+        startedAt = now,
+    )
 
 /**
  * The writes for one book: they take [turn]s, and [newestSentAt] is the latest `lastPlayedAt` any of them has told the

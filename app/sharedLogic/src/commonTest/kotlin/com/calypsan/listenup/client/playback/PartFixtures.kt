@@ -24,8 +24,13 @@ internal fun playingPart(
 )
 
 /** No book has parts. */
-internal object NoPartsOnRecord : PartsOnRecord {
-    override suspend fun find(entryId: ReadingOrderEntryId): PlayingPart? = null
+internal object NoPartsOnRecord : PartsOnRecord by KnownParts()
+
+/** The reading orders hold [parts], none of them started. */
+internal class KnownParts(
+    private vararg val parts: PlayingPart,
+) : PartsOnRecord {
+    override suspend fun find(entryId: ReadingOrderEntryId): PlayingPart? = parts.find { it.entryId == entryId }
 
     override suspend fun lastPlaceIn(
         part: PlayingPart,

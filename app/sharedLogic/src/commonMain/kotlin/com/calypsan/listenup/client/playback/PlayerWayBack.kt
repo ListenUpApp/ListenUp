@@ -9,12 +9,14 @@ import kotlinx.coroutines.flow.StateFlow
  * @property positionMs the engine's own playhead, or null when it did not hold the book: the saved place stands.
  * @property isPlaying whether audio was moving, or on its way.
  * @property isHeld whether the engine held the book ready, so a move needs no new prepare.
+ * @property part the part of the book that was loaded, or null for the book itself.
  */
 internal data class PlayerStanding(
     val bookId: BookId,
     val positionMs: Long?,
     val isPlaying: Boolean,
     val isHeld: Boolean,
+    val part: PlayingPart?,
 )
 
 /**
@@ -30,6 +32,7 @@ internal class PlayerWayBack(
     private val engine: PlayerEngine,
     private val stage: StateFlow<SessionStage?>,
     private val loadedNow: () -> PlayerSessionState.Loaded?,
+    private val part: PlayerPart,
     private val takeOver: (playing: BookId?) -> Unit,
     private val seek: (Long) -> Unit,
     private val play: (BookId) -> Unit,
@@ -44,6 +47,7 @@ internal class PlayerWayBack(
                 positionMs = engine.positionMs.value.takeIf { loaded.isEngineBound },
                 isPlaying = loaded.phase.isUnderWay,
                 isHeld = loaded.resumesOnPlay(loaded.bookId, stage.value),
+                part = part.of(loaded.bookId),
             )
         }
 
@@ -55,6 +59,8 @@ internal class PlayerWayBack(
     fun moveBackTo(standing: PlayerStanding): Boolean {
         val positionMs = standing.positionMs ?: return false
         if (!isHeldReady(standing.bookId)) return false
+        // The jump went into another part of the book, or out of one: only a load goes back to what it was played as.
+        if (part.of(standing.bookId)?.entryId != standing.part?.entryId) return false
         takeOver(standing.bookId.takeIf { standing.isPlaying })
         seek(positionMs)
         if (!standing.isPlaying) engine.pause()
@@ -72,13 +78,16 @@ internal class PlayerWayBack(
 
     /**
      * Go back to [bookId] at its saved place: playing it when [isPlaying], else at rest, ready for Play. It is always
-     * loaded afresh, even when the engine holds it or is loading it: what the engine has is the jump's place.
+     * loaded afresh, even when the engine holds it or is loading it: what the engine has is the jump's place. It is
+     * played as [playedAs] again, the part that was loaded then, or null for the book itself.
      */
     fun returnTo(
         bookId: BookId,
         isPlaying: Boolean,
+        playedAs: PlayingPart?,
     ) {
         takeOver(bookId.takeIf { isPlaying })
+        part.goBackTo(bookId, playedAs)
         if (!isPlaying) return rest(bookId)
         if (engine.loadedBookId.value == bookId) engine.pause()
         play(bookId)

@@ -232,8 +232,20 @@ internal class JumpRig(
                 )
             },
             positionRepository = positions,
+            playingParts = { tracker.parts },
+            partsOnRecord = realPartsOnRecord(db),
         )
-    val jump = PlaceJump(session.session, tracker, positions, server, support, session.books, session.auth)
+    val jump =
+        PlaceJump(
+            session = session.session,
+            progressTracker = tracker,
+            positions = positions,
+            server = server,
+            support = support,
+            books = session.books,
+            authSession = session.auth,
+            partsOnRecord = realPartsOnRecord(db),
+        )
 
     /** Signing out closes the book and clears the library; then another person signs in. */
     suspend fun changeListener() {

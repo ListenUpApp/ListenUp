@@ -6,6 +6,8 @@ import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
+import com.calypsan.listenup.client.playback.PlayingParts
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookStore
@@ -148,6 +150,8 @@ class ContinueListeningOneListTest :
                         positionRepository = positions,
                         homeRepository = home,
                         engine = FakePlayerEngine(),
+                        parts = PlayingParts(),
+                        partsOnRecord = NoPartsOnRecord,
                     )
 
                 loadedBooks.loadedBookId() shouldBe BookId("in-progress")

@@ -11,7 +11,8 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 /** A minute, in milliseconds. */
 internal const val MIN = 60_000L
 
-/** The two hours of a [JumpRig] book, told in two stories. The second runs into the end credits. */
+/** The two hours of a [JumpRig] book: a preface and two stories, the second of which runs into the end credits. */
+internal const val STORY_STARTS = MIN
 internal const val STORY_ENDS = 60 * MIN
 internal const val TALES_MS = 120 * MIN
 
@@ -34,7 +35,7 @@ internal fun partSpec(
     autoRewinds: Boolean = false,
     block: suspend JumpRig.() -> Unit,
 ) = jumpSpec(serviceSaves = serviceSaves, autoRewinds = autoRewinds) {
-    story(firstStory, startMs = 0, endMs = STORY_ENDS, name = "The Snow Queen")
+    story(firstStory, startMs = STORY_STARTS, endMs = STORY_ENDS, name = "The Snow Queen")
     story(lastStory, startMs = STORY_ENDS, endMs = TALES_MS, name = "The Little Match Girl")
     block()
 }

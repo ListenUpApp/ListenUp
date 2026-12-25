@@ -77,7 +77,7 @@ class PlaybackPreparerPartsTest :
                 partSpec {
                     val _ = picks(firstStory)
                     savePlace(tales, STORY_ENDS - 1, entryId = firstStory)
-                    resumes() shouldBe 0L
+                    resumes() shouldBe STORY_STARTS
                 }
             }
 
@@ -85,9 +85,9 @@ class PlaybackPreparerPartsTest :
                 partSpec {
                     val _ = picks(firstStory)
                     savePlace(tales, 59 * MIN, entryId = firstStory)
-                    resumes(PlaybackStart.Moved([PlaybackMove.Skip(5 * MIN)])) shouldBe 0L
+                    resumes(PlaybackStart.Moved([PlaybackMove.Skip(5 * MIN)])) shouldBe STORY_STARTS
                     resumes(PlaybackStart.Moved([PlaybackMove.Skip(-5 * MIN)])) shouldBe 54 * MIN
-                    resumes(PlaybackStart.At(80 * MIN)) shouldBe 0L
+                    resumes(PlaybackStart.At(80 * MIN)) shouldBe STORY_STARTS
                     tracker.parts.of(tales)?.entryId shouldBe firstStory
                 }
             }
@@ -95,17 +95,23 @@ class PlaybackPreparerPartsTest :
             test("takes the new chapters and name it was given meanwhile") {
                 partSpec {
                     val _ = picks(firstStory)
-                    story(firstStory, startMs = 0, endMs = 50 * MIN, name = "The Snow Queen, retold")
+                    story(firstStory, startMs = STORY_STARTS, endMs = 50 * MIN, name = "The Snow Queen, retold")
                     val _ = resumes()
-                    tracker.parts.of(tales).shouldNotBeNull().name shouldBe "The Snow Queen, retold"
-                    tracker.parts.of(tales).shouldNotBeNull().endMs shouldBe 50 * MIN
+                    tracker.parts
+                        .of(tales)
+                        .shouldNotBeNull()
+                        .name shouldBe "The Snow Queen, retold"
+                    tracker.parts
+                        .of(tales)
+                        .shouldNotBeNull()
+                        .endMs shouldBe 50 * MIN
                 }
             }
 
             test("plays to its old end when it was taken out of its order meanwhile") {
                 partSpec {
                     val _ = picks(firstStory)
-                    story(firstStory, startMs = 0, endMs = STORY_ENDS, name = "The Snow Queen", deletedAt = 5)
+                    story(firstStory, startMs = STORY_STARTS, endMs = STORY_ENDS, name = "The Snow Queen", deletedAt = 5)
                     val _ = resumes()
                     tracker.parts.of(tales)?.endMs shouldBe STORY_ENDS
                 }
@@ -114,7 +120,7 @@ class PlaybackPreparerPartsTest :
             test("gives way to what another device played later: another part, or the book itself") {
                 partSpec {
                     val _ = picks(firstStory)
-                    starts(at = 0)
+                    starts(at = STORY_STARTS)
                     server.places[tales] = serverPlace(90 * MIN, lastPlayedAt = NEWEST, entryId = lastStory)
                     resumes() shouldBe 90 * MIN
                     tracker.parts.of(tales)?.entryId shouldBe lastStory
@@ -129,9 +135,9 @@ class PlaybackPreparerPartsTest :
             test("stays when the book was only marked as finished elsewhere") {
                 partSpec {
                     val _ = picks(firstStory)
-                    starts(at = 0)
+                    starts(at = STORY_STARTS)
                     server.places[tales] = serverPlace(TALES_MS, lastPlayedAt = NEWEST, finishedAt = 5L)
-                    resumes() shouldBe 0L
+                    resumes() shouldBe STORY_STARTS
                     tracker.parts.of(tales)?.entryId shouldBe firstStory
                 }
             }
@@ -159,7 +165,8 @@ class PlaybackPreparerPartsTest :
                 partSpec {
                     val _ = picks(lastStory)
                     val _ = manager.prepareForPlayback(bookC, PlaybackStart.Resume)
-                    tracker.parts.loaded.value.shouldBeNull()
+                    tracker.parts.loaded.value
+                        .shouldBeNull()
                 }
             }
         }
@@ -176,10 +183,10 @@ class PlaybackPreparerPartsTest :
         test("a part of a finished book starts without starting the book over") {
             partSpec {
                 positions.savePlaybackState(tales, PlaybackUpdate.BookFinished(TALES_MS)).shouldBeInstanceOf<AppResult.Success<Unit>>()
-                picks(firstStory) shouldBe 0L
-                starts(at = 0)
+                picks(firstStory) shouldBe STORY_STARTS
+                starts(at = STORY_STARTS)
                 place(tales).isFinished shouldBe true
-                resumes() shouldBe 0L
+                resumes() shouldBe STORY_STARTS
                 place(tales).isFinished shouldBe true
             }
         }
@@ -198,5 +205,4 @@ private suspend fun JumpRig.resumes(start: PlaybackStart = PlaybackStart.Resume)
         .shouldBeInstanceOf<AppResult.Success<PlaybackManager.PrepareResult>>()
         .data.resumePositionMs
 
-private suspend fun JumpRig.starts(at: Long) =
-    tracker.onPlaybackStartedNow(tales, at, speed = 1f, durationMs = TALES_MS)
+private suspend fun JumpRig.starts(at: Long) = tracker.onPlaybackStartedNow(tales, at, speed = 1f, durationMs = TALES_MS)

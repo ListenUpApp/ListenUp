@@ -57,8 +57,12 @@ internal data class PhaseInputs(
     val isFading: Boolean,
     val isFinishedRow: Boolean,
     val unavailable: AppError?,
+    val part: PartStanding = PartStanding.None,
     val drop: DropStatus = DropStatus.None,
-)
+) {
+    /** Whether what is loaded rests at its end. A part has its own, whatever became of its book. */
+    val isOver: Boolean get() = part == PartStanding.Over || (part == PartStanding.None && isFinishedRow)
+}
 
 /** The phase for [stage]. Pure; the full table is pinned by `PlayerPhaseDerivationTest`. */
 internal fun playerPhaseOf(
@@ -80,7 +84,7 @@ internal fun playerPhaseOf(
 
         is SessionStage.Idle -> {
             inputs.unavailable?.let { PlayerPhase.Unavailable(it) }
-                ?: if (inputs.isFinishedRow) PlayerPhase.Finished else PlayerPhase.Restored
+                ?: if (inputs.isOver) PlayerPhase.Finished else PlayerPhase.Restored
         }
 
         is SessionStage.Engine -> {
@@ -134,7 +138,7 @@ private fun enginePhaseOf(
         EnginePhase.IDLE -> if (stage.halted) PlayerPhase.Paused else PlayerPhase.Preparing
         EnginePhase.BUFFERING -> PlayerPhase.Buffering
         EnginePhase.PLAYING -> if (inputs.isFading) PlayerPhase.SleepFading else PlayerPhase.Playing
-        EnginePhase.PAUSED -> if (inputs.isFinishedRow) PlayerPhase.Finished else PlayerPhase.Paused
+        EnginePhase.PAUSED -> if (inputs.isOver) PlayerPhase.Finished else PlayerPhase.Paused
         EnginePhase.ENDED -> PlayerPhase.Finished
     }
 }

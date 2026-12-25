@@ -37,6 +37,11 @@ class PlayingParts {
         loaded.value = part
     }
 
+    /** The app starts with [part] loaded, as it was left, unless the listener has chosen something already. */
+    internal fun restore(part: PlayingPart) {
+        if (chosenBook.value == null) loaded.compareAndSet(null, part)
+    }
+
     /** The listener chose the book [bookId] itself, at [atMs]. */
     internal fun chooseBook(
         bookId: BookId,

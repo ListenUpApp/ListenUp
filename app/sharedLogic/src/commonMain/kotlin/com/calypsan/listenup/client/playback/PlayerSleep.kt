@@ -106,6 +106,8 @@ internal class PlayerSleep(
     fun onBookChanged(bookId: BookId) = sleepTimer.onBookChanged(bookId.value)
 
     private suspend fun runFade() {
+        // The timer may have been let go of since it fired: a part that ended at that moment takes it along.
+        if (sleepTimer.state.value != SleepTimerState.FadingOut) return
         val job =
             scope.launch {
                 try {

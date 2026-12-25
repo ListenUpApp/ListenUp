@@ -57,6 +57,7 @@ class PlayerSession(
     authSession: AuthSession,
     private val sleepTimer: SleepTimerManager,
     private val playbackPreferences: PlaybackPreferences,
+    private val parts: PlayingParts,
     /** True where the device keeps downloads; the browser does not, so it never says "offline, not downloaded". */
     val offlineCopiesSupported: Boolean,
     private val scope: CoroutineScope,
@@ -95,7 +96,16 @@ class PlayerSession(
             downloadRepository = downloadRepository,
             positionRepository = positionRepository,
             playbackPreferences = playbackPreferences,
+            parts = parts,
             scope = scope,
+        )
+    private val part =
+        PlayerPart(
+            parts = parts,
+            engine = engine,
+            readout = readout,
+            sleep = sleep,
+            nowMillis = nowMillis,
         )
     private val stageBookId: Flow<BookId?> get() = readout.stageBookId
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
@@ -150,6 +160,7 @@ class PlayerSession(
             stage = stage,
             restoring = restoring,
             stageBookId = stageBookId,
+            partStanding = readout.partStanding,
             positionRepository = positionRepository,
             unavailableReasons = unavailableReasons,
             sleepTimer = sleepTimer,
@@ -164,7 +175,27 @@ class PlayerSession(
             unavailableReason = unavailableReasons::observe,
             load = ::startLoad,
         )
-    private val heldBookResume = HeldBookResume(engine, readout, nowMillis) { retries.goesOn(it) }
+    private val heldBookResume =
+        HeldBookResume(
+            engine = engine,
+            readout = readout,
+            parts = parts,
+            nowMillis = nowMillis,
+        ) { retries.goesOn(it) }
+
+    private val moves =
+        PlayerMoves(
+            engine = engine,
+            stage = stage,
+            pendingStart = pendingStart,
+            readout = readout,
+            retries = retries,
+            part = part,
+            sleep = sleep,
+            loadedNow = ::loadedOrNull,
+            startLoad = ::startLoad,
+            loadFor = ::loadFor,
+        )
 
     /** The session's one state. Never re-emits on a position tick. */
     val state: StateFlow<PlayerSessionState> = derivation.state
@@ -175,11 +206,10 @@ class PlayerSession(
         scope.launch { watchLiveness() }
         scope.launch { haltSurfacedFailures() }
         scope.launch {
-            reportStartsThatNeverSettle(
-                state,
-            ) { bookId -> stage.update { it.withStartThatNeverSettled(bookId) } }
+            reportStartsThatNeverSettle(state) { bookId -> stage.update { it.withStartThatNeverSettled(bookId) } }
         }
         scope.launch { heldBookResume.accountForOwnPositionWrites() }
+        scope.launch { part.stopAtTheEnd() }
         sleep.start(loadedBookId = stageBookId)
     }
 
@@ -306,6 +336,7 @@ class PlayerSession(
         cancelLoad()
         stage.value = null
         pendingStart.value = PlaybackStart.Resume
+        parts.clear()
     }
 
     private fun cancelLoad() {
@@ -330,6 +361,7 @@ class PlayerSession(
      *   everyone's).
      * - Anything else starts a load, which supersedes any load in flight. A plain Play of the loaded book starts
      *   where the listener moved it before Play.
+     * - While a part of it is loaded, this leaves the part: the book plays on from there.
      */
     fun playBook(
         bookId: BookId,
@@ -338,9 +370,14 @@ class PlayerSession(
         onPlayer {
             // The listener's Play, of any book, makes whatever a caller began the listener's: the caller can't call it off.
             callerClaim.release()
+            val left = part.of(bookId)
             // A plain repeat tap for the book already preparing is swallowed (a double tap).
-            if (startAtMs == null && preparingBookId.value == bookId) return@onPlayer retries.askedAgain(bookId)
-            beginPlay(bookId, startAtMs, isListener = true)
+            if (left == null && startAtMs == null && preparingBookId.value == bookId) {
+                return@onPlayer retries.askedAgain(bookId)
+            }
+            if (left == null) part.chooseBook(bookId)
+            val start = left?.let { part.openBook(it, startAtMs, loadedOrNull()) }
+            if (start == null) beginPlay(bookId, startAtMs, isListener = true) else loadFor(bookId, start)
         }
     }
 
@@ -357,6 +394,37 @@ class PlayerSession(
             beginPlay(start.bookId, startAtMs = null, isListener = false)
             if (!underWay) callerClaim.claim(start)
         }
+    }
+
+    /** The part of the loaded book that plays, or null when it is the book itself. */
+    val playingPart: StateFlow<PlayingPart?> get() = parts.loaded
+
+    /** Plays a part of a book, and goes on past its end. */
+    internal val partPlay =
+        PartPlay(
+            part = part,
+            preparingBookId = preparingBookId,
+            onPlayer = { command -> onPlayer(command) },
+            loadedNow = ::loadedOrNull,
+            takeOver = callerClaim::release,
+            askedAgain = retries::askedAgain,
+            load = ::loadFor,
+            resume = { bookId -> beginPlay(bookId, startAtMs = null, isListener = true) },
+            goOnFrom = { bookId, positionMs ->
+                retries.asked(bookId, PlaybackStart.At(positionMs))
+                resumeHeldBook(bookId, heldBookResume.plan(bookId, positionMs, durationMs.value))
+            },
+        )
+
+    /** Load [bookId] at [start] because the listener asked for it there, whatever was loaded or on its way. */
+    private fun loadFor(
+        bookId: BookId,
+        start: PlaybackStart,
+    ) {
+        awaitedStarts.replacedBy(bookId)
+        retries.asked(bookId, start)
+        retries.listenOver()
+        startLoad(bookId, start)
     }
 
     /** [playBook]'s body once a repeat tap is ruled out: resume the held book, or start a load. */
@@ -474,7 +542,7 @@ class PlayerSession(
         plan: ResumePlan,
     ) {
         when (plan) {
-            ResumePlan.DecideFinished -> {
+            ResumePlan.DecideByLoad -> {
                 startLoad(bookId, PlaybackStart.Resume)
             }
 
@@ -483,20 +551,11 @@ class PlayerSession(
             }
 
             is ResumePlan.Resume -> {
-                plan.seekToMs?.let(::seekEngineTo)
+                plan.seekToMs?.let(moves::seekEngineTo)
                 engine.clearError()
                 if (plan.isPicked) engine.playFromHere() else engine.play()
             }
         }
-    }
-
-    /**
-     * Seek the engine for a move the listener made. The sleep timer hears the chapter it lands in first, so an
-     * end-of-chapter timer counts from there instead of taking the move for a chapter that ended.
-     */
-    private fun seekEngineTo(positionMs: Long) {
-        chapterInfoAt(positionMs, chapters.value, durationMs.value)?.let { landed -> sleep.onUserMovedTo(landed.index) }
-        engine.seekTo(positionMs)
     }
 
     /**
@@ -524,11 +583,12 @@ class PlayerSession(
             engine = engine,
             stage = stage,
             loadedNow = ::loadedOrNull,
+            part = part,
             takeOver = { playing ->
                 callerClaim.release()
                 if (playing == null) awaitedStarts.closed() else awaitedStarts.replacedBy(playing)
             },
-            seek = ::seekEngineTo,
+            seek = moves::seekEngineTo,
             play = { bookId ->
                 retries.asked(bookId, PlaybackStart.GoOn)
                 startLoad(bookId, PlaybackStart.GoOn)
@@ -575,12 +635,8 @@ class PlayerSession(
                 engine.pause()
             }
 
-            PlayerPhase.Buffering -> {
-                pauseBuffering(isReconnecting = false)
-            }
-
-            PlayerPhase.Reconnecting -> {
-                pauseBuffering(isReconnecting = true)
+            PlayerPhase.Buffering, PlayerPhase.Reconnecting -> {
+                pauseBuffering(isReconnecting = phase == PlayerPhase.Reconnecting)
             }
 
             PlayerPhase.Paused -> {
@@ -659,114 +715,51 @@ class PlayerSession(
 
     /** Back by the user's interval × speed, clamped. */
     fun skipBack() {
-        onPlayer {
-            skipBy(skipBackwardSec.value, forward = false)
-        }
+        onPlayer { moves.skipBy(skipBackwardSec.value, forward = false) }
     }
 
     /** Forward by the user's interval × speed, clamped. */
     fun skipForward() {
-        onPlayer {
-            skipBy(skipForwardSec.value, forward = true)
-        }
-    }
-
-    private fun skipBy(
-        seconds: Int,
-        forward: Boolean,
-    ) {
-        val loaded = loadedOrNull() ?: return
-        if (loaded.phase is PlayerPhase.Finished || loaded.phase is PlayerPhase.Preparing) return
-        val duration = durationMs.value
-        if (duration <= 0) return
-        if (loaded.isEngineBound) {
-            seekTo(
-                skipTargetMs(
-                    currentPositionMs = positionMs.value,
-                    seconds = seconds,
-                    speed = speed.value,
-                    totalDurationMs = duration,
-                    forward = forward,
-                ),
-            )
-        } else {
-            val distanceMs = skipDistanceMs(seconds, speed.value)
-            carry(PlaybackMove.Skip(if (forward) distanceMs else -distanceMs))
-        }
+        onPlayer { moves.skipBy(skipForwardSec.value, forward = true) }
     }
 
     /** Restart the chapter after 3 s, else the previous one; chapter 1 restarts; a no-op in a chapterless book. */
     fun previousChapter() {
-        onPlayer {
-            if (movesThePlayhead()) {
-                ChapterNavigation.previousStartMs(positionMs.value, chapters.value)?.let(::seekTo)
-            } else {
-                carry(PlaybackMove.PreviousChapter)
-            }
-        }
+        onPlayer { moves.toPreviousChapter() }
     }
 
-    /** The next chapter's start; a no-op at the last chapter. */
+    /** The next chapter's start; a no-op at the last chapter. In the last chapter of a part it is the end of the part. */
     fun nextChapter() {
-        onPlayer {
-            if (movesThePlayhead()) {
-                ChapterNavigation.nextStartMs(positionMs.value, chapters.value)?.let(::seekTo)
-            } else {
-                carry(PlaybackMove.NextChapter)
-            }
-        }
-    }
-
-    /** Whether a relative move seeks now: the engine holds the book, or it is finished (a move re-listens from there). */
-    private fun movesThePlayhead(): Boolean {
-        val loaded = loadedOrNull() ?: return false
-        return loaded.isEngineBound || loaded.phase is PlayerPhase.Finished
+        onPlayer { moves.toNextChapter() }
     }
 
     /**
-     * A relative move on a book that is not prepared: carried to Play, which replays it from the reconciled saved
-     * position. Measured from this device's row alone it could resume from a stale place and overwrite another
-     * device's newer progress (position is sacred).
+     * The start of chapter [index]; an index the list no longer has is ignored, never clamped. A chapter outside the part
+     * that plays leaves the part: the listener picked it from the whole book's list.
      */
-    private fun carry(move: PlaybackMove) {
-        val loaded = loadedOrNull() ?: return
-        if (loaded.phase is PlayerPhase.Preparing) return
-        retries.takenBack()
-        pendingStart.value = pendingStart.value.then(move, readout.roomChapters.value, readout.roomDurationMs.value)
-    }
-
-    /** The start of chapter [index]; an index the list no longer has is ignored, never clamped. */
     fun seekToChapter(index: Int) {
-        onPlayer {
-            chapters.value.getOrNull(index)?.let { seekTo(it.startTime) }
-        }
+        onPlayer { moves.toChapter(index) }
     }
 
     /** [fraction] of the current chapter (the whole book when it has no chapters). */
     fun seekWithinChapter(fraction: Float) {
         onPlayer {
-            seekTo(chapterWindowAt(positionMs.value, chapters.value, durationMs.value).bookPositionAtFraction(fraction))
+            moves
+                .to(
+                    chapterWindowAt(positionMs.value, chapters.value, durationMs.value)
+                        .bookPositionAtFraction(fraction),
+                )
         }
     }
 
     /**
      * Move the playhead. The engine seeks when it holds the book. A not-prepared book moves its pending start;
      * a book still preparing keeps it and seeks there when the load lands. A finished book plays
-     * again from there, like Listen again. A book a failure stopped moves its pending start ([isStoppedByFailure]),
-     * which goes on with the listen if the failure broke one off.
+     * again from there, like Listen again. A book a failure stopped moves its pending start, which goes on with the
+     * listen if the failure broke one off. A part that plays is not left: a move past its end ends it.
      */
     fun seekTo(positionMs: Long) {
-        onPlayer {
-            val loaded = loadedOrNull() ?: return@onPlayer
-            val target = positionMs.coerceAtLeast(0L)
-            val start = PlaybackStart.At(target, isGoingOn = retries.goesOn(loaded.bookId))
-            retries.movedTo(loaded, start)
-            when {
-                loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, start)
-                loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
-                else -> pendingStart.value = start
-            }
-        }
+        onPlayer { moves.to(positionMs) }
     }
 
     /** Play at [speed], clamped to 0.5–3.0, as this book's own rate. Only while the engine holds the book. */
@@ -958,10 +951,3 @@ internal fun PlayerSessionState.Loaded?.resumesOnPlay(
         phase !is PlayerPhase.Finished &&
         phase !is PlayerPhase.Failed &&
         (stage as? SessionStage.Engine)?.halted != true
-
-/**
- * Whether a failure has stopped this engine-bound book: it shows the failure, or a dismissed one halted it. Nothing
- * playable is behind it, so a seek is where Retry starts rather than an engine seek (#1743).
- */
-private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
-    phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true

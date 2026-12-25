@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.listenerId
+import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
@@ -53,6 +54,7 @@ internal class PlaceJump(
     private val support: ServerSupport,
     private val books: BookRepository,
     private val authSession: AuthSession,
+    private val partsOnRecord: PartsOnRecord,
 ) {
     private val places: PlaceGuard get() = progressTracker.places
 
@@ -92,12 +94,41 @@ internal class PlaceJump(
         val point = undoPointFor(bookId)
         progressTracker.noteJump(bookId, toMs)
         session.playBook(bookId, toMs)
+        return undoOf(point) { toMs }
+    }
+
+    /** [placeLostBy] for playing [part], which goes on where it was left. */
+    suspend fun placeLostBy(part: PlayingPart): Long? {
+        val saved = (positions.get(part.bookId) as? AppResult.Success)?.data
+        val goesOnAt =
+            partsOnRecord.lastPlaceIn(
+                part = part,
+                saved =
+                    saved?.run { savedPlaceOf(positionMs, effectiveLastPlayedAtMs, readingOrderEntryId) },
+            )
+        return placeLostBy(part.bookId, goesOnAt ?: part.startMs)
+    }
+
+    /** Play [part], and answer the way back to what its book and the player were doing. */
+    fun playPart(part: PlayingPart): JumpUndo {
+        val point = undoPointFor(part.bookId)
+        session.partPlay.play(part)
+        // Where it starts is known only once it is loaded.
+        var startedAtMs: Long? = null
+        return undoOf(point) { positionMs -> startedAtMs ?: positionMs.also { startedAtMs = it } }
+    }
+
+    /** The way back from the jump of [point]. [startedAt] answers where it starts, given a place the player has it at. */
+    private fun undoOf(
+        point: UndoPoint,
+        startedAt: (positionMs: Long) -> Long,
+    ): JumpUndo {
         jumpCount.value = point.number
         return JumpUndo(
             playing = {
                 // A jump inside the playing book may play before its old place has been read, and Undo hangs on that.
                 point.kept.awaitRead()
-                playsFrom(bookId, toMs) { latest -> latest == point.number && point in undoPoints }
+                playsFrom(point.bookId, startedAt) { latest -> latest == point.number && point in undoPoints }
             },
             offered = { point in undoPoints && canPutBack(point.kept.origin) },
             spent = {
@@ -110,20 +141,20 @@ internal class PlaceJump(
     }
 
     /**
-     * Waits until [bookId] plays from [toMs]: sound has moved on from there, or the book is over because there was
+     * Waits until [bookId] plays from where it [startedAt]: sound has moved on from there, or the book is over because there was
      * nothing left to play. False once it can't any more: the jump no longer [stands], with another one made since or
      * an Undo pressed, or another book was played, or nothing has played for [START_WAIT].
      */
     private suspend fun playsFrom(
         bookId: BookId,
-        toMs: Long,
+        startedAt: (positionMs: Long) -> Long,
         stands: (latest: Int) -> Boolean,
     ): Boolean =
         withTimeoutOrNull(START_WAIT) {
             combine(jumpCount, session.state, session.positionMs) { latest, _, positionMs ->
                 when {
                     !stands(latest) || session.currentBookId != bookId -> false
-                    hasPlayed(bookId, movedMs = abs(positionMs - toMs)) -> true
+                    hasPlayed(bookId) { abs(positionMs - startedAt(positionMs)) } -> true
                     else -> null
                 }
             }.filterNotNull().first()
@@ -156,11 +187,11 @@ internal class PlaceJump(
 
     private fun hasPlayed(
         bookId: BookId,
-        movedMs: Long,
+        movedMs: () -> Long,
     ): Boolean {
         val loaded = session.loadedNow?.takeIf { it.bookId == bookId && it.isEngineBound } ?: return false
         val isPlaying = loaded.phase == PlayerPhase.Playing || loaded.phase == PlayerPhase.SleepFading
-        return loaded.phase == PlayerPhase.Finished || (isPlaying && movedMs in HEARD_TO_TELL_MS..HEARD_TO_SETTLE_MS)
+        return loaded.phase == PlayerPhase.Finished || (isPlaying && movedMs() in HEARD_TO_TELL_MS..HEARD_TO_SETTLE_MS)
     }
 
     /** A point for a jump into [bookId] now. While the listener has not settled there, it shares the last one's place. */
@@ -203,7 +234,11 @@ internal class PlaceJump(
         // Once the listener has moved on to another book, the player is theirs: only the place goes back.
         if (movedBack || !isStillLoaded) return
         val before = point.playerBefore
-        session.wayBack.returnTo(before?.bookId ?: point.bookId, isPlaying = before?.isPlaying == true)
+        session.wayBack.returnTo(
+            bookId = before?.bookId ?: point.bookId,
+            isPlaying = before?.isPlaying == true,
+            playedAs = before?.part,
+        )
     }
 
     private fun moveBackTo(

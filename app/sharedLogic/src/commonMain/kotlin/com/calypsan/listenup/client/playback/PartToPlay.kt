@@ -1,6 +1,6 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.client.domain.readingorder.SavedPlace
+import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 
@@ -52,9 +52,7 @@ internal class PartToPlay(
                 onRecord.lastPlaceIn(
                     part = part,
                     saved =
-                        place?.run {
-                            SavedPlace(positionMs, lastPlayedAtMs, readingOrderEntryId?.let(::ReadingOrderEntryId))
-                        },
+                        place?.run { savedPlaceOf(positionMs, lastPlayedAtMs, readingOrderEntryId) },
                 )
             }
         return goesOnFrom?.let(part::goingOnFrom) ?: part.startMs

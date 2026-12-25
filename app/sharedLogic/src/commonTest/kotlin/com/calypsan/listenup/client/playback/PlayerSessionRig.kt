@@ -39,6 +39,9 @@ internal class PlayerSessionRig(
     playerContext: CoroutineContext? = null,
     /** A real repository (over an in-memory database) in place of the fake [positions]. */
     positionRepository: PlaybackPositionRepository? = null,
+    /** The parts of a real tracker, asked for once [playerEngine] has made it. */
+    playingParts: () -> PlayingParts = ::PlayingParts,
+    partsOnRecord: PartsOnRecord = NoPartsOnRecord,
     /** A real engine (say a [ManagedPlayerEngine] over fakes) in place of [engine], built on the rig's scope. */
     playerEngine: ((CoroutineScope) -> PlayerEngine)? = null,
 ) {
@@ -54,6 +57,7 @@ internal class PlayerSessionRig(
         )
     val engine = FakePlayerEngine()
     private val activeEngine: PlayerEngine = playerEngine?.invoke(scope) ?: engine
+    val parts = playingParts()
     val store = FakeLoadedBookStore(storedBookId)
     val books = FakeBookRepository()
     val positions = FakePlaybackPositionRepository()
@@ -67,7 +71,8 @@ internal class PlayerSessionRig(
     val preferences = FakePlaybackPreferences()
     val sleep = SleepTimerManager(scope, nowMillis = { 0L }, elapsedMillis = { testScope.testScheduler.currentTime })
     val home = FakeHomeRepository()
-    val loadedBooks = LoadedBookRepositoryImpl(store, books, activePositions, home, activeEngine)
+    val loadedBooks =
+        LoadedBookRepositoryImpl(store, books, activePositions, home, activeEngine, parts, partsOnRecord)
     val session =
         PlayerSession(
             engine = activeEngine,
@@ -82,6 +87,7 @@ internal class PlayerSessionRig(
             authSession = auth,
             sleepTimer = sleep,
             playbackPreferences = preferences,
+            parts = parts,
             offlineCopiesSupported = offlineCopiesSupported,
             scope = scope,
             nowMillis = { nowMs },

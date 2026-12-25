@@ -271,11 +271,11 @@ open class ProgressTracker(
         return ReportedStart(
             bookId = bookId,
             positionMs = positionMs,
-            saved = placeIn(bookId, savedPositionMs),
+            saved = parts.placeIn(bookId, savedPositionMs),
             speed = speed,
             isJump = jumpedMs != null && isSamePlace(positionMs, jumpedMs),
             hasJumped = jumpedMs != null,
-            isStillFinished = stillFinishedAt.spend(bookId, positionMs) || partAt(bookId, positionMs) != null,
+            isStillFinished = stillFinishedAt.spend(bookId, positionMs) || parts.partAt(bookId, positionMs) != null,
         )
     }
 
@@ -297,18 +297,7 @@ open class ProgressTracker(
                 savedPositionMs = start.saved.positionMs,
             )
         }
-        when (
-            val r =
-                save(
-                    bookId = bookId,
-                    update =
-                        PlaybackUpdate.PlaybackStarted(
-                            positionMs = start.saved.positionMs,
-                            speed = start.speed,
-                            readingOrderEntryId = start.saved.entryId,
-                        ),
-                )
-        ) {
+        when (val r = save(bookId, start.saved.startedAt(start.speed))) {
             is AppResult.Success -> {
                 consecutivePeriodicFailures.value = 0
                 logger.debug { "Initial position recorded: book=${bookId.value}" }
@@ -366,7 +355,7 @@ open class ProgressTracker(
             saveRestingPlaceLater(bookId, restingPlace(bookId, positionMs, durationMs))
             return
         }
-        if (isInEndCredits(bookId, positionMs, durationMs)) {
+        if (parts.isInEndCredits(bookId, positionMs, durationMs)) {
             markFinished(bookId, finalPositionMs = durationMs)
             return
         }
@@ -396,31 +385,6 @@ open class ProgressTracker(
         if (durationMs <= 0L || FinishedPolicy.isFinished(positionMs, durationMs, flag = false)) return
         val stored = (positionRepository.get(bookId) as? AppResult.Success)?.data ?: return
         if (stored.isFinished) startRelisten(bookId, savedPositionMs)
-    }
-
-    private fun logPausedTransition(
-        bookId: BookId,
-        positionMs: Long,
-        priorState: SessionState,
-    ) {
-        when (priorState) {
-            is SessionState.Active -> {
-                if (priorState.bookId != bookId) {
-                    logger.warn { "🎧 PAUSE BOOK MISMATCH: state=${priorState.bookId.value}, paused=${bookId.value}" }
-                }
-            }
-
-            is SessionState.Paused -> {
-                logger.warn { "🎧 PAUSE FROM PAUSED — no-op" }
-            }
-
-            SessionState.Idle -> {
-                logger.warn { "🎧 PAUSE FROM IDLE — no-op" }
-            }
-        }
-        logger.info {
-            "🎧 PLAYBACK PAUSED: book=${bookId.value}, position=$positionMs, prior=$priorState"
-        }
     }
 
     /**
@@ -469,13 +433,13 @@ open class ProgressTracker(
         speed: Float,
         durationMs: Long,
     ) {
-        if (listeningTo(bookId) == null && isInEndCredits(bookId, positionMs, durationMs)) {
+        if (listeningTo(bookId) == null && parts.isInEndCredits(bookId, positionMs, durationMs)) {
             markFinished(bookId, finalPositionMs = durationMs)
             return
         }
         noteResting(bookId, positionMs)
         val isJump = listeningTo(bookId) != null && jumpedTo.spend(bookId, positionMs)
-        if (isJump && partAt(bookId, positionMs) == null) {
+        if (isJump && parts.partAt(bookId, positionMs) == null) {
             saveWherePlaying(bookId, positionMs, speed) { startRelistenIfPlayingAgain(bookId, positionMs, durationMs) }
         } else {
             saveWherePlaying(bookId, positionMs, speed)
@@ -513,42 +477,13 @@ open class ProgressTracker(
     private fun placeIfListening(
         bookId: BookId,
         positionMs: Long,
-    ): Long? = placeIn(bookId, positionMs).positionMs.takeIf { listeningTo(bookId) != null }
-
-    /** The part of [bookId] that was playing at [positionMs], or null when that is a place in the book itself. */
-    private fun partAt(
-        bookId: BookId,
-        positionMs: Long,
-    ): PlayingPart? = parts.heardAs(bookId)?.takeIf { it.holds(positionMs) }
-
-    /** [positionMs] of [bookId] as it is kept: in a part, where that keeps its places ([PlayingPart.placeToSave]). */
-    private fun placeIn(
-        bookId: BookId,
-        positionMs: Long,
-    ): KeptPlace {
-        val part = partAt(bookId, positionMs) ?: return KeptPlace(positionMs, entryId = null)
-        return KeptPlace(part.placeToSave(positionMs), part.entryId.value)
-    }
+    ): Long? = parts.placeIn(bookId, positionMs).positionMs.takeIf { listeningTo(bookId) != null }
 
     /** The place to save for a player at [positionMs], which may still sit at a rewound start ([RewoundStarts]). */
     private fun placeToSave(
         bookId: BookId,
         positionMs: Long,
-    ): KeptPlace = placeIn(bookId, rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = false))
-
-    /**
-     * Whether a resting place of [positionMs] in a book of [durationMs] is inside its end credits. Every path that
-     * persists a place the listener left the book at (a pause, a seek while paused, a save-now) asks this, so a
-     * book left in its credits is finished however it was left: the credits are not the story, and no end-of-book
-     * signal will ever come. Readers that see only the flag (the preparer, the player's phase) rely on it. The end of
-     * the last part of a book is no finish of the book, so nowhere in a part is.
-     */
-    private fun isInEndCredits(
-        bookId: BookId,
-        positionMs: Long,
-        durationMs: Long,
-    ): Boolean =
-        FinishedPolicy.isFinished(positionMs, durationMs, flag = false) && partAt(bookId, positionMs) == null
+    ): KeptPlace = parts.placeIn(bookId, rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = false))
 
     /**
      * Save a place, described by [update], via the repository seam
@@ -787,7 +722,7 @@ open class ProgressTracker(
             return
         }
         val place = placeToSave(bookId, positionMs)
-        if (isInEndCredits(bookId, positionMs, durationMs)) {
+        if (parts.isInEndCredits(bookId, positionMs, durationMs)) {
             closeListen()
             sessionState.update { _ -> SessionState.Idle }
             finishBook(bookId, finalPositionMs = durationMs)
@@ -804,7 +739,7 @@ open class ProgressTracker(
     ): PlaybackUpdate.RestingPlace {
         noteResting(bookId, positionMs)
         val place = placeToSave(bookId, positionMs)
-        val inEndCredits = isInEndCredits(bookId, positionMs, durationMs)
+        val inEndCredits = parts.isInEndCredits(bookId, positionMs, durationMs)
         val paused = (sessionState.value as? SessionState.Paused)?.takeIf { it.bookId == bookId }
         return PlaybackUpdate.RestingPlace(
             positionMs = if (inEndCredits) durationMs else place.positionMs,
@@ -871,7 +806,7 @@ open class ProgressTracker(
             }
             return false
         }
-        val part = partAt(bookId, positionMs)
+        val part = parts.partAt(bookId, positionMs)
         if (part == null) {
             markFinished(bookId, finalPositionMs = durationMs)
         } else {
@@ -999,6 +934,31 @@ private fun isSamePlace(
     otherMs: Long,
 ): Boolean = abs(positionMs - otherMs) <= SAME_PLACE_TOLERANCE_MS
 
+private fun logPausedTransition(
+    bookId: BookId,
+    positionMs: Long,
+    priorState: SessionState,
+) {
+    when (priorState) {
+        is SessionState.Active -> {
+            if (priorState.bookId != bookId) {
+                logger.warn { "🎧 PAUSE BOOK MISMATCH: state=${priorState.bookId.value}, paused=${bookId.value}" }
+            }
+        }
+
+        is SessionState.Paused -> {
+            logger.warn { "🎧 PAUSE FROM PAUSED — no-op" }
+        }
+
+        SessionState.Idle -> {
+            logger.warn { "🎧 PAUSE FROM IDLE — no-op" }
+        }
+    }
+    logger.info {
+        "🎧 PLAYBACK PAUSED: book=${bookId.value}, position=$positionMs, prior=$priorState"
+    }
+}
+
 /** An auto-rewound start: playback begins at [startMs], backed up from the saved [resumedFromMs]. */
 private data class RewoundStart(
     val startMs: Long,
@@ -1006,16 +966,6 @@ private data class RewoundStart(
 ) {
     /** Whether a player reporting [positionMs] still sits at this start. */
     fun isAt(positionMs: Long): Boolean = isSamePlace(positionMs, startMs)
-}
-
-/** A place as it is kept: [positionMs] in the book, and the part it is in, null for the book itself. */
-private data class KeptPlace(
-    val positionMs: Long,
-    val entryId: String?,
-) {
-    /** The save of someone listening here at [speed]. */
-    fun listenedTo(speed: Float) =
-        PlaybackUpdate.PeriodicUpdate(positionMs = positionMs, speed = speed, readingOrderEntryId = entryId)
 }
 
 /**

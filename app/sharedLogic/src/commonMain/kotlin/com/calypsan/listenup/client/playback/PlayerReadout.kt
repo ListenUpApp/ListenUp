@@ -37,6 +37,7 @@ internal class PlayerReadout(
     downloadRepository: DownloadRepository,
     private val positionRepository: PlaybackPositionRepository,
     playbackPreferences: PlaybackPreferences,
+    parts: PlayingParts,
     scope: CoroutineScope,
 ) {
     /** Forward skip, in seconds. */
@@ -69,6 +70,15 @@ internal class PlayerReadout(
                 } ?: flowOf(null)
             }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** The part the stage's book is played as, or null for the book itself. */
+    private val part: Flow<PlayingPart?> =
+        combine(stageBookId, parts.loaded) { id, part -> part?.takeIf { it.bookId == id } }.distinctUntilChanged()
+
+    /** Where the stage's book was left, or, played as a part, where it was left in that part. */
+    private val savedStartMs: StateFlow<Long> =
+        combine(savedPosition, part) { saved, part -> part?.startsFrom(saved) ?: saved?.positionMs ?: 0L }
+            .stateIn(scope, SharingStarted.Eagerly, 0L)
+
     val roomChapters: StateFlow<List<Chapter>> =
         stageBookId
             .flatMapLatest { id ->
@@ -99,10 +109,11 @@ internal class PlayerReadout(
     val pendingStartMs: StateFlow<Long?> =
         combine(
             flow = pendingStart,
-            flow2 = savedPosition,
+            flow2 = savedStartMs,
             flow3 = roomChapters,
             flow4 = roomDurationMs,
-        ) { start, saved, chapters, duration ->
+            flow5 = part,
+        ) { start, savedMs, chapters, duration, part ->
             when (start) {
                 PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
                     null
@@ -114,10 +125,11 @@ internal class PlayerReadout(
 
                 is PlaybackStart.Moved -> {
                     landingMs(
-                        fromMs = saved?.positionMs ?: 0L,
+                        fromMs = savedMs,
                         moves = start.moves,
                         chapters = chapters,
                         durationMs = duration,
+                        part = part,
                     )
                 }
             }
@@ -133,9 +145,9 @@ internal class PlayerReadout(
             flow = engineBound,
             flow2 = engine.positionMs,
             flow3 = pendingStartMs,
-            flow4 = savedPosition,
-        ) { bound, enginePosition, pending, saved ->
-            if (bound) pending ?: enginePosition else pending ?: saved?.positionMs ?: 0L
+            flow4 = savedStartMs,
+        ) { bound, enginePosition, pending, savedMs ->
+            pending ?: if (bound) enginePosition else savedMs
         }.stateIn(scope, SharingStarted.Eagerly, 0L)
 
     /**
@@ -160,6 +172,16 @@ internal class PlayerReadout(
         combine(stage, enginePlayhead) { s, live ->
             live?.takeIf { s is SessionStage.Engine && it.bookId == s.bookId }
         }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** How the part that is loaded stands, by the engine's [playhead]. */
+    val partStanding: StateFlow<PartStanding> =
+        combine(part, playhead, engine.phase) { part, live, phase ->
+            when {
+                part == null -> PartStanding.None
+                live != null && (part.isAtEnd(live.positionMs) || phase == EnginePhase.ENDED) -> PartStanding.Over
+                else -> PartStanding.UnderWay
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, PartStanding.None)
 
     /** The loaded book's chapters: the engine's prepared list, or Room's before a prepare. */
     val chapters: StateFlow<List<Chapter>> =
@@ -264,3 +286,7 @@ private data class EngineHeld(
     val bookId: BookId?,
     val positionMs: Long?,
 )
+
+/** Where this part starts with its book left at [saved]: there, when that was in this part, else at its beginning. */
+private fun PlayingPart.startsFrom(saved: PlaybackPosition?): Long =
+    saved?.takeIf { it.readingOrderEntryId == entryId.value }?.let { goingOnFrom(it.positionMs) } ?: startMs

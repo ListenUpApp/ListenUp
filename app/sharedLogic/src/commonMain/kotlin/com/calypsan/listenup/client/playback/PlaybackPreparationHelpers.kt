@@ -64,8 +64,24 @@ internal fun resolveResumePosition(
     local: PlaybackPosition?,
     server: PlaybackPositionSyncPayload?,
 ): ResolvedResumePosition? {
-    val fromLocal = local?.run { ResolvedResumePosition(positionMs, isFinished, effectiveLastPlayedAtMs, readingOrderEntryId) }
-    val fromServer = server?.run { ResolvedResumePosition(positionMs, finished, lastPlayedAt, readingOrderEntryId) }
+    val fromLocal =
+        local?.run {
+            ResolvedResumePosition(
+                positionMs = positionMs,
+                isFinished = isFinished,
+                lastPlayedAtMs = effectiveLastPlayedAtMs,
+                readingOrderEntryId = readingOrderEntryId,
+            )
+        }
+    val fromServer =
+        server?.run {
+            ResolvedResumePosition(
+                positionMs = positionMs,
+                isFinished = finished,
+                lastPlayedAtMs = lastPlayedAt,
+                readingOrderEntryId = readingOrderEntryId,
+            )
+        }
     return when {
         fromLocal == null -> fromServer
         fromServer == null -> fromLocal
