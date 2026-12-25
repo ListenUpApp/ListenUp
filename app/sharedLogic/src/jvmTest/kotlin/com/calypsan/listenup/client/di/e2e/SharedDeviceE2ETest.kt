@@ -1,6 +1,25 @@
 package com.calypsan.listenup.client.di.e2e
 
+import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.AuthServiceAuthed
+import com.calypsan.listenup.api.AuthServicePublic
+import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.api.dto.auth.AuthSession as Session
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.LoginRequest
+import com.calypsan.listenup.client.data.remote.RpcChannel
+import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.data.remote.toWebSocketScheme
+import com.calypsan.listenup.client.data.repository.DeviceSignInRepositoryImpl
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.bearerAuth
+import kotlinx.rpc.krpc.ktor.client.installKrpc
+import kotlinx.rpc.krpc.ktor.client.rpc
+import kotlinx.rpc.krpc.ktor.client.rpcConfig
+import kotlinx.rpc.krpc.serialization.json.json as krpcJson
+import kotlinx.rpc.withService
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.profile.DeviceAnswer
 import com.calypsan.listenup.client.data.profile.DeviceStage
@@ -14,10 +33,13 @@ import com.calypsan.listenup.client.data.profile.SharedDevice
 import com.calypsan.listenup.client.data.profile.profileFolder
 import com.calypsan.listenup.client.di.KoinProfileAccount
 import com.calypsan.listenup.client.domain.repository.AuthRepository
+import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
+import com.calypsan.listenup.client.presentation.auth.DeviceCodeUiState
+import com.calypsan.listenup.client.presentation.auth.DeviceCodeViewModel
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
@@ -28,9 +50,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import org.koin.core.KoinApplication
+import kotlin.time.Duration.Companion.seconds
 
 private const val PASSWORD = "correct-horse-battery"
 
@@ -50,6 +78,10 @@ class SharedDeviceE2ETest :
             }
         }
         afterTest { server.close() }
+
+        // A ViewModel's scope runs on Main, which a plain JVM doesn't have.
+        beforeSpec { Dispatchers.setMain(Dispatchers.Default) }
+        afterSpec { Dispatchers.resetMain() }
 
         test("a second person joins, both come and go by PIN, and a forgotten PIN takes the password") {
             onSharedDevice(server.url) {
@@ -155,9 +187,130 @@ class SharedDeviceE2ETest :
                 current.koin.get<AuthSession>().getRefreshToken() shouldBe null
             }
         }
+
+        test("a code signs a device in as whoever approves it, and a refused one signs nobody in") {
+            onSharedDevice(server.url) {
+                onPhoneOf("anna", server.url) { phone ->
+                    current.showingCode(hasOthers = false) { screen ->
+                        phone.answer(screen.awaitCode(), approve = false)
+                        screen.await<DeviceCodeUiState.Declined>()
+                        current.koin.get<AuthSession>().getRefreshToken() shouldBe null
+
+                        screen.newCode()
+                        phone.answer(screen.awaitCode(), approve = true)
+                        screen.await<DeviceCodeUiState.SignedIn>().name shouldBe "anna"
+                    }
+                }
+                current.connect()
+                account().person()?.email shouldBe "anna@example.com"
+            }
+        }
+
+        test("a second person joins with a code and the PIN they already have") {
+            ProfileDevice().use { phone ->
+                phone.use(ProfileHome.Original, server.url) {
+                    signIn("ben")
+                    setPin("2222")
+                }
+            }
+            onSharedDevice(server.url) {
+                current.signIn("anna")
+                current.setPin("1111")
+                device.startAdding() shouldBe DeviceAnswer.Done
+
+                onPhoneOf("ben", server.url) { phone ->
+                    current.showingCode(hasOthers = true) { screen ->
+                        phone.answer(screen.awaitCode(), approve = true)
+                        screen.await<DeviceCodeUiState.SignedIn>().name shouldBe "ben"
+                    }
+                }
+
+                device.finishSignIn() shouldBe DeviceAnswer.Done
+                registry.profiles().map { it.person?.email } shouldContainExactly ["anna@example.com", "ben@example.com"]
+                val ben = registry.last()
+                device.showList()
+                device.open(ben, "2222") shouldBe DeviceAnswer.Done
+            }
+        }
+
+        test("someone who joins with a code and no PIN isn't let in without one") {
+            onSharedDevice(server.url) {
+                current.signIn("anna")
+                current.setPin("1111")
+                device.startAdding() shouldBe DeviceAnswer.Done
+
+                onPhoneOf("ben", server.url) { phone ->
+                    current.showingCode(hasOthers = true) { screen ->
+                        phone.answer(screen.awaitCode(), approve = true)
+                        screen.await<DeviceCodeUiState.SignedIn>()
+                    }
+                }
+
+                device.finishSignIn().shouldBeInstanceOf<DeviceAnswer.PinNeeded>()
+            }
+        }
     })
 
 private suspend fun KoinApplication.serverUrl() = koin.get<ServerConfig>().getServerUrl()?.value
+
+/**
+ * Runs [block] with what the app on somebody's phone answers a request with, signed in as [name]. It isn't a whole second
+ * app: two client graphs open at once in one process would share their singletons.
+ */
+private suspend fun onPhoneOf(
+    name: String,
+    url: String,
+    block: suspend (DeviceSignInRepository) -> Unit,
+) {
+    val http = HttpClient(OkHttp) { installKrpc() }
+    try {
+        val asking = http.service<AuthServicePublic>("$url/api/rpc/public")
+        val session =
+            asking
+                .login(LoginRequest(email = "$name@example.com", password = PASSWORD))
+                .shouldBeInstanceOf<AppResult.Success<Session>>()
+                .data
+        val answering = http.service<AuthServiceAuthed>("$url/api/rpc/authed", session.accessToken.value)
+        block(DeviceSignInRepositoryImpl(RpcChannel.forTest(asking), RpcChannel.forTest(answering)) { DeviceInfo() })
+    } finally {
+        http.close()
+    }
+}
+
+private inline fun <reified S : Any> HttpClient.service(
+    address: String,
+    accessToken: String? = null,
+): S =
+    rpc(toWebSocketScheme(address)) {
+        rpcConfig { serialization { krpcJson(contractJson) } }
+        if (accessToken != null) bearerAuth(accessToken)
+    }.withService<S>()
+
+private suspend fun DeviceSignInRepository.answer(
+    code: String,
+    approve: Boolean,
+) {
+    find(code).shouldBeInstanceOf<AppResult.Success<*>>()
+    decide(code, approve) shouldBe AppResult.Success(Unit)
+}
+
+/** Shows the sign-in code screen of this profile while [block] runs. */
+private suspend fun KoinApplication.showingCode(
+    hasOthers: Boolean,
+    block: suspend (DeviceCodeViewModel) -> Unit,
+) {
+    val screen = DeviceCodeViewModel(koin.get(), koin.get(), hasOthers = { hasOthers })
+    try {
+        block(screen)
+    } finally {
+        screen.viewModelScope.cancel()
+    }
+}
+
+private suspend fun DeviceCodeViewModel.awaitCode(): String = await<DeviceCodeUiState.Showing>().code
+
+private suspend inline fun <reified T : DeviceCodeUiState> DeviceCodeViewModel.await(): T =
+    withTimeout(15.seconds) { state.filterIsInstance<T>().first() }
 
 private suspend fun KoinApplication.setPin(pin: String) {
     koin.get<ProfilePinRepository>().setWithPassword(pin, PASSWORD) shouldBe AppResult.Success(Unit)
