@@ -83,6 +83,7 @@ internal class ReadingOrderPartsImpl(
                         part = part.stretch,
                         book = listening[part.bookId] ?: BookListening(),
                         mark = markByEntry[part.id.value].toMark(),
+                        entryId = part.id,
                     )
             }
         }.distinctUntilChanged()
@@ -374,7 +375,7 @@ internal fun listeningByBook(
                         endedAtMs = span.endedAt,
                     )
                 },
-            place = place?.run { SavedPlace(positionMs, lastPlayedAt) },
+            place = place?.run { SavedPlace(positionMs, lastPlayedAt, readingOrderEntryId?.let(::ReadingOrderEntryId)) },
             finishedAtMs = (place?.toReadingState() as? BookReadingState.Finished)?.atMs,
             countsFromMs = place?.listeningCountsFrom,
         )

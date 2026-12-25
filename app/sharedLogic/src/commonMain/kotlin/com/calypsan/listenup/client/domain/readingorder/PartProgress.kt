@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.readingorder
 
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.domain.BookProgress
 
 /** A part's ending: hearing half of it finishes the part. A part shorter than this is all ending. */
@@ -18,10 +19,11 @@ internal data class HeardSpan(
     val endedAtMs: Long,
 )
 
-/** Where a book was left, and when. */
+/** Where a book was left, and when: in the part [entryId] of it, or in the book itself. */
 internal data class SavedPlace(
     val positionMs: Long,
     val savedAtMs: Long,
+    val entryId: ReadingOrderEntryId? = null,
 )
 
 /**
@@ -71,18 +73,23 @@ internal sealed interface PartProgress {
 /**
  * Where a listener is with [part]. Worked out from the listening each time, so a part added today already knows what was
  * heard last year, and every device agrees.
+ *
+ * @param entryId the part's entry, which the places reached in it name.
  */
 internal fun partProgressOf(
     part: BookStretch,
     book: BookListening,
     mark: PartMark = PartMark(),
     isPlaying: Boolean = false,
+    entryId: ReadingOrderEntryId? = null,
 ): PartProgress {
     val countsFrom = maxOf(mark.countsFromMs ?: 0, book.countsFromMs ?: 0)
     val heard =
         book.spans
             .filter { it.startedAtMs >= countsFrom }
             .mapNotNull { span -> span.stretch.within(part)?.let { span.copy(stretch = it) } }
+
+    val place = book.place?.takeIf { it.savedAtMs >= countsFrom }
 
     // Discarding progress ends a finish by itself, so one that is still there is newer.
     val bookFinishedAt = book.finishedAtMs?.takeIf { mark.countsFromMs == null }
@@ -93,8 +100,8 @@ internal fun partProgressOf(
             PartProgress.Finished(finishedAt)
         }
 
-        isPlaying || heard.map { it.stretch }.totalMs() > REWOUND_MS -> {
-            part.inProgressAt(lastPlaceIn(part, heard, book.place?.takeIf { it.savedAtMs >= countsFrom }))
+        isPlaying || heard.map { it.stretch }.totalMs() > REWOUND_MS || place.isWellInto(part, entryId) -> {
+            part.inProgressAt(lastPlaceIn(part, heard, place))
         }
 
         else -> {
@@ -102,6 +109,17 @@ internal fun partProgressOf(
         }
     }
 }
+
+/**
+ * Whether this is a place reached in the part [entryId] itself, further in than a rewind goes. What was heard is stored
+ * only at a pause, and the place while it plays, so another device can know this first.
+ */
+private fun SavedPlace?.isWellInto(
+    part: BookStretch,
+    entryId: ReadingOrderEntryId?,
+): Boolean =
+    this != null && entryId != null && this.entryId == entryId &&
+        positionMs > part.startMs + REWOUND_MS && positionMs < part.endMs
 
 /** This mark once the part is marked as finished. */
 internal fun PartMark.markedFinished(nowMs: Long): PartMark = copy(finishedAtMs = nowMs)

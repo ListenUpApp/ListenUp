@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.domain.model
 
+import com.calypsan.listenup.core.ReadingOrderEntryId
+
 /**
  * What a non-player screen needs to know about this device's loaded book (spec §4.9; Home P-R1–P-R6).
  * Emits only when one of its fields changes, never on a position tick.
@@ -16,10 +18,12 @@ sealed interface LoadedBook {
      *
      * @property isPlaying the engine holds this book and its audio is advancing.
      * @property isFinished the book's position row says it is finished. Finishing does not unload.
+     * @property part the part it is played as, an entry in a reading order; null when it is the book itself.
      */
     data class Loaded(
         val bookId: String,
         val isPlaying: Boolean,
         val isFinished: Boolean,
+        val part: ReadingOrderEntryId? = null,
     ) : LoadedBook
 }
