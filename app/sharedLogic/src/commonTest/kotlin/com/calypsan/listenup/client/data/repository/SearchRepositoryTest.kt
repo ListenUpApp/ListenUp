@@ -106,7 +106,7 @@ class SearchRepositoryTest :
         ): SearchRepositoryImpl {
             val imageStorage = mock<ImageStorage> { every { exists(any()) } returns false }
             val searchDao = mock<SearchDao>(MockMode.autoUnit) { configure() }
-            return SearchRepositoryImpl(searchDao, seriesDao, imageStorage)
+            return SearchRepositoryImpl(searchDao, seriesDao, chapterDao = mock(), imageStorage)
         }
 
         test("blank query short-circuits to an empty result without touching the index") {

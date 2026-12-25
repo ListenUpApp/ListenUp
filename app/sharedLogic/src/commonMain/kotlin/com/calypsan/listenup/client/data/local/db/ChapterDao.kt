@@ -6,6 +6,13 @@ import androidx.room3.Upsert
 import com.calypsan.listenup.core.BookId
 import kotlinx.coroutines.flow.Flow
 
+/** A chapter found by its title: a row of [ChapterDao.searchUnheldByTitle]. */
+internal data class ChapterTitleMatch(
+    val bookId: BookId,
+    val title: String,
+    val startTime: Long,
+)
+
 @Dao
 internal interface ChapterDao {
     @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY startTime ASC")
@@ -22,4 +29,26 @@ internal interface ChapterDao {
 
     @Query("DELETE FROM chapters")
     suspend fun deleteAll()
+
+    /**
+     * The first chapter of each book whose title is LIKE [pattern], with `\` as the escape character, by book title.
+     * Books held for review are left out before the limit. It reads every chapter: there is no index for "contains".
+     */
+    @Query(
+        """
+        SELECT c.bookId AS bookId, c.title AS title, MIN(c.startTime) AS startTime
+        FROM chapters c
+        INNER JOIN books b ON b.id = c.bookId
+        WHERE c.title LIKE :pattern ESCAPE '\'
+          AND b.deletedAt IS NULL
+          AND b.id NOT IN ($HELD_BOOK_IDS_SQL)
+        GROUP BY c.bookId
+        ORDER BY b.title COLLATE NOCASE, b.id
+        LIMIT :limit
+    """,
+    )
+    suspend fun searchUnheldByTitle(
+        pattern: String,
+        limit: Int,
+    ): List<ChapterTitleMatch>
 }

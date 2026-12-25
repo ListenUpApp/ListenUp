@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.result.getOrDefault
 import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.client.data.local.db.BookSearchResult
+import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
 import com.calypsan.listenup.client.data.local.db.SearchDao
 import com.calypsan.listenup.client.data.local.db.SeriesDao
@@ -18,6 +19,8 @@ import com.calypsan.listenup.client.domain.model.SearchFacets
 import com.calypsan.listenup.client.domain.model.SearchHit
 import com.calypsan.listenup.client.domain.model.SearchHitType
 import com.calypsan.listenup.client.domain.model.SearchResult
+import com.calypsan.listenup.client.domain.repository.AddableBookMatch
+import com.calypsan.listenup.client.domain.repository.AddableBookSearch
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
@@ -39,13 +42,16 @@ private val logger = KotlinLogging.logger {}
  *
  * @property searchDao Local FTS5 search DAO
  * @property seriesDao For where each series hit sits in the hierarchy, and its book count
+ * @property chapterDao For the names of the stories in a book, which the index doesn't have
  * @property imageStorage For resolving local cover paths
  */
 internal class SearchRepositoryImpl(
     private val searchDao: SearchDao,
     private val seriesDao: SeriesDao,
+    private val chapterDao: ChapterDao,
     private val imageStorage: ImageStorage,
-) : com.calypsan.listenup.client.domain.repository.SearchRepository {
+) : com.calypsan.listenup.client.domain.repository.SearchRepository,
+    AddableBookSearch {
     /**
      * Search across books, contributors, series, and tags against the local FTS5 index.
      *
@@ -93,6 +99,30 @@ internal class SearchRepositoryImpl(
                     .searchUnheldBooks(QueryUtils.toFtsQuery(sanitizedQuery), limit)
                     .map { it.toSearchHit(imageStorage) }
             }.getOrDefault { [] }
+        }
+    }
+
+    override suspend fun searchBooksToAdd(
+        query: String,
+        limit: Int,
+    ): List<AddableBookMatch> {
+        val sanitizedQuery = QueryUtils.sanitize(query)
+        if (sanitizedQuery.isBlank()) return []
+        return withContext(IODispatcher) {
+            val byBook =
+                safeSearch("Addable book FTS") {
+                    searchDao.searchUnheldBooks(QueryUtils.toFtsQuery(sanitizedQuery), limit).map { it.book.id }
+                }.getOrDefault { [] }
+            val byChapter =
+                if (sanitizedQuery.length < AddableBookSearch.MIN_CHAPTER_QUERY_LENGTH) {
+                    []
+                } else {
+                    safeSearch("Chapter title") {
+                        chapterDao.searchUnheldByTitle(QueryUtils.toContainsPattern(sanitizedQuery), limit)
+                    }.getOrDefault { [] }
+                }
+            val chapterTitles = byChapter.associate { it.bookId to it.title }
+            (byBook + chapterTitles.keys).distinct().map { AddableBookMatch(it, chapterTitles[it]) }
         }
     }
 
@@ -172,10 +202,10 @@ internal class SearchRepositoryImpl(
      * type can't sink the whole [searchLocal] result. Re-throws
      * [CancellationException] to preserve structured concurrency.
      */
-    private inline fun safeSearch(
+    private inline fun <T> safeSearch(
         label: String,
-        fetch: () -> List<SearchHit>,
-    ): AppResult<List<SearchHit>> =
+        fetch: () -> List<T>,
+    ): AppResult<List<T>> =
         try {
             AppResult.Success(fetch())
         } catch (e: CancellationException) {

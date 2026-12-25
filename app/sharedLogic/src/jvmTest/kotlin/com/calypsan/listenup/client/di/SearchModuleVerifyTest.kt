@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.SearchDao
 import com.calypsan.listenup.client.data.local.db.SeriesDao
@@ -20,6 +21,7 @@ import org.koin.test.verify.verify
  *  - [ApiClientFactory] — owned by `networkModule` (pulled in by the SearchService channel).
  *  - [ServerConfig] — owned by `settingsModule` (pulled in by the SearchService channel).
  *  - [SearchDao] — owned by `persistenceModule`.
+ *  - [ChapterDao] — owned by `persistenceModule`.
  *  - [ImageStorage] — owned by the platform storage module.
  *  - [BookDao] — owned by `persistenceModule`.
  *  - [ContributorDao] — owned by `persistenceModule`.
@@ -35,6 +37,7 @@ class SearchModuleVerifyTest :
                 extraTypes =
                     [
                         SearchDao::class,
+                        ChapterDao::class,
                         ImageStorage::class,
                         BookDao::class,
                         ContributorDao::class,
