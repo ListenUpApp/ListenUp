@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.image.ImageFrame
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
@@ -32,6 +34,7 @@ internal class ImageRepositoryImpl(
     private val imageStorage: ImageStorage,
     private val imageApi: ImageApiContract,
     private val appScope: CoroutineScope,
+    private val serverSupport: ServerSupport,
 ) : ImageRepository,
     ImageStagingRepository {
     private val seriesCoverLock = reentrantLock()
@@ -137,7 +140,7 @@ internal class ImageRepositoryImpl(
                 contributorId = contributorId,
                 imageData = imageData,
                 filename = filename,
-                frame = frame,
+                frame = frame.takeIf { serverSupport.supports(ServerFeature.IMAGE_FRAMING) },
             ).map { it.imageUrl }
 
     override suspend fun saveContributorImageStaging(

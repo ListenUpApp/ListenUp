@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.UserPreferencesService
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
@@ -15,6 +16,7 @@ import com.calypsan.listenup.client.data.sync.domains.NoOutboxInFlight
 import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.data.sync.domains.OutboxInFlightQuery
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.domain.repository.UserPreferences
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.playback.BedtimeSettings
@@ -58,6 +60,7 @@ internal class UserPreferencesRepositoryImpl(
     private val dao: UserPreferencesDao,
     private val authSession: AuthSession,
     private val offlineEditor: OfflineEditor,
+    private val serverSupport: ServerSupport,
     private val inFlightOutbox: OutboxInFlightQuery = NoOutboxInFlight,
 ) : UserPreferencesRepository {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -101,6 +104,7 @@ internal class UserPreferencesRepositoryImpl(
 
     override suspend fun setDefaultSleepTimerMin(minutes: Int?): AppResult<Unit> =
         optimisticUpdate(
+            needs = ServerFeature.DEFAULT_SLEEP_TIMER_OFF.takeIf { minutes == null },
             patch =
                 if (minutes == null) {
                     UpdateUserPreferencesRequest(clearDefaultSleepTimer = true)
@@ -111,11 +115,13 @@ internal class UserPreferencesRepositoryImpl(
 
     override suspend fun setBedtime(bedtime: BedtimeSettings): AppResult<Unit> =
         optimisticUpdate(
+            needs = ServerFeature.BEDTIME,
             patch = UpdateUserPreferencesRequest(bedtime = bedtime.toDto()),
         ) { it.copy(bedtime = bedtime) }
 
     override suspend fun setStatsTimeZone(zone: StatsTimeZone): AppResult<Unit> =
         optimisticUpdate(
+            needs = ServerFeature.STATS_TIME_ZONE,
             patch = UpdateUserPreferencesRequest(statsTimeZone = zone),
         ) { it.copy(statsTimeZone = zone) }
 
@@ -124,11 +130,16 @@ internal class UserPreferencesRepositoryImpl(
      * enqueue [patch] for durable replay on reconnect. The server's authoritative merged result
      * arrives via the sync firehose (the `PreferencesChanged` control nudge) and reconciles the cache — so a change
      * made offline is no longer lost, and no inline RPC is fired.
+     *
+     * A setting the server doesn't support ([needs]) is refused before either: an old server ignores the field and
+     * answers "saved".
      */
     private suspend fun optimisticUpdate(
         patch: UpdateUserPreferencesRequest,
+        needs: ServerFeature? = null,
         mutate: (UserPreferences) -> UserPreferences,
     ): AppResult<Unit> {
+        if (needs != null && !serverSupport.supports(needs)) return unsupportedByServer(needs)
         val userId =
             authSession.getUserId()
                 ?: return AppResult.Failure(ErrorMapper.map(IllegalStateException("No signed-in user")))

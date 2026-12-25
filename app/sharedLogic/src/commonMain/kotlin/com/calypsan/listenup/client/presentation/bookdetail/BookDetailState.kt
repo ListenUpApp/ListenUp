@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookVisibility
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.SeriesHierarchy
@@ -40,6 +41,9 @@ internal data class BookDetailAmbient(
     val loaded: LoadedBook = LoadedBook.NothingLoaded,
     /** Who is signed in, for your avatar on your chapter; null until known. */
     val you: ReaderRef? = null,
+    /** Whether the server can keep a picked start day, and a picked finish day, of a book marked finished. */
+    val startDay: FeatureAvailability = FeatureAvailability.Available,
+    val finishDay: FeatureAvailability = FeatureAvailability.Available,
 )
 
 /**
@@ -99,6 +103,8 @@ internal fun BookSnapshot.toReady(ambient: BookDetailAmbient): BookDetailUiState
         book = detail,
         isAdmin = ambient.isAdmin,
         canEditMetadata = ambient.canEditMetadata,
+        startDayAvailability = ambient.startDay,
+        finishDayAvailability = ambient.finishDay,
         allTags = ambient.allTags,
         isComplete = isComplete,
         startedAtMs = position?.startedAtMs,

@@ -1,11 +1,13 @@
 package com.calypsan.listenup.client.features.contributoredit.components
 
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.calypsan.listenup.client.design.image.pngFile
 import com.calypsan.listenup.client.design.image.startKoinForContributorPhotos
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Before
@@ -36,7 +38,8 @@ class ContributorIdentityHeaderAdjustTest {
     private fun show(
         imagePath: String?,
         stagingImagePath: String? = null,
-    ) = compose.setContent {
+        photoFraming: FeatureAvailability = FeatureAvailability.Available,
+    ) = compose.setOptionContent {
         MaterialTheme {
             ContributorIdentityHeader(
                 contributorId = "c1",
@@ -54,6 +57,7 @@ class ContributorIdentityHeaderAdjustTest {
                     } else {
                         null
                     },
+                photoFraming = photoFraming,
                 onBackClick = {},
             )
         }
@@ -70,5 +74,18 @@ class ContributorIdentityHeaderAdjustTest {
     fun `with no photo there is nothing to adjust`() {
         show(imagePath = null)
         compose.onNodeWithText("Adjust photo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `on a server that can't keep a frame, the button gives the reason and a tap explains`() {
+        show(
+            imagePath = "contributors/a.jpg",
+            photoFraming = FeatureAvailability.NeedsNewerServer("0.9.9", serverVersion = "0.9.1", isAdmin = false),
+        )
+
+        compose.onNodeWithText("Needs ListenUp server 0.9.9 or newer").performClick()
+
+        adjusted shouldBe false
+        compose.onNodeWithText("Adjust photo needs a newer server").assertExists()
     }
 }

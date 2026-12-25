@@ -7,18 +7,24 @@ struct ListeningStatsSection: View {
 
     var body: some View {
         Section {
-            NavigationLink(value: TimeZoneDestination()) {
-                LabeledContent {
-                    if let value = observer.statsZoneRowValue {
-                        Text(value)
-                            .foregroundStyle(.secondary)
+            TimeZoneOption(
+                title: String(localized: "settings.time_zone"), control: .text(observer.statsZoneRowValue ?? "—"),
+                tile: .settings(systemImage: "globe.americas.fill", tint: .cyan),
+                availability: observer.statsTimeZoneAvailability
+            ) {
+                NavigationLink(value: TimeZoneDestination()) {
+                    LabeledContent {
+                        if let value = observer.statsZoneRowValue {
+                            Text(value)
+                                .foregroundStyle(.secondary)
+                        }
+                    } label: {
+                        SettingsLabel(
+                            title: String(localized: "settings.time_zone"),
+                            systemImage: "globe.americas.fill",
+                            tint: .cyan
+                        )
                     }
-                } label: {
-                    SettingsLabel(
-                        title: String(localized: "settings.time_zone"),
-                        systemImage: "globe.americas.fill",
-                        tint: .cyan
-                    )
                 }
             }
             .settingRow(.timeZone)
@@ -26,6 +32,27 @@ struct ListeningStatsSection: View {
             Text(String(localized: "settings.listening_stats"))
         } footer: {
             Text(String(localized: "settings.time_zone_group_footer"))
+        }
+    }
+}
+
+/// A row of the time zone setting: `working`, or while the server can't keep a zone, the row grayed with the reason.
+private struct TimeZoneOption<Working: View>: View {
+    let title: String
+    let control: UnavailableRow.Control
+    var tile: UnavailableRow.Tile?
+    let availability: OptionAvailability
+    @ViewBuilder let working: () -> Working
+
+    var body: some View {
+        ExplainedOption(.label(String(localized: "settings.time_zone")), availability) { explain in
+            if let explain {
+                UnavailableRow(
+                    title: title, control: control, tile: tile, availability: availability, explain: explain
+                )
+            } else {
+                working()
+            }
         }
     }
 }
@@ -45,8 +72,28 @@ struct TimeZoneView: View {
                 stopPlayback: { await deps.playerCoordinator.stop() }
             )
         } content: { observer in
-            Form {
-                Section {
+            TimeZoneForm(observer: observer, arrival: arrival)
+        }
+    }
+}
+
+/// The Time zone screen's rows.
+struct TimeZoneForm: View {
+    let observer: SettingsObserver
+    var arrival: SettingArrival?
+
+    /// Whether the zone list is open. It stays open should the server turn out not to keep a zone, so the link that
+    /// opened it has to stay too: taking that away would close the list.
+    @State private var isChoosingZone = false
+
+    var body: some View {
+        Form {
+            Section {
+                TimeZoneOption(
+                    title: String(localized: "settings.time_zone_auto_ios"),
+                    control: .toggle(isOn: observer.isStatsZoneAutomatic),
+                    availability: observer.statsTimeZoneAvailability
+                ) {
                     Toggle(
                         String(localized: "settings.time_zone_auto_ios"),
                         isOn: Binding(
@@ -56,38 +103,43 @@ struct TimeZoneView: View {
                     .haptic(
                         observer.isStatsZoneAutomatic ? .toggleOn : .toggleOff,
                         trigger: observer.isStatsZoneAutomatic)
-                    .settingRow(.timeZoneAutomatic)
+                }
+                .settingRow(.timeZoneAutomatic)
 
-                    zoneRow(observer)
-                } footer: {
-                    VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text(String(localized: "settings.time_zone_footer"))
-                        if let away = observer.statsZoneAwayLine {
-                            Text(away)
-                        }
+                zoneRow
+            } footer: {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(String(localized: "settings.time_zone_footer"))
+                    if let away = observer.statsZoneAwayLine {
+                        Text(away)
                     }
                 }
             }
-            .landsOnSetting(arrival)
-            .navigationTitle(String(localized: "settings.time_zone"))
-            .navigationBarTitleDisplayMode(.large)
-            .readableListWidth(720)
         }
+        .landsOnSetting(arrival)
+        .navigationTitle(String(localized: "settings.time_zone"))
+        .navigationBarTitleDisplayMode(.large)
+        .readableListWidth(720)
     }
 
     /// The zone: a link to the zone list while manual; while automatic, the device's zone, shown but dimmed.
-    @ViewBuilder
-    private func zoneRow(_ observer: SettingsObserver) -> some View {
-        let value = LabeledContent(String(localized: "settings.time_zone")) {
-            Text(observer.chosenZone?.city ?? "—")
-        }
-        if observer.isStatsZoneAutomatic {
-            value.disabled(true)
-        } else {
-            NavigationLink {
-                TimeZonePickerView(observer: observer)
-            } label: {
-                value
+    private var zoneRow: some View {
+        let city = observer.chosenZone?.city ?? "—"
+        let value = LabeledContent(String(localized: "settings.time_zone")) { Text(city) }
+        return TimeZoneOption(
+            title: String(localized: "settings.time_zone"), control: .text(city),
+            availability: isChoosingZone ? .available : observer.statsTimeZoneAvailability
+        ) {
+            if observer.isStatsZoneAutomatic, !isChoosingZone {
+                value.disabled(true)
+            } else {
+                NavigationLink {
+                    TimeZonePickerView(observer: observer)
+                        .onAppear { isChoosingZone = true }
+                        .onDisappear { isChoosingZone = false }
+                } label: {
+                    value
+                }
             }
         }
     }

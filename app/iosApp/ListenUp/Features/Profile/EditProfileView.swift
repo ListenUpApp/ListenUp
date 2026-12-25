@@ -35,7 +35,7 @@ struct EditProfileView: View {
     }
 
     @ViewBuilder
-    private func sheet(_ observer: EditProfileObserver) -> some View {
+    func sheet(_ observer: EditProfileObserver) -> some View {
         EditSheetScaffold(
             title: String(localized: "profile.edit_profile_title"),
             hasChanges: observer.isDirty,
@@ -85,6 +85,7 @@ struct EditProfileView: View {
                 onPicked: { _ in },
                 onRemove: { observer.stageAvatarRevert() },
                 framing: .init(
+                    availability: observer.photoFraming,
                     onFramed: { observer.stageAvatarUpload($0, frame: $1) },
                     adjust: adjust(observer)
                 )

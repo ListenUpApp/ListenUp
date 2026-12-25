@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.features.contributoredit.components
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import com.calypsan.listenup.client.design.components.AdjustPhotoButton
 import com.calypsan.listenup.client.design.components.rememberForwardingTextFieldState
 import androidx.compose.material3.LocalContentColor
 import com.calypsan.listenup.client.design.components.CoverScrim
@@ -26,7 +27,6 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +45,11 @@ import com.calypsan.listenup.client.design.components.ListenUpTextFieldVariant
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.DisplayFontFamily
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_back
-import listenup.composeapp.generated.resources.edit_adjust_photo
 import listenup.composeapp.generated.resources.common_name
 import listenup.composeapp.generated.resources.contributor_change_photo
 import listenup.composeapp.generated.resources.contributor_contributor_photo
@@ -60,6 +61,7 @@ import androidx.compose.foundation.text.KeyboardOptions
  *
  * @param frame How the shown photo sits in its circle; null is the centre crop.
  * @param onAdjustPhoto Opens the Adjust photo editor; null when there is no photo to adjust, which hides the button.
+ * @param photoFraming Whether the server can keep how the photo is framed.
  * @param actions Top-bar actions (the screen's Save), trailing the back button in the top row.
  */
 @Suppress("LongMethod")
@@ -75,6 +77,7 @@ fun ContributorIdentityHeader(
     onNameChange: (String) -> Unit,
     onAvatarClick: () -> Unit,
     onAdjustPhoto: (() -> Unit)?,
+    photoFraming: FeatureAvailability,
     onBackClick: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -130,7 +133,7 @@ fun ContributorIdentityHeader(
                 colorScheme = colorScheme,
                 isUploadingImage = isUploadingImage,
                 onAvatarClick = onAvatarClick,
-                onAdjustPhoto = onAdjustPhoto,
+                onAdjustPhoto = onAdjustPhoto.takeIf { photoFraming.isAvailable },
             )
 
             // Name field — large editorial hero variant of the canonical text field.
@@ -143,6 +146,11 @@ fun ContributorIdentityHeader(
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             )
+        }
+        // With its reason the button is wider than the photo, so it goes under the row and leaves the name its room.
+        if (onAdjustPhoto != null && !photoFraming.isAvailable) {
+            Spacer(modifier = Modifier.height(Spacing.md))
+            AdjustPhotoButton(onClick = onAdjustPhoto, availability = photoFraming, enabled = !isUploadingImage)
         }
     }
 }
@@ -249,11 +257,11 @@ private fun EditableAvatar(
             }
         }
         if (onAdjustPhoto != null) {
-            OutlinedButton(onClick = onAdjustPhoto, enabled = !isUploadingImage) {
-                Icon(ListenUpIcons.CropFilled, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(Res.string.edit_adjust_photo))
-            }
+            AdjustPhotoButton(
+                onClick = onAdjustPhoto,
+                availability = FeatureAvailability.Available,
+                enabled = !isUploadingImage,
+            )
         }
     }
 }

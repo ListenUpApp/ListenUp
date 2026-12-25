@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.ProfileService
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.image.IMAGE_UPLOAD_FRAME_PART
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.dto.image.ImageFraming
@@ -9,6 +10,7 @@ import com.calypsan.listenup.api.dto.profile.AvatarUploadResponse
 import com.calypsan.listenup.api.dto.profile.PasswordChange
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.appJson
 import com.calypsan.listenup.core.currentEpochMilliseconds
@@ -136,6 +138,7 @@ internal class ProfileEditRepositoryImpl(
     private val avatarUploader: AvatarUploader,
     private val imageStorage: ImageStorage,
     private val offlineEditor: OfflineEditor,
+    private val serverSupport: ServerSupport,
 ) : ProfileEditRepository {
     /**
      * Persist changed profile text fields.
@@ -278,7 +281,9 @@ internal class ProfileEditRepositoryImpl(
                         ErrorMapper.map(IllegalStateException(NO_CURRENT_USER_MESSAGE)),
                     )
                 }
-            when (val uploadResult = avatarUploader.upload(imageData, contentType, frame)) {
+            // A server that can't keep a frame shows the photo centered, on every device.
+            val kept = frame.takeIf { serverSupport.supports(ServerFeature.IMAGE_FRAMING) }
+            when (val uploadResult = avatarUploader.upload(imageData, contentType, kept)) {
                 is AppResult.Success -> {
                     writeSelfAvatar(
                         userId = user.id.value,
@@ -345,6 +350,9 @@ internal class ProfileEditRepositoryImpl(
         }
 
     override suspend fun setAvatarFrame(frame: ImageFrame): AppResult<Unit> {
+        if (!serverSupport.supports(ServerFeature.IMAGE_FRAMING)) {
+            return unsupportedByServer(ServerFeature.IMAGE_FRAMING)
+        }
         val user =
             userDao.getCurrentUser() ?: run {
                 logger.error { NO_CURRENT_USER_FOUND_MESSAGE }

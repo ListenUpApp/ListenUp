@@ -159,6 +159,40 @@ sealed interface TransportError : AppError {
     }
 
     /**
+     * A book's chapters were saved, but without their part and book titles: the connected server is too old to keep
+     * those. Client-local, raised by the chapter editor's save outcome, never by the wire.
+     */
+    @Serializable
+    @SerialName("TransportError.ChapterTitlesNotKept")
+    data class ChapterTitlesNotKept(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : TransportError {
+        override val message: String = "Saved without the part and book titles. They need a newer ListenUp server."
+        override val code: String = "TRANSPORT_CHAPTER_TITLES_NOT_KEPT"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
+     * A form was saved, but not where its photo is centered: the connected server can't keep that. Client-local,
+     * raised by the outcome of saving a form with a photo, never by the wire.
+     */
+    @Serializable
+    @SerialName("TransportError.PhotoPositionNotKept")
+    data class PhotoPositionNotKept(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : TransportError {
+        override val message: String = "Saved. The photo position couldn't be kept."
+        override val code: String = "TRANSPORT_PHOTO_POSITION_NOT_KEPT"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
      * A save went through and the new cover or photo is on this device, but the server could not be
      * reached; the upload is queued and goes up by itself once the server answers. Client-local, raised
      * by an edit screen's save outcome, never by the wire. The cause's own code and detail ride in

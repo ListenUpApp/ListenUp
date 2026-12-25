@@ -1,5 +1,11 @@
 package com.calypsan.listenup.web.di
 
+import org.koin.core.context.GlobalContext
+import kotlinx.coroutines.flow.first
+import io.kotest.matchers.collections.shouldBeEmpty
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.web.createSqliteWorker
 import com.calypsan.listenup.web.startWebKoin
 import io.kotest.core.spec.style.FunSpec
@@ -33,6 +39,19 @@ class WebKoinStartTest :
             )
             try {
                 built shouldBe true
+            } finally {
+                stopKoin()
+            }
+        }
+
+        test("nothing is ever too new for the server that serves this client, or not known yet") {
+            startWebKoin(module { single<Worker> { createSqliteWorker() } })
+            try {
+                val availabilities = GlobalContext.get().get<FeatureAvailabilities>()
+
+                ServerFeature.entries
+                    .filterNot { availabilities.observe(it).first() == FeatureAvailability.Available }
+                    .shouldBeEmpty()
             } finally {
                 stopKoin()
             }

@@ -85,6 +85,9 @@ struct AdminSettingsReadyModel: Equatable {
     let serverName: String
     let remoteUrl: String
     let holdNewBooksForReview: Bool
+    /// Whether the server can hold new books, and whether it can keep `metadataRegion`.
+    let holdNewBooksAvailability: OptionAvailability
+    let metadataRegionAvailability: OptionAvailability
     let pushNotificationsEnabled: Bool
     /// The library's Audible store token — where match searches start.
     let metadataRegion: String
@@ -105,6 +108,8 @@ struct AdminSettingsReadyModel: Equatable {
             serverName: ready.serverName,
             remoteUrl: ready.remoteUrl,
             holdNewBooksForReview: ready.holdNewBooksForReview,
+            holdNewBooksAvailability: OptionAvailability(ready.holdNewBooksAvailability),
+            metadataRegionAvailability: OptionAvailability(ready.metadataRegionAvailability),
             pushNotificationsEnabled: ready.pushNotificationsEnabled,
             metadataRegion: ready.metadataRegion,
             ratingSources: ready.ratingSources.map { RatingSourceRowModel.from($0) },

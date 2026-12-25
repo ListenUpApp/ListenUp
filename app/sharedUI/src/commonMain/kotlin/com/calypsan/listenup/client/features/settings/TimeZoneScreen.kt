@@ -150,12 +150,15 @@ internal fun TimeZoneSettings(
                 subtitle = stringResource(Res.string.settings_time_zone_auto_support),
                 checked = manual == null,
                 onCheckedChange = onAutomaticChange,
+                availability = state.statsTimeZoneAvailability,
             )
             SettingRow(
                 title = stringResource(Res.string.settings_time_zone),
                 subtitle = zoneValue,
                 onClick = onOpenPicker,
                 enabled = manual != null,
+                isSubtitleValue = true,
+                availability = state.statsTimeZoneAvailability,
             )
         }
         FooterNote(stringResource(Res.string.settings_time_zone_footer))
@@ -194,6 +197,8 @@ internal fun ListeningStatsSection(
             title = stringResource(Res.string.settings_time_zone),
             anchor = SettingId.TIME_ZONE,
             subtitle = subtitle,
+            isSubtitleValue = true,
+            availability = state.statsTimeZoneAvailability,
             icon = ListenUpIcons.Language,
             accent = MaterialTheme.colorScheme.primary,
             onClick = onOpenTimeZone,

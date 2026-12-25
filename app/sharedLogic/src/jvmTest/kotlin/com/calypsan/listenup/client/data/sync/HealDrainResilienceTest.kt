@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.SyncEvent
@@ -62,6 +63,7 @@ class HealDrainResilienceTest :
                     val state = SyncEngineState()
                     val engine =
                         SyncEngine(
+                            serverAnswers = emptyFlow(),
                             registry = registry,
                             queue = queue,
                             state = state,

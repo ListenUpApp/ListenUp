@@ -16,16 +16,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.components.DISABLED_CONTENT_ALPHA
+import com.calypsan.listenup.client.design.components.ExplainedName
+import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpButton
+import com.calypsan.listenup.client.design.components.reason
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.ContentShapes
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterMarkerTier
 import com.calypsan.listenup.client.presentation.chaptereditor.PartSuggestion
 import listenup.composeapp.generated.resources.Res
@@ -36,6 +42,7 @@ import listenup.composeapp.generated.resources.chapter_editor_suggestion_body
 import listenup.composeapp.generated.resources.chapter_editor_suggestion_dismiss
 import listenup.composeapp.generated.resources.chapter_editor_suggestion_list_end
 import listenup.composeapp.generated.resources.chapter_editor_suggestion_title
+import listenup.composeapp.generated.resources.server_support_learn_more
 import org.jetbrains.compose.resources.stringResource
 
 private val HEADER_MIN_HEIGHT = 48.dp
@@ -46,12 +53,14 @@ private val HEADER_MIN_HEIGHT = 48.dp
  * @property onEdit open the sheet for the marker this chapter carries at this tier.
  * @property onAcceptSuggestion "Use as parts".
  * @property onDismissSuggestion "Not now".
+ * @property headings whether the server can keep markers; while it can't, a header explains instead of opening its sheet.
  */
 @Immutable
 data class ChapterMarkerActions(
     val onEdit: (String, ChapterMarkerTier) -> Unit = { _, _ -> },
     val onAcceptSuggestion: () -> Unit = {},
     val onDismissSuggestion: () -> Unit = {},
+    val headings: FeatureAvailability = FeatureAvailability.Available,
 )
 
 /** The header rows [chapter] opens, Book above Part. Most chapters add nothing here. */
@@ -65,6 +74,7 @@ internal fun LazyListScope.chapterMarkerHeaders(
                 ChapterMarkerHeader(
                     title = title,
                     tier = tier,
+                    headings = actions.headings,
                     onEdit = { actions.onEdit(chapter.id, tier) },
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -81,6 +91,7 @@ internal fun LazyListScope.chapterMarkerHeaders(
 private fun ChapterMarkerHeader(
     title: String,
     tier: ChapterMarkerTier,
+    headings: FeatureAvailability,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -88,33 +99,42 @@ private fun ChapterMarkerHeader(
     val [container, content] = tier.headerColors()
     val editLabel = stringResource(Res.string.chapter_editor_marker_edit_named, title)
 
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = HEADER_MIN_HEIGHT)
-            .clip(MaterialTheme.shapes.medium)
-            .background(container)
-            .clickable(onClickLabel = editLabel) {
-                haptics.press()
-                onEdit()
-            }.padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = stringResource(Res.string.chapter_editor_marker_edit),
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-        )
+    val learnMore = stringResource(Res.string.server_support_learn_more)
+
+    ExplainedOption(name = ExplainedName.PartAndBookTitles, availability = headings) { explain ->
+        Row(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = HEADER_MIN_HEIGHT)
+                .clip(MaterialTheme.shapes.medium)
+                .background(container)
+                .clickable(onClickLabel = if (explain == null) editLabel else learnMore) {
+                    haptics.press()
+                    (explain ?: onEdit)()
+                }.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                headings.reason()?.let { reason ->
+                    Text(text = reason, style = MaterialTheme.typography.bodySmall, color = content)
+                }
+            }
+            Text(
+                text = stringResource(Res.string.chapter_editor_marker_edit),
+                modifier = Modifier.alpha(if (explain == null) 1f else DISABLED_CONTENT_ALPHA),
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+            )
+        }
     }
 }
 

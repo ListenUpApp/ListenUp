@@ -97,6 +97,7 @@ internal val bookModule: Module =
                         collectionBookDao = get(),
                     ),
                 bookDao = get(),
+                server = get(),
             )
         }
 

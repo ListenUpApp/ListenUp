@@ -65,6 +65,7 @@ internal val socialModule: Module =
                 avatarUploader = avatarUploaderOf(get()),
                 imageStorage = get(),
                 offlineEditor = get(),
+                serverSupport = get(),
             )
         }
 

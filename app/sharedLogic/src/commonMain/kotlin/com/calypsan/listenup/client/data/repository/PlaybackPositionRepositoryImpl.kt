@@ -2,7 +2,9 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.RecordPositionRequest
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.currentEpochMilliseconds
@@ -58,6 +60,7 @@ internal class PlaybackPositionRepositoryImpl(
     private val transactionRunner: TransactionRunner,
     private val pendingQueue: PendingOperationQueue,
     private val authSession: AuthSession,
+    private val serverSupport: ServerSupport,
     private val deviceInfo: DeviceInfoProvider,
     private val saveDispatcher: CoroutineDispatcher = IODispatcher,
 ) : PlaybackPositionRepository {
@@ -105,7 +108,15 @@ internal class PlaybackPositionRepositoryImpl(
         bookId: BookId,
         startedAt: Long?,
         finishedAt: Long?,
-    ): AppResult<Unit> = savePlaybackState(bookId, PlaybackUpdate.MarkComplete(startedAt, finishedAt))
+    ): AppResult<Unit> =
+        // The finish itself needs nothing new of the server; a day it can't keep is left out, and the finish is now.
+        savePlaybackState(
+            bookId,
+            PlaybackUpdate.MarkComplete(
+                startedAt = startedAt.takeIf { serverSupport.supports(ServerFeature.START_DAY) },
+                finishedAt = finishedAt.takeIf { serverSupport.supports(ServerFeature.FINISH_DAY) },
+            ),
+        )
 
     override suspend fun discardProgress(bookId: BookId): AppResult<Unit> =
         savePlaybackState(bookId, PlaybackUpdate.DiscardProgress)

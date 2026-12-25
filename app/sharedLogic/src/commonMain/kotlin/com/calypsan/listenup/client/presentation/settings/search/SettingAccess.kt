@@ -2,6 +2,8 @@ package com.calypsan.listenup.client.presentation.settings.search
 
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.UserPreferencesRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -12,6 +14,7 @@ import com.calypsan.listenup.client.presentation.settings.search.SettingRequirem
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.HARDCOVER_KEEPS_BOOKS_OFF
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.HARDCOVER_OFFERED
 import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.NONE
+import com.calypsan.listenup.client.presentation.settings.search.SettingRequirement.STATS_TIME_ZONE_SUPPORTED
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -37,6 +40,9 @@ internal enum class SettingRequirement {
 
     /** Bedtime is on: its hours show only then. */
     BEDTIME_ON,
+
+    /** The server can keep a stats time zone: the page with this setting opens only then. */
+    STATS_TIME_ZONE_SUPPORTED,
 }
 
 /**
@@ -58,7 +64,6 @@ internal val SettingId.requirement: SettingRequirement
             SettingId.IGNORE_ARTICLES,
             SettingId.HIDE_SINGLE_BOOK_SERIES,
             SettingId.TIME_ZONE,
-            SettingId.TIME_ZONE_AUTOMATIC,
             SettingId.SERVER_ADDRESS,
             SettingId.DEVICES,
             SettingId.SIGN_OUT_OTHER_DEVICES,
@@ -80,6 +85,8 @@ internal val SettingId.requirement: SettingRequirement
             SettingId.BEDTIME_ENDS,
             SettingId.BEDTIME_SLEEP_AFTER,
             -> BEDTIME_ON
+
+            SettingId.TIME_ZONE_AUTOMATIC -> STATS_TIME_ZONE_SUPPORTED
 
             SettingId.CATEGORIES -> CURATE_LIBRARY
 
@@ -122,6 +129,7 @@ internal data class SettingAccess(
     val isAdmin: Boolean,
     val canCurateLibrary: Boolean,
     val isBedtimeOn: Boolean,
+    val isStatsTimeZoneSupported: Boolean,
     val hardcover: HardcoverConnection?,
 ) {
     /** Whether [requirement] is met. */
@@ -131,6 +139,7 @@ internal data class SettingAccess(
             ADMIN -> isAdmin
             CURATE_LIBRARY -> canCurateLibrary
             BEDTIME_ON -> isBedtimeOn
+            STATS_TIME_ZONE_SUPPORTED -> isStatsTimeZoneSupported
             HARDCOVER_OFFERED -> hardcover != null && hardcover !is HardcoverConnection.NotOffered
             HARDCOVER_CONNECTED -> hardcover is HardcoverConnection.Connected
             HARDCOVER_KEEPS_BOOKS_OFF -> hardcover is HardcoverConnection.Connected && hardcover.keptOffBookCount > 0
@@ -146,17 +155,20 @@ internal fun observeSettingAccess(
     permissionsRepository: PermissionsRepository,
     userPreferencesRepository: UserPreferencesRepository,
     hardcover: Flow<HardcoverConnection?>,
+    statsTimeZoneAvailability: Flow<FeatureAvailability>,
 ): Flow<SettingAccess> =
     combine(
         flow = userRepository.observeIsAdmin(),
         flow2 = permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
         flow3 = userPreferencesRepository.observePreferences(),
         flow4 = hardcover,
-    ) { isAdmin, canCurateLibrary, preferences, connection ->
+        flow5 = statsTimeZoneAvailability,
+    ) { isAdmin, canCurateLibrary, preferences, connection, statsTimeZone ->
         SettingAccess(
             isAdmin = isAdmin,
             canCurateLibrary = canCurateLibrary,
             isBedtimeOn = preferences.bedtime.enabled,
+            isStatsTimeZoneSupported = statsTimeZone.isAvailable,
             hardcover = connection,
         )
     }
@@ -173,20 +185,46 @@ internal fun notificationSetting(type: String): SettingId? =
     }
 
 /**
- * The entries a listener with [access] can find, in their own order. While Bedtime is off its hours have no rows, so
- * their words lead to the switch that brings them back.
+ * The entries a listener with [access] can find, in their own order.
+ *
+ * A setting that is hidden behind another lends that one its words. While Bedtime is off its hours have no rows, so
+ * their words lead to the switch that brings them back. While the server can't keep a stats time zone its page doesn't
+ * open, so the words of what is on it lead to the row that says why.
  */
 internal fun List<SettingEntry>.findableWith(access: SettingAccess): List<SearchableSetting> {
     val [findable, hidden] = partition { access.meets(it.id.requirement) }
-    val bedtimeWords =
+    val wordsLentTo =
         hidden
-            .filter { it.id.requirement == BEDTIME_ON }
-            .flatMap { [it.title] + it.keywordList() }
+            .groupBy { it.id.requirement.standIn }
+            .mapValues { [_, entries] -> entries.flatMap { [it.title] + it.keywordList() } }
     return findable.map { entry ->
-        val borrowed = if (entry.id == SettingId.BEDTIME) bedtimeWords else []
+        val borrowed = wordsLentTo[entry.id].orEmpty()
         SearchableSetting(entry = entry, keywords = entry.keywordList() + borrowed)
     }
 }
+
+/** The setting that leads to those hidden by this requirement, or null when nothing does. */
+private val SettingRequirement.standIn: SettingId?
+    get() =
+        when (this) {
+            BEDTIME_ON -> {
+                SettingId.BEDTIME
+            }
+
+            STATS_TIME_ZONE_SUPPORTED -> {
+                SettingId.TIME_ZONE
+            }
+
+            NONE,
+            ADMIN,
+            CURATE_LIBRARY,
+            HARDCOVER_OFFERED,
+            HARDCOVER_CONNECTED,
+            HARDCOVER_KEEPS_BOOKS_OFF,
+            -> {
+                null
+            }
+        }
 
 /** The Hardcover entries that are hidden only because the server hasn't answered yet: they may still turn out to be there. */
 internal fun List<SettingEntry>.awaitingHardcover(access: SettingAccess): List<SearchableSetting> =

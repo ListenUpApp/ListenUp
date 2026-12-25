@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineFileBoundary
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.playback.PlayerEngine
@@ -54,6 +59,7 @@ class ChapterEditorViewModel(
     // platform binds (iOS binds no PlaybackManager).
     engine: PlayerEngine,
     private val playerSession: PlayerSession,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     /** The user's unsaved work, or null while the editor is simply following the mirror. */
     private val draft = MutableStateFlow<ChapterDraft?>(null)
@@ -106,8 +112,8 @@ class ChapterEditorViewModel(
             flow2 = bookRepository.observeBookDetail(bookId),
             flow3 = session,
             flow4 = engine.timeline,
-            flow5 = partSuggestionDismissed,
-        ) { mirrored, book, current, loaded, suggestionDismissed ->
+            flow5 = combine(partSuggestionDismissed, availabilities.observe(ServerFeature.CHAPTER_HEADINGS), ::Pair),
+        ) { mirrored, book, current, loaded, [suggestionDismissed, headings] ->
             if (book == null) {
                 ChapterEditorUiState.Loading
             } else {
@@ -139,7 +145,9 @@ class ChapterEditorViewModel(
                             )
                         },
                     fileBoundaries = fileBoundariesOf(loaded),
-                    partSuggestion = if (suggestionDismissed) null else chapters.partSuggestion(),
+                    partSuggestion =
+                        if (suggestionDismissed || !headings.isAvailable) null else chapters.partSuggestion(),
+                    headings = headings,
                 )
             }
         }.stateIn(
@@ -259,7 +267,7 @@ class ChapterEditorViewModel(
         tier: ChapterMarkerTier,
         title: String,
     ) {
-        edit { chapters, _ ->
+        editHeadings { chapters, _ ->
             when (tier) {
                 ChapterMarkerTier.Part -> chapters.withPartMarker(chapterId, title)
                 ChapterMarkerTier.Book -> chapters.withBookMarker(chapterId, title)
@@ -278,7 +286,7 @@ class ChapterEditorViewModel(
         title: String,
         toChapterId: String,
     ) {
-        edit { chapters, _ ->
+        editHeadings { chapters, _ ->
             chapters.withRenamedMarker(chapterId, tier, title).withMovedMarker(chapterId, tier, toChapterId)
         }
     }
@@ -288,7 +296,7 @@ class ChapterEditorViewModel(
         chapterId: String,
         tier: ChapterMarkerTier,
     ) {
-        edit { chapters, _ ->
+        editHeadings { chapters, _ ->
             when (tier) {
                 ChapterMarkerTier.Part -> chapters.withoutPartMarker(chapterId)
                 ChapterMarkerTier.Book -> chapters.withoutBookMarker(chapterId)
@@ -298,7 +306,7 @@ class ChapterEditorViewModel(
 
     /** "Use as parts": marks every suggested chapter, as one undo step. */
     fun acceptPartSuggestion() {
-        edit { chapters, _ -> chapters.withSuggestedParts() }
+        editHeadings { chapters, _ -> chapters.withSuggestedParts() }
     }
 
     /** "Not now": hides the suggestion until the editor is next opened. */
@@ -397,6 +405,7 @@ class ChapterEditorViewModel(
             when (result) {
                 is AppResult.Success -> {
                     draft.value = null
+                    if (editing.losesHeadings()) errorBus.emit(TransportError.ChapterTitlesNotKept())
                     eventChannel.trySend(ChapterEditorEvent.Saved)
                 }
 
@@ -406,6 +415,17 @@ class ChapterEditorViewModel(
                 }
             }
         }
+    }
+
+    /** Whether saving these chapters leaves their part and book titles behind: the server is known not to keep any. */
+    private fun ChapterEditorUiState.Editing.losesHeadings(): Boolean =
+        headings is FeatureAvailability.NeedsNewerServer &&
+            chapters.any { it.partTitle != null || it.bookTitle != null }
+
+    /** [edit], for the part and book titles, which not every server can keep. */
+    private fun editHeadings(transform: (List<Chapter>, Long) -> List<Chapter>) {
+        val editing = state.value as? ChapterEditorUiState.Editing ?: return
+        if (editing.headings.isAvailable) edit(transform)
     }
 
     /**

@@ -5,11 +5,19 @@ import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
 import com.calypsan.listenup.api.notifications.NotificationTypes
 import com.calypsan.listenup.client.presentation.settings.FakeHardcoverRepository.Companion.SAMPLE_PROMPT
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 
-private val MEMBER = SettingAccess(isAdmin = false, canCurateLibrary = false, isBedtimeOn = false, hardcover = null)
+private val MEMBER =
+    SettingAccess(
+        isAdmin = false,
+        canCurateLibrary = false,
+        isBedtimeOn = false,
+        isStatsTimeZoneSupported = true,
+        hardcover = null,
+    )
 
 private fun entry(
     id: SettingId,
@@ -116,5 +124,21 @@ class SettingAccessTest :
             SettingId.SIGN_OUT_OTHER_DEVICES.anchor shouldBe "sign-out-other-devices"
             SettingId.entries.forEach { SettingId.fromAnchor(it.anchor) shouldBe it }
             SettingId.fromAnchor("no-such-setting") shouldBe null
+        }
+
+        test("on a server without a stats time zone, the words of its page lead to the row that says why") {
+            val entries = [entry(SettingId.TIME_ZONE), entry(SettingId.TIME_ZONE_AUTOMATIC, keywords = "travel, follow")]
+
+            val found = entries.findableWith(MEMBER.copy(isStatsTimeZoneSupported = false)).single()
+
+            found.entry.id shouldBe SettingId.TIME_ZONE
+            found.keywords shouldContainExactly ["The TIME_ZONE_AUTOMATIC", "travel", "follow"]
+        }
+
+        test("a setting the server doesn't support is still found: its row says why it can't be used") {
+            val onAnOldServer = MEMBER.copy(isAdmin = true, isStatsTimeZoneSupported = false)
+            [SettingId.BEDTIME, SettingId.TIME_ZONE, SettingId.HOLD_NEW_BOOKS, SettingId.STORE_REGION]
+                .filterNot { onAnOldServer.meets(it.requirement) }
+                .shouldBeEmpty()
         }
     })

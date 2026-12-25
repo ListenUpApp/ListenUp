@@ -23,6 +23,7 @@ import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.playback.BedtimeWindow
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.domain.stats.StatsTimeZone
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -81,6 +82,11 @@ private class FakePendingOperationV2Dao : PendingOperationV2Dao {
     override suspend fun requestHeal(heal: PendingHealEntity) = Unit
 
     override suspend fun pendingHeals(): List<PendingHealEntity> = []
+
+    override suspend fun owesHeal(
+        domainName: String,
+        entityId: String,
+    ): Boolean = false
 
     override suspend fun settleHeal(
         domainName: String,
@@ -276,6 +282,7 @@ class UserPreferencesRepositoryImplTest :
                 FakeAuthSession(userId = "u1"),
                 offlineEditor,
                 inFlightOutbox = OutboxInFlightQuery(queue::hasQueuedOpFor),
+                serverSupport = FakeServerSupport(),
             )
         }
 

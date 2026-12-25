@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.RefreshToken
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
@@ -92,6 +93,7 @@ class PlaybackPositionEndToEndTest :
                         transactionRunner = RoomTransactionRunner(clientDatabase),
                         pendingQueue = queue,
                         authSession = authSession,
+                        serverSupport = FakeServerSupport(),
                         deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                     )
 

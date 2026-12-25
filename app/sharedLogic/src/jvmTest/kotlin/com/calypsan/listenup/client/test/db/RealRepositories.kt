@@ -34,6 +34,7 @@ import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.MoodRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.TagRepository
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.stubImageStorage
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -113,6 +114,7 @@ internal fun realPlaybackPositionRepository(
                 sender = PendingOperationSender { AppResult.Success(Unit) },
             ),
         authSession = authSession,
+        serverSupport = FakeServerSupport(),
         deviceInfo = { DeviceInfo(deviceName = "Test phone") },
     )
 

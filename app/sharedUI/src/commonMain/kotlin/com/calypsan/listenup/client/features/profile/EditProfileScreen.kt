@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.profile
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import com.calypsan.listenup.client.design.components.AdjustPhotoButton
 import com.calypsan.listenup.client.design.components.limitedTo
 import com.calypsan.listenup.client.design.components.ForwardEdits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedButton
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.design.components.UserAvatarImage
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -30,8 +30,9 @@ import com.calypsan.listenup.client.design.image.FrameConfirm
 import com.calypsan.listenup.client.design.image.FrameEditorDialog
 import com.calypsan.listenup.client.design.image.FrameEditorSource
 import com.calypsan.listenup.client.design.image.scallopFramePreviews
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.presentation.imageframe.FrameShape
-import listenup.composeapp.generated.resources.edit_adjust_photo
 import listenup.composeapp.generated.resources.edit_frame_preview_profile_label
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -204,7 +205,13 @@ fun EditProfileScreen(
                         onPickImage = onPickImage,
                         viewModel = viewModel,
                     )
-                    if (pickResult != null) {
+                    if (pickResult is AvatarPick.Picked && !current.photoFraming.isAvailable) {
+                        // A server that can't keep a frame shows every photo centered: the pick is staged as it is.
+                        LaunchedEffect(pickResult) {
+                            viewModel.stageAvatarUpload(pickResult.jpeg, AVATAR_CONTENT_TYPE, frame = null)
+                            onPickConsumed()
+                        }
+                    } else if (pickResult != null) {
                         PickedAvatarFrameEditor(
                             pick = pickResult,
                             onPickConsumed = onPickConsumed,
@@ -388,6 +395,7 @@ private fun AvatarCard(
             isSaving = ready.isSaving,
             onPickImage = onPickImage,
             onAdjustPhoto = avatarImage?.let { { adjusting = true } },
+            photoFraming = ready.photoFraming,
             onRevert = viewModel::stageAvatarRevert,
         )
     }
@@ -401,6 +409,7 @@ private fun AvatarEditRow(
     isSaving: Boolean,
     onPickImage: () -> Unit,
     onAdjustPhoto: (() -> Unit)?,
+    photoFraming: FeatureAvailability,
     onRevert: () -> Unit,
 ) {
     Row(
@@ -432,18 +441,7 @@ private fun AvatarEditRow(
                 avatarChange is AvatarChange.Upload ||
                     (hasImageAvatar && avatarChange !is AvatarChange.RevertToAuto && onAdjustPhoto != null)
             if (showAdjust && onAdjustPhoto != null) {
-                OutlinedButton(
-                    onClick = onAdjustPhoto,
-                    enabled = !isSaving,
-                ) {
-                    Icon(
-                        imageVector = ListenUpIcons.CropFilled,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text(stringResource(Res.string.edit_adjust_photo))
-                }
+                AdjustPhotoButton(onClick = onAdjustPhoto, availability = photoFraming, enabled = !isSaving)
             }
 
             // Show Remove only when there's a real image avatar or one staged for upload

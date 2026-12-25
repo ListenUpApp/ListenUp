@@ -30,7 +30,7 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
  * and the menu in a [androidx.compose.foundation.layout.Box].
  *
  * @param value The current value rendered in the pill.
- * @param onClick Invoked when the pill is tapped (typically to open the menu).
+ * @param onClick Invoked when the pill is tapped (typically to open the menu); null shows the value only.
  * @param modifier Modifier for the pill surface.
  * @param containerColor Fill behind the pill.
  * @param contentColor Colour for the value text and the trailing glyph.
@@ -38,22 +38,13 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 @Composable
 fun ValuePill(
     value: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
     val haptics = LocalHaptics.current
-    Surface(
-        onClick = {
-            haptics.press()
-            onClick()
-        },
-        modifier = modifier.semantics { role = Role.Button },
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
             modifier =
                 Modifier
@@ -75,5 +66,26 @@ fun ValuePill(
                 tint = contentColor,
             )
         }
+    }
+    if (onClick == null) {
+        Surface(
+            modifier = modifier,
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            content = content,
+        )
+    } else {
+        Surface(
+            onClick = {
+                haptics.press()
+                onClick()
+            },
+            modifier = modifier.semantics { role = Role.Button },
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            content = content,
+        )
     }
 }

@@ -22,6 +22,8 @@ final class ContributorEditObserver {
     /// The frame the header shows: the staged one, else the saved photo's (a new pick never wears the old
     /// photo's frame). Nil is the centre crop.
     private(set) var displayFrame: ImageFrameValue?
+    /// Whether the server can keep how the photo is framed.
+    private(set) var photoFraming = OptionAvailability.available
     /// A picked photo is staged in a local file, not yet saved.
     private(set) var hasStagedImage: Bool = false
     private(set) var hasChanges: Bool = false
@@ -71,12 +73,12 @@ final class ContributorEditObserver {
     func onDeathDateChanged(_ value: String) {
         viewModel.onEvent(event: ContributorEditUiEventDeathDateChanged(date: value))
     }
-    /// Stage a picked photo, framed in Move and Scale.
-    func onImagePicked(_ data: Data, frame: ImageFrameValue) {
+    /// Stage a picked photo, framed in Move and Scale, or centred when there is no frame.
+    func onImagePicked(_ data: Data, frame: ImageFrameValue?) {
         viewModel.onEvent(event: ContributorEditUiEventUploadImage(
             imageData: data.toKotlinByteArray(),
             filename: "avatar.jpg",
-            frame: frame.kotlin
+            frame: frame?.kotlin
         ))
     }
 
@@ -127,6 +129,7 @@ final class ContributorEditObserver {
             saved: ImageFrameValue(state.imageFrame),
             hasStagedImage: stagingPath != nil
         )
+        photoFraming = OptionAvailability(editing.photoFraming)
         aliases = Array(state.aliases)
         mergeQuery = state.mergeQuery
         canCurateLibrary = state.canCurateLibrary

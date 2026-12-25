@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.admin
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.auth.SessionId
@@ -33,6 +34,7 @@ import com.calypsan.listenup.client.data.sync.testing.registerTestSyncDomains
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.test.db.closeAfterCancelling
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.server.auth.PrincipalProvider
 import com.calypsan.listenup.server.auth.UserPrincipal
 import com.calypsan.listenup.server.db.DatabaseConfig
@@ -277,6 +279,7 @@ private fun adminRepositoryOver(db: ListenUpDatabase) =
         libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
         serverConfig = mock<ServerConfig>(),
         adminUserRosterDao = db.adminUserRosterDao(),
+        serverSupport = FakeServerSupport(),
     )
 
 private fun rosterRowFixture(id: String): AdminUserRosterSyncPayload =
@@ -357,6 +360,7 @@ private suspend fun buildRosterSyncEngine(
     val reconciler = SyncReconciler(registry, store, digestClient, catchUp)
 
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,

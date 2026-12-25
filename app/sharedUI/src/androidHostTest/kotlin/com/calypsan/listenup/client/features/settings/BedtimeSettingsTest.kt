@@ -200,24 +200,25 @@ class BedtimeSettingsTest {
         const val FOOTER =
             "During these hours, pressing play starts a sleep timer. Cancel it to stay up; it comes back " +
                 "tomorrow. Syncs to your other devices."
-
-        val NoOpActions =
-            SettingsActions(
-                onThemeModeChange = {},
-                onDynamicColorsChange = {},
-                onPlaybackSpeedChange = {},
-                onVolumeBoostChange = {},
-                onSkipForwardChange = {},
-                onSkipBackwardChange = {},
-                onAutoRewindChange = {},
-                onSleepTimerChange = {},
-                onBedtimeEnabledChange = {},
-                onBedtimeWindowChange = { _, _ -> },
-                onBedtimeLengthChange = {},
-                onIgnoreTitleArticlesChange = {},
-                onHideSingleBookSeriesChange = {},
-                onHapticFeedbackChange = {},
-                onWifiOnlyDownloadsChange = {},
-            )
     }
 }
+
+/** Settings whose changes go nowhere; a test replaces the ones it watches. */
+internal val NoOpActions =
+    SettingsActions(
+        onThemeModeChange = {},
+        onDynamicColorsChange = {},
+        onPlaybackSpeedChange = {},
+        onVolumeBoostChange = {},
+        onSkipForwardChange = {},
+        onSkipBackwardChange = {},
+        onAutoRewindChange = {},
+        onSleepTimerChange = {},
+        onBedtimeEnabledChange = {},
+        onBedtimeWindowChange = { _, _ -> },
+        onBedtimeLengthChange = {},
+        onIgnoreTitleArticlesChange = {},
+        onHideSingleBookSeriesChange = {},
+        onHapticFeedbackChange = {},
+        onWifiOnlyDownloadsChange = {},
+    )

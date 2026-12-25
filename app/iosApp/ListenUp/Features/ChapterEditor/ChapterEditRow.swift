@@ -26,6 +26,9 @@ struct ChapterEditRow: View {
     /// Asks for a new marker. Offered only for `row.startableTiers`: once a chapter opens a tier, its
     /// section header edits the one it has.
     let onStartMarker: (MarkerTier) -> Void
+    /// Whether the server can keep markers, and what says why when it can't.
+    let headings: OptionAvailability
+    let onExplainHeadings: () -> Void
 
     /// Coarse ± step, the same one every other client's rows use.
     private static let nudgeMs: Int64 = 1_000
@@ -86,7 +89,9 @@ struct ChapterEditRow: View {
         .accessibilityAction(named: Text(String(localized: "chapter_editor.insert_below")), onInsertBelow)
         .accessibilityActions {
             ForEach(row.startableTiers, id: \.self) { tier in
-                Button(tier.startLabel) { onStartMarker(tier) }
+                Button(tier.startActionName(headings)) {
+                    if headings.isAvailable { onStartMarker(tier) } else { onExplainHeadings() }
+                }
             }
         }
         .contextMenu { rowMenu }
@@ -103,9 +108,9 @@ struct ChapterEditRow: View {
                 Label(String(localized: "chapter_editor.insert_below"), systemImage: "scissors")
             }
             .tint(.teal)
-            if row.startableTiers.contains(.part) {
-                Button { onStartMarker(.part) } label: {
-                    Label(MarkerTier.part.startLabel, systemImage: MarkerTier.part.startSymbol)
+            ForEach(row.swipeTiers(headings), id: \.self) { tier in
+                Button { onStartMarker(tier) } label: {
+                    Label(tier.startLabel, systemImage: tier.startSymbol)
                 }
                 .tint(.orange)
             }
@@ -146,6 +151,10 @@ struct ChapterEditRow: View {
             Button { onStartMarker(tier) } label: {
                 Label(tier.startLabel, systemImage: tier.startSymbol)
             }
+            .disabled(!headings.isAvailable)
+        }
+        if !row.startableTiers.isEmpty {
+            UnavailableReasonMenuItem(availability: headings, explain: onExplainHeadings)
         }
         Button(action: onInsertBelow) {
             Label(String(localized: "chapter_editor.insert_below_ios"), systemImage: "scissors")

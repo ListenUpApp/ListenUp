@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.LibrarySync
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
 import io.kotest.core.spec.style.FunSpec
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +55,8 @@ class LibraryModuleVerifyTest :
             libraryModule.verify(
                 extraTypes =
                     [
+                        // What the connected server supports: the repositories refuse a write it can't keep.
+                        ServerSupport::class,
                         SyncEngine::class,
                         SyncEngineState::class,
                         OfflineEditor::class,

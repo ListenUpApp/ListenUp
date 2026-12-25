@@ -48,6 +48,8 @@ internal val profilePresentationModule =
                 profileEditRepository = get(),
                 userRepository = get(),
                 userProfileRepository = get(),
+                errorBus = get(),
+                availabilities = get(),
             )
         }
     }
@@ -104,6 +106,7 @@ internal val settingsPresentationModule =
                 appVersion = get(named("clientVersion")),
                 errorBus = get(),
                 appScope = get(qualifier = named(APP_SCOPE)),
+                availabilities = get(),
             )
         }
         // Search in Settings: finds a setting by name, description or an everyday word for it.
@@ -113,6 +116,7 @@ internal val settingsPresentationModule =
                 permissionsRepository = get(),
                 hardcoverRepository = get(),
                 userPreferencesRepository = get(),
+                availabilities = get(),
             )
         }
         // Settings → Account → Hardcover: connect, sync, the books that need a match, disconnect.

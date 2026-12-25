@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.ReadingOrderMutation
@@ -578,6 +579,7 @@ private fun buildEngine(
             cursorAdvance = liveFrameCursorAdvance(store),
         )
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,
@@ -679,6 +681,11 @@ private class CountingDao(
     override suspend fun requestHeal(heal: com.calypsan.listenup.client.data.local.db.PendingHealEntity) = delegate.requestHeal(heal)
 
     override suspend fun pendingHeals() = delegate.pendingHeals()
+
+    override suspend fun owesHeal(
+        domainName: String,
+        entityId: String,
+    ) = delegate.owesHeal(domainName, entityId)
 
     override suspend fun settleHeal(
         domainName: String,

@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
+import com.calypsan.listenup.client.design.components.LocalAskServerAgain
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.HandoffActivityData
 import android.app.HandoffActivityDataRequestInfo
 import android.content.ComponentName
@@ -470,8 +473,17 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
                 modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                ListenUpNavigation()
+                AskOpenProfilesServer { ListenUpNavigation() }
             }
         }
     }
+}
+
+/** Lets a grayed option in [content] ask the server of the profile that is open what it supports now. */
+@Composable
+internal fun AskOpenProfilesServer(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalAskServerAgain provides koinInject<ServerSupportRefresh>()::askAgain,
+        content = content,
+    )
 }

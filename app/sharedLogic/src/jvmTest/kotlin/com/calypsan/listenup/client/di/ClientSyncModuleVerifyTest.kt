@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.local.documents.DocumentStorage
@@ -20,6 +21,7 @@ import com.calypsan.listenup.client.domain.version.ClientIdentity
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -79,6 +81,8 @@ class ClientSyncModuleVerifyTest :
             clientSyncModule.verify(
                 extraTypes =
                     [
+                        // What the connected server said it supports.
+                        ConnectedServerAnswer::class,
                         ListenUpDatabase::class,
                         TransactionRunner::class,
                         ApiClientFactory::class,
@@ -92,6 +96,8 @@ class ClientSyncModuleVerifyTest :
                         LocalPreferences::class,
                         NetworkMonitor::class,
                         StateFlow::class,
+                        // The moments the server answered; the module takes them from ConnectedServerAnswer.
+                        Flow::class,
                         InstanceRepository::class,
                         ErrorBus::class,
                         Function1::class,

@@ -52,6 +52,7 @@ import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -371,6 +372,9 @@ object KoinHelper {
     fun getSyncRepository(): SyncRepository = resolve(SyncRepository::class)
 
     fun getCoverThemeRepository(): CoverThemeRepository = resolve(CoverThemeRepository::class)
+
+    /** Asks the open profile's server again what it can do, when the listener taps an option it couldn't. */
+    fun getServerSupportRefresh(): ServerSupportRefresh = resolve(ServerSupportRefresh::class)
 
     fun getHomeViewModel(): HomeViewModel = resolve(HomeViewModel::class)
 

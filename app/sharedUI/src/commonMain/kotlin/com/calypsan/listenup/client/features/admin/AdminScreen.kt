@@ -48,6 +48,7 @@ import com.calypsan.listenup.client.design.util.rememberUnsavedWorkGuard
 import com.calypsan.listenup.client.design.util.rememberCopyToClipboard
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.AdminUserInfo
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.InviteInfo
 import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.presentation.admin.AdminSettingsUiState
@@ -99,12 +100,14 @@ fun AdminScreen(
     serverSettingsLoaded: Boolean = true,
     serverSettingsSettled: Boolean = serverSettingsLoaded,
     holdNewBooksForReview: Boolean = false,
+    holdNewBooksAvailability: FeatureAvailability = FeatureAvailability.Available,
     onHoldNewBooksForReviewChange: (Boolean) -> Unit = {},
     pushNotificationsEnabled: Boolean = true,
     onPushNotificationsEnabledChange: (Boolean) -> Unit = {},
     ratingSources: List<RatingSourceStatus> = [],
     onRatingSourceEnabledChange: (ExternalRatingSource, Boolean) -> Unit = { _, _ -> },
     metadataRegion: String = MetadataLocale.DEFAULT.region,
+    metadataRegionAvailability: FeatureAvailability = FeatureAvailability.Available,
     onMetadataRegionChange: (String) -> Unit = {},
     hardcoverSource: HardcoverSourceStatus? = null,
     hardcoverTokenSave: HardcoverTokenSave = HardcoverTokenSave.Idle,
@@ -200,12 +203,14 @@ fun AdminScreen(
                         serverSettingsLoaded = serverSettingsLoaded,
                         onRemoteUrlChange = onRemoteUrlChange,
                         holdNewBooksForReview = holdNewBooksForReview,
+                        holdNewBooksAvailability = holdNewBooksAvailability,
                         onHoldNewBooksForReviewChange = onHoldNewBooksForReviewChange,
                         pushNotificationsEnabled = pushNotificationsEnabled,
                         onPushNotificationsEnabledChange = onPushNotificationsEnabledChange,
                         ratingSources = ratingSources,
                         onRatingSourceEnabledChange = onRatingSourceEnabledChange,
                         metadataRegion = metadataRegion,
+                        metadataRegionAvailability = metadataRegionAvailability,
                         onMetadataRegionChange = onMetadataRegionChange,
                         hardcoverSource = hardcoverSource,
                         hardcoverTokenSave = hardcoverTokenSave,
@@ -287,12 +292,14 @@ internal fun AdminContent(
     onRemoteUrlChange: (String) -> Unit,
     serverSettingsLoaded: Boolean = true,
     holdNewBooksForReview: Boolean,
+    holdNewBooksAvailability: FeatureAvailability,
     onHoldNewBooksForReviewChange: (Boolean) -> Unit,
     pushNotificationsEnabled: Boolean,
     onPushNotificationsEnabledChange: (Boolean) -> Unit,
     ratingSources: List<RatingSourceStatus>,
     onRatingSourceEnabledChange: (ExternalRatingSource, Boolean) -> Unit,
     metadataRegion: String,
+    metadataRegionAvailability: FeatureAvailability,
     onMetadataRegionChange: (String) -> Unit,
     hardcoverSource: HardcoverSourceStatus?,
     hardcoverTokenSave: HardcoverTokenSave,
@@ -336,12 +343,14 @@ internal fun AdminContent(
             serverSettingsLoaded = serverSettingsLoaded,
             onRemoteUrlChange = onRemoteUrlChange,
             holdNewBooksForReview = holdNewBooksForReview,
+            holdNewBooksAvailability = holdNewBooksAvailability,
             onHoldNewBooksForReviewChange = onHoldNewBooksForReviewChange,
             pushNotificationsEnabled = pushNotificationsEnabled,
             onPushNotificationsEnabledChange = onPushNotificationsEnabledChange,
             ratingSources = ratingSources,
             onRatingSourceEnabledChange = onRatingSourceEnabledChange,
             metadataRegion = metadataRegion,
+            metadataRegionAvailability = metadataRegionAvailability,
             onMetadataRegionChange = onMetadataRegionChange,
             hardcoverSource = hardcoverSource,
             hardcoverTokenSave = hardcoverTokenSave,
@@ -373,6 +382,7 @@ internal fun AdminContent(
                     serverSettingsLoaded = serverSettingsLoaded,
                     onRemoteUrlChange = onRemoteUrlChange,
                     holdNewBooksForReview = holdNewBooksForReview,
+                    holdNewBooksAvailability = holdNewBooksAvailability,
                     onHoldNewBooksForReviewChange = onHoldNewBooksForReviewChange,
                     pushNotificationsEnabled = pushNotificationsEnabled,
                     onPushNotificationsEnabledChange = onPushNotificationsEnabledChange,
@@ -380,22 +390,16 @@ internal fun AdminContent(
                 )
             }
 
-            item(key = AdminItem.RATING_SOURCES, contentType = AdminItem.RATING_SOURCES) {
-                RatingSourcesGroup(
-                    sources = ratingSources,
-                    onSourceEnabledChange = onRatingSourceEnabledChange,
-                )
-            }
-
-            item(key = AdminItem.STORE_REGION, contentType = AdminItem.STORE_REGION) {
-                StoreRegionGroup(region = metadataRegion, onRegionChange = onMetadataRegionChange)
-            }
-
-            hardcoverSource?.let { source ->
-                item(key = AdminItem.HARDCOVER, contentType = AdminItem.HARDCOVER) {
-                    HardcoverSourceGroup(status = source, tokenSave = hardcoverTokenSave, actions = hardcoverActions)
-                }
-            }
+            sourceItems(
+                ratingSources = ratingSources,
+                onRatingSourceEnabledChange = onRatingSourceEnabledChange,
+                metadataRegion = metadataRegion,
+                metadataRegionAvailability = metadataRegionAvailability,
+                onMetadataRegionChange = onMetadataRegionChange,
+                hardcoverSource = hardcoverSource,
+                hardcoverTokenSave = hardcoverTokenSave,
+                hardcoverActions = hardcoverActions,
+            )
 
             usersSection(
                 state = state,
@@ -457,12 +461,14 @@ private fun AdminTwoPaneContent(
     onRemoteUrlChange: (String) -> Unit,
     serverSettingsLoaded: Boolean,
     holdNewBooksForReview: Boolean,
+    holdNewBooksAvailability: FeatureAvailability,
     onHoldNewBooksForReviewChange: (Boolean) -> Unit,
     pushNotificationsEnabled: Boolean,
     onPushNotificationsEnabledChange: (Boolean) -> Unit,
     ratingSources: List<RatingSourceStatus>,
     onRatingSourceEnabledChange: (ExternalRatingSource, Boolean) -> Unit,
     metadataRegion: String,
+    metadataRegionAvailability: FeatureAvailability,
     onMetadataRegionChange: (String) -> Unit,
     hardcoverSource: HardcoverSourceStatus?,
     hardcoverTokenSave: HardcoverTokenSave,
@@ -492,6 +498,7 @@ private fun AdminTwoPaneContent(
                     serverSettingsLoaded = serverSettingsLoaded,
                     onRemoteUrlChange = onRemoteUrlChange,
                     holdNewBooksForReview = holdNewBooksForReview,
+                    holdNewBooksAvailability = holdNewBooksAvailability,
                     onHoldNewBooksForReviewChange = onHoldNewBooksForReviewChange,
                     pushNotificationsEnabled = pushNotificationsEnabled,
                     onPushNotificationsEnabledChange = onPushNotificationsEnabledChange,
@@ -499,22 +506,16 @@ private fun AdminTwoPaneContent(
                 )
             }
 
-            item(key = AdminItem.RATING_SOURCES, contentType = AdminItem.RATING_SOURCES) {
-                RatingSourcesGroup(
-                    sources = ratingSources,
-                    onSourceEnabledChange = onRatingSourceEnabledChange,
-                )
-            }
-
-            item(key = AdminItem.STORE_REGION, contentType = AdminItem.STORE_REGION) {
-                StoreRegionGroup(region = metadataRegion, onRegionChange = onMetadataRegionChange)
-            }
-
-            hardcoverSource?.let { source ->
-                item(key = AdminItem.HARDCOVER, contentType = AdminItem.HARDCOVER) {
-                    HardcoverSourceGroup(status = source, tokenSave = hardcoverTokenSave, actions = hardcoverActions)
-                }
-            }
+            sourceItems(
+                ratingSources = ratingSources,
+                onRatingSourceEnabledChange = onRatingSourceEnabledChange,
+                metadataRegion = metadataRegion,
+                metadataRegionAvailability = metadataRegionAvailability,
+                onMetadataRegionChange = onMetadataRegionChange,
+                hardcoverSource = hardcoverSource,
+                hardcoverTokenSave = hardcoverTokenSave,
+                hardcoverActions = hardcoverActions,
+            )
 
             usersSection(
                 state = state,
@@ -742,6 +743,39 @@ private fun PasswordResetsGroup(
                     onDenyClick = { onDenyClick(request) },
                 )
             }
+        }
+    }
+}
+
+/** Where scores, store details and Hardcover data come from. */
+private fun LazyListScope.sourceItems(
+    ratingSources: List<RatingSourceStatus>,
+    onRatingSourceEnabledChange: (ExternalRatingSource, Boolean) -> Unit,
+    metadataRegion: String,
+    metadataRegionAvailability: FeatureAvailability,
+    onMetadataRegionChange: (String) -> Unit,
+    hardcoverSource: HardcoverSourceStatus?,
+    hardcoverTokenSave: HardcoverTokenSave,
+    hardcoverActions: HardcoverSourceActions,
+) {
+    item(key = AdminItem.RATING_SOURCES, contentType = AdminItem.RATING_SOURCES) {
+        RatingSourcesGroup(
+            sources = ratingSources,
+            onSourceEnabledChange = onRatingSourceEnabledChange,
+        )
+    }
+
+    item(key = AdminItem.STORE_REGION, contentType = AdminItem.STORE_REGION) {
+        StoreRegionGroup(
+            region = metadataRegion,
+            onRegionChange = onMetadataRegionChange,
+            availability = metadataRegionAvailability,
+        )
+    }
+
+    hardcoverSource?.let { source ->
+        item(key = AdminItem.HARDCOVER, contentType = AdminItem.HARDCOVER) {
+            HardcoverSourceGroup(status = source, tokenSave = hardcoverTokenSave, actions = hardcoverActions)
         }
     }
 }

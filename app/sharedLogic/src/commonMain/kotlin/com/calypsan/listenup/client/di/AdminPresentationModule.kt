@@ -53,6 +53,7 @@ internal val adminPresentationModule =
                 loadServerSettingsUseCase = get(),
                 updateServerSettingsUseCase = get(),
                 errorBus = get(),
+                availabilities = get(),
             )
         }
         factory {

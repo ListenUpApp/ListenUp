@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.data.sync.domains.RefreshedDomainRouter
 import com.calypsan.listenup.client.data.sync.domains.preferencesDomain
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.domain.stats.StatsTimeZone
 import dev.mokkery.mock
@@ -66,6 +67,7 @@ class RefusedPreferencesHealTest :
                                         },
                                     authSession = authSession,
                                 ),
+                            serverSupport = FakeServerSupport(),
                         )
                     val reconciler =
                         DrainReconciler(

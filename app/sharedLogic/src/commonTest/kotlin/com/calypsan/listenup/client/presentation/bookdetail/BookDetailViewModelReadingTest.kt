@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import kotlinx.coroutines.launch
+import io.kotest.assertions.withClue
+import com.calypsan.listenup.client.domain.model.isAvailable
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.model.LoadedBook
@@ -320,6 +325,25 @@ class BookDetailViewModelReadingTest :
                 f.adminStatus.value = true
                 advanceUntilIdle()
                 vm.ready().showScanWarning shouldBe true
+            }
+        }
+
+        test("the start day and the finish day each follow their own feature") {
+            runTest {
+                ServerFeature.entries.forEach { feature ->
+                    val f = BookDetailFixture()
+                    f.availabilities[feature] = FeatureAvailability.NeedsNewerServer("9.9.9", serverVersion = "0.9.1", isAdmin = false)
+                    val vm = f.build()
+                    backgroundScope.launch { vm.state.collect { } }
+                    vm.loadBook("book-1")
+                    advanceUntilIdle()
+
+                    val ready = vm.state.value.shouldBeInstanceOf<BookDetailUiState.Ready>()
+                    withClue(feature) {
+                        ready.startDayAvailability.isAvailable shouldBe (feature != ServerFeature.START_DAY)
+                        ready.finishDayAvailability.isAvailable shouldBe (feature != ServerFeature.FINISH_DAY)
+                    }
+                }
             }
         }
     })

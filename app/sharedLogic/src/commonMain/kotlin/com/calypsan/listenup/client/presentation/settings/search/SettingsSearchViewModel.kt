@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.settings.search
 
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
@@ -27,6 +29,7 @@ class SettingsSearchViewModel(
     permissionsRepository: PermissionsRepository,
     hardcoverRepository: HardcoverRepository,
     userPreferencesRepository: UserPreferencesRepository,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     /** What is typed in the field, exactly as typed. */
     val query: StateFlow<String>
@@ -47,6 +50,7 @@ class SettingsSearchViewModel(
             permissionsRepository = permissionsRepository,
             userPreferencesRepository = userPreferencesRepository,
             hardcover = hardcover,
+            statsTimeZoneAvailability = availabilities.observe(ServerFeature.STATS_TIME_ZONE),
         )
 
     private val searchable =

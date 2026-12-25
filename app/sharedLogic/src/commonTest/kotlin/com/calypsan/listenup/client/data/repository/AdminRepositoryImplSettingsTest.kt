@@ -14,6 +14,8 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.fake.serverRunning
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -81,15 +83,18 @@ private class FakeAdminSettingsService : AdminSettingsService {
 
 class AdminRepositoryImplSettingsTest :
     FunSpec({
-        fun repo(svc: AdminSettingsService) =
-            AdminRepositoryImpl(
-                adminUserChannel = RpcChannel.forTest(mock<AdminUserService>()),
-                adminSettingsChannel = RpcChannel.forTest(svc),
-                inviteAdminChannel = RpcChannel.forTest(mock<InviteService>()),
-                libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
-                serverConfig = mock(),
-                adminUserRosterDao = mock(),
-            )
+        fun repo(
+            svc: AdminSettingsService,
+            server: FakeServerSupport = FakeServerSupport(),
+        ) = AdminRepositoryImpl(
+            adminUserChannel = RpcChannel.forTest(mock<AdminUserService>()),
+            adminSettingsChannel = RpcChannel.forTest(svc),
+            inviteAdminChannel = RpcChannel.forTest(mock<InviteService>()),
+            libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
+            serverConfig = mock(),
+            adminUserRosterDao = mock(),
+            serverSupport = server,
+        )
 
         test("getServerSettings maps the RPC DTO to the domain model") {
             val svc =
@@ -196,5 +201,25 @@ class AdminRepositoryImplSettingsTest :
 
             (repo(svc).updateServerSettings(metadataRegion = "au") as AppResult.Success).data.metadataRegion shouldBe "au"
             svc.lastPatch shouldBe AdminServerSettingsPatch(metadataRegion = "au")
+        }
+
+        test("what the server can't keep is left out, and the rest is still sent") {
+            val svc = FakeAdminSettingsService()
+
+            repo(svc, FakeServerSupport(serverRunning("0.9.1")))
+                .updateServerSettings(serverName = "Renamed", holdNewBooksForReview = true, metadataRegion = "de")
+                .shouldBeInstanceOf<AppResult.Success<*>>()
+
+            svc.lastPatch shouldBe AdminServerSettingsPatch(serverName = "Renamed")
+        }
+
+        test("a patch with nothing the server can keep is refused, not sent empty") {
+            val svc = FakeAdminSettingsService()
+            val repo = repo(svc, FakeServerSupport(serverRunning("0.9.1")))
+
+            repo.updateServerSettings(holdNewBooksForReview = true).shouldBeInstanceOf<AppResult.Failure>()
+            repo.updateServerSettings(metadataRegion = "de").shouldBeInstanceOf<AppResult.Failure>()
+
+            svc.lastPatch shouldBe null
         }
     })

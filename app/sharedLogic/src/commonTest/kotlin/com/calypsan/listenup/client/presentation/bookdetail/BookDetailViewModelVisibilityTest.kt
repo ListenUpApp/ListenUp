@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookPlayhead
@@ -143,6 +144,7 @@ class BookDetailViewModelVisibilityTest :
                     playhead = FakeLoadedBookPlayhead(),
                     loadedBookRetry = FakeLoadedBookRetry(),
                     observeBookOrders = { flowOf(BookOrders()) },
+                    availabilities = FakeFeatureAvailabilities(),
                 )
         }
 

@@ -451,11 +451,18 @@ internal class SettingsRepositoryImpl(
             }
     }
 
-    /** An answer that can't be decoded counts as none: the server is asked again when the app connects. */
+    /**
+     * What the connected server said last. An answer that can't be decoded counts as none, and so does one from another
+     * server, which the device may have been moved to while this profile was closed: the server is asked again when the
+     * app connects.
+     */
     private suspend fun storedServerAbilities(): ServerAbilities? {
         val stored = secureStorage.readCredential(KEY_SERVER_ABILITIES) ?: return null
+        val connectedId = getConnectedServerId()
         return try {
-            contractJson.decodeFromString(ServerAbilities.serializer(), stored)
+            contractJson
+                .decodeFromString(ServerAbilities.serializer(), stored)
+                .takeIf { connectedId == null || it.instanceId == connectedId }
         } catch (e: SerializationException) {
             logger.warn(e) { "Stored $KEY_SERVER_ABILITIES can't be read; treating it as unset" }
             null

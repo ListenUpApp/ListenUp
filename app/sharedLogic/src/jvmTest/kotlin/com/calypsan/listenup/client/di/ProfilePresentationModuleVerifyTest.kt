@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
 import com.calypsan.listenup.client.domain.repository.ActivityRepository
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
@@ -30,6 +32,9 @@ class ProfilePresentationModuleVerifyTest :
             profilePresentationModule.verify(
                 extraTypes =
                     [
+                        // Whether the server supports an option.
+                        FeatureAvailabilities::class,
+                        ErrorBus::class,
                         PublicProfileDao::class,
                         ShelfRepository::class,
                         UserRepository::class,

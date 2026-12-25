@@ -1,14 +1,17 @@
 package com.calypsan.listenup.client.data.connection
 
+import com.calypsan.listenup.core.SecureStorage
+import com.calypsan.listenup.client.data.profile.ProfileHome
+import com.calypsan.listenup.client.data.profile.ProfileId
+import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.test.advanceTimeBy
+import com.calypsan.listenup.client.test.fake.AnsweringServer
 import com.calypsan.listenup.api.dto.ServerFeature
-import com.calypsan.listenup.api.dto.ServerInfo
-import com.calypsan.listenup.api.error.TransportError
-import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.repository.SettingsRepositoryImpl
 import com.calypsan.listenup.client.data.sync.ConnectionState
 import com.calypsan.listenup.client.data.sync.SyncEngineState
-import com.calypsan.listenup.client.domain.repository.InstanceRepository
-import com.calypsan.listenup.client.domain.repository.VerifiedServer
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import com.calypsan.listenup.core.ServerUrl
@@ -179,6 +182,134 @@ class ServerSupportMonitorTest :
                 support.supports(ServerFeature.DELETE_BOOK) shouldBe false
             }
         }
+
+        test("one person's answer never judges another's server, whoever has the device next") {
+            val device = InMemorySecureStorage()
+            val annas = ProfileSecureStorage(device, ProfileHome.Original)
+            val bens = ProfileSecureStorage(device, ProfileHome.Own(ProfileId("ben")))
+            supportTest(annas) {
+                settings.setConnectedServerId("server-1")
+                connect()
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe true
+            }
+            supportTest(bens) {
+                settings.initializeLocalPreferences()
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
+                // The address is the device's, so moving it moves Anna too.
+                settings.setConnectedServerId("server-2")
+            }
+            supportTest(annas) {
+                settings.initializeLocalPreferences()
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
+            }
+        }
+
+        test("a question left open is asked again while connected, with a growing wait") {
+            supportTest {
+                server.isUp = false
+                connect()
+                scope.advanceTimeBy(1.minutes)
+                server.askedAt.size shouldBe 5
+
+                server.isUp = true
+                scope.advanceTimeBy(1.minutes)
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe true
+
+                val asked = server.askedAt.size
+                scope.advanceTimeBy(60.minutes)
+                server.askedAt.size shouldBe asked
+            }
+        }
+
+        test("out of reach, it doesn't keep asking") {
+            supportTest {
+                server.isUp = false
+                connect()
+                disconnect()
+                scope.advanceTimeBy(1.minutes)
+                val asked = server.askedAt.size
+
+                scope.advanceTimeBy(60.minutes)
+
+                server.askedAt.size shouldBe asked
+            }
+        }
+
+        test("a tap on a grayed option asks at once") {
+            supportTest {
+                connect()
+                server.version = "0.9.21"
+
+                support.askAgain()
+                scope.runCurrent()
+
+                support.supports(ServerFeature.BEDTIME) shouldBe true
+            }
+        }
+
+        test("an answer counts for the connection it was given on, and for no other") {
+            supportTest {
+                support.abilities() shouldBe null
+                connect()
+                support.abilities()?.version shouldBe "0.9.20"
+                disconnect()
+                support.abilities() shouldBe null
+
+                val answered = CompletableDeferred<Unit>()
+                server.answersAfter = answered
+                server.version = "0.9.1"
+                connect()
+                support.abilities() shouldBe null
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe true
+
+                answered.complete(Unit)
+                scope.runCurrent()
+                support.abilities()?.version shouldBe "0.9.1"
+            }
+        }
+
+        test("once responses carry another version, the answer from before doesn't count") {
+            supportTest {
+                connect()
+                server.answersAfter = CompletableDeferred()
+
+                settings.setPeerServerVersion(version = "0.9.21", api = "v1")
+                scope.runCurrent()
+
+                support.abilities() shouldBe null
+            }
+        }
+
+        test("a server that never says what it supports counts by its version, so nothing waits forever") {
+            supportTest {
+                settings.setPeerServerVersion(version = "0.9.1", api = "v1")
+                server.isUp = false
+                connect()
+                support.abilities() shouldBe null
+
+                scope.advanceTimeBy(10.seconds)
+
+                support.abilities()?.version shouldBe "0.9.1"
+                support.supports(ServerFeature.DELETE_BOOK) shouldBe false
+                support.supports(ServerFeature.NOTIFICATIONS) shouldBe true
+            }
+        }
+
+        test("counting by version keeps what the server said it can do at that same version") {
+            supportTest {
+                server.version = "0.9.20"
+                server.features = ["bedtime"]
+                connect()
+                settings.setPeerServerVersion(version = "0.9.20", api = "v1")
+                disconnect()
+
+                server.isUp = false
+                connect()
+                scope.advanceTimeBy(10.seconds)
+
+                support.abilities()?.features shouldBe setOf("bedtime")
+            }
+        }
     })
 
 private const val ADDRESS = "http://192.168.1.10:8080"
@@ -216,37 +347,8 @@ private class SupportRig(
     }
 }
 
-private class AnsweringServer : InstanceRepository {
-    var isUp = true
-    var answersAfter: CompletableDeferred<Unit>? = null
-    var instanceId = "server-1"
-    var version = "0.9.20"
-    var features: Set<String> = []
-    val askedAt = mutableListOf<String>()
-
-    override suspend fun verifyServer(baseUrl: String): AppResult<VerifiedServer> {
-        askedAt += baseUrl
-        val info =
-            ServerInfo(
-                name = "ListenUp",
-                version = version,
-                apiVersion = "v1",
-                setupRequired = false,
-                instanceId = instanceId,
-                features = features,
-            )
-        answersAfter?.await()
-        if (!isUp) return AppResult.Failure(TransportError.NetworkUnavailable(debugInfo = "down"))
-        return AppResult.Success(VerifiedServer(serverInfo = info, verifiedUrl = baseUrl))
-    }
-
-    override suspend fun getServerInfo(forceRefresh: Boolean): AppResult<ServerInfo> = error("asks at the local address only")
-
-    override suspend fun findReachableUrl(urls: List<String>): String? = error("not used")
-}
-
 private fun supportTest(
-    storage: InMemorySecureStorage = InMemorySecureStorage(),
+    storage: SecureStorage = InMemorySecureStorage(),
     body: suspend SupportRig.() -> Unit,
 ) = runTest {
     storage.save("server_url", ADDRESS)

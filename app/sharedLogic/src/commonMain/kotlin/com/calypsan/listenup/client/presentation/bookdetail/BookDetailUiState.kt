@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookOrderLine
 import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.domain.model.BookVisibility
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.Genre
 import com.calypsan.listenup.client.domain.model.Mood
 import com.calypsan.listenup.client.domain.model.Tag
@@ -35,6 +36,10 @@ sealed interface BookDetailUiState {
         val canEditMetadata: Boolean = false,
         val isComplete: Boolean = false,
         val startedAtMs: Long? = null,
+        /** Whether the server can keep the start day picked in "Mark as finished". */
+        val startDayAvailability: FeatureAvailability = FeatureAvailability.Available,
+        /** Whether the server can keep the finish day picked in "Mark as finished"; without it, the finish is today. */
+        val finishDayAvailability: FeatureAvailability = FeatureAvailability.Available,
         val isMarkingComplete: Boolean = false,
         val isDiscardingProgress: Boolean = false,
         val isRestarting: Boolean = false,

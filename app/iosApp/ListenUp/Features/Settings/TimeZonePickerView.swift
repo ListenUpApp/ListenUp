@@ -7,6 +7,8 @@ import Shared
 /// Before a search, this device's zone leads under Current location; a search lists only the matches, counted.
 /// The chosen zone carries a checkmark wherever it appears, as the system's own lists mark a selection
 /// (HIG, Lists and tables).
+///
+/// Should the server turn out not to keep a zone while the list is open, a pick says so and the list stays.
 struct TimeZonePickerView: View {
     let observer: SettingsObserver
 
@@ -16,21 +18,36 @@ struct TimeZonePickerView: View {
     @State private var entries: [TimeZoneEntry] = []
 
     var body: some View {
+        ExplainedOption(
+            .label(String(localized: "settings.time_zone")), observer.statsTimeZoneAvailability
+        ) { explain in
+            list { zone in
+                if let explain {
+                    explain()
+                } else {
+                    observer.setStatsTimeZone(.manual(zone.id))
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private func list(pick: @escaping (ZoneValue) -> Void) -> some View {
         let content = TimeZonePickerContent(
             entries: entries,
             query: query,
             selectedId: observer.statsTimeZone.manualId ?? observer.deviceZone?.id,
             deviceZone: observer.deviceZone)
-        List {
+        return List {
             if let device = content.currentLocation {
                 Section(String(localized: "settings.time_zone_current_location")) {
-                    row(device, selected: content.isSelected(device))
+                    row(device, selected: content.isSelected(device), pick: pick)
                 }
             }
             if let header = content.header {
                 Section(header) {
                     ForEach(content.rows) { zone in
-                        row(zone, selected: content.isSelected(zone))
+                        row(zone, selected: content.isSelected(zone), pick: pick)
                     }
                 }
             }
@@ -54,11 +71,8 @@ struct TimeZonePickerView: View {
 
     /// One zone: its city over its region, the offset trailing, and a checkmark when it is the choice. The row is
     /// one button, so VoiceOver reads it whole and announces the selection as a trait.
-    private func row(_ zone: ZoneValue, selected: Bool) -> some View {
-        Button {
-            observer.setStatsTimeZone(.manual(zone.id))
-            dismiss()
-        } label: {
+    private func row(_ zone: ZoneValue, selected: Bool, pick: @escaping (ZoneValue) -> Void) -> some View {
+        Button { pick(zone) } label: {
             HStack(spacing: Spacing.s) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(zone.city)

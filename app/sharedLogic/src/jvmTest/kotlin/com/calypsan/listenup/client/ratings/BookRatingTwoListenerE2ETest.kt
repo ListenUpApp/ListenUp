@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.ratings
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import app.cash.sqldelight.db.SqlDriver
 import com.calypsan.listenup.api.SocialService
@@ -318,6 +319,7 @@ private suspend fun ApplicationTestBuilder.listenerClient(
         )
     val engine =
         SyncEngine(
+            serverAnswers = emptyFlow(),
             registry = registry,
             queue = queue,
             state = state,

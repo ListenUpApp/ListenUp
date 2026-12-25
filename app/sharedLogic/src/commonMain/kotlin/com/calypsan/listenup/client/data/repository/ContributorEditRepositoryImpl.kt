@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.data.repository
 import com.calypsan.listenup.api.ContributorService
 import com.calypsan.listenup.api.dto.ContributorMutation
 import com.calypsan.listenup.api.dto.ContributorUpdate
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.dto.image.ImageFraming
 import com.calypsan.listenup.api.dto.image.contentVersionOf
@@ -18,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.PendingImageKind
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -59,6 +61,7 @@ internal class ContributorEditRepositoryImpl(
     private val offlineEditor: OfflineEditor,
     private val pendingImageUploadDao: PendingImageUploadDao,
     private val imageStorage: ImageStorage,
+    private val serverSupport: ServerSupport,
 ) : ContributorEditRepository {
     override suspend fun updateContributor(
         id: ContributorId,
@@ -107,6 +110,9 @@ internal class ContributorEditRepositoryImpl(
         id: ContributorId,
         frame: ImageFrame,
     ): AppResult<Unit> {
+        if (!serverSupport.supports(ServerFeature.IMAGE_FRAMING)) {
+            return unsupportedByServer(ServerFeature.IMAGE_FRAMING)
+        }
         val version =
             photoVersionOnThisDevice(id.value)
                 ?: return AppResult.Failure(invalidImageFrame("contributor ${id.value} has no photo"))
@@ -118,7 +124,8 @@ internal class ContributorEditRepositoryImpl(
         imageData: ByteArray,
         frame: ImageFrame?,
     ): AppResult<Unit> {
-        contributorDao.updateImageFrame(id.value, frame?.let { ImageFraming(photoVersionOf(imageData), it) })
+        val kept = frame.takeIf { serverSupport.supports(ServerFeature.IMAGE_FRAMING) }
+        contributorDao.updateImageFrame(id.value, kept?.let { ImageFraming(photoVersionOf(imageData), it) })
         return AppResult.Success(Unit)
     }
 

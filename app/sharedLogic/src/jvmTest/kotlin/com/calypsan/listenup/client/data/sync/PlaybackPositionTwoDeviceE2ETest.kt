@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.buildProgressTracker
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.kotest.assertions.withClue
@@ -229,6 +230,7 @@ private class ThisDevice(
             transactionRunner = RoomTransactionRunner(engineScope.clientDatabase),
             pendingQueue = engineScope.queue,
             authSession = FakeAuthSession(userId = USER),
+            serverSupport = FakeServerSupport(),
             deviceInfo = { DeviceInfo(deviceName = "Test phone") },
         )
 

@@ -430,6 +430,9 @@ FacetIcon
 FacetIdentity
 FacetKind
 FacetStats
+FeatureAvailabilities
+FeatureAvailability
+FeatureAvailability_SealedType
 FieldChoice
 FieldChoice_SealedType
 FieldOptionUi
@@ -1036,6 +1039,7 @@ ServerConnectUiState_SealedType
 ServerConnectViewModel
 ServerConversion
 ServerDiscoveryService
+ServerFeature
 ServerInfo
 ServerReachability
 ServerRepository
@@ -1045,6 +1049,7 @@ ServerSelectUiState
 ServerSelectUiState_SealedType
 ServerSelectViewModel
 ServerSettings
+ServerSupportRefresh
 ServerUrl
 ServerWithStatus
 SessionId

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.calypsan.listenup.client.design.components.ListenUpAlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,7 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.components.UnavailableControl
+import com.calypsan.listenup.client.design.components.unavailableFieldColors
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.client.util.formatDateLong
 import com.calypsan.listenup.client.presentation.bookdetail.FinishDates
@@ -31,6 +37,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
+import listenup.composeapp.generated.resources.book_edit_not_set
+import listenup.composeapp.generated.resources.server_support_option_finish_day
+import listenup.composeapp.generated.resources.server_support_option_start_day
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.Res
@@ -55,9 +64,14 @@ import com.calypsan.listenup.client.design.components.ListenUpDatePickerDialog
  * Neither day may be in the future (the pickers refuse them), and the finish may not precede the
  * start (the form says so and holds the confirm).
  *
+ * A day the server can't keep is grayed, with the reason under it: the start then stays what the server has, and the
+ * finish is the moment the book is marked.
+ *
  * @param startedAtMs Existing start date in epoch milliseconds (from playback position)
  * @param onConfirm Called with (startedAtMs, finishedAtMs) when user confirms
  * @param onDismiss Called when dialog is dismissed
+ * @param startDay Whether the server can keep the start day.
+ * @param finishDay Whether the server can keep the finish day.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +79,8 @@ fun MarkCompleteDialog(
     startedAtMs: Long?,
     onConfirm: (startedAt: Long?, finishedAt: Long) -> Unit,
     onDismiss: () -> Unit,
+    startDay: FeatureAvailability = FeatureAvailability.Available,
+    finishDay: FeatureAvailability = FeatureAvailability.Available,
     nowMs: Long = remember { currentEpochMilliseconds() },
     timeZone: TimeZone = remember { TimeZoneContext.System.currentTimeZone() },
 ) {
@@ -75,7 +91,9 @@ fun MarkCompleteDialog(
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showFinishDatePicker by remember { mutableStateOf(false) }
 
-    val problem = dates.problem(today)
+    // A start day that isn't recorded and can't be kept says nothing, so it can't be wrong either.
+    val hasStartDay = startDay.isAvailable || startedAtMs != null
+    val problem = (if (hasStartDay) dates else dates.copy(started = dates.finished)).problem(today)
 
     ListenUpAlertDialog(
         onDismissRequest = onDismiss,
@@ -89,17 +107,23 @@ fun MarkCompleteDialog(
         onDismiss = onDismiss,
         confirmEnabled = problem == null,
     ) {
+        // Two reasons at a large text size are taller than a small phone, or any phone on its side.
         Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DateField(
                 label = stringResource(Res.string.book_detail_started),
-                date = dates.started,
+                optionName = stringResource(Res.string.server_support_option_start_day),
+                availability = startDay,
+                date = dates.started.takeIf { hasStartDay },
                 timeZone = timeZone,
                 onClick = { showStartDatePicker = true },
             )
             DateField(
                 label = stringResource(Res.string.book_detail_finished),
+                optionName = stringResource(Res.string.server_support_option_finish_day),
+                availability = finishDay,
                 date = dates.finished,
                 timeZone = timeZone,
                 onClick = { showFinishDatePicker = true },
@@ -141,24 +165,52 @@ private val FinishDatesProblem.message: StringResource
         }
 
 /**
- * Read-only text field that displays a date and opens a picker on tap.
+ * Read-only text field that displays a date and opens a picker on tap, or explains while the server can't keep the day.
+ *
+ * @param optionName What the explanation calls the day.
+ * @param date The day, or null when there is none to show.
  */
 @Composable
 private fun DateField(
     label: String,
-    date: LocalDate,
+    optionName: String,
+    availability: FeatureAvailability,
+    date: LocalDate?,
     timeZone: TimeZone,
     onClick: () -> Unit,
 ) {
-    val displayText = formatDateLong(date.atStartOfDayIn(timeZone).toEpochMilliseconds())
+    val displayText =
+        date?.let { formatDateLong(it.atStartOfDayIn(timeZone).toEpochMilliseconds()) }
+            ?: stringResource(Res.string.book_edit_not_set)
 
+    if (!availability.isAvailable) {
+        UnavailableControl(
+            name = optionName,
+            availability = availability,
+            value = displayText,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            OutlinedTextField(
+                value = displayText,
+                onValueChange = {},
+                label = { Text(label) },
+                enabled = false,
+                singleLine = false,
+                shape = MaterialTheme.shapes.medium,
+                colors = unavailableFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+                trailingIcon = { Icon(ListenUpIcons.CalendarMonthFilled, contentDescription = null) },
+            )
+        }
+        return
+    }
     Box(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = displayText,
             onValueChange = {},
             label = { Text(label) },
             readOnly = true,
-            singleLine = true,
+            singleLine = false,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {

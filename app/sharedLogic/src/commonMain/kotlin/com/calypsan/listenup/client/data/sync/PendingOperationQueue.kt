@@ -79,6 +79,8 @@ internal const val DEAD_LETTER_RETENTION_MILLIS: Long = 30L * 24 * 60 * 60 * 100
  *   (see [OutboxChannel.waitsForCreate] and [OutboxChannel.sentAfter]): the ops it held back, and every op behind
  *   one of those. Not failures: they are in [remainingDispatchable], but another wave can't send them until what
  *   they wait for goes, so they are no reason to start one.
+ * @property dropped count of ops taken off the queue unsent, because the connected server supports nothing of them.
+ *   Progress like a sent one: what was queued behind them can go.
  */
 internal data class DrainOutcome(
     val sent: Int,
@@ -88,7 +90,11 @@ internal data class DrainOutcome(
     val remainingDispatchable: Int,
     val sentEntities: List<SentEntityRef> = [],
     val heldBack: Int = 0,
+    val dropped: Int = 0,
 ) {
+    /** True when this wave took at least one op out of the way of those behind it. */
+    val madeProgress: Boolean get() = sent > 0 || dropped > 0 || terminalFailures > 0
+
     /** True when this wave produced a server-answered retryable failure the engine should reschedule on backoff. */
     val hasRetryableFailures: Boolean get() = retryableFailures > 0
 
@@ -109,8 +115,11 @@ internal data class SentEntityRef(
     val entityId: String,
 )
 
-/** What another op waits for, for as long as it is queued. */
+/** What an op waits for: another op, for as long as that is queued, or the server's answer. */
 private sealed interface Awaited {
+    /** The connected server saying what it supports: see [FittedEdit.NotYet]. */
+    data object ServerAnswer : Awaited
+
     /** The create queued on [domainName] under [entityId]. */
     data class Create(
         val domainName: String,
@@ -160,6 +169,12 @@ private enum class FailureDisposition {
     /** Non-retryable — the op can never succeed as-is. Dead-letter immediately. */
     Terminal,
 }
+
+/** A send that failed, and the `clientOpId`s of the ops [setAside] with it, which the wave must no longer send. */
+private data class FailedSend(
+    val disposition: FailureDisposition,
+    val setAside: Set<String>,
+)
 
 /**
  * True for the failures [classifyFailure] parks as pre-send: the request never reached a responding server, so
@@ -307,6 +322,7 @@ internal class PendingOperationQueue(
     private val sender: PendingOperationSender,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val transactionRunner: TransactionRunner = PassThroughTransactionRunner,
+    private val fitter: OutboxEditFitter = OutboxEditFitter { FittedEdit.Whole },
 ) {
     // Serializes drain() waves so the class is safe by construction against ANY caller —
     // concurrent drain() calls both reading nextDispatchable() before either deletes its
@@ -654,6 +670,7 @@ internal class PendingOperationQueue(
      * op still queued. This is asked as the op's turn comes, not when the wave is read, so an op that goes through
      * earlier in the wave lets those behind it follow at once, and one that fails keeps them back. Once one op has
      * been held for something, the rest of the wave waits for it too, or they would overtake the first.
+     * An op the connected server may be too old for is held the same way until that server has said what it supports.
      *
      * A [PendingOperationSender] that throws instead of returning
      * [AppResult.Failure] is treated as a transient (retryable) failure — never a
@@ -668,9 +685,8 @@ internal class PendingOperationQueue(
             dao.gcDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
             val ops = dao.nextDispatchable(ownerUserId = owner)
             var sent = 0
-            var retryableFailures = 0
-            var parkedFailures = 0
-            var terminalFailures = 0
+            var dropped = 0
+            val failures = mutableListOf<FailureDisposition>()
             val sentEntities = mutableListOf<SentEntityRef>()
             val held = mutableListOf<HeldOp>()
             val heldFor = mutableSetOf<Awaited>()
@@ -678,122 +694,171 @@ internal class PendingOperationQueue(
             for (entity in ops) {
                 val awaits = awaitedBy(entity)
                 if (entity.clientOpId in setAside || isDismissed(entity, awaits)) continue
-                val awaited =
+                val op = entity.toDomain()
+                val overtakes =
                     firstStillQueued(
                         awaits = awaits,
                         known = heldFor,
                         before = entity.enqueuedAt,
                         owner = owner,
                     )
+                val fit = if (overtakes == null) fitted(op) else FittedEdit.NotYet
+                val awaited = overtakes ?: Awaited.ServerAnswer.takeIf { fit == FittedEdit.NotYet }
                 if (awaited != null) {
                     heldFor += awaited
                     held += HeldOp(SentEntityRef(entity.domainName, entity.entityId), entity.enqueuedAt, awaited)
                     continue
                 }
-                val op = entity.toDomain()
-                val result =
-                    try {
-                        sender.send(op)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // A thrown sender exception is a TRANSIENT (retryable) failure, never an instant
-                        // terminal dead-letter. A raw-proxy transport fault — a dead RpcClient after the
-                        // self-hosted server restarts, a dropped WebSocket — escapes as an untyped throwable
-                        // that ErrorMapper misclassifies as non-retryable, permanently losing a queued
-                        // position/edit on the first blip (a "never lose the user's position" violation).
-                        // Treating a throw as retryable keeps the op queued to retry once the connection
-                        // heals (the firehose reconnect invalidates the dead proxy); a genuinely buggy sender
-                        // burns the bounded retry budget and then dead-letters — the same bounded-waste
-                        // tradeoff a permanently-corrupt payload already accepts.
-                        logger.warn(
-                            e,
-                        ) { "Sender threw for op ${op.clientOpId} (${op.domainName}); retrying as transient" }
-                        recordFailedAttempt(
-                            entity = entity,
-                            failureCount = entity.failureCount + 1,
-                            lastError = e::class.simpleName ?: "SenderException",
-                            // A throw can come mid-send: nothing says the request didn't land.
-                            mayHaveLanded = true,
-                        )
-                        retryableFailures++
-                        continue
+                val reduced = fit as? FittedEdit.Reduced
+                if (reduced != null && reduced.payload == null) {
+                    logger.info { "Dropped op ${op.clientOpId} (${op.domainName}): the server supports none of it" }
+                    finish(op, needsReread = reduced.needsReread)
+                    dropped++
+                    continue
+                }
+                when (val result = trySending(entity, op.copy(payload = reduced?.payload ?: op.payload))) {
+                    null -> {
+                        failures += FailureDisposition.Burn
                     }
-                when (result) {
+
                     is AppResult.Success -> {
-                        dao.delete(op.clientOpId)
+                        finish(op, needsReread = reduced?.needsReread == true)
                         sent++
                         sentEntities += SentEntityRef(op.domainName, op.entityId)
                     }
 
                     is AppResult.Failure -> {
-                        val error = result.error
-                        when (classifyFailure(error, op.domainName)) {
-                            FailureDisposition.Parked -> {
-                                // No server verdict (unreachable, or idempotent lost-response): record the
-                                // attempt for diagnostics but KEEP failureCount, so an outage can never
-                                // silently exhaust an op's budget. It stays dispatchable and re-sends on the
-                                // next reachability edge.
-                                dao.update(
-                                    entity.copy(
-                                        lastAttemptAt = nowMillis(),
-                                        lastError = error.code,
-                                        mayHaveLanded = entity.mayHaveLanded || !error.isPreSend(),
-                                    ),
-                                )
-                                parkedFailures++
-                                logger.warn {
-                                    "Pending op ${op.clientOpId} parked (no server verdict): ${error.code} " +
-                                        "(count=${entity.failureCount}, unburned)"
-                                }
-                            }
-
-                            FailureDisposition.Burn -> {
-                                // Server ANSWERED with a retryable failure (5xx): spend one attempt. A
-                                // persistently-5xx-ing op quarantines after MAX; a transient one costs ≤MAX.
-                                val newCount = entity.failureCount + 1
-                                recordFailedAttempt(
-                                    entity = entity,
-                                    failureCount = newCount,
-                                    lastError = error.code,
-                                    mayHaveLanded = true,
-                                )
-                                retryableFailures++
-                                logger.warn {
-                                    "Pending op ${op.clientOpId} failed (server-answered retryable): ${error.code} (count=$newCount)"
-                                }
-                            }
-
-                            FailureDisposition.Terminal -> {
-                                // Non-retryable: leap past MAX so the SQL filter never picks it up again.
-                                setAside +=
-                                    recordFailedAttempt(
-                                        entity = entity,
-                                        failureCount = MAX_RETRYABLE_ATTEMPTS + 1,
-                                        lastError = error.code,
-                                        mayHaveLanded =
-                                            !provesNeverLanded(entity, error) &&
-                                                (entity.mayHaveLanded || !error.isRefusal()),
-                                    )
-                                terminalFailures++
-                                logger.warn {
-                                    "Pending op ${op.clientOpId} dead-lettered (non-retryable): ${error.code}"
-                                }
-                            }
-                        }
+                        val failed = recordFailure(entity, op, result.error)
+                        failures += failed.disposition
+                        setAside += failed.setAside
                     }
                 }
             }
             DrainOutcome(
                 sent = sent,
-                retryableFailures = retryableFailures,
-                parkedFailures = parkedFailures,
-                terminalFailures = terminalFailures,
+                retryableFailures = failures.count { it == FailureDisposition.Burn },
+                parkedFailures = failures.count { it == FailureDisposition.Parked },
+                terminalFailures = failures.count { it == FailureDisposition.Terminal },
                 remainingDispatchable = dao.countDispatchable(ownerUserId = owner),
                 sentEntities = sentEntities,
                 heldBack = countHeldBack(held, owner),
+                dropped = dropped,
             )
         }
+
+    /**
+     * Sends [op], the row [entity] as the server can take it; null when the sender threw.
+     *
+     * A thrown sender exception is a TRANSIENT (retryable) failure, never an instant terminal dead-letter. A raw-proxy
+     * transport fault — a dead RpcClient after the self-hosted server restarts, a dropped WebSocket — escapes as an
+     * untyped throwable that ErrorMapper misclassifies as non-retryable, permanently losing a queued position/edit on
+     * the first blip (a "never lose the user's position" violation). Treating a throw as retryable keeps the op queued
+     * to retry once the connection heals (the firehose reconnect invalidates the dead proxy); a genuinely buggy sender
+     * burns the bounded retry budget and then dead-letters — the same bounded-waste tradeoff a permanently-corrupt
+     * payload already accepts.
+     */
+    private suspend fun trySending(
+        entity: PendingOperationV2Entity,
+        op: PendingOperation,
+    ): AppResult<Unit>? =
+        try {
+            sender.send(op)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Sender threw for op ${op.clientOpId} (${op.domainName}); retrying as transient" }
+            recordFailedAttempt(
+                entity = entity,
+                failureCount = entity.failureCount + 1,
+                lastError = e::class.simpleName ?: "SenderException",
+                // A throw can come mid-send: nothing says the request didn't land.
+                mayHaveLanded = true,
+            )
+            null
+        }
+
+    /** Keeps what the server's [error] for [op] means for its row, [entity]: see [FailureDisposition]. */
+    private suspend fun recordFailure(
+        entity: PendingOperationV2Entity,
+        op: PendingOperation,
+        error: AppError,
+    ): FailedSend {
+        val disposition = classifyFailure(error, op.domainName)
+        val setAside: Set<String> =
+            when (disposition) {
+                FailureDisposition.Parked -> {
+                    // No server verdict (unreachable, or idempotent lost-response): record the attempt for
+                    // diagnostics but KEEP failureCount, so an outage can never silently exhaust an op's budget. It
+                    // stays dispatchable and re-sends on the next reachability edge.
+                    dao.update(
+                        entity.copy(
+                            lastAttemptAt = nowMillis(),
+                            lastError = error.code,
+                            mayHaveLanded = entity.mayHaveLanded || !error.isPreSend(),
+                        ),
+                    )
+                    logger.warn {
+                        "Pending op ${op.clientOpId} parked (no server verdict): ${error.code} " +
+                            "(count=${entity.failureCount}, unburned)"
+                    }
+                    emptySet()
+                }
+
+                FailureDisposition.Burn -> {
+                    // Server ANSWERED with a retryable failure (5xx): spend one attempt. A persistently-5xx-ing op
+                    // quarantines after MAX; a transient one costs ≤MAX.
+                    val newCount = entity.failureCount + 1
+                    logger.warn {
+                        "Pending op ${op.clientOpId} failed (server-answered retryable): ${error.code} (count=$newCount)"
+                    }
+                    recordFailedAttempt(
+                        entity = entity,
+                        failureCount = newCount,
+                        lastError = error.code,
+                        mayHaveLanded = true,
+                    )
+                }
+
+                FailureDisposition.Terminal -> {
+                    // Non-retryable: leap past MAX so the SQL filter never picks it up again.
+                    logger.warn { "Pending op ${op.clientOpId} dead-lettered (non-retryable): ${error.code}" }
+                    recordFailedAttempt(
+                        entity = entity,
+                        failureCount = MAX_RETRYABLE_ATTEMPTS + 1,
+                        lastError = error.code,
+                        mayHaveLanded =
+                            !provesNeverLanded(entity, error) && (entity.mayHaveLanded || !error.isRefusal()),
+                    )
+                }
+            }
+        return FailedSend(disposition, setAside)
+    }
+
+    /** What is left of [op] for the connected server. One that can't be judged goes whole, as the user made it. */
+    private suspend fun fitted(op: PendingOperation): FittedEdit =
+        try {
+            fitter.fit(op)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Couldn't fit op ${op.clientOpId} (${op.domainName}) to the server; sending it whole" }
+            FittedEdit.Whole
+        }
+
+    /**
+     * Takes [op] off the queue, and stores the heal owed when this device [needsReread] of what the server has. A heal
+     * the entity owed already had to wait for [op], so it is asked for again.
+     */
+    private suspend fun finish(
+        op: PendingOperation,
+        needsReread: Boolean,
+    ) {
+        transactionRunner.atomically {
+            dao.delete(op.clientOpId)
+            if (needsReread) requestHeal(op.domainName, op.entityId)
+        }
+        if (needsReread || dao.owesHeal(op.domainName, op.entityId)) healSignal.update { it + 1 }
+    }
 
     /**
      * How many queued ops still can't go: the [held] ones and every op behind them in their entity's queue. Each
@@ -868,6 +933,10 @@ internal class PendingOperationQueue(
         owner: String?,
     ): Boolean =
         when (awaited) {
+            Awaited.ServerAnswer -> {
+                true
+            }
+
             is Awaited.Create -> {
                 dao
                     .opsInSlot(awaited.domainName, awaited.entityId, OpKind.Create.wire)

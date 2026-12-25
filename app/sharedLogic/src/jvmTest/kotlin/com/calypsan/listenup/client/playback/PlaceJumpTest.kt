@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakePlayer
+import com.calypsan.listenup.client.test.fake.UP_TO_DATE_SERVER
 import com.calypsan.listenup.core.BookId
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -155,7 +156,7 @@ class PlaceJumpTest :
         ].forEach { case ->
             test("with ${case.server}, a jump into ${case.book} ${case.answer}") {
                 jumpSpec {
-                    if (!case.canUndoRelisten) support.supported.value = emptySet()
+                    if (!case.canUndoRelisten) support.serverAbilities.value = null
                     savePlace(bookB, PLACE_IN_B, finishedAt = 5_000L.takeIf { case.isFinished })
                     playing(bookA, PLACE_IN_A)
 
@@ -169,7 +170,7 @@ class PlaceJumpTest :
 
         test("a jump of under a minute inside the playing book offers Undo on an older server too") {
             jumpSpec {
-                support.supported.value = emptySet()
+                support.serverAbilities.value = null
                 playing(bookA, PLACE_IN_A)
 
                 val undo = jump.jump(bookA, PLACE_IN_A - 30_000)
@@ -184,7 +185,8 @@ class PlaceJumpTest :
 
         test("a book finished on another device is a finish to put back too") {
             jumpSpec {
-                support.supported.value = ServerFeature.entries.toSet() - ServerFeature.UNDO_RELISTEN
+                support.serverAbilities.value =
+                    UP_TO_DATE_SERVER.copy(features = UP_TO_DATE_SERVER.features - ServerFeature.UNDO_RELISTEN.wireKey)
                 savePlace(bookB, PLACE_IN_B)
                 server.places[bookB] = serverPlace(BOOK_MS, lastPlayedAt = NEWEST, finishedAt = 9_000L)
                 playing(bookA, PLACE_IN_A)

@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import dev.mokkery.verify.VerifyMode
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import dev.mokkery.verifySuspend
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.core.ContributorId
@@ -77,6 +81,8 @@ class ContributorDetailViewModelTest :
             val contributorFlow = MutableStateFlow<Contributor?>(null)
             val rolesFlow = MutableStateFlow<List<RoleWithBookCount>>([])
 
+            val availabilities = FakeFeatureAvailabilities()
+
             fun build(): ContributorDetailViewModel =
                 ContributorDetailViewModel(
                     contributorRepository = contributorRepository,
@@ -86,6 +92,7 @@ class ContributorDetailViewModelTest :
                     permissionsRepository = permissions,
                     contributorEditRepository = contributorEditRepository,
                     errorBus = errorBus,
+                    availabilities = availabilities,
                 )
         }
 
@@ -789,6 +796,28 @@ class ContributorDetailViewModelTest :
                     awaitItem() shouldBe failure
                     cancelAndIgnoreRemainingEvents()
                 }
+            }
+        }
+
+        test("on a server that can't keep a frame, adjusting the photo writes nothing") {
+            runTest {
+                val fixture = createFixture()
+                fixture.contributorFlow.value = createContributor()
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.9", serverVersion = "0.9.1", isAdmin = false)
+                fixture.availabilities[ServerFeature.IMAGE_FRAMING] = tooOld
+                everySuspend { fixture.contributorEditRepository.setImageFrame(any(), any()) } returns AppResult.Success(Unit)
+                val viewModel = fixture.build()
+                backgroundScope.launch { viewModel.state.collect { } }
+                viewModel.loadContributor("contributor-1")
+                advanceUntilIdle()
+
+                viewModel.adjustPhoto(ImageFrame(0.5, 0.2, 1.5))
+                advanceUntilIdle()
+
+                viewModel.state.value
+                    .shouldBeInstanceOf<ContributorDetailUiState.Ready>()
+                    .photoFraming shouldBe tooOld
+                verifySuspend(VerifyMode.not) { fixture.contributorEditRepository.setImageFrame(any(), any()) }
             }
         }
     })

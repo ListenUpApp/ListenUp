@@ -176,6 +176,7 @@ internal class JumpRig(
     inBrowser: Boolean = false,
 ) {
     val player = FakePlayer()
+    val support = FakeServerSupport()
     val positions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
@@ -183,6 +184,7 @@ internal class JumpRig(
             pendingQueue =
                 PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
             authSession = FakeAuthSession(userId = "u1"),
+            serverSupport = support,
             deviceInfo = { DeviceInfo(deviceName = "Test phone") },
             saveDispatcher = testScope.ownDispatcher,
         )
@@ -226,7 +228,6 @@ internal class JumpRig(
             },
             positionRepository = positions,
         )
-    val support = FakeServerSupport()
     val jump = PlaceJump(session.session, tracker, positions, server, support, session.books, session.auth)
 
     /** Signing out closes the book and clears the library; then another person signs in. */

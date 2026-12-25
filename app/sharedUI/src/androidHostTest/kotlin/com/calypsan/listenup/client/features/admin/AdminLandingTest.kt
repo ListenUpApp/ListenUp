@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onRoot
 import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.client.domain.model.AdminUserInfo
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.admin.AdminUiState
 import com.calypsan.listenup.client.presentation.admin.HardcoverTokenSave
 import com.calypsan.listenup.client.domain.repository.ImageRepository
@@ -118,12 +119,14 @@ class AdminLandingTest {
                     onRemoteUrlChange = {},
                     holdNewBooksForReview = false,
                     onHoldNewBooksForReviewChange = {},
+                    holdNewBooksAvailability = FeatureAvailability.Available,
                     pushNotificationsEnabled = true,
                     onPushNotificationsEnabledChange = {},
                     ratingSources = [],
                     onRatingSourceEnabledChange = { _, _ -> },
                     metadataRegion = "us",
                     onMetadataRegionChange = {},
+                    metadataRegionAvailability = FeatureAvailability.Available,
                     hardcoverSource = HardcoverSourceStatus(),
                     hardcoverTokenSave = HardcoverTokenSave.Idle,
                     hardcoverActions = HardcoverSourceActions(),

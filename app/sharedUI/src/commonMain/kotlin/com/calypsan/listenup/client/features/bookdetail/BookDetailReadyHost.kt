@@ -383,6 +383,8 @@ private fun BookDetailDialogHost(
         BookDetailDialog.MarkComplete -> {
             MarkCompleteDialog(
                 startedAtMs = state.startedAtMs,
+                startDay = state.startDayAvailability,
+                finishDay = state.finishDayAvailability,
                 onConfirm = { startedAt, finishedAt ->
                     viewModel.markComplete(startedAt = startedAt, finishedAt = finishedAt)
                     onDismiss()

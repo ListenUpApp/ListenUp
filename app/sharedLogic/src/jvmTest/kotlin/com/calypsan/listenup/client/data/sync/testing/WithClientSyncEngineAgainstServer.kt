@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import kotlinx.coroutines.flow.emptyFlow
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.client.data.sync.readingOrderOutboxBindings
 import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
@@ -706,6 +708,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                             collectionBookDao = clientDb.collectionBookDao(),
                         ),
                     bookDao = clientDb.bookDao(),
+                    server = FakeServerSupport(),
                 )
 
             // Offline-first series edits write to client Room and enqueue a "series" op;
@@ -747,6 +750,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
                     offlineEditor = offlineEditor,
                     pendingImageUploadDao = clientDb.pendingImageUploadDao(),
                     imageStorage = stubImageStorage(),
+                    serverSupport = FakeServerSupport(),
                 )
 
             // An always-online NetworkMonitor for the read repos' cache-miss RPC fallback (observeById).
@@ -849,6 +853,7 @@ internal fun withClientSyncEngineAgainstServer(block: suspend ClientEngineScope.
 
             val engine =
                 SyncEngine(
+                    serverAnswers = emptyFlow(),
                     registry = registry,
                     queue = queue,
                     state = state,

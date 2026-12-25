@@ -139,6 +139,9 @@ final class BookDetailObserver {
     private(set) var collectionError: String?
     private(set) var allCollections: [CollectionRow] = []
     private(set) var startedAtMs: Int64?
+    /// Whether the server can keep a picked start day, and a picked finish day.
+    private(set) var startDayAvailability = OptionAvailability.available
+    private(set) var finishDayAvailability = OptionAvailability.available
     private(set) var isMarkingComplete: Bool = false
     private(set) var isDiscardingProgress: Bool = false
     private(set) var isRestarting: Bool = false
@@ -372,7 +375,7 @@ final class BookDetailObserver {
 
     /// Mark the book finished on the days the reader chose in the sheet. A start day they left alone
     /// claims nothing (the server keeps the start it knows); one they picked dates the read.
-    func markFinished(started: Date, finished: Date) {
+    func markFinished(started: Date?, finished: Date) {
         let ts = Self.markCompleteTimestamps(
             started: started,
             finished: finished,
@@ -420,6 +423,8 @@ final class BookDetailObserver {
             isAddingToCollection = r.isAddingToCollection
             collectionError = r.collectionError
             startedAtMs = r.startedAtMs
+            startDayAvailability = OptionAvailability(r.startDayAvailability)
+            finishDayAvailability = OptionAvailability(r.finishDayAvailability)
             isMarkingComplete = r.isMarkingComplete
             isDiscardingProgress = r.isDiscardingProgress
             isRestarting = r.isRestarting

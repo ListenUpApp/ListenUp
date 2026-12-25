@@ -22,6 +22,8 @@ final class ContributorDetailObserver {
     private(set) var canEditMetadata: Bool = false
     /// May delete this contributor (Curate library).
     private(set) var canCurateLibrary: Bool = false
+    /// Whether the server can keep how the photo is framed.
+    private(set) var photoFraming = OptionAvailability.available
     private(set) var series: [SeriesRow] = []
     private(set) var totalDuration: String = ""
     private(set) var bookCount: Int = 0
@@ -134,6 +136,7 @@ final class ContributorDetailObserver {
             deleteRefusal = r.deleteError
             canEditMetadata = r.canEditMetadata
             canCurateLibrary = r.canCurateLibrary
+            photoFraming = OptionAvailability(r.photoFraming)
             series = r.series.map { SeriesRow($0) }
             totalDuration = r.formatTotalDuration()
             bookCount = Int(r.bookCount)
