@@ -660,6 +660,23 @@ class AccessChangedReconcileTest :
             }
         }
 
+        for (scope in [null, AccessScope(collectionIds = [], bookIds = ["b1"])]) {
+            val pass = if (scope == null) "coarse" else "delta"
+            test("a domain the server is too old to know is no failure in a $pass pass, and loses no row") {
+                withReconcileEngine { harness, db, _ ->
+                    db.activityDao().upsert(activityEntity("a1"))
+                    harness.fakeCatchUp.unknownToServer += "activities"
+
+                    harness.engine.handleAccessChanged(scope)
+
+                    val asked = harness.fakeCatchUp.coarseCalls + harness.fakeCatchUp.fetches.map { it.domain }
+                    asked.count { it == "activities" } shouldBe 1
+                    asked.count { it == "books" } shouldBe 1
+                    db.activityDao().liveIds() shouldBe ["a1"]
+                }
+            }
+        }
+
         test("delta requeue is bounded: persistent failure stops after ONE retry and a later frame still leads") {
             withReconcileEngine { harness, db, _ ->
                 val handler =
@@ -737,6 +754,9 @@ private class FakeReconcileCatchUp : CatchUp {
     /** Domains whose next N calls (targeted or coarse) fail with a retryable SyncError. Decremented per call. */
     val failNextByDomain: MutableMap<String, Int> = mutableMapOf()
 
+    /** Domains this server is too old to know. */
+    val unknownToServer: MutableSet<String> = mutableSetOf()
+
     private fun consumeFailure(domain: String): Boolean {
         val remaining = failNextByDomain[domain] ?: return false
         if (remaining <= 0) return false
@@ -753,6 +773,7 @@ private class FakeReconcileCatchUp : CatchUp {
     override suspend fun <T : Any> catchUpTransient(handler: SyncDomainHandler<T>): AppResult<Set<String>> {
         coarseCalls += handler.domainName
         if (consumeFailure(handler.domainName)) return AppResult.Failure(SyncError.SyncFailed())
+        if (handler.domainName in unknownToServer) return AppResult.Failure(SyncError.UnknownDomain(domain = handler.domainName))
         val ids = accessibleByDomain[handler.domainName].orEmpty()
         return AppResult.Success(ids)
     }
@@ -782,6 +803,7 @@ private class FakeReconcileCatchUp : CatchUp {
             pendingGate.await()
         }
         if (consumeFailure(handler.domainName)) return AppResult.Failure(SyncError.SyncFailed())
+        if (handler.domainName in unknownToServer) return AppResult.Failure(SyncError.UnknownDomain(domain = handler.domainName))
         fetchPayloadsByDomain[handler.domainName]?.let { payloads ->
             // Faithful to production fetchTransient: apply each returned payload through the handler
             // and collect the non-tombstone ids as the "still-accessible returned" set.
