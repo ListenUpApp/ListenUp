@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.presentation.profiles
 
-import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.ProfileError
 import com.calypsan.listenup.api.error.TransportError
@@ -10,6 +9,7 @@ import com.calypsan.listenup.client.data.profile.newPinRecord
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import io.kotest.core.spec.style.FunSpec
@@ -260,7 +260,7 @@ class PinSetupViewModelTest :
                 settle()
                 viewModel.offer.value shouldBe PinOffer.Change
 
-                server.supported.value -= ServerFeature.PROFILE_PIN
+                server.serverAbilities.value = serverRunning("0.1.0")
                 settle()
                 viewModel.offer.value shouldBe PinOffer.None
             }
