@@ -303,6 +303,7 @@ class PlayerSession(
         callerClaim.release()
         awaitedStarts.closed()
         retries.takenBack()
+        retries.listenOver()
         cancelLoad()
         stage.value = null
         pendingStart.value = PlaybackStart.Resume
@@ -373,6 +374,7 @@ class PlayerSession(
         if (loadedOrNull().resumesOnPlay(bookId, stage.value)) {
             resumeHeldBook(bookId, heldBookResume.plan(bookId, startAtMs, durationMs.value))
         } else {
+            retries.listenOver()
             startLoad(bookId, start)
         }
     }
@@ -567,7 +569,10 @@ class PlayerSession(
         // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
         callerClaim.release()
         val loaded = loadedOrNull() ?: return
-        retries.playPaused(loaded, pendingStart.value)
+        // A book whose Retry failed holds no place of its own any more, but is still the listen that broke off.
+        val goesOn = pendingStart.value == PlaybackStart.Resume && retries.goesOn(loaded.bookId)
+        val start = if (goesOn) PlaybackStart.GoOn else pendingStart.value
+        retries.playPaused(loaded, start)
         when (val phase = loaded.phase) {
             PlayerPhase.Playing, PlayerPhase.SleepFading -> {
                 engine.pause()
@@ -591,7 +596,7 @@ class PlayerSession(
             }
 
             PlayerPhase.Restored -> {
-                startLoad(loaded.bookId, pendingStart.value)
+                startLoad(loaded.bookId, start)
             }
 
             PlayerPhase.Finished -> {

@@ -81,10 +81,15 @@ internal class PlayerRetry(
         ask = null
     }
 
+    /** The book was closed, or starts anew from a place picked for it: there is no listen left to go on with. */
+    fun listenOver() {
+        brokenOff = null
+    }
+
     /** The listener paused a book on its way to audio: nothing is asked for, and a listen a failure broke off is over. */
     private fun pausedOnTheWay() {
         takenBack()
-        brokenOff = null
+        listenOver()
     }
 
     /** The listener pressed play/pause on [loaded], which a Play would start from [pending]. */

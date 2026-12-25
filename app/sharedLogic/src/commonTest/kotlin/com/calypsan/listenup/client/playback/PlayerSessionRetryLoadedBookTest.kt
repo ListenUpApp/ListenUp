@@ -786,6 +786,64 @@ class PlayerSessionRetryLoadedBookTest :
             }
         }
 
+        context("a listen a failure broke off, then a Retry that failed too, dismissed") {
+            fun TestScope.retryFailsAndIsDismissed(rig: PlayerSessionRig) {
+                rig.session.playBook(book, startAtMs = 150_000)
+                runCurrent()
+                loseTheStream(rig)
+                rig.failLoads()
+                rig.session.retry()
+                runCurrent()
+                rig.session.dismissError()
+                runCurrent()
+                rig.loaded.phase shouldBe PlayerPhase.Restored
+                rig.engine.loadResult = serverAnswers
+            }
+
+            test("the bar's Play goes on with it") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.GoOn)
+                }
+            }
+
+            test("the bar's Play starts where the listener moved it since, still the same listen") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig)
+                    rig.session.seekTo(100_000)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.At(100_000, isGoingOn = true))
+                }
+            }
+
+            test("a chapter tap is a new listen, from its tap on") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig)
+                    rig.failLoads()
+                    rig.session.playBook(book, startAtMs = 200_000)
+                    runCurrent()
+                    rig.session.brokenOffBookId shouldBe null
+                }
+            }
+
+            test("closing the book ends it: loaded again, its Play is a new listen") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig)
+                    rig.session.closeBook()
+                    runCurrent()
+                    rig.session.brokenOffBookId shouldBe null
+                    rig.loadedBooks.setLoaded(book)
+                    runCurrent()
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
+                }
+            }
+        }
+
         context("the bar's Retry is the same Retry") {
             test("it starts a refused chapter tap from that chapter, and loads once more when its probe heals") {
                 withPlayer { rig ->
