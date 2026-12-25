@@ -24,11 +24,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the app offers someone about their own PIN, in their own library. */
-enum class PinOffer {
+sealed interface PinOffer {
     /** Their server knows no PINs, so nothing about profiles shows at all. */
-    NOTHING,
-    ADD,
-    CHANGE,
+    data object None : PinOffer
+
+    data object Add : PinOffer
+
+    data object Change : PinOffer
 }
 
 /** What someone sets out to do about their PIN. */
@@ -109,11 +111,11 @@ class PinSetupViewModel internal constructor(
             hasOne,
             ->
             when {
-                !isSupported -> PinOffer.NOTHING
-                hasOne -> PinOffer.CHANGE
-                else -> PinOffer.ADD
+                !isSupported -> PinOffer.None
+                hasOne -> PinOffer.Change
+                else -> PinOffer.Add
             }
-        }.stateIn(viewModelScope, WhileSubscribedForUi, PinOffer.NOTHING)
+        }.stateIn(viewModelScope, WhileSubscribedForUi, PinOffer.None)
 
     private var goal = PinGoal.OWN_PIN
     private var firstName = ""

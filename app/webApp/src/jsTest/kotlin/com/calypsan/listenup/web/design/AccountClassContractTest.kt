@@ -223,7 +223,7 @@ private fun editProfileShapes(): Map<String, @Composable () -> Unit> {
     fun form(
         state: EditProfileUiState,
         saveError: String? = null,
-        pinOffer: PinOffer = PinOffer.NOTHING,
+        pinOffer: PinOffer = PinOffer.None,
     ): @Composable () -> Unit =
         {
             EditProfilePage(state, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, saveError, pinOffer)
@@ -239,7 +239,7 @@ private fun editProfileShapes(): Map<String, @Composable () -> Unit> {
             form(editing(avatarChange = AvatarChange.RevertToAuto, hasImageAvatar = true)),
         "editProfile #4: form(EditProfileUiState.Error(No user da" to form(EditProfileUiState.Error("No user data available")),
         "editProfile #5: form(EditProfileUiState.Loading)" to form(EditProfileUiState.Loading),
-        "editProfile #6: with a PIN to add" to form(editing(tagline = "Counting on it."), pinOffer = PinOffer.ADD),
+        "editProfile #6: with a PIN to add" to form(editing(tagline = "Counting on it."), pinOffer = PinOffer.Add),
         "editProfile #7: a wrong PIN in the dialog" to {
             PinDialog(
                 state = PinSetupUiState.EnterCurrentPin(isOnline = false, problem = PinProblem.Wrong(2, isOffline = false)),

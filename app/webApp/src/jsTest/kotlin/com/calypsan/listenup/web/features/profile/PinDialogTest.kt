@@ -48,7 +48,7 @@ class PinDialogTest :
 
         suspend fun show(
             state: MutableStateFlow<PinSetupUiState>,
-            offer: PinOffer = PinOffer.ADD,
+            offer: PinOffer = PinOffer.Add,
             submitted: MutableList<Pair<String, String>> = mutableListOf(),
             onForgotPin: () -> Unit = {},
         ): HTMLElement {
@@ -133,7 +133,7 @@ class PinDialogTest :
         test("a wrong current PIN empties, says how many tries are left, and can be forgotten") {
             var forgot = false
             val state = MutableStateFlow<PinSetupUiState>(PinSetupUiState.EnterCurrentPin(isOnline = true))
-            val host = show(state, offer = PinOffer.CHANGE, onForgotPin = { forgot = true })
+            val host = show(state, offer = PinOffer.Change, onForgotPin = { forgot = true })
             type("pin-proof", "1111")
             state.value = PinSetupUiState.EnterCurrentPin(isOnline = true, problem = PinProblem.Wrong(2, isOffline = false))
             awaitFrame()
@@ -148,7 +148,7 @@ class PinDialogTest :
 
         test("a proven current PIN isn't asked for again when the server couldn't be reached") {
             val state = MutableStateFlow<PinSetupUiState>(PinSetupUiState.EnterCurrentPin(isOnline = true))
-            val host = show(state, offer = PinOffer.CHANGE)
+            val host = show(state, offer = PinOffer.Change)
             state.value = PinSetupUiState.ChoosePin(PinGoal.OWN_PIN, problem = NewPinProblem.NO_SERVER)
             awaitFrame()
 
@@ -178,7 +178,7 @@ class PinDialogTest :
         }
 
         test("the page offers a PIN only where the server knows them") {
-            for ([offer, label] in [PinOffer.NOTHING to null, PinOffer.ADD to "Add a PIN", PinOffer.CHANGE to "Change PIN"]) {
+            for ([offer, label] in [PinOffer.None to null, PinOffer.Add to "Add a PIN", PinOffer.Change to "Change PIN"]) {
                 val host = document.createElement("div") as HTMLElement
                 document.body!!.appendChild(host)
                 renderComposable(root = host) {

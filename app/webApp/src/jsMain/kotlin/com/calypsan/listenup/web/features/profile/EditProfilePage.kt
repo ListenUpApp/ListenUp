@@ -86,8 +86,8 @@ fun EditProfilePage(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     saveError: String? = null,
-    /** [PinOffer.NOTHING] on a server that knows no PINs, where nothing about them shows. */
-    pinOffer: PinOffer = PinOffer.NOTHING,
+    /** [PinOffer.None] on a server that knows no PINs, where nothing about them shows. */
+    pinOffer: PinOffer = PinOffer.None,
     onSetPin: () -> Unit = {},
 ) {
     val guard = rememberUnsavedWorkGuard(dirty = (state as? EditProfileUiState.Ready)?.isDirty == true)
@@ -227,7 +227,7 @@ private fun ReadyForm(
                 )
             }
         }
-        if (pinOffer != PinOffer.NOTHING) PinSection(hasPin = pinOffer == PinOffer.CHANGE, onSetPin = onSetPin)
+        if (pinOffer != PinOffer.None) PinSection(hasPin = pinOffer == PinOffer.Change, onSetPin = onSetPin)
         EditActions(state, onCancel)
     }
 }

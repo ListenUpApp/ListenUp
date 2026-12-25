@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.emptyFlow
 
 /** A PIN setup over states a spec moves by hand. */
 fun fixedPinSetup(
-    offer: PinOffer = PinOffer.NOTHING,
+    offer: PinOffer = PinOffer.None,
     state: StateFlow<PinSetupUiState> = MutableStateFlow(PinSetupUiState.Closed),
     onStart: () -> Unit = {},
     onSubmit: (String, String) -> Unit = { _, _ -> },

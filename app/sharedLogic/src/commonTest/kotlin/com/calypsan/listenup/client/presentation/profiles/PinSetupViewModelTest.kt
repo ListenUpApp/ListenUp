@@ -252,17 +252,17 @@ class PinSetupViewModelTest :
             setup(hasPin = false) {
                 scope.backgroundScope.launch { viewModel.offer.collect {} }
                 settle()
-                viewModel.offer.value shouldBe PinOffer.ADD
+                viewModel.offer.value shouldBe PinOffer.Add
 
                 start(PinGoal.OWN_PIN)
                 viewModel.enterPassword(PASSWORD)
                 repeat(2) { viewModel.choosePin(NEW_PIN) }
                 settle()
-                viewModel.offer.value shouldBe PinOffer.CHANGE
+                viewModel.offer.value shouldBe PinOffer.Change
 
                 server.supported.value -= ServerFeature.PROFILE_PIN
                 settle()
-                viewModel.offer.value shouldBe PinOffer.NOTHING
+                viewModel.offer.value shouldBe PinOffer.None
             }
         }
 

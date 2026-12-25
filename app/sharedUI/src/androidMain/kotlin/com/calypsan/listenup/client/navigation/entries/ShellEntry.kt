@@ -276,7 +276,7 @@ private fun profileMenuEntry(
     val playing by player.uiState.collectAsStateWithLifecycle()
     val profiles = LocalDeviceProfiles.current
     // People already sharing can always switch, even if the server has gone back to an older version.
-    if (profiles == null || (offer == PinOffer.NOTHING && !profiles.isShared)) return null
+    if (profiles == null || (offer == PinOffer.None && !profiles.isShared)) return null
     return ProfileMenuEntry(
         isShared = profiles.isShared,
         isPlaying = (playing as? PlayerUiState.Loaded)?.phase == PlayerPhase.Playing,

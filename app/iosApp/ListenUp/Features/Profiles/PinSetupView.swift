@@ -53,9 +53,9 @@ final class PinSetupObserver {
 }
 
 extension PinOfferValue {
-    init(_ offer: PinOffer) {
-        self = switch offer {
-        case .nothing: .nothing
+    init(_ offer: any PinOffer) {
+        self = switch offer.sealedType() {
+        case .none: .nothing
         case .add: .add
         case .change: .change
         }

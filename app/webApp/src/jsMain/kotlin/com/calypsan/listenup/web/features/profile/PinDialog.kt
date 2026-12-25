@@ -53,7 +53,7 @@ internal fun PinDialogRoute(session: PinSetupSession) {
     LaunchedEffect(state) {
         when (val now = state) {
             PinSetupUiState.Starting -> {
-                hadPin = offer == PinOffer.CHANGE
+                hadPin = offer == PinOffer.Change
             }
 
             is PinSetupUiState.Saved -> {

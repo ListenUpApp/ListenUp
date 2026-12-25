@@ -103,7 +103,8 @@ struct PeopleView: View {
         } else if isManaging {
             Image(systemName: "minus.circle.fill").foregroundStyle(.red).imageScale(.large)
         } else {
-            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(.tertiaryLabel))
         }
     }
 
@@ -176,7 +177,7 @@ struct PeopleView: View {
     @ViewBuilder
     private func details(_ face: ProfileFaceValue) -> some View {
         if let email = face.email {
-            Text(email).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            Text(email).font(.footnote).foregroundStyle(Color.secondary).lineLimit(1).truncationMode(.middle)
         }
         if face.needsSignIn {
             Label(String(localized: "profiles.list_sign_in_again"), systemImage: "exclamationmark.triangle.fill")

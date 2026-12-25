@@ -137,7 +137,7 @@ fun EditProfileScreen(
     pickResult: AvatarPick? = null,
     onPickConsumed: () -> Unit = {},
     viewModel: EditProfileViewModel = koinViewModel(),
-    pinOffer: PinOffer = PinOffer.NOTHING,
+    pinOffer: PinOffer = PinOffer.None,
     onSetPin: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -332,8 +332,8 @@ private fun PinCard(
     offer: PinOffer,
     onSetPin: () -> Unit,
 ) {
-    if (offer == PinOffer.NOTHING) return
-    val hasPin = offer == PinOffer.CHANGE
+    if (offer == PinOffer.None) return
+    val hasPin = offer == PinOffer.Change
     val haptics = LocalHaptics.current
     ProfileSectionCard(
         title = stringResource(Res.string.profiles_pin_section),
