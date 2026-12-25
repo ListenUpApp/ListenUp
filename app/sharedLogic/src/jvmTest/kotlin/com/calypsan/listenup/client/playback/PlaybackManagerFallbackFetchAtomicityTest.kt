@@ -92,6 +92,7 @@ class PlaybackManagerFallbackFetchAtomicityTest :
                     chapterDao = db.chapterDao(),
                     imageStorage = mock(),
                     progressTracker = buildProgressTracker(),
+                    partsOnRecord = NoPartsOnRecord,
                     tokenProvider = mock(),
                     deviceContext = DeviceContext(type = DeviceType.Phone),
                     downloadService = mock(),

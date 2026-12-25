@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 
@@ -21,3 +22,13 @@ internal fun playingPart(
     bookDurationMs = bookDurationMs,
     chosenAtMs = chosenAtMs,
 )
+
+/** No book has parts. */
+internal object NoPartsOnRecord : PartsOnRecord {
+    override suspend fun find(entryId: ReadingOrderEntryId): PlayingPart? = null
+
+    override suspend fun lastPlaceIn(
+        part: PlayingPart,
+        saved: SavedPlace?,
+    ): Long? = null
+}

@@ -1,13 +1,12 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.api.dto.auth.DeviceInfo
-import com.calypsan.listenup.api.dto.auth.SessionId
-import com.calypsan.listenup.api.dto.auth.UserId
-import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedPlayback
 import com.calypsan.listenup.api.dto.RecordPositionRequest
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
@@ -25,7 +24,9 @@ import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakePlayer
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -98,6 +99,7 @@ internal fun serverPlace(
     positionMs: Long,
     lastPlayedAt: Long,
     finishedAt: Long? = null,
+    entryId: ReadingOrderEntryId? = null,
 ) = PlaybackPositionSyncPayload(
     id = "p",
     bookId = bookB.value,
@@ -107,6 +109,7 @@ internal fun serverPlace(
     playbackSpeed = 1f,
     currentChapterId = null,
     finishedAt = finishedAt,
+    readingOrderEntryId = entryId?.value,
     revision = 1L,
     updatedAt = lastPlayedAt,
     createdAt = 1L,
@@ -354,6 +357,7 @@ internal class JumpRig(
         finishedAt: Long? = null,
         startedAt: Long = 1_000L,
         lastPlayedAt: Long = 3_000L,
+        entryId: ReadingOrderEntryId? = null,
     ) = db.playbackPositionDao().save(
         PlaybackPositionEntity(
             bookId = bookId,
@@ -366,6 +370,7 @@ internal class JumpRig(
             isFinished = finishedAt != null,
             finishedAt = finishedAt,
             startedAt = startedAt,
+            readingOrderEntryId = entryId?.value,
         ),
     )
 

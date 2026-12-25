@@ -72,6 +72,7 @@ class PlaybackPreparer internal constructor(
     private val chapterDao: ChapterDao,
     private val imageStorage: ImageStorage,
     private val progressTracker: ProgressTracker,
+    partsOnRecord: PartsOnRecord,
     private val tokenProvider: AudioTokenProvider,
     private val deviceContext: DeviceContext,
     private val downloadService: DownloadService,
@@ -82,6 +83,7 @@ class PlaybackPreparer internal constructor(
     private val localPreferences: LocalPreferences,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
+    private val partToPlay = PartToPlay(progressTracker.parts, partsOnRecord)
     private val timelineBuilder =
         PlaybackTimelineBuilder(
             downloadService = downloadService,
@@ -252,24 +254,13 @@ class PlaybackPreparer internal constructor(
         val resolved = resolveResumePosition(savedPosition, serverPosition)
         progressTracker.places.foundPlaces(bookId, local = savedPosition, server = serverPosition)
 
+        val part = partToPlay.decide(bookId, resolved, timeline.totalDurationMs)
         val resumePositionMs =
-            startPositionMs(
-                start = start,
-                resolved = resolved,
-                chapters = chapters,
-                totalDurationMs = timeline.totalDurationMs,
-            )
-        // The saved position a Resume starts back from. Any other start is exactly where it begins.
-        val resumedFromMs =
-            resolved
-                ?.takeIf { (start == PlaybackStart.Resume || start == PlaybackStart.GoOn) && !it.isFinished }
-                ?.positionMs
-                ?: resumePositionMs
-        progressTracker.noteStartOffset(bookId, startMs = resumePositionMs, resumedFromMs = resumedFromMs)
-        // Starting a finished book over is a new listen-through: clear the flag now, or every later
-        // open would take the re-read branch again and throw away how far the listener got.
-        // The flag alone is right here: ProgressTracker.isInEndCredits sets it for a book left in its credits.
-        if (resolved?.isFinished == true) startFinished(bookId, start, resumePositionMs)
+            if (part != null) {
+                startPart(part, start, resolved, chapters)
+            } else {
+                startBook(bookId, start, resolved, chapters, timeline.totalDurationMs)
+            }
 
         val resumeSpeed =
             if (savedPosition != null && savedPosition.hasCustomSpeed) {
@@ -316,6 +307,70 @@ class PlaybackPreparer internal constructor(
                 serverConversion = buildResult.serverConversion,
             ),
         )
+    }
+
+    /** Starts [bookId] itself where [start] says, given the reconciled [resolved] row, and answers where that is. */
+    private suspend fun startBook(
+        bookId: BookId,
+        start: PlaybackStart,
+        resolved: ResolvedResumePosition?,
+        chapters: List<Chapter>,
+        totalDurationMs: Long,
+    ): Long {
+        val startMs = startPositionMs(start, resolved, chapters, totalDurationMs)
+        // The saved position a Resume starts back from. Any other start is exactly where it begins.
+        val resumedFromMs =
+            resolved
+                ?.takeIf { (start == PlaybackStart.Resume || start == PlaybackStart.GoOn) && !it.isFinished }
+                ?.positionMs
+                ?: startMs
+        progressTracker.noteStartOffset(bookId, startMs = startMs, resumedFromMs = resumedFromMs)
+        // Starting a finished book over is a new listen-through: clear the flag now, or every later
+        // open would take the re-read branch again and throw away how far the listener got.
+        // The flag alone is right here: ProgressTracker.isInEndCredits sets it for a book left in its credits.
+        if (resolved?.isFinished == true) startFinished(bookId, start, startMs)
+        return startMs
+    }
+
+    /**
+     * Starts [part] where [start] says, and answers where that is. It stays inside the part, the rewind included. A
+     * finished book stays finished: hearing one part again is no new listen of the book.
+     */
+    private suspend fun startPart(
+        part: PlayingPart,
+        start: PlaybackStart,
+        resolved: ResolvedResumePosition?,
+        chapters: List<Chapter>,
+    ): Long {
+        val placeMs = partToPlay.placeIn(part, start, resolved)
+        val pickedMs =
+            when (start) {
+                PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
+                    val rewindMs = resolved?.let { rewindSince(it.lastPlayedAtMs) } ?: 0L
+                    (placeMs - rewindMs).coerceAtLeast(part.startMs)
+                }
+
+                is PlaybackStart.At -> {
+                    part.clamp(start.positionMs)
+                }
+
+                is PlaybackStart.Moved -> {
+                    landingMs(
+                        fromMs = placeMs,
+                        moves = start.moves,
+                        chapters = chapters,
+                        durationMs = part.bookDurationMs,
+                        part = part,
+                    )
+                }
+            }
+        // There is nothing to play at its end, so a start there is Play after the end: over from the beginning.
+        val startMs = pickedMs.takeUnless(part::isAtEnd) ?: part.startMs
+        val resumedFromMs = if (start is PlaybackStart.At || start is PlaybackStart.Moved) startMs else placeMs
+        progressTracker.noteStartOffset(part.bookId, startMs = startMs, resumedFromMs = resumedFromMs)
+        // Picking a part is picking a place: the newest one, as soon as it plays.
+        if (start == PlaybackStart.Part) progressTracker.noteJump(part.bookId, startMs)
+        return startMs
     }
 
     /** A finished book starts at [positionMs]: a new listen, unless [start] goes on with the last one. */
@@ -374,7 +429,8 @@ class PlaybackPreparer internal constructor(
         totalDurationMs: Long,
     ): Long =
         when (start) {
-            PlaybackStart.Resume -> {
+            // A part to start is a part to play, so the book itself is never started that way.
+            PlaybackStart.Resume, PlaybackStart.Part -> {
                 resumeStartPositionMs(resolved)
             }
 
@@ -420,17 +476,15 @@ class PlaybackPreparer internal constructor(
             logger.info { "Book is finished - starting from beginning for re-read" }
             return 0L
         }
-        val rewindMs =
-            if (localPreferences.autoRewindEnabled.value) {
-                autoRewindMs(nowMillis() - resolved.lastPlayedAtMs)
-            } else {
-                0L
-            }
+        val rewindMs = rewindSince(resolved.lastPlayedAtMs)
         if (rewindMs > 0) {
             logger.debug { "Auto-rewind: backing up ${rewindMs}ms from ${resolved.positionMs}" }
         }
         return (resolved.positionMs - rewindMs).coerceAtLeast(0L)
     }
+
+    private fun rewindSince(lastPlayedAtMs: Long): Long =
+        if (localPreferences.autoRewindEnabled.value) autoRewindMs(nowMillis() - lastPlayedAtMs) else 0L
 
     private suspend fun loadAudioFiles(
         bookId: BookId,

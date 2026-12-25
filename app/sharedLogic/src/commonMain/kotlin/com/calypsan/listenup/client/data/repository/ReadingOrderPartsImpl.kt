@@ -344,7 +344,7 @@ private fun ReadingOrderPartEntity.changedTo(new: CheckedPart): ReadingOrderPart
         chaptersLost = false,
     )
 
-private fun ReadingOrderPartMarkEntity?.toMark(): PartMark =
+internal fun ReadingOrderPartMarkEntity?.toMark(): PartMark =
     PartMark(finishedAtMs = this?.finishedAt, countsFromMs = this?.countsFrom)
 
 private fun notAPart(part: ReadingOrderPart) =

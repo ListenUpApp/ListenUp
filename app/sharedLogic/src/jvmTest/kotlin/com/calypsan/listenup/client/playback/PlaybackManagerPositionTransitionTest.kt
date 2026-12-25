@@ -108,6 +108,7 @@ class PlaybackManagerPositionTransitionTest :
                         chapterDao = db.chapterDao(),
                         imageStorage = imageStorage,
                         progressTracker = progressTracker,
+                        partsOnRecord = NoPartsOnRecord,
                         tokenProvider = tokenProvider,
                         deviceContext = DeviceContext(type = DeviceType.Phone),
                         downloadService = downloadService,

@@ -112,6 +112,7 @@ internal fun realPlaybackManager(
                 chapterDao = db.chapterDao(),
                 imageStorage = imageStorage,
                 progressTracker = tracker,
+                partsOnRecord = realPartsOnRecord(db),
                 tokenProvider = tokenProvider,
                 deviceContext = DeviceContext(type = DeviceType.Phone),
                 downloadService = downloadService,

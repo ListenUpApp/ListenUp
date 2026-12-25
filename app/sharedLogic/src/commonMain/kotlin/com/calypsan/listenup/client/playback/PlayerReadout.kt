@@ -104,7 +104,7 @@ internal class PlayerReadout(
             flow4 = roomDurationMs,
         ) { start, saved, chapters, duration ->
             when (start) {
-                PlaybackStart.Resume, PlaybackStart.GoOn -> {
+                PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
                     null
                 }
 

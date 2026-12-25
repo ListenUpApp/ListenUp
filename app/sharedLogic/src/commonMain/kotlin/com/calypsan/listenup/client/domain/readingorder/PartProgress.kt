@@ -83,13 +83,7 @@ internal fun partProgressOf(
     isPlaying: Boolean = false,
     entryId: ReadingOrderEntryId? = null,
 ): PartProgress {
-    val countsFrom = maxOf(mark.countsFromMs ?: 0, book.countsFromMs ?: 0)
-    val heard =
-        book.spans
-            .filter { it.startedAtMs >= countsFrom }
-            .mapNotNull { span -> span.stretch.within(part)?.let { span.copy(stretch = it) } }
-
-    val place = book.place?.takeIf { it.savedAtMs >= countsFrom }
+    val [heard, place] = book.countedIn(part, mark)
 
     // Discarding progress ends a finish by itself, so one that is still there is newer.
     val bookFinishedAt = book.finishedAtMs?.takeIf { mark.countsFromMs == null }
@@ -120,6 +114,35 @@ private fun SavedPlace?.isWellInto(
 ): Boolean =
     this != null && entryId != null && this.entryId == entryId &&
         positionMs > part.startMs + REWOUND_MS && positionMs < part.endMs
+
+/**
+ * Where to go on in [part] when the listener picks it: the last place they reached inside it, or null when it starts at
+ * its beginning, because there is none or they are done with it.
+ */
+internal fun placeToGoOnFrom(
+    part: BookStretch,
+    book: BookListening,
+    mark: PartMark,
+): Long? {
+    if (partProgressOf(part, book, mark) is PartProgress.Finished) return null
+    val [heard, place] = book.countedIn(part, mark)
+    return lastPlaceIn(part, heard, place).takeIf { it > part.startMs }
+}
+
+/** What was heard inside [part] and where the book was left, leaving out all from before the listener started afresh. */
+private fun BookListening.countedIn(
+    part: BookStretch,
+    mark: PartMark,
+): BookListening {
+    val countsFrom = maxOf(mark.countsFromMs ?: 0, countsFromMs ?: 0)
+    return copy(
+        spans =
+            spans
+                .filter { it.startedAtMs >= countsFrom }
+                .mapNotNull { span -> span.stretch.within(part)?.let { span.copy(stretch = it) } },
+        place = place?.takeIf { it.savedAtMs >= countsFrom },
+    )
+}
 
 /** This mark once the part is marked as finished. */
 internal fun PartMark.markedFinished(nowMs: Long): PartMark = copy(finishedAtMs = nowMs)

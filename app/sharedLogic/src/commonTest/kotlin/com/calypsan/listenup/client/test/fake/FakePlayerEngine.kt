@@ -67,7 +67,7 @@ class FakePlayerEngine : PlayerEngine {
             // preparedPositionMs stands for where the preparer's reconcile lands; moves replay from it.
             setPosition(
                 when (start) {
-                    PlaybackStart.Resume, PlaybackStart.GoOn -> {
+                    PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
                         preparedPositionMs
                     }
 

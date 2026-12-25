@@ -5,7 +5,6 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 
 /**
  * What the loaded book is played as: a part of it, as an entry in a reading order, or the book itself.
@@ -22,6 +21,9 @@ class PlayingParts {
     /** The book chosen to be played as itself, and when, in epoch milliseconds. */
     private val chosenBook = atomic<Pair<BookId, Long>?>(null)
 
+    /** The book whose choice has not started yet. */
+    private val justChosen = atomic<BookId?>(null)
+
     /** What each book last sounded as; a null part is the book itself. */
     private val heard = atomic(emptyMap<BookId, PlayingPart?>())
 
@@ -31,6 +33,7 @@ class PlayingParts {
     /** The listener chose [part]. */
     internal fun choose(part: PlayingPart) {
         chosenBook.value = null
+        justChosen.value = part.bookId
         loaded.value = part
     }
 
@@ -40,6 +43,7 @@ class PlayingParts {
         atMs: Long,
     ) {
         chosenBook.value = bookId to atMs
+        justChosen.value = bookId
         loaded.value = null
     }
 
@@ -49,28 +53,47 @@ class PlayingParts {
         atMs: Long,
     ) {
         chooseBook(bookId, atMs)
+        justChosen.value = null
         heard.update { it + (bookId to null) }
     }
 
     /** Nothing is loaded. */
     internal fun clear() {
         chosenBook.value = null
+        justChosen.value = null
         loaded.value = null
     }
 
-    /** When the listener chose what [bookId] is played as; 0 when this device doesn't know. */
-    internal fun chosenAtMs(bookId: BookId): Long =
-        of(bookId)?.chosenAtMs ?: chosenBook.value?.takeIf { [id, _] -> id == bookId }?.second ?: 0L
+    /**
+     * Whether the listener chose here what [bookId] is played as, after a place saved at [savedAtMs]. Until it starts,
+     * their choice stands whatever other devices' clocks say.
+     */
+    internal fun isNewerChoice(
+        bookId: BookId,
+        savedAtMs: Long,
+    ): Boolean {
+        val chosenAtMs = of(bookId)?.chosenAtMs ?: chosenBook.value?.takeIf { [id, _] -> id == bookId }?.second
+        return chosenAtMs != null && (justChosen.value == bookId || savedAtMs <= chosenAtMs)
+    }
 
-    /** The part being played has changed, or more is known of it: a new name, other chapters, the length of its book. */
-    internal fun refresh(part: PlayingPart) {
-        loaded.update { current ->
-            if (current?.entryId == part.entryId) part.copy(chosenAtMs = current.chosenAtMs) else current
-        }
+    /**
+     * [bookId] is about to be played as [part], or as itself: what the listener chose, with what is known of it now, or
+     * what another device made of it since.
+     */
+    internal fun settle(
+        bookId: BookId,
+        part: PlayingPart?,
+    ) {
+        loaded.value = part
+        if (part != null) chosenBook.value = null
+        if (justChosen.value != bookId) justChosen.value = null
     }
 
     /** [bookId] starts to sound as what was chosen. */
-    internal fun started(bookId: BookId) = heard.update { it + (bookId to of(bookId)) }
+    internal fun started(bookId: BookId) {
+        if (justChosen.value == bookId) justChosen.value = null
+        heard.update { it + (bookId to of(bookId)) }
+    }
 
     /** The part [bookId] was last heard as, or is about to be; null for the book itself. */
     internal fun heardAs(bookId: BookId): PlayingPart? {

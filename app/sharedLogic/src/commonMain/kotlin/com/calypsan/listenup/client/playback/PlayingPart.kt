@@ -1,10 +1,9 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.domain.FinishedPolicy
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 /** Seeking to the very end of a part would already be the first moment of the next chapter. */
 private const val SHORT_OF_THE_END_MS = 1L
@@ -28,16 +27,14 @@ private const val CREDITS_MARGIN_MS = 1_000L
  * @property chosenAtMs when the listener chose it, in epoch milliseconds: a place in the book itself that another device
  *   saved later is newer than that choice.
  */
-@Serializable
 data class PlayingPart(
-    @SerialName("entryId")
     val entryId: ReadingOrderEntryId,
     val bookId: BookId,
     val name: String,
     val startMs: Long,
     val endMs: Long,
     val bookDurationMs: Long,
-    val chosenAtMs: Long,
+    val chosenAtMs: Long = 0L,
 ) {
     /** The last place in the part, where the player stops. */
     val stopMs: Long get() = endMs - SHORT_OF_THE_END_MS
@@ -74,3 +71,14 @@ data class PlayingPart(
     /** [placeMs] when the part can go on from there; null when that is its end, or outside it. */
     fun goingOnFrom(placeMs: Long): Long? = placeMs.takeIf { it >= startMs && it < stopMs - AT_THE_END_MS }
 }
+
+/** This entry as the player plays it, in a book of [bookDurationMs], or 0 when that isn't known yet. */
+internal fun ReadingOrderEntry.Part.toPlayingPart(bookDurationMs: Long) =
+    PlayingPart(
+        entryId = id,
+        bookId = bookId,
+        name = name,
+        startMs = stretch.startMs,
+        endMs = stretch.endMs,
+        bookDurationMs = bookDurationMs,
+    )
