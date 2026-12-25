@@ -35,6 +35,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.profiles_outside_widget
+import listenup.composeapp.generated.resources.profiles_outside_widget_short
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +104,7 @@ internal class NowListeningWidget : GlanceAppWidget() {
         id: GlanceId,
     ) {
         val chooseProfile = getString(Res.string.profiles_outside_widget)
+        val chooseProfileShort = getString(Res.string.profiles_outside_widget_short)
         val source = withTimeoutOrNull(CONTENT_WITHIN) { widgetSource.first { it != WidgetSource.Starting } }
         val feed = (source as? WidgetSource.Listener)?.feed
         val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { feed?.usesWallpaperColors?.first() } ?: false
@@ -114,7 +116,7 @@ internal class NowListeningWidget : GlanceAppWidget() {
             val model by openModel
                 .collectAsState((widgetSource.value as? WidgetSource.Listener)?.run { this.feed.model.value })
             if (now == WidgetSource.Nobody) {
-                ChooseProfileContent(chooseProfile, actions)
+                ChooseProfileContent(chooseProfile, chooseProfileShort, actions)
             } else {
                 WidgetContent(model, actions, loadingUsesWallpaper = usesWallpaper)
             }

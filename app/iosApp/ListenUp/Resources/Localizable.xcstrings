@@ -29393,6 +29393,17 @@
         }
       }
     },
+    "profiles.outside_widget_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a profile"
+          }
+        }
+      }
+    },
     "profiles.password_failed": {
       "extractionState": "manual",
       "localizations": {

@@ -2673,6 +2673,7 @@ One beautiful library.</string>
     <string name="profiles_outside_push_text">Switch to your profile to see it.</string>
     <string name="profiles_outside_push_title">Something new in ListenUp</string>
     <string name="profiles_outside_widget">Open ListenUp to choose a profile</string>
+    <string name="profiles_outside_widget_short">Choose a profile</string>
     <string name="profiles_password_failed">Something went wrong. Try again.</string>
     <string name="profiles_password_forgot_text">Then you’ll choose a new PIN. Use %1$s’s ListenUp password.</string>
     <string name="profiles_password_forgot_title">Enter your password</string>

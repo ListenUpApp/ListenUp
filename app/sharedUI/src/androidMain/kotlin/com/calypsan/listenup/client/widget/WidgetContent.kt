@@ -118,17 +118,21 @@ internal fun WidgetContent(
     }
 }
 
-/** The widget while nobody's profile is open: no book and no cover, only [words] and the way into the app. */
+/**
+ * The widget while nobody's profile is open: no book and no cover, only [words] and the way into the app. The smallest
+ * sizes have room for [shortWords] alone.
+ */
 @Composable
 internal fun ChooseProfileContent(
     words: String,
+    shortWords: String,
     actions: WidgetActions?,
 ) {
     val fontScale = LocalContext.current.resources.configuration.fontScale
     val layout = widgetLayout(LocalSize.current, fontScale, hasUpNext = false)
     val colors = widgetColors(usesWallpaperColors = false)
     Surface(colors = colors, layout = layout, onClick = actions?.openApp(), label = words) {
-        Invitation(layout, colors, Invite.chooseProfile(words))
+        Invitation(layout, colors, Invite.chooseProfile(words, shortWords))
     }
 }
 
@@ -501,10 +505,12 @@ private data class Invite(
                 }
             }
 
-        fun chooseProfile(words: String) =
-            Invite(title = words, shortTitle = words, hint = null, hintFitsSquare = false) { side, _ ->
-                Image(ImageProvider(R.drawable.widget_app_mark), null, GlanceModifier.size(side))
-            }
+        fun chooseProfile(
+            words: String,
+            shortWords: String,
+        ) = Invite(title = words, shortTitle = shortWords, hint = null, hintFitsSquare = false) { side, _ ->
+            Image(ImageProvider(R.drawable.widget_app_mark), null, GlanceModifier.size(side))
+        }
 
         fun signIn(strings: WidgetStrings) =
             Invite(

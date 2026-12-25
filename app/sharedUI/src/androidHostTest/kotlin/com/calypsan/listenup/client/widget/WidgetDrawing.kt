@@ -97,7 +97,7 @@ private class StillWidget(
         if (words == null) {
             WidgetContent(picture.model, AppWidgetActions(context), picture.loadingUsesWallpaper)
         } else {
-            ChooseProfileContent(words, AppWidgetActions(context))
+            ChooseProfileContent(words, "Choose a profile", AppWidgetActions(context))
         }
     }
 }
