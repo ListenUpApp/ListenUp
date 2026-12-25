@@ -306,7 +306,7 @@ private fun UserAvatarMenuContent(
  * @property isPlaying A book is playing, which switching stops: the row says so, and nothing has to interrupt later.
  */
 @Immutable
-class ProfileMenuEntry(
+data class ProfileMenuEntry(
     val isShared: Boolean,
     val isPlaying: Boolean,
     val onClick: () -> Unit,

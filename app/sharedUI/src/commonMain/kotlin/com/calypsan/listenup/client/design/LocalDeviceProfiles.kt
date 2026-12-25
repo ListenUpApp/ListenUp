@@ -14,7 +14,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * @property device What to call this device in a sentence: "phone" or "tablet".
  */
 @Immutable
-class DeviceProfiles(
+data class DeviceProfiles(
     val isShared: Boolean,
     val firstName: String,
     val device: String,

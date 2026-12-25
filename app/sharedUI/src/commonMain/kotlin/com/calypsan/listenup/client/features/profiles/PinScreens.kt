@@ -103,7 +103,7 @@ internal fun EnterPinScreen(
 ) {
     val problem = state.problem
     if (problem == PinProblem.CantCheck) {
-        CantCheckScreen(state.face, device, onTryAgain, onBack)
+        CantCheckScreen(face = state.face, device = device, onTryAgain = onTryAgain, onBack = onBack)
         return
     }
     PinScreen(
@@ -212,7 +212,7 @@ internal fun PinScreen(
     header: @Composable (onColor: Boolean) -> Unit,
 ) {
     val shake = rememberShake()
-    val entry = rememberPinEntry(step, problem, isBusy, shake::run, onPin)
+    val entry = rememberPinEntry(step = step, problem = problem, isBusy = isBusy, shake = shake::run, onPin = onPin)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val words = problemText.takeIf { entry.showsProblem }
@@ -239,6 +239,18 @@ internal fun PinScreen(
                 .focusable(),
         color = MaterialTheme.colorScheme.surface,
     ) {
+        val pane = @Composable { keyHeight: Dp, title: (@Composable () -> Unit)? ->
+            PinPane(
+                entry = entry,
+                shake = shake,
+                problemText = words,
+                isBusy = isBusy,
+                keyHeight = keyHeight,
+                onBack = onBack,
+                footer = footer,
+                header = title,
+            )
+        }
         BoxWithConstraints {
             val available = maxWidth
             val isBeside = available >= TwoPaneMinWidth || maxHeight < StackedMinHeight
@@ -246,10 +258,10 @@ internal fun PinScreen(
                 val keyHeight = ((maxHeight - 190.dp) / 4).coerceIn(44.dp, 72.dp)
                 Row {
                     AuthBrandPanel(available) { PinWords(Modifier.fillMaxSize().systemBarsPadding()) { header(true) } }
-                    PinPane(entry, shake, words, isBusy, keyHeight, onBack, footer, header = null)
+                    pane(keyHeight, null)
                 }
             } else {
-                PinPane(entry, shake, words, isBusy, 66.dp, onBack, footer) { header(false) }
+                pane(66.dp) { header(false) }
             }
         }
     }
@@ -435,9 +447,9 @@ internal fun ProfileMessage(
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() },
                 )
-                texts.forEach {
+                texts.forEach { text ->
                     Text(
-                        text = it,
+                        text = text,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

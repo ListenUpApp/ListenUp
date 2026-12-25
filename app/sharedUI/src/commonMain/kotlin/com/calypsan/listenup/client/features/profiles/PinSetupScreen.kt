@@ -109,7 +109,13 @@ fun PinSetupScreen(
 
     when (val now = state) {
         is PinSetupUiState.EnterPassword -> {
-            PasswordStep(now, face, device, viewModel::enterPassword, viewModel::back)
+            PasswordStep(
+                state = now,
+                face = face,
+                device = device,
+                onPassword = viewModel::enterPassword,
+                onBack = viewModel::back,
+            )
         }
 
         is PinSetupUiState.EnterCurrentPin -> {
@@ -121,7 +127,7 @@ fun PinSetupScreen(
         }
 
         PinSetupUiState.HandOver -> {
-            HandOverStep(face, device, viewModel::handOver, viewModel::back)
+            HandOverStep(face = face, device = device, onGo = viewModel::handOver, onNotNow = viewModel::back)
         }
 
         PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.ReadyToAdd, is PinSetupUiState.Saved -> {
@@ -156,6 +162,7 @@ private fun PasswordStep(
     val name = face.firstName
     val isAdding = state.goal == PinGoal.ADD_SOMEONE
     val isFirst = state.reason == PasswordReason.NO_PIN_YET
+    val turn: @Composable () -> Unit = { WhoseTurn(face) }
     ProfileMessage(
         title =
             when (state.reason) {
@@ -195,7 +202,7 @@ private fun PasswordStep(
                 },
             ],
         onBack = onBack,
-        header = if (isAdding && isFirst) ({ WhoseTurn(face) }) else null,
+        header = if (isAdding && isFirst) turn else null,
     ) {
         if (state.isOnline) {
             PasswordForm(
@@ -360,7 +367,7 @@ private fun Turn(
         Spacer(Modifier.height(Spacing.xs))
         Text(name, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
         Text(
-            does,
+            text = does,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

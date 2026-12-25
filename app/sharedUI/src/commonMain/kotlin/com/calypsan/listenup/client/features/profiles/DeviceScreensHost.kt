@@ -110,11 +110,18 @@ fun DeviceScreensHost(
         }
 
         is DeviceScreen.EnterPin -> {
-            EnterPinScreen(now, device, screens::enterPin, screens::forgotPin, screens::tryPinAgain, back)
+            EnterPinScreen(
+                state = now,
+                device = device,
+                onPin = screens::enterPin,
+                onForgot = screens::forgotPin,
+                onTryAgain = screens::tryPinAgain,
+                onBack = back,
+            )
         }
 
         is DeviceScreen.EnterPassword -> {
-            EnterPasswordScreen(now, device, screens::enterPassword, back)
+            EnterPasswordScreen(state = now, device = device, onPassword = screens::enterPassword, onBack = back)
         }
 
         is DeviceScreen.SignIn -> {
@@ -126,7 +133,14 @@ fun DeviceScreensHost(
         }
 
         is DeviceScreen.ChoosePin -> {
-            ChoosePinScreen(now, device, screens::choosePin, screens::keepAdding, screens::stopAdding, back)
+            ChoosePinScreen(
+                state = now,
+                device = device,
+                onPin = screens::choosePin,
+                onKeepAdding = screens::keepAdding,
+                onStopAdding = screens::stopAdding,
+                onBack = back,
+            )
         }
     }
 }
@@ -172,7 +186,7 @@ internal fun OpeningScreen(state: DeviceScreen.Opening) {
                 }
                 if (isSlow) {
                     Text(
-                        stringResource(Res.string.profiles_opening_slow),
+                        text = stringResource(Res.string.profiles_opening_slow),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

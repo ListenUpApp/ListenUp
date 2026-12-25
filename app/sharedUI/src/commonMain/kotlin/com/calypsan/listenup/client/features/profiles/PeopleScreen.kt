@@ -80,7 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val PEOPLE_BEFORE_SMALL_TILES = 4
 
 /** What the profile list can do. */
-internal class PeopleActions(
+internal data class PeopleActions(
     val choose: (id: String) -> Unit,
     val add: (withNewAccount: Boolean) -> Unit,
     val askToRemove: (id: String) -> Unit,
@@ -156,7 +156,13 @@ private fun Tiles(
                     if (face == null) {
                         AddTile(avatar, place, onClick = { actions.add(false) })
                     } else {
-                        PersonTile(face, avatar, isManaging, actions, place)
+                        PersonTile(
+                            face = face,
+                            avatar = avatar,
+                            isManaging = isManaging,
+                            actions = actions,
+                            modifier = place,
+                        )
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -197,9 +203,9 @@ private fun PersonTile(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        face.email?.let {
+        face.email?.let { email ->
             Text(
-                it,
+                text = email,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -245,10 +251,10 @@ private fun Tile(
                 onClickLabel = clickLabel,
                 onLongClickLabel = longClickLabel,
                 onLongClick =
-                    onLongClick?.let {
+                    onLongClick?.let { act ->
                         {
                             haptics.longPress()
-                            it()
+                            act()
                         }
                     },
             ) {
@@ -269,7 +275,7 @@ private fun Tile(
 @Composable
 private fun TileName(name: String) {
     Text(
-        name,
+        text = name,
         style = MaterialTheme.typography.titleSmall,
         textAlign = TextAlign.Center,
         maxLines = 2,

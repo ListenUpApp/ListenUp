@@ -173,7 +173,7 @@ internal fun AndroidSetupNavigation() {
 }
 
 /** How signing in looks to someone new on a device others already use. */
-internal class JoiningDevice(
+internal data class JoiningDevice(
     val title: String,
     val subtitle: String,
     val startsWithNewAccount: Boolean,
@@ -232,8 +232,8 @@ internal fun AndroidLoginNavigation(
         onBack = {
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)
-            } else {
-                joining?.onBack?.invoke()
+            } else if (joining != null) {
+                joining.onBack()
             }
         },
         entryProvider =

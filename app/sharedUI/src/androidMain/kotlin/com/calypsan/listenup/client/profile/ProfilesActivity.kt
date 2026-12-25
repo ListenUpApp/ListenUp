@@ -104,8 +104,8 @@ private fun ProfilesActivity.Profiles(screens: DeviceScreens) {
                 DeviceScreensHost(screens, device) { signIn ->
                     CompositionLocalProvider(LocalViewModelStoreOwner provides SignInOwner) {
                         JoinDeviceNavigation(
-                            signIn,
-                            device,
+                            signIn = signIn,
+                            device = device,
                             onSignedIn = screens::signedIn,
                             onBack = { val _ = screens.back() },
                         )

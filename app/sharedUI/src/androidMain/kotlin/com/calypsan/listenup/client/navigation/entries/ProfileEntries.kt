@@ -83,7 +83,7 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
         val pinSetup: PinSetupViewModel = koinViewModel()
         val pinOffer by pinSetup.offer.collectAsStateWithLifecycle()
         val context = LocalContext.current
-        val scope = rememberCoroutineScope()
+        val photoScope = rememberCoroutineScope()
         // The picked photo waits here for the Adjust photo editor; nothing is staged until Done.
         var pick by remember { mutableStateOf<AvatarPick?>(null) }
 
@@ -92,7 +92,7 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
                 contract = ActivityResultContracts.PickVisualMedia(),
             ) { uri: Uri? ->
                 uri?.let { selectedUri ->
-                    scope.launch {
+                    photoScope.launch {
                         val bytes = decodePickedImageAsJpeg(context, selectedUri, AVATAR_QUALITY)
                         // A file that cannot be read opens the editor on "Couldn't open this photo".
                         pick = if (bytes != null) AvatarPick.Picked(bytes) else AvatarPick.Undecodable
@@ -117,7 +117,9 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
             onSetPin = { backStack.add(PinSetup(toAddSomeone = false)) },
         )
     }
-    entry<PinSetup> { args -> PinSetupEntry(args, backStack, scope, snackbarHostState) }
+    entry<PinSetup> { args ->
+        PinSetupEntry(args = args, backStack = backStack, scope = scope, snackbarHostState = snackbarHostState)
+    }
 }
 
 /** [scope] and [snackbarHostState] outlive this screen, which has closed by the time there is something to say. */

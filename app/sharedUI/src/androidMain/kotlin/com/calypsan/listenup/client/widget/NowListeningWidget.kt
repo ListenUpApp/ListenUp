@@ -107,7 +107,8 @@ internal class NowListeningWidget : GlanceAppWidget() {
         val chooseProfileShort = getString(Res.string.profiles_outside_widget_short)
         val source = withTimeoutOrNull(CONTENT_WITHIN) { widgetSource.first { it != WidgetSource.Starting } }
         val feed = (source as? WidgetSource.Listener)?.feed
-        val usesWallpaper = withTimeoutOrNull(CONTENT_WITHIN) { feed?.usesWallpaperColors?.first() } ?: false
+        val usesWallpaper =
+            feed != null && withTimeoutOrNull(CONTENT_WITHIN) { feed.usesWallpaperColors.first() } == true
         if (feed != null) withTimeoutOrNull(CONTENT_WITHIN) { val _ = feed.model.filterNotNull().first() }
         val actions = AppWidgetActions(context)
         provideContent {

@@ -13,7 +13,7 @@ import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Receives FCM registrations and incoming data messages for push notifications.
@@ -88,11 +88,7 @@ internal fun decodePushPayload(data: Map<String, String>): PushPayload? =
 internal fun recipientOf(data: Map<String, String>): String? =
     data["payload"]?.let { raw ->
         runCatching {
-            contractJson
-                .parseToJsonElement(raw)
-                .jsonObject[PUSH_RECIPIENT_KEY]
-                ?.jsonPrimitive
-                ?.contentOrNull
+            (contractJson.parseToJsonElement(raw).jsonObject[PUSH_RECIPIENT_KEY] as? JsonPrimitive)?.contentOrNull
         }.getOrNull()
     }
 

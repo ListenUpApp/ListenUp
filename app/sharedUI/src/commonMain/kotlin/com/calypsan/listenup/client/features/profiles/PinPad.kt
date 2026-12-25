@@ -284,7 +284,7 @@ private fun RowScope.PinKey(
                 .alpha(if (enabled) 1f else 0.45f)
                 .clip(shape)
                 .background(if (isPressed) colors.primary else container)
-                .clickable(interactions, indication = null, enabled = enabled, role = Role.Button) {
+                .clickable(interactionSource = interactions, indication = null, enabled = enabled, role = Role.Button) {
                     haptics.press()
                     onClick()
                 },
@@ -309,7 +309,7 @@ internal fun PinProblemText(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Icon(
-            ListenUpIcons.ErrorOutline,
+            imageVector = ListenUpIcons.ErrorOutline,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(20.dp),
