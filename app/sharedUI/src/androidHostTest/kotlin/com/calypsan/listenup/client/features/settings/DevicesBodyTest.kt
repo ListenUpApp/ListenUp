@@ -2,6 +2,12 @@ package com.calypsan.listenup.client.features.settings
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.design.components.LocalAskServerAgain
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -81,6 +87,39 @@ class DevicesBodyTest {
                 .toSet()
 
         band shouldBe setOf(heroColor)
+    }
+
+    @Test
+    fun `a device can be signed in from above the others, and an old server says why not`() {
+        var typed = 0
+        var server by mutableStateOf<FeatureAvailability>(FeatureAvailability.Available)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAskServerAgain provides {}) {
+                MaterialTheme {
+                    DevicesBody(
+                        state = ThreeDevices,
+                        isWide = false,
+                        onBack = {},
+                        onRevokeDevice = {},
+                        onSignOutOthers = {},
+                        onRetry = {},
+                        signInAvailability = server,
+                        onSignInDevice = { typed++ },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Sign in a device").performClick()
+        typed shouldBe 1
+        composeRule.onNodeWithText("Other devices").getUnclippedBoundsInRoot().top shouldBeGreaterThanOrEqualTo
+            composeRule.onNodeWithText("Sign in a device").getUnclippedBoundsInRoot().bottom
+
+        server = FeatureAvailability.NeedsNewerServer(neededVersion = "0.9.50", serverVersion = "0.9.1", isAdmin = true)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Sign in a device").performClick()
+        typed shouldBe 1
+        composeRule.onNodeWithText("Signing in a device needs a newer server").assertIsDisplayed()
+        composeRule.onNodeWithText("Update ListenUp on the server to sign in devices.").assertIsDisplayed()
     }
 
     @Test

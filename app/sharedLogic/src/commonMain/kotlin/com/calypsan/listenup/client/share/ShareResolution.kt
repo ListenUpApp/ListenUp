@@ -6,7 +6,7 @@ import com.calypsan.listenup.core.BookId
  * The decided outcome of a [ShareTarget] against the currently-connected server.
  *
  * [ShareTargetResolver.resolve] produces the instanceId-decidable outcomes — [OpenBook],
- * [OpenInviteClaim], [WrongServer], [NotConnected]. [NoAccess] is reached **downstream**, at
+ * [OpenInviteClaim], [OpenDeviceSignIn], [WrongServer], [NotConnected]. [NoAccess] is reached **downstream**, at
  * open time, when the connected server reports the book is not accessible: that check is
  * server-side (`BookAccessPolicy`), so it cannot be decided by the pure resolver. The platform
  * routing layer renders the user-facing message for each outcome (strings added in Phases 2–3).
@@ -21,6 +21,16 @@ sealed interface ShareResolution {
     data class OpenInviteClaim(
         val serverUrl: String,
         val code: String,
+    ) : ShareResolution
+
+    /**
+     * Ask whoever is signed in about the device showing [userCode]. The question itself says so when the code is for
+     * a server other than theirs.
+     */
+    data class OpenDeviceSignIn(
+        val userCode: String,
+        val serverInstanceId: String?,
+        val serverName: String?,
     ) : ShareResolution
 
     /** The link points at a different ListenUp server than the one the user is signed in to. */

@@ -322,6 +322,7 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             is ShareTarget.Book -> "Received book share link: bookId=${target.bookId.value}"
                             is ShareTarget.Invite -> "Received invite share link"
+                            is ShareTarget.DeviceSignIn -> "Received device sign-in link"
                         }
                     }
                     deepLinkManager.setPendingTarget(target)

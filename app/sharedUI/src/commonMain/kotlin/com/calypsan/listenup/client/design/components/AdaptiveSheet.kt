@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -69,7 +70,8 @@ enum class SheetPresentation {
  * The title is the display face at Medium weight (F6; m3.material.io/styles/typography/type-scale-tokens), and the
  * dialog's close is a 48dp tonal icon button (§8).
  *
- * @param title Panel heading, rendered in the display font.
+ * @param title Panel heading, rendered in the display font. Null when [content] brings its own, centred or under a
+ *   picture; the dialog's close then stands in its corner beside it.
  * @param subtitle An optional supporting line under the title (the full cast's "14 narrators").
  * @param onDismiss Invoked when the sheet/dialog is dismissed (scrim tap, back, drag-down, close).
  * @param dialogWidth Max width of the expanded dialog (520.dp default; 560.dp for Chapters).
@@ -80,7 +82,7 @@ enum class SheetPresentation {
  */
 @Composable
 fun AdaptiveSheet(
-    title: String,
+    title: String?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -121,7 +123,7 @@ fun AdaptiveSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdaptiveBottomSheet(
-    title: String,
+    title: String?,
     subtitle: String?,
     onDismiss: () -> Unit,
     scrollable: Boolean,
@@ -148,7 +150,7 @@ private fun AdaptiveBottomSheet(
                     bottom = 8.dp,
                 ),
         ) {
-            PanelTitle(title, subtitle)
+            title?.let { PanelTitle(it, subtitle) }
             errors?.let { OverlayErrorText(it, modifier = Modifier.padding(vertical = Spacing.sm)) }
             PanelBody(scrollable = scrollable) {
                 content(SheetPresentation.BottomSheet)
@@ -161,7 +163,7 @@ private fun AdaptiveBottomSheet(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AdaptiveDialog(
-    title: String,
+    title: String?,
     subtitle: String?,
     onDismiss: () -> Unit,
     dialogWidth: Dp,
@@ -185,32 +187,46 @@ private fun AdaptiveDialog(
                     .fillMaxWidth()
                     .heightIn(max = (windowHeight - DIALOG_VERTICAL_ROOM).coerceAtLeast(MinTouchTarget)),
         ) {
-            Column(modifier = Modifier.padding(28.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PanelTitle(title, subtitle, modifier = Modifier.weight(1f))
-                    FilledTonalIconButton(
-                        onClick = onDismiss,
-                        shapes = IconButtonDefaults.shapes(),
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        modifier = Modifier.size(MinTouchTarget),
-                    ) {
-                        Icon(
-                            imageVector = ListenUpIcons.CloseFilled,
-                            contentDescription = stringResource(Res.string.player_close),
-                        )
+            Box {
+                Column(modifier = Modifier.padding(28.dp)) {
+                    title?.let { heading ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PanelTitle(heading, subtitle, modifier = Modifier.weight(1f))
+                            DialogClose(onDismiss)
+                        }
                     }
+                    errors?.let { OverlayErrorText(it, modifier = Modifier.padding(bottom = Spacing.sm)) }
+                    PanelBody(scrollable = scrollable) { content(SheetPresentation.Dialog) }
                 }
-                errors?.let { OverlayErrorText(it, modifier = Modifier.padding(bottom = Spacing.sm)) }
-                PanelBody(scrollable = scrollable) { content(SheetPresentation.Dialog) }
+                if (title == null) DialogClose(onDismiss, Modifier.align(Alignment.TopEnd).padding(20.dp))
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DialogClose(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilledTonalIconButton(
+        onClick = onClose,
+        shapes = IconButtonDefaults.shapes(),
+        colors =
+            IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        modifier = modifier.size(MinTouchTarget),
+    ) {
+        Icon(
+            imageVector = ListenUpIcons.CloseFilled,
+            contentDescription = stringResource(Res.string.player_close),
+        )
     }
 }
 

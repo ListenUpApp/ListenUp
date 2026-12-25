@@ -12,6 +12,7 @@ import com.calypsan.listenup.api.dto.auth.SessionSummary
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.repository.AuthRepository
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
@@ -61,7 +62,7 @@ class DevicesViewModelTest :
                             summary("nothing"),
                         ],
                     )
-                DevicesViewModel(repo, ErrorBus()).uiState.test {
+                DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities()).uiState.test {
                     val ready = awaitUntil { it is DevicesUiState.Ready } as DevicesUiState.Ready
                     ready.devices.map { it.displayName } shouldBe
                         ["Kitchen", "iPhone 14 Pro", "Firefox on Linux", "Unknown device"]
@@ -91,10 +92,30 @@ class DevicesViewModelTest :
                     fakeRepo(
                         sessions = [summary(id = "s1", deviceModel = "Pixel 10")],
                     )
-                val vm = DevicesViewModel(repo, ErrorBus())
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
                 vm.uiState.test {
                     val ready = awaitUntil { it is DevicesUiState.Ready }.shouldBeInstanceOf<DevicesUiState.Ready>()
                     ready.devices.map { it.displayName } shouldContain "Pixel 10"
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("a device approved from here joins the list once it has collected its session") {
+            runTest {
+                val phone = summary(id = "s1", deviceModel = "Pixel 10")
+                val lists = ArrayDeque([[phone], [phone], [phone, summary(id = "s2", deviceName = "Living Room TV")]])
+                val repo =
+                    object : FakeAuthRepository() {
+                        override suspend fun listSessions(): AppResult<List<SessionSummary>> = AppResult.Success(lists.removeFirst())
+                    }
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
+                vm.uiState.test {
+                    val _ = awaitUntil { it is DevicesUiState.Ready }
+
+                    vm.deviceApproved()
+                    val ready = awaitUntil { it is DevicesUiState.Ready && it.devices.size == 2 } as DevicesUiState.Ready
+                    ready.devices.last().displayName shouldBe "Living Room TV"
                     cancelAndIgnoreRemainingEvents()
                 }
             }
@@ -118,7 +139,7 @@ class DevicesViewModelTest :
 
                         override suspend fun revokeSession(sessionId: SessionId): AppResult<Unit> = AppResult.Success(Unit)
                     }
-                val vm = DevicesViewModel(repo, ErrorBus())
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
                 vm.uiState.test {
                     val initial = awaitUntil { it is DevicesUiState.Ready }.shouldBeInstanceOf<DevicesUiState.Ready>()
                     initial.devices.map { it.displayName } shouldContain "iPad"
@@ -144,7 +165,7 @@ class DevicesViewModelTest :
                         summary(id = "s2", deviceModel = "Pixel 10"),
                         summary(id = "s3", deviceModel = "iPad"),
                     )
-                val vm = DevicesViewModel(repo, ErrorBus())
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
                 vm.uiState.test {
                     awaitUntil { it is DevicesUiState.Ready && it.devices.size == 3 }
 
@@ -174,7 +195,7 @@ class DevicesViewModelTest :
                         override suspend fun revokeSession(sessionId: SessionId): AppResult<Unit> = AppResult.Failure(refused)
                     }
                 val errorBus = ErrorBus()
-                val vm = DevicesViewModel(repo, errorBus)
+                val vm = DevicesViewModel(repo, errorBus, FakeFeatureAvailabilities())
                 errorBus.errors.test {
                     vm.revokeDevice("s2")
                     awaitItem() shouldBe refused
@@ -192,7 +213,7 @@ class DevicesViewModelTest :
 
                         override suspend fun revokeSession(sessionId: SessionId): AppResult<Unit> = gate.await()
                     }
-                val vm = DevicesViewModel(repo, ErrorBus())
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
                 vm.uiState.test {
                     awaitUntil { it is DevicesUiState.Ready }
 
@@ -220,7 +241,7 @@ class DevicesViewModelTest :
                             return gate.await()
                         }
                     }
-                val vm = DevicesViewModel(repo, ErrorBus())
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
                 vm.uiState.test {
                     awaitUntil { it is DevicesUiState.Ready }
 
@@ -244,7 +265,7 @@ class DevicesViewModelTest :
                         override suspend fun revokeOtherSessions(): AppResult<Unit> = AppResult.Failure(refused)
                     }
                 val errorBus = ErrorBus()
-                val vm = DevicesViewModel(repo, errorBus)
+                val vm = DevicesViewModel(repo, errorBus, FakeFeatureAvailabilities())
                 errorBus.errors.test {
                     vm.signOutOtherDevices()
                     awaitItem() shouldBe refused
@@ -260,7 +281,7 @@ class DevicesViewModelTest :
                     object : FakeAuthRepository() {
                         override suspend fun listSessions(): AppResult<List<SessionSummary>> = AppResult.Failure(AuthError.SessionExpired())
                     }
-                val vm = DevicesViewModel(repo, ErrorBus())
+                val vm = DevicesViewModel(repo, ErrorBus(), FakeFeatureAvailabilities())
                 vm.uiState.test {
                     awaitUntil { it is DevicesUiState.Error }
                     cancelAndIgnoreRemainingEvents()

@@ -19,6 +19,7 @@ import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
+import com.calypsan.listenup.client.test.fake.FakeInstanceRepository
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -53,7 +54,11 @@ class DeviceCodeViewModelTest :
         fun showing(
             number: Int,
             isOffline: Boolean = false,
-        ) = DeviceCodeUiState.Showing("CODE-000$number", isOffline)
+        ) = DeviceCodeUiState.Showing(
+            code = "CODE-000$number",
+            link = "https://link.listenup.audio/o?t=device&code=CODE000$number&i=test-instance&n=Home",
+            isOffline = isOffline,
+        )
 
         var watching: Job? = null
 
@@ -70,7 +75,7 @@ class DeviceCodeViewModelTest :
         fun onDevice(body: suspend TestScope.(FakeDeviceSignIn, DeviceCodeViewModel) -> Unit) =
             runTest(dispatcher) {
                 val server = FakeDeviceSignIn()
-                val viewModel = DeviceCodeViewModel(server, collecting(server), hasOthers = { true })
+                val viewModel = DeviceCodeViewModel(server, collecting(server), FakeInstanceRepository(name = "Home"), hasOthers = { true })
                 viewModel.state.value shouldBe DeviceCodeUiState.GettingCode
                 watching = backgroundScope.launch { viewModel.state.collect {} }
                 runCurrent()
@@ -86,7 +91,7 @@ class DeviceCodeViewModelTest :
                 server.answer(DeviceSignInStatus.APPROVED)
                 runCurrent()
 
-                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("simon", "Simon")
                 server.requests shouldBe 1
             }
         }
@@ -118,7 +123,7 @@ class DeviceCodeViewModelTest :
             onDevice { server, viewModel ->
                 server.isReachable = false
                 server.loseConnection()
-                runCurrent()
+                advanceTimeBy(6.seconds)
                 viewModel.state.value shouldBe showing(1, isOffline = true)
 
                 advanceTimeBy(120.seconds)
@@ -129,7 +134,20 @@ class DeviceCodeViewModelTest :
 
                 server.answer(DeviceSignInStatus.APPROVED)
                 runCurrent()
-                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("simon", "Simon")
+            }
+        }
+
+        test("a connection lost for a moment isn't mentioned") {
+            onDevice { server, viewModel ->
+                server.isReachable = false
+                server.loseConnection()
+                advanceTimeBy(4.seconds)
+                viewModel.state.value shouldBe showing(1)
+
+                server.isReachable = true
+                advanceTimeBy(60.seconds)
+                viewModel.state.value shouldBe showing(1)
             }
         }
 
@@ -152,7 +170,7 @@ class DeviceCodeViewModelTest :
 
                 comeBack(viewModel)
 
-                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("simon", "Simon")
                 server.requests shouldBe 1
             }
         }
@@ -166,7 +184,7 @@ class DeviceCodeViewModelTest :
 
                 comeBack(viewModel)
 
-                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("Simon")
+                viewModel.state.value shouldBe DeviceCodeUiState.SignedIn("simon", "Simon")
                 server.collections shouldBe 1
                 server.requests shouldBe 1
             }

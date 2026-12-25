@@ -38,6 +38,9 @@ import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.device_sign_in_row_admin
+import listenup.composeapp.generated.resources.device_sign_in_row_connect
+import listenup.composeapp.generated.resources.device_sign_in_row_option
 import listenup.composeapp.generated.resources.common_ok
 import listenup.composeapp.generated.resources.server_support_explain_admin
 import listenup.composeapp.generated.resources.server_support_explain_connect
@@ -85,6 +88,9 @@ sealed interface ExplainedName {
 
     /** The chapter editor's titles. Plural, so they have sentences of their own for a translation to follow. */
     data object PartAndBookTitles : ExplainedName
+
+    /** Signing another device in with a code. Something to do, rather than something to use. */
+    data object SigningInDevice : ExplainedName
 }
 
 /**
@@ -171,12 +177,17 @@ internal fun ServerSupportDialog(
     }
 }
 
+/** At the start of a sentence it reads like any other option. */
+@Composable
+private fun signingInDeviceLabel() = ExplainedName.Label(stringResource(Res.string.device_sign_in_row_option))
+
 /** "Bedtime needs a newer server" */
 @Composable
 private fun ExplainedName.title(): String =
     when (this) {
         is ExplainedName.Label -> stringResource(Res.string.server_support_explain_title, label)
         ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_title)
+        ExplainedName.SigningInDevice -> signingInDeviceLabel().title()
     }
 
 /** That the app can't tell yet whether the option works. */
@@ -185,6 +196,7 @@ private fun ExplainedName.unknown(): String =
     when (this) {
         is ExplainedName.Label -> stringResource(Res.string.server_support_explain_connect, label)
         ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_connect)
+        ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_connect)
     }
 
 /** "This server runs ListenUp 0.9.1. Bedtime needs 0.9.21 or newer." */
@@ -207,6 +219,10 @@ private fun FeatureAvailability.NeedsNewerServer.fact(name: ExplainedName): Stri
         ExplainedName.PartAndBookTitles -> {
             stringResource(Res.string.server_support_titles_newer, serverVersion)
         }
+
+        ExplainedName.SigningInDevice -> {
+            fact(signingInDeviceLabel())
+        }
     }
 }
 
@@ -216,6 +232,7 @@ private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): St
     when {
         !isAdmin -> stringResource(Res.string.server_support_explain_member)
         name is ExplainedName.Label -> stringResource(Res.string.server_support_explain_admin, name.label)
+        name == ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_admin)
         else -> stringResource(Res.string.server_support_titles_admin)
     }
 

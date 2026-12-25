@@ -132,6 +132,10 @@ fun DeviceScreensHost(
             FinishSignInScreen(now, screens::signedIn, back)
         }
 
+        is DeviceScreen.MakePin -> {
+            FinishSignInScreen(DeviceScreen.FinishSignIn(), screens::signedIn, back)
+        }
+
         is DeviceScreen.ChoosePin -> {
             ChoosePinScreen(
                 state = now,

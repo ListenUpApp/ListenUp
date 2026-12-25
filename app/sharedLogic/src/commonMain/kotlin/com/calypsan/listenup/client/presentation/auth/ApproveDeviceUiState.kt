@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.presentation.auth
 
+import com.calypsan.listenup.client.device.DeviceGlyph
+import com.calypsan.listenup.client.device.deviceGlyphFor
+import com.calypsan.listenup.client.presentation.profiles.firstNameOf
+
 /** Where somebody is in signing another device in from this one. */
 sealed interface ApproveDeviceUiState {
     /** The code is typed here. What has been typed is the screen's, so that it stays when a code turns out wrong. */
@@ -28,11 +32,18 @@ sealed interface ApproveDeviceUiState {
         val code: String,
         val isAnswering: Boolean = false,
         val problem: DeviceCodeProblem? = null,
-    ) : ApproveDeviceUiState
+    ) : ApproveDeviceUiState {
+        val firstName: String get() = firstNameOf(personName)
+    }
 
-    /** Others use [device], so this person needs a PIN first. They have none, and nothing has been approved. */
+    /**
+     * Others use [device], so this person needs a PIN first. They have none, and nothing has been approved. Once they
+     * have made one the question is back by itself.
+     */
     data class PinNeeded(
         val device: DeviceToApprove,
+        val personId: String,
+        val personName: String,
     ) : ApproveDeviceUiState
 
     /**
@@ -59,14 +70,28 @@ sealed interface ApproveDeviceUiState {
  * A device waiting to be signed in, as it describes itself. Nothing checks what it says.
  *
  * @property name what it is called, on one line and no longer than 60 letters, or null when it doesn't say.
- * @property platform such as "Android TV", or null when it doesn't say.
- * @property deviceType for its icon.
+ * @property platform such as "Android", or null when it doesn't say.
+ * @property deviceType as it sends it: "tv" or "phone".
  */
 data class DeviceToApprove(
     val name: String?,
     val platform: String?,
     val deviceType: String?,
-)
+) {
+    /** What it is, for its picture. */
+    val glyph: DeviceGlyph get() = deviceGlyphFor(deviceType)
+
+    /** What kind of device it is, "Android TV" or "iPadOS", or null when it doesn't say. */
+    val kind: String?
+        get() = if (glyph == DeviceGlyph.Tv && platform == ANDROID) ANDROID_TV else platform
+
+    /** What a sentence can call it while it has no name, "this Android TV", or null when only "this device" will do. */
+    val unnamedAs: String?
+        get() = kind.takeIf { glyph == DeviceGlyph.Tv }
+}
+
+private const val ANDROID = "Android"
+private const val ANDROID_TV = "Android TV"
 
 /** Why a code, or the answer to it, didn't get through. */
 enum class DeviceCodeProblem {

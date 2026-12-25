@@ -65,6 +65,14 @@ sealed interface DeviceScreen {
         val isOffline: Boolean = false,
     ) : DeviceScreen
 
+    /**
+     * [face] signed in with a code and has no PIN, which others on this device make necessary. No password was typed to
+     * prove a new one with, so they make it on the device they approved from, or type the password after all.
+     */
+    data class MakePin(
+        val face: ProfileFace,
+    ) : DeviceScreen
+
     /** A new PIN, typed twice. */
     data class ChoosePin(
         val firstName: String,

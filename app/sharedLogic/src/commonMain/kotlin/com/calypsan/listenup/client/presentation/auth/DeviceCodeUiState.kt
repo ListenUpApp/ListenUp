@@ -11,10 +11,13 @@ sealed interface DeviceCodeUiState {
      * Somebody can approve [code] now.
      *
      * @property code as it is shown and typed: `K7QF-2M9X`.
-     * @property isOffline whether the connection was lost. The device tries again by itself.
+     * @property link what the QR code holds.
+     * @property isOffline whether the connection has been lost for a few seconds, and nobody can approve the code. The
+     *   device tries again by itself.
      */
     data class Showing(
         val code: String,
+        val link: String,
         val isOffline: Boolean = false,
     ) : DeviceCodeUiState
 
@@ -26,8 +29,9 @@ sealed interface DeviceCodeUiState {
         val error: AppError,
     ) : DeviceCodeUiState
 
-    /** Signed in as the person called [name]. */
+    /** Signed in as the person called [name], whose [userId] colours their face. */
     data class SignedIn(
+        val userId: String,
         val name: String,
     ) : DeviceCodeUiState
 }

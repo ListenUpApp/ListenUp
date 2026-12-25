@@ -167,16 +167,10 @@ class ApproveDeviceViewModelTest :
                 ask()
                 viewModel.approve()
                 settle()
-                state shouldBe ApproveDeviceUiState.PinNeeded(TV)
-
-                viewModel.backToQuestion()
-                state shouldBe QUESTION
-                viewModel.approve()
-                settle()
-                state shouldBe ApproveDeviceUiState.PinNeeded(TV)
+                state shouldBe ApproveDeviceUiState.PinNeeded(TV, personId = QUESTION.personId, personName = "Simon")
 
                 lock.keep(newPinRecord("2580"))
-                viewModel.backToQuestion()
+                settle()
                 state shouldBe QUESTION
                 server.answers.shouldBeEmpty()
 
@@ -237,6 +231,17 @@ class ApproveDeviceViewModelTest :
 
                 val name = state.shouldBeInstanceOf<ApproveDeviceUiState.Asking>().device.name
                 name shouldBe "Living Room " + "x".repeat(48) + "…"
+            }
+        }
+
+        test("a device with no name of its own is known by its kind") {
+            onPhone {
+                server.deviceName = " "
+                ask()
+
+                val device = state.shouldBeInstanceOf<ApproveDeviceUiState.Asking>().device
+                device.name shouldBe null
+                device.kind shouldBe "Android TV"
             }
         }
 

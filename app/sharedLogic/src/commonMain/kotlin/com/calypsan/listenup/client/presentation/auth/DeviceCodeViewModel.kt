@@ -7,19 +7,25 @@ import com.calypsan.listenup.api.dto.auth.DeviceSignInTicket
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.client.data.sync.reconnectDelayMillis
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
+import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import com.calypsan.listenup.client.share.ShareLinkCodec
+import com.calypsan.listenup.client.share.ShareTarget
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -28,6 +34,9 @@ private const val CODE_GROUP = 4
 
 /** Keeps the pause between tries at 16 seconds or less: an approval given meanwhile is only kept for a minute. */
 private const val LONGEST_PAUSE_AFTER = 4
+
+/** A connection lost for less than this isn't mentioned, so that a hiccup doesn't make the code flicker. */
+private val UNMENTIONED_LOSS = 5.seconds
 
 /**
  * Keeps a code on the screen of a device nobody is signed in to, until somebody approves it on another one.
@@ -41,6 +50,7 @@ private const val LONGEST_PAUSE_AFTER = 4
 class DeviceCodeViewModel internal constructor(
     private val deviceSignIn: DeviceSignInRepository,
     private val collect: CollectDeviceSignInUseCase,
+    private val instance: InstanceRepository,
     private val hasOthers: () -> Boolean,
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
@@ -58,7 +68,11 @@ class DeviceCodeViewModel internal constructor(
     val state: StateFlow<DeviceCodeUiState> =
         attempt
             .flatMapLatest { flow { emit(showCodes()) } }
-            .stateIn(viewModelScope, WhileSubscribedForUi, DeviceCodeUiState.GettingCode)
+            .distinctUntilChanged()
+            .transformLatest { next ->
+                if (next is DeviceCodeUiState.Showing && next.isOffline) delay(UNMENTIONED_LOSS)
+                emit(next)
+            }.stateIn(viewModelScope, WhileSubscribedForUi, DeviceCodeUiState.GettingCode)
 
     /** Starts again with a new code, after a refusal. */
     fun newCode() {
@@ -100,7 +114,11 @@ class DeviceCodeViewModel internal constructor(
     }
 
     private suspend fun FlowCollector<DeviceCodeUiState>.awaitAnswer(ticket: DeviceSignInTicket): DeviceSignInStatus {
-        val showing = DeviceCodeUiState.Showing(ticket.userCode.chunked(CODE_GROUP).joinToString("-"))
+        val showing =
+            DeviceCodeUiState.Showing(
+                code = ticket.userCode.chunked(CODE_GROUP).joinToString("-"),
+                link = linkTo(ticket.userCode),
+            )
         emit(showing)
         while (true) {
             val answer =
@@ -121,14 +139,22 @@ class DeviceCodeViewModel internal constructor(
         }
     }
 
+    /** Names the server, so that somebody who is on another one learns that from the link. */
+    private suspend fun linkTo(userCode: String): String {
+        val server = instance.getServerInfo().getOrNull()
+        return ShareLinkCodec.encode(ShareTarget.DeviceSignIn(userCode, server?.instanceId, server?.name))
+    }
+
     /** Sets [outcome], unless the approval can't be used any more. */
     private suspend fun signIn(ticket: DeviceSignInTicket) {
         while (true) {
             // An approval can be collected once, so leaving the screen must not interrupt it halfway.
             val signedIn =
                 withContext(NonCancellable) {
-                    collect(ticket.deviceSecret).also {
-                        if (it is AppResult.Success) outcome = DeviceCodeUiState.SignedIn(it.data.displayName)
+                    collect(ticket.deviceSecret).also { answer ->
+                        if (answer is AppResult.Success) {
+                            outcome = DeviceCodeUiState.SignedIn(answer.data.idString, answer.data.displayName)
+                        }
                     }
                 }
             if (signedIn !is AppResult.Failure || signedIn.error is AuthError.DeviceSignInNotFound) return

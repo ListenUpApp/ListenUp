@@ -395,7 +395,7 @@ private fun AuthenticatedNavigation(
                 LocalUnsavedWorkHolds provides unsavedWork,
                 LocalDeviceContext provides koinInject<DeviceContext>(),
             ) {
-                AppKeyboardShortcuts(nowPlayingViewModel, backStack, searchRequests) {
+                LibrarySurface(nowPlayingViewModel, backStack, searchRequests) {
                     // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
                     // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
                     // now-playing bar is not an entry, and a cover flying past it should pass under it.
@@ -462,6 +462,19 @@ private fun AuthenticatedNavigation(
                 }
             }
         }
+    }
+}
+
+/** What every screen of the library sits in: the keyboard's shortcuts, and the question about signing a device in. */
+@Composable
+private fun LibrarySurface(
+    nowPlayingViewModel: PlayerViewModel,
+    backStack: NavBackStack<NavKey>,
+    searchRequests: ShellSearchRequests,
+    screens: @Composable BoxScope.() -> Unit,
+) {
+    ApproveDeviceHost(backStack, thisDevice = deviceNoun(koinInject())) {
+        AppKeyboardShortcuts(nowPlayingViewModel, backStack, searchRequests) { screens() }
     }
 }
 

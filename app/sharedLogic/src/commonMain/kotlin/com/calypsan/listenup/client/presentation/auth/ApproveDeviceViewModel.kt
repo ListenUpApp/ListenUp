@@ -9,7 +9,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
-import com.calypsan.listenup.client.device.displayName
+import com.calypsan.listenup.client.device.deviceDisplayName
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
@@ -19,6 +19,7 @@ import com.calypsan.listenup.core.SecureStorageUnavailableException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val CODE_LENGTH = 8
@@ -51,6 +52,7 @@ class ApproveDeviceViewModel internal constructor(
     private var code = ""
     private var hasOthers = false
     private var lookup: Job? = null
+    private var pinWatch: Job? = null
 
     /** The server a scanned code says it is for. */
     private var scannedFrom: ScannedFrom? = null
@@ -109,7 +111,8 @@ class ApproveDeviceViewModel internal constructor(
                 is AppResult.Success -> {
                     if (pin.data) {
                         question = asked.copy(isAnswering = false, problem = null)
-                        ApproveDeviceUiState.PinNeeded(asked.device)
+                        awaitPin()
+                        ApproveDeviceUiState.PinNeeded(asked.device, asked.personId, asked.personName)
                     } else {
                         asked.decided(approve = true, then = ApproveDeviceUiState.Approved(asked.device))
                     }
@@ -123,10 +126,14 @@ class ApproveDeviceViewModel internal constructor(
         answer { it.decided(approve = false, then = ApproveDeviceUiState.Declined) }
     }
 
-    /** Returns to the question from making a PIN, whether one was made or not. Nothing is approved by it. */
-    fun backToQuestion() {
-        if (state.value !is ApproveDeviceUiState.PinNeeded) return
-        question?.let { state.value = it }
+    /** Returns to the question once a PIN has been made. Nothing is approved by that. */
+    private fun awaitPin() {
+        pinWatch?.cancel()
+        pinWatch =
+            viewModelScope.launch {
+                lock.changes.first { hasPinHere() }
+                if (state.value is ApproveDeviceUiState.PinNeeded) question?.let { state.value = it }
+            }
     }
 
     private fun lookUpScanned() {
@@ -248,7 +255,8 @@ private fun oneShortLine(name: String): String? {
 
 private fun DeviceInfo.toApprove() =
     DeviceToApprove(
-        name = displayName()?.let(::oneShortLine),
+        // Its platform is said beside its name, and doesn't stand in for one.
+        name = deviceDisplayName(systemName = deviceName, model = deviceModel)?.let(::oneShortLine),
         platform = platform?.takeIf { it.isNotBlank() },
         deviceType = deviceType,
     )

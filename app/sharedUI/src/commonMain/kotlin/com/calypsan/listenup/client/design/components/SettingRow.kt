@@ -78,6 +78,7 @@ import org.jetbrains.compose.resources.stringResource
  *   disabled one but stays a button: the reason takes the [subtitle]'s place, and a tap explains instead of [onClick].
  * @param isSubtitleValue Whether the [subtitle] is the setting's value, which then stays above the reason.
  * @param optionName What the explanation calls the setting, when the [title] doesn't say it on its own.
+ * @param explainedAs The same, for an option with sentences of its own.
  * @param trailing Optional trailing control (pill, switch, value text) — never a disclosure chevron.
  */
 @Composable
@@ -97,9 +98,10 @@ fun SettingRow(
     availability: FeatureAvailability = FeatureAvailability.Available,
     isSubtitleValue: Boolean = false,
     optionName: String = title,
+    explainedAs: ExplainedName = ExplainedName.Label(optionName),
     trailing: @Composable (() -> Unit)? = null,
 ) {
-    ExplainedOption(name = optionName, availability = availability) { explain ->
+    ExplainedOption(name = explainedAs, availability = availability) { explain ->
         val emphasis = if (enabled && explain == null) 1f else DISABLED_CONTENT_ALPHA
         SettingRowFrame(
             modifier = modifier,

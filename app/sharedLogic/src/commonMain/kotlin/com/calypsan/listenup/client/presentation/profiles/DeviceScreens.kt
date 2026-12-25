@@ -268,16 +268,31 @@ class DeviceScreens internal constructor(
 
     // region Someone new, and a new PIN
 
-    /** The sign-in screens have signed someone in. */
+    /**
+     * The sign-in screens have signed someone in. On [DeviceScreen.MakePin] it asks whether there is a PIN by now, and
+     * leaves that screen up while there isn't.
+     */
     fun signedIn() {
         act {
             val now = screen.value
-            if (now !is DeviceScreen.SignIn && now !is DeviceScreen.FinishSignIn) return@act
-            screen.value = DeviceScreen.FinishSignIn(isChecking = true)
-            val name = device.person()?.name.orEmpty()
+            val waiting = now as? DeviceScreen.MakePin
+            if (waiting == null && now !is DeviceScreen.SignIn && now !is DeviceScreen.FinishSignIn) return@act
+            if (waiting == null) screen.value = DeviceScreen.FinishSignIn(isChecking = true)
+            val person = device.person()
             when (val answer = device.finishSignIn()) {
                 is DeviceAnswer.PinNeeded -> {
-                    screen.value = DeviceScreen.ChoosePin(firstNameOf(name), isNewPerson = true)
+                    screen.value =
+                        if (device.canChoosePin()) {
+                            DeviceScreen.ChoosePin(firstNameOf(person?.name.orEmpty()), isNewPerson = true)
+                        } else {
+                            DeviceScreen.MakePin(
+                                ProfileFace(
+                                    id = answer.home.faceId,
+                                    name = person?.name.orEmpty(),
+                                    userId = person?.userId.orEmpty(),
+                                ),
+                            )
+                        }
                 }
 
                 is DeviceAnswer.AlreadyHere -> {
@@ -285,11 +300,11 @@ class DeviceScreens internal constructor(
                 }
 
                 is DeviceAnswer.Failed -> {
-                    screen.value = DeviceScreen.FinishSignIn(isOffline = answer.error.isNoServer())
+                    screen.value = waiting ?: DeviceScreen.FinishSignIn(isOffline = answer.error.isNoServer())
                 }
 
                 DeviceAnswer.CantTell, DeviceAnswer.NotNow -> {
-                    screen.value = DeviceScreen.FinishSignIn()
+                    screen.value = waiting ?: DeviceScreen.FinishSignIn()
                 }
 
                 DeviceAnswer.Done -> {}
@@ -351,7 +366,7 @@ class DeviceScreens internal constructor(
                     if (now.reason == PasswordReason.FORGOT_PIN) DeviceScreen.EnterPin(now.face) else people()
             }
 
-            is DeviceScreen.SignIn, is DeviceScreen.FinishSignIn -> {
+            is DeviceScreen.SignIn, is DeviceScreen.FinishSignIn, is DeviceScreen.MakePin -> {
                 stopSigningIn()
             }
 
