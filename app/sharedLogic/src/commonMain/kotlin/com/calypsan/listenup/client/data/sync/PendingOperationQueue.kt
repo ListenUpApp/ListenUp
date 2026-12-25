@@ -706,7 +706,7 @@ internal class PendingOperationQueue(
     suspend fun drain(): DrainOutcome =
         drainMutex.withLock {
             val owner = currentOwnerFlow.value
-            dao.gcDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
+            collectDeadLetters(cutoffMillis = nowMillis() - DEAD_LETTER_RETENTION_MILLIS)
             val ops = dao.nextDispatchable(ownerUserId = owner)
             var sent = 0
             var dropped = 0
@@ -961,6 +961,21 @@ internal class PendingOperationQueue(
         }
         healSignal.update { it + 1 }
         return true
+    }
+
+    /**
+     * Deletes the dead letters last tried before [cutoffMillis]. What needs one of them goes too, as when it is
+     * dismissed: with the create gone from the queue, it would look delivered.
+     */
+    private suspend fun collectDeadLetters(cutoffMillis: Long) {
+        val expired =
+            transactionRunner.atomically {
+                val expired = dao.expiredDeadLetters(cutoffMillis)
+                expired.forEach { dropOpsNeeding(it) }
+                dao.gcDeadLetters(cutoffMillis)
+                expired
+            }
+        if (expired.isNotEmpty()) healSignal.update { it + 1 }
     }
 
     /** Drops every op that needs the [dismissed] create, whatever state it is in, and owes each entity a heal. */

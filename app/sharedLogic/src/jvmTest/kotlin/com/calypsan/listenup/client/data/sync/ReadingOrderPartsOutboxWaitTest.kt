@@ -361,6 +361,34 @@ class ReadingOrderPartsOutboxWaitTest :
             }
         }
 
+        test("a refused part too old to keep lets go of the split book's removal, even if Retry delivers the other") {
+            withOrderRig { rig ->
+                rig.server.orders += "ro"
+                rig.server.entryFailures["add part p1"] = ReadingOrderError.InvalidInput()
+                rig.server.entryFailures["add part p2"] = ReadingOrderError.InvalidInput()
+                val removal = rig.splitBook()
+                rig.queue.drain()
+                val first = rig.deadLetters().first { it.entityId == "p1" }.clientOpId
+
+                rig.now += DEAD_LETTER_RETENTION_MILLIS / 2
+                rig.server.entryFailures["add part p1"] = ReadingOrderError.InvalidInput()
+                rig.queue.retryOp(first)
+                rig.queue.drain()
+                rig.now += DEAD_LETTER_RETENTION_MILLIS * 3 / 4
+                rig.queue.drain()
+                rig.deadLetters().map { it.entityId } shouldContainExactly ["p1"]
+
+                rig.queue.retryOp(first)
+                repeat(2) { rig.queue.drain() }
+
+                rig.server.calls.last() shouldBe "add part p1"
+                rig.server.calls
+                    .filter { "remove" in it }
+                    .shouldBeEmpty()
+                rig.row(removal).shouldBeNull()
+            }
+        }
+
         test("letting go of a part before it was sent keeps the split book too") {
             withOrderRig { rig ->
                 rig.server.orders += "ro"

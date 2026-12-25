@@ -384,6 +384,20 @@ internal interface PendingOperationV2Dao {
     @Query("DELETE FROM pending_operation")
     suspend fun deleteAll()
 
+    /** The dead letters [gcDeadLetters] would delete by their own age, whoever owns them. */
+    @Query(
+        """
+        SELECT * FROM pending_operation
+         WHERE failureCount > :maxAttempts
+           AND failureCount != $SET_ASIDE
+           AND COALESCE(lastAttemptAt, enqueuedAt) < :cutoffMillis
+        """,
+    )
+    suspend fun expiredDeadLetters(
+        cutoffMillis: Long,
+        maxAttempts: Int = MAX_RETRYABLE_ATTEMPTS,
+    ): List<PendingOperationV2Entity>
+
     /**
      * Deletes dead letters whose last activity predates [cutoffMillis]. `lastAttemptAt`
      * is the terminal op's final attempt; ops that never dispatched fall back to
