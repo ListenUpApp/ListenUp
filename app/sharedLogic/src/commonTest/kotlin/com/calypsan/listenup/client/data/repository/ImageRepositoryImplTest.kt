@@ -1,7 +1,12 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.client.data.remote.ImageUploadResponse
+import com.calypsan.listenup.client.data.remote.ImageApiContract
+import com.calypsan.listenup.client.test.fake.serverRunning
+import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.sync.ImageDownloaderContract
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -37,6 +42,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = this,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 repo.ensureBookCoverCached(BookId("book-1"))
@@ -56,6 +62,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = this,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 repo.ensureContributorImageCached("contrib-1")
@@ -75,6 +82,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = this,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 repo.ensureUserAvatarCached("user-1")
@@ -108,6 +116,7 @@ class ImageRepositoryImplTest :
                         imageStorage = mock(),
                         imageApi = mock(),
                         appScope = scope,
+                        serverSupport = FakeServerSupport(),
                     )
             }
         }
@@ -185,6 +194,30 @@ class ImageRepositoryImplTest :
                 rig.started.sorted() shouldBe ["series-1", "series-2"]
                 rig.gates.forEach { it.complete(Unit) }
                 advanceUntilIdle()
+            }
+        }
+
+        test("a contributor photo goes up with its frame only on a server that keeps one") {
+            runTest {
+                val frame = ImageFrame(0.5, 0.2, 1.5)
+                [serverRunning("0.9.1") to null, serverRunning("0.9.9") to frame].forEach { [server, sent] ->
+                    val imageApi: ImageApiContract = mock()
+                    everySuspend { imageApi.uploadContributorImage(any(), any(), any(), any()) } returns
+                        AppResult.Success(ImageUploadResponse("https://server/image"))
+                    val repo =
+                        ImageRepositoryImpl(
+                            imageDownloader = mock(),
+                            imageStorage = mock(),
+                            imageApi = imageApi,
+                            appScope = this,
+                            serverSupport = FakeServerSupport(server),
+                        )
+
+                    repo.uploadContributorImage("c1", byteArrayOf(1), "c1.jpg", frame) shouldBe
+                        AppResult.Success("https://server/image")
+
+                    verifySuspend { imageApi.uploadContributorImage("c1", any(), "c1.jpg", sent) }
+                }
             }
         }
     })

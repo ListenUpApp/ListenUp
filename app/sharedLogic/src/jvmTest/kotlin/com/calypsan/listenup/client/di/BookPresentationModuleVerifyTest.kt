@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -107,6 +108,7 @@ class BookPresentationModuleVerifyTest :
                         CreateShelfUseCase::class,
                         ErrorBus::class,
                         BookAvailability::class,
+                        FeatureAvailabilities::class,
                         ServerReachability::class,
                         DocumentRepository::class,
                         InboxRepository::class,

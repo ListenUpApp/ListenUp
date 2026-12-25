@@ -48,6 +48,7 @@ internal val bookPresentationModule =
                 playhead = get(),
                 loadedBookRetry = get(),
                 observeBookOrders = get<ObserveBookOrdersUseCase>()::invoke,
+                availabilities = get(),
             )
         }
         factory { params ->
@@ -135,6 +136,7 @@ internal val bookPresentationModule =
                 errorBus = get(),
                 engine = get(),
                 playerSession = get(),
+                availabilities = get(),
             )
         }
         factory {

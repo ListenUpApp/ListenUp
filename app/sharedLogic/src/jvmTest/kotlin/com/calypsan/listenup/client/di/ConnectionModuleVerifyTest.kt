@@ -6,9 +6,11 @@ import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.core.SecureStorage
 import io.kotest.core.spec.style.FunSpec
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 import kotlin.time.TimeSource
@@ -46,6 +48,8 @@ class ConnectionModuleVerifyTest :
             connectionModule.verify(
                 extraTypes =
                     [
+                        // Who can update the server, for what a screen says about an unsupported option.
+                        UserRepository::class,
                         SecureStorage::class,
                         ServerConfig::class,
                         NetworkMonitor::class,
@@ -54,6 +58,8 @@ class ConnectionModuleVerifyTest :
                         LocalPreferences::class,
                         ServerAbilitiesStore::class,
                         SyncEngineState::class,
+                        // ServerSupportMonitor's peer version; the module takes it from LocalPreferences.
+                        StateFlow::class,
                         // FallbackTrust's probe / connectedServerId / clock and the coordinator's
                         // allowsFallback are function and time-source seams, not Koin definitions.
                         Function1::class,

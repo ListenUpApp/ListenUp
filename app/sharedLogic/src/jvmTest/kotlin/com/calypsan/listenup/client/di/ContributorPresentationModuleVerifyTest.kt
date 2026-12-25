@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.local.db.ContributorAliasDao
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
@@ -46,6 +47,8 @@ class ContributorPresentationModuleVerifyTest :
             contributorPresentationModule.verify(
                 extraTypes =
                     [
+                        // Whether the server supports an option.
+                        FeatureAvailabilities::class,
                         PermissionsRepository::class,
                         ContributorRepository::class,
                         PlaybackPositionRepository::class,

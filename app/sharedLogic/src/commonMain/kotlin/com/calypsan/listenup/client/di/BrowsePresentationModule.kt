@@ -89,6 +89,7 @@ internal val contributorPresentationModule =
                 permissionsRepository = get(),
                 contributorEditRepository = get(),
                 errorBus = get(),
+                availabilities = get(),
             )
         }
         factory {
@@ -109,6 +110,7 @@ internal val contributorPresentationModule =
                 contributorDao = get(),
                 errorBus = get(),
                 permissionsRepository = get(),
+                availabilities = get(),
             )
         }
     }

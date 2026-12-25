@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.presentation.contributoredit
 
+import com.calypsan.listenup.client.presentation.imageframe.PhotoPosition
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.auth.Permission
@@ -8,6 +11,8 @@ import com.calypsan.listenup.api.error.ContributorError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.ContributorAliasDao
 import com.calypsan.listenup.client.data.local.db.ContributorDao
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.repository.ContributorEditRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
@@ -66,6 +71,7 @@ private val logger = KotlinLogging.logger {}
  * @property contributorDao DAO for browsing all contributors as merge-target candidates
  * @property errorBus Global error bus for snackbar emissions
  * @param permissionsRepository Whether the signed-in user may merge and unmerge (Curate library)
+ * @param availabilities Whether the connected server can keep how a photo is framed
  */
 class ContributorEditViewModel internal constructor(
     private val contributorRepository: ContributorRepository,
@@ -78,6 +84,7 @@ class ContributorEditViewModel internal constructor(
     private val contributorDao: ContributorDao,
     private val errorBus: ErrorBus,
     permissionsRepository: PermissionsRepository,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     private val imageHandler =
         ContributorEditImageHandler(
@@ -105,6 +112,12 @@ class ContributorEditViewModel internal constructor(
         permissionsRepository
             .observeCan(Permission.CURATE_LIBRARY)
             .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Whether photos can be framed; held live so a form built later starts with it. */
+    private val photoFraming: StateFlow<FeatureAvailability> =
+        availabilities
+            .observe(ServerFeature.IMAGE_FRAMING)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     private val navActionsChannel = Channel<ContributorEditNavAction>(Channel.BUFFERED)
     val navActions: Flow<ContributorEditNavAction> = navActionsChannel.receiveAsFlow()
@@ -154,6 +167,9 @@ class ContributorEditViewModel internal constructor(
         canCurateLibrary
             .onEach { can -> form.update { it.copy(canCurateLibrary = can) } }
             .launchIn(viewModelScope)
+        photoFraming
+            .onEach { framing -> updateEditing { it.copy(photoFraming = framing) } }
+            .launchIn(viewModelScope)
     }
 
     /** The id whose data the form currently holds or is fetching; a repeat load for it is a no-op. */
@@ -195,7 +211,12 @@ class ContributorEditViewModel internal constructor(
                         deathDate = contributor.deathDate.orEmpty(),
                         canCurateLibrary = canCurateLibrary.value,
                     )
-                state.value = ContributorEditUiState.Editing(form = loaded, original = loaded)
+                state.value =
+                    ContributorEditUiState.Editing(
+                        form = loaded,
+                        original = loaded,
+                        photoFraming = photoFraming.value,
+                    )
 
                 // Subscribe to Room aliases (single source of truth; updated by the firehose).
                 aliasJob =
@@ -242,11 +263,11 @@ class ContributorEditViewModel internal constructor(
             }
 
             is ContributorEditUiEvent.UploadImage -> {
-                stageImage(event.imageData, event.filename, event.frame)
+                stageImage(event.imageData, event.filename, event.frame.takeIf { photoFraming.value.isAvailable })
             }
 
             is ContributorEditUiEvent.StageFrame -> {
-                form.update { it.copy(pendingImageFrame = event.frame) }
+                if (photoFraming.value.isAvailable) form.update { it.copy(pendingImageFrame = event.frame) }
             }
 
             is ContributorEditUiEvent.Save -> {
@@ -479,12 +500,15 @@ class ContributorEditViewModel internal constructor(
 
         when (result) {
             is AppResult.Success -> {
+                val position = PhotoPosition(current.pendingImageFrame, photoFraming.value)
+                val savable = current.copy(pendingImageFrame = position.kept)
                 // Metadata persisted — commit + upload the staged image if the user picked one.
-                (imageHandler.commitAndUploadIfPending(current) as? SaveOutcome.SavedImageNotUploaded)
+                (imageHandler.commitAndUploadIfPending(savable) as? SaveOutcome.SavedImageNotUploaded)
                     ?.let { errorBus.emit(it.toNotice()) }
                 // A re-frame of the saved photo (no new photo staged) is its own offline-first edit.
-                val reframed = imageHandler.applyReframeIfPending(current)
+                val reframed = imageHandler.applyReframeIfPending(savable)
                 if (reframed is AppResult.Failure) errorBus.emit(reframed.error)
+                position.reportLoss(errorBus)
                 updateEditing { editState ->
                     val saved =
                         editState.form.copy(

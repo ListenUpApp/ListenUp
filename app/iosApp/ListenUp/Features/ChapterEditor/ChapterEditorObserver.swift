@@ -69,6 +69,8 @@ final class ChapterEditorObserver {
     private(set) var sections: [ChapterEditorSection] = []
     /// What the offer to mark chapters would mark; nil when there is nothing to offer.
     private(set) var partSuggestionTitles: [String]?
+    /// Whether the server can keep part and book titles. While it can't, no marker can be started or changed.
+    private(set) var headings = OptionAvailability.available
     private(set) var selectedChapterId: String?
     private(set) var isDirty: Bool = false
     private(set) var canUndo: Bool = false
@@ -150,7 +152,7 @@ final class ChapterEditorObserver {
         viewModel.save()
     }
 
-    private func apply(_ state: ChapterEditorUiState) {
+    func apply(_ state: ChapterEditorUiState) {
         switch state.sealedType() {
         case .loading:
             phase = .loading
@@ -174,6 +176,7 @@ final class ChapterEditorObserver {
                 from: ChapterOutlineEntry.entries(editing.outline, rows: chapters)
             )
             partSuggestionTitles = editing.partSuggestion?.titles
+            headings = OptionAvailability(editing.headings)
             drift = driftModel(editing)
             timeline.update(TimelineInput(
                 chapters: editing.chapters,

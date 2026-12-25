@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.client.core.image.photoVersionOf
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.client.data.local.db.ContributorEntity
@@ -115,6 +117,7 @@ class PendingImageUploadsTest :
             val auth = FakeAuthSession(userId = "u1")
             val storage = imageStorageIn(filesDir)
             var clock = 1_000L
+            val server = FakeServerSupport()
             val uploads =
                 PendingImageUploadsImpl(
                     dao = database.pendingImageUploadDao(),
@@ -123,7 +126,26 @@ class PendingImageUploadsTest :
                     authSession = auth,
                     contributorDao = database.contributorDao(),
                     now = { clock },
+                    server = server,
                 )
+
+            /** A photo waiting to go up, with [frame] stamped for exactly its bytes. */
+            suspend fun waitingPhoto(frame: ImageFrame) {
+                val photo = byteArrayOf(1, 2, 3)
+                database.contributorDao().upsert(
+                    ContributorEntity(
+                        ContributorId("c1"),
+                        name = "Ray",
+                        description = null,
+                        imagePath = null,
+                        createdAt = Timestamp(0),
+                        updatedAt = Timestamp(0),
+                    ),
+                )
+                val _ = storage.saveContributorImage("c1", photo)
+                database.contributorDao().updateImageFrame("c1", ImageFraming(photoVersionOf(photo), frame))
+                val _ = uploads.record(PendingImageKind.ContributorImage, "c1")
+            }
 
             fun close() {
                 database.close()
@@ -160,6 +182,7 @@ class PendingImageUploadsTest :
                         imageApi = f.api,
                         authSession = f.auth,
                         contributorDao = f.database.contributorDao(),
+                        server = FakeServerSupport(),
                     )
 
                 uploads.record(PendingImageKind.BookCover, "b1") shouldBe false
@@ -406,6 +429,7 @@ class PendingImageUploadsTest :
                         imageApi = FakeImageApi(),
                         authSession = FakeAuthSession(userId = "u1"),
                         contributorDao = first.contributorDao(),
+                        server = FakeServerSupport(),
                     ).record(PendingImageKind.ContributorImage, "c1")
                     first.close()
 
@@ -454,6 +478,54 @@ class PendingImageUploadsTest :
                     f.api.sent
                         .last()
                         .frame shouldBe null
+                } finally {
+                    f.close()
+                }
+            }
+        }
+
+        test("on a server that keeps no frame, the photo goes up without it and is centered here too") {
+            runTest {
+                val f = Fixture()
+                try {
+                    f.server.serverAbilities.value = serverRunning("0.9.1")
+                    f.waitingPhoto(ImageFrame(0.5, 0.2, 1.5))
+
+                    f.uploads.drain().uploaded shouldBe 1
+
+                    f.api.sent
+                        .single()
+                        .frame shouldBe null
+                    f.database
+                        .contributorDao()
+                        .getById("c1")
+                        ?.imageFrame shouldBe null
+                } finally {
+                    f.close()
+                }
+            }
+        }
+
+        test("a framed photo waits until the server has said it keeps frames, and holds up no other image") {
+            runTest {
+                val f = Fixture()
+                try {
+                    val frame = ImageFrame(0.5, 0.2, 1.5)
+                    f.server.hasAnswered = false
+                    f.waitingPhoto(frame)
+                    f.storage.saveCover(BookId("b1"), bytesOf(4))
+                    f.uploads.record(PendingImageKind.BookCover, "b1")
+
+                    val before = f.uploads.drain()
+                    before.uploaded shouldBe 1
+                    before.stillPending shouldBe 1
+                    f.api.sent.map { it.kind } shouldBe [PendingImageKind.BookCover]
+
+                    f.server.answer(serverRunning("0.9.9"))
+                    f.uploads.drain().uploaded shouldBe 1
+                    f.api.sent
+                        .last()
+                        .frame shouldBe frame
                 } finally {
                     f.close()
                 }

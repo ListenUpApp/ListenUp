@@ -88,6 +88,11 @@ extension MarkerTier {
         }
     }
 
+    /// `startLabel` as VoiceOver's Actions name it, where nothing can be grayed: it carries the reason itself.
+    func startActionName(_ headings: OptionAvailability) -> String {
+        [startLabel, headings.reason].compactMap(\.self).joined(separator: ", ")
+    }
+
     var startSymbol: String {
         switch self {
         case .part: "bookmark"
@@ -100,6 +105,12 @@ extension EditableChapterRow {
     /// The tiers this chapter can still start: every surface offering the action reads this, so
     /// VoiceOver cannot list one the menu has dropped.
     var startableTiers: [MarkerTier] { [.part, .book].filter { !opens($0) } }
+
+    /// The tiers to offer as a swipe: none while the server can't keep them. A swipe action has no room for a reason,
+    /// so it stays away; the row's menu shows it grayed instead.
+    func swipeTiers(_ headings: OptionAvailability) -> [MarkerTier] {
+        headings.isAvailable ? startableTiers.filter { $0 == .part } : []
+    }
 
     /// Whether this chapter already opens `tier`, which is what rules it out as a place to move to.
     func opens(_ tier: MarkerTier) -> Bool {

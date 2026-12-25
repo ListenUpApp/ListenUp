@@ -4,10 +4,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
+import com.calypsan.listenup.client.design.components.ExplainedOption
+import com.calypsan.listenup.client.design.components.UnavailableReasonMenuItem
 import com.calypsan.listenup.client.design.components.landingInk
 import com.calypsan.listenup.client.design.components.landingHalo
 import com.calypsan.listenup.client.design.components.landingViewport
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.features.settings.search.SearchableSettings
 import com.calypsan.listenup.client.features.settings.search.SettingLanding
 import com.calypsan.listenup.client.features.settings.search.SettingPage
@@ -77,6 +81,7 @@ import listenup.composeapp.generated.resources.common_theme
 import listenup.composeapp.generated.resources.devices_manage_active_sessions
 import listenup.composeapp.generated.resources.player_boost_db
 import listenup.composeapp.generated.resources.player_boost_off
+import listenup.composeapp.generated.resources.server_support_option_timer_off
 import listenup.composeapp.generated.resources.settings_app_version
 import listenup.composeapp.generated.resources.settings_appearance
 import listenup.composeapp.generated.resources.settings_autorewind_on_resume
@@ -546,9 +551,20 @@ internal fun SleepTimerSection(
             onValueSelected = actions.onSleepTimerChange,
             pillContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             pillContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            // Only "Off" needs a newer server; the whole row waits only while no server has answered yet.
+            availability =
+                state.sleepTimerOffAvailability.takeIf { it == FeatureAvailability.ServerUnknown }
+                    ?: FeatureAvailability.Available,
+            limitedChoice =
+                LimitedChoice(
+                    value = null,
+                    name = stringResource(Res.string.server_support_option_timer_off),
+                    availability = state.sleepTimerOffAvailability,
+                ),
         )
         BedtimeSettingRows(
             bedtime = state.bedtime,
+            availability = state.bedtimeAvailability,
             defaultSleepMinutes = state.defaultSleepTimerMin,
             accent = accent,
             actions = actions,
@@ -799,49 +815,105 @@ internal fun <T> SelectorRow(
     anchor: Any? = null,
     pillContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     pillContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    availability: FeatureAvailability = FeatureAvailability.Available,
+    optionName: String = title,
+    limitedChoice: LimitedChoice<T>? = null,
+) {
+    ExplainedOption(
+        name = limitedChoice?.name.orEmpty(),
+        availability = limitedChoice?.availability ?: FeatureAvailability.Available,
+    ) { explainChoice ->
+        SettingRow(
+            icon = icon,
+            accent = accent,
+            title = title,
+            subtitle = subtitle,
+            anchor = anchor,
+            availability = availability,
+            optionName = optionName,
+        ) {
+            SelectorMenu(
+                selectedValue = selectedValue,
+                options = options,
+                formatValue = formatValue,
+                onValueSelected = onValueSelected,
+                pillContainerColor = pillContainerColor,
+                pillContentColor = pillContentColor,
+                isOpenable = availability.isAvailable,
+                limitedChoice = limitedChoice.takeIf { explainChoice != null },
+                onExplainChoice = { explainChoice?.invoke() },
+            )
+        }
+    }
+}
+
+/**
+ * The one entry of a [SelectorRow]'s menu that not every server can keep. While [availability] says no, it is grayed
+ * and the reason stands right under it.
+ *
+ * @property name What the explanation calls it.
+ */
+internal data class LimitedChoice<T>(
+    val value: T,
+    val name: String,
+    val availability: FeatureAvailability,
+)
+
+/** The value pill of a [SelectorRow] and, when [isOpenable], the menu it opens. */
+@Composable
+private fun <T> SelectorMenu(
+    selectedValue: T,
+    options: List<T>,
+    formatValue: (T) -> String,
+    onValueSelected: (T) -> Unit,
+    pillContainerColor: Color,
+    pillContentColor: Color,
+    isOpenable: Boolean,
+    limitedChoice: LimitedChoice<T>?,
+    onExplainChoice: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
     var expanded by remember { mutableStateOf(false) }
-    SettingRow(
-        icon = icon,
-        accent = accent,
-        title = title,
-        subtitle = subtitle,
-        anchor = anchor,
-    ) {
-        Box {
-            ValuePill(
-                value = formatValue(selectedValue),
-                onClick = { expanded = true },
-                containerColor = pillContainerColor,
-                contentColor = pillContentColor,
-            )
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                options.forEach { option ->
-                    val isCurrent = option == selectedValue
-                    DropdownMenuItem(
-                        text = { Text(formatValue(option)) },
-                        onClick = {
-                            haptics.selectionTick()
-                            onValueSelected(option)
-                            expanded = false
+    Box {
+        ValuePill(
+            value = formatValue(selectedValue),
+            onClick = { expanded = true }.takeIf { isOpenable },
+            containerColor = pillContainerColor,
+            contentColor = pillContentColor,
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { option ->
+                val isCurrent = option == selectedValue
+                val isLimited = limitedChoice != null && option == limitedChoice.value
+                DropdownMenuItem(
+                    enabled = !isLimited,
+                    text = { Text(formatValue(option)) },
+                    onClick = {
+                        haptics.selectionTick()
+                        onValueSelected(option)
+                        expanded = false
+                    },
+                    // The current value is marked, and said: one choice of several.
+                    modifier =
+                        Modifier.semantics {
+                            role = Role.RadioButton
+                            selected = isCurrent
                         },
-                        // The current value is marked, and said: one choice of several.
-                        modifier =
-                            Modifier.semantics {
-                                role = Role.RadioButton
-                                selected = isCurrent
-                            },
-                        trailingIcon =
-                            if (isCurrent) {
-                                { Icon(ListenUpIcons.CheckFilled, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                    )
+                    trailingIcon =
+                        if (isCurrent) {
+                            { Icon(ListenUpIcons.CheckFilled, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                )
+                if (limitedChoice != null && isLimited) {
+                    UnavailableReasonMenuItem(limitedChoice.availability) {
+                        expanded = false
+                        onExplainChoice()
+                    }
                 }
             }
         }

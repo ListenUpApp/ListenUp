@@ -231,11 +231,9 @@ struct AdminView: View {
                 onSelect: { admin.setRegistrationPolicy($0) }
             )
             .settingRow(.registration)
-            ToggleRow(
-                systemImage: "tray.and.arrow.down",
-                title: String(localized: "admin.inbox_setting_title"),
-                subtitle: String(localized: "admin.inbox_setting_subtitle"),
-                isOn: holdNewBooksForReviewBinding(settings: settings, model: model)
+            HoldNewBooksRow(
+                isOn: holdNewBooksForReviewBinding(settings: settings, model: model),
+                availability: model?.holdNewBooksAvailability ?? .available
             )
             .settingRow(.holdNewBooks)
             ToggleRow(
@@ -286,15 +284,10 @@ struct AdminView: View {
     @ViewBuilder
     private func storeRegionSection(model: AdminSettingsReadyModel, settings: AdminSettingsObserver) -> some View {
         Section {
-            Picker(
-                String(localized: "admin.store_region_title"),
-                selection: Binding(get: { model.metadataRegion }, set: { settings.setMetadataRegion($0) })
-            ) {
-                ForEach(MetadataRegionOption.all) { option in
-                    Text(option.displayName).tag(option.region)
-                }
-            }
-            .pickerStyle(.menu)
+            StoreRegionRow(
+                region: Binding(get: { model.metadataRegion }, set: { settings.setMetadataRegion($0) }),
+                availability: model.metadataRegionAvailability
+            )
             .settingRow(.storeRegion)
         } header: {
             Text(String(localized: "admin.store_region_title"))

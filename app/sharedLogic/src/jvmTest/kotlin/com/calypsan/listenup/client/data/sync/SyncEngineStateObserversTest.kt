@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
@@ -164,6 +165,7 @@ private fun buildEngine(
             cursorAdvance = liveFrameCursorAdvance(store),
         )
     return SyncEngine(
+        serverAnswers = emptyFlow(),
         registry = registry,
         queue = queue,
         state = state,

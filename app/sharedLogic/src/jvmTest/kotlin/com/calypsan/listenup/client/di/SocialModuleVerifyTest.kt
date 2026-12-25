@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PresenceRefreshSignal
+import com.calypsan.listenup.client.domain.repository.ServerSupport
 import io.kotest.core.spec.style.FunSpec
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -43,6 +44,8 @@ class SocialModuleVerifyTest :
             socialModule.verify(
                 extraTypes =
                     [
+                        // What the connected server supports: the repositories refuse a write it can't keep.
+                        ServerSupport::class,
                         UserDao::class,
                         ActivityDao::class,
                         BookDao::class,

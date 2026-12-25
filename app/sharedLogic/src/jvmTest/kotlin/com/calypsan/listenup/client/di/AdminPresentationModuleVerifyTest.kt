@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.AdminRepository
@@ -79,6 +80,8 @@ class AdminPresentationModuleVerifyTest :
             adminPresentationModule.verify(
                 extraTypes =
                     [
+                        // Whether the server supports an option.
+                        FeatureAvailabilities::class,
                         GetRegistrationPolicyUseCase::class,
                         LoadInvitesUseCase::class,
                         DeleteUserUseCase::class,

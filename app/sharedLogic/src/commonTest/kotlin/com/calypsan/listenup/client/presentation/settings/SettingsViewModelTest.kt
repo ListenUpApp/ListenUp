@@ -1,8 +1,13 @@
 package com.calypsan.listenup.client.presentation.settings
 
+import com.calypsan.listenup.client.domain.model.isAvailable
+import io.kotest.assertions.withClue
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.test.fake.FakeAssistantAccessPreference
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeUserPreferencesRepository
@@ -99,6 +104,7 @@ class SettingsViewModelTest :
                         defaultSleepTimerMin = null,
                     ),
                 )
+            val availabilities = FakeFeatureAvailabilities()
 
             fun build(
                 syncedPreferences: UserPreferencesRepository = userPreferencesRepository,
@@ -119,6 +125,7 @@ class SettingsViewModelTest :
                     errorBus = errorBus,
                     appScope = appScope,
                     deviceZoneId = { deviceZoneId },
+                    availabilities = availabilities,
                 )
         }
 
@@ -784,6 +791,85 @@ class SettingsViewModelTest :
                 fixture.permissions.granted.value = setOf(Permission.CURATE_LIBRARY)
                 advanceUntilIdle()
                 viewModel.canCurateLibrary.value shouldBe true
+            }
+        }
+
+        // ========== Options the server can't keep ==========
+
+        test("what an old server can't keep is shown as unavailable, and nothing is written") {
+            runTest {
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", serverVersion = "0.9.1", isAdmin = false)
+                val fixture = createFixture()
+                fixture.availabilities[ServerFeature.BEDTIME] = tooOld
+                fixture.availabilities[ServerFeature.STATS_TIME_ZONE] = tooOld
+                fixture.availabilities[ServerFeature.DEFAULT_SLEEP_TIMER_OFF] = tooOld
+                val preferences = FakeUserPreferencesRepository()
+                val before = preferences.observePreferences().first()
+                val vm = fixture.build(syncedPreferences = preferences)
+                advanceUntilIdle()
+
+                vm.setBedtimeEnabled(true)
+                vm.setBedtimeLength(SleepTimerMode.EndOfChapter)
+                vm.setStatsTimeZoneAutomatic(false)
+                vm.setStatsTimeZone(StatsTimeZone.Manual("Asia/Tokyo"))
+                vm.setDefaultSleepTimerMin(null)
+                advanceUntilIdle()
+
+                vm.state.value.bedtimeAvailability shouldBe tooOld
+                vm.state.value.statsTimeZoneAvailability shouldBe tooOld
+                vm.state.value.sleepTimerOffAvailability shouldBe tooOld
+                preferences.observePreferences().first() shouldBe before
+            }
+        }
+
+        test("only Off needs a newer server: a default sleep timer length is still saved") {
+            runTest {
+                val fixture = createFixture()
+                fixture.availabilities[ServerFeature.DEFAULT_SLEEP_TIMER_OFF] = FeatureAvailability.ServerUnknown
+                val preferences = FakeUserPreferencesRepository()
+                val vm = fixture.build(syncedPreferences = preferences)
+                advanceUntilIdle()
+
+                vm.setDefaultSleepTimerMin(45)
+                advanceUntilIdle()
+
+                vm.state.value.defaultSleepTimerMin shouldBe 45
+            }
+        }
+
+        test("Bedtime comes alive when the server is updated while Settings is open") {
+            runTest {
+                val fixture = createFixture()
+                fixture.availabilities[ServerFeature.BEDTIME] = FeatureAvailability.ServerUnknown
+                val vm = fixture.build(syncedPreferences = FakeUserPreferencesRepository())
+                advanceUntilIdle()
+
+                fixture.availabilities[ServerFeature.BEDTIME] = FeatureAvailability.Available
+                advanceUntilIdle()
+                vm.setBedtimeEnabled(true)
+                advanceUntilIdle()
+
+                vm.state.value.bedtime.enabled shouldBe true
+            }
+        }
+
+        test("each option follows its own feature") {
+            runTest {
+                ServerFeature.entries.forEach { feature ->
+                    val fixture = createFixture()
+                    fixture.availabilities[feature] =
+                        FeatureAvailability.NeedsNewerServer("9.9.9", serverVersion = "0.9.1", isAdmin = false)
+                    val vm = fixture.build(syncedPreferences = FakeUserPreferencesRepository())
+                    advanceUntilIdle()
+
+                    val state = vm.state.value
+                    withClue(feature) {
+                        state.bedtimeAvailability.isAvailable shouldBe (feature != ServerFeature.BEDTIME)
+                        state.statsTimeZoneAvailability.isAvailable shouldBe (feature != ServerFeature.STATS_TIME_ZONE)
+                        state.sleepTimerOffAvailability.isAvailable shouldBe
+                            (feature != ServerFeature.DEFAULT_SLEEP_TIMER_OFF)
+                    }
+                }
             }
         }
     })

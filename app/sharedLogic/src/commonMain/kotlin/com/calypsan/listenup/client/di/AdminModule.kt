@@ -107,6 +107,7 @@ internal val adminModule: Module =
                 libraryAdminChannel = rpcChannel(),
                 serverConfig = get(),
                 adminUserRosterDao = get(),
+                serverSupport = get(),
             )
         }
 

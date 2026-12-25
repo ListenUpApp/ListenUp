@@ -20,6 +20,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.remote.forTestScripted
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.ServerUrl
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import dev.mokkery.mock
@@ -178,6 +179,7 @@ class AdminRepositoryImplInviteTest :
                 libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
                 serverConfig = FakeServerConfig(serverUrl),
                 adminUserRosterDao = mock(),
+                serverSupport = FakeServerSupport(),
             )
 
         // ⛔ The one that stranded a real invitee. The link's `&remote=` came from a CLIENT-LOCAL
@@ -307,6 +309,7 @@ class AdminRepositoryImplInviteTest :
                     libraryAdminChannel = RpcChannel.forTest(mock<LibraryAdminService>()),
                     serverConfig = FakeServerConfig(),
                     adminUserRosterDao = mock(),
+                    serverSupport = FakeServerSupport(),
                 )
 
             val result = repo.getInvites()

@@ -2,17 +2,24 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.UserPreferencesService
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.local.db.PassThroughTransactionRunner
 import com.calypsan.listenup.client.data.local.db.TransactionRunner
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
+import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.fake.serverRunning
+import com.calypsan.listenup.domain.stats.StatsTimeZone
 import dev.mokkery.mock
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
 
 class UserPreferencesOfflineTest :
@@ -40,6 +47,7 @@ class UserPreferencesOfflineTest :
                         dao = db.userPreferencesDao(),
                         authSession = authSession,
                         offlineEditor = offlineEditor,
+                        serverSupport = FakeServerSupport(),
                     )
 
                 val result = repo.setDefaultPlaybackSpeed(1.5f)
@@ -51,6 +59,36 @@ class UserPreferencesOfflineTest :
                     .nextDispatchable(maxAttempts = 5)
                     .firstOrNull()
                     ?.domainName shouldBe "preferences"
+                db.close()
+            }
+        }
+
+        test("a setting the server can't keep is refused before Room or the queue") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                val queue =
+                    PendingOperationQueue(
+                        dao = db.pendingOperationV2Dao(),
+                        sender = PendingOperationSender { AppResult.Success(Unit) },
+                    )
+                val authSession = FakeAuthSession(userId = "u1")
+                [serverRunning("0.9.1"), null].forEach { abilities ->
+                    val repo =
+                        UserPreferencesRepositoryImpl(
+                            channel = RpcChannel.forTest(mock<UserPreferencesService>()),
+                            dao = db.userPreferencesDao(),
+                            authSession = authSession,
+                            offlineEditor = OfflineEditor(queue, PassThroughTransactionRunner, authSession),
+                            serverSupport = FakeServerSupport(abilities),
+                        )
+
+                    repo.setBedtime(BedtimeSettings.DEFAULT.copy(enabled = true)).shouldBeInstanceOf<AppResult.Failure>()
+                    repo.setStatsTimeZone(StatsTimeZone.Automatic).shouldBeInstanceOf<AppResult.Failure>()
+                    repo.setDefaultSleepTimerMin(null).shouldBeInstanceOf<AppResult.Failure>()
+                }
+
+                db.userPreferencesDao().get("u1") shouldBe null
+                db.pendingOperationV2Dao().nextDispatchable(maxAttempts = 5).shouldBeEmpty()
                 db.close()
             }
         }

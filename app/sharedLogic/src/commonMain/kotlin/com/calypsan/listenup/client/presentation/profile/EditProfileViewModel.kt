@@ -1,12 +1,18 @@
 package com.calypsan.listenup.client.presentation.profile
 
+import com.calypsan.listenup.core.error.ErrorBus
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.auth.PASSWORD_MIN
 import com.calypsan.listenup.api.dto.profile.PasswordChange
+import com.calypsan.listenup.client.presentation.imageframe.PhotoPosition
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.User
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.repository.ProfileEditRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -16,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -73,6 +80,7 @@ sealed interface EditProfileUiState {
      * [isSaving] overlays on top of data while a save is in flight.
      * [hasImageAvatar] mirrors the observed `public_profiles` avatar type (the single avatar
      * source) — it gates the "remove avatar" affordance without [User] carrying avatar state.
+     * [photoFraming] says whether the server can keep how the photo is framed ("Adjust photo").
      */
     data class Ready(
         val user: User,
@@ -86,6 +94,7 @@ sealed interface EditProfileUiState {
         val hasImageAvatar: Boolean,
         val isDirty: Boolean,
         val isSaving: Boolean,
+        val photoFraming: FeatureAvailability = FeatureAvailability.Available,
     ) : EditProfileUiState
 
     /** No user available — signed out, or local cache empty. */
@@ -136,10 +145,18 @@ class EditProfileViewModel(
     private val profileEditRepository: ProfileEditRepository,
     userRepository: UserRepository,
     userProfileRepository: UserProfileRepository,
+    private val errorBus: ErrorBus,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
     private val savingFlow = MutableStateFlow(false)
     private val formFlow = MutableStateFlow(FormState())
     private var formInitialized = false
+
+    /** Whether the server can keep how a photo is framed. Replacing the photo always works. */
+    private val photoFraming: StateFlow<FeatureAvailability> =
+        availabilities
+            .observe(ServerFeature.IMAGE_FRAMING)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     private val eventChannel = Channel<EditProfileEvent>(Channel.BUFFERED)
     val events: Flow<EditProfileEvent> = eventChannel.receiveAsFlow()
@@ -162,10 +179,11 @@ class EditProfileViewModel(
 
     val state: StateFlow<EditProfileUiState> =
         combine(
-            userWithAvatar,
-            formFlow,
-            savingFlow,
-        ) { pair, form, isSaving ->
+            flow = userWithAvatar,
+            flow2 = formFlow,
+            flow3 = savingFlow,
+            flow4 = photoFraming,
+        ) { pair, form, isSaving, framing ->
             if (pair == null) {
                 EditProfileUiState.Error("No user data available")
             } else {
@@ -212,6 +230,7 @@ class EditProfileViewModel(
                     hasImageAvatar = hasImageAvatar,
                     isDirty = isDirty,
                     isSaving = isSaving,
+                    photoFraming = framing,
                 )
             }
         }.stateIn(
@@ -252,11 +271,13 @@ class EditProfileViewModel(
         contentType: String,
         frame: ImageFrame?,
     ) {
-        formFlow.update { it.copy(avatarChange = AvatarChange.Upload(bytes, contentType, frame)) }
+        val kept = frame.takeIf { photoFraming.value.isAvailable }
+        formFlow.update { it.copy(avatarChange = AvatarChange.Upload(bytes, contentType, kept)) }
     }
 
     /** Re-frame the avatar: a staged upload takes [frame]; otherwise the current image avatar is re-framed on Save. */
     fun stageAvatarReframe(frame: ImageFrame) {
+        if (!photoFraming.value.isAvailable) return
         formFlow.update { form ->
             val change = form.avatarChange
             form.copy(
@@ -299,7 +320,8 @@ class EditProfileViewModel(
             // No catch: a cancellation propagates through `finally` (which clears the
             // saving flag) and is never swallowed.
             try {
-                if (!applyAvatarChange(form.avatarChange)) return@launch
+                val position = PhotoPosition(form.avatarChange.chosenFrame(), photoFraming.value)
+                if (!applyAvatarChange(form.avatarChange, position.kept)) return@launch
                 if (!applyProfileChanges(form, user)) return@launch
 
                 // Success — clear transient fields.
@@ -312,12 +334,21 @@ class EditProfileViewModel(
                     )
                 }
                 logger.info { "Profile save succeeded" }
+                position.reportLoss(errorBus)
                 eventChannel.trySend(EditProfileEvent.SaveSucceeded)
             } finally {
                 savingFlow.value = false
             }
         }
     }
+
+    /** Where this change centers the photo, if it says. */
+    private fun AvatarChange.chosenFrame(): ImageFrame? =
+        when (this) {
+            is AvatarChange.Reframe -> frame
+            is AvatarChange.Upload -> frame
+            AvatarChange.RevertToAuto, AvatarChange.None -> null
+        }
 
     /** True when the user has started typing into any of the three password fields. */
     private fun anyPasswordField(form: FormState): Boolean =
@@ -344,20 +375,23 @@ class EditProfileViewModel(
      * Apply any staged avatar operation (a separate REST transport that must complete before
      * the profile RPC). Returns true to continue, or emits [EditProfileEvent.SaveFailed] and
      * returns false on error.
+     *
+     * [frame] is what the server can keep of the frame in [change]: null leaves a new photo centered, and the current
+     * one as it is.
      */
-    private suspend fun applyAvatarChange(change: AvatarChange): Boolean {
+    private suspend fun applyAvatarChange(
+        change: AvatarChange,
+        frame: ImageFrame?,
+    ): Boolean {
         val result =
             when (change) {
                 is AvatarChange.Upload -> {
-                    profileEditRepository.uploadAvatar(
-                        change.bytes,
-                        change.contentType,
-                        change.frame,
-                    )
+                    profileEditRepository.uploadAvatar(change.bytes, change.contentType, frame)
                 }
 
                 is AvatarChange.Reframe -> {
-                    profileEditRepository.setAvatarFrame(change.frame)
+                    if (frame == null) return true
+                    profileEditRepository.setAvatarFrame(frame)
                 }
 
                 AvatarChange.RevertToAuto -> {

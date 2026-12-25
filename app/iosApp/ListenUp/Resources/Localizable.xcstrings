@@ -33122,6 +33122,248 @@
         }
       }
     },
+    "server_support.explain_admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update ListenUp on the server to use %1$@."
+          }
+        }
+      }
+    },
+    "server_support.explain_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp hasn’t reached your server yet, so it can’t tell whether %1$@ works there. Connect to it and try again."
+          }
+        }
+      }
+    },
+    "server_support.explain_connect_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your server"
+          }
+        }
+      }
+    },
+    "server_support.explain_member": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask the person who runs your server to update it."
+          }
+        }
+      }
+    },
+    "server_support.explain_newer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server runs ListenUp %1$@. %2$@ needs a newer version."
+          }
+        }
+      }
+    },
+    "server_support.explain_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ needs a newer server"
+          }
+        }
+      }
+    },
+    "server_support.explain_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server runs ListenUp %1$@. %2$@ needs %3$@ or newer."
+          }
+        }
+      }
+    },
+    "server_support.learn_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "learn more"
+          }
+        }
+      }
+    },
+    "server_support.needs_connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your server to change this"
+          }
+        }
+      }
+    },
+    "server_support.needs_newer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs a newer ListenUp server"
+          }
+        }
+      }
+    },
+    "server_support.needs_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs ListenUp server %1$@ or newer"
+          }
+        }
+      }
+    },
+    "server_support.option_finish_day": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish day"
+          }
+        }
+      }
+    },
+    "server_support.option_start_day": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start day"
+          }
+        }
+      }
+    },
+    "server_support.option_timer_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Off”"
+          }
+        }
+      }
+    },
+    "server_support.row_hint_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows what it needs."
+          }
+        }
+      }
+    },
+    "server_support.state_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "server_support.state_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        }
+      }
+    },
+    "server_support.titles_admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update ListenUp on the server to use them."
+          }
+        }
+      }
+    },
+    "server_support.titles_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp hasn’t reached your server yet, so it can’t tell whether part and book titles work there. Connect to it and try again."
+          }
+        }
+      }
+    },
+    "server_support.titles_newer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server runs ListenUp %1$@. Part and book titles need a newer version."
+          }
+        }
+      }
+    },
+    "server_support.titles_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part and book titles need a newer server"
+          }
+        }
+      }
+    },
+    "server_support.titles_version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server runs ListenUp %1$@. Part and book titles need %2$@ or newer."
+          }
+        }
+      }
+    },
     "settings.app_version": {
       "extractionState": "manual",
       "localizations": {

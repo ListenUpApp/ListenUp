@@ -22,7 +22,9 @@ struct AdminSettingsObserverTests {
             isSaving: false,
             error: nil,
             metadataRegion: "us",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.holdNewBooksForReview == true)
@@ -46,7 +48,9 @@ struct AdminSettingsObserverTests {
             isSaving: false,
             error: nil,
             metadataRegion: "us",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.holdNewBooksForReview == false)
@@ -68,7 +72,9 @@ struct AdminSettingsObserverTests {
             isSaving: true,
             error: nil,
             metadataRegion: "us",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.isDirty == true)
@@ -94,7 +100,9 @@ struct AdminSettingsObserverTests {
             isSaving: false,
             error: nil,
             metadataRegion: "us",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.ratingSources.count == 2)
@@ -210,7 +218,9 @@ struct AdminSettingsObserverTests {
             isSaving: false,
             error: nil,
             metadataRegion: "us",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.hardcover?.token == .saved(username: "simon"))
@@ -230,7 +240,9 @@ struct AdminSettingsObserverTests {
             isSaving: false,
             error: nil,
             metadataRegion: "us",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         #expect(AdminSettingsReadyModel.from(ready).hardcover == nil)
     }
@@ -250,7 +262,9 @@ struct AdminSettingsObserverTests {
             isSaving: false,
             error: nil,
             metadataRegion: "uk",
-            areSourcesSettled: true
+            areSourcesSettled: true,
+            holdNewBooksAvailability: FeatureAvailabilityAvailable.shared,
+            metadataRegionAvailability: FeatureAvailabilityAvailable.shared
         )
         let model = AdminSettingsReadyModel.from(ready)
         #expect(model.metadataRegion == "uk")

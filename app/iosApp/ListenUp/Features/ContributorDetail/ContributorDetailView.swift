@@ -21,6 +21,9 @@ struct ContributorDetailView: View {
     @State private var adjustTarget: AdjustPhotoTarget?
     /// Choose Another was tapped in Move and Scale: open Edit once the editor has gone (R6).
     @State private var editsAfterAdjust = false
+    /// Save was tapped in Move and Scale after the server turned out not to keep a frame: say so once it has gone.
+    @State private var explainsAfterAdjust = false
+    @State private var isExplainingFraming = false
     /// Bumped on each Save from Move and Scale, to show "Photo adjusted." for a moment.
     @State private var photoAdjustedCount = 0
     @State private var showsPhotoAdjusted = false
@@ -55,41 +58,7 @@ struct ContributorDetailView: View {
                     // Edit/merge/delete make no sense on a row that no longer exists, and each action shows
                     // only to those allowed it: edit and match need Edit metadata, delete needs Curate library.
                     if !observer.notFound, observer.canEditMetadata || observer.canCurateLibrary {
-                        Menu {
-                            if observer.canEditMetadata {
-                                Button {
-                                    presentShellSheet(.contributorEdit(contributorId: activeContributorId))
-                                } label: {
-                                    Label(String(localized: "common.edit"), systemImage: "pencil")
-                                }
-                                Button {
-                                    matchTarget = PersonMatchTarget(contributorId: activeContributorId)
-                                } label: {
-                                    Label(String(localized: "match.menu_item"), systemImage: "sparkles")
-                                }
-                            }
-                            if observer.canAdjustPhoto {
-                                Button {
-                                    adjustTarget = AdjustPhotoTarget(
-                                        contributorId: activeContributorId,
-                                        imagePath: observer.imagePath,
-                                        frame: observer.imageFrame
-                                    )
-                                } label: {
-                                    Label(String(localized: "edit.adjust_photo_ios"), systemImage: "crop")
-                                }
-                            }
-                            if observer.canCurateLibrary {
-                                Button(role: .destructive, action: {
-                                    observer.onDeleteContributor()
-                                }) {
-                                    Label(String(localized: "common.delete"), systemImage: "trash")
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                                .accessibilityLabel(String(localized: "common.more_actions"))
-                        }
+                        moreMenu(observer)
                     }
                 }
             }
@@ -127,7 +96,11 @@ struct ContributorDetailView: View {
             .personMatchDetails($matchTarget, onMergedInto: { survivor in mergedIntoContributorId = survivor })
             // The receipt Match details leaves behind, with Undo.
             .matchReceipt(contributorId: activeContributorId, name: observer.name)
-            .frameEditor(item: $adjustTarget, onDismiss: editIfAsked) { target in
+            .serverSupportSheet(
+                .label(String(localized: "edit.adjust_photo_ios")), observer.photoFraming,
+                isPresented: $isExplainingFraming
+            )
+            .frameEditor(item: $adjustTarget, onDismiss: adjustEnded) { target in
                 FetchedPhotoFrameEditor(
                     fetch: {
                         await FramePhoto.contributor(contributorId: target.contributorId, imagePath: target.imagePath)
@@ -135,9 +108,13 @@ struct ContributorDetailView: View {
                     initial: target.frame,
                     confirm: .save,
                     onConfirm: { frame in
-                        observer.adjustPhoto(frame)
+                        if observer.photoFraming.isAvailable {
+                            observer.adjustPhoto(frame)
+                            photoAdjustedCount += 1
+                        } else {
+                            explainsAfterAdjust = true
+                        }
                         adjustTarget = nil
-                        photoAdjustedCount += 1
                     },
                     onCancel: { adjustTarget = nil },
                     onChooseAnother: {
@@ -167,8 +144,54 @@ struct ContributorDetailView: View {
         }
     }
 
-    /// Opens Edit after Move and Scale has gone, when Choose Another asked for it.
-    private func editIfAsked() {
+    // MARK: - Menu
+
+    func moreMenu(_ observer: ContributorDetailObserver) -> some View {
+        Menu {
+            if observer.canEditMetadata {
+                Button {
+                    presentShellSheet(.contributorEdit(contributorId: activeContributorId))
+                } label: {
+                    Label(String(localized: "common.edit"), systemImage: "pencil")
+                }
+                Button {
+                    matchTarget = PersonMatchTarget(contributorId: activeContributorId)
+                } label: {
+                    Label(String(localized: "match.menu_item"), systemImage: "sparkles")
+                }
+            }
+            if observer.canAdjustPhoto {
+                Button {
+                    adjustTarget = AdjustPhotoTarget(
+                        contributorId: activeContributorId,
+                        imagePath: observer.imagePath,
+                        frame: observer.imageFrame
+                    )
+                } label: {
+                    Label(String(localized: "edit.adjust_photo_ios"), systemImage: "crop")
+                }
+                .disabled(!observer.photoFraming.isAvailable)
+                UnavailableReasonMenuItem(availability: observer.photoFraming) { isExplainingFraming = true }
+            }
+            if observer.canCurateLibrary {
+                Button(role: .destructive) {
+                    observer.onDeleteContributor()
+                } label: {
+                    Label(String(localized: "common.delete"), systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .accessibilityLabel(String(localized: "common.more_actions"))
+        }
+    }
+
+    /// Move and Scale has gone: say why its Save did nothing, or open Edit when Choose Another asked for it.
+    private func adjustEnded() {
+        if explainsAfterAdjust {
+            explainsAfterAdjust = false
+            isExplainingFraming = true
+        }
         guard editsAfterAdjust else { return }
         editsAfterAdjust = false
         presentShellSheet(.contributorEdit(contributorId: activeContributorId))
@@ -177,7 +200,7 @@ struct ContributorDetailView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private func content(observer: ContributorDetailObserver) -> some View {
+    func content(observer: ContributorDetailObserver) -> some View {
         DetailColumnsReader { columns in
             switch columns {
             case .split(let railWidth): iPadLayout(observer: observer, railWidth: railWidth)

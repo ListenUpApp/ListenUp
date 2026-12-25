@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.sync.SyncEvent
@@ -89,6 +90,7 @@ class SyncEngineLifecycleTest :
 
                 val engine =
                     SyncEngine(
+                        serverAnswers = emptyFlow(),
                         registry = registry,
                         queue = queue,
                         state = state,
@@ -127,6 +129,7 @@ class SyncEngineLifecycleTest :
                 val fakeCatchUp2 = FakeCatchUp([], store)
                 val engine =
                     SyncEngine(
+                        serverAnswers = emptyFlow(),
                         registry = registry,
                         queue = queue,
                         state = state,
@@ -188,6 +191,7 @@ class SyncEngineLifecycleTest :
                 val fakeCatchUp3 = FakeCatchUp([], store)
                 val engine =
                     SyncEngine(
+                        serverAnswers = emptyFlow(),
                         registry = registry,
                         queue = queue,
                         state = state,
@@ -275,6 +279,7 @@ class SyncEngineLifecycleTest :
                 val fakeCatchUp4 = FakeCatchUp([], store)
                 val engine =
                     SyncEngine(
+                        serverAnswers = emptyFlow(),
                         registry = registry,
                         queue = queue,
                         state = state,

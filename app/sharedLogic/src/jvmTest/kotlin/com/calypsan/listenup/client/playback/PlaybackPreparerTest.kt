@@ -45,6 +45,7 @@ import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
@@ -648,6 +649,7 @@ class PlaybackPreparerTest :
                             sender = { AppResult.Success(Unit) },
                         ),
                     authSession = FakeAuthSession(userId = "u1"),
+                    serverSupport = FakeServerSupport(),
                     deviceInfo = { DeviceInfo(deviceName = "Test phone") },
                 )
             val trackerJob = Job()

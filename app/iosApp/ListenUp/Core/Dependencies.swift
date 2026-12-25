@@ -63,6 +63,9 @@ final class Dependencies: Sendable {
     var serverConfig: ServerConfig { resolve { KoinHelper.shared.getServerConfig() } }
     var deepLinkManager: DeepLinkManager { resolve { KoinHelper.shared.getDeepLinkManager() } }
 
+    /// Asks the server again what it can do. Not memoized: whoever's profile is open is whose server is asked.
+    func askServerAgain() { KoinHelper.shared.getServerSupportRefresh().askAgain() }
+
     // MARK: - Playback seam (consumed by PlayerCoordinator)
 
     /// The shared player's engine seam: `PlayerCoordinator` executes its commands and reports back into it.

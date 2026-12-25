@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -70,6 +71,7 @@ private suspend fun placeSavedWhile(underWay: suspend (PlaybackPositionRepositor
             transactionRunner = RoomTransactionRunner(db),
             pendingQueue = PendingOperationQueue(dao = db.pendingOperationV2Dao(), sender = { AppResult.Success(Unit) }),
             authSession = FakeAuthSession(userId = "u1"),
+            serverSupport = FakeServerSupport(),
             deviceInfo = { DeviceInfo(deviceName = "Test phone") },
         )
     // The database is open and the book has a row before anything is timed.

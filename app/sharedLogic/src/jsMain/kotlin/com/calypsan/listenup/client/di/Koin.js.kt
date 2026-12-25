@@ -1,7 +1,12 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
+import com.calypsan.listenup.client.data.connection.MatchingServer
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
+import com.calypsan.listenup.client.domain.repository.ServerSupport
+import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
 import com.calypsan.listenup.client.data.repository.UngatedLocalNetworkAccess
 import com.calypsan.listenup.client.core.CookieMirroringSecureStorage
 import com.calypsan.listenup.client.data.discovery.NoDiscoveryService
@@ -83,6 +88,13 @@ internal actual val platformStorageModule: Module =
         // app module (androidDownloadModule / desktopDownloadModule); the browser has no such
         // module, so its refusal is bound here beside the file manager it belongs with.
         single<DownloadEnqueuer> { BrowserDownloadEnqueuer() }
+
+        // The server serves this client, so the two are always the same version: nothing here is ever too new for it,
+        // or not known yet.
+        single<ServerAbilitiesStore> { MatchingServer }
+        single<ServerSupport> { MatchingServer }
+        single<ConnectedServerAnswer> { MatchingServer }
+        single<ServerSupportRefresh> { MatchingServer }
     }
 
 /**

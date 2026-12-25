@@ -1,11 +1,17 @@
 package com.calypsan.listenup.client.features.profile
 
+import com.calypsan.listenup.client.testing.setOptionContent
+import com.calypsan.listenup.core.error.ErrorBus
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.design.image.decodePhotosWithBitmapFactory
@@ -13,6 +19,7 @@ import com.calypsan.listenup.client.design.image.pngBytes
 import com.calypsan.listenup.client.design.image.pngFile
 import com.calypsan.listenup.client.design.image.restoreCoil
 import com.calypsan.listenup.client.domain.model.CachedUserProfile
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
@@ -62,7 +69,10 @@ class EditProfileAdjustPhotoTest {
         restoreCoil()
     }
 
-    private fun editProfileViewModel(hasImageAvatar: Boolean): EditProfileViewModel {
+    private fun editProfileViewModel(
+        hasImageAvatar: Boolean,
+        framing: FeatureAvailability = FeatureAvailability.Available,
+    ): EditProfileViewModel {
         val user =
             User(
                 id = UserId("u1"),
@@ -103,13 +113,15 @@ class EditProfileAdjustPhotoTest {
             profileEditRepository = mock<ProfileEditRepository>(MockMode.autoUnit),
             userRepository = mock<UserRepository>(MockMode.autoUnit) { every { observeCurrentUser() } returns flowOf(user) },
             userProfileRepository = profiles,
+            errorBus = ErrorBus(),
+            availabilities = { flowOf(framing) },
         )
     }
 
     private fun show(
         vm: EditProfileViewModel,
         pick: AvatarPick? = null,
-    ) = compose.setContent {
+    ) = compose.setOptionContent {
         MaterialTheme {
             EditProfileScreen(
                 onBack = {},
@@ -143,6 +155,21 @@ class EditProfileAdjustPhotoTest {
         pressDone()
         vm.readyState().avatarChange.shouldBeInstanceOf<AvatarChange.Reframe>()
         vm.readyState().isDirty shouldBe true
+    }
+
+    @Test
+    fun `on a server that keeps no frames, a tap on Adjust photo itself says why`() {
+        val vm =
+            editProfileViewModel(
+                hasImageAvatar = true,
+                framing = FeatureAvailability.NeedsNewerServer("0.9.9", serverVersion = "0.9.1", isAdmin = false),
+            )
+        show(vm)
+        awaitText("Adjust photo")
+        compose.waitForIdle()
+        compose.onNodeWithText("Adjust photo").performTouchInput { click(topCenter + Offset(0f, 24.dp.toPx())) }
+        awaitText("Adjust photo needs a newer server")
+        vm.readyState().avatarChange shouldBe AvatarChange.None
     }
 
     @Test

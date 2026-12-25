@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.presentation.admin
 
+import com.calypsan.listenup.client.domain.model.isAvailable
+import io.kotest.assertions.withClue
+import com.calypsan.listenup.api.dto.ServerFeature
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.api.dto.admin.HardcoverApiTokenStatus
 import com.calypsan.listenup.api.dto.admin.HardcoverSourceStatus
 import com.calypsan.listenup.api.dto.admin.RatingSourceStatus
@@ -7,6 +11,7 @@ import com.calypsan.listenup.api.error.HardcoverError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.client.core.Failure
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ServerSettings
 import com.calypsan.listenup.client.domain.usecase.admin.LoadServerSettingsUseCase
 import com.calypsan.listenup.client.domain.usecase.admin.UpdateServerSettingsUseCase
@@ -70,12 +75,14 @@ class AdminSettingsViewModelTest :
         class TestFixture {
             val loadServerSettingsUseCase: LoadServerSettingsUseCase = mock()
             val updateServerSettingsUseCase: UpdateServerSettingsUseCase = mock()
+            val availabilities = FakeFeatureAvailabilities()
 
             fun build(): AdminSettingsViewModel =
                 AdminSettingsViewModel(
                     loadServerSettingsUseCase = loadServerSettingsUseCase,
                     updateServerSettingsUseCase = updateServerSettingsUseCase,
                     errorBus = ErrorBus(),
+                    availabilities = availabilities,
                 )
         }
 
@@ -681,6 +688,44 @@ class AdminSettingsViewModelTest :
                 val ready = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
                 ready.metadataRegion shouldBe "uk"
                 (ready.error?.run { message.contains("Forbidden") } == true) shouldBe true
+            }
+        }
+
+        test("an old server's two missing settings are shown as unavailable and are never sent") {
+            runTest {
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.2", serverVersion = "0.9.1", isAdmin = true)
+                val fixture = createFixture()
+                fixture.availabilities[ServerFeature.HOLD_NEW_BOOKS] = tooOld
+                fixture.availabilities[ServerFeature.METADATA_REGION] = tooOld
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+                val before = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
+
+                viewModel.setHoldNewBooksForReview(true)
+                viewModel.setMetadataRegion("de")
+                advanceUntilIdle()
+
+                before.holdNewBooksAvailability shouldBe tooOld
+                before.metadataRegionAvailability shouldBe tooOld
+                viewModel.state.value shouldBe before
+            }
+        }
+
+        test("each option follows its own feature") {
+            runTest {
+                ServerFeature.entries.forEach { feature ->
+                    val fixture = createFixture()
+                    fixture.availabilities[feature] =
+                        FeatureAvailability.NeedsNewerServer("9.9.9", serverVersion = "0.9.1", isAdmin = false)
+                    val viewModel = fixture.build()
+                    advanceUntilIdle()
+
+                    val ready = viewModel.state.value.shouldBeInstanceOf<AdminSettingsUiState.Ready>()
+                    withClue(feature) {
+                        ready.holdNewBooksAvailability.isAvailable shouldBe (feature != ServerFeature.HOLD_NEW_BOOKS)
+                        ready.metadataRegionAvailability.isAvailable shouldBe (feature != ServerFeature.METADATA_REGION)
+                    }
+                }
             }
         }
     })

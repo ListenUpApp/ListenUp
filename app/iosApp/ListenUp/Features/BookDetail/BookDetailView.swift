@@ -85,7 +85,11 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showMarkFinished) {
             if let observer {
-                MarkFinishedSheet(startedAtMs: observer.startedAtMs) { started, finished in
+                MarkFinishedSheet(
+                    startedAtMs: observer.startedAtMs,
+                    startDay: observer.startDayAvailability,
+                    finishDay: observer.finishDayAvailability
+                ) { started, finished in
                     bookActionCount += 1
                     observer.markFinished(started: started, finished: finished)
                 }

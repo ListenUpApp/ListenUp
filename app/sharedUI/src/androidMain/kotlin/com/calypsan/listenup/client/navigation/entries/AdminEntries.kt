@@ -6,6 +6,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.api.metadata.MetadataLocale
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.features.admin.AdminScreen
 import com.calypsan.listenup.client.features.admin.HardcoverSourceActions
 import com.calypsan.listenup.client.features.admin.CreateInviteScreen
@@ -103,6 +104,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
             serverSettingsSettled = settingsState.isSettled(),
             onRemoteUrlChange = { url -> settingsViewModel.setRemoteUrl(url) },
             holdNewBooksForReview = readySettings?.holdNewBooksForReview == true,
+            holdNewBooksAvailability = readySettings?.holdNewBooksAvailability ?: FeatureAvailability.Available,
             onHoldNewBooksForReviewChange = { hold -> settingsViewModel.setHoldNewBooksForReview(hold) },
             pushNotificationsEnabled = readySettings?.pushNotificationsEnabled != false,
             onPushNotificationsEnabledChange = { enabled -> settingsViewModel.setPushNotificationsEnabled(enabled) },
@@ -111,6 +113,7 @@ internal fun EntryProviderScope<NavKey>.adminEntries(backStack: NavBackStack<Nav
                 settingsViewModel.setRatingSourceEnabled(source, enabled)
             },
             metadataRegion = readySettings?.metadataRegion ?: MetadataLocale.DEFAULT.region,
+            metadataRegionAvailability = readySettings?.metadataRegionAvailability ?: FeatureAvailability.Available,
             onMetadataRegionChange = { region -> settingsViewModel.setMetadataRegion(region) },
             hardcoverSource = readySettings?.hardcoverSource,
             hardcoverTokenSave = readySettings?.hardcoverTokenSave ?: HardcoverTokenSave.Idle,

@@ -186,22 +186,8 @@ struct SettingsForm: View {
     @ViewBuilder
     private func sleepTimerSection(_ observer: SettingsObserver) -> some View {
         Section {
-            Picker(selection: sleepTimerBinding(observer)) {
-                let choices = SettingsFormat.sleepTimerChoices(including: observer.defaultSleepTimerMin)
-                ForEach(choices, id: \.self) { minutes in
-                    Text(SettingsFormat.sleepTimerLabel(
-                        minutes: minutes, offLabel: String(localized: "settings.timer_off")))
-                        .tag(minutes)
-                }
-            } label: {
-                SettingsLabel(
-                    title: String(localized: "settings.default_timer"),
-                    systemImage: "moon.zzz.fill",
-                    tint: .purple
-                )
-            }
-            .haptic(.selectionTick, trigger: observer.defaultSleepTimerMin)
-            .settingRow(.defaultSleepTimer)
+            DefaultSleepTimerRow(observer: observer)
+                .settingRow(.defaultSleepTimer)
 
             BedtimeSettingRows(observer: observer)
         } header: {
@@ -451,10 +437,6 @@ struct SettingsForm: View {
 
     private func skipBackwardBinding(_ observer: SettingsObserver) -> Binding<Int> {
         Binding(get: { observer.defaultSkipBackwardSec }, set: { observer.setDefaultSkipBackwardSec($0) })
-    }
-
-    private func sleepTimerBinding(_ observer: SettingsObserver) -> Binding<Int?> {
-        Binding(get: { observer.defaultSleepTimerMin }, set: { observer.setDefaultSleepTimerMin($0) })
     }
 
     private func boolBinding(_ value: Bool, _ set: @escaping (Bool) -> Void) -> Binding<Bool> {

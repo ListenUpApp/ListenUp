@@ -37,7 +37,9 @@ struct BookDetailOrdersTests {
                 allContributors: [], genres: [], tags: [], hasScanWarning: false, moods: [], audioFiles: [],
                 normalizationGainDb: nil
             ),
-            isAdmin: false, canEditMetadata: false, isComplete: false, startedAtMs: nil, isMarkingComplete: false,
+            isAdmin: false, canEditMetadata: false, isComplete: false, startedAtMs: nil,
+            startDayAvailability: FeatureAvailabilityAvailable.shared,
+            finishDayAvailability: FeatureAvailabilityAvailable.shared, isMarkingComplete: false,
             isDiscardingProgress: false, isRestarting: false, subtitle: nil, seriesPaths: [],
             orderLines: orderLines, otherOrders: otherOrders, descriptionText: "", narrators: "", year: nil,
             addedAt: nil, hasScanWarning: false, chapters: [], progress: nil, progressPercent: nil,

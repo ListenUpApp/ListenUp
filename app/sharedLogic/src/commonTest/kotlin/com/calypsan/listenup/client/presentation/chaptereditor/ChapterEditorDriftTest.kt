@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSessionRig
@@ -100,6 +101,7 @@ class ChapterEditorDriftTest :
                         every { timeline } returns MutableStateFlow<PlaybackTimeline?>(null)
                     },
                 playerSession = PlayerSessionRig(TestScope()).session,
+                availabilities = FakeFeatureAvailabilities(),
             ) to saved
         }
 

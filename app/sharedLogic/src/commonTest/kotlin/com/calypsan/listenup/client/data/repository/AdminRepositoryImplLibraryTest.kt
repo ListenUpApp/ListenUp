@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.data.remote.forTest
 import com.calypsan.listenup.client.domain.model.AccessMode as DomainAccessMode
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import dev.mokkery.mock
@@ -102,6 +103,7 @@ private fun buildRepo(service: LibraryAdminService): AdminRepositoryImpl =
         libraryAdminChannel = RpcChannel.forTest(service),
         serverConfig = mock<ServerConfig>(),
         adminUserRosterDao = mock(),
+        serverSupport = FakeServerSupport(),
     )
 
 // ─── Tests ──────────────────────────────────────────────────────────────────────

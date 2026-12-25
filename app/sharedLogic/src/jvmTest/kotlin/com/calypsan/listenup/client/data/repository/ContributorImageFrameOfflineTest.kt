@@ -18,6 +18,8 @@ import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.data.sync.PendingOperationSender
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.Timestamp
 import dev.mokkery.mock
@@ -41,6 +43,7 @@ private class ContributorFrameRig {
                 override val filesDir: IoPath = IoPath(this@ContributorFrameRig.filesDir.toString())
             },
         )
+    val server = FakeServerSupport()
     val repo =
         ContributorEditRepositoryImpl(
             channel = RpcChannel.forTest(mock<ContributorService>()),
@@ -56,6 +59,7 @@ private class ContributorFrameRig {
                 ),
             pendingImageUploadDao = db.pendingImageUploadDao(),
             imageStorage = storage,
+            serverSupport = server,
         )
 
     suspend fun contributor(imagePath: String?) =
@@ -184,6 +188,27 @@ class ContributorImageFrameOfflineTest :
                         .imageFrame
                         ?.imageVersion shouldBe
                         photoVersionOf(byteArrayOf(4, 5))
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("on a server that can't keep a frame, framing writes nothing, and a new photo is centered") {
+            runTest {
+                val rig = ContributorFrameRig()
+                try {
+                    rig.contributor("contributors/abc.jpg")
+                    rig.server.serverAbilities.value = serverRunning("0.9.1")
+
+                    rig.repo.setImageFrame(ContributorId("c1"), frame).shouldBeInstanceOf<AppResult.Failure>()
+                    rig.repo.recordNewPhotoFrame(ContributorId("c1"), byteArrayOf(1), frame) shouldBe AppResult.Success(Unit)
+
+                    rig.db
+                        .contributorDao()
+                        .getById("c1")!!
+                        .imageFrame shouldBe null
+                    rig.queuedPayloads().shouldBeEmpty()
                 } finally {
                     rig.close()
                 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +33,7 @@ class ContributorOverflowMenuPermissionTest {
                     onMatchDetails = {},
                     onDeleteClick = {},
                     onAdjustPhoto = null,
+                    photoFraming = FeatureAvailability.Available,
                     canEditMetadata = canEditMetadata,
                     canCurateLibrary = canCurateLibrary,
                 )

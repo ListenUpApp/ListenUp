@@ -533,7 +533,7 @@ private fun ChapterEditorBody(
                                 onToggleLock = viewModel::toggleLock,
                                 onEditTime = onEditTime,
                             ),
-                        rowMenu = rowMenu,
+                        rowMenu = rowMenu.copy(headings = state.headings),
                         // From the shared state, which already knows whether this book is the one in the player.
                         fileBoundaries = state.fileBoundaries,
                         // The corrected positions, drawn beside the current ones. This is the
@@ -548,6 +548,7 @@ private fun ChapterEditorBody(
                         partSuggestion = state.partSuggestion,
                         markers =
                             ChapterMarkerActions(
+                                headings = state.headings,
                                 onEdit = onEditMarker,
                                 onAcceptSuggestion = viewModel::acceptPartSuggestion,
                                 onDismissSuggestion = viewModel::dismissPartSuggestion,

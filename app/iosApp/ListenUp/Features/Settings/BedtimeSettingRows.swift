@@ -7,6 +7,8 @@ import SwiftUI
 /// The times are the system's compact time pickers in the row (HIG, Pickers), so they follow the reader's 12- or
 /// 24-hour clock. A pick that would end bedtime at the minute it starts is not saved; the Ends row says why, in place,
 /// until a valid pick. Sleep after is a menu of the sleep sheet's lengths; Custom opens the sheet's stepper.
+///
+/// On a server that can't keep Bedtime every row shows what is saved, grayed, and says why.
 struct BedtimeSettingRows: View {
     let observer: SettingsObserver
 
@@ -15,57 +17,123 @@ struct BedtimeSettingRows: View {
     @State private var customMinutes = 0
 
     var body: some View {
-        let bedtime = observer.bedtime
-        Toggle(isOn: Binding(get: { observer.bedtime.enabled }, set: { observer.setBedtimeEnabled($0) })) {
+        optionRow(
+            String(localized: "settings.bedtime"), .toggle(isOn: observer.bedtime.enabled),
+            tile: .settings(systemImage: "moon.fill", tint: .purple)
+        ) {
+            bedtimeSwitch
+        }
+        .settingRow(.bedtime)
+
+        if observer.bedtime.enabled {
+            timeRow(.bedtimeStarts, String(localized: "settings.bedtime_starts"), at: observer.bedtime.startMinute) {
+                startPicker
+            }
+            timeRow(.bedtimeEnds, String(localized: "settings.bedtime_ends"), at: observer.bedtime.endMinute) {
+                endPicker
+            }
+            optionRow(
+                String(localized: "settings.bedtime_sleep_after"), .menu(observer.bedtime.length.title)
+            ) {
+                sleepAfterPicker
+            }
+            .settingRow(.bedtimeSleepAfter)
+        }
+    }
+
+    // MARK: - Rows
+
+    /// One of the rows. All of them need the same of the server, so one it can't keep explains Bedtime as a whole.
+    private func optionRow(
+        _ title: String, _ control: UnavailableRow.Control, tile: UnavailableRow.Tile? = nil,
+        @ViewBuilder working: @escaping () -> some View
+    ) -> some View {
+        ExplainedOption(
+            .label(String(localized: "settings.bedtime")), observer.bedtimeAvailability
+        ) { explain in
+            if let explain {
+                UnavailableRow(
+                    title: title, control: control, tile: tile,
+                    availability: observer.bedtimeAvailability, explain: explain
+                )
+            } else {
+                working()
+            }
+        }
+    }
+
+    /// A row with a time picker, which names itself to VoiceOver by its label alone: `picker` marks its own.
+    private func timeRow(
+        _ setting: SettingId, _ title: String, at minute: Int, @ViewBuilder picker: @escaping () -> some View
+    ) -> some View {
+        ExplainedOption(
+            .label(String(localized: "settings.bedtime")), observer.bedtimeAvailability
+        ) { explain in
+            if let explain {
+                UnavailableRow(
+                    title: title,
+                    control: .date(MinuteOfDay.date(minute).formatted(date: .omitted, time: .shortened)),
+                    availability: observer.bedtimeAvailability, explain: explain
+                )
+                .settingFocus(setting)
+            } else {
+                picker()
+            }
+        }
+        .settingHighlight(setting)
+        .settingAnchor(setting)
+    }
+
+    private var bedtimeSwitch: some View {
+        let isOn = observer.bedtime.enabled
+        return Toggle(isOn: Binding(get: { observer.bedtime.enabled }, set: { observer.setBedtimeEnabled($0) })) {
             SettingsLabel(
                 title: String(localized: "settings.bedtime"),
-                subtitle: bedtime.enabled
+                subtitle: isOn
                     ? String(localized: "settings.bedtime_on_hint")
                     : String(localized: "settings.bedtime_off_hint"),
                 systemImage: "moon.fill",
                 tint: .purple
             )
         }
-        .haptic(bedtime.enabled ? .toggleOn : .toggleOff, trigger: bedtime.enabled)
-        .settingRow(.bedtime)
+        .haptic(isOn ? .toggleOn : .toggleOff, trigger: isOn)
+    }
 
-        if bedtime.enabled {
-            DatePicker(selection: startBinding, displayedComponents: .hourAndMinute) {
-                Text(String(localized: "settings.bedtime_starts")).settingFocus(.bedtimeStarts)
-            }
-            .settingHighlight(.bedtimeStarts)
-            .settingAnchor(.bedtimeStarts)
+    private var startPicker: some View {
+        DatePicker(selection: startBinding, displayedComponents: .hourAndMinute) {
+            Text(String(localized: "settings.bedtime_starts")).settingFocus(.bedtimeStarts)
+        }
+    }
 
-            DatePicker(selection: endBinding, displayedComponents: .hourAndMinute) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(String(localized: "settings.bedtime_ends")).settingFocus(.bedtimeEnds)
-                    if sameAsStart {
-                        Text(String(localized: "settings.bedtime_same_time"))
-                            .font(.caption)
-                            .foregroundStyle(Color.luDangerInk)
-                    } else if bedtime.endsNextDay {
-                        Text(String(localized: "settings.bedtime_next_day_ios"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+    private var endPicker: some View {
+        DatePicker(selection: endBinding, displayedComponents: .hourAndMinute) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(String(localized: "settings.bedtime_ends")).settingFocus(.bedtimeEnds)
+                if sameAsStart {
+                    Text(String(localized: "settings.bedtime_same_time"))
+                        .font(.caption)
+                        .foregroundStyle(Color.luDangerInk)
+                } else if observer.bedtime.endsNextDay {
+                    Text(String(localized: "settings.bedtime_next_day_ios"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .settingHighlight(.bedtimeEnds)
-            .settingAnchor(.bedtimeEnds)
+        }
+    }
 
-            Picker(selection: sleepAfterBinding) {
-                ForEach(SettingsFormat.sleepAfterChoices(including: bedtime.length), id: \.self) { length in
-                    Text(length.title).tag(SleepAfterChoice.length(length))
-                }
-                Text(String(localized: "player.sheet_custom")).tag(SleepAfterChoice.custom)
-            } label: {
-                Text(String(localized: "settings.bedtime_sleep_after"))
+    private var sleepAfterPicker: some View {
+        Picker(selection: sleepAfterBinding) {
+            ForEach(SettingsFormat.sleepAfterChoices(including: observer.bedtime.length), id: \.self) { length in
+                Text(length.title).tag(SleepAfterChoice.length(length))
             }
-            .haptic(.selectionTick, trigger: bedtime.length)
-            .sheet(isPresented: $choosingCustom) {
-                CustomSleepAfterSheet(minutes: customMinutes) { observer.setBedtimeLength(.minutes($0)) }
-            }
-            .settingRow(.bedtimeSleepAfter)
+            Text(String(localized: "player.sheet_custom")).tag(SleepAfterChoice.custom)
+        } label: {
+            Text(String(localized: "settings.bedtime_sleep_after"))
+        }
+        .haptic(.selectionTick, trigger: observer.bedtime.length)
+        .sheet(isPresented: $choosingCustom) {
+            CustomSleepAfterSheet(minutes: customMinutes) { observer.setBedtimeLength(.minutes($0)) }
         }
     }
 

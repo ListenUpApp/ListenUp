@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.connection.FallbackTrust
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
+import com.calypsan.listenup.client.data.connection.ServerFeatureAvailabilities
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
 import com.calypsan.listenup.client.data.remote.InstanceRpcFactory
 import com.calypsan.listenup.client.data.remote.KtorInstanceRpcFactory
@@ -11,6 +14,7 @@ import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.ServerRepository
 import com.calypsan.listenup.client.domain.repository.ServerSupport
+import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
 import com.calypsan.listenup.core.ServerUrl
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -106,7 +110,7 @@ internal val connectionModule: Module =
         }
 
         // ServerSupport: what the connected server can do, kept current from app launch.
-        single<ServerSupport>(createdAtStart = true) {
+        single(createdAtStart = true) {
             ServerSupportMonitor(
                 store = get(),
                 peerVersion = get<LocalPreferences>().peerServerVersion,
@@ -116,4 +120,10 @@ internal val connectionModule: Module =
                 scope = get(qualifier = named(APP_SCOPE)),
             ).apply { start() }
         }
+        single<ServerSupport> { get<ServerSupportMonitor>() }
+        single<ConnectedServerAnswer> { get<ServerSupportMonitor>() }
+        single<ServerSupportRefresh> { get<ServerSupportMonitor>() }
+
+        // What the screens say about an option the connected server may not support.
+        single<FeatureAvailabilities> { ServerFeatureAvailabilities(store = get(), userRepository = get()) }
     }

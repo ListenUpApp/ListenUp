@@ -33,6 +33,7 @@ import com.calypsan.listenup.client.domain.model.CollectionRef
 import com.calypsan.listenup.client.domain.model.HiddenFrom
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
 import com.calypsan.listenup.client.test.collectionShare
 import com.calypsan.listenup.client.test.normalCollection
@@ -539,4 +540,5 @@ private fun bookEdit(db: ListenUpDatabase): BookEditRepository =
                 collectionBookDao = db.collectionBookDao(),
             ),
         bookDao = db.bookDao(),
+        server = FakeServerSupport(),
     )

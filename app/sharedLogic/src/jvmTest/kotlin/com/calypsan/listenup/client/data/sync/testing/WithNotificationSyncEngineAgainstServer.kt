@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync.testing
 
+import kotlinx.coroutines.flow.emptyFlow
 import com.calypsan.listenup.client.data.sync.liveFrameCursorAdvance
 import com.calypsan.listenup.api.SyncStreamService
 import com.calypsan.listenup.api.contractJson
@@ -311,6 +312,7 @@ internal fun withNotificationSyncEngineAgainstServer(block: suspend Notification
             val reconciler = SyncReconciler(registry, store, digestClient, catchUp)
             val engine =
                 SyncEngine(
+                    serverAnswers = emptyFlow(),
                     registry = registry,
                     queue = queue,
                     state = state,

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.settings.search
 
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.dto.hardcover.HardcoverConnection
@@ -63,6 +64,7 @@ class SettingsSearchViewModelTest :
                     permissionsRepository = permissions,
                     hardcoverRepository = this.hardcover,
                     userPreferencesRepository = preferences,
+                    availabilities = FakeFeatureAvailabilities(),
                 ).apply { setEntries(ENTRIES) }
         }
 
