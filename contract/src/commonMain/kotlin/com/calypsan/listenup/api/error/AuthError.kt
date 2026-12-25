@@ -368,4 +368,21 @@ sealed interface AuthError : AppError {
 
         override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
     }
+
+    /**
+     * Someone signed in, on a device others share, to a profile whose PIN is not theirs. Client-local; the server never
+     * sends it. Letting them in would erase the owner's library, so they need a profile of their own.
+     */
+    @Serializable
+    @SerialName("AuthError.NotYourProfile")
+    data class NotYourProfile(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : AuthError {
+        override val message: String = "This profile belongs to someone else. Add a profile of your own to use ListenUp here."
+        override val code: String = "AUTH_NOT_YOUR_PROFILE"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
 }

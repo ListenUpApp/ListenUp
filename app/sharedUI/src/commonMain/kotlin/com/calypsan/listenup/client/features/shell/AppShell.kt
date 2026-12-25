@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.shell
 
+import com.calypsan.listenup.client.design.components.ProfileMenuEntry
 import com.calypsan.listenup.client.features.shell.components.NavigationRailWidth
 import com.calypsan.listenup.client.design.components.standingOfferClearance
 import com.calypsan.listenup.client.design.components.LocalStandingOffer
@@ -106,6 +107,7 @@ private val logger = KotlinLogging.logger {}
  * @param discoverContent Content composable for Discover destination
  * @param searchRequests Asks from outside the shell (the `/` keyboard shortcut) to open search and
  *   put the cursor in its field.
+ * @param profileEntry The avatar menu's row about the people on this device, or null for none.
  */
 @Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod", "CognitiveComplexMethod")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,6 +134,7 @@ fun AppShell(
     nowPlayingContent: @Composable () -> Unit = {},
     discoverContent: @Composable (PaddingValues, appHeader: AppHeaderSlot) -> Unit,
     searchRequests: Flow<Unit> = emptyFlow(),
+    profileEntry: ProfileMenuEntry? = null,
 ) {
     // Inject dependencies
     val syncRepository: SyncRepository = koinInject()
@@ -292,6 +295,7 @@ fun AppShell(
             onAdminClick = onAdminClick,
             onSettingsClick = onSettingsClick,
             onSignOutClick = signOutConfirmation::request,
+            profileEntry = profileEntry,
             onMyProfileClick = { user?.run { onUserProfileClick(id.value) } },
             unreadNotificationCount = unreadNotificationCount,
             onNotificationsClick = onNotificationsClick,

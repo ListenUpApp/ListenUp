@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.presentation.profiles
 
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.ProfileError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.data.profile.DeviceAnswer
 import com.calypsan.listenup.client.data.profile.DeviceStage
@@ -11,6 +12,7 @@ import com.calypsan.listenup.client.data.profile.SharedDevice
 import com.calypsan.listenup.client.data.profile.isBroken
 import com.calypsan.listenup.client.data.profile.isPin
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -82,8 +84,13 @@ class DeviceScreens internal constructor(
         }
     }
 
-    /** Closes the open library for someone new to sign in. */
-    suspend fun leaveToAdd(): LeaveToAdd {
+    /**
+     * Closes the open library for someone new to sign in. It runs to its end even when the caller doesn't: the caller
+     * is a screen of the library that closes.
+     */
+    suspend fun leaveToAdd(): LeaveToAdd = scope.async { leaveOpenLibraryToAdd() }.await()
+
+    private suspend fun leaveOpenLibraryToAdd(): LeaveToAdd {
         if (isActing) return LeaveToAdd.NOT_NOW
         isActing = true
         try {
@@ -540,12 +547,12 @@ private val ProfileHome.faceId: String
             is ProfileHome.Own -> id.value
         }
 
-private fun AppError.isNoServer() =
+internal fun AppError.isNoServer() =
     this is TransportError.NetworkUnavailable || this is TransportError.Timeout || this is TransportError.Server5xx
 
-private fun AppError.asPasswordProblem() =
+internal fun AppError.asPasswordProblem() =
     when {
-        this is AuthError.InvalidCredentials -> PasswordProblem.WRONG
+        this is AuthError.InvalidCredentials || this is ProfileError.WrongPassword -> PasswordProblem.WRONG
         this is AuthError.RateLimited -> PasswordProblem.TOO_MANY_TRIES
         isNoServer() -> PasswordProblem.NO_SERVER
         else -> PasswordProblem.OTHER

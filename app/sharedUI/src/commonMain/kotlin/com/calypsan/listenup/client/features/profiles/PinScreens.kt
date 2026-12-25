@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -279,40 +278,46 @@ private fun PinPane(
     footer: @Composable () -> Unit,
     header: (@Composable () -> Unit)?,
 ) {
-    Box(Modifier.fillMaxSize().systemBarsPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+        val height = maxHeight
         Column(
             modifier =
                 Modifier
-                    .fillMaxHeight()
                     .align(Alignment.TopCenter)
                     .verticalScroll(rememberScrollState())
+                    .heightIn(min = height)
                     .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-            verticalArrangement = if (header == null) Arrangement.Center else Arrangement.Top,
+            // With the words above them the keys go to the bottom, where a thumb reaches them.
+            verticalArrangement = if (header == null) Arrangement.Center else Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (header != null) {
-                Spacer(Modifier.height(48.dp))
-                PinWords { header() }
-                Spacer(Modifier.height(Spacing.lg))
-            }
-            PinDots(entry, shake)
-            // Room for the longest problem, so nothing below moves when one appears.
-            Box(
-                modifier =
-                    Modifier
-                        .padding(vertical = Spacing.md)
-                        .heightIn(min = if (header == null) 48.dp else 88.dp)
-                        .widthIn(max = 324.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                when {
-                    isBusy -> LateLoader()
-                    problemText != null -> PinProblemText(problemText)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (header != null) {
+                    Spacer(Modifier.height(48.dp))
+                    PinWords { header() }
+                    Spacer(Modifier.height(Spacing.lg))
+                }
+                PinDots(entry, shake)
+                // Room for the longest problem, so nothing below moves when one appears.
+                Box(
+                    modifier =
+                        Modifier
+                            .padding(vertical = Spacing.md)
+                            .heightIn(min = if (header == null) 48.dp else 88.dp)
+                            .widthIn(max = 324.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    when {
+                        isBusy -> LateLoader()
+                        problemText != null -> PinProblemText(problemText)
+                    }
                 }
             }
-            PinKeys(entry, enabled = !isBusy, keyHeight = keyHeight)
-            Spacer(Modifier.height(Spacing.sm))
-            footer()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                PinKeys(entry, enabled = !isBusy, keyHeight = keyHeight)
+                Spacer(Modifier.height(Spacing.sm))
+                footer()
+            }
         }
         BackArrow(onBack, enabled = !isBusy)
     }
@@ -407,6 +412,7 @@ internal fun ProfileMessage(
     texts: List<String>,
     onBack: () -> Unit,
     face: ProfileFace? = null,
+    header: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -423,6 +429,7 @@ internal fun ProfileMessage(
                 if (face != null) {
                     Box(Modifier.size(96.dp)) { NamedAvatar(face.userId, face.name) }
                 }
+                header?.invoke()
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,

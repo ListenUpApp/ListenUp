@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.profile
 
+import com.calypsan.listenup.client.navigation.deviceNoun
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -32,7 +33,6 @@ import com.calypsan.listenup.client.design.haptics.ProvideHaptics
 import com.calypsan.listenup.client.design.motion.ProvideMotionPreferences
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.device.DeviceContextProvider
-import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.features.profiles.DeviceScreensHost
 import com.calypsan.listenup.client.foldable.PostureProvider
 import com.calypsan.listenup.client.navigation.JoinDeviceNavigation
@@ -40,10 +40,6 @@ import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.profiles_device_phone
-import listenup.composeapp.generated.resources.profiles_device_tablet
-import org.jetbrains.compose.resources.stringResource
 
 /**
  * The app while nobody's library is open: who is listening, their PIN, and someone new signing in.
@@ -96,8 +92,7 @@ class ProfilesActivity : ComponentActivity() {
 @Composable
 private fun ProfilesActivity.Profiles(screens: DeviceScreens) {
     val screen by screens.screen.collectAsStateWithLifecycle()
-    val isTablet = remember { DeviceContextProvider(applicationContext).detect().type == DeviceType.Tablet }
-    val device = stringResource(if (isTablet) Res.string.profiles_device_tablet else Res.string.profiles_device_phone)
+    val device = deviceNoun(remember { DeviceContextProvider(applicationContext).detect() })
     ListenUpTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = true) {
         ProvideHaptics(hapticFeedbackEnabled = true) {
             Surface(

@@ -55,6 +55,7 @@ internal fun AppError.toAppFunctionException(): AppFunctionException =
         is ShelfError.Forbidden,
         is AuthError.PermissionDenied,
         is AuthError.AssistantAccessOff,
+        is AuthError.NotYourProfile,
         -> AppFunctionDeniedException(message)
 
         else -> AppFunctionAppUnknownException(message)

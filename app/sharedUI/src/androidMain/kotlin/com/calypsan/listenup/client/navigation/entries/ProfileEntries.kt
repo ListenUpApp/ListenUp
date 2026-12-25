@@ -1,5 +1,24 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.features.profiles.PinSetupEnd
+import com.calypsan.listenup.client.features.profiles.PinSetupScreen
+import com.calypsan.listenup.client.presentation.profiles.ProfileFace
+import com.calypsan.listenup.client.presentation.profiles.LeaveToAdd
+import com.calypsan.listenup.client.presentation.profiles.PinGoal
+import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
+import com.calypsan.listenup.client.navigation.PinSetup
+import listenup.composeapp.generated.resources.profiles_notice_cant_add
+import listenup.composeapp.generated.resources.profiles_pin_changed
+import listenup.composeapp.generated.resources.profiles_pin_added
+import listenup.composeapp.generated.resources.Res
+import org.jetbrains.compose.resources.getString
+import org.koin.compose.koinInject
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.CoroutineScope
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -31,6 +50,8 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
     backStack: NavBackStack<NavKey>,
     profileRefreshKey: Int,
     onProfileRefreshed: () -> Unit,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
 ) {
     entry<UserProfile> { args ->
         com.calypsan.listenup.client.features.profile.UserProfileScreen(
@@ -59,6 +80,8 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
     entry<EditProfile> {
         // Hoist the VM so both the screen and the photo picker share the same instance.
         val viewModel: EditProfileViewModel = koinViewModel()
+        val pinSetup: PinSetupViewModel = koinViewModel()
+        val pinOffer by pinSetup.offer.collectAsStateWithLifecycle()
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         // The picked photo waits here for the Adjust photo editor; nothing is staged until Done.
@@ -90,8 +113,67 @@ internal fun EntryProviderScope<NavKey>.profileEntries(
             pickResult = pick,
             onPickConsumed = { pick = null },
             viewModel = viewModel,
+            pinOffer = pinOffer,
+            onSetPin = { backStack.add(PinSetup(toAddSomeone = false)) },
         )
     }
+    entry<PinSetup> { args -> PinSetupEntry(args, backStack, scope, snackbarHostState) }
+}
+
+/** [scope] and [snackbarHostState] outlive this screen, which has closed by the time there is something to say. */
+@Composable
+private fun PinSetupEntry(
+    args: PinSetup,
+    backStack: NavBackStack<NavKey>,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+) {
+    val users: UserRepository = koinInject()
+    val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
+    val profiles = LocalDeviceProfiles.current
+    PinSetupScreen(
+        goal = if (args.toAddSomeone) PinGoal.ADD_SOMEONE else PinGoal.OWN_PIN,
+        face =
+            ProfileFace(
+                id = "",
+                name = user?.displayName.orEmpty(),
+                userId = user?.idString.orEmpty(),
+                email = null,
+                needsSignIn = false,
+            ),
+        device = profiles?.device.orEmpty(),
+        viewModel = koinViewModel(),
+        onEnd = { end ->
+            when (end) {
+                PinSetupEnd.LEFT -> {
+                    backStack.popFrom(args)
+                }
+
+                PinSetupEnd.ADDED, PinSetupEnd.CHANGED -> {
+                    backStack.popFrom(args)
+                    val words =
+                        if (end ==
+                            PinSetupEnd.ADDED
+                        ) {
+                            Res.string.profiles_pin_added
+                        } else {
+                            Res.string.profiles_pin_changed
+                        }
+                    scope.launch { snackbarHostState.showSnackbar(getString(words)) }
+                }
+
+                PinSetupEnd.READY_TO_ADD -> {
+                    scope.launch {
+                        if (profiles?.leaveToAdd() == LeaveToAdd.LEFT) return@launch
+                        backStack.popFrom(args)
+                        snackbarHostState.showSnackbar(
+                            getString(Res.string.profiles_notice_cant_add, profiles?.device.orEmpty()),
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 // ── Avatar compression helpers ─────────────────────────────────────────────────

@@ -298,7 +298,11 @@ private fun Question(
     device: String,
     actions: PeopleActions,
 ) {
-    val name = question.face.firstName.ifBlank { stringResource(Res.string.profiles_list_unnamed) }
+    val face = question.face
+    // Two people here with one first name need the whole of it.
+    val name =
+        (if (face.email == null) face.firstName else face.name)
+            .ifBlank { stringResource(Res.string.profiles_list_unnamed) }
     when (question) {
         is PeopleQuestion.SignInAgain -> {
             ListenUpAlertDialog(

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client
 
+import androidx.compose.ui.platform.LocalContext
 import android.app.HandoffActivityData
 import android.app.HandoffActivityDataRequestInfo
 import android.content.ComponentName
@@ -473,7 +474,9 @@ fun ListenUpApp(localPreferences: LocalPreferences = koinInject()) {
                 modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                ListenUpNavigation()
+                ListenUpNavigation(
+                    deviceScreens = (LocalContext.current.applicationContext as ListenUp).profiles.screens,
+                )
             }
         }
     }

@@ -75,6 +75,7 @@ private fun AppError.toUserMessage(): String =
         is AuthError.EmailAlreadyExists,
         is AuthError.PendingApproval,
         is AuthError.CredentialsUnavailable,
+        is AuthError.NotYourProfile,
         -> message
 
         is InternalError, is UnexpectedClientError -> "Something went wrong. Please try again."

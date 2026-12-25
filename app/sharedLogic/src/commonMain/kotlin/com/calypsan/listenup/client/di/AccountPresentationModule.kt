@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.presentation.notifications.NotificationBellV
 import com.calypsan.listenup.client.presentation.notifications.NotificationPrefsViewModel
 import com.calypsan.listenup.client.presentation.notifications.NotificationsViewModel
 import com.calypsan.listenup.client.presentation.profile.EditProfileViewModel
+import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
 import com.calypsan.listenup.client.presentation.profile.UserProfileViewModel
 import com.calypsan.listenup.client.presentation.settings.DevicesViewModel
 import com.calypsan.listenup.client.presentation.settings.HardcoverSettingsViewModel
@@ -48,6 +49,16 @@ internal val profilePresentationModule =
                 profileEditRepository = get(),
                 userRepository = get(),
                 userProfileRepository = get(),
+            )
+        }
+        // The signed-in person's own PIN: from their profile, and before someone else joins the device.
+        factory {
+            PinSetupViewModel(
+                pins = get(),
+                lock = get(),
+                users = get(),
+                network = get(),
+                serverSupport = get(),
             )
         }
     }

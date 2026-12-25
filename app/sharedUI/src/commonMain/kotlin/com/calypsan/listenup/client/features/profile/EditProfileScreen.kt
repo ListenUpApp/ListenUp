@@ -1,5 +1,13 @@
 package com.calypsan.listenup.client.features.profile
 
+import androidx.compose.material3.FilledTonalButton
+import com.calypsan.listenup.client.design.haptics.LocalHaptics
+import com.calypsan.listenup.client.presentation.profiles.PinOffer
+import listenup.composeapp.generated.resources.profiles_pin_change
+import listenup.composeapp.generated.resources.profiles_pin_add
+import listenup.composeapp.generated.resources.profiles_pin_about_set
+import listenup.composeapp.generated.resources.profiles_pin_about
+import listenup.composeapp.generated.resources.profiles_pin_section
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -129,6 +137,8 @@ fun EditProfileScreen(
     pickResult: AvatarPick? = null,
     onPickConsumed: () -> Unit = {},
     viewModel: EditProfileViewModel = koinViewModel(),
+    pinOffer: PinOffer = PinOffer.NOTHING,
+    onSetPin: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -203,6 +213,8 @@ fun EditProfileScreen(
                         isExpanded = isExpanded,
                         onPickImage = onPickImage,
                         viewModel = viewModel,
+                        pinOffer = pinOffer,
+                        onSetPin = onSetPin,
                     )
                     if (pickResult != null) {
                         PickedAvatarFrameEditor(
@@ -226,6 +238,8 @@ private fun EditProfileContent(
     isExpanded: Boolean,
     onPickImage: () -> Unit,
     viewModel: EditProfileViewModel,
+    pinOffer: PinOffer,
+    onSetPin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -249,6 +263,7 @@ private fun EditProfileContent(
             } else {
                 CompactLayout(ready = ready, onPickImage = onPickImage, viewModel = viewModel)
             }
+            PinCard(pinOffer, onSetPin)
         }
     }
 }
@@ -308,6 +323,29 @@ private fun ExpandedLayout(
         viewModel = viewModel,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+// ── PIN section ──────────────────────────────────────────────────────────────
+
+@Composable
+private fun PinCard(
+    offer: PinOffer,
+    onSetPin: () -> Unit,
+) {
+    if (offer == PinOffer.NOTHING) return
+    val hasPin = offer == PinOffer.CHANGE
+    val haptics = LocalHaptics.current
+    ProfileSectionCard(
+        title = stringResource(Res.string.profiles_pin_section),
+        subtitle = stringResource(if (hasPin) Res.string.profiles_pin_about_set else Res.string.profiles_pin_about),
+    ) {
+        FilledTonalButton(
+            onClick = {
+                haptics.press()
+                onSetPin()
+            },
+        ) { Text(stringResource(if (hasPin) Res.string.profiles_pin_change else Res.string.profiles_pin_add)) }
+    }
 }
 
 // ── Section card shell ─────────────────────────────────────────────────────────

@@ -250,6 +250,7 @@ private fun AuthError.toHttpStatus(): HttpStatusCode =
         is AuthError.RootResetUnavailable -> HttpStatusCode.Forbidden
         is AuthError.CredentialsUnavailable -> HttpStatusCode.ServiceUnavailable
         is AuthError.AssistantAccessOff -> HttpStatusCode.Forbidden
+        is AuthError.NotYourProfile -> HttpStatusCode.Forbidden
     }
 
 private fun ScanError.toHttpStatus(): HttpStatusCode =

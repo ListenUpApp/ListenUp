@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.shell.components
 
+import com.calypsan.listenup.client.design.components.ProfileMenuEntry
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -128,6 +129,7 @@ fun AppHeader(
     isSearchFocusRequested: Boolean = false,
     onSearchFocusRequestHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
+    profileEntry: ProfileMenuEntry? = null,
 ) {
     val haptics = LocalHaptics.current
 
@@ -227,6 +229,7 @@ fun AppHeader(
                         onSettingsClick = onSettingsClick,
                         onSignOutClick = onSignOutClick,
                         showLabel = showAvatarLabel,
+                        profileEntry = profileEntry,
                     )
                 }
             }

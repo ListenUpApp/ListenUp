@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.auth
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.error.ErrorMapper
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 
@@ -24,4 +25,7 @@ internal suspend fun <T> storingSignIn(
     } catch (e: SecureStorageUnavailableException) {
         logger.warn(e) { "The server accepted, but this device couldn't store the result" }
         AppResult.Failure(accountExists ?: ErrorMapper.map(e))
+    } catch (e: NotYourProfileException) {
+        logger.info { "Someone else's profile was left alone: ${e.message}" }
+        AppResult.Failure(AuthError.NotYourProfile())
     }

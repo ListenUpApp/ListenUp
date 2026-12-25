@@ -166,6 +166,7 @@ private class Device(
                         storedUserId = { userRow },
                         localSignOut = signOutLocally,
                         deleteDeviceFiles = {},
+                        hasPin = { false },
                     )::beforeSignIn,
             )
 

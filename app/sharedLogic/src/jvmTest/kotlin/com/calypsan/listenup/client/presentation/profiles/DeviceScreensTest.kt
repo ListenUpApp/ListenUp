@@ -219,6 +219,19 @@ class DeviceScreensTest :
                 }
             }
 
+            test("the screen that asked closes with its library, and the sign-in screens still show") {
+                onScreens {
+                    val library = CoroutineScope(SupervisorJob() + StandardTestDispatcher(test.testScheduler))
+                    app.onLeave = { library.cancel() }
+
+                    library.launch { screens.leaveToAdd() }
+                    test.testScheduler.runCurrent()
+                    settle()
+
+                    screen shouldBe DeviceScreen.SignIn(staying = "Anna")
+                }
+            }
+
             test("the new person signs in, makes a PIN, and is in") {
                 onScreens {
                     screens.leaveToAdd() shouldBe LeaveToAdd.LEFT

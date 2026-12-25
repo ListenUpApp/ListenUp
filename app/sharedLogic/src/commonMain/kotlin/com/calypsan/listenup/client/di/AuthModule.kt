@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.AuthServiceAuthed
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
+import com.calypsan.listenup.client.data.profile.ProfilePinLock
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
@@ -214,6 +215,7 @@ internal val clientAuthModule: Module
                             authModuleLogger.warn { "Clearing cached covers after a user change failed: $error" }
                         }
                     },
+                    hasPin = { scope.get<ProfilePinLock>().isSet() },
                 )
             }
             // Every connect path adopts its server here; a different server signs out locally first
