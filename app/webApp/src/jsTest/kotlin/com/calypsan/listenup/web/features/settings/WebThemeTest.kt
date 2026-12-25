@@ -48,6 +48,21 @@ class WebThemeTest :
             document.documentElement?.hasAttribute("data-theme") shouldBe false
         }
 
+        test("the browser chrome colour follows the theme") {
++            // The meta ships in index.html; a harness page without one themes fine without it, so
++            // the test plants its own the way a real page has it.
++            if (document.querySelector("meta[name=theme-color]") == null) {
++                val meta = document.createElement("meta")
++                meta.setAttribute("name", "theme-color")
++                document.head?.appendChild(meta)
++            }
++            applyTheme(dark = true)
++            document.querySelector("meta[name=theme-color]")?.getAttribute("content") shouldBe "#13110F"
++
++            applyTheme(dark = false)
++            document.querySelector("meta[name=theme-color]")?.getAttribute("content") shouldBe "#F5F0E8"
++        }
+        
         test("applying the same theme twice leaves it where it was") {
             applyTheme(dark = true)
             applyTheme(dark = true)
