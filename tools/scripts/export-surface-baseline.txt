@@ -828,6 +828,7 @@ PhotoOptionUi
 PhotoUi
 PinGoal
 PinOffer
+PinOffer_SealedType
 PinProblem
 PinProblem_SealedType
 PinSetupUiState
