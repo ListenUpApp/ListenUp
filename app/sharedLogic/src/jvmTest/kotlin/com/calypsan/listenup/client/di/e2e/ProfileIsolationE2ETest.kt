@@ -6,12 +6,16 @@ import com.calypsan.listenup.client.assistant.AssistantReadiness
 import com.calypsan.listenup.client.assistant.AssistantSignIn
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionEntity
+import com.calypsan.listenup.client.data.profile.DeviceStage
+import com.calypsan.listenup.client.data.profile.ProfileAccount
+import com.calypsan.listenup.client.data.profile.ProfileEraser
 import com.calypsan.listenup.client.data.profile.ProfileGraphs
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileId
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
-import com.calypsan.listenup.client.data.profile.ProfileSwitcher
 import com.calypsan.listenup.client.data.profile.ProfileUi
+import com.calypsan.listenup.client.data.profile.SharedDevice
+import com.calypsan.listenup.client.di.KoinProfileAccount
 import com.calypsan.listenup.client.di.PLAYER_SCOPE
 import com.calypsan.listenup.client.di.assistantCoreModule
 import com.calypsan.listenup.client.domain.repository.AuthRepository
@@ -202,25 +206,33 @@ private class Turns(
     lateinit var current: KoinApplication
         private set
 
+    private val folder = Path(Files.createTempDirectory("turns-").toString())
+
     val switcher =
-        ProfileSwitcher(
-            registry = ProfileRegistry(Path(Files.createTempDirectory("turns-").toString())).apply { add(ben) },
+        SharedDevice(
+            registry = ProfileRegistry(folder).apply { add(ben) },
             graphs = this,
             ui =
                 object : ProfileUi {
                     override suspend fun leave() = Unit
 
-                    override suspend fun enter() = Unit
+                    override suspend fun enter(stage: DeviceStage) = Unit
                 },
+            storage = device.keychain,
+            eraser = ProfileEraser(folder, device.keychain, Path(folder, "listenup.db")),
             scope = scope,
+            openAtStart = ProfileHome.Original,
         )
 
-    override suspend fun open(home: ProfileHome) {
+    override suspend fun open(home: ProfileHome): ProfileAccount {
         current = device.open(homeOf(home), url)
         val signIn = module { single<AssistantSignIn> { get<AssistantReadiness>() } }
         current.koin.loadModules([assistantCoreModule, signIn])
         current.koin.get<AuthSession>().initializeAuthState()
+        return account()
     }
+
+    override fun account() = KoinProfileAccount(current.koin)
 
     override suspend fun close() = device.close(current)
 }
@@ -233,7 +245,7 @@ private suspend fun onOneDevice(
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     ProfileDevice().use { device ->
         val turns = Turns(device, url, homeOf, scope)
-        turns.open(ProfileHome.Original)
+        val _ = turns.open(ProfileHome.Original)
         try {
             turns.block()
         } finally {

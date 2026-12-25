@@ -8,11 +8,12 @@ internal value class ProfileId(
     val value: String,
 ) {
     init {
-        require(value.isNotEmpty() && value.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }) {
-            "A profile id is letters, digits and dashes"
-        }
+        require(isProfileId(value)) { "A profile id is letters, digits and dashes" }
     }
 }
+
+internal fun isProfileId(name: String): Boolean =
+    name.isNotEmpty() && name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }
 
 /** Where one profile's database, files and sign-in are kept on this device. */
 internal sealed interface ProfileHome {

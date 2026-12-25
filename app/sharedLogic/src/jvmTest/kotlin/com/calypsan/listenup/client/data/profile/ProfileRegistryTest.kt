@@ -22,8 +22,8 @@ class ProfileRegistryTest :
         test("a device from before profiles opens the original home, and nothing is written") {
             val dir = folder()
 
-            ProfileRegistry(dir).open() shouldBe ProfileHome.Original
-            ProfileRegistry(dir).homes() shouldContainExactly [ProfileHome.Original]
+            ProfileRegistry(dir).last() shouldBe ProfileHome.Original
+            ProfileRegistry(dir).profiles().map { it.home } shouldContainExactly [ProfileHome.Original]
             SystemFileSystem.list(dir).isEmpty() shouldBe true
         }
 
@@ -34,8 +34,8 @@ class ProfileRegistryTest :
                 markOpen(ben)
             }
 
-            ProfileRegistry(dir).open() shouldBe ben
-            ProfileRegistry(dir).homes() shouldContainExactly [ProfileHome.Original, ben]
+            ProfileRegistry(dir).last() shouldBe ben
+            ProfileRegistry(dir).profiles().map { it.home } shouldContainExactly [ProfileHome.Original, ben]
         }
 
         test("the first profile can be opened again") {
@@ -44,7 +44,7 @@ class ProfileRegistryTest :
             registry.markOpen(ben)
             registry.markOpen(ProfileHome.Original)
 
-            registry.open() shouldBe ProfileHome.Original
+            registry.last() shouldBe ProfileHome.Original
         }
 
         test("adding a profile twice lists it once") {
@@ -52,21 +52,59 @@ class ProfileRegistryTest :
             registry.add(ben)
             registry.add(ben)
 
-            registry.homes() shouldContainExactly [ProfileHome.Original, ben]
+            registry.profiles().map { it.home } shouldContainExactly [ProfileHome.Original, ben]
         }
 
         test("a profile that was never added can't be opened") {
             shouldThrow<IllegalArgumentException> { ProfileRegistry(folder()).markOpen(ben) }
         }
 
-        test("removing the open profile falls back to the original home") {
+        test("removing the open profile leaves the others") {
             val registry = ProfileRegistry(folder())
             registry.add(ben)
             registry.markOpen(ben)
             registry.remove(ben)
 
-            registry.open() shouldBe ProfileHome.Original
-            registry.homes() shouldContainExactly [ProfileHome.Original]
+            registry.last() shouldBe ProfileHome.Original
+            registry.profiles().map { it.home } shouldContainExactly [ProfileHome.Original]
+        }
+
+        test("the first profile can go like any other, but not the last one left") {
+            val registry = ProfileRegistry(folder())
+            registry.add(ben)
+            registry.remove(ProfileHome.Original)
+
+            registry.last() shouldBe ben
+            shouldThrow<IllegalArgumentException> { registry.remove(ben) }
+        }
+
+        test("a device with one profile opens it, and one with more shows the list") {
+            val registry = ProfileRegistry(folder())
+            registry.atStart() shouldBe ProfileHome.Original
+
+            registry.add(ben)
+            registry.markOpen(ben)
+            registry.atStart() shouldBe null
+        }
+
+        test("one person left behind the list stays there until they have been let in") {
+            val registry = ProfileRegistry(folder())
+            registry.add(ben)
+            registry.remove(ProfileHome.Original)
+            registry.markNobodyOpen()
+            registry.atStart() shouldBe null
+
+            registry.markOpen(ben)
+            registry.atStart() shouldBe ben
+        }
+
+        test("a damaged file puts everyone with a folder back on the list, behind their PINs") {
+            val dir = folder()
+            SystemFileSystem.createDirectories(profileFolder(dir, ben))
+            dir.holds("{not json")
+
+            ProfileRegistry(dir).profiles().map { it.home } shouldContainExactly [ProfileHome.Original, ben]
+            ProfileRegistry(dir).atStart() shouldBe null
         }
 
         test("an unreadable file opens the original home and is kept") {
@@ -74,7 +112,7 @@ class ProfileRegistryTest :
                 val dir = folder()
                 dir.holds(broken)
 
-                ProfileRegistry(dir).open() shouldBe ProfileHome.Original
+                ProfileRegistry(dir).last() shouldBe ProfileHome.Original
                 SystemFileSystem.exists(Path(dir, "profiles.json.unreadable")) shouldBe true
             }
         }
@@ -83,13 +121,13 @@ class ProfileRegistryTest :
             val dir = folder()
             dir.holds("""{"open":"ben","profiles":[{"id":null}]}""")
 
-            ProfileRegistry(dir).open() shouldBe ProfileHome.Original
+            ProfileRegistry(dir).last() shouldBe ProfileHome.Original
         }
 
         test("a file from a newer version still opens") {
             val dir = folder()
             dir.holds("""{"open":"ben","profiles":[{"id":null},{"id":"ben","colour":"red"}],"later":1}""")
 
-            ProfileRegistry(dir).open() shouldBe ben
+            ProfileRegistry(dir).last() shouldBe ben
         }
     })

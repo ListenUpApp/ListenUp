@@ -83,8 +83,8 @@ internal const val UNREACHABLE = "http://127.0.0.1:1"
 
 /** One device: the folder, the keychain and the network that outlive every profile opened on it. */
 internal class ProfileDevice : AutoCloseable {
-    private val root: File = Files.createTempDirectory("profile-device-").toFile()
-    private val keychain = InMemorySecureStorage()
+    val root: File = Files.createTempDirectory("profile-device-").toFile()
+    val keychain = InMemorySecureStorage()
     private val paths =
         object : StoragePaths {
             override val filesDir: Path = Path(root.absolutePath)

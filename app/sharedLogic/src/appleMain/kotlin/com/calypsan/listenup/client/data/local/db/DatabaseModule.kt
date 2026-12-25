@@ -21,19 +21,18 @@ import platform.Foundation.NSUserDomainMask
 internal actual val platformDatabaseModule: Module =
     module {
         single {
-            val urls =
-                NSFileManager.defaultManager.URLsForDirectory(
-                    NSDocumentDirectory,
-                    NSUserDomainMask,
-                )
-
-            @Suppress("UNCHECKED_CAST")
-            val documentsUrl = (urls as List<NSURL>).first()
-
-            val databasePath = get<ProfileStoragePaths>().databasePath { documentsUrl.path + "/listenup.db" }
+            val databasePath = get<ProfileStoragePaths>().databasePath(::originalDatabasePath)
 
             Room
                 .databaseBuilder<ListenUpDatabase>(name = databasePath)
                 .buildConfigured(BundledSQLiteDriver())
         }
     }
+
+/** The database's path from before profiles, where the device's first profile still keeps it. */
+internal fun originalDatabasePath(): String {
+    val urls = NSFileManager.defaultManager.URLsForDirectory(NSDocumentDirectory, NSUserDomainMask)
+
+    @Suppress("UNCHECKED_CAST")
+    return (urls as List<NSURL>).first().path + "/listenup.db"
+}

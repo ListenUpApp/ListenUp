@@ -87,6 +87,9 @@ internal class ProfilePinLock(
         }
     }
 
+    /** Whether this device has a PIN for the profile, tried too often or not. */
+    suspend fun isSet(): Boolean = storage.readCredential(KEY_PIN_RECORD) != null
+
     /** Keeps [record] from now on. A new one starts with no wrong tries; the one already here changes nothing. */
     suspend fun keep(record: PinRecord) =
         oneAtATime.withLock {
