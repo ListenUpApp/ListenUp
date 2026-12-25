@@ -13,7 +13,7 @@ import com.calypsan.listenup.core.BookId
 internal class ListenContinuity {
     private var waitingBook: BookId? = null
 
-    /** The listener or the system paused the player: whatever sounds next is a new start. */
+    /** The listener or the system paused the player, or it reached the end: whatever sounds next is a new start. */
     fun broken() {
         waitingBook = null
     }
@@ -27,9 +27,6 @@ internal class ListenContinuity {
         waitingBook = bookId.takeIf { isWaiting }
     }
 
-    /** Whether [bookId] is silent only until its audio comes. */
-    fun isWaiting(bookId: BookId?): Boolean = bookId != null && waitingBook == bookId
-
     /** [bookId] sounds. Answers whether it goes on with the listen that was waiting. */
-    fun goesOn(bookId: BookId?): Boolean = isWaiting(bookId).also { waitingBook = null }
+    fun goesOn(bookId: BookId?): Boolean = (bookId != null && waitingBook == bookId).also { waitingBook = null }
 }

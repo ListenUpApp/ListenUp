@@ -196,7 +196,9 @@ class PlaybackErrorHandler(
         // whose stream died before its first byte) has no new place, and saving its untouched start would create
         // a row that syncs as "started".
         currentBookId?.takeIf { progressTracker.sessionState.value.bookIdOrNull == it }?.let { bookId ->
-            progressTracker.savePositionNow(bookId, bookPositionMs, bookDurationMs)
+            // Without the duration, so that a place in the end credits finishes nothing: the player may recover, and the
+            // listener go back from there. The stop that follows a failure for good finishes the book.
+            progressTracker.savePositionNow(bookId, bookPositionMs, durationMs = 0L)
             logger.debug { "Position saved before error handling: $bookPositionMs" }
         }
 

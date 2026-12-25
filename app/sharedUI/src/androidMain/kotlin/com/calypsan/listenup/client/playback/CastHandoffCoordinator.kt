@@ -29,6 +29,7 @@ internal class CastHandoffCoordinator(
     private val systemStrings: SystemStringsHolder,
     private val castPlaybackListener: Player.Listener,
     private val onEndListen: () -> Unit,
+    private val onEndWaitingListen: () -> Unit,
     private val onCancelIdleTimer: () -> Unit,
     private val onSaveCurrentPosition: () -> Unit,
 ) {
@@ -97,6 +98,9 @@ internal class CastHandoffCoordinator(
         // session.player so cast time counts toward stats.)
         // The local listen ends here, read off the local player while it is still the transport;
         // the cast player's own play opens the next span.
+        // One that only waits for audio ends too: the cast player knows no place until its receiver answers, and a
+        // pause before that would save the start of the book.
+        onEndWaitingListen()
         transport.handOff(TransportSource.CAST, onEndListen)
         val cast = controller.castPlayer
         // The cast player drives bookkeeping for as long as it is the transport. Without this

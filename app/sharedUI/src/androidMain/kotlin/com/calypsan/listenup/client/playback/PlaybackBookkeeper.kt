@@ -416,7 +416,7 @@ internal class PlaybackBookkeeper(
             }
         } else {
             continuity.stopped(bookId, player)
-            if (continuity.isWaiting(bookId)) suspendListen() else endListen()
+            if (player?.isLoadingToPlay == true) suspendListen() else endListen()
 
             // Context-aware idle timer based on why playback stopped
             val isSleepTimerPause = sleepTimerManager.state.value is SleepTimerState.FadingOut
@@ -429,14 +429,23 @@ internal class PlaybackBookkeeper(
     }
 
     /**
-     * [source]'s player was paused, by the listener or the system. A book that sounds tells of its own stop next. One
-     * that was only waiting for audio is already silent, so its pause is reported here.
+     * [source]'s player was paused, by the listener or the system, or reached the end of the book. A book that sounds
+     * tells of its own stop next. One that was only waiting for audio is already silent, so its listen ends here.
      */
-    fun playNoLongerWanted(source: TransportSource) {
-        if ((source == TransportSource.CAST) != transport.casting) return
-        val isWaiting = continuity.isWaiting(currentBookId)
+    fun listenBroken(source: TransportSource) {
+        val isInUse = transport.casting == (source == TransportSource.CAST)
+        if (!isInUse) return
         continuity.broken()
-        if (isWaiting) endListen()
+        endWaitingListen()
+    }
+
+    /**
+     * Ends the listen of a book that is silent only until its audio comes ([suspendListen]), if there is one. One that
+     * sounds ends as the player tells of its stop.
+     */
+    fun endWaitingListen() {
+        val bookId = currentBookId ?: return
+        if (!transport.isSounding && progressTracker.isListeningTo(bookId)) endListen()
     }
 
     /**
@@ -517,3 +526,10 @@ internal class PlaybackBookkeeper(
         private const val POSITION_UI_UPDATE_INTERVAL = 250L
     }
 }
+
+/**
+ * Whether this player loads what it is to play next, as after a seek. It means to play in other silences too: while
+ * another app has the sound, once a receiver is done, and after a failure. In those nobody is listening.
+ */
+private val Player.isLoadingToPlay: Boolean
+    get() = playWhenReady && playbackState == Player.STATE_BUFFERING

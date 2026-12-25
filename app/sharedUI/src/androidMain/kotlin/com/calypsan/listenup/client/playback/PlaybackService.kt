@@ -157,26 +157,7 @@ class PlaybackService :
         )
     }
 
-    /**
-     * Play/pause bookkeeping for the Cast transport, and nothing else.
-     *
-     * Deliberately not the full [LocalPlayerListener]: that one's error handling acts on the *local*
-     * ExoPlayer captured in its `onPlayerError`, so attaching it to the cast player would
-     * recover the wrong player on a receiver-side failure.
-     */
-    private val castPlaybackListener: Player.Listener by profile.held {
-        object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) =
-                bookkeeper.handleIsPlayingChanged(TransportSource.CAST, isPlaying)
-
-            override fun onPlayWhenReadyChanged(
-                playWhenReady: Boolean,
-                reason: Int,
-            ) {
-                if (!playWhenReady) bookkeeper.playNoLongerWanted(TransportSource.CAST)
-            }
-        }
-    }
+    private val castPlaybackListener: Player.Listener by profile.held { CastPlaybackListener(bookkeeper) }
 
     private val castHandoff: CastHandoffCoordinator by profile.held {
         CastHandoffCoordinator(
@@ -187,6 +168,7 @@ class PlaybackService :
             systemStrings = systemStrings,
             castPlaybackListener = castPlaybackListener,
             onEndListen = bookkeeper::endListen,
+            onEndWaitingListen = bookkeeper::endWaitingListen,
             onCancelIdleTimer = bookkeeper::cancelIdleTimer,
             onSaveCurrentPosition = bookkeeper::saveCurrentPosition,
         )
@@ -307,7 +289,7 @@ class PlaybackService :
                 errorHandler = errorHandler,
                 progressTracker = progressTracker,
                 playbackManager = playbackManager,
-                listeningEventRecorder = listeningEventRecorder,
+                onSeek = listeningEventRecorder::onSeek,
             )
         player =
             buildAudiobookExoPlayer(

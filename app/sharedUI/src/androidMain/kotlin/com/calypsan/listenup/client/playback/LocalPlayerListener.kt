@@ -31,7 +31,7 @@ internal class LocalPlayerListener(
     private val errorHandler: PlaybackErrorHandler,
     private val progressTracker: ProgressTracker,
     private val playbackManager: PlaybackManager,
-    private val listeningEventRecorder: ListeningEventRecorder,
+    private val onSeek: suspend (beforeMs: Long, afterMs: Long) -> Unit,
 ) : Player.Listener {
     override fun onPlaybackStateChanged(playbackState: Int) {
         val stateName =
@@ -56,6 +56,7 @@ internal class LocalPlayerListener(
                         durationMs = bookkeeper.bookDurationMs(),
                     )
                 }
+                bookkeeper.listenBroken(TransportSource.LOCAL)
                 bookkeeper.startIdleTimer(PlaybackBookkeeper.IDLE_TIMEOUT_LONG, "book_finished")
             }
 
@@ -75,7 +76,7 @@ internal class LocalPlayerListener(
         playWhenReady: Boolean,
         reason: Int,
     ) {
-        if (!playWhenReady) bookkeeper.playNoLongerWanted(TransportSource.LOCAL)
+        if (!playWhenReady) bookkeeper.listenBroken(TransportSource.LOCAL)
         if (!refusalTracker.onPlayWhenReadyChanged(playWhenReady, reason)) return
 
         logger.warn {
@@ -92,6 +93,11 @@ internal class LocalPlayerListener(
         errorBus.emit(refusal)
         // Undispatched, so a book that plays from here on takes the notice back.
         serviceScope.launch(start = CoroutineStart.UNDISPATCHED) { refusalNotifier.notifyRefused(refusal) }
+    }
+
+    /** Another app took the sound. A book that sounds tells of its own stop; one that waits for audio has none to tell. */
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) bookkeeper.endWaitingListen()
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) =
@@ -183,8 +189,6 @@ internal class LocalPlayerListener(
             timeline?.toBookPosition(newPosition.mediaItemIndex, newPosition.positionMs)
                 ?: newPosition.positionMs
         logger.debug { "Seek discontinuity: $beforeMs -> $afterMs (book-relative)" }
-        serviceScope.launch {
-            listeningEventRecorder.onSeek(positionBeforeSeek = beforeMs, positionAfterSeek = afterMs)
-        }
+        serviceScope.launch { onSeek(beforeMs, afterMs) }
     }
 }
