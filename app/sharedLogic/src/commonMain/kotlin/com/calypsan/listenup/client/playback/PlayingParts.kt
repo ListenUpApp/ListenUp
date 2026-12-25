@@ -30,6 +30,12 @@ class PlayingParts {
     /** The part [bookId] is to be played as, or null for the book itself. */
     fun of(bookId: BookId): PlayingPart? = loaded.value?.takeIf { it.bookId == bookId }
 
+    /**
+     * The part [bookId] sounds as, or null for the book itself. Not yet [of] while a choice is on its way: until it
+     * starts, the player still holds what was heard before, and its places are not that part's.
+     */
+    fun soundingAs(bookId: BookId): PlayingPart? = of(bookId)?.takeIf { it.entryId == heardAs(bookId)?.entryId }
+
     /** The listener chose [part]. */
     internal fun choose(part: PlayingPart) {
         chosenBook.value = null

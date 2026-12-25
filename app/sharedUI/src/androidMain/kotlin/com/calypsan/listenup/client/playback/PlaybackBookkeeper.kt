@@ -29,6 +29,9 @@ internal interface PlaybackBookkeeperHost {
 
     fun localPlayer(): ExoPlayer?
 
+    /** Stops at the end of the part that plays, if the player has got there. */
+    fun checkPartEnd()
+
     fun announceIdleRelease()
 
     fun stopService()
@@ -353,6 +356,7 @@ internal class PlaybackBookkeeper(
                     val p = host.activeTransportPlayer() ?: break
                     if (p.isPlaying) {
                         playbackStateWriter.updatePositionFromMediaItem(p.currentMediaItemIndex, p.currentPosition)
+                        host.checkPartEnd()
                     }
                 }
             }

@@ -636,7 +636,8 @@ class ListenUpSessionCallbackTest {
                 onPrepare = { if (it == BookId("a")) slowA.await() },
             )
         val player = ExoPlayer.Builder(context).build()
-        val asTheServiceShowsIt = ChapterWindowPlayer(player, { [] }, { null }, { SystemStringsHolder().current })
+        val asTheServiceShowsIt =
+            ChapterWindowPlayer(player, { [] }, { null }, playingPart = { null }, strings = { SystemStringsHolder().current })
         try {
             withControllers(callback, asTheServiceShowsIt) {
                 asking.controller.setMediaItem(tapOn("a"))
@@ -805,6 +806,30 @@ class ListenUpSessionCallbackTest {
 
         // Second chapter starts 90_000 into the book → 30_000 into the second file.
         published shouldBe [1 to 30_000L]
+    }
+
+    @Test
+    fun `no command leaves the part of the book that plays`() {
+        fun landing(
+            fromMs: Long,
+            command: String,
+        ): Pair<Int, Long> {
+            val published = mutableListOf<Pair<Int, Long>>()
+            callbackWith(
+                player = FakeExoPlayer(),
+                bookPositionMs = fromMs,
+                timeline = threeFileTimeline(),
+                chapters = twoChapters(),
+                publishedPositions = published,
+                part = part(startMs = 90_000L, endMs = 170_000L),
+            ).invokeCustomCommand(command)
+            return published.single()
+        }
+
+        landing(92_000L, AudiobookNotificationProvider.COMMAND_SKIP_BACK) shouldBe (1 to 30_000L)
+        landing(92_000L, AudiobookNotificationProvider.COMMAND_PREV_CHAPTER) shouldBe (1 to 30_000L)
+        landing(165_000L, AudiobookNotificationProvider.COMMAND_SKIP_FORWARD) shouldBe (2 to 49_999L)
+        landing(120_000L, AudiobookNotificationProvider.COMMAND_NEXT_CHAPTER) shouldBe (2 to 49_999L)
     }
 
     @Test
@@ -1476,6 +1501,7 @@ class ListenUpSessionCallbackTest {
         publishedPositions: MutableList<Pair<Int, Long>> = [],
         uriPermissionGranter: UriPermissionGranter = FakeUriPermissionGranter(),
         skipIntervals: SkipIntervalsHolder = stockIntervals(),
+        part: PlayingPart? = null,
     ): ListenUpSessionCallback {
         val playbackManager = mock<PlaybackManager>()
         every { playbackManager.chapters } returns MutableStateFlow(chapters)
@@ -1490,7 +1516,7 @@ class ListenUpSessionCallbackTest {
             mediaResolver = unreachedMediaResolver(),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
-            transport = FakePlaybackTransport(player, bookPositionMs),
+            transport = FakePlaybackTransport(player, bookPositionMs, part),
             uriPermissionGranter = uriPermissionGranter,
             strings = SystemStringsHolder(),
             skipIntervals = skipIntervals,
@@ -1873,12 +1899,15 @@ private const val NOTHING_MATCHED = "Nothing in your library matches that."
 private class FakePlaybackTransport(
     private val player: Player?,
     private val bookPositionMs: Long,
+    private val part: PlayingPart? = null,
 ) : PlaybackTransport {
     override fun activeTransportPlayer(): Player? = player
 
     override fun bookRelativePositionMs(): Long = bookPositionMs
 
     val appliedSpeeds = mutableListOf<Float>()
+
+    override fun playingPart(): PlayingPart? = part
 
     override fun applyResumeSpeed(speed: Float) {
         appliedSpeeds += speed

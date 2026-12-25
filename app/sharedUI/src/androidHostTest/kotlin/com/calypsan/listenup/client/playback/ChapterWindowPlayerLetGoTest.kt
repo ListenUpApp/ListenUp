@@ -33,6 +33,7 @@ class ChapterWindowPlayerLetGoTest {
             chaptersProvider = { [] },
             timelineProvider = { timeline },
             strings = { SystemStrings.ENGLISH_FALLBACK },
+            playingPart = { null },
         )
 
     @After

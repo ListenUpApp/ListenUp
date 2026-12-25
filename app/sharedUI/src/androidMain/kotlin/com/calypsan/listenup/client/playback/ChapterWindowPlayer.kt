@@ -97,6 +97,7 @@ private data class ChapterSeekContext(
  *   playing book, or null before playback has been prepared. The service passes
  *   `playbackManager.currentTimeline.value`.
  * @param strings The current catalog snapshot, for the card's second line.
+ * @param playingPart The part of the book that plays, or null when the book itself does. The card goes by its name.
  */
 @OptIn(UnstableApi::class)
 class ChapterWindowPlayer(
@@ -104,6 +105,7 @@ class ChapterWindowPlayer(
     private val chaptersProvider: () -> List<Chapter>,
     private val timelineProvider: () -> PlaybackTimeline?,
     private val strings: () -> SystemStrings,
+    private val playingPart: () -> PlayingPart?,
 ) : ForwardingSimpleBasePlayer(player) {
     /**
      * Forces every connected controller to re-read [getState] and observe a position
@@ -166,7 +168,8 @@ class ChapterWindowPlayer(
         positionMs: Long,
         seekCommand: Int,
     ): ListenableFuture<*> {
-        if (seekCommand == Player.COMMAND_SEEK_BACK || seekCommand == Player.COMMAND_SEEK_FORWARD) {
+        val isSkip = seekCommand == Player.COMMAND_SEEK_BACK || seekCommand == Player.COMMAND_SEEK_FORWARD
+        if (isSkip && playingPart() == null) {
             // Skip-back/forward increments operate on the real player position directly —
             // they aren't chapter-relative, so the default handling is already correct.
             return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
@@ -182,11 +185,21 @@ class ChapterWindowPlayer(
 
                 Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
                     ChapterNavigation.nextStartMs(context.bookPositionMs, context.chapters)
+                        ?: playingPart()?.stopMs
                         ?: return Futures.immediateVoidFuture()
                 }
 
+                Player.COMMAND_SEEK_BACK -> {
+                    context.bookPositionMs - (player.seekBackIncrement * player.playbackParameters.speed).toLong()
+                }
+
+                Player.COMMAND_SEEK_FORWARD -> {
+                    context.bookPositionMs + (player.seekForwardIncrement * player.playbackParameters.speed).toLong()
+                }
+
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> {
-                    context.window.startMs
+                    // A controller asks for this before it plays something that has ended.
+                    playingPart()?.takeIf { it.isAtEnd(context.bookPositionMs) }?.startMs ?: context.window.startMs
                 }
 
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM -> {
@@ -198,9 +211,26 @@ class ChapterWindowPlayer(
                 }
             }
 
-        val resolved = context.timeline.resolve(targetBookPositionMs)
-        player.seekTo(resolved.mediaItemIndex, resolved.positionInFileMs)
+        seekToBookPosition(playingPart()?.clamp(targetBookPositionMs) ?: targetBookPositionMs, context.timeline)
         return Futures.immediateVoidFuture()
+    }
+
+    /** Play at the end of a part starts it over: from there, it would stop again at once. */
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        val part = playingPart()
+        val context = currentChapterContext()
+        if (playWhenReady && part != null && context != null && part.isAtEnd(context.bookPositionMs)) {
+            seekToBookPosition(part.startMs, context.timeline)
+        }
+        return super.handleSetPlayWhenReady(playWhenReady)
+    }
+
+    private fun seekToBookPosition(
+        bookPositionMs: Long,
+        timeline: PlaybackTimeline,
+    ) {
+        val resolved = timeline.resolve(bookPositionMs)
+        player.seekTo(resolved.mediaItemIndex, resolved.positionInFileMs)
     }
 
     /**
@@ -228,14 +258,16 @@ class ChapterWindowPlayer(
         chapters: List<Chapter>,
         underlyingPlayer: Player,
     ): SimpleBasePlayer.MediaItemData {
-        // Title stays the book, as the media item names it. Android 13+ draws the card's second line from the
-        // artist, so the chapter and its time left go there (spec §5.7), and the author moves to the album.
+        // Title stays the book, as the media item names it, or the part of it that plays. Android 13+ draws the card's
+        // second line from the artist, so the chapter and its time left go there (spec §5.7), and the author moves to
+        // the album.
         val book = underlyingPlayer.mediaMetadata
         val metadataBuilder =
             book
                 .buildUpon()
                 .setArtist(systemTrackLine(window.chapterName(chapters), window.remainingMs, strings()))
                 .setAlbumTitle(book.artist)
+        playingPart()?.let { part -> metadataBuilder.setTitle(part.name) }
         if (window.index >= 0) {
             metadataBuilder.setTrackNumber(window.index + 1)
             metadataBuilder.setTotalTrackCount(chapters.size)
@@ -256,7 +288,10 @@ class ChapterWindowPlayer(
         bookPositionMs: Long,
     ): Player.Commands {
         val hasPrevious = ChapterNavigation.hasPrevious(chapters)
-        val hasNext = ChapterNavigation.hasNext(bookPositionMs, chapters)
+        // In the last chapter of a part, next goes to its end.
+        val hasNext =
+            playingPart()?.let { part -> !part.isAtEnd(bookPositionMs) }
+                ?: ChapterNavigation.hasNext(bookPositionMs, chapters)
         return buildUpon()
             .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, hasPrevious)
             .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS, !hasPrevious)

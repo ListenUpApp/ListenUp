@@ -16,6 +16,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +81,18 @@ class PlaybackBookkeeperTest {
             bookkeeper.saveCurrentPositionBlocking()
 
             positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `the end of a part is looked for four times a second, but only while there is sound`() =
+        withRig {
+            plays()
+            test.advanceTimeBy(1.seconds + 1.milliseconds)
+            partEndChecks shouldBe 4
+
+            isPlayerPlaying = false
+            test.advanceTimeBy(1.seconds)
+            partEndChecks shouldBe 4
         }
 
     @Test
@@ -447,6 +460,10 @@ private class BookkeeperRig(
     /** The book whose listen a failure broke off, as the app's session tells it. */
     var brokenOffByFailure: BookId? = null
 
+    /** How often the end of a part was looked for. */
+    var partEndChecks = 0
+        private set
+
     /** How often the app itself moved the player. */
     var seeks = 0
         private set
@@ -489,6 +506,10 @@ private class BookkeeperRig(
                     override fun activeTransportPlayer(): Player = player
 
                     override fun localPlayer(): ExoPlayer? = null
+
+                    override fun checkPartEnd() {
+                        partEndChecks++
+                    }
 
                     override fun announceIdleRelease() = Unit
 
@@ -565,6 +586,8 @@ private class BookkeeperRig(
                     override fun activeTransportPlayer(): Player = player
 
                     override fun bookRelativePositionMs(): Long = playerPositionMs
+
+                    override fun playingPart(): PlayingPart? = null
 
                     override fun applyResumeSpeed(speed: Float) = Unit
                 },

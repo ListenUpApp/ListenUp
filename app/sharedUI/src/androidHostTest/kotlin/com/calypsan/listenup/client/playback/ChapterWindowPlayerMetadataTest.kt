@@ -45,6 +45,7 @@ class ChapterWindowPlayerMetadataTest {
     private fun presented(
         chapters: List<Chapter>,
         positionMs: Long,
+        part: PlayingPart? = null,
     ): MediaMetadata {
         val fake = FakeExoPlayer(stubbedPosition = positionMs, stubbedMetadata = bookMetadata)
         val wrapper =
@@ -53,6 +54,7 @@ class ChapterWindowPlayerMetadataTest {
                 chaptersProvider = { chapters },
                 timelineProvider = { timeline },
                 strings = { SystemStrings.ENGLISH_FALLBACK },
+                playingPart = { part },
             )
         return wrapper.mediaMetadata
     }
@@ -67,6 +69,14 @@ class ChapterWindowPlayerMetadataTest {
         assertEquals("Brandon Sanderson", metadata.albumTitle?.toString())
         assertEquals(6, metadata.trackNumber)
         assertEquals(75, metadata.totalTrackCount)
+    }
+
+    @Test
+    fun `a part goes by its own name`() {
+        val metadata = presented(chapters, positionMs = 509_000L, part = part(startMs = 500_000L, endMs = 700_000L))
+
+        assertEquals("The Snow Queen", metadata.title?.toString())
+        assertEquals("Bridge Four · 1m left", metadata.artist?.toString())
     }
 
     @Test
