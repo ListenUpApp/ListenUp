@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.data.profile.newPinRecord
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
+import com.calypsan.listenup.client.test.fake.FakeInstanceRepository
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
 import com.calypsan.listenup.client.test.fake.InMemorySecureStorage
 import io.kotest.core.spec.style.FunSpec
@@ -32,7 +33,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 private val TV = DeviceToApprove(name = "Living Room TV", platform = "Android TV", deviceType = "tv")
-private val QUESTION = ApproveDeviceUiState.Asking(TV, personId = "simon", personName = "Simon", code = "K7QF-2M9X")
+private val QUESTION = ApproveDeviceUiState.Asking(TV, personId = "simon", personName = "Simon", serverName = "Home", code = "K7QF-2M9X")
 
 /** The device that answers: what it asks, and what it never does unasked. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,7 +47,7 @@ class ApproveDeviceViewModelTest :
 
         test("a scanned code only asks, and yes signs the device in") {
             onPhone {
-                viewModel.open("K7QF2M9X")
+                scan("K7QF2M9X")
                 state shouldBe ApproveDeviceUiState.LookingUp()
                 settle()
                 state shouldBe QUESTION
@@ -76,7 +77,7 @@ class ApproveDeviceViewModelTest :
                 ask()
                 viewModel.approve()
                 viewModel.decline()
-                viewModel.open("AAAABBBB")
+                scan("AAAABBBB")
                 viewModel.typeAnother()
                 settle()
 
@@ -104,9 +105,9 @@ class ApproveDeviceViewModelTest :
                 settle()
                 state shouldBe ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.NOT_VALID)
 
-                viewModel.open("K7QF2M9X")
+                scan("K7QF2M9X")
                 settle()
-                state shouldBe ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.NOT_VALID)
+                state shouldBe ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.EXPIRED)
             }
         }
 
@@ -145,7 +146,7 @@ class ApproveDeviceViewModelTest :
                 viewModel.approve()
                 settle()
 
-                state shouldBe ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.NOT_VALID)
+                state shouldBe ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.EXPIRED)
             }
         }
 
@@ -210,10 +211,39 @@ class ApproveDeviceViewModelTest :
             }
         }
 
+        test("a code from another server is named and nothing is sent") {
+            onPhone {
+                viewModel.open("K7QF2M9X", serverId = "kit-id", serverName = "Kit")
+                settle()
+
+                state shouldBe ApproveDeviceUiState.OtherServer(theirs = "Kit", ours = "Home")
+                server.lookedUp.shouldBeEmpty()
+            }
+        }
+
+        test("letters a code never has are read as the digits they look like") {
+            onPhone {
+                viewModel.enterCode("oOiL-2M9X")
+                settle()
+
+                server.lookedUp shouldContainExactly ["00112M9X"]
+            }
+        }
+
+        test("a device's name stays on one line and ends before it can pass for part of the question") {
+            onPhone {
+                server.deviceName = "Living\n\nRoom  " + "x".repeat(100)
+                ask()
+
+                val name = state.shouldBeInstanceOf<ApproveDeviceUiState.Asking>().device.name
+                name shouldBe "Living Room " + "x".repeat(48) + "…"
+            }
+        }
+
         test("the newest code wins over one still being looked up") {
             onPhone {
-                viewModel.open("AAAABBBB")
-                viewModel.open("K7QF2M9X")
+                scan("AAAABBBB")
+                scan("K7QF2M9X")
                 settle()
 
                 state.shouldBeInstanceOf<ApproveDeviceUiState.Asking>().code shouldBe "K7QF-2M9X"
@@ -227,13 +257,23 @@ private class Phone(
     val server = AnsweringServer()
     val lock = ProfilePinLock(InMemorySecureStorage())
     val account = PinAccount(lock)
-    val viewModel = ApproveDeviceViewModel(server, account, lock, FakeUserRepository().apply { currentUser.value = SIMON })
+    val viewModel =
+        ApproveDeviceViewModel(
+            deviceSignIn = server,
+            pins = account,
+            lock = lock,
+            users = FakeUserRepository().apply { currentUser.value = SIMON },
+            instance = FakeInstanceRepository(name = "Home"),
+            connectedServerId = { "home-id" },
+        )
     val state get() = viewModel.state.value
+
+    fun scan(code: String) = viewModel.open(code, serverId = "home-id", serverName = "Home")
 
     fun settle() = scope.advanceUntilIdle()
 
     fun ask() {
-        viewModel.open("K7QF2M9X")
+        scan("K7QF2M9X")
         settle()
     }
 }
@@ -241,17 +281,21 @@ private class Phone(
 private class AnsweringServer : DeviceSignInRepository {
     var hasOthers = false
     var refuses: AppError? = null
+    var deviceName = "Living Room TV"
+    val lookedUp = mutableListOf<String>()
     val answers = mutableListOf<Pair<String, Boolean>>()
 
-    override suspend fun find(userCode: String): AppResult<DeviceSignInDetails> =
-        refuses?.let { AppResult.Failure(it) }
+    override suspend fun find(userCode: String): AppResult<DeviceSignInDetails> {
+        lookedUp += userCode
+        return refuses?.let { AppResult.Failure(it) }
             ?: AppResult.Success(
                 DeviceSignInDetails(
-                    device = DeviceInfo(deviceType = "tv", platform = "Android TV", deviceName = "Living Room TV"),
+                    device = DeviceInfo(deviceType = "tv", platform = "Android TV", deviceName = deviceName),
                     hasOthers = hasOthers,
                     expiresAt = 0L,
                 ),
             )
+    }
 
     override suspend fun decide(
         userCode: String,

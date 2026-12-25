@@ -7,9 +7,11 @@ import com.calypsan.listenup.api.dto.auth.DeviceSignInDetails
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.getOrNull
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
 import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
+import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.profiles.isNoServer
@@ -22,6 +24,9 @@ import kotlinx.coroutines.launch
 private const val CODE_LENGTH = 8
 private const val CODE_GROUP = 4
 
+/** Longer names end in dots, so that a name can't pass itself off as part of the question. */
+private const val LONGEST_NAME = 60
+
 /**
  * Signs another device in as the person whose library is open here, once they have seen what it is and said yes.
  *
@@ -29,12 +34,16 @@ private const val CODE_GROUP = 4
  *
  * It asks for no PIN. Only somebody who has none, joining a device that others use, makes one before approving, because
  * there a PIN is what keeps their library from the others. The screens for that are `PinSetupViewModel`'s.
+ *
+ * Leaving without an answer sends nothing: the other device keeps its code until it runs out.
  */
 class ApproveDeviceViewModel internal constructor(
     private val deviceSignIn: DeviceSignInRepository,
     private val pins: ProfilePinRepository,
     private val lock: ProfilePinLock,
     private val users: UserRepository,
+    private val instance: InstanceRepository,
+    private val connectedServerId: suspend () -> String?,
 ) : ViewModel() {
     val state: StateFlow<ApproveDeviceUiState>
         field = MutableStateFlow<ApproveDeviceUiState>(ApproveDeviceUiState.EnterCode())
@@ -43,13 +52,24 @@ class ApproveDeviceViewModel internal constructor(
     private var hasOthers = false
     private var lookup: Job? = null
 
+    /** The server a scanned code says it is for. */
+    private var scannedFrom: ScannedFrom? = null
+
     /** The question to come back to once there is a PIN. */
     private var question: ApproveDeviceUiState.Asking? = null
 
-    /** Looks up a code that was scanned. An answer that is on its way is finished first. */
-    fun open(scanned: String) {
+    /**
+     * Looks up a code that was scanned, for the server [serverId], which calls itself [serverName]. Does nothing while an
+     * answer is on its way.
+     */
+    fun open(
+        scanned: String,
+        serverId: String?,
+        serverName: String?,
+    ) {
         if (isAnswering()) return
         code = plain(scanned)
+        scannedFrom = ScannedFrom(serverId, serverName?.let(::oneShortLine))
         lookUpScanned()
     }
 
@@ -59,6 +79,7 @@ class ApproveDeviceViewModel internal constructor(
         val entered = plain(typed)
         if (asked.isChecking || entered.length != CODE_LENGTH) return
         code = entered
+        scannedFrom = null
         state.value = ApproveDeviceUiState.EnterCode(isChecking = true)
         lookUp { problem -> ApproveDeviceUiState.EnterCode(problem = problem) }
     }
@@ -112,7 +133,7 @@ class ApproveDeviceViewModel internal constructor(
         state.value = ApproveDeviceUiState.LookingUp()
         lookUp { problem ->
             if (problem == DeviceCodeProblem.NOT_VALID) {
-                ApproveDeviceUiState.EnterCode(problem = problem)
+                ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.EXPIRED)
             } else {
                 ApproveDeviceUiState.LookingUp(problem)
             }
@@ -125,12 +146,28 @@ class ApproveDeviceViewModel internal constructor(
         lookup =
             viewModelScope.launch {
                 state.value =
-                    when (val found = deviceSignIn.find(code)) {
+                    otherServer() ?: when (val found = deviceSignIn.find(code)) {
                         is AppResult.Success -> ask(found.data) ?: onProblem(DeviceCodeProblem.OTHER)
                         is AppResult.Failure -> onProblem(found.error.asCodeProblem())
                     }
             }
     }
+
+    /** What to say when the scanned code is for a server other than this one, or null when it isn't, or can't be told. */
+    private suspend fun otherServer(): ApproveDeviceUiState.OtherServer? {
+        val from = scannedFrom ?: return null
+        val theirs = from.serverId ?: return null
+        val ours =
+            try {
+                connectedServerId()
+            } catch (_: SecureStorageUnavailableException) {
+                null
+            }
+        if (ours == null || ours == theirs) return null
+        return ApproveDeviceUiState.OtherServer(theirs = from.serverName, ours = ourServerName())
+    }
+
+    private suspend fun ourServerName(): String? = instance.getServerInfo().getOrNull()?.name
 
     /** Null when nobody's library is open any more. */
     private suspend fun ask(found: DeviceSignInDetails): ApproveDeviceUiState.Asking? {
@@ -140,6 +177,7 @@ class ApproveDeviceViewModel internal constructor(
             device = found.device.toApprove(),
             personId = person.idString,
             personName = person.displayName,
+            serverName = ourServerName(),
             code = code.chunked(CODE_GROUP).joinToString("-"),
         )
     }
@@ -165,7 +203,9 @@ class ApproveDeviceViewModel internal constructor(
     private fun ApproveDeviceUiState.Asking.failed(error: AppError): ApproveDeviceUiState {
         val problem = error.asCodeProblem()
         // The code can't be answered any more, so there is nothing left to ask.
-        if (problem == DeviceCodeProblem.NOT_VALID) return ApproveDeviceUiState.EnterCode(problem = problem)
+        if (problem == DeviceCodeProblem.NOT_VALID) {
+            return ApproveDeviceUiState.EnterCode(problem = DeviceCodeProblem.EXPIRED)
+        }
         return copy(isAnswering = false, problem = problem)
     }
 
@@ -187,12 +227,28 @@ class ApproveDeviceViewModel internal constructor(
         }
 }
 
-/** As the server reads it: capitals and digits only. */
-private fun plain(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+private data class ScannedFrom(
+    val serverId: String?,
+    val serverName: String?,
+)
+
+/** Capitals and digits only, as the server reads it. Codes never have an O, I or L, so those are what they look like. */
+private fun plain(code: String) =
+    code
+        .uppercase()
+        .filter { it in 'A'..'Z' || it in '0'..'9' }
+        .replace('O', '0')
+        .replace('I', '1')
+        .replace('L', '1')
+
+private fun oneShortLine(name: String): String? {
+    val line = name.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    return if (line.length > LONGEST_NAME) line.take(LONGEST_NAME).trimEnd() + "…" else line.ifEmpty { null }
+}
 
 private fun DeviceInfo.toApprove() =
     DeviceToApprove(
-        name = displayName(),
+        name = displayName()?.let(::oneShortLine),
         platform = platform?.takeIf { it.isNotBlank() },
         deviceType = deviceType,
     )
