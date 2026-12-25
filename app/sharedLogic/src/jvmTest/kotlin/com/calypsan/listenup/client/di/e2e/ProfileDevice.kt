@@ -98,10 +98,10 @@ internal class ProfileDevice : AutoCloseable {
             override val onLocalNetworkFlow = MutableStateFlow(true)
         }
 
-    /** The whole client graph for [home], over real files, talking to the server at [url]. */
+    /** The whole client graph for [home], over real files, talking to the server at [url], or to its own when null. */
     fun open(
         home: ProfileHome,
-        url: String,
+        url: String?,
     ): KoinApplication =
         koinApplication {
             allowOverride(true)
@@ -131,7 +131,7 @@ internal class ProfileDevice : AutoCloseable {
         val _ = root.deleteRecursively()
     }
 
-    private fun deviceBindings(url: String) =
+    private fun deviceBindings(url: String?) =
         module {
             single<StoragePaths> { paths }
             single<SecureStorage> { ProfileSecureStorage(keychain, home = get()) }
@@ -140,7 +140,7 @@ internal class ProfileDevice : AutoCloseable {
                 val file = get<ProfileStoragePaths>().databasePath { File(root, "listenup.db").absolutePath }
                 Room.databaseBuilder<ListenUpDatabase>(name = file).buildConfigured(BundledSQLiteDriver())
             }
-            single<ServerConfig> { TestServerConfig(url) }
+            if (url != null) single<ServerConfig> { TestServerConfig(url) }
             single<PlayerEngine> { FakePlayerEngine() }
             single<PlaybackStateProvider> { EnginePlaybackStateProvider(get()) }
             single(named(PLAYER_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)) }

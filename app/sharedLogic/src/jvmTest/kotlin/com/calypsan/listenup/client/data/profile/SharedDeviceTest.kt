@@ -34,6 +34,8 @@ private val ben = ProfileHome.Own(ProfileId("ben"))
 private val anna = ProfileHome.Original
 private val annaHerself = ProfilePerson("u-anna", "Anna", "anna@example.com")
 private val benHimself = ProfilePerson("u-ben", "Ben", "ben@example.com")
+private val homeServer =
+    KnownServer(url = "http://192.168.1.20:8080", remoteUrl = "https://books.example", instanceId = "i-1", takesNewAccounts = true)
 private val cat = ProfilePerson("u-cat", "Cat", "cat@example.com")
 
 class SharedDeviceTest :
@@ -196,7 +198,7 @@ class SharedDeviceTest :
                     app.device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
                     app.device.stage.value shouldBe DeviceStage.SigningIn(ben)
                     app.registry.atStart() shouldBe null
-                    app.device.choosePin("2222", PASSWORD) shouldBe DeviceAnswer.Done
+                    app.device.choosePin("2222") shouldBe DeviceAnswer.Done
 
                     app.device.stage.value shouldBe DeviceStage.Library(ben)
                     app.device.showList()
@@ -216,6 +218,19 @@ class SharedDeviceTest :
                         .shouldBeInstanceOf<AuthError.InvalidCredentials>()
                     app.current shouldBe null
                     app.device.stage.value shouldBe DeviceStage.List
+                }
+            }
+
+            test("a password from someone who gave up proves nothing for the next one") {
+                runTest {
+                    val app = App(this).shared()
+                    app.device.showList()
+                    app.device.openWithPassword(ben, PASSWORD)
+                    app.device.cancelSignIn()
+                    app.device.startAdding()
+                    app.signsIn(cat).typedPassword = null
+
+                    app.device.choosePin("2222").shouldBeInstanceOf<DeviceAnswer.PasswordNeeded>()
                 }
             }
 
@@ -267,11 +282,38 @@ class SharedDeviceTest :
                     app.signsIn(cat)
                     app.device.finishSignIn().shouldBeInstanceOf<DeviceAnswer.PinNeeded>()
                     app.registry.profiles().size shouldBe 2
-                    app.device.choosePin("2222", PASSWORD) shouldBe DeviceAnswer.Done
+                    app.device.choosePin("2222") shouldBe DeviceAnswer.Done
 
                     app.registry.profiles().map { it.person?.name } shouldContainExactly ["Anna", "Ben", "Cat"]
                     app.device.stage.value shouldBe DeviceStage.Library(app.registry.last())
                     app.registry.atStart() shouldBe null
+                }
+            }
+
+            test("the new person starts on the server the last library was on, even after a restart") {
+                runTest {
+                    val app = App(this).shared()
+                    app.accounts.getValue("anna").onServer = homeServer
+                    app.device.showList()
+
+                    val restarted = app.restarted()
+                    restarted.device.server() shouldBe homeServer
+                    restarted.device.startAdding() shouldBe DeviceAnswer.Done
+
+                    restarted.account().server() shouldBe homeServer
+                }
+            }
+
+            test("the password they signed in with proves their new PIN, so nobody asks for it twice") {
+                runTest {
+                    val app = App(this).shared()
+                    app.device.startAdding()
+                    val account = app.signsIn(cat)
+                    account.typedPassword = PASSWORD
+
+                    app.device.choosePin("2222") shouldBe DeviceAnswer.Done
+
+                    account.pinProvenBy shouldBe PASSWORD
                 }
             }
 
@@ -550,8 +592,21 @@ private class FakeAccount(
     var unsent = false
     var offline = false
     var signedOut = false
+    var onServer: KnownServer? = null
+    var typedPassword: String? = PASSWORD
+    var pinProvenBy: String? = null
 
     override suspend fun person() = signedIn
+
+    override suspend fun server() = onServer
+
+    override suspend fun startOn(server: KnownServer) {
+        onServer = server
+    }
+
+    override fun holdTypedPassword() = Unit
+
+    override fun typedPassword() = typedPassword
 
     override suspend fun signIn(
         email: String,
@@ -574,6 +629,7 @@ private class FakeAccount(
         password: String,
     ): AppResult<Unit> {
         accountPin = pin
+        pinProvenBy = password
         lock.keep(newPinRecord(pin))
         return AppResult.Success(Unit)
     }
