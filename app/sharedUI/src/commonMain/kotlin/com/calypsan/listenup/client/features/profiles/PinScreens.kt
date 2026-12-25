@@ -91,6 +91,9 @@ private const val LOADER_AFTER_MS = 500L
 /** Below this height a phone lies on its side, and the words go beside the keys instead of above them. */
 private val StackedMinHeight = 600.dp
 
+/** Taller than any phone held upright. */
+private val TabletMinHeight = 1000.dp
+
 /** The keypad that opens one person's library. */
 @Composable
 internal fun EnterPinScreen(
@@ -299,8 +302,10 @@ private fun PinPane(
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = height)
                     .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-            // With the words above them the keys go to the bottom, where a thumb reaches them.
-            verticalArrangement = if (header == null) Arrangement.Center else Arrangement.SpaceBetween,
+            // With the words above them the keys go to the bottom, where a thumb reaches them. An upright tablet is no
+            // thumb's reach, and there they stay beside what they fill in.
+            verticalArrangement =
+                if (header == null || height >= TabletMinHeight) Arrangement.Center else Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
