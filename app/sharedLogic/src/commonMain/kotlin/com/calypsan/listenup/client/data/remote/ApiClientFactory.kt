@@ -36,11 +36,12 @@ import io.ktor.client.plugins.HttpSend
 import kotlinx.io.IOException
 import io.ktor.client.plugins.plugin
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 
 private const val SERVER_URL_NOT_CONFIGURED_MESSAGE = "Server URL not configured"
 
 /** Ping interval (ms) for RPC WebSockets — detects a dead/half-open socket so calls can't hang forever. */
-private const val WS_PING_INTERVAL_MS = 15_000L
+private val WS_PING_INTERVAL = 15.seconds
 private val logger = KotlinLogging.logger {}
 
 /**
@@ -270,6 +271,7 @@ internal class KtorApiClientFactory(
             // base client). Without pings, a half-open / "black-hole" socket is never detected and
             // an in-flight RPC call awaits its response forever — the contributor-merge hang. A
             // periodic ping fails the dead session so the call surfaces an error instead of spinning.
+            // [pingingHttpClient] sets the ping, since each engine wants it asked for differently.
             //
             // ⛔ NO-OP on Kotlin/JS (the web client). `ktor-client-js`'s session already implements
             // `DefaultWebSocketSession` itself, so the WebSockets plugin's `convertSessionToDefault`
@@ -288,10 +290,7 @@ internal class KtorApiClientFactory(
             // platform-independent. So a call over a silently-dead socket still fails at 15s on web,
             // as `RpcOutcomeUnknownException`, and heals the connection for the next call. What the
             // ping would add is noticing sooner and without waiting for a caller to ask.
-            // Android/iOS/Desktop are unaffected; this line still works there.
-            install(WebSockets) {
-                pingIntervalMillis = WS_PING_INTERVAL_MS
-            }
+            install(WebSockets)
 
             // Retry idempotent requests on 5xx responses and transient IO failures.
             // POST/PATCH are never retried — callers must treat them as at-most-once
@@ -349,7 +348,7 @@ internal class KtorApiClientFactory(
                 header(VersionHeaders.CLIENT_API, clientIdentity.apiVersion)
             }
         }
-        val client = engine?.let { HttpClient(it, config) } ?: HttpClient(config)
+        val client = engine?.let { HttpClient(it, config) } ?: pingingHttpClient(WS_PING_INTERVAL, config)
 
         // Install HttpSend interceptor for dynamic URL resolution and fallback.
         // Skipped for WebSocket upgrades: kotlinx.rpc opens RPC sessions over

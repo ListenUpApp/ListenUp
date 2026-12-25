@@ -10,6 +10,9 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -151,6 +154,26 @@ internal class RpcProxyCache<T : Any>(
         var uses = 0
         var retired = false
         var closed = false
+
+        /** Completes when this connection closes, for the calls still waiting on it. */
+        val hasClosed = CompletableDeferred<Unit>()
+
+        /**
+         * Runs [block] on this connection, and ends it as a lost response if the connection closes under it.
+         *
+         * kotlinx.rpc fails the calls of an open connection that closes, but one closed while it still opens leaves
+         * its first call waiting for a transport that never comes.
+         */
+        suspend fun <R> whileOpen(block: suspend (T) -> R): R =
+            coroutineScope {
+                val call = this
+                val closing =
+                    launch {
+                        hasClosed.await()
+                        call.cancel(CancellationException("The connection closed under the call"))
+                    }
+                block(connection.proxy).also { closing.cancel() }
+            }
     }
 
     /**
@@ -197,7 +220,7 @@ internal class RpcProxyCache<T : Any>(
         val lease = lease()
         val failure =
             try {
-                return withTimeout(timeout) { block(lease.proxy) }
+                return withTimeout(timeout) { lease.tracked.whileOpen(block) }
             } catch (e: Throwable) {
                 e
             } finally {
@@ -546,7 +569,7 @@ internal class RpcProxyCache<T : Any>(
     ): R {
         val lease = lease()
         return try {
-            withTimeout(timeout) { block(lease.proxy) }
+            withTimeout(timeout) { lease.tracked.whileOpen(block) }
         } catch (e: Throwable) {
             surface(e, lease.generation)
         } finally {
@@ -682,6 +705,7 @@ internal class RpcProxyCache<T : Any>(
     private fun TrackedConnection<T>.close() {
         if (closed) return
         closed = true
+        hasClosed.complete(Unit)
         try {
             connection.close()
         } catch (e: CancellationException) {

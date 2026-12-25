@@ -21,7 +21,8 @@ internal class DeviceSignInRepositoryImpl(
     private val deviceInfoProvider: DeviceInfoProvider,
 ) : DeviceSignInRepository {
     override suspend fun request(hasOthers: Boolean): AppResult<DeviceSignInTicket> =
-        asking.call { it.requestDeviceSignIn(deviceInfoProvider.current(), hasOthers) }
+        // Asking twice only leaves a code nobody saw, which expires.
+        asking.call(idempotent = true) { it.requestDeviceSignIn(deviceInfoProvider.current(), hasOthers) }
 
     override suspend fun awaitAnswer(
         deviceSecret: String,
