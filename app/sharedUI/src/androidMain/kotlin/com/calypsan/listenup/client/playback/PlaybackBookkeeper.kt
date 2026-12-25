@@ -109,7 +109,7 @@ internal class PlaybackBookkeeper(
     private var listeningTo: PlaybackTimeline? = null
 
     /** Whether the book that sounds next goes on with the listen before it. */
-    val continuity = ListenContinuity()
+    private val continuity = ListenContinuity()
 
     private var idleJob: Job? = null
     private var positionUpdateJob: Job? = null
@@ -416,7 +416,7 @@ internal class PlaybackBookkeeper(
             }
         } else {
             continuity.stopped(bookId, player)
-            endListen()
+            if (continuity.isWaiting(bookId)) suspendListen() else endListen()
 
             // Context-aware idle timer based on why playback stopped
             val isSleepTimerPause = sleepTimerManager.state.value is SleepTimerState.FadingOut
@@ -426,6 +426,30 @@ internal class PlaybackBookkeeper(
                 startIdleTimer(IDLE_TIMEOUT_SHORT, "paused")
             }
         }
+    }
+
+    /**
+     * [source]'s player was paused, by the listener or the system. A book that sounds tells of its own stop next. One
+     * that was only waiting for audio is already silent, so its pause is reported here.
+     */
+    fun playNoLongerWanted(source: TransportSource) {
+        if ((source == TransportSource.CAST) != transport.casting) return
+        val isWaiting = continuity.isWaiting(currentBookId)
+        continuity.broken()
+        if (isWaiting) endListen()
+    }
+
+    /**
+     * The book on the transport player fell silent until its audio comes, as after a seek. The listener is still
+     * listening, so its place is saved as a playing book's is: inside the end credits that finishes nothing yet.
+     */
+    private fun suspendListen() {
+        val player = host.activeTransportPlayer() ?: return
+        val bookId = currentBookId ?: return
+        stopPositionUpdates()
+        val positionMs = bookRelativePositionMs()
+        progressTracker.onPositionUpdate(bookId, positionMs, player.playbackParameters.speed)
+        closeListenedSpan(bookId, positionMs)
     }
 
     /**
@@ -446,9 +470,14 @@ internal class PlaybackBookkeeper(
             speed = player.playbackParameters.speed,
             durationMs = bookDurationMs(),
         )
-        serviceScope.launch {
-            listeningSpans.onPause(bookId = bookId, positionMs = positionMs)
-        }
+        closeListenedSpan(bookId, positionMs)
+    }
+
+    private fun closeListenedSpan(
+        bookId: BookId,
+        positionMs: Long,
+    ) {
+        serviceScope.launch { listeningSpans.onPause(bookId = bookId, positionMs = positionMs) }
         saveRefinedMeasurement(bookId = bookId, positionMs = positionMs)
     }
 

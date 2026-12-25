@@ -173,16 +173,7 @@ class PlaybackService :
                 playWhenReady: Boolean,
                 reason: Int,
             ) {
-                if (!playWhenReady) bookkeeper.continuity.broken()
-            }
-
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
-                bookkeeper.continuity.moved(newPosition.mediaItemIndex, newPosition.positionMs)
+                if (!playWhenReady) bookkeeper.playNoLongerWanted(TransportSource.CAST)
             }
         }
     }
@@ -291,7 +282,7 @@ class PlaybackService :
         // which holds only the PlaybackTransport seam — see its KDoc for why aiming this at the
         // session player was a production bug, and why "unreachable" beats "documented".
         val autoRewindSeeker =
-            AutoRewindSeeker(this, bookkeeper.continuity::appSeeks) { playbackManager.currentTimeline.value }
+            AutoRewindSeeker(this) { playbackManager.currentTimeline.value }
         reporter.onAutoRewindSeek = { rewindMs ->
             autoRewindSeeker.seekBack(rewindMs)?.let { playbackManager.updatePosition(it) }
         }

@@ -210,8 +210,8 @@ open class ProgressTracker(
     }
 
     /**
-     * [bookId] sounds again after only waiting for audio, with the listener having neither paused nor moved it. The
-     * listen goes on, so a book marked finished while it played stays finished.
+     * [bookId] sounds again after only waiting for audio, as on a slow network or where the listener moved it, with no
+     * pause between. The listen goes on, so a finished book stays finished, unless they jumped there from the history.
      */
     fun onPlaybackWentOn(
         bookId: BookId,
