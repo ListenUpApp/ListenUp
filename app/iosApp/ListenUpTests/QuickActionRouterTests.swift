@@ -78,6 +78,14 @@ struct QuickActionRouterTests {
         #expect(router.pendingBookId == nil)
     }
 
+    /// The book belongs to whoever listened last, not to whoever opens a library next.
+    @Test func aTapWithNoLibraryOpenHoldsNothing() {
+        let router = QuickActionRouter(bundleIdentifier: bundleID, isOutsideLibraries: { true })
+
+        #expect(router.receive(playItem("book-1")))
+        #expect(router.pendingBookId == nil)
+    }
+
     @Test func resolvingBeforeTheAuthStateIsKnownKeepsTheBookPending() {
         let router = QuickActionRouter(bundleIdentifier: bundleID)
         let playback = FakePlaybackController()

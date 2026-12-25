@@ -16,6 +16,8 @@ import com.calypsan.listenup.client.di.KoinProfileAccount
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
@@ -58,7 +60,7 @@ class SharedDeviceE2ETest :
                 device.startAdding() shouldBe DeviceAnswer.Done
                 current.signIn("ben")
                 device.finishSignIn().shouldBeInstanceOf<DeviceAnswer.PinNeeded>()
-                device.choosePin("2222", PASSWORD) shouldBe DeviceAnswer.Done
+                device.choosePin("2222") shouldBe DeviceAnswer.Done
                 val ben = registry.last()
                 current.makeShelf("Ben's")
 
@@ -77,8 +79,26 @@ class SharedDeviceE2ETest :
                     .error
                     .shouldBeInstanceOf<AuthError.InvalidCredentials>()
                 device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
-                device.choosePin("3333", PASSWORD) shouldBe DeviceAnswer.Done
+                device.choosePin("3333") shouldBe DeviceAnswer.Done
                 current.shelves() shouldContain "Ben's"
+            }
+        }
+
+        test("the new person starts on the first one's server, and so does whoever comes after the last one left") {
+            onSharedDevice(url = null) {
+                current.koin.get<AdoptServerUseCase>()(server.url, instanceId = null)
+                current.signIn("anna")
+                current.setPin("1111")
+
+                device.startAdding() shouldBe DeviceAnswer.Done
+                current.serverUrl() shouldBe server.url
+                current.signIn("ben")
+                device.choosePin("2222") shouldBe DeviceAnswer.Done
+
+                device.signOut() shouldBe DeviceAnswer.Done
+                device.remove(ProfileHome.Original) shouldBe DeviceAnswer.Done
+                device.stage.value.shouldBeInstanceOf<DeviceStage.Library>()
+                current.serverUrl() shouldBe server.url
             }
         }
 
@@ -88,7 +108,7 @@ class SharedDeviceE2ETest :
                 current.setPin("1111")
                 device.startAdding()
                 current.signIn("ben")
-                device.choosePin("2222", PASSWORD) shouldBe DeviceAnswer.Done
+                device.choosePin("2222") shouldBe DeviceAnswer.Done
                 val ben = registry.last()
                 device.showList()
 
@@ -119,7 +139,7 @@ class SharedDeviceE2ETest :
                 current.setPin("1111")
                 device.startAdding()
                 current.signIn("ben")
-                device.choosePin("2222", PASSWORD) shouldBe DeviceAnswer.Done
+                device.choosePin("2222") shouldBe DeviceAnswer.Done
                 device.showList()
 
                 device.remove(ProfileHome.Original) shouldBe DeviceAnswer.Done
@@ -137,6 +157,8 @@ class SharedDeviceE2ETest :
         }
     })
 
+private suspend fun KoinApplication.serverUrl() = koin.get<ServerConfig>().getServerUrl()?.value
+
 private suspend fun KoinApplication.setPin(pin: String) {
     koin.get<ProfilePinRepository>().setWithPassword(pin, PASSWORD) shouldBe AppResult.Success(Unit)
 }
@@ -144,7 +166,7 @@ private suspend fun KoinApplication.setPin(pin: String) {
 /** The app on one device, with no screens to put away. */
 private class OneApp(
     private val hardware: ProfileDevice,
-    var url: String,
+    var url: String?,
     scope: CoroutineScope,
 ) : ProfileGraphs {
     lateinit var current: KoinApplication
@@ -179,7 +201,7 @@ private class OneApp(
 }
 
 private suspend fun onSharedDevice(
-    url: String,
+    url: String?,
     block: suspend OneApp.() -> Unit,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -72,6 +72,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Who is listening, and their PIN: the app while nobody's library is open. MainActivity opens it. -->
+        <activity
+            android:name="com.calypsan.listenup.client.profile.ProfilesActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.ListenUp"
+            android:colorMode="wideColorGamut"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name="com.calypsan.listenup.client.playback.PlaybackService"
             android:enabled="true"

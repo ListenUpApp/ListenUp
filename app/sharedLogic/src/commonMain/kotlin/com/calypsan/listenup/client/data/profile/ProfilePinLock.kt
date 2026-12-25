@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.data.profile
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.calypsan.listenup.api.dto.profile.PinRecord
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
@@ -52,6 +55,10 @@ internal class ProfilePinLock(
 ) {
     private val oneAtATime = Mutex()
 
+    /** Moves each time the PIN here is kept or forgotten, for whoever shows whether there is one. */
+    val changes: StateFlow<Int>
+        field = MutableStateFlow(0)
+
     /** Tries [pin], four digits. */
     suspend fun tryPin(pin: String): PinAnswer {
         require(isPin(pin)) { "Not a PIN" }
@@ -96,6 +103,7 @@ internal class ProfilePinLock(
             if (storage.readCredential(KEY_PIN_RECORD)?.let(::decode) == record) return@withLock
             storage.save(KEY_PIN_RECORD, recordJson.encodeToString(record))
             storage.delete(KEY_PIN_WRONG_TRIES)
+            changes.update { it + 1 }
         }
 
     /** Removes the PIN from this device. */
@@ -103,6 +111,7 @@ internal class ProfilePinLock(
         oneAtATime.withLock {
             storage.delete(KEY_PIN_RECORD)
             storage.delete(KEY_PIN_WRONG_TRIES)
+            changes.update { it + 1 }
         }
 
     private fun decode(stored: String): PinRecord? =

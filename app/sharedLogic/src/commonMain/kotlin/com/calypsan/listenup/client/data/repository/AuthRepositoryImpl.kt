@@ -13,6 +13,7 @@ import com.calypsan.listenup.api.dto.auth.SessionSummary
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
@@ -70,12 +71,13 @@ internal class AuthRepositoryImpl(
     private val scope: CoroutineScope,
     private val clientVersion: String,
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val onPasswordAccepted: (password: String) -> Unit = {},
 ) : AuthRepository {
     override suspend fun login(request: LoginRequest): AppResult<AuthSession> =
-        authPublicChannel.call { it.login(request) }
+        authPublicChannel.call { it.login(request) }.onSuccess { onPasswordAccepted(request.password) }
 
     override suspend fun register(request: RegisterRequest): AppResult<RegisterResult> =
-        authPublicChannel.call { it.register(request) }
+        authPublicChannel.call { it.register(request) }.onSuccess { onPasswordAccepted(request.password) }
 
     override suspend fun setup(request: RegisterRequest): AppResult<AuthSession> =
         authPublicChannel.call { it.setupRoot(request) }

@@ -13,6 +13,8 @@ enum Haptic {
     case commit
     /// A task that only partly completed — some of it needs the person's attention again.
     case warning
+    /// What was entered isn't right.
+    case reject
 
     /// The SwiftUI feedback for this verb.
     var feedback: SensoryFeedback {
@@ -27,6 +29,7 @@ enum Haptic {
         case .commit: .success
         // The same notification family at its warning step: done, but not all of it.
         case .warning: .warning
+        case .reject: .error
         }
     }
 

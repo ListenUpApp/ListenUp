@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.connection
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.ServerInfo
+import com.calypsan.listenup.api.dto.auth.RegistrationPolicy
 import com.calypsan.listenup.client.domain.version.Semver
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.SerialName
@@ -17,8 +18,11 @@ internal data class ServerAbilities(
     @SerialName("instanceId") val instanceId: String,
     @SerialName("version") val version: String,
     @SerialName("features") val features: Set<String>,
+    /** Whether anyone may ask for an account there. */
+    @SerialName("takesNewAccounts") val takesNewAccounts: Boolean = false,
 ) {
-    constructor(info: ServerInfo) : this(info.instanceId, info.version, info.features)
+    constructor(info: ServerInfo) :
+        this(info.instanceId, info.version, info.features, info.registrationPolicy != RegistrationPolicy.CLOSED)
 
     /**
      * Whether [feature] is among them. What a server says it can do is all it can do; only for one too old to say

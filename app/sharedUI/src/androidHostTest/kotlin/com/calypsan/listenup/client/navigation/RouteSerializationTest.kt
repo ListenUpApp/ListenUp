@@ -140,6 +140,8 @@ internal fun sampleRoutes(): List<Route> =
         // Profile
         add(UserProfile(userId = "test-user-id"))
         add(EditProfile)
+        add(PinSetup(toAddSomeone = false))
+        add(PinSetup(toAddSomeone = true))
 
         // Document viewer (Android-only PDF viewer)
         add(DocumentViewer(localPath = "/data/data/com.example/cache/doc.pdf", title = "The Salt Roads"))

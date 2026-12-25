@@ -149,5 +149,7 @@ class ChapterRowMenuTest {
         override fun thresholdActivate() = Unit
 
         override fun commit() = Unit
+
+        override fun reject() = Unit
     }
 }

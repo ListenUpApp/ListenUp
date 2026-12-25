@@ -134,5 +134,11 @@ private fun EditProfileRoute(
         // The page has already asked about a draft: do not ask twice.
         onCancel = { router.navigate(Routes.profile(userId), force = true) },
         saveError = saveError,
+        pinOffer =
+            session.pin.offer
+                .collectAsState()
+                .value,
+        onSetPin = session.pin.onStart,
     )
+    PinDialogRoute(session.pin)
 }

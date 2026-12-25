@@ -258,6 +258,17 @@ object ListenUpIcons {
                     pathData = PATH_BADGE,
                 ).also { badge = it }
 
+    private var backspace: ImageVector? = null
+
+    val Backspace: ImageVector
+        get() =
+            backspace
+                ?: symbol(
+                    name = "Backspace",
+                    autoMirror = true,
+                    pathData = PATH_BACKSPACE,
+                ).also { backspace = it }
+
     private var bedtimeFilled: ImageVector? = null
 
     val BedtimeFilled: ImageVector
@@ -2951,6 +2962,11 @@ private fun symbol(
             clearGroup()
         }.build()
 }
+
+private const val PATH_BACKSPACE =
+    "M360-200q-20 0-37.5-9T294-234L120-480l174-246q11-16 28.5-25t37.5-9h400q33 0 56.5 23.5T840-680v400q0 33-23.5 " +
+        "56.5T760-200H360Zm0-80h400v-400H360L218-480l142 200Zm96-40 104-104 104 104 56-56-104-104 104-104-56-56" +
+        "-104 104-104-104-56 56 104 104-104 104 56 56Z"
 
 private const val PATH_ACCOUNT_BALANCE_FILL =
     "M200-320v-200q0-17 11.5-28.5T240-560q17 0 28.5 11.5T280-520v200q0 17-11.5 28.5T240-280q-17 0-28.5-11" +

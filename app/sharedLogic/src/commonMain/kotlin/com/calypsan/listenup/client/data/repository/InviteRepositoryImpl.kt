@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.dto.invite.InvitePreview
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.flatMap
+import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.model.toDomain
@@ -29,6 +30,7 @@ internal class InviteRepositoryImpl(
     private val userRepository: UserRepository,
     private val deviceInfoProvider: DeviceInfoProvider,
     private val beforeSignIn: suspend (incomingUserId: String) -> Unit,
+    private val onPasswordAccepted: (password: String) -> Unit = {},
 ) : InviteRepository {
     override suspend fun lookupInvite(code: String): AppResult<InvitePreview> =
         channel.call(idempotent = true) { it.lookupInvite(code) }
@@ -46,7 +48,8 @@ internal class InviteRepositoryImpl(
                     displayName = displayName,
                     deviceInfo = deviceInfoProvider.current(),
                 )
-            }.flatMap { session -> storingSignIn(InviteError.EmailInUse()) { persistSession(session) } }
+            }.onSuccess { onPasswordAccepted(password) }
+            .flatMap { session -> storingSignIn(InviteError.EmailInUse()) { persistSession(session) } }
 
     private suspend fun persistSession(session: AuthSession): AppResult<AuthSession> {
         // Whoever owned the local copy must be gone before this user is written into it.

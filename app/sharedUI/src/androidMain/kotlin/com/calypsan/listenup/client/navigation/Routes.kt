@@ -584,6 +584,16 @@ data class UserProfile(
 data object EditProfile : Route
 
 /**
+ * The signed-in person's own PIN.
+ *
+ * @property toAddSomeone Whether it is on the way to letting someone else join this device.
+ */
+@Serializable
+data class PinSetup(
+    val toAddSomeone: Boolean,
+) : Route
+
+/**
  * In-app PDF document viewer — renders a local file using [android.graphics.pdf.PdfRenderer].
  *
  * [localPath] is the absolute filesystem path to the cached PDF file. It is carried as a

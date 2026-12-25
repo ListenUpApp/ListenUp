@@ -17,6 +17,7 @@ internal class LibraryOwnerGuard(
     private val storedUserId: suspend () -> String?,
     private val localSignOut: suspend () -> Unit,
     private val deleteDeviceFiles: suspend () -> Unit,
+    private val hasPin: suspend () -> Boolean,
 ) {
     /** Call before the incoming session's user or tokens are written anywhere. */
     suspend fun beforeSignIn(incomingUserId: String) {
@@ -25,6 +26,8 @@ internal class LibraryOwnerGuard(
         // An owner that can't be read right now is not "none recorded": the sign-in fails before anything changes.
         val owner = secureStorage.readCredential(KEY_LIBRARY_OWNER_USER_ID) ?: persistedUserId() ?: storedUserId()
         if (owner != null && owner != incomingUserId) {
+            // A PIN says this device may be shared: whoever holds it now must not be able to erase the owner's copy.
+            if (hasPin()) throw NotYourProfileException()
             localSignOut()
             deleteDeviceFiles()
         }
@@ -36,3 +39,6 @@ internal class LibraryOwnerGuard(
         const val KEY_LIBRARY_OWNER_USER_ID = "library_owner_user_id"
     }
 }
+
+/** A sign-in into a profile that a PIN keeps for someone else. */
+internal class NotYourProfileException : Exception("the profile has a PIN and another owner")

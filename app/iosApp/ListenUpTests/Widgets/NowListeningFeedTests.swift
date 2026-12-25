@@ -169,6 +169,21 @@ struct NowListeningFeedTests {
         #expect(around.redraws.last == .widgetsAndControl)
     }
 
+    /// Closing a library takes its book off the widgets, and says who is wanted instead.
+    @Test func closingALibraryLeavesNoBookAndNoCover() async throws {
+        let around = Surroundings()
+        let feed = around.makeFeed()
+        let cover = try makeCover("h1")
+        feed.show(.fixture(.fixture(cover: cover.name)), covers: [cover])
+        await awaitUntil { around.files.coverNames == [cover.name] }
+
+        feed.askForProfile()
+
+        #expect(around.files.store.read()?.content == .chooseProfile)
+        #expect(around.files.coverNames.isEmpty)
+        #expect(!feed.isSignedOut)
+    }
+
     /// When "signed out" itself cannot be written, the last listener's book must not stay in its place.
     @Test func aSnapshotThatCannotBeWrittenTakesEverythingWithIt() async throws {
         let around = Surroundings()

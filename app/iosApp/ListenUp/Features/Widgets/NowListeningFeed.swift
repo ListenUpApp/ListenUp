@@ -71,11 +71,15 @@ final class NowListeningFeed {
         }
     }
 
-    /// Stops following. The widgets keep what they show until the next `start` hears from the profile opened then.
+    /// Stops following. The widgets keep what they show until the next `start` hears from the profile opened then, or
+    /// `askForProfile`.
     func stop() {
         bridge.cancelAll()
         askedCovers = [:]
     }
+
+    /// Nobody's library is open, so the widgets show nobody's book.
+    func askForProfile() { show(.chooseProfile) }
 
     /// Writes `content` for the widgets, and fetches those of its `covers` they do not have yet.
     func show(_ content: WidgetContent, covers: [WidgetCover] = []) {

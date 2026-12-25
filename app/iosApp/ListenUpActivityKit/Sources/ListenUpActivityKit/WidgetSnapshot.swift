@@ -17,6 +17,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 public enum WidgetContent: Codable, Equatable, Sendable {
     /// Nobody is signed in: no book, and nothing left from whoever was.
     case signedOut
+    /// Several people share the device and none of their libraries is open.
+    case chooseProfile
     /// Signed in with no book in progress.
     case nothingPlayed
     case listening(WidgetListening)

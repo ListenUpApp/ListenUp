@@ -1,0 +1,559 @@
+package com.calypsan.listenup.client.presentation.profiles
+
+import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.api.error.ProfileError
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.data.profile.DeviceAnswer
+import com.calypsan.listenup.client.data.profile.DeviceStage
+import com.calypsan.listenup.client.data.profile.ListedProfile
+import com.calypsan.listenup.client.data.profile.ProfileHome
+import com.calypsan.listenup.client.data.profile.SharedDevice
+import com.calypsan.listenup.client.data.profile.isBroken
+import com.calypsan.listenup.client.data.profile.isPin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What came of asking to leave a library so that someone can be added. */
+enum class LeaveToAdd {
+    /** The sign-in screens show. */
+    LEFT,
+
+    /** Whoever is here has no PIN yet. Nothing changed. */
+    PIN_NEEDED,
+
+    /** Not right now: secure storage can't say who has a PIN, or something else is going on. Nothing changed. */
+    NOT_NOW,
+}
+
+/**
+ * Everything the app shows about the people on this device: who is listening, the keypad, the password, a new PIN.
+ *
+ * Both apps draw [screen] and call back. Like [SharedDevice] it lives outside Koin, for the life of the process, and
+ * [scope] runs on the main thread. A call that doesn't fit what is on screen, a second tap for example, does nothing.
+ */
+class DeviceScreens internal constructor(
+    private val device: SharedDevice,
+    private val online: StateFlow<Boolean>,
+    private val scope: CoroutineScope,
+) {
+    val screen: StateFlow<DeviceScreen>
+        field = MutableStateFlow(if (device.stage.value is DeviceStage.Library) DeviceScreen.Library else people())
+
+    private var isActing = false
+
+    /** Whose face shows while their library opens. */
+    private var opening: ProfileFace? = null
+
+    /** While someone is removed the list stays up. */
+    private var isRemoving = false
+
+    /** The new PIN as typed the first time. */
+    private var firstPin: String? = null
+
+    init {
+        scope.launch {
+            device.stage.collect { stage ->
+                when (stage) {
+                    is DeviceStage.Library -> screen.value = DeviceScreen.Library
+                    DeviceStage.Moving -> if (!isRemoving) screen.value = DeviceScreen.Opening(opening)
+                    DeviceStage.List, is DeviceStage.SigningIn -> Unit
+                }
+            }
+        }
+        scope.launch {
+            online.collect { isOnline ->
+                screen.update { if (it is DeviceScreen.EnterPassword) it.copy(isOnline = isOnline) else it }
+            }
+        }
+    }
+
+    /** Whether more than one person is on this device, which is when leaving a library leads to the others. */
+    val isShared: Boolean get() = device.profiles().size > 1
+
+    // region From a library
+
+    /** Closes the open library and shows who else is here. */
+    fun switchProfile() {
+        act {
+            if (device.showList() == DeviceAnswer.Done) screen.value = people()
+        }
+    }
+
+    /**
+     * Closes the open library for someone new to sign in. It runs to its end even when the caller doesn't: the caller
+     * is a screen of the library that closes.
+     */
+    suspend fun leaveToAdd(): LeaveToAdd = scope.async { leaveOpenLibraryToAdd() }.await()
+
+    private suspend fun leaveOpenLibraryToAdd(): LeaveToAdd {
+        if (isActing) return LeaveToAdd.NOT_NOW
+        isActing = true
+        try {
+            return when (startAdding(withNewAccount = false)) {
+                DeviceAnswer.Done -> LeaveToAdd.LEFT
+
+                is DeviceAnswer.PinNeeded -> LeaveToAdd.PIN_NEEDED
+
+                DeviceAnswer.CantTell, DeviceAnswer.WontOpen, DeviceAnswer.NotNow, DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.UnsentChanges, is DeviceAnswer.WrongPin, is DeviceAnswer.AlreadyHere,
+                is DeviceAnswer.Failed,
+                -> LeaveToAdd.NOT_NOW
+            }
+        } finally {
+            isActing = false
+        }
+    }
+
+    /** Signs out whoever's library is open. The others stay. */
+    fun signOut() {
+        act {
+            val leaving = device.person()
+            if (device.signOut() == DeviceAnswer.Done && device.stage.value == DeviceStage.List) {
+                screen.value = people(leaving?.let { PeopleNotice.SignedOut(firstNameOf(it.name)) })
+            }
+        }
+    }
+
+    // endregion
+
+    // region The list
+
+    fun choose(id: String) {
+        val face = shownFace(id) ?: return
+        screen.value = if (face.needsSignIn) people(PeopleQuestion.SignInAgain(face)) else DeviceScreen.EnterPin(face)
+    }
+
+    /** Someone new signs in, or first makes an account if [withNewAccount]. */
+    fun addSomeone(withNewAccount: Boolean = false) {
+        act {
+            if (screen.value !is DeviceScreen.People) return@act
+            when (val answer = startAdding(withNewAccount)) {
+                is DeviceAnswer.PinNeeded -> askPassword(answer.home, PasswordReason.NO_PIN_YET)
+
+                DeviceAnswer.CantTell -> screen.value = people(PeopleNotice.CantAddNow)
+
+                DeviceAnswer.WontOpen -> screen.value = people(PeopleNotice.CouldNotOpen(""))
+
+                DeviceAnswer.Done,
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                is DeviceAnswer.Failed,
+                DeviceAnswer.NotNow,
+                -> Unit
+            }
+        }
+    }
+
+    fun askToRemove(id: String) {
+        shownFace(id)?.let { screen.value = people(PeopleQuestion.Remove(it)) }
+    }
+
+    /** Goes ahead with what the [PeopleQuestion] on screen asks. */
+    fun answerYes() {
+        when (val question = (screen.value as? DeviceScreen.People)?.question) {
+            is PeopleQuestion.SignInAgain -> addSomeone()
+            is PeopleQuestion.Remove -> remove(question)
+            null -> Unit
+        }
+    }
+
+    fun answerNo() {
+        if (screen.value is DeviceScreen.People && !isActing) screen.value = people()
+    }
+
+    /** The notice on the list has been read. */
+    fun noticeShown() {
+        screen.update { if (it is DeviceScreen.People) it.copy(notice = null) else it }
+    }
+
+    // endregion
+
+    // region Getting in
+
+    /** Tries [pin], all four digits. */
+    fun enterPin(pin: String) {
+        act {
+            val asked = screen.value as? DeviceScreen.EnterPin ?: return@act
+            if (!isPin(pin)) return@act
+            val home = homeOf(asked.face.id) ?: return@act
+            screen.value = asked.copy(isChecking = true, problem = null)
+            opening = asked.face
+            when (val answer = device.open(home, pin)) {
+                is DeviceAnswer.WrongPin -> {
+                    val problem = PinProblem.Wrong(answer.triesLeft, isOffline = !online.value)
+                    screen.value = DeviceScreen.EnterPin(asked.face, problem = problem)
+                }
+
+                DeviceAnswer.CantTell -> {
+                    screen.value = DeviceScreen.EnterPin(asked.face, problem = PinProblem.CantCheck)
+                }
+
+                DeviceAnswer.PasswordNeeded -> {
+                    askPassword(home, PasswordReason.TOO_MANY_TRIES)
+                }
+
+                DeviceAnswer.WontOpen -> {
+                    screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
+                }
+
+                DeviceAnswer.Done -> {}
+
+                is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                is DeviceAnswer.Failed,
+                DeviceAnswer.NotNow,
+                -> {
+                    screen.value = DeviceScreen.EnterPin(asked.face)
+                }
+            }
+        }
+    }
+
+    /** Goes back from "can't check" to an empty keypad. */
+    fun tryPinAgain() {
+        screen.update { if (it is DeviceScreen.EnterPin && !it.isChecking) it.copy(problem = null) else it }
+    }
+
+    fun forgotPin() {
+        val asked = screen.value as? DeviceScreen.EnterPin ?: return
+        if (isActing) return
+        screen.value =
+            DeviceScreen.EnterPassword(asked.face, PasswordReason.FORGOT_PIN, isOnline = online.value)
+    }
+
+    fun enterPassword(password: String) {
+        act {
+            val asked = screen.value as? DeviceScreen.EnterPassword ?: return@act
+            val home = homeOf(asked.face.id) ?: return@act
+            screen.value = asked.copy(isChecking = true, problem = null)
+            when (val answer = device.openWithPassword(home, password)) {
+                DeviceAnswer.Done -> {
+                    opening = asked.face
+                    screen.value = DeviceScreen.ChoosePin(asked.face.firstName, isNewPerson = false)
+                }
+
+                is DeviceAnswer.Failed -> {
+                    screen.value =
+                        asked.copy(
+                            isOnline = online.value,
+                            isChecking = false,
+                            problem = answer.error.asPasswordProblem(),
+                        )
+                }
+
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.CantTell,
+                DeviceAnswer.WontOpen,
+                is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                DeviceAnswer.NotNow,
+                -> {
+                    screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
+                }
+            }
+        }
+    }
+
+    // endregion
+
+    // region Someone new, and a new PIN
+
+    /** The sign-in screens have signed someone in. */
+    fun signedIn() {
+        act {
+            val now = screen.value
+            if (now !is DeviceScreen.SignIn && now !is DeviceScreen.FinishSignIn) return@act
+            screen.value = DeviceScreen.FinishSignIn(isChecking = true)
+            val name = device.person()?.name.orEmpty()
+            when (val answer = device.finishSignIn()) {
+                is DeviceAnswer.PinNeeded -> {
+                    screen.value = DeviceScreen.ChoosePin(firstNameOf(name), isNewPerson = true)
+                }
+
+                is DeviceAnswer.AlreadyHere -> {
+                    faceOf(answer.home)?.let { screen.value = DeviceScreen.EnterPin(it, isAlreadyHere = true) }
+                }
+
+                is DeviceAnswer.Failed -> {
+                    screen.value = DeviceScreen.FinishSignIn(isOffline = answer.error.isNoServer())
+                }
+
+                DeviceAnswer.CantTell, DeviceAnswer.NotNow -> {
+                    screen.value = DeviceScreen.FinishSignIn()
+                }
+
+                DeviceAnswer.Done -> {}
+
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.WontOpen,
+                DeviceAnswer.UnsentChanges,
+                -> {
+                    screen.value = DeviceScreen.FinishSignIn()
+                }
+            }
+        }
+    }
+
+    /** A new PIN as typed: the first time it is asked for again, and the second time it is saved. */
+    fun choosePin(pin: String) {
+        val asked = screen.value as? DeviceScreen.ChoosePin ?: return
+        if (isActing || !isPin(pin)) return
+        val first = firstPin
+        when {
+            first == null -> {
+                firstPin = pin
+                screen.value = asked.copy(isSecondTime = true, problem = null)
+            }
+
+            first != pin -> {
+                startPinAgain(asked, NewPinProblem.DIFFERENT)
+            }
+
+            else -> {
+                savePin(asked, pin)
+            }
+        }
+    }
+
+    // endregion
+
+    /** The system's or the screen's Back. False when nothing is behind this screen, so the app itself steps back. */
+    fun back(): Boolean {
+        val now = screen.value
+        if (isActing) return now !is DeviceScreen.Library
+        when (now) {
+            DeviceScreen.Library, is DeviceScreen.Opening -> {
+                return false
+            }
+
+            is DeviceScreen.People -> {
+                if (now.question == null) return false
+                answerNo()
+            }
+
+            is DeviceScreen.EnterPin -> {
+                screen.value = people()
+            }
+
+            is DeviceScreen.EnterPassword -> {
+                screen.value =
+                    if (now.reason == PasswordReason.FORGOT_PIN) DeviceScreen.EnterPin(now.face) else people()
+            }
+
+            is DeviceScreen.SignIn, is DeviceScreen.FinishSignIn -> {
+                stopSigningIn()
+            }
+
+            is DeviceScreen.ChoosePin -> {
+                backFromNewPin(now)
+            }
+        }
+        return true
+    }
+
+    /** "Stop adding", from the question on [DeviceScreen.ChoosePin]. */
+    fun stopAdding() {
+        val name = (screen.value as? DeviceScreen.ChoosePin)?.takeIf { it.asksToStop }?.firstName ?: return
+        stopSigningIn(PeopleNotice.NotAdded(name))
+    }
+
+    fun keepAdding() {
+        screen.update { if (it is DeviceScreen.ChoosePin) it.copy(asksToStop = false) else it }
+    }
+
+    private fun backFromNewPin(now: DeviceScreen.ChoosePin) {
+        when {
+            now.asksToStop -> keepAdding()
+            now.isSecondTime -> startPinAgain(now, problem = null)
+            now.isNewPerson -> screen.value = now.copy(asksToStop = true)
+            else -> stopSigningIn()
+        }
+    }
+
+    private fun startPinAgain(
+        asked: DeviceScreen.ChoosePin,
+        problem: NewPinProblem?,
+    ) {
+        firstPin = null
+        screen.value = asked.copy(isSecondTime = false, isSaving = false, problem = problem)
+    }
+
+    private fun savePin(
+        asked: DeviceScreen.ChoosePin,
+        pin: String,
+    ) {
+        act {
+            screen.value = asked.copy(isSaving = true, problem = null)
+            when (val answer = device.choosePin(pin)) {
+                DeviceAnswer.Done -> {
+                    firstPin = null
+                }
+
+                is DeviceAnswer.Failed -> {
+                    val problem = if (answer.error.isNoServer()) NewPinProblem.NO_SERVER else NewPinProblem.OTHER
+                    startPinAgain(asked, problem)
+                }
+
+                is DeviceAnswer.WrongPin,
+                DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.CantTell,
+                DeviceAnswer.WontOpen,
+                is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                DeviceAnswer.UnsentChanges,
+                DeviceAnswer.NotNow,
+                -> {
+                    startPinAgain(asked, NewPinProblem.OTHER)
+                }
+            }
+        }
+    }
+
+    private fun stopSigningIn(notice: PeopleNotice? = null) {
+        act {
+            firstPin = null
+            opening = null
+            if (device.cancelSignIn() == DeviceAnswer.Done) screen.value = people(notice)
+        }
+    }
+
+    private suspend fun startAdding(withNewAccount: Boolean): DeviceAnswer {
+        opening = null
+        firstPin = null
+        val staying = staying()
+        return device.startAdding().also {
+            if (it == DeviceAnswer.Done) screen.value = DeviceScreen.SignIn(staying, withNewAccount)
+        }
+    }
+
+    /** Whoever was listening last, as the sign-in screen names them. */
+    private suspend fun staying(): String =
+        firstNameOf((device.person() ?: device.profiles().singleOrNull()?.person)?.name.orEmpty())
+
+    private fun remove(question: PeopleQuestion.Remove) {
+        act {
+            val home = homeOf(question.face.id) ?: return@act
+            screen.value = people(question.copy(isRemoving = true))
+            isRemoving = true
+            try {
+                when (device.remove(home, evenIfUnsent = question.losesChanges)) {
+                    DeviceAnswer.Done -> {
+                        if (device.stage.value == DeviceStage.List) {
+                            screen.value = people(PeopleNotice.Removed(question.face.firstName))
+                        }
+                    }
+
+                    DeviceAnswer.UnsentChanges -> {
+                        screen.value = people(question.copy(losesChanges = true))
+                    }
+
+                    is DeviceAnswer.WrongPin,
+                    DeviceAnswer.PasswordNeeded,
+                    DeviceAnswer.CantTell,
+                    DeviceAnswer.WontOpen,
+                    is DeviceAnswer.PinNeeded,
+                    is DeviceAnswer.AlreadyHere,
+                    is DeviceAnswer.Failed,
+                    DeviceAnswer.NotNow,
+                    -> {
+                        screen.value = people()
+                    }
+                }
+            } finally {
+                isRemoving = false
+            }
+        }
+    }
+
+    private fun askPassword(
+        home: ProfileHome,
+        reason: PasswordReason,
+    ) {
+        faceOf(home)?.let { screen.value = DeviceScreen.EnterPassword(it, reason, isOnline = online.value) }
+    }
+
+    private fun people(
+        notice: PeopleNotice? = null,
+        question: PeopleQuestion? = null,
+    ) = DeviceScreen.People(
+        faces = faces(),
+        offersNewAccount = device.server()?.takesNewAccounts == true,
+        notice = notice,
+        question = question,
+    )
+
+    private fun people(question: PeopleQuestion) = people(notice = null, question = question)
+
+    private fun faces(): List<ProfileFace> {
+        val listed = device.profiles()
+        val sharedNames =
+            listed
+                .mapNotNull { it.person }
+                .groupingBy { firstNameOf(it.name).lowercase() }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
+        return listed.map { it.asFace(sharedNames) }
+    }
+
+    private fun faceOf(home: ProfileHome) = faces().firstOrNull { it.id == home.faceId }
+
+    private fun shownFace(id: String): ProfileFace? {
+        val list = screen.value as? DeviceScreen.People
+        return if (list == null || isActing) null else list.faces.firstOrNull { it.id == id }
+    }
+
+    private fun homeOf(id: String) = device.profiles().firstOrNull { it.home.faceId == id }?.home
+
+    /** One thing at a time: whatever is asked meanwhile was asked of a screen that is on its way out. */
+    private fun act(work: suspend () -> Unit) {
+        if (isActing) return
+        isActing = true
+        val _ =
+            scope.launch {
+                try {
+                    work()
+                } finally {
+                    isActing = false
+                }
+            }
+    }
+}
+
+private fun ListedProfile.asFace(sharedNames: Set<String>) =
+    ProfileFace(
+        id = home.faceId,
+        name = person?.name.orEmpty(),
+        userId = person?.userId.orEmpty(),
+        email = person?.takeIf { firstNameOf(it.name).lowercase() in sharedNames }?.email,
+        needsSignIn = isBroken,
+    )
+
+private val ProfileHome.faceId: String
+    get() =
+        when (this) {
+            ProfileHome.Original -> "original"
+            is ProfileHome.Own -> id.value
+        }
+
+internal fun AppError.isNoServer() =
+    this is TransportError.NetworkUnavailable || this is TransportError.Timeout || this is TransportError.Server5xx
+
+internal fun AppError.asPasswordProblem() =
+    when {
+        this is AuthError.InvalidCredentials || this is ProfileError.WrongPassword -> PasswordProblem.WRONG
+        this is AuthError.RateLimited -> PasswordProblem.TOO_MANY_TRIES
+        isNoServer() -> PasswordProblem.NO_SERVER
+        else -> PasswordProblem.OTHER
+    }

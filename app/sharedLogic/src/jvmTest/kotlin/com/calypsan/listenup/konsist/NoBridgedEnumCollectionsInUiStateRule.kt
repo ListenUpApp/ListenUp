@@ -22,6 +22,10 @@ import io.kotest.matchers.collections.shouldBeEmpty
  * Could not cast value of type 'Swift.AnyHashable' to '…SearchHitType'
  * ```
  *
+ * A stream hands over its values the same way, so an enum straight out of a `StateFlow<Enum>` traps on the
+ * first one: `StateFlow<PinOffer>` crashed the app at every sign-in. An enum that is a property of the
+ * streamed class is safe; so is a sealed type in its place.
+ *
  * (Both messages have been observed in the wild — the first on a `List<ContributorRole>`, the second
  * on a `Set<SearchHitType>`. The boxing differs, the trap does not.)
  *
@@ -44,7 +48,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
  */
 class NoBridgedEnumCollectionsInUiStateRule :
     FunSpec({
-        test("the bridged surface exposes no new public enum-typed collections to Swift Export") {
+        test("the bridged surface exposes no new public enum-typed collections or streams to Swift Export") {
             val enumNames =
                 productionScope()
                     .classes()
@@ -123,11 +127,12 @@ class NoBridgedEnumCollectionsInUiStateRule :
         private val COLLECTION_OPEN =
             Regex(
                 """\b(?:Map|MutableMap|List|MutableList|Set|MutableSet|Collection|Iterable|""" +
-                    """ImmutableList|ImmutableSet|ImmutableMap|PersistentList|PersistentSet|PersistentMap)\s*<""",
+                    """ImmutableList|ImmutableSet|ImmutableMap|PersistentList|PersistentSet|PersistentMap|""" +
+                    """Flow|StateFlow|SharedFlow)\s*<""",
             )
 
         /**
-         * True when [typeText] contains a collection/map — at any depth, so `StateFlow<List<Enum>>`
+         * True when [typeText] contains a collection, map or stream — at any depth, so `StateFlow<List<Enum>>`
          * counts — whose own written type arguments include a known enum (matched on whole-word name,
          * so `List<BookWithContributorRole>` — a data class — does not false-match `ContributorRole`).
          * An enum that is merely a function-type parameter or a non-collection argument is safe.
@@ -204,6 +209,8 @@ class NoBridgedEnumCollectionsInUiStateRule :
                 // HANDLED: iOS reads ReviewUiState.Ready.alreadySameNames instead
                 "BookMatchModels.kt:alreadySame",
                 "SearchViewModel.kt:selectedTypes",
+                // HANDLED: iOS reads feedbackNames instead
+                "FrameEditor.kt:feedback",
                 // LATENT (Android-only today): guard against future iOS materialization
                 "SortState.kt:booksCategories",
                 "SortState.kt:seriesCategories",

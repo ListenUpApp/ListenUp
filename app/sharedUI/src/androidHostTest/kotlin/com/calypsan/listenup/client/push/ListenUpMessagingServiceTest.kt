@@ -36,4 +36,19 @@ class ListenUpMessagingServiceTest :
         test("decodePushPayload returns null for malformed JSON") {
             decodePushPayload(mapOf("payload" to "{not json")).shouldBeNull()
         }
+
+        test("a push is only for the person it names, and one that names nobody is for anyone") {
+            val annas = recipientOf(mapOf("payload" to """{"type":"from_the_future","recipientUserId":"anna"}"""))
+
+            annas shouldBe "anna"
+            isForSomeoneElse(annas, listener = "anna") shouldBe false
+            isForSomeoneElse(annas, listener = "ben") shouldBe true
+            isForSomeoneElse(annas, listener = null) shouldBe true
+            isForSomeoneElse(recipientOf(mapOf("payload" to """{"type":"x"}""")), listener = null) shouldBe false
+        }
+
+        test("a payload that can't be read names nobody") {
+            recipientOf(mapOf("payload" to "{not json")).shouldBeNull()
+            recipientOf(emptyMap()).shouldBeNull()
+        }
     })

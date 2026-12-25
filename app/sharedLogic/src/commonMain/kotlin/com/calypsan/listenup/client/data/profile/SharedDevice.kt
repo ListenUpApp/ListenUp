@@ -109,7 +109,20 @@ internal class SharedDevice(
 
     private val oneAtATime = Mutex()
 
+    /** What [openWithPassword] was given: it proves the new PIN as well. Held until they are in, or give up. */
+    private var provenPassword: String? = null
+
     fun profiles(): List<ListedProfile> = registry.profiles()
+
+    /** Whoever's profile is open: in their library, or signed in on the way there. */
+    suspend fun person(): ProfilePerson? =
+        when (stage.value) {
+            is DeviceStage.Library, is DeviceStage.SigningIn -> graphs.account().person()
+            DeviceStage.List, DeviceStage.Moving -> null
+        }
+
+    /** The server someone new would join. */
+    fun server(): KnownServer? = registry.server()
 
     /** Drops someone who was being added when the app stopped. Call once at each start. */
     suspend fun tidyUp() =
@@ -162,6 +175,7 @@ internal class SharedDevice(
             val email = (account.person() ?: listed(home)?.person)?.email
             val signedIn = email?.let { account.signIn(it, password) }
             if (signedIn is AppResult.Success) {
+                provenPassword = password
                 stage.value = DeviceStage.SigningIn(home)
                 return@alone DeviceAnswer.Done
             }
@@ -185,10 +199,13 @@ internal class SharedDevice(
             val home = ProfileHome.Own(ProfileId(Uuid.random().toString()))
             registry.markJoining(home)
             if (from is DeviceStage.Library) closeLibrary(from.home) else stage.value = DeviceStage.Moving
-            if (tryOpen(home) == null) {
+            val account = tryOpen(home)
+            if (account == null) {
                 dropJoining(home)
                 return@alone DeviceAnswer.WontOpen
             }
+            registry.server()?.let { account.startOn(it) }
+            account.holdTypedPassword()
             show(DeviceStage.SigningIn(home))
             DeviceAnswer.Done
         }
@@ -219,15 +236,16 @@ internal class SharedDevice(
             }
         }
 
-    /** Gives the person signing in a new [pin], and lets them in. */
-    suspend fun choosePin(
-        pin: String,
-        password: String,
-    ): DeviceAnswer =
+    /**
+     * Gives the person signing in a new [pin], and lets them in. The password they signed in with proves it is theirs;
+     * [DeviceAnswer.PasswordNeeded] when that isn't known any more.
+     */
+    suspend fun choosePin(pin: String): DeviceAnswer =
         alone {
             val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
             val account = graphs.account()
             val person = account.person() ?: return@alone DeviceAnswer.NotNow
+            val password = provenPassword ?: account.typedPassword() ?: return@alone DeviceAnswer.PasswordNeeded
             val set = account.setPin(pin, password)
             if (set is AppResult.Failure) return@alone DeviceAnswer.Failed(set.error)
             // Without it here the account has the PIN but this device couldn't store it.
@@ -243,6 +261,7 @@ internal class SharedDevice(
                 dropJoining(joining)
             } else {
                 stage.value = DeviceStage.Moving
+                provenPassword = null
                 ui.leave()
                 graphs.close()
                 showTheList()
@@ -260,7 +279,9 @@ internal class SharedDevice(
             val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
             stage.value = DeviceStage.Moving
             ui.leave()
-            graphs.account().signOut()
+            val account = graphs.account()
+            account.server()?.let(registry::rememberServer)
+            account.signOut()
             graphs.close()
             forget(open.home)
             DeviceAnswer.Done
@@ -294,28 +315,26 @@ internal class SharedDevice(
 
     // endregion
 
-    /** Opens [target] with no PIN, for debug builds and tests. */
-    suspend fun switchTo(target: ProfileHome): Boolean =
-        alone {
-            val from = stage.value
-            if (from == DeviceStage.Library(target)) return@alone true
-            if (from is DeviceStage.Library) closeLibrary(from.home)
-            openLibrary(target) == DeviceAnswer.Done
-        }
-
     private suspend fun closeLibrary(home: ProfileHome) {
         stage.value = DeviceStage.Moving
         ui.leave()
-        graphs.account().person()?.let { registry.describe(home, it) }
+        val account = graphs.account()
+        account.person()?.let { registry.describe(home, it) }
+        account.server()?.let(registry::rememberServer)
         graphs.close()
     }
 
-    private suspend fun openLibrary(home: ProfileHome): DeviceAnswer {
+    private suspend fun openLibrary(
+        home: ProfileHome,
+        startOn: KnownServer? = null,
+    ): DeviceAnswer {
         stage.value = DeviceStage.Moving
-        if (tryOpen(home) == null) {
+        val account = tryOpen(home)
+        if (account == null) {
             showTheList()
             return DeviceAnswer.WontOpen
         }
+        startOn?.let { account.startOn(it) }
         registry.markOpen(home)
         show(DeviceStage.Library(home))
         return DeviceAnswer.Done
@@ -327,6 +346,7 @@ internal class SharedDevice(
         person: ProfilePerson,
     ): DeviceAnswer {
         stage.value = DeviceStage.Moving
+        provenPassword = null
         ui.leave()
         if (home is ProfileHome.Own && home == registry.joining()) {
             val broken = registry.profiles().firstOrNull { it.person?.userId == person.userId }
@@ -367,7 +387,7 @@ internal class SharedDevice(
         if (last) registry.startAfresh(fresh) else registry.remove(home)
         eraser.erase(home)
         if (last) {
-            val _ = openLibrary(fresh)
+            val _ = openLibrary(fresh, startOn = registry.server())
         } else {
             showTheList()
         }

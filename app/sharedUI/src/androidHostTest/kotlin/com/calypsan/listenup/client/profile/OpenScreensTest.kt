@@ -1,7 +1,9 @@
 package com.calypsan.listenup.client.profile
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Looper
+import androidx.core.net.toUri
 import com.calypsan.listenup.client.MainActivity
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -45,7 +47,7 @@ class OpenScreensTest {
                 .setup()
                 .pause()
                 .stop()
-        val closing = scope.launch { screens.closeAll() }
+        val closing = scope.launch { screens.leaveLibrary() }
         shadowOf(Looper.getMainLooper()).idle()
 
         front.get().isFinishing shouldBe true
@@ -60,13 +62,28 @@ class OpenScreensTest {
     }
 
     @Test
-    fun `ListenUp opened between two profiles steps aside, and is remembered so it can come back`() {
-        screens.wasOpened = false
+    fun `the profile screens take the library's place, and don't count as one of its screens`() {
+        val library = Robolectric.buildActivity(Activity::class.java).setup()
 
-        val opened = Robolectric.buildActivity(MainActivity::class.java).create()
+        val _ = scope.launch { screens.leaveLibrary() }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        shadowOf(library.get()).nextStartedActivity.component?.className shouldBe ProfilesActivity::class.java.name
+        screens.onActivityCreated(Robolectric.buildActivity(ProfilesActivity::class.java).get(), null)
+        screens.all.value shouldBe setOf(library.get())
+    }
+
+    @Test
+    fun `ListenUp opened while nobody's library is open asks who is listening, and keeps the link it was opened with`() {
+        val link = "https://link.listenup.audio/o?t=book&b=1".toUri()
+
+        val opened =
+            Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_VIEW, link)).create()
 
         opened.get().isFinishing shouldBe true
-        screens.wasOpened shouldBe true
+        val asked = shadowOf(opened.get()).nextStartedActivity
+        asked.component?.className shouldBe ProfilesActivity::class.java.name
+        asked.data shouldBe link
         val _ = opened.destroy()
         screens.all.value.shouldBeEmpty()
     }

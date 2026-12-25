@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.PinSetup
+import com.calypsan.listenup.client.design.components.ProfileMenuEntry
+import com.calypsan.listenup.client.design.LocalDeviceProfiles
+import com.calypsan.listenup.client.presentation.profiles.PinOffer
+import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +53,7 @@ import com.calypsan.listenup.client.navigation.Shell
 import com.calypsan.listenup.client.navigation.ShelfDetail
 import com.calypsan.listenup.client.navigation.UserProfile
 import com.calypsan.listenup.client.presentation.library.LibraryViewModel
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.presentation.startup.LibraryReadiness
@@ -150,6 +156,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                     backStack.add(Notifications)
                 },
                 onSignOut = onSignOut,
+                profileEntry = profileMenuEntry(backStack, nowPlayingViewModel),
                 onUserProfileClick = { userId ->
                     backStack.add(UserProfile(userId))
                 },
@@ -257,4 +264,22 @@ private fun rememberBookSharer(): (bookId: String, title: String) -> Unit {
             )
         }
     }
+}
+
+/** The avatar menu's row about the people here, or null on a server without PINs, where nobody can share a device. */
+@Composable
+private fun profileMenuEntry(
+    backStack: NavBackStack<NavKey>,
+    player: PlayerViewModel,
+): ProfileMenuEntry? {
+    val offer by koinViewModel<PinSetupViewModel>().offer.collectAsStateWithLifecycle()
+    val playing by player.uiState.collectAsStateWithLifecycle()
+    val profiles = LocalDeviceProfiles.current
+    // People already sharing can always switch, even if the server has gone back to an older version.
+    if (profiles == null || (offer == PinOffer.None && !profiles.isShared)) return null
+    return ProfileMenuEntry(
+        isShared = profiles.isShared,
+        isPlaying = (playing as? PlayerUiState.Loaded)?.phase == PlayerPhase.Playing,
+        onClick = { if (profiles.isShared) profiles.switchProfile() else backStack.add(PinSetup(toAddSomeone = true)) },
+    )
 }

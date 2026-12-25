@@ -95,6 +95,8 @@ class SaveActionTest {
         override fun thresholdActivate() = Unit
 
         override fun commit() = Unit
+
+        override fun reject() = Unit
     }
 
     private companion object {

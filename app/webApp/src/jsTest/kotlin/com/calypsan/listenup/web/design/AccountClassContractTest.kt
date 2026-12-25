@@ -24,6 +24,9 @@ import com.calypsan.listenup.client.presentation.notifications.NotificationsUiSt
 import com.calypsan.listenup.client.presentation.profile.AvatarChange
 import com.calypsan.listenup.client.presentation.profile.EditProfileUiState
 import com.calypsan.listenup.client.presentation.profile.UserProfileUiState
+import com.calypsan.listenup.client.presentation.profiles.PinOffer
+import com.calypsan.listenup.client.presentation.profiles.PinProblem
+import com.calypsan.listenup.client.presentation.profiles.PinSetupUiState
 import com.calypsan.listenup.client.presentation.settings.DeviceRow
 import com.calypsan.listenup.client.presentation.settings.DevicesUiState
 import com.calypsan.listenup.client.presentation.settings.HardcoverRowState
@@ -43,6 +46,7 @@ import com.calypsan.listenup.web.features.notifications.NotificationsPage
 import com.calypsan.listenup.web.features.notifications.notification
 import com.calypsan.listenup.web.features.notifications.pref
 import com.calypsan.listenup.web.features.profile.EditProfilePage
+import com.calypsan.listenup.web.features.profile.PinDialog
 import com.calypsan.listenup.web.features.profile.ProfilePage
 import com.calypsan.listenup.web.features.profile.editing
 import com.calypsan.listenup.web.features.profile.readyProfile
@@ -219,9 +223,10 @@ private fun editProfileShapes(): Map<String, @Composable () -> Unit> {
     fun form(
         state: EditProfileUiState,
         saveError: String? = null,
+        pinOffer: PinOffer = PinOffer.None,
     ): @Composable () -> Unit =
         {
-            EditProfilePage(state, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, saveError)
+            EditProfilePage(state, {}, {}, {}, {}, {}, {}, { _, _, _ -> }, {}, {}, {}, {}, saveError, pinOffer)
         }
 
     return shapes(
@@ -234,6 +239,16 @@ private fun editProfileShapes(): Map<String, @Composable () -> Unit> {
             form(editing(avatarChange = AvatarChange.RevertToAuto, hasImageAvatar = true)),
         "editProfile #4: form(EditProfileUiState.Error(No user da" to form(EditProfileUiState.Error("No user data available")),
         "editProfile #5: form(EditProfileUiState.Loading)" to form(EditProfileUiState.Loading),
+        "editProfile #6: with a PIN to add" to form(editing(tagline = "Counting on it."), pinOffer = PinOffer.Add),
+        "editProfile #7: a wrong PIN in the dialog" to {
+            PinDialog(
+                state = PinSetupUiState.EnterCurrentPin(isOnline = false, problem = PinProblem.Wrong(2, isOffline = false)),
+                hadPin = true,
+                onSubmit = { _, _ -> },
+                onForgotPin = {},
+                onDismiss = {},
+            )
+        },
     )
 }
 

@@ -22,6 +22,8 @@ struct AuthNav {
 /// `content` is the form body; `footer` is the primary action plus any secondary links.
 struct AuthScaffold<Content: View, Footer: View>: View {
     var deep: Bool = false
+    /// Inline for a screen that writes its own title under a face.
+    var titleDisplay: NavigationBarItem.TitleDisplayMode = .large
     var leadingAction: AuthNav?
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
@@ -41,7 +43,7 @@ struct AuthScaffold<Content: View, Footer: View>: View {
                 AuroraBackdrop(deep: deep, wide: true) { regularBody }
             }
         }
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(titleDisplay)
         .toolbar {
             if let leadingAction {
                 ToolbarItem(placement: .topBarLeading) {

@@ -17,6 +17,11 @@ public struct NowListeningControlState: Equatable, Sendable {
             bookId = nil
             isPlaying = false
             idleStatus = "Opens the app"
+        case .chooseProfile:
+            title = "Choose a profile"
+            bookId = nil
+            isPlaying = false
+            idleStatus = "Opens the app"
         case .nothingPlayed, nil:
             title = "Start a book"
             bookId = nil

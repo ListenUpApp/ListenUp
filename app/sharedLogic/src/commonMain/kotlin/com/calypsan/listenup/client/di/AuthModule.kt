@@ -4,10 +4,12 @@ import com.calypsan.listenup.api.AuthServiceAuthed
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
+import com.calypsan.listenup.client.data.profile.ProfilePinLock
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.repository.AuthSessionStore
 import com.calypsan.listenup.client.data.repository.InviteRepositoryImpl
@@ -125,8 +127,10 @@ internal val clientAuthModule: Module
                     // (or the next call) is counting on. See AuthRepositoryImpl's KDoc.
                     scope = get(qualifier = named(APP_SCOPE)),
                     clientVersion = get(qualifier = named("clientVersion")),
+                    onPasswordAccepted = get<TypedPassword>()::accepted,
                 )
             }
+            single { TypedPassword() }
 
             // Presents each playback-driven rotation to the server at once (its lost-reply rule needs
             // the new access token to arrive). Bound here, beside the authed channel it reconnects.
@@ -146,6 +150,7 @@ internal val clientAuthModule: Module
                     userRepository = get(),
                     deviceInfoProvider = get(),
                     beforeSignIn = get<LibraryOwnerGuard>()::beforeSignIn,
+                    onPasswordAccepted = get<TypedPassword>()::accepted,
                 )
             }
 
@@ -210,6 +215,7 @@ internal val clientAuthModule: Module
                             authModuleLogger.warn { "Clearing cached covers after a user change failed: $error" }
                         }
                     },
+                    hasPin = { scope.get<ProfilePinLock>().isSet() },
                 )
             }
             // Every connect path adopts its server here; a different server signs out locally first

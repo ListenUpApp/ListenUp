@@ -17,15 +17,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     /// Every launch re-attaches the background download sessions, before the system delivers their events —
     /// including a relaunch in the background to file a finished download, where no scene is ever connected.
-    /// `ListenUpApp.init()` has already started Koin.
+    /// `ListenUpApp.init()` has already opened the library, unless several people share the device.
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        if ProfileHost.shared.isOutsideLibraries { ProfileHost.startOutsideLibraries() }
         backgroundDownloads.attach()
         #if DEBUG
         DebugExitOnBackground.installIfRequested()
-        DebugProfileSwitch.install()
         #endif
         return true
     }
@@ -33,8 +33,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// The phone was unlocked. A launch before the first unlock since a restart (CarPlay starts one) can't read the
     /// stored sign-in, so it is tried again now, even behind the sign-in screen; once it is decided this does nothing.
     func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
-        // Between two profiles there is no sign-in to try; the one that opens next starts its own.
-        if !ProfileHost.shared.isSwitching { KoinHelper.shared.getSignInDecision().start() }
+        // Without a library open there is no sign-in to try; the one that opens next starts its own.
+        if !ProfileHost.shared.isOutsideLibraries { KoinHelper.shared.getSignInDecision().start() }
     }
 
     /// The app is about to end, by the listener's swipe or iOS's choice, with whatever it was playing.
@@ -77,6 +77,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
+        // Whoever's library opens next asks for the token again.
+        guard !ProfileHost.shared.isOutsideLibraries else { return }
         let token = hexEncodedAPNsToken(deviceToken)
         Task {
             do {

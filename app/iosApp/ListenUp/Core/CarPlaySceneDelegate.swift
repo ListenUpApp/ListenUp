@@ -94,8 +94,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         self.interfaceController = interfaceController
 
         ProfileHost.shared.add(self)
-        // Connected between two profiles, the car starts with the one that opens.
-        if !ProfileHost.shared.isSwitching { enterProfile() }
+        // Only the phone can say who is listening, so until then the car says to look there.
+        if ProfileHost.shared.isOutsideLibraries { showProfileWall() } else { enterProfile() }
 
         let root = Self.rootTemplate(home: homeTemplate, library: libraryTemplate)
         interfaceController.setRootTemplate(root, animated: false) { _, error in
@@ -140,8 +140,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// Empties the car's screens: the books belong to the profile that is closing.
     func leaveProfile() {
         endSession()
-        homeTemplate.updateSections([])
-        libraryTemplate.updateSections([])
+        showProfileWall()
         interfaceController?.popToRootTemplate(animated: false) { _, error in
             if let error { Log.error("CarPlay could not go back to its first screen", error: error) }
         }
@@ -230,7 +229,18 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// The sign-in wall Android Auto shows a signed-out listener, in the list's own empty view: no rows, so nothing
     /// to tap that could lead anywhere, and the same words (`car.sign_in_message`).
     static func showSignInWall(on template: CPListTemplate) {
-        template.emptyViewTitleVariants = [String(localized: "car.sign_in_message")]
+        showWall(String(localized: "car.sign_in_message"), on: template)
+    }
+
+    /// The same wall while nobody's library is open. `enterProfile` takes it down with its first list.
+    private func showProfileWall() {
+        for template in [homeTemplate, libraryTemplate] {
+            Self.showWall(String(localized: "profiles.outside_car"), on: template)
+        }
+    }
+
+    private static func showWall(_ message: String, on template: CPListTemplate) {
+        template.emptyViewTitleVariants = [message]
         template.updateSections([])
     }
 

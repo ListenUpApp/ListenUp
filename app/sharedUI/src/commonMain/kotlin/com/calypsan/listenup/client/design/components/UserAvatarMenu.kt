@@ -1,6 +1,10 @@
 
 package com.calypsan.listenup.client.design.components
 
+import androidx.compose.runtime.Immutable
+import listenup.composeapp.generated.resources.profiles_menu_switch_playing
+import listenup.composeapp.generated.resources.profiles_menu_switch
+import listenup.composeapp.generated.resources.profiles_menu_add
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
@@ -56,6 +60,7 @@ import listenup.composeapp.generated.resources.common_profile
  * @param onSettingsClick Callback when Settings is clicked
  * @param onSignOutClick Callback when Sign out is clicked
  * @param modifier Optional modifier
+ * @param profileEntry Adding someone to this device, or switching to someone else on it. Null leaves the row out.
  */
 @Composable
 fun UserAvatarMenu(
@@ -68,6 +73,7 @@ fun UserAvatarMenu(
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
     showLabel: Boolean = false,
+    profileEntry: ProfileMenuEntry? = null,
 ) {
     Box(modifier = modifier) {
         // Anchor: a labelled pill (name + email + chevron) on wide chrome, or the bare circle.
@@ -92,6 +98,7 @@ fun UserAvatarMenu(
                 onAdminClick = onAdminClick,
                 onSettingsClick = onSettingsClick,
                 onSignOutClick = onSignOutClick,
+                profileEntry = profileEntry,
             )
         }
     }
@@ -199,6 +206,7 @@ private fun UserAvatarMenuContent(
     onAdminClick: (() -> Unit)?,
     onSettingsClick: (() -> Unit)?,
     onSignOutClick: () -> Unit,
+    profileEntry: ProfileMenuEntry?,
 ) {
     val haptics = LocalHaptics.current
 
@@ -264,6 +272,23 @@ private fun UserAvatarMenuContent(
         )
     }
 
+    if (profileEntry != null) {
+        DropdownMenuItem(
+            text = { ProfileEntryText(profileEntry) },
+            leadingIcon = {
+                Icon(
+                    if (profileEntry.isShared) ListenUpIcons.Group else ListenUpIcons.PersonAdd,
+                    contentDescription = null,
+                )
+            },
+            onClick = {
+                haptics.press()
+                onExpandedChange(false)
+                profileEntry.onClick()
+            },
+        )
+    }
+
     DropdownMenuItem(
         text = { Text(stringResource(Res.string.common_sign_out)) },
         leadingIcon = { Icon(ListenUpIcons.Logout, contentDescription = null) },
@@ -273,4 +298,34 @@ private fun UserAvatarMenuContent(
             onSignOutClick()
         },
     )
+}
+
+/**
+ * The menu's one row about the people on this device: "Switch profile" once it [isShared], "Add profile" until then.
+ *
+ * @property isPlaying A book is playing, which switching stops: the row says so, and nothing has to interrupt later.
+ */
+@Immutable
+data class ProfileMenuEntry(
+    val isShared: Boolean,
+    val isPlaying: Boolean,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun ProfileEntryText(entry: ProfileMenuEntry) {
+    if (!entry.isShared) {
+        Text(stringResource(Res.string.profiles_menu_add))
+        return
+    }
+    Column {
+        Text(stringResource(Res.string.profiles_menu_switch))
+        if (entry.isPlaying) {
+            Text(
+                stringResource(Res.string.profiles_menu_switch_playing),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

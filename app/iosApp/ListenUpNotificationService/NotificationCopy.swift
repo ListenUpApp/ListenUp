@@ -32,6 +32,9 @@ enum NotificationCopy {
         return value == fallback ? nil : value
     }
 
+    /// For a push meant for a person who isn't the one listening on this device.
+    static var forSomeoneElse: Text? { text("profiles.outside_push_title", "profiles.outside_push_text") }
+
     static func forPayload(_ payload: PushPayloadContent) -> Text? {
         switch payload {
         case .registrationApproval:

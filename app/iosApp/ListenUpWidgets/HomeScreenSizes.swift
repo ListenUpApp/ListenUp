@@ -20,6 +20,8 @@ struct SmallWidget: View {
             notice(.startBook, showsDetail: true) { WidgetCoverView(book: nil) }
         case .signedOut:
             notice(.signIn, showsDetail: false) { AppMark(side: 56) }
+        case .chooseProfile:
+            notice(.chooseProfile, showsDetail: false) { AppMark(side: 56) }
         case nil:
             skeleton
         }
@@ -137,6 +139,7 @@ struct MediumWidget: View {
         case .listening(let listening): BookSummary(listening: listening)
         case .nothingPlayed: notice(.startBook) { WidgetCoverView(book: nil) }
         case .signedOut: notice(.signIn) { AppMark(side: 84) }
+        case .chooseProfile: notice(.chooseProfile) { AppMark(side: 84) }
         case nil:
             SummarySkeleton()
                 .accessibilityElement(children: .ignore)
@@ -252,6 +255,7 @@ struct LargeWidget: View {
         case .listening(let listening): books(listening)
         case .nothingPlayed: notice(.startBook) { WidgetCoverView(book: nil) }
         case .signedOut: notice(.signIn) { AppMark(side: 126) }
+        case .chooseProfile: notice(.chooseProfile) { AppMark(side: 126) }
         case nil: skeleton
         }
     }

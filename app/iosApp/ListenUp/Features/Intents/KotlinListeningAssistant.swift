@@ -12,7 +12,7 @@ struct KotlinListeningAssistant: ListeningAssistant {
     private let answers: @MainActor @Sendable () async throws -> any AssistantAnswering
 
     init(answers: @escaping @MainActor @Sendable () async throws -> any AssistantAnswering = {
-        try await ProfileHost.shared.untilOpen()
+        try ProfileHost.shared.requireLibrary()
         return Dependencies.shared.assistantIntents
     }) {
         self.answers = answers

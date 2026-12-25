@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.local.db.ActivityDao
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.PublicProfileDao
@@ -32,6 +33,7 @@ import org.koin.test.verify.verify
  *  - [PresenceRefreshSignal] — owned by `clientSyncModule`.
  *  - [OfflineEditor] — owned by `clientSyncModule`.
  *  - The `AuthServiceAuthed` RPC channel — owned by `clientAuthModule`.
+ *  - [SecureStorage] — owned by the platform storage module.
  *  - [PlaybackPositionRepository] — owned by `listeningModule`.
  */
 @OptIn(KoinExperimentalAPI::class)
@@ -55,6 +57,7 @@ class SocialModuleVerifyTest :
                         PlaybackPositionRepository::class,
                         ApiClientFactory::class,
                         ServerConfig::class,
+                        SecureStorage::class,
                     ] + RPC_CHANNEL_INLINE_ARGUMENTS,
             )
         }

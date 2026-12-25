@@ -13,6 +13,8 @@ public enum WidgetTap: Equatable, Sendable {
     case library
     /// "Sign in to ListenUp": the app opens on sign-in by itself.
     case signIn
+    /// "Choose a profile": the app opens on the list of people by itself.
+    case chooseProfile
 
     private static let scheme = "listenup-widget"
 
@@ -22,6 +24,7 @@ public enum WidgetTap: Equatable, Sendable {
         case .play(let bookId): ("play", bookId)
         case .library: ("library", nil)
         case .signIn: ("sign-in", nil)
+        case .chooseProfile: ("profiles", nil)
         }
         var components = URLComponents()
         components.scheme = Self.scheme
@@ -42,6 +45,7 @@ public enum WidgetTap: Equatable, Sendable {
         case "play" where !id.isEmpty: self = .play(bookId: id)
         case "library": self = .library
         case "sign-in": self = .signIn
+        case "profiles": self = .chooseProfile
         default: return nil
         }
     }

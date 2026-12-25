@@ -14,6 +14,7 @@ struct EditProfileView: View {
     /// The stored avatar's version and frame, for Adjust Photo on the saved photo.
     @State private var storedAvatar = AvatarProfileObserver()
     @FocusState private var focusedField: EditProfileFocusField?
+    @State private var pin: PinSetupObserver?
 
     var body: some View {
         WithObserver {
@@ -32,6 +33,7 @@ struct EditProfileView: View {
                 sheet(observer)
             }
         }
+        .onAppear { if pin == nil { pin = PinSetupObserver() } }
     }
 
     @ViewBuilder
@@ -67,6 +69,9 @@ struct EditProfileView: View {
         taglineSection(observer)
         nameSection(observer)
         passwordSection(observer)
+        if let pin, pin.offer != .nothing, let user = observer.user {
+            PinSection(observer: pin, face: ProfileFaceValue(user))
+        }
     }
 
     // MARK: - Sections
@@ -301,7 +306,7 @@ struct EditProfileView: View {
 // MARK: - Section helper
 
 /// A titled profile-edit `Form` section: the system header names it, the footer explains it.
-private struct ProfileEditSection<Content: View>: View {
+struct ProfileEditSection<Content: View>: View {
     let title: String
     let subtitle: String
     @ViewBuilder var content: () -> Content

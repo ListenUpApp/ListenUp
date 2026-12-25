@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import ListenUpActivityKit
 import MediaPlayer
 import Testing
 @testable import ListenUp
@@ -16,10 +17,10 @@ struct ProfileHostTests {
 
     @Test func leavingWaitsForTheScreensBeforePuttingTheProfileAway() async {
         var order: [String] = []
-        let host = ProfileHost(putAway: { order.append("put away") }, start: {})
+        let host = ProfileHost(isOutsideLibraries: false, putAway: { order.append("put away") }, start: {})
         let screens = host.openScreens()
         let leaving = Task { await host.leave() }
-        await awaitObservation { host.isSwitching }
+        await awaitObservation { host.isOutsideLibraries }
 
         #expect(order.isEmpty)
         order.append("screens gone")
@@ -31,7 +32,7 @@ struct ProfileHostTests {
 
     @Test func aWindowThatNeverGoesDoesNotHoldTheSwitchUp() async {
         var isPutAway = false
-        let host = ProfileHost(putAway: { isPutAway = true }, start: {})
+        let host = ProfileHost(isOutsideLibraries: false, putAway: { isPutAway = true }, start: {})
         let screens = host.openScreens()
 
         await host.leave()
@@ -41,37 +42,57 @@ struct ProfileHostTests {
     }
 
     @Test func enteringStartsTheProfileBeforeAnyScreenReadsIt() async {
-        var wasSwitchingAtStart: Bool?
+        var wasOutsideAtStart: Bool?
         var host: ProfileHost?
-        host = ProfileHost(putAway: {}, start: { wasSwitchingAtStart = host?.isSwitching })
+        host = ProfileHost(isOutsideLibraries: false, putAway: {}, start: { wasOutsideAtStart = host?.isOutsideLibraries })
         let follower = Follower()
         host?.add(follower)
 
         await host?.leave()
         host?.enter()
 
-        #expect(wasSwitchingAtStart == true)
-        #expect(host?.isSwitching == false)
+        #expect(wasOutsideAtStart == true)
+        #expect(host?.isOutsideLibraries == false)
         #expect(host?.generation == 1)
         #expect(follower.calls == ["leave", "enter"])
     }
 
-    @Test func aCallerBetweenTwoProfilesWaitsForTheNextOne() async throws {
-        let host = ProfileHost(putAway: {}, start: {})
-        try await host.untilOpen()
+    /// Someone who signed in to join gets their library, or drops out: only what their sign-in used goes, and what
+    /// follows a library has none to let go of.
+    @Test func leavingASignInPutsNoLibraryAway() async {
+        var order: [String] = []
+        let host = ProfileHost(
+            isOutsideLibraries: true, putAway: { order.append("library") },
+            putSignInAway: { order.append("sign-in") }, start: {}
+        )
+        let follower = Follower()
+        host.add(follower)
+        let screens = host.openScreens()
+
+        let leaving = Task { await host.leave() }
+        await Task.yield()
+        #expect(order.isEmpty)
+        screens.wentAway()
+        await leaving.value
+
+        #expect(order == ["sign-in"])
+        #expect(follower.calls.isEmpty)
+        #expect(host.isOutsideLibraries)
+    }
+
+    /// Only the person at the device can choose whose library opens, so a widget or Siri is told so at once.
+    @Test func nothingFromOutsideTheAppRunsWithNoLibraryOpen() async throws {
+        let host = ProfileHost(isOutsideLibraries: false, putAway: {}, start: {})
+        try host.requireLibrary()
+
         await host.leave()
 
-        let waiting = Task { try await host.untilOpen() }
-        let cancelled = Task { try await host.untilOpen() }
-        cancelled.cancel()
-        await #expect(throws: CancellationError.self) { try await cancelled.value }
-        host.enter()
-        try await waiting.value
+        #expect(throws: IntentRefusal.self) { try host.requireLibrary() }
     }
 
     /// What every screen's environment holds can outlive the screens, and must not keep listening to a closed profile.
     @Test func aBridgeMadeForAProfileEndsWithIt() async {
-        let host = ProfileHost(putAway: {}, start: {})
+        let host = ProfileHost(isOutsideLibraries: false, putAway: {}, start: {})
         var ended: [String] = []
         let profiles = FlowBridge.endingWithProfile(host)
         profiles.onRelease { ended.append("profile's") }
@@ -85,7 +106,7 @@ struct ProfileHostTests {
     }
 
     @Test func theHostDoesNotKeepAFollowerAlive() async {
-        let host = ProfileHost(putAway: {}, start: {})
+        let host = ProfileHost(isOutsideLibraries: false, putAway: {}, start: {})
         weak var gone: Follower?
         do {
             let follower = Follower()

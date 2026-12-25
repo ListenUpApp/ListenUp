@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -73,6 +74,9 @@ enum class AvatarSize(
     Compact(24.dp, 10.sp),
     Small(32.dp, 12.sp),
     Medium(48.dp, 16.sp),
+
+    // A person among several to choose from.
+    Tile(72.dp, 24.sp),
     Large(96.dp, 28.sp),
 }
 
@@ -288,6 +292,27 @@ private fun LocalImageAvatar(
         modifier = modifier.then(constraints),
         contentScale = FramedCrop(frame),
         alignment = FramedAlignment(frame),
+    )
+}
+
+/**
+ * Someone's face from their name alone, in the colour they have everywhere else. For screens with nobody signed in,
+ * where there is no library to look a photo up in; anywhere else, use [UserAvatar].
+ */
+@Composable
+internal fun NamedAvatar(
+    userId: String,
+    name: String,
+    modifier: Modifier = Modifier,
+    size: AvatarSize = AvatarSize.Large,
+) {
+    InitialsAvatar(
+        initials = avatarInitials(name),
+        color = stableColorForUserId(userId),
+        size = size,
+        covered = AvatarCover.None,
+        // The name stands beside it wherever it is used.
+        modifier = modifier.size(size.dp).clip(CircleShape).clearAndSetSemantics {},
     )
 }
 
