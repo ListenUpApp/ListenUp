@@ -12,18 +12,21 @@ import com.calypsan.listenup.client.data.remote.rpcChannel
 import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.repository.AuthSessionStore
+import com.calypsan.listenup.client.data.repository.DeviceSignInRepositoryImpl
 import com.calypsan.listenup.client.data.repository.InviteRepositoryImpl
 import com.calypsan.listenup.client.data.repository.PasswordResetRepositoryImpl
 import com.calypsan.listenup.client.data.repository.RegistrationPolicyStreamImpl
 import com.calypsan.listenup.client.data.repository.RegistrationStatusStreamImpl
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
 import com.calypsan.listenup.client.domain.repository.RegistrationPolicyStream
 import com.calypsan.listenup.client.domain.repository.RegistrationStatusStream
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LibraryOwnerGuard
 import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
@@ -171,6 +174,19 @@ internal val clientAuthModule: Module
             // definition not signed in).
             single<PasswordResetRepository> {
                 PasswordResetRepositoryImpl(channel = rpcChannel(), secureStorage = get())
+            }
+
+            single<DeviceSignInRepository> {
+                DeviceSignInRepositoryImpl(asking = rpcChannel(), answering = rpcChannel(), deviceInfoProvider = get())
+            }
+
+            factory {
+                CollectDeviceSignInUseCase(
+                    deviceSignIn = get(),
+                    authSession = get(),
+                    userRepository = get(),
+                    beforeSignIn = get<LibraryOwnerGuard>()::beforeSignIn,
+                )
             }
 
             factory {

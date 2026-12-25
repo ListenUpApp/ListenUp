@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
-import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.dto.auth.EMAIL_MAX
 import com.calypsan.listenup.api.dto.auth.LoginRequest
 import com.calypsan.listenup.api.dto.auth.PASSWORD_MIN
@@ -10,7 +9,6 @@ import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.core.ValidationField
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.model.User
-import com.calypsan.listenup.client.domain.model.toDomain
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession as AuthSessionStore
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -49,26 +47,9 @@ open class LoginUseCase(
                     deviceInfo = deviceInfoProvider.current(),
                     timezone = TimeZoneContext.System.currentTimeZone().id,
                 ),
-            ).flatMap { session -> storingSignIn { persistSession(session) } }
-    }
-
-    private suspend fun persistSession(session: AuthSession): AppResult<User> {
-        // Whoever owned the local copy must be gone before this user is written into it.
-        beforeSignIn(session.user.id.value)
-        // Persist the user locally BEFORE flipping auth state. saveAuthTokens moves
-        // AuthState to Authenticated, which immediately spins up the post-login
-        // startup check (AppStartupViewModel); that check reads the current user, so
-        // Room must already hold it or the check races an empty database and reads
-        // null. Save first, then authenticate.
-        val user = session.user.toDomain()
-        userRepository.saveUser(user)
-        authSession.saveAuthTokens(
-            access = session.accessToken,
-            refresh = session.refreshToken,
-            sessionId = session.sessionId.value,
-            userId = session.user.id.value,
-        )
-        return AppResult.Success(user)
+            ).flatMap { session ->
+                storingSignIn { AppResult.Success(keepSession(session, beforeSignIn, userRepository, authSession)) }
+            }
     }
 
     private fun validate(

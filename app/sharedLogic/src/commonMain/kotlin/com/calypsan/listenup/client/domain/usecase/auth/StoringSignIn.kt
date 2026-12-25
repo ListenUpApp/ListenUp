@@ -1,9 +1,14 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
+import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.error.ErrorMapper
-import com.calypsan.listenup.api.error.AuthError
+import com.calypsan.listenup.client.domain.model.User
+import com.calypsan.listenup.client.domain.model.toDomain
+import com.calypsan.listenup.client.domain.repository.AuthSession as AuthSessionStore
+import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 
@@ -29,3 +34,29 @@ internal suspend fun <T> storingSignIn(
         logger.info(e) { "Someone else's profile was left alone" }
         AppResult.Failure(AuthError.NotYourProfile())
     }
+
+/**
+ * Makes [session] this device's own, in the one order that works. Run it inside [storingSignIn].
+ *
+ * Whoever owned the local copy must be gone ([beforeSignIn]) before this user is written into it. The user is saved
+ * before the tokens, because [AuthSessionStore.saveAuthTokens] moves the app to signed in, and the startup check that
+ * follows reads the current user at once: on an empty database it would send an admin to the shell instead of the
+ * Create Library wizard.
+ */
+internal suspend fun keepSession(
+    session: AuthSession,
+    beforeSignIn: suspend (incomingUserId: String) -> Unit,
+    userRepository: UserRepository,
+    authSession: AuthSessionStore,
+): User {
+    beforeSignIn(session.user.id.value)
+    val user = session.user.toDomain()
+    userRepository.saveUser(user)
+    authSession.saveAuthTokens(
+        access = session.accessToken,
+        refresh = session.refreshToken,
+        sessionId = session.sessionId.value,
+        userId = session.user.id.value,
+    )
+    return user
+}
