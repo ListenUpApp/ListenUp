@@ -787,16 +787,22 @@ class PlayerSessionRetryLoadedBookTest :
         }
 
         context("a listen a failure broke off, then a Retry that failed too, dismissed") {
-            fun TestScope.retryFailsAndIsDismissed(rig: PlayerSessionRig) {
+            fun TestScope.retryFailsAndIsDismissed(
+                rig: PlayerSessionRig,
+                isFinished: Boolean = false,
+                savedAtMs: Long = 150_000,
+            ) {
                 rig.session.playBook(book, startAtMs = 150_000)
                 runCurrent()
+                // A finished book played again keeps its finish when the listener marks it finished as it plays.
+                rig.positions.setPosition(positionFor("b1", positionMs = savedAtMs, isFinished = isFinished))
                 loseTheStream(rig)
                 rig.failLoads()
                 rig.session.retry()
                 runCurrent()
                 rig.session.dismissError()
                 runCurrent()
-                rig.loaded.phase shouldBe PlayerPhase.Restored
+                rig.loaded.phase shouldBe if (isFinished) PlayerPhase.Finished else PlayerPhase.Restored
                 rig.engine.loadResult = serverAnswers
             }
 
@@ -806,6 +812,36 @@ class PlayerSessionRetryLoadedBookTest :
                     rig.session.playPause()
                     runCurrent()
                     rig.engine.loads.last() shouldBe (book to PlaybackStart.GoOn)
+                }
+            }
+
+            test("the bar's Play goes on with it when the book is finished, not over from the start") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig, isFinished = true)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.GoOn)
+                }
+            }
+
+            test("the bar's Retry goes on with a finished book that can't be reached yet") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig, isFinished = true)
+                    rig.serverKnownReachable(false)
+                    runCurrent()
+                    rig.loaded.phase shouldBe PlayerPhase.Unavailable(PlaybackError.ServerUnreachable())
+                    rig.session.retry()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.GoOn)
+                }
+            }
+
+            test("the bar's Play starts a book over that the failure finished: nothing is left to hear") {
+                withPlayer { rig ->
+                    retryFailsAndIsDismissed(rig, isFinished = true, savedAtMs = 300_000)
+                    rig.session.playPause()
+                    runCurrent()
+                    rig.engine.loads.last() shouldBe (book to PlaybackStart.Resume)
                 }
             }
 

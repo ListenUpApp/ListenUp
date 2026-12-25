@@ -302,8 +302,7 @@ class PlayerSession(
         // Whatever a caller began is gone with the book: a later start of it, from anywhere, is not the caller's.
         callerClaim.release()
         awaitedStarts.closed()
-        retries.takenBack()
-        retries.listenOver()
+        retries.letGo()
         cancelLoad()
         stage.value = null
         pendingStart.value = PlaybackStart.Resume
@@ -569,9 +568,7 @@ class PlayerSession(
         // As with playBook: once the listener pauses or plays, a start a caller began is the listener's.
         callerClaim.release()
         val loaded = loadedOrNull() ?: return
-        // A book whose Retry failed holds no place of its own any more, but is still the listen that broke off.
-        val goesOn = pendingStart.value == PlaybackStart.Resume && retries.goesOn(loaded.bookId)
-        val start = if (goesOn) PlaybackStart.GoOn else pendingStart.value
+        val start = heldBookResume.startOnPlay(loaded)
         retries.playPaused(loaded, start)
         when (val phase = loaded.phase) {
             PlayerPhase.Playing, PlayerPhase.SleepFading -> {
@@ -595,12 +592,8 @@ class PlayerSession(
                 }
             }
 
-            PlayerPhase.Restored -> {
+            PlayerPhase.Restored, PlayerPhase.Finished -> {
                 startLoad(loaded.bookId, start)
-            }
-
-            PlayerPhase.Finished -> {
-                startLoad(loaded.bookId, PlaybackStart.Resume)
             }
 
             is PlayerPhase.Failed -> {
@@ -822,7 +815,9 @@ class PlayerSession(
      */
     fun retry() {
         onPlayer {
-            loadedOrNull()?.let { retries.fromBar(it, pendingStart.value, heldBookResume.restart(it)) }
+            loadedOrNull()?.let {
+                retries.fromBar(it, heldBookResume.restart(it), heldBookResume.startOnPlay(it))
+            }
         }
     }
 

@@ -151,6 +151,22 @@ class ProgressTrackerFinishTruthTest :
             }
         }
 
+        test("a jump from the history into a finished book that plays is a re-listen, also when skipped on at once") {
+            runTest {
+                val positions = FakePlaybackPositionRepository()
+                val tracker = buildProgressTracker(scope = this, positionRepository = positions)
+                tracker.onBookFinished(BOOK, positionMs = DURATION, durationMs = DURATION)
+                advanceUntilIdle()
+
+                // The player was sent to 20 s, and on to 50 s before anything sounded.
+                tracker.noteJump(BOOK, toMs = 20_000L)
+                tracker.onPlaybackWentOn(BOOK, positionMs = 50_000L, speed = 1.0f, durationMs = DURATION)
+                advanceUntilIdle()
+
+                positions.stored(BOOK).isFinished shouldBe false
+            }
+        }
+
         test("a save-now inside the end credits finishes the book, and the write has landed when it returns") {
             runTest {
                 // The app killed during the credits, a Close, a tab hidden: no pause will ever come.
