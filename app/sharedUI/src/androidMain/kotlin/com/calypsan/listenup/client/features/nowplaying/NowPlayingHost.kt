@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.components.animatedClearance
+import com.calypsan.listenup.client.features.tv.TvPlayerHost
 import com.calypsan.listenup.client.playback.SpeedStep
 import com.calypsan.listenup.client.presentation.player.ContributorPickerType
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
@@ -56,6 +57,7 @@ private val SnackbarHeight = 48.dp
  *
  * @param isShellShowing Whether the shell is the top destination: on a phone its bottom navigation is showing (and
  * the shell draws the bar itself); on a wide window its rail is, and the toolbar floats beside it.
+ * @param isTvHomeShowing Whether a television's Home is up, which shows the playing book itself and needs no bar.
  * @param isReaderShowing Whether the PDF reader is the top destination. It carries its own strip or listening pane, so
  * neither mini-player shows over it (see `isMiniPlayerShown`).
  */
@@ -64,6 +66,7 @@ private val SnackbarHeight = 48.dp
 internal fun NowPlayingHost(
     isShellShowing: Boolean,
     isReaderShowing: Boolean,
+    isTvHomeShowing: Boolean,
     snackbarHostState: SnackbarHostState?,
     onNavigateToSeries: (String) -> Unit,
     onNavigateToContributor: (String) -> Unit,
@@ -102,7 +105,8 @@ internal fun NowPlayingHost(
     // A revoked book closes Now Playing; the mini player then says "No longer in your library" with ✕.
     val closesNowPlaying = PlayerCards.closesNowPlaying(state)
     LaunchedEffect(closesNowPlaying, isExpanded) {
-        if (closesNowPlaying && isExpanded) viewModel.collapse()
+        // A television has no mini player over its Home, so there the player itself says it.
+        if (closesNowPlaying && isExpanded && !isTv) viewModel.collapse()
     }
 
     // One progress for the open and close: the morph from the phone bar into the stacked player, a fade-through
@@ -134,7 +138,7 @@ internal fun NowPlayingHost(
     Box(modifier = modifier.fillMaxSize().morphHost()) {
         // Mini player: the floating toolbar on wide windows and TV, the docked phone bar otherwise — and neither over
         // the PDF reader, whose own player replaces it (nothing to measure then; the navigation root reserves no space).
-        if (useToolbar && !isReaderShowing) {
+        if (useToolbar && !isReaderShowing && !isTvHomeShowing) {
             val density = LocalDensity.current
             NowPlayingToolbar(
                 state = state,
@@ -161,7 +165,7 @@ internal fun NowPlayingHost(
                         // TV's leanback shell places its own rail; the toolbar spans the window there (M18).
                         .padding(nowPlayingToolbarPadding(besideRail = isShellShowing && !isTv)),
             )
-        } else if (!isShellShowing && !isReaderShowing) {
+        } else if (!useToolbar && !isShellShowing && !isReaderShowing) {
             // Detail screens: no navigation bar under it, so the docked bar sits at the bottom edge and runs under the
             // gesture area, padding its own row clear of it. Its measured footprint therefore already includes that
             // inset, which is what LocalNowPlayingInsets must span for ListenUpScaffold to clear it. (On the shell the
@@ -193,51 +197,58 @@ internal fun NowPlayingHost(
             )
         }
 
-        // Now Playing over the bar, which it rises out of (or fades through over), with the flying parts above both.
-        // Only when a book is loaded: expanding into nothing has no meaningful UI.
-        NowPlayingStage(
-            morph = morph,
-            entryMotion = entryMotion,
-            isExpanded = isExpanded,
-            loaded = loaded,
-            progress = provideProgress,
-            skipBackwardSec = skipBackwardSec,
-            visibility = playerVisibility,
-        ) { shown ->
-            NowPlayingScreen(
-                state = shown,
+        if (isTv) {
+            TvPlayerHost(viewModel, onHome = navigation.onOpenHome)
+        } else {
+            // Now Playing over the bar, which it rises out of (or fades through over), with the flying parts above both.
+            // Only when a book is loaded: expanding into nothing has no meaningful UI.
+            NowPlayingStage(
+                morph = morph,
+                entryMotion = entryMotion,
+                isExpanded = isExpanded,
+                loaded = loaded,
                 progress = provideProgress,
-                onCollapse = viewModel::collapse,
-                onPrimary = viewModel::onPrimary,
-                onSeek = viewModel::seekWithinChapter,
-                onSkipBack = { viewModel.skipBack() },
-                onSkipForward = { viewModel.skipForward() },
-                onPreviousChapter = viewModel::previousChapter,
-                onNextChapter = viewModel::nextChapter,
-                onSpeedClick = viewModel::showSpeedPicker,
-                onChaptersClick = viewModel::showChapterPicker,
-                onSeekToChapter = viewModel::seekToChapter,
-                onSleepTimerClick = viewModel::showSleepTimer,
-                onGoToContributor = { contributorId ->
-                    viewModel.collapse()
-                    onNavigateToContributor(contributorId)
-                },
-                onShowAuthorPicker = { viewModel.showContributorPicker(ContributorPickerType.AUTHORS) },
-                onShowNarratorPicker = { viewModel.showContributorPicker(ContributorPickerType.NARRATORS) },
-                onMenuItem = { item -> viewModel.onMenuItem(item, onNavigateToSeries, onNavigateToContributor) },
-                onCardAction = viewModel::onCardAction,
-                onRate = viewModel::rate,
-                onChapterPanelShown = { showsChapterPanel = it },
-            )
+                skipBackwardSec = skipBackwardSec,
+                visibility = playerVisibility,
+            ) { shown ->
+                NowPlayingScreen(
+                    state = shown,
+                    progress = provideProgress,
+                    onCollapse = viewModel::collapse,
+                    onPrimary = viewModel::onPrimary,
+                    onSeek = viewModel::seekWithinChapter,
+                    onSkipBack = { viewModel.skipBack() },
+                    onSkipForward = { viewModel.skipForward() },
+                    onPreviousChapter = viewModel::previousChapter,
+                    onNextChapter = viewModel::nextChapter,
+                    onSpeedClick = viewModel::showSpeedPicker,
+                    onChaptersClick = viewModel::showChapterPicker,
+                    onSeekToChapter = viewModel::seekToChapter,
+                    onSleepTimerClick = viewModel::showSleepTimer,
+                    onGoToContributor = { contributorId ->
+                        viewModel.collapse()
+                        onNavigateToContributor(contributorId)
+                    },
+                    onShowAuthorPicker = { viewModel.showContributorPicker(ContributorPickerType.AUTHORS) },
+                    onShowNarratorPicker = { viewModel.showContributorPicker(ContributorPickerType.NARRATORS) },
+                    onMenuItem = { item -> viewModel.onMenuItem(item, onNavigateToSeries, onNavigateToContributor) },
+                    onCardAction = viewModel::onCardAction,
+                    onRate = viewModel::rate,
+                    onChapterPanelShown = { showsChapterPanel = it },
+                )
+            }
         }
 
-        OverlayDispatch(
-            overlay = overlay,
-            progress = provideProgress,
-            loaded = loaded,
-            viewModel = viewModel,
-            onNavigateToContributor = onNavigateToContributor,
-        )
+        // On a television the open player has panels of its own.
+        if (!isTv || !isExpanded) {
+            OverlayDispatch(
+                overlay = overlay,
+                progress = provideProgress,
+                loaded = loaded,
+                viewModel = viewModel,
+                onNavigateToContributor = onNavigateToContributor,
+            )
+        }
     }
 }
 
@@ -250,6 +261,7 @@ internal data class PlayerNavigation(
     val onNavigateToDocument: (localPath: String, title: String, opensFromNowPlaying: Boolean) -> Unit,
     val onOpenSignIn: () -> Unit,
     val onOpenInbox: () -> Unit,
+    val onOpenHome: () -> Unit = {},
 )
 
 /**

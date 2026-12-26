@@ -36,16 +36,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.calypsan.listenup.client.design.components.ListenUpDestructiveDialog
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
-import com.calypsan.listenup.client.domain.model.SyncState
-import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.SyncRepository
-import com.calypsan.listenup.client.domain.repository.SyncStatusRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.shell.components.AppHeader
 import com.calypsan.listenup.client.features.shell.components.AppHeaderSlot
@@ -61,22 +56,12 @@ import com.calypsan.listenup.client.domain.model.SearchHitType
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorUiEvent
 import com.calypsan.listenup.client.presentation.sync.SyncIndicatorViewModel
-import com.calypsan.listenup.client.features.permission.rememberPostNotificationsPermission
 import com.calypsan.listenup.client.features.shell.components.SignOutConfirmationHost
 import com.calypsan.listenup.client.features.shell.components.rememberSignOutConfirmation
-import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import org.jetbrains.compose.resources.stringResource
-import listenup.composeapp.generated.resources.Res
-import listenup.composeapp.generated.resources.common_cancel
-import listenup.composeapp.generated.resources.shell_library_changed
-import listenup.composeapp.generated.resources.shell_the_servers_library_has_changed
-
-private val logger = KotlinLogging.logger {}
 
 /**
  * Main app shell providing persistent navigation frame.
@@ -139,41 +124,12 @@ fun AppShell(
     // Inject dependencies
     val syncRepository: SyncRepository = koinInject()
     val userRepository: UserRepository = koinInject()
-    val syncStatusRepository: SyncStatusRepository = koinInject()
-    val authSession: AuthSession = koinInject()
     val searchViewModel: SearchViewModel = koinViewModel()
     val syncIndicatorViewModel: SyncIndicatorViewModel = koinViewModel()
     val notificationBellViewModel: NotificationBellViewModel = koinViewModel()
     val inboxBadgeViewModel: InboxBadgeViewModel = koinViewModel()
 
-    // Request POST_NOTIFICATIONS once at the post-auth entry point. The composable is
-    // fire-and-forget: it prompts exactly once per session and has no effect on playback
-    // regardless of whether the user grants or denies.
-    rememberPostNotificationsPermission()
-
-    // Trigger sync on shell entry (not just when Library is visible)
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        val isAuthenticated = authSession.getAccessToken() != null
-        val lastSyncTime = syncStatusRepository.getLastSyncTime()
-        if (isAuthenticated && lastSyncTime == null) {
-            val _ = syncRepository.sync()
-        } else if (isAuthenticated) {
-            // Already synced before — just reconnect the firehose and delta sync
-            syncRepository.connectRealtime()
-        }
-    }
-
-    // Fetch user data if missing from database but authenticated
-    LaunchedEffect(Unit) {
-        val hasTokens = authSession.getAccessToken() != null
-        val existingUser = userRepository.getCurrentUser()
-
-        if (hasTokens && existingUser == null) {
-            logger.info { "User data missing but authenticated, fetching from server..." }
-            val _ = userRepository.refreshCurrentUser()
-        }
-    }
+    ShellStart()
 
     // Collect reactive state - use collectAsState for multiplatform compatibility
     val syncState by syncRepository.syncState.collectAsStateWithLifecycle()
@@ -235,40 +191,6 @@ fun AppShell(
     // one question first; neither signs out directly.
     val signOutConfirmation = rememberSignOutConfirmation()
     SignOutConfirmationHost(signOutConfirmation, onSignOut = onSignOut)
-
-    // Library mismatch dialog state
-    var libraryMismatchToShow by remember { mutableStateOf<SyncState.LibraryMismatch?>(null) }
-
-    // Detect library mismatch from sync state
-    LaunchedEffect(syncState) {
-        if (syncState is SyncState.LibraryMismatch) {
-            libraryMismatchToShow = syncState as SyncState.LibraryMismatch
-        }
-    }
-
-    // Library mismatch dialog
-    libraryMismatchToShow?.let { mismatch ->
-        ListenUpDestructiveDialog(
-            onDismissRequest = { libraryMismatchToShow = null },
-            title = stringResource(Res.string.shell_library_changed),
-            text =
-                if (mismatch.hasPendingChanges) {
-                    stringResource(Res.string.shell_the_servers_library_has_changed) +
-                        "Would you like to resync with the new library?"
-                } else {
-                    "The server's library has changed. Your local data will be refreshed to match."
-                },
-            confirmText = if (mismatch.hasPendingChanges) "Discard & Resync" else "Resync",
-            onConfirm = {
-                libraryMismatchToShow = null
-                scope.launch {
-                    val _ = syncRepository.resetForNewLibrary(mismatch.actualLibraryId)
-                }
-            },
-            dismissText = stringResource(Res.string.common_cancel),
-            onDismiss = { libraryMismatchToShow = null },
-        )
-    }
 
     // Adaptive navigation surface for the current window size.
     val navType = shellNavType(currentWindowAdaptiveInfoV2().windowSizeClass)

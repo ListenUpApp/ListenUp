@@ -36,6 +36,7 @@ internal class TvPlaces(
         private set
 
     private val items = mutableStateMapOf<String, String>().apply { putAll(items) }
+
     /** What has the focus at this moment, which is nothing on this page while something covers it. */
     private var focused: Pair<String, String>? = null
     private val requesters = mutableMapOf<String, FocusRequester>()

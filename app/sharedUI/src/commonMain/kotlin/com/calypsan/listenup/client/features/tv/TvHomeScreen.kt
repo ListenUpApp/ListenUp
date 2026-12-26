@@ -134,6 +134,7 @@ internal fun TvHomeScreen(
     person: TvPerson?,
     isPlaying: Boolean,
     actions: TvHomeActions,
+    isCovered: Boolean = false,
 ) {
     val places = rememberTvPlaces()
     val scroll = rememberScrollState()
@@ -145,10 +146,10 @@ internal fun TvHomeScreen(
 
     val start = if (content is TvHomeContent.Arriving) TOP_BAR else rows.keys.first { it != TOP_BAR || rows.size == 1 }
 
-    KeepFocus(places, rows, start = start, hasMoved = { hasMoved }, isCovered = isFaceOpen)
+    KeepFocus(places, rows, start = start, hasMoved = { hasMoved }, isCovered = isFaceOpen || isCovered)
     FollowFocus(places, scroll, tops, firstRows = setOf(TOP_BAR, NOTICE, REEL, MESSAGE))
 
-    PlatformBackHandler(enabled = !isFaceOpen) {
+    PlatformBackHandler(enabled = !isFaceOpen && !isCovered) {
         val items = rows.getValue(start)
         if (places.row == start && places.itemOf(start, items) == items.first()) {
             actions.leave()
@@ -168,7 +169,7 @@ internal fun TvHomeScreen(
                         .onPreviewKeyEvent { event ->
                             if (event.key in Arrows) hasMoved = true
                             false
-                        }.then(if (isFaceOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                        }.then(if (isFaceOpen || isCovered) Modifier.clearAndSetSemantics {} else Modifier)
                         .verticalScroll(scroll)
                         .padding(top = PageTop, bottom = 40.dp),
             ) {

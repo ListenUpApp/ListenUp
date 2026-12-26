@@ -156,7 +156,10 @@ private fun Strip(
                     .tvRow(places, name),
         ) {
             itemsIndexed(keys, key = { _, key -> key }) { index, key ->
-                item(key, Modifier.tvItem(places, name, key, isPlace = key == placeKey, ends = RowEnds(index, keys.size)))
+                item(
+                    key,
+                    Modifier.tvItem(places, name, key, isPlace = key == placeKey, ends = RowEnds(index, keys.size)),
+                )
             }
         }
     }
@@ -188,7 +191,9 @@ private fun RowItem(
                 .semantics { contentDescription = spoken },
     ) {
         picture(isFocused)
-        Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics {}) { caption(isFocused) }
+        Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics {}) {
+            caption(isFocused)
+        }
     }
 }
 

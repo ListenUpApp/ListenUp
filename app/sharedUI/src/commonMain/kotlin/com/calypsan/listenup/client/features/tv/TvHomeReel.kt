@@ -231,7 +231,11 @@ private fun ReelWords(book: TvReelBook) {
             }
         }
         (book.note as? TvNote.NextIn)?.let {
-            Text(stringResource(Res.string.tv_you_finished, it.finishedTitle), style = TvText.small, color = quietColor())
+            Text(
+                stringResource(Res.string.tv_you_finished, it.finishedTitle),
+                style = TvText.small,
+                color = quietColor(),
+            )
         }
     }
 }

@@ -96,6 +96,7 @@ import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.util.LocalUnsavedWorkHolds
 import com.calypsan.listenup.client.design.util.UnsavedWorkHolds
 import com.calypsan.listenup.client.device.DeviceContext
+import com.calypsan.listenup.client.features.tv.TvMediaKeys
 import com.calypsan.listenup.client.navigation.entries.adminEntries
 import com.calypsan.listenup.client.navigation.entries.bookEntries
 import com.calypsan.listenup.client.navigation.entries.contributorEntries
@@ -374,6 +375,16 @@ private fun AuthenticatedNavigation(
     // own sign-out does.
     val onSignOut: () -> Unit = { scope.launch { signOut(logoutUseCase, errorBus) } }
 
+    val shell =
+        ShellWiring(
+            currentDestination = { currentShellDestination },
+            onDestinationChange = { currentShellDestination = it },
+            readiness = { readiness },
+            onSignOut = onSignOut,
+            onOpenSearch = searchRequests::request,
+            holdsUnsavedWork = { unsavedWork.isHeld },
+        )
+
     ShareLinkEffect(
         serverConfig = serverConfig,
         backStack = backStack,
@@ -438,15 +449,7 @@ private fun AuthenticatedNavigation(
                                     entryProvider =
                                         authenticatedNavEntries(
                                             backStack = backStack,
-                                            shell =
-                                                ShellWiring(
-                                                    currentDestination = { currentShellDestination },
-                                                    onDestinationChange = { currentShellDestination = it },
-                                                    readiness = { readiness },
-                                                    onSignOut = onSignOut,
-                                                    onOpenSearch = searchRequests::request,
-                                                    holdsUnsavedWork = { unsavedWork.isHeld },
-                                                ),
+                                            shell = shell,
                                             nowPlayingViewModel = nowPlayingViewModel,
                                             startupViewModel = startupViewModel,
                                             scope = scope,
@@ -465,6 +468,7 @@ private fun AuthenticatedNavigation(
 
                     AuthenticatedNavOverlays(
                         backStack = backStack,
+                        shell = shell,
                         snackbarHostState = snackbarHostState,
                         nowPlayingViewModel = nowPlayingViewModel,
                         readiness = readiness,
@@ -488,7 +492,20 @@ private fun LibrarySurface(
     screens: @Composable BoxScope.() -> Unit,
 ) {
     ApproveDeviceHost(backStack, thisDevice = deviceNoun(koinInject())) {
-        AppKeyboardShortcuts(nowPlayingViewModel, backStack, searchRequests) { screens() }
+        AppKeyboardShortcuts(nowPlayingViewModel, backStack, searchRequests) {
+            if (LocalDeviceContext.current.isLeanback) {
+                val player by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
+                TvMediaKeys(
+                    book = player as? PlayerUiState.Loaded,
+                    onSkip = { forward ->
+                        if (forward) nowPlayingViewModel.skipForward() else nowPlayingViewModel.skipBack()
+                    },
+                    content = screens,
+                )
+            } else {
+                screens()
+            }
+        }
     }
 }
 
@@ -562,6 +579,7 @@ private fun authenticatedNavEntries(
         onSignOut = shell.onSignOut,
         onContinueToPartialLibrary = startupViewModel::onContinueToPartialLibrary,
         pendingSelectionExit = pendingSelectionExit,
+        onOpenSearch = shell.onOpenSearch,
     )
     librarySetupEntry(
         backStack = backStack,
@@ -680,6 +698,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
 @Composable
 private fun BoxScope.AuthenticatedNavOverlays(
     backStack: NavBackStack<NavKey>,
+    shell: ShellWiring,
     snackbarHostState: SnackbarHostState,
     nowPlayingViewModel: PlayerViewModel,
     readiness: LibraryReadiness,
@@ -705,6 +724,8 @@ private fun BoxScope.AuthenticatedNavOverlays(
     NowPlayingHost(
         isShellShowing = backStack.lastOrNull() == Shell,
         isReaderShowing = backStack.lastOrNull().coversPlayer,
+        isTvHomeShowing =
+            LocalDeviceContext.current.isLeanback && top == Shell && shell.currentDestination() == ShellDestination.Home,
         snackbarHostState = snackbarHostState,
         onNavigateToSeries = { seriesId ->
             backStack.add(SeriesDetail(seriesId))
@@ -712,7 +733,15 @@ private fun BoxScope.AuthenticatedNavOverlays(
         onNavigateToContributor = { contributorId ->
             backStack.add(ContributorDetail(contributorId))
         },
-        navigation = remember(backStack) { backStack.playerNavigation() },
+        navigation =
+            remember(backStack) {
+                backStack.playerNavigation().copy(
+                    onOpenHome = {
+                        backStack.popBackTo(Shell)
+                        shell.onDestinationChange(ShellDestination.Home)
+                    },
+                )
+            },
         viewModel = nowPlayingViewModel,
         onBarFootprintChanged = onBarFootprintChanged,
     )

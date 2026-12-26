@@ -123,7 +123,10 @@ internal fun SpeedPanel(
                         text = PlaybackPresets.speedLabel(choice),
                         onClick = { onSpeed(choice) },
                         isChosen = PlaybackPresets.speedLabel(choice) == PlaybackPresets.speedLabel(speed),
-                        modifier = Modifier.weight(1f).then(if (choice == start) Modifier.focusRequester(first) else Modifier),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .then(if (choice == start) Modifier.focusRequester(first) else Modifier),
                     )
                 }
             }
@@ -170,7 +173,10 @@ internal fun SleepPanel(
                         PadKey(
                             text = stringResource(Res.string.player_extend_minutes, minutes),
                             onClick = { actions.extend(minutes) },
-                            modifier = Modifier.weight(1f).then(if (index == 0) Modifier.focusRequester(first) else Modifier),
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .then(if (index == 0) Modifier.focusRequester(first) else Modifier),
                         )
                     }
                 }

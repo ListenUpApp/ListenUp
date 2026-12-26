@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.navigation.PinSetup
+import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.design.components.ProfileMenuEntry
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
 import com.calypsan.listenup.client.presentation.profiles.PinOffer
@@ -8,6 +9,7 @@ import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.features.bookdetail.BookDetailPlatformActions
 import com.calypsan.listenup.client.navigation.BookEdit
@@ -75,8 +77,28 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
     onSignOut: () -> Unit,
     onContinueToPartialLibrary: () -> Unit,
     pendingSelectionExit: PendingSelectionExit,
+    onOpenSearch: () -> Unit,
 ) {
     entry<Shell> {
+        val isTelevision = LocalDeviceContext.current.isLeanback
+        val homePlaces = rememberSaveableStateHolder()
+        if (isTelevision && currentShellDestination() == ShellDestination.Home) {
+            homePlaces.SaveableStateProvider(ShellDestination.Home.route) {
+                TvHomeEntry(
+                    backStack = backStack,
+                    player = nowPlayingViewModel,
+                    openLibrary = { onDestinationChange(ShellDestination.Library) },
+                    openSearch = {
+                        // Search lies over the Library here, which Back then leads out of.
+                        onDestinationChange(ShellDestination.Library)
+                        onOpenSearch()
+                    },
+                )
+            }
+            return@entry
+        }
+        PlatformBackHandler(enabled = isTelevision) { onDestinationChange(ShellDestination.Home) }
+
         // Read the hoisted state INSIDE the entry content (not as a captured parameter) so the
         // shell recomposes when the selected tab or readiness changes. NavDisplay does not
         // re-invoke this entry builder when only those values change (the Shell back-stack key is
@@ -144,7 +166,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                     backStack.add(BrowseFacet(kind = FacetKind.Tag, facetId = tagId, facetName = tagName))
                 },
                 onAdminClick =
-                    if (!LocalDeviceContext.current.isLeanback) {
+                    if (!isTelevision) {
                         { backStack.add(Admin()) }
                     } else {
                         null
@@ -268,7 +290,7 @@ private fun rememberBookSharer(): (bookId: String, title: String) -> Unit {
 
 /** The avatar menu's row about the people here, or null on a server without PINs, where nobody can share a device. */
 @Composable
-private fun profileMenuEntry(
+internal fun profileMenuEntry(
     backStack: NavBackStack<NavKey>,
     player: PlayerViewModel,
 ): ProfileMenuEntry? {

@@ -29,8 +29,7 @@ class HeldSkipTest :
                 10 * MINUTE
         }
 
-        fun TestScope.held(seeks: MutableList<Long>) =
-            HeldSkip(backgroundScope, positionMs = { 12 * MINUTE }, seek = { seeks += it })
+        fun TestScope.held(seeks: MutableList<Long>) = HeldSkip(backgroundScope, positionMs = { 12 * MINUTE }, seek = { seeks += it })
 
         test("a press alone goes nowhere further") {
             runTest {

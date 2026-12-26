@@ -479,8 +479,14 @@ private fun PlayRow(
                         val seconds = if (direction < 0) settings.skipBackSec else settings.skipForwardSec
                         when {
                             direction == 0 -> {}
-                            event.type == KeyEventType.KeyUp -> held.released()
-                            held.pressed(direction * seconds * 1_000L, span) -> skip(direction)
+
+                            event.type == KeyEventType.KeyUp -> {
+                                held.released()
+                            }
+
+                            held.pressed(direction * seconds * 1_000L, span) -> {
+                                skip(direction)
+                            }
                         }
                         val isUp = event.key == Key.DirectionUp
                         if (isUp && event.type == KeyEventType.KeyDown) actions.book()

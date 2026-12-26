@@ -142,7 +142,11 @@ internal fun TvLine(
         drawRoundRect(track, cornerRadius = round)
         val done = progress().coerceIn(0f, 1f) * size.width
         // Never narrower than it is high: a sliver would not read as a line.
-        if (done > 0f) drawRoundRect(fill, size = Size(done.coerceAtLeast(size.height), size.height), cornerRadius = round)
+        if (done >
+            0f
+        ) {
+            drawRoundRect(fill, size = Size(done.coerceAtLeast(size.height), size.height), cornerRadius = round)
+        }
     }
 }
 

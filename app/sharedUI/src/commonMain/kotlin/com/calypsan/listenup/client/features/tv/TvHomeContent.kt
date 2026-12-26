@@ -158,7 +158,12 @@ private fun readyContent(
     val failed = home.continueListeningError != null
     return when {
         started.isNotEmpty() || failed -> {
-            booksContent(home, sources, TvReel(TvReel.Kind.ContinueListening, started).takeIf { started.isNotEmpty() }, recent)
+            booksContent(
+                home,
+                sources,
+                TvReel(TvReel.Kind.ContinueListening, started).takeIf { started.isNotEmpty() },
+                recent,
+            )
         }
 
         home.isLibraryArriving -> {
@@ -186,7 +191,11 @@ private fun booksContent(
     recent: List<TvBook>,
 ): TvHomeContent.Books {
     val inReel = reel?.books.orEmpty().map { it.book.id }
-    val upNext = home.upNext.map { it.toTvBook() }.filterNot { it.id in inReel }.distinctBy { it.id }
+    val upNext =
+        home.upNext
+            .map { it.toTvBook() }
+            .filterNot { it.id in inReel }
+            .distinctBy { it.id }
     val others = (sources.others as? CurrentlyListeningUiState.Ready)?.sessions.orEmpty()
     return TvHomeContent.Books(
         reel = reel,
