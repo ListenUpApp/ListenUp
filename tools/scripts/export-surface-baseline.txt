@@ -906,6 +906,8 @@ PlayerSheetState
 PlayerUiState
 PlayerUiState_SealedType
 PlayerViewModel
+PlayingPart
+PlayingParts
 PreparePurpose
 PreparedPlayback
 PrimaryAction
