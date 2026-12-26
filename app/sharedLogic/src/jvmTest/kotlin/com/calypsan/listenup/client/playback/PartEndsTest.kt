@@ -96,6 +96,17 @@ class PartEndsTest :
             }
         }
 
+        test("a rewind after a long pause stays inside the part") {
+            partSpec(autoRewinds = true) {
+                hears(lastStory, to = STORY_ENDS + 3_000)
+                pause()
+                idle(120 * MIN)
+                session.session.playPause()
+                testScope.runCurrent()
+                player.positionMs.value shouldBe STORY_ENDS
+            }
+        }
+
         test("a place another device reached in another part decides what Play plays") {
             partSpec {
                 hears(firstStory, to = 10 * MIN)

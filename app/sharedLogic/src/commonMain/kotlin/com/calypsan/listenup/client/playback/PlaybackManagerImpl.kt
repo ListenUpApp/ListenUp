@@ -269,7 +269,7 @@ internal class PlaybackManagerImpl(
         // AudioPlayer handle needed to actually seek. Re-registered every call so the closure
         // always captures the CURRENT session's player, never a stale one from a prior book.
         reporter.onAutoRewindSeek = { rewindMs ->
-            val newPositionMs = (currentPositionMs.value - rewindMs).coerceAtLeast(0L)
+            val newPositionMs = reporter.withinPart(bookId, currentPositionMs.value - rewindMs)
             player.seekTo(newPositionMs)
             updatePosition(newPositionMs)
         }
