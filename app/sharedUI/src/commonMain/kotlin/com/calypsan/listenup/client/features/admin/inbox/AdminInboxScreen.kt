@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.TwoPaneMinWidth
 import com.calypsan.listenup.client.design.components.BookCoverImage
@@ -126,6 +128,9 @@ fun AdminInboxScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Editing a book from here can clear an issue, and the ViewModel outlives the trip to the editor, so
+    // every return asks again.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.loadScanIssues() }
     val snackbarHostState = remember { SnackbarHostState() }
     var showReleaseConfirmation by remember { mutableStateOf(false) }
 

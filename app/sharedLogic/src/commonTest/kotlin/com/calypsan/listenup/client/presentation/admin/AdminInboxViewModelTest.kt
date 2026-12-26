@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.admin
 
+import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.scan.ScanIssue
 import com.calypsan.listenup.api.dto.scan.ScanIssueReason
 import com.calypsan.listenup.api.error.CollectionError
@@ -562,6 +563,36 @@ class AdminInboxViewModelTest :
                 ready.scanIssues.single().rootRelPath shouldBe "Author/No Audio Here"
                 withClue("issues with no held books is a POPULATED inbox, not an empty one") {
                     ready.isEmpty shouldBe false
+                }
+            }
+        }
+
+        test("coming back to the inbox drops an issue that has cleared, without a loading flash") {
+            runTest(dispatcher) {
+                val f = Fixture()
+                f.inbox.scanIssues =
+                    AppResult.Success(
+                        [
+                            ScanIssue(
+                                id = "i1",
+                                rootRelPath = "H. G. Wells/The Time Machine",
+                                reason = ScanIssueReason.NO_RECOGNIZED_AUDIO,
+                                detail = null,
+                                firstSeenAt = 1L,
+                                lastSeenAt = 2L,
+                            ),
+                        ],
+                    )
+                val vm = f.build()
+                vm.state.test {
+                    var shown = awaitItem()
+                    while ((shown as? AdminInboxUiState.Ready)?.scanIssues.isNullOrEmpty()) shown = awaitItem()
+
+                    f.inbox.scanIssues = AppResult.Success([])
+                    vm.loadScanIssues()
+
+                    awaitItem().shouldBeInstanceOf<AdminInboxUiState.Ready>().scanIssues shouldBe []
+                    cancelAndIgnoreRemainingEvents()
                 }
             }
         }

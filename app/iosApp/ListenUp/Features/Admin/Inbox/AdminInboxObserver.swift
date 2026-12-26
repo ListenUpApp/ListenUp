@@ -29,6 +29,8 @@ final class AdminInboxObserver {
     // MARK: - Actions
 
     func reload() { viewModel.loadInboxBooks() }
+    /// Asks again which folders could not be imported; the list on screen stays until the answer arrives.
+    func reloadScanIssues() { viewModel.loadScanIssues() }
     func toggleBookSelection(bookId: String) { viewModel.toggleBookSelection(bookId: bookId) }
     func selectAll() { viewModel.selectAll() }
     func clearSelection() { viewModel.clearSelection() }
