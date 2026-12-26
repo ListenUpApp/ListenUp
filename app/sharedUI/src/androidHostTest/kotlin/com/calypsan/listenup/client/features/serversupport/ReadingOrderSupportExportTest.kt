@@ -58,6 +58,8 @@ import org.koin.core.context.stopKoin
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.calypsan.listenup.client.testing.AtFontScale
+import androidx.compose.ui.test.performScrollTo
 
 private const val REASON = "Needs ListenUp server 0.9.21 or newer"
 private const val NEW_ORDER = "New reading order"
@@ -93,6 +95,9 @@ class ReadingOrderSupportExportTest(
 
     @Test
     fun plusOld() = series("12-series-plus-old", oz, tooOld)
+
+    @Test
+    fun plusOldLargest() = series("12-series-plus-old-largest", oz, tooOld, fontScale = 2f)
 
     @Test
     fun plusNew() = series("12-series-plus-new", oz, FeatureAvailability.Available)
@@ -180,9 +185,13 @@ class ReadingOrderSupportExportTest(
         name: String,
         page: SeriesDetailUiState.Ready,
         makingOrders: FeatureAvailability,
+        fontScale: Float = 1f,
         then: () -> Unit = {},
     ) {
-        composeRule.showForPicture(isDark) { SeriesPage(page.copy(makingOrders = makingOrders)) }
+        composeRule.showForPicture(isDark) {
+            AtFontScale(fontScale) { SeriesPage(page.copy(makingOrders = makingOrders)) }
+        }
+        if (fontScale > 1f) composeRule.onNodeWithText(REASON).performScrollTo()
         then()
         save(name)
     }
