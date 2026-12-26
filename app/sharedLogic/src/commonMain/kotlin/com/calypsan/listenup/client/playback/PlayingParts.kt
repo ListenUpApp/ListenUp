@@ -31,6 +31,9 @@ class PlayingParts internal constructor(
     /** The book whose choice has not started yet. */
     private val justChosen = atomic<BookId?>(null)
 
+    /** The book whose choice has not been prepared yet, so that the player still holds what was chosen before. */
+    private val unprepared = atomic<BookId?>(null)
+
     /** What each book last sounded as; a null part is the book itself. */
     private val heard = atomic(emptyMap<BookId, PlayingPart?>())
 
@@ -47,6 +50,7 @@ class PlayingParts internal constructor(
     internal fun choose(part: PlayingPart) {
         chosenBook.value = null
         justChosen.value = part.bookId
+        unprepared.value = part.bookId
         loaded.value = part
     }
 
@@ -62,6 +66,7 @@ class PlayingParts internal constructor(
     ) {
         chosenBook.value = bookId to atMs
         justChosen.value = bookId
+        unprepared.value = bookId
         loaded.value = null
     }
 
@@ -72,6 +77,7 @@ class PlayingParts internal constructor(
     ) {
         chooseBook(bookId, atMs)
         justChosen.value = null
+        unprepared.value = null
         heard.update { it + (bookId to null) }
     }
 
@@ -86,6 +92,7 @@ class PlayingParts internal constructor(
     internal fun clear() {
         chosenBook.value = null
         justChosen.value = null
+        unprepared.value = null
         loaded.value = null
     }
 
@@ -112,10 +119,16 @@ class PlayingParts internal constructor(
         loaded.value = part
         if (part != null) chosenBook.value = null
         if (justChosen.value != bookId) justChosen.value = null
+        unprepared.value = null
     }
 
-    /** [bookId] starts to sound as what was chosen. */
+    /**
+     * [bookId] starts to sound as what was chosen. While that is still being prepared, a headset can only start what the
+     * player has: the part before it.
+     */
     internal fun started(bookId: BookId) {
+        val isAnother = of(bookId)?.entryId != heardAs(bookId)?.entryId
+        if (unprepared.value == bookId && isAnother) return
         if (justChosen.value == bookId) justChosen.value = null
         heard.update { it + (bookId to of(bookId)) }
     }

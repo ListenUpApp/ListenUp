@@ -154,6 +154,30 @@ class PartEndsTest :
             }
         }
 
+        test("a headset that plays while another part loads still plays the one before") {
+            partSpec(serviceSaves = true) {
+                startService()
+                hears(lastStory, to = 90 * MIN)
+                server.hold()
+                session.session.partPlay.play(onRecord(firstStory))
+                testScope.runCurrent()
+
+                // A headset reaches the player itself, which the service hears.
+                tracker.onPlaybackStarted(tales, 90 * MIN, speed = 1f, durationMs = TALES_MS)
+                testScope.runCurrent()
+                tracker.parts.soundingAs(tales).shouldBeNull()
+                place(tales).readingOrderEntryId shouldBe lastStory.value
+                place(tales).positionMs shouldBe 90 * MIN
+
+                server.release()
+                testScope.runCurrent()
+                player.positionMs.value shouldBe STORY_STARTS
+                heard(5_000)
+                tracker.parts.soundingAs(tales)?.entryId shouldBe firstStory
+                place(tales).readingOrderEntryId shouldBe firstStory.value
+            }
+        }
+
         test("paused in the end credits, it goes on from there, with no jump back to the place that was saved") {
             partSpec {
                 hears(lastStory, to = TALES_MS - 20_000)

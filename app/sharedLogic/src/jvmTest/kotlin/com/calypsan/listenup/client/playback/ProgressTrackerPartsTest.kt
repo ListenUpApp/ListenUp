@@ -193,6 +193,11 @@ class ProgressTrackerPartsTest :
                 stored().positionMs shouldBe 40_000
                 stored().readingOrderEntryId shouldBe "first"
 
+                // What the player still holds is started again before the next part is prepared.
+                starts(at = 41_000)
+                stored().positionMs shouldBe 41_000
+                stored().readingOrderEntryId shouldBe "first"
+
                 tracker.parts.settle(WINTER_TALES, last)
                 starts(at = HOUR)
                 stored().readingOrderEntryId shouldBe "last"
