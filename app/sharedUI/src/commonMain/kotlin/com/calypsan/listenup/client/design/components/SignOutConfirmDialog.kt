@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.design.components
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import listenup.composeapp.generated.resources.profiles_sign_out_text_streaming
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +67,16 @@ private fun SharedSignOutDialog(
         focusDismissFirst = true,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(stringResource(Res.string.profiles_sign_out_text, profiles.device))
+            Text(
+                stringResource(
+                    if (LocalDeviceContext.current.supportsDownloads) {
+                        Res.string.profiles_sign_out_text
+                    } else {
+                        Res.string.profiles_sign_out_text_streaming
+                    },
+                    profiles.device,
+                ),
+            )
             FilledTonalButton(
                 onClick = {
                     haptics.press()

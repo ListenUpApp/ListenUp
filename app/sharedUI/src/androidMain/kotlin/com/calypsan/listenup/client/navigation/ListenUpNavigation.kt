@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import com.calypsan.listenup.client.features.rest.RestOverPlayingBook
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.profiles_device_tablet
 import listenup.composeapp.generated.resources.profiles_device_tv
@@ -308,6 +309,7 @@ private fun AuthenticatedNavigation(
 
     // ViewModels for shortcut action handling
     val nowPlayingViewModel: PlayerViewModel = koinViewModel()
+    RestOverPlayingBook(nowPlayingViewModel)
 
     // Mini-player clearance: the bar is the producer of its own footprint, the detail screens
     // are the consumers via LocalNowPlayingInsets. The bar is "visible" (and thus reserves space)

@@ -227,7 +227,6 @@ internal fun NowPlayingHost(
                 onMenuItem = { item -> viewModel.onMenuItem(item, onNavigateToSeries, onNavigateToContributor) },
                 onCardAction = viewModel::onCardAction,
                 onRate = viewModel::rate,
-                isTv = isTv,
                 onChapterPanelShown = { showsChapterPanel = it },
             )
         }

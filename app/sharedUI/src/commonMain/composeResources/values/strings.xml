@@ -2709,6 +2709,7 @@ One beautiful library.</string>
     <string name="profiles_add_waiting_text">Someone who runs your server has to approve it first. Once they have, add yourself here again.</string>
     <string name="profiles_add_waiting_title">Your account is waiting for approval</string>
     <string name="profiles_again_text">ListenUp can’t open %1$s’s library on this %2$s. Signing in brings it back from your server. Books will need downloading again.</string>
+    <string name="profiles_again_text_streaming">ListenUp can’t open %1$s’s library on this %2$s. Signing in brings it back from your server.</string>
     <string name="profiles_again_title">%1$s needs to sign in again</string>
     <string name="profiles_back_to_list">Back to profiles</string>
     <string name="profiles_back_to_pin">Back to keypad</string>
@@ -2768,6 +2769,7 @@ One beautiful library.</string>
     <string name="profiles_password_no_pin_title">First, a PIN for %1$s</string>
     <string name="profiles_password_no_server">ListenUp can’t reach your server. Try again in a moment.</string>
     <string name="profiles_password_too_many">Too many tries. Wait a few minutes, then try again.</string>
+    <string name="profiles_password_type">Type the password</string>
     <string name="profiles_password_wrong">That password isn’t right. Try again.</string>
     <string name="profiles_pin_about">Your PIN opens your profile on a device you share. It doesn’t lock ListenUp on a phone or tablet that is only yours.</string>
     <string name="profiles_pin_about_set">Your PIN opens your profile on a device you share. It works on every device you’re added to.</string>
@@ -2790,6 +2792,7 @@ One beautiful library.</string>
     <string name="profiles_pin_entered_a11y">%1$d of 4 digits entered</string>
     <string name="profiles_pin_forgot">Forgot PIN?</string>
     <string name="profiles_pin_is_new">Your PIN was changed on another device. Enter the new one.</string>
+    <string name="profiles_pin_number_keys">You can also use the number keys on your remote.</string>
     <string name="profiles_pin_prompt">Enter your PIN</string>
     <string name="profiles_pin_section">PIN</string>
     <string name="profiles_pin_setup_text">ListenUp will ask for your PIN when someone switches to you on a shared device. It isn’t a lock for the app. This %1$s still opens straight to your library.</string>
@@ -2801,11 +2804,13 @@ One beautiful library.</string>
     <string name="profiles_remove_anyway">Remove anyway</string>
     <string name="profiles_remove_confirm">Remove</string>
     <string name="profiles_remove_text">This removes their library and downloads from this %1$s. Their account and their place in every book stay on your server.</string>
+    <string name="profiles_remove_text_streaming">This removes their library from this %1$s. Their account and their place in every book stay on your server.</string>
     <string name="profiles_remove_title">Remove %1$s from this %2$s?</string>
     <string name="profiles_remove_unsent_text">Some of what %1$s did offline hasn’t reached your server yet. Removing them now loses it.</string>
     <string name="profiles_remove_unsent_title">Remove %1$s anyway?</string>
     <string name="profiles_sign_out_switch">Switch profile instead</string>
     <string name="profiles_sign_out_text">This removes your library and downloads from this %1$s. Other profiles stay.</string>
+    <string name="profiles_sign_out_text_streaming">This removes your library from this %1$s. Other profiles stay.</string>
     <string name="profiles_sign_out_title">Sign out %1$s?</string>
     <string name="profiles_stop_confirm">Stop adding</string>
     <string name="profiles_stop_keep">Keep going</string>

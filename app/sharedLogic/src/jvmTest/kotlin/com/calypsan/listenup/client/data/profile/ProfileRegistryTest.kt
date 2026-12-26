@@ -98,6 +98,18 @@ class ProfileRegistryTest :
             registry.atStart() shouldBe ben
         }
 
+        test("a device that always asks who is listening does so once it knows of somebody") {
+            val registry = ProfileRegistry(folder())
+            registry.atStart(alwaysAsks = true) shouldBe ProfileHome.Original
+
+            registry.describe(ProfileHome.Original, annaHerself)
+            registry.atStart(alwaysAsks = true) shouldBe null
+            registry.atStart() shouldBe ProfileHome.Original
+
+            registry.describe(ProfileHome.Original, null)
+            registry.atStart(alwaysAsks = true) shouldBe ProfileHome.Original
+        }
+
         test("a damaged file puts everyone with a folder back on the list, behind their PINs") {
             val dir = folder()
             SystemFileSystem.createDirectories(profileFolder(dir, ben))

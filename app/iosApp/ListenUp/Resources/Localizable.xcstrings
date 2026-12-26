@@ -29789,6 +29789,17 @@
         }
       }
     },
+    "profiles.again_text_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t open %1$@’s library on this %2$@. Signing in brings it back from your server."
+          }
+        }
+      }
+    },
     "profiles.again_title": {
       "extractionState": "manual",
       "localizations": {
@@ -30438,6 +30449,17 @@
         }
       }
     },
+    "profiles.password_type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the password"
+          }
+        }
+      }
+    },
     "profiles.password_wrong": {
       "extractionState": "manual",
       "localizations": {
@@ -30680,6 +30702,17 @@
         }
       }
     },
+    "profiles.pin_number_keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also use the number keys on your remote."
+          }
+        }
+      }
+    },
     "profiles.pin_prompt": {
       "extractionState": "manual",
       "localizations": {
@@ -30801,6 +30834,17 @@
         }
       }
     },
+    "profiles.remove_text_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes their library from this %1$@. Their account and their place in every book stay on your server."
+          }
+        }
+      }
+    },
     "profiles.remove_title": {
       "extractionState": "manual",
       "localizations": {
@@ -30852,6 +30896,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This removes your library and downloads from this %1$@. Other profiles stay."
+          }
+        }
+      }
+    },
+    "profiles.sign_out_text_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes your library from this %1$@. Other profiles stay."
           }
         }
       }

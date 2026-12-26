@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.profile
 
+import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.api.result.AppResult
 
 /** What a platform does around a change of profile, so nothing on it still holds the previous person's objects. */
@@ -27,6 +28,9 @@ internal interface ProfileGraphs {
 internal interface ProfileAccount {
     /** Whoever is signed in here, or null when nobody is. */
     suspend fun person(): ProfilePerson?
+
+    /** [person], now and whenever that changes. */
+    fun observePerson(): Flow<ProfilePerson?>
 
     /** The server this profile is on, or null when it has none. */
     suspend fun server(): KnownServer?

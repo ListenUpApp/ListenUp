@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.profile
 
+import com.calypsan.listenup.client.features.rest.ScreenRest
+import com.calypsan.listenup.client.features.rest.ProvideScreenRest
 import org.koin.compose.viewmodel.koinViewModel
 import com.calypsan.listenup.client.features.auth.ResetPasswordScreen
 import com.calypsan.listenup.client.navigation.deviceNoun
@@ -52,6 +54,8 @@ import kotlinx.coroutines.launch
  * It opens [MainActivity] once a library is open.
  */
 class ProfilesActivity : ComponentActivity() {
+    private val rest = ScreenRest()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -65,9 +69,16 @@ class ProfilesActivity : ComponentActivity() {
         }
         setContent {
             PostureProvider {
-                ProvideMotionPreferences { Profiles(screens) }
+                ProvideMotionPreferences {
+                    ProvideScreenRest(rest) { Profiles(screens) }
+                }
             }
         }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        rest.touched()
     }
 
     override fun onNewIntent(intent: Intent) {

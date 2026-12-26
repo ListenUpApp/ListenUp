@@ -141,7 +141,22 @@ class DeviceScreens internal constructor(
 
     fun choose(id: String) {
         val face = shownFace(id) ?: return
-        screen.value = if (face.needsSignIn) people(PeopleQuestion.SignInAgain(face)) else DeviceScreen.EnterPin(face)
+        val home = homeOf(id) ?: return
+        when {
+            face.needsSignIn -> screen.value = people(PeopleQuestion.SignInAgain(face))
+            device.opensWithoutPin(home) -> openOnlyPerson(home, face)
+            else -> screen.value = DeviceScreen.EnterPin(face)
+        }
+    }
+
+    private fun openOnlyPerson(
+        home: ProfileHome,
+        face: ProfileFace,
+    ) = act {
+        opening = face
+        if (device.openOnlyPerson(home) != DeviceAnswer.Done) {
+            screen.value = people(PeopleNotice.CouldNotOpen(face.firstName))
+        }
     }
 
     /** Someone new signs in, or first makes an account if [withNewAccount]. */
@@ -621,6 +636,7 @@ class DeviceScreens internal constructor(
         offersNewAccount = device.server()?.takesNewAccounts == true,
         notice = notice,
         question = question,
+        lastId = device.last().faceId,
     )
 
     private fun people(question: PeopleQuestion) = people(notice = null, question = question)
