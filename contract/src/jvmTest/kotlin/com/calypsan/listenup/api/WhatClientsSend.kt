@@ -16,14 +16,16 @@ import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.serializer
 
 /**
- * Everything a client can send over RPC, by name: each method with its parameters (`PushService.unregisterToken(token)`),
- * and each field (`UserPreferencesPatch.bedtime`), enum value and sealed subtype its arguments can hold, however deep.
+ * Everything a client can send over RPC: each method with its parameters (`PushService.unregisterToken(token: String)`),
+ * and each field (`ChapterInput.partTitle: String?`), enum value and sealed subtype its arguments can hold, however
+ * deep. A type is the one on the wire, so a value class is what it wraps, and a set is a list.
  *
  * Read off the compiled services and their serializers, so nothing has to be kept in step by hand. An enum with a
  * serializer of its own passes for a plain string there, so its values come from the Kotlin type instead.
  *
- * Not seen: what goes over HTTP instead of RPC (uploads), a type or a meaning that changes under the same name, and
- * the values of a field that is a `String` in Kotlin too, such as a notification's type.
+ * Not seen: a meaning or a format that changes under the same name and type, two types that share a short name, and the
+ * values of a field that is a `String` in Kotlin too, such as a notification's type. What goes over HTTP instead of RPC
+ * is in the same record, compared with the server's routes by `NoRestSurfaceRegrowthRule`.
  */
 internal fun whatClientsSend(): Set<String> =
     buildSet {
@@ -32,7 +34,9 @@ internal fun whatClientsSend(): Set<String> =
         rpcServices().forEach { service ->
             service.declaredMemberFunctions.forEach { method ->
                 val parameters = method.valueParameters
-                add("${service.simpleName.orEmpty()}.${method.name}(${parameters.joinToString { it.name.orEmpty() }})")
+                val named =
+                    parameters.joinToString { "${it.name.orEmpty()}: ${serializer(it.type).descriptor.wireType()}" }
+                add("${service.simpleName.orEmpty()}.${method.name}($named)")
                 parameters.forEach { parameter ->
                     addPartsOf(serializer(parameter.type).descriptor, visited)
                     addDisguisedEnumsIn(parameter.type, visitedClasses)
@@ -50,7 +54,9 @@ private fun MutableSet<String>.addPartsOf(
     val parts = (0 until type.elementsCount).map { type.getElementName(it) to type.getElementDescriptor(it) }
     val names =
         when (type.kind) {
-            StructureKind.CLASS, SerialKind.ENUM -> parts.map { [name] -> "${type.shortName}.$name" }
+            StructureKind.CLASS -> parts.map { [name, part] -> "${type.shortName}.$name: ${part.wireType()}" }
+
+            SerialKind.ENUM -> parts.map { [name] -> "${type.shortName}.$name" }
 
             // The second element holds one element per subtype, named as its `type` on the wire.
             PolymorphicKind.SEALED -> parts[1].second.elementNames.map { "${type.shortName}:${it.shortName()}" }
@@ -60,6 +66,20 @@ private fun MutableSet<String>.addPartsOf(
     addAll(names)
     val isNew = type.kind == StructureKind.LIST || type.kind == StructureKind.MAP || visited.add(type.serialName)
     if (isNew && type.kind != SerialKind.ENUM) parts.forEach { [_, part] -> addPartsOf(part, visited) }
+}
+
+/** What a value of this type is on the wire: `Int`, `String?`, `List<ChapterInput>`. */
+@OptIn(ExperimentalSerializationApi::class)
+private fun SerialDescriptor.wireType(): String {
+    val type =
+        when {
+            isInline -> getElementDescriptor(0).wireType().removeSuffix("?")
+            kind == StructureKind.LIST -> "List<${getElementDescriptor(0).wireType()}>"
+            kind == StructureKind.MAP -> "Map<${getElementDescriptor(0).wireType()}, ${getElementDescriptor(1).wireType()}>"
+            kind is PrimitiveKind -> kind.toString().lowercase().replaceFirstChar(Char::uppercase)
+            else -> shortName
+        }
+    return if (isNullable || (isInline && getElementDescriptor(0).isNullable)) "$type?" else type
 }
 
 /** The values of each enum in [type], however deep, whose own serializer hides them from [addPartsOf]. */

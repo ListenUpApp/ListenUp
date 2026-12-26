@@ -35,14 +35,16 @@ class WhatClientsSendTest :
     FunSpec({
         val sent = whatClientsSend()
         val sections = recordedSections()
-        val recorded = sections.flatMap { it.lines }
+        val recorded = sections.flatMap { it.lines }.filterNot(HTTP_LINE::matches)
 
-        test("the reader sees methods, parameters, fields, enum values and subtypes") {
+        test("the reader sees methods, parameters, fields, their types, enum values and subtypes") {
             sent shouldContainAll
                 [
-                    "BookService.deleteBook(id)",
-                    "UpdateUserPreferencesRequest.bedtime",
-                    "BedtimePreferencesDto.startMinute",
+                    // A value class is what it wraps.
+                    "BookService.deleteBook(id: String)",
+                    "UpdateUserPreferencesRequest.bedtime: BedtimePreferencesDto?",
+                    "BedtimePreferencesDto.startMinute: Int",
+                    "SeriesService.reorderChildSeries(parentId: String, orderedChildIds: List<String>)",
                     "HardcoverShareMode.FINISHED_ONLY",
                     "ReadingOrderChoice:ReadingOrderChoice.UserMade",
                     // Its serializer writes a plain string.
@@ -140,8 +142,11 @@ class WhatClientsSendTest :
 
 private val METHOD_LINE = Regex("""(\w+Service\w*\.\w+)\(.*\)""")
 
+/** `POST /api/v1/admin/uploads`, which `NoRestSurfaceRegrowthRule` compares with the server's routes. */
+private val HTTP_LINE = Regex("""[A-Z]+ /\S+""")
+
 /** `BookService.deleteBook` of a line that records a method, or null for any other. */
-private val String.method: String? get() = METHOD_LINE.matchEntire(this)?.groupValues?.get(1)
+private val String.method: String? get() = METHOD_LINE.matchEntire(this)?.run { groupValues[1] }
 
 private const val RECORD = "what-clients-send.txt"
 private const val OLDEST = "v0.9.0"
@@ -166,9 +171,10 @@ private fun whatToDoAbout(missing: List<String>): String =
     |    ServerSupport.supports(it) or observe(it) says so;
     |  - under [harmless: why], if an older server ignoring or refusing it takes nothing from anyone.
     |Never add to a feature that is already released: the servers that have it don't have this. Make a new one.
-    |A method is listed with its parameters, so a new parameter makes a new line: record that one here, and put `- `
-    |before the old one, where it is. Ask the feature before sending the parameter, not before calling the method: an
-    |older server still does the rest.
+    |A method is listed with its parameters, and those and each field with their types, so a new parameter or a changed
+    |type makes a new line: record that one here, and put `- ` before the old one, where it is. Ask the feature before
+    |sending the parameter, not before calling the method: an older server still does the rest. It can't read another
+    |type at all, though, so better add a new field than change the type of one.
     |
     |${missing.joinToString("\n")}
     """.trimMargin()
@@ -210,7 +216,7 @@ private class Section(
             |with the `wireKey` and `since` of its ServerFeature.
             |  - Something new? Never add it here. The app would offer it on a server that has [$name] and not this.
             |    Make a new ServerFeature without `since`, in a section `[THAT_FEATURE] new`.
-            |  - A method with a new parameter? The same: that is a new line. Keep the old one here, with `- ` before it.
+            |  - A new parameter, or another type? The same: that is a new line. Keep the old one, with `- ` before it.
             |  - Gone from the contract? Keep its line, with `- ` before it.
             |  - A merge conflict in this heading? A release closed it meanwhile. Take main's section, and make a new
             |    feature for what your branch adds.
