@@ -112,15 +112,16 @@ internal fun partProgressOf(
 }
 
 /**
- * Whether this is a place reached in the part [entryId] itself, further in than a rewind goes. What was heard is stored
- * only at a pause, and the place while it plays, so another device can know this first.
+ * Whether this is a place reached in the part [entryId] itself, further in than a rewind goes and short of its end,
+ * where a skip leaves it with nothing heard. What was heard is stored only at a pause, and the place while it plays, so
+ * another device can know this first.
  */
 private fun SavedPlace?.isWellInto(
     part: BookStretch,
     entryId: ReadingOrderEntryId?,
 ): Boolean =
     this != null && entryId != null && this.entryId == entryId &&
-        positionMs > part.startMs + REWOUND_MS && positionMs < part.endMs
+        positionMs > part.startMs + REWOUND_MS && positionMs < part.endMs - AT_THE_END_MS
 
 /**
  * Where to go on in [part] when the listener picks it: the last place they reached inside it, or null when it starts at

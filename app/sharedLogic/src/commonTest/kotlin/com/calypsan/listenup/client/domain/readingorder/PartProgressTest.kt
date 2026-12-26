@@ -91,6 +91,15 @@ class PartProgressTest :
             progress(first).shouldBeInstanceOf<PartProgress.InProgress>()
         }
 
+        test("skipped to its end with nothing heard, it is not started") {
+            val entry = ReadingOrderEntryId("part")
+
+            fun leftAt(positionMs: Long) = partProgressOf(PART, BookListening(place = SavedPlace(positionMs, 1, entry)), entryId = entry)
+
+            leftAt(120 * MINUTE - 1) shouldBe PartProgress.NotStarted
+            leftAt(90 * MINUTE).shouldBeInstanceOf<PartProgress.InProgress>()
+        }
+
         // ── Where to go on ──────────────────────────────────────────────────────
 
         test("it goes on from the last place inside it: the latest heard, or the one saved since") {
