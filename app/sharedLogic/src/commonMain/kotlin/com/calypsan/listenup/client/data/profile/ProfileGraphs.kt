@@ -34,10 +34,10 @@ internal interface ProfileAccount {
     /** Puts an empty profile on [server], so whoever signs in next needn't find it. */
     suspend fun startOn(server: KnownServer)
 
-    /** From now on holds on to the password someone signs in with, for [typedPassword]. */
+    /** From now on holds on to the password someone signs in with or resets theirs to, for [typedPassword]. */
     fun holdTypedPassword()
 
-    /** The password they signed in with since [holdTypedPassword], or null when nobody has. */
+    /** The password the server took from them since [holdTypedPassword], or null when nobody has. */
     fun typedPassword(): String?
 
     /** Signs the same person in again, which proves it is them and brings a lapsed session back. */
@@ -48,6 +48,9 @@ internal interface ProfileAccount {
 
     /** Brings this device's copy of the PIN up to date with the account. */
     suspend fun refreshPin(): AppResult<Unit>
+
+    /** [refreshPin] while their library is closed. What is known of their server is normally read by a library opening. */
+    suspend fun refreshPinBehindTheList(): AppResult<Unit>
 
     suspend fun setPin(
         pin: String,

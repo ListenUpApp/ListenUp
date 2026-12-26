@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.auth
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import listenup.composeapp.generated.resources.auth_forgot_password_account
+import listenup.composeapp.generated.resources.common_back
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.calypsan.listenup.client.design.components.ForwardEdits
@@ -118,6 +122,50 @@ fun ForgotPasswordScreen(
 }
 
 /**
+ * The same screens for someone who is on their way to a new PIN: whose password it is, is known already, and the new one
+ * takes them on by itself instead of back to a sign-in.
+ *
+ * @param email Their account's. Empty when it isn't known, and then they type it.
+ * @param onReset The server has the new password.
+ */
+@Composable
+fun ResetPasswordScreen(
+    viewModel: ForgotPasswordViewModel,
+    email: String,
+    onReset: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val currentOnReset by rememberUpdatedState(onReset)
+    val isReset = state == ForgotPasswordUiState.Complete
+    LaunchedEffect(isReset) { if (isReset) currentOnReset() }
+    if (isReset) {
+        FullScreenLoadingIndicator()
+        return
+    }
+    ForgotPasswordContent(
+        state = state,
+        onBack = onBack,
+        onRequestReset = viewModel::requestReset,
+        onCheckStatus = viewModel::checkStatus,
+        onCompleteReset = viewModel::completeReset,
+        onRetry = viewModel::retryRequest,
+        way = ResetWay.ToNewPin(email),
+    )
+}
+
+/** Where the reset screens were opened from, which is where they lead back to. */
+internal sealed interface ResetWay {
+    /** The sign-in screen, which nobody has filled in yet. */
+    data object ToSignIn : ResetWay
+
+    /** Whoever has [email], choosing a new PIN. */
+    data class ToNewPin(
+        val email: String,
+    ) : ResetWay
+}
+
+/**
  * Stateless visual for the forgot-password screen — split out so it can be previewed and
  * screenshotted without a live [ForgotPasswordViewModel].
  */
@@ -130,10 +178,16 @@ internal fun ForgotPasswordContent(
     onCompleteReset: (code: String, newPassword: String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    way: ResetWay = ResetWay.ToSignIn,
 ) {
+    // Signing in has its own way back. Here nothing else on screen says that there is one.
+    val waitingBack = onBack.takeIf { way is ResetWay.ToNewPin }
+    val backLabel =
+        stringResource(if (way is ResetWay.ToNewPin) Res.string.common_back else Res.string.setup_back_to_sign_in)
     when (state) {
         is ForgotPasswordUiState.EnterEmail -> {
-            EnterEmailContent(onBack = onBack, onSubmit = onRequestReset, modifier = modifier)
+            val known = (way as? ResetWay.ToNewPin)?.email.orEmpty()
+            EnterEmailContent(knownEmail = known, onBack = onBack, onSubmit = onRequestReset, modifier = modifier)
         }
 
         is ForgotPasswordUiState.Submitting -> {
@@ -144,16 +198,17 @@ internal fun ForgotPasswordContent(
             AwaitingApprovalContent(
                 ticketId = state.ticketId,
                 onCheckStatus = onCheckStatus,
+                onBack = waitingBack,
                 modifier = modifier,
             )
         }
 
         is ForgotPasswordUiState.EnterCode -> {
-            EnterCodeContent(state = state, onSubmit = onCompleteReset, modifier = modifier)
+            EnterCodeContent(state = state, onSubmit = onCompleteReset, onBack = waitingBack, modifier = modifier)
         }
 
         ForgotPasswordUiState.Denied -> {
-            DeniedContent(onRetry = onRetry, onBackToSignIn = onBack, modifier = modifier)
+            DeniedContent(onRetry = onRetry, onBack = onBack, backLabel = backLabel, modifier = modifier)
         }
 
         ForgotPasswordUiState.Complete -> {
@@ -166,9 +221,10 @@ internal fun ForgotPasswordContent(
     }
 }
 
-/** Initial step — collects the account's email address. */
+/** Initial step — collects the account's email address, or names the one it is about. */
 @Composable
 private fun EnterEmailContent(
+    knownEmail: String,
     onBack: () -> Unit,
     onSubmit: (String) -> Unit,
     modifier: Modifier,
@@ -178,7 +234,8 @@ private fun EnterEmailContent(
 
     fun submit() {
         focusManager.clearFocus()
-        if (email.text.isNotBlank()) onSubmit(email.text.toString().trim())
+        val address = knownEmail.ifBlank { email.text.toString().trim() }
+        if (address.isNotEmpty()) onSubmit(address)
     }
 
     AuthScaffold(
@@ -187,18 +244,25 @@ private fun EnterEmailContent(
         onBack = onBack,
         modifier = modifier,
     ) {
-        ListenUpTextField(
-            state = email,
-            label = stringResource(Res.string.common_email),
-            leadingIcon = ListenUpIcons.MailOutline,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-            onKeyboardAction = { submit() },
-        )
+        if (knownEmail.isBlank()) {
+            ListenUpTextField(
+                state = email,
+                label = stringResource(Res.string.common_email),
+                leadingIcon = ListenUpIcons.MailOutline,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                onKeyboardAction = { submit() },
+            )
+        } else {
+            Text(
+                text = stringResource(Res.string.auth_forgot_password_account, knownEmail),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         HowItWorks()
         ListenUpButton(
             text = stringResource(Res.string.auth_forgot_password_send_request),
             onClick = { submit() },
-            enabled = email.text.isNotBlank(),
+            enabled = knownEmail.isNotBlank() || email.text.isNotBlank(),
             leadingIcon = ListenUpIcons.Send,
         )
     }
@@ -264,12 +328,14 @@ private fun HowItWorks() {
 private fun AwaitingApprovalContent(
     ticketId: String,
     onCheckStatus: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier,
 ) {
     AuthScaffold(
         title = stringResource(Res.string.auth_forgot_password_title),
         subtitle = stringResource(Res.string.auth_forgot_password_awaiting),
         badge = AuthBadge(ListenUpIcons.Schedule, stringResource(Res.string.auth_pending_review)),
+        onBack = onBack,
         modifier = modifier,
     ) {
         ResetTimeline(ticketId)
@@ -320,6 +386,7 @@ private fun AwaitingApprovalContent(
 private fun EnterCodeContent(
     state: ForgotPasswordUiState.EnterCode,
     onSubmit: (code: String, newPassword: String) -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val code = remember(state.ticketId) { TextFieldState() }
@@ -341,6 +408,7 @@ private fun EnterCodeContent(
     AuthScaffold(
         title = stringResource(Res.string.auth_forgot_password_title),
         subtitle = stringResource(Res.string.auth_forgot_password_enter_code),
+        onBack = onBack,
         modifier = modifier,
     ) {
         CodeBoxes(
@@ -499,7 +567,8 @@ private fun AttemptsRemaining(remaining: Int?) {
 @Composable
 private fun DeniedContent(
     onRetry: () -> Unit,
-    onBackToSignIn: () -> Unit,
+    onBack: () -> Unit,
+    backLabel: String,
     modifier: Modifier,
 ) {
     AuthScaffold(
@@ -522,11 +591,11 @@ private fun DeniedContent(
         ) {
             OutlinedButton(
                 border = listenUpOutlinedBorder(),
-                onClick = onBackToSignIn,
+                onClick = onBack,
                 shape = ButtonGroupDefaults.connectedLeadingButtonShape,
                 modifier = Modifier.weight(1f).height(PAIR_HEIGHT),
             ) {
-                Text(stringResource(Res.string.setup_back_to_sign_in))
+                Text(backLabel)
             }
             Button(
                 onClick = onRetry,

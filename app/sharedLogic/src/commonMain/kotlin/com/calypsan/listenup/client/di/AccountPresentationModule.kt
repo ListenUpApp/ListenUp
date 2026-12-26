@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
+import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.client.data.remote.rpcChannel
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
@@ -61,6 +63,8 @@ internal val profilePresentationModule =
                 users = get(),
                 network = get(),
                 serverSupport = get(),
+                typedPassword = get(),
+                signIn = { email, password -> get<LoginUseCase>()(email, password).map { } },
             )
         }
     }

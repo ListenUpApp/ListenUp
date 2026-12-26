@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.AuthRepository
+import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.sync.ConnectionState
@@ -21,6 +23,9 @@ private val logger = KotlinLogging.logger {}
 /** How long a closing profile tries to send its unsent edits. */
 private val SEND_TIMEOUT = 2.seconds
 
+/** How long a token refresh under way may take to land. Whoever comes next waits for it. */
+private val REFRESH_TIMEOUT = 2.seconds
+
 /** How long the last jobs may take to end before the log says which they are. */
 private val SLOW_CLOSE = 1.seconds
 
@@ -35,6 +40,7 @@ internal suspend fun closeProfileGraph(koin: Koin) {
     koin.getOrNull<ProgressTracker>()?.run { places.awaitWaiting() }
     sendUnsentEdits(koin)
     koin.get<SyncRepository>().disconnect()
+    val _ = withTimeoutOrNull(REFRESH_TIMEOUT) { (koin.get<AuthRepository>() as? AuthRepositoryImpl)?.awaitRefresh() }
     koin.get<DownloadService>().haltAll()
     koin.get<RpcCacheInvalidator>().invalidateAll()
     endJobs(koin.getAll<CoroutineScope>().mapNotNull { it.coroutineContext[Job] })

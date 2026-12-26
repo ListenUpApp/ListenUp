@@ -9,6 +9,13 @@ import org.w3c.dom.events.Event
 /** The attribute `web.css` keys its dark palette on. Absent means light. */
 private const val THEME_ATTRIBUTE = "data-theme"
 
+/** The browser-chrome colour each theme paints: the page's own paper, from `00-base.css`. */
+private const val THEME_COLOR_LIGHT = "#F5F0E8"
+private const val THEME_COLOR_DARK = "#13110F"
+
+/** The meta tag [applyTheme] keeps in step with the attribute. */
+private const val THEME_COLOR_SELECTOR = "meta[name=theme-color]"
+
 private const val DARK = "dark"
 
 /** The query the browser answers "is the OS in dark mode?" with. */
@@ -45,6 +52,13 @@ internal fun applyTheme(dark: Boolean) {
     } else {
         document.documentElement?.removeAttribute(THEME_ATTRIBUTE)
     }
+    // The browser chrome follows the page: an installed window's title bar and an Android
+    // task-switcher card otherwise keep whatever colour the meta shipped with, light even at
+    // night. Best-effort — the meta ships in index.html, but a page without one (a test harness,
+    // an embed) themes fine without it.
+    document
+        .querySelector(THEME_COLOR_SELECTOR)
+        ?.setAttribute("content", if (dark) THEME_COLOR_DARK else THEME_COLOR_LIGHT)
 }
 
 /** The OS's current answer, or `false` where a browser will not say. */

@@ -13,6 +13,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class DeviceScreensTest :
@@ -203,6 +205,165 @@ class DeviceScreensTest :
                     settle()
                     people().question shouldBe null
                     app.current shouldBe null
+                }
+            }
+        }
+
+        context("a PIN changed on another device") {
+            test("it is fetched as soon as they are picked, and the old one no longer opens anything") {
+                onList {
+                    ben.accountPin = "5555"
+                    screens.choose("ben")
+                    settle()
+
+                    keypad().isNewPin shouldBe true
+                    screens.enterPin(DEVICE_PIN)
+                    settle()
+                    keypad().problem shouldBe PinProblem.Wrong(triesLeft = 2, isOffline = false)
+                    screens.enterPin("5555")
+                    settle()
+                    screen shouldBe DeviceScreen.Library
+                }
+            }
+
+            test("a locked profile asks for the new PIN by itself") {
+                onList {
+                    lockBen()
+                    password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+
+                    ben.accountPin = "5555"
+                    wait(6.seconds)
+
+                    keypad().isNewPin shouldBe true
+                    screens.enterPin("5555")
+                    settle()
+                    screen shouldBe DeviceScreen.Library
+                }
+            }
+
+            test("the same PIN as before changes nothing, and a locked profile stays locked") {
+                onList {
+                    ben.accountPin = "5555"
+                    screens.choose("ben")
+                    settle()
+                    repeat(3) {
+                        screens.enterPin("0000")
+                        settle()
+                    }
+                    wait(20.seconds)
+
+                    password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+                    ben.refreshes shouldBeGreaterThan 3
+                }
+            }
+
+            test("offline nothing is asked, and once back online it is") {
+                onList {
+                    online.value = false
+                    lockBen()
+                    ben.accountPin = "5555"
+                    wait(20.seconds)
+                    password().isOnline shouldBe false
+                    ben.refreshes shouldBe 0
+
+                    online.value = true
+                    wait(1.seconds)
+                    keypad().isNewPin shouldBe true
+                }
+            }
+
+            test("a PIN someone made elsewhere lets the next person be added") {
+                onList {
+                    app.lock(bensHome).forget()
+                    screens.addSomeone()
+                    settle()
+                    password().reason shouldBe PasswordReason.NO_PIN_YET
+
+                    ben.accountPin = "5555"
+                    wait(6.seconds)
+                    settle()
+                    screen.shouldBeInstanceOf<DeviceScreen.SignIn>()
+                }
+            }
+
+            test("going back to the list leaves nobody's profile open") {
+                onList {
+                    screens.choose("ben")
+                    settle()
+                    app.current shouldBe bensHome
+
+                    screens.back()
+                    wait(1.seconds)
+                    app.current shouldBe null
+                    app.device.stage.value shouldBe DeviceStage.List
+                }
+            }
+
+            test("a password being checked is not interrupted by a new PIN") {
+                onList {
+                    screens.choose("ben")
+                    settle()
+                    screens.forgotPin()
+                    screens.enterPassword(DEVICE_PASSWORD)
+                    ben.accountPin = "5555"
+                    settle()
+                    wait(20.seconds)
+                    screen.shouldBeInstanceOf<DeviceScreen.ChoosePin>()
+                }
+            }
+        }
+
+        context("a forgotten password") {
+            test("once reset it signs them in, and only a new PIN is left to choose") {
+                onList {
+                    screens.choose("ben")
+                    screens.forgotPin()
+                    screens.forgotPassword()
+                    settle()
+                    screen shouldBe
+                        DeviceScreen.ResetPassword(password = asked("Ben"), email = "ben@example.com")
+                    app.device.stage.value shouldBe DeviceStage.SigningIn(bensHome)
+
+                    ben.password = "a new password"
+                    ben.typedPassword = "a new password"
+                    screens.passwordReset()
+                    settle()
+                    screen shouldBe DeviceScreen.ChoosePin("Ben", isNewPerson = false)
+                    repeat(2) { screens.choosePin("5555") }
+                    settle()
+                    screen shouldBe DeviceScreen.Library
+                    ben.pinProvenBy shouldBe "a new password"
+                }
+            }
+
+            test("Back returns to the password, and leaves nobody's profile open but the one looked at") {
+                onList {
+                    screens.choose("ben")
+                    screens.forgotPin()
+                    screens.forgotPassword()
+                    settle()
+                    screens.back() shouldBe true
+                    settle()
+
+                    password().reason shouldBe PasswordReason.FORGOT_PIN
+                    app.device.stage.value shouldBe DeviceStage.List
+                    screens.back()
+                    keypad().face.name shouldBe "Ben"
+                }
+            }
+
+            test("when signing in fails after the reset, the password is asked for, with why") {
+                onList {
+                    lockBen()
+                    screens.forgotPassword()
+                    settle()
+                    ben.offline = true
+                    screens.passwordReset()
+                    settle()
+
+                    password().reason shouldBe PasswordReason.TOO_MANY_TRIES
+                    password().problem shouldBe PasswordProblem.NO_SERVER
+                    app.device.stage.value shouldBe DeviceStage.List
                 }
             }
         }
@@ -418,6 +579,23 @@ private class OnScreens(
             .forEach { it.join() }
         test.testScheduler.runCurrent()
     }
+
+    val ben get() = app.accounts.getValue("ben")
+
+    suspend fun wait(duration: Duration) {
+        test.testScheduler.advanceTimeBy(duration)
+        settle()
+    }
+
+    suspend fun lockBen() {
+        screens.choose("ben")
+        repeat(3) {
+            screens.enterPin("0000")
+            settle()
+        }
+    }
+
+    fun asked(name: String) = DeviceScreen.EnterPassword(ProfileFace("ben", name, "u-ben"), PasswordReason.FORGOT_PIN)
 
     fun people() = screen.shouldBeInstanceOf<DeviceScreen.People>()
 

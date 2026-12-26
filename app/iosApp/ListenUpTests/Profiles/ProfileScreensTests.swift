@@ -105,11 +105,30 @@ struct ProfileScreensTests {
         for reason in [PasswordReasonValue.forgotPin, .tooManyTries, .noPinYet] {
             let value = EnterPasswordValue(face: ines, reason: reason, isOnline: false)
             let view = await HostedView(NavigationStack {
-                EnterPasswordView(password: value, onPassword: { _ in }, onBack: {})
+                EnterPasswordView(password: value, onPassword: { _ in }, onForgotPassword: {}, onBack: {})
             })
             #expect(view.stop(labelled: "Continue") == nil, "\(view.tree)")
+            #expect(view.stops(labelContaining: "Forgot").isEmpty, "\(view.tree)")
             #expect(!view.stops(labelContaining: "Back to").isEmpty, "\(view.tree)")
         }
+    }
+
+    @Test func aLockedProfileSaysHowElseToGetInAndAForgottenPasswordCanBeReset() async {
+        var isForgotten = false
+        let value = EnterPasswordValue(face: ines, reason: .tooManyTries)
+        let view = await HostedView(NavigationStack {
+            EnterPasswordView(
+                password: value, onPassword: { _ in }, onForgotPassword: { isForgotten = true }, onBack: {}
+            )
+        })
+        #expect(!view.stops(labelContaining: "on another device").isEmpty, "\(view.tree)")
+        #expect(view.activate(labelled: "Forgot password?") || view.activate(labelled: "Forgot Password?"))
+        #expect(isForgotten)
+    }
+
+    @Test func aPinChangedElsewhereIsAskedForAsSuch() async {
+        let view = await enterPin(EnterPinValue(face: ines, isNewPin: true))
+        #expect(!view.stops(labelContaining: "was changed on another device").isEmpty, "\(view.tree)")
     }
 
     // MARK: - Adding someone

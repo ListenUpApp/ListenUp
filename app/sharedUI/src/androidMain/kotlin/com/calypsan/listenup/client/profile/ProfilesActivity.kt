@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.profile
 
+import org.koin.compose.viewmodel.koinViewModel
+import com.calypsan.listenup.client.features.auth.ResetPasswordScreen
 import com.calypsan.listenup.client.navigation.deviceNoun
 import android.content.Context
 import android.content.Intent
@@ -115,6 +117,16 @@ private fun ProfilesActivity.Profiles(screens: DeviceScreens) {
                                     device = device,
                                     isHere = screens::isHere,
                                     onSignedIn = screens::signedIn,
+                                    onBack = { val _ = screens.back() },
+                                )
+                            }
+                        },
+                        resetPassword = { state ->
+                            CompositionLocalProvider(LocalViewModelStoreOwner provides SignInOwner) {
+                                ResetPasswordScreen(
+                                    viewModel = koinViewModel(),
+                                    email = state.email,
+                                    onReset = screens::passwordReset,
                                     onBack = { val _ = screens.back() },
                                 )
                             }

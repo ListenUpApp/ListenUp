@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.client.data.remote.rpcChannel
 import com.calypsan.listenup.client.domain.repository.ServerConfig
@@ -77,6 +78,7 @@ internal val authPresentationModule =
             ForgotPasswordViewModel(
                 repository = get(),
                 errorBus = get(),
+                onPasswordAccepted = get<TypedPassword>()::accepted,
             )
         }
         // A device nobody is signed in to: the code it shows until somebody approves it elsewhere.

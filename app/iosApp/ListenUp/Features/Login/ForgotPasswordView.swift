@@ -10,6 +10,15 @@ import Shared
 /// `PendingApprovalView` does for registration. The shared ViewModel resumes an in-flight
 /// request across launches on its own — this view never has to.
 struct ForgotPasswordView: View {
+    /// Where these screens were opened from, which is where they lead back to.
+    enum Way {
+        /// The sign-in screen, which nobody has filled in yet.
+        case toSignIn
+        /// Whoever has `email` is choosing a new PIN: the new password takes them on by itself.
+        case toNewPin(email: String, onReset: () -> Void, onBack: () -> Void)
+    }
+
+    var way = Way.toSignIn
 
     // MARK: - Environment
 
@@ -36,8 +45,27 @@ struct ForgotPasswordView: View {
             } footer: {
                 phaseFooter(observer)
             }
-            .onChange(of: observer.phase) { _, _ in codeErrorDismissed = false }
+            .onChange(of: observer.phase, initial: true) { _, phase in
+                codeErrorDismissed = false
+                if phase == .complete, case .toNewPin(_, let onReset, _) = way { onReset() }
+            }
         }
+        .modifier(WayBack(way: way))
+    }
+
+    /// Their account's address, when it isn't a question.
+    private var knownEmail: String? {
+        if case .toNewPin(let email, _, _) = way, !email.isEmpty { email } else { nil }
+    }
+
+    private var requestedEmail: String { knownEmail ?? email.trimmingCharacters(in: .whitespaces) }
+
+    private var backLabel: String {
+        if case .toNewPin = way { String(localized: "common.back") } else { String(localized: "setup.back_to_sign_in") }
+    }
+
+    private func goBack() {
+        if case .toNewPin(_, _, let onBack) = way { onBack() } else { navigateBack() }
     }
 
     // MARK: - Phase content
@@ -51,13 +79,18 @@ struct ForgotPasswordView: View {
                     title: String(localized: "auth.forgot_password_title"),
                     subtitle: String(localized: "auth.forgot_password_explainer")
                 )
-                AuthFieldGroup {
-                    AppTextField(
-                        placeholder: String(localized: "common.email"),
-                        text: $email,
-                        entry: .email,
-                        icon: "envelope"
-                    )
+                if let knownEmail {
+                    Text(String(localized: .authForgotPasswordAccount(knownEmail)))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    AuthFieldGroup {
+                        AppTextField(
+                            placeholder: String(localized: "common.email"),
+                            text: $email,
+                            entry: .email,
+                            icon: "envelope"
+                        )
+                    }
                 }
                 ForgotPasswordHowItWorks(steps: [
                     String(localized: "auth.forgot_password_step_request"),
@@ -79,7 +112,11 @@ struct ForgotPasswordView: View {
         case .denied:
             terminalContent(subtitle: String(localized: "auth.forgot_password_denied"), success: false)
         case .complete:
-            terminalContent(subtitle: String(localized: "auth.forgot_password_complete"), success: true)
+            if case .toNewPin = way {
+                ProgressView().controlSize(.large).frame(maxWidth: .infinity)
+            } else {
+                terminalContent(subtitle: String(localized: "auth.forgot_password_complete"), success: true)
+            }
         case .error(let message):
             AuthIntro(
                 title: String(localized: "common.something_went_wrong"),
@@ -192,12 +229,12 @@ struct ForgotPasswordView: View {
         switch observer.phase {
         case .enterEmail:
             Button {
-                observer.requestReset(email: email.trimmingCharacters(in: .whitespaces))
+                observer.requestReset(email: requestedEmail)
             } label: {
                 ActionLabel(title: String(localized: "auth.forgot_password_send_request"))
             }
             .prominentAction()
-            .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(requestedEmail.isEmpty)
         case .submitting:
             EmptyView()
         case .awaitingApproval:
@@ -223,20 +260,15 @@ struct ForgotPasswordView: View {
                     ActionLabel(title: String(localized: "auth.forgot_password_retry"))
                 }
                 .prominentAction()
-                Button(String(localized: "setup.back_to_sign_in")) { navigateBack() }
+                Button(backLabel, action: goBack)
                     .font(.subheadline)
             }
         case .complete:
-            Button {
-                navigateBack()
-            } label: {
-                ActionLabel(title: String(localized: "setup.back_to_sign_in"))
+            if case .toSignIn = way {
+                Button(action: goBack) { ActionLabel(title: backLabel) }.prominentAction()
             }
-            .prominentAction()
         case .error:
-            Button {
-                navigateBack()
-            } label: {
+            Button(action: goBack) {
                 ActionLabel(title: String(localized: "common.try_again"))
             }
             .prominentAction()
@@ -257,6 +289,15 @@ struct ForgotPasswordView: View {
                 codeErrorDismissed = true
             }
         )
+    }
+}
+
+/// The way back to the PIN. The sign-in's own navigation has one already.
+private struct WayBack: ViewModifier {
+    let way: ForgotPasswordView.Way
+
+    func body(content: Content) -> some View {
+        if case .toNewPin(_, _, let onBack) = way { content.profileBack(action: onBack) } else { content }
     }
 }
 

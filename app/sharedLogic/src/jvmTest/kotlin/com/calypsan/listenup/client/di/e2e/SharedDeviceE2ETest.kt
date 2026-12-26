@@ -1,5 +1,13 @@
 package com.calypsan.listenup.client.di.e2e
 
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
+import com.calypsan.listenup.client.data.profile.newPinRecord
+import com.calypsan.listenup.api.dto.profile.SetPinRequest
+import com.calypsan.listenup.api.dto.profile.PinProof
+import com.calypsan.listenup.api.dto.auth.PasswordResetDecisionOutcome
+import com.calypsan.listenup.api.ProfileService
+import com.calypsan.listenup.api.AdminUserService
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.AuthServiceAuthed
@@ -50,6 +58,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.resetMain
@@ -61,6 +70,10 @@ import org.koin.core.KoinApplication
 import kotlin.time.Duration.Companion.seconds
 
 private const val PASSWORD = "correct-horse-battery"
+private const val NEW_PASSWORD = "staple-horse-battery"
+
+/** Longer than the server trusts an open connection before it checks again that the session still stands. */
+private val SESSION_TRUST = 6.seconds
 
 /** Two people sharing one device, through the real client graphs, files and server. */
 class SharedDeviceE2ETest :
@@ -113,6 +126,58 @@ class SharedDeviceE2ETest :
                 device.openWithPassword(ben, PASSWORD) shouldBe DeviceAnswer.Done
                 device.choosePin("3333") shouldBe DeviceAnswer.Done
                 current.shelves() shouldContain "Ben's"
+            }
+        }
+
+        test("a forgotten password is reset on the way to a new PIN, and the new one signs them in") {
+            onSharedDevice(server.url) {
+                current.signIn("anna")
+                current.setPin("1111")
+                device.startAdding() shouldBe DeviceAnswer.Done
+                current.signIn("ben")
+                device.choosePin("2222") shouldBe DeviceAnswer.Done
+                val ben = registry.last()
+                current.makeShelf("Ben's")
+                device.showList()
+
+                // The PIN screen has looked for a new one by then, over a connection the reset is about to end.
+                device.lookForNewPin(ben) shouldBe false
+                device.startReset(ben) shouldBe DeviceAnswer.Done
+                current.resetting { screen ->
+                    screen.requestReset("ben@example.com")
+                    val ticket = screen.await<ForgotPasswordUiState.AwaitingApproval>().ticketId
+                    val code = approveReset("anna", server.url, ticket)
+                    screen.await<ForgotPasswordUiState.EnterCode>()
+                    screen.completeReset(code, NEW_PASSWORD)
+                    screen.await<ForgotPasswordUiState.Complete>()
+                }
+                // Nobody types a new PIN sooner, and by now the server has noticed that the old session is over.
+                delay(SESSION_TRUST)
+                device.finishReset() shouldBe DeviceAnswer.Done
+                device.choosePin("3333") shouldBe DeviceAnswer.Done
+
+                current.shelves() shouldContain "Ben's"
+                device.showList()
+                device.open(ben, "3333") shouldBe DeviceAnswer.Done
+            }
+        }
+
+        test("a PIN changed on somebody's phone reaches a shared device that only shows the list") {
+            onSharedDevice(server.url) {
+                current.signIn("anna")
+                current.setPin("1111")
+                device.startAdding() shouldBe DeviceAnswer.Done
+                current.signIn("ben")
+                device.choosePin("2222") shouldBe DeviceAnswer.Done
+                val ben = registry.last()
+                device.showList()
+                repeat(3) { device.open(ben, "0000") }
+
+                device.lookForNewPin(ben) shouldBe false
+                changePin("ben", server.url, "3333")
+                device.lookForNewPin(ben) shouldBe true
+
+                device.open(ben, "3333") shouldBe DeviceAnswer.Done
             }
         }
 
@@ -262,20 +327,71 @@ private suspend fun onPhoneOf(
     url: String,
     block: suspend (DeviceSignInRepository) -> Unit,
 ) {
+    asUser(name, url) { http, accessToken ->
+        val asking = http.service<AuthServicePublic>("$url/api/rpc/public")
+        val answering = http.service<AuthServiceAuthed>("$url/api/rpc/authed", accessToken)
+        block(DeviceSignInRepositoryImpl(RpcChannel.forTest(asking), RpcChannel.forTest(answering)) { DeviceInfo() })
+    }
+}
+
+/** Runs [block] with a session of [name]'s on another device. */
+private suspend fun <T> asUser(
+    name: String,
+    url: String,
+    block: suspend (HttpClient, accessToken: String) -> T,
+): T {
     val http = HttpClient(OkHttp) { installKrpc() }
     try {
-        val asking = http.service<AuthServicePublic>("$url/api/rpc/public")
         val session =
-            asking
+            http
+                .service<AuthServicePublic>("$url/api/rpc/public")
                 .login(LoginRequest(email = "$name@example.com", password = PASSWORD))
                 .shouldBeInstanceOf<AppResult.Success<Session>>()
                 .data
-        val answering = http.service<AuthServiceAuthed>("$url/api/rpc/authed", session.accessToken.value)
-        block(DeviceSignInRepositoryImpl(RpcChannel.forTest(asking), RpcChannel.forTest(answering)) { DeviceInfo() })
+        return block(http, session.accessToken.value)
     } finally {
         http.close()
     }
 }
+
+/** [name], an admin, approves the reset and passes the code on. */
+private suspend fun approveReset(
+    name: String,
+    url: String,
+    ticketId: String,
+): String =
+    asUser(name, url) { http, token ->
+        http
+            .service<AdminUserService>("$url/api/rpc/authed", token)
+            .decidePasswordReset(ticketId, approved = true)
+            .shouldBeInstanceOf<AppResult.Success<PasswordResetDecisionOutcome>>()
+            .data
+            .shouldBeInstanceOf<PasswordResetDecisionOutcome.Approved>()
+            .code
+    }
+
+private suspend fun changePin(
+    name: String,
+    url: String,
+    pin: String,
+) = asUser(name, url) { http, token ->
+    http
+        .service<ProfileService>("$url/api/rpc/authed", token)
+        .setMyPin(SetPinRequest(newPinRecord(pin), PinProof.AccountPassword(PASSWORD))) shouldBe AppResult.Success(Unit)
+}
+
+/** Shows the reset screens of this profile while [block] runs, wired to hand the new password on as the app's are. */
+private suspend fun KoinApplication.resetting(block: suspend (ForgotPasswordViewModel) -> Unit) {
+    val screen = koin.get<ForgotPasswordViewModel>()
+    try {
+        block(screen)
+    } finally {
+        screen.viewModelScope.cancel()
+    }
+}
+
+private suspend inline fun <reified T : ForgotPasswordUiState> ForgotPasswordViewModel.await(): T =
+    withTimeout(15.seconds) { state.filterIsInstance<T>().first() }
 
 private inline fun <reified S : Any> HttpClient.service(
     address: String,

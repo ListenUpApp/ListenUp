@@ -179,6 +179,7 @@ class AuthRepositoryImplTest :
             timeSource: kotlin.time.TimeSource = kotlin.time.TestTimeSource(),
             epoch: () -> Long = { 7L },
             storedToken: () -> RefreshToken? = { null },
+            beforeAnswer: suspend () -> Unit = {},
         ): Triple<AuthRepositoryImpl, ClientAuthSession, MutableList<RefreshToken>> {
             val presented = mutableListOf<RefreshToken>()
             // The session store as the app has it: it hands back whatever refresh token was saved
@@ -187,6 +188,7 @@ class AuthRepositoryImplTest :
             val public = mock<AuthServicePublic>()
             everySuspend { public.refreshSession(any()) } calls { [request: com.calypsan.listenup.api.dto.auth.RefreshRequest] ->
                 presented += request.refreshToken
+                beforeAnswer()
                 answers[(presented.size - 1).coerceAtMost(answers.lastIndex)]
             }
             val authSession = mock<ClientAuthSession>()
@@ -331,6 +333,47 @@ class AuthRepositoryImplTest :
                 repo.refreshAccessToken()
 
                 presented shouldBe [RefreshToken("rt-0"), RefreshToken("rt-from-somewhere-else")]
+            }
+        }
+
+        // Closing a profile ends its jobs. Ending a refresh the server has already answered would lose the new token.
+        test("whoever closes the session's things can wait for a refresh under way, and has nothing to wait for without one") {
+            runTest {
+                val answered = CompletableDeferred<Unit>()
+                val [repo, authSession, _] =
+                    refreshRig(
+                        backgroundScope,
+                        [AppResult.Success(rotated("rt-1"))],
+                        beforeAnswer = { answered.await() },
+                    )
+                repo.awaitRefresh()
+
+                val _ = backgroundScope.launch { val _ = repo.refreshAccessToken() }
+                testScheduler.runCurrent()
+                val waiting = launch { repo.awaitRefresh() }
+                testScheduler.runCurrent()
+                waiting.isActive shouldBe true
+
+                answered.complete(Unit)
+                waiting.join()
+                authSession.getRefreshToken() shouldBe RefreshToken("rt-1")
+            }
+        }
+
+        // A password reset ends every session, and the app signs in again at once: the old session's refusal lands late.
+        test("a refusal of the old session never ends one signed in to meanwhile") {
+            runTest {
+                val tokens = ArrayDeque([RefreshToken("rt-old")])
+                val [repo, _, presented] =
+                    refreshRig(
+                        backgroundScope,
+                        [AppResult.Failure(AuthError.InvalidRefreshToken(familyRevoked = false)), AppResult.Success(rotated("rt-2"))],
+                        storedToken = { if (tokens.isEmpty()) RefreshToken("rt-new") else tokens.removeFirst() },
+                    )
+
+                repo.refreshAccessToken().shouldBeInstanceOf<AppResult.Success<*>>()
+
+                presented shouldBe [RefreshToken("rt-old"), RefreshToken("rt-new")]
             }
         }
 
