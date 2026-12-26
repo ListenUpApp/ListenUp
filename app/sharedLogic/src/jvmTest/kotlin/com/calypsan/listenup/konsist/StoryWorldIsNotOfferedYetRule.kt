@@ -52,7 +52,12 @@ private val SERVICE_OF =
 private fun storyWorldEditsIn(files: List<Pair<String, String>>): List<String> {
     val unnamed = SERVICE_OF.filterValues { service -> rpcNeeds(service, method = "") == null }.keys
     return files
+        .asSequence()
         .filter { [path, _] -> "/presentation/" in path || ("/app/" in path && "/app/sharedLogic/" !in path) }
-        .filter { [_, text] -> unnamed.any { it in text } && stripComments(text).let { code -> unnamed.any { it in code } } }
-        .map { [path, _] -> path }
+        .filter { [_, text] -> unnamed.any { it in text } }
+        .filter { [_, text] ->
+            val code = stripComments(text)
+            unnamed.any { it in code }
+        }.map { [path, _] -> path }
+        .toList()
 }
