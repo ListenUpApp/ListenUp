@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveFollowedReadingUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
+import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
@@ -154,6 +155,14 @@ internal val seriesModule: Module =
                 observeFollowedReading = get(),
                 bookRepository = get(),
                 downloadRepository = get(),
+            )
+        }
+
+        factory {
+            PartEndingUseCase(
+                readingOrders = get(),
+                observeFollowedReading = get(),
+                positions = get(),
             )
         }
 
