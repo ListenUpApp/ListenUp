@@ -19,7 +19,24 @@ data class BookEditData(
     val allMoods: List<EditableMood> = [],
     val coverPath: String?,
     val coverHash: String? = null,
+    /** Whether the book is marked as read by an AI voice. */
+    val narratedByAi: Boolean = false,
+    /** Whether someone chose who reads it, rather than its files or a catalogue. */
+    val narratorsEditedByHand: Boolean = false,
 )
+
+/**
+ * Who a book credits: these people, without the narrators when an AI voice reads it. The editor keeps those on screen
+ * until the book is saved, so that unticking brings them back.
+ */
+fun List<EditableContributor>.creditedWhen(narratedByAi: Boolean): List<EditableContributor> =
+    if (!narratedByAi) {
+        this
+    } else {
+        mapNotNull { person ->
+            person.copy(roles = person.roles - ContributorRole.NARRATOR).takeIf { it.roles.isNotEmpty() }
+        }
+    }
 
 /**
  * Book metadata fields that can be edited.
@@ -56,6 +73,8 @@ data class BookUpdateRequest(
     val tags: List<EditableTag>,
     val moods: List<EditableMood> = [],
     val pendingCover: PendingCover?,
+    /** Whether an AI voice reads the book. The narrators among [contributors] are then left out of the save. */
+    val narratedByAi: Boolean = false,
 )
 
 /**

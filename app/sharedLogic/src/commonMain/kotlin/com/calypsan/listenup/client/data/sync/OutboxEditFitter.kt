@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.BookMutation
+import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.api.dto.ContributorMutation
 import com.calypsan.listenup.api.dto.ContributorUpdate
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
@@ -60,7 +61,8 @@ private val BARE_SERVER = ServerAbilities(instanceId = "", version = "", feature
  * the server was put back to an older version since.
  *
  * A server that doesn't support framing has no frame for any photo, so the one shown here is cleared at once, without
- * asking it. The same goes for a picked start or finish day. Settings and chapters are read again.
+ * asking it. The same goes for a picked start or finish day. Settings, chapters and who narrates a
+ * book are read again.
  */
 internal class ServerOutboxEditFitter(
     private val server: ConnectedServerAnswer,
@@ -90,8 +92,7 @@ internal class ServerOutboxEditFitter(
             }
 
             OutboxChannels.Books.name -> {
-                val mutation = OutboxChannels.Books.decode(this)
-                mutation !is BookMutation.SetChapters || mutation.chapters.supportedBy(server) == mutation.chapters
+                OutboxChannels.Books.decode(this).let { it.supportedBy(server) == it }
             }
 
             OutboxChannels.Contributors.name -> {
@@ -143,10 +144,9 @@ internal class ServerOutboxEditFitter(
         abilities: ServerAbilities,
     ): FittedEdit {
         val mutation = OutboxChannels.Books.decode(op)
-        if (mutation !is BookMutation.SetChapters) return FittedEdit.Whole
-        val kept = mutation.chapters.supportedBy(abilities)
-        if (kept == mutation.chapters) return FittedEdit.Whole
-        return OutboxChannels.Books.reduced(BookMutation.SetChapters(kept), needsReread = true)
+        val kept = mutation.supportedBy(abilities)
+        if (kept == mutation) return FittedEdit.Whole
+        return OutboxChannels.Books.reduced(kept.takeUnless { it == NOTHING_TO_UPDATE }, needsReread = true)
     }
 
     private suspend fun fitContributor(
@@ -213,6 +213,31 @@ internal class ServerOutboxEditFitter(
             finishedAt == positionDao.get(bookId)?.startedAt
     }
 }
+
+/** What is left of a patch that held nothing but fields the server can't keep. */
+private val NOTHING_TO_UPDATE = BookMutation.Update(BookUpdate())
+
+/** This change without what [server] can't keep. */
+private fun BookMutation.supportedBy(server: ServerAbilities): BookMutation =
+    when (this) {
+        is BookMutation.SetChapters -> {
+            BookMutation.SetChapters(chapters.supportedBy(server))
+        }
+
+        is BookMutation.Update -> {
+            BookMutation.Update(patch.supportedBy(server))
+        }
+
+        is BookMutation.SetContributors,
+        is BookMutation.SetSeries,
+        is BookMutation.SetGenres,
+        is BookMutation.SetTierLabels,
+        is BookMutation.SetCollections,
+        is BookMutation.DeleteCover,
+        -> {
+            this
+        }
+    }
 
 private fun <T : Any> OutboxChannel<T>.decode(op: PendingOperation): T =
     contractJson.decodeFromString(serializer, op.payload)

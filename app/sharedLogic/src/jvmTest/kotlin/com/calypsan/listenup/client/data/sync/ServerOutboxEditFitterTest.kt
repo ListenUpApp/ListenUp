@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.data.sync
 import com.calypsan.listenup.api.UserPreferencesService
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.BookMutation
+import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.api.dto.ChapterInput
 import com.calypsan.listenup.api.dto.ContributorMutation
 import com.calypsan.listenup.api.dto.ContributorUpdate
@@ -229,6 +230,19 @@ class ServerOutboxEditFitterTest :
 
                 sentOn(OutboxChannels.Books) shouldContainExactly [BookMutation.SetChapters([plain])]
                 owedRereads() shouldContainExactly ["books"]
+            }
+        }
+
+        test("a book's other changes go without \"Narrated by AI\", and the book is read again") {
+            edits(OLD) {
+                waiting(OutboxChannels.Books, "b1", BookMutation.Update(BookUpdate(title = "Dracula", narratedByAi = true)))
+                waiting(OutboxChannels.Books, "b2", BookMutation.Update(BookUpdate(narratedByAi = true)))
+
+                val _ = queue.drain()
+
+                sentOn(OutboxChannels.Books) shouldContainExactly [BookMutation.Update(BookUpdate(title = "Dracula"))]
+                stillWaiting().shouldBeEmpty()
+                owedRereads() shouldContainExactly ["books", "books"]
             }
         }
 

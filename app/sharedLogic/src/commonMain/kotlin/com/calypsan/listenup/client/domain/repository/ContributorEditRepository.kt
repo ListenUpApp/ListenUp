@@ -88,4 +88,16 @@ interface ContributorEditRepository {
         contributorId: ContributorId,
         aliasName: String,
     ): AppResult<ContributorId>
+
+    /**
+     * How many books credit [contributorId], an AI voice, as their narrator. The server counts, because some of them
+     * may be books this person can't see.
+     */
+    suspend fun countVirtualVoiceBooks(contributorId: ContributorId): AppResult<Int>
+
+    /**
+     * Marks every book [contributorId] narrates as narrated by AI and takes the credit off, all or none. The contributor
+     * goes too, unless it has other credits. Returns how many books changed; they arrive through sync.
+     */
+    suspend fun markVirtualVoiceBooks(contributorId: ContributorId): AppResult<Int>
 }

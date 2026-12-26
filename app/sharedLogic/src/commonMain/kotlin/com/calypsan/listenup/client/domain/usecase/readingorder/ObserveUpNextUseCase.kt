@@ -56,6 +56,7 @@ private fun UpNext.toCard(
     title = book.title,
     authorNames = book.authorNames,
     narratorNames = book.narrators.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+    narratedByAi = book.narratedByAi,
     coverPath = book.coverPath,
     coverHash = book.coverHash,
     isDownloaded = downloads[bookId.value] is BookDownloadStatus.Completed,

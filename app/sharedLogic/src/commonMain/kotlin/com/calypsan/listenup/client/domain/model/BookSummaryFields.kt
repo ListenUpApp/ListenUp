@@ -23,6 +23,9 @@ interface BookSummaryFields {
     val narrators: List<BookContributor>
     val duration: Long
 
+    /** Whether an AI voice reads the book. [narrators] is then empty, and "Narrated by AI" stands in their place. */
+    val narratedByAi: Boolean
+
     val seriesId: String? get() = series.firstOrNull()?.seriesId
     val seriesName: String? get() = series.firstOrNull()?.seriesName
     val seriesSequence: Double? get() = series.firstOrNull()?.sequence

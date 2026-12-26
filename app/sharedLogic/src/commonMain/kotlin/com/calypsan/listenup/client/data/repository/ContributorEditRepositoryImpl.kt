@@ -158,4 +158,11 @@ internal class ContributorEditRepositoryImpl(
         contributorId: ContributorId,
         aliasName: String,
     ): AppResult<ContributorId> = channel.call { it.unmergeContributor(contributorId, aliasName) }
+
+    override suspend fun countVirtualVoiceBooks(contributorId: ContributorId): AppResult<Int> =
+        channel.call(idempotent = true) { it.countVirtualVoiceBooks(contributorId) }
+
+    // Every book of a contributor in one call, like a merge, so it gets a merge's time.
+    override suspend fun markVirtualVoiceBooks(contributorId: ContributorId): AppResult<Int> =
+        channel.call(timeout = MERGE_TIMEOUT) { it.markVirtualVoiceBooks(contributorId) }
 }

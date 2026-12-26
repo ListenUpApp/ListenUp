@@ -124,7 +124,17 @@ class PlayerStateCardTest {
     private companion object {
         // 10 Oct 2026 18:00 UTC; started 6 Sep 2026.
         const val NOW = 1_791_655_200_000L
-        val NEXT = NextInSeries("b2", "Words of Radiance", NO_COVER, null, null, "The Stormlight Archive", "2", 172_800_000)
+        val NEXT =
+            NextInSeries(
+                bookId = "b2",
+                title = "Words of Radiance",
+                coverPath = NO_COVER,
+                coverHash = null,
+                narratorNames = null,
+                seriesName = "The Stormlight Archive",
+                sequenceLabel = "2",
+                durationMs = 172_800_000,
+            )
 
         fun finished(next: NextInSeries?) =
             FinishedInfo(

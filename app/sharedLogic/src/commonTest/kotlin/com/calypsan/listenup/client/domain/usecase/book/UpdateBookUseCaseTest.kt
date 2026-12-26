@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.domain.usecase.book
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookSeriesInput
 import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.client.TestData
@@ -26,6 +27,7 @@ import com.calypsan.listenup.client.presentation.bookedit.EditableMood
 import com.calypsan.listenup.client.presentation.bookedit.EditableSeries
 import com.calypsan.listenup.client.presentation.bookedit.EditableTag
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.api.result.failureOf
 import dev.mokkery.answering.returns
@@ -147,6 +149,7 @@ class UpdateBookUseCaseTest :
             allTags: List<EditableTag> = [],
             allMoods: List<EditableMood> = [],
             coverPath: String? = null,
+            narratedByAi: Boolean = false,
         ): BookEditData =
             BookEditData(
                 bookId = bookId,
@@ -160,6 +163,7 @@ class UpdateBookUseCaseTest :
                 allTags = allTags,
                 allMoods = allMoods,
                 coverPath = coverPath,
+                narratedByAi = narratedByAi,
             )
 
         fun createUpdateRequest(
@@ -171,6 +175,7 @@ class UpdateBookUseCaseTest :
             tags: List<EditableTag> = [],
             moods: List<EditableMood> = [],
             pendingCover: PendingCover? = null,
+            narratedByAi: Boolean = false,
         ): BookUpdateRequest =
             BookUpdateRequest(
                 bookId = bookId,
@@ -181,6 +186,7 @@ class UpdateBookUseCaseTest :
                 tags = tags,
                 moods = moods,
                 pendingCover = pendingCover,
+                narratedByAi = narratedByAi,
             )
 
         fun createEditableContributor(
@@ -407,6 +413,78 @@ class UpdateBookUseCaseTest :
         }
 
         // ========== Series Change Tests ==========
+
+        val writer = createEditableContributor(id = "stoker", name = "Bram Stoker")
+        val reader = createEditableContributor(id = "harker", name = "Mina Harker", roles = [ContributorRole.NARRATOR])
+
+        test("ticking Narrated by AI is one save that says nothing about the title or the names") {
+            runTest {
+                val fixture = createFixture()
+
+                fixture
+                    .build()(
+                    createUpdateRequest(contributors = [writer, reader], narratedByAi = true),
+                    createOriginalState(contributors = [writer, reader]),
+                ).shouldBeInstanceOf<AppResult.Success<*>>()
+
+                verifySuspend(VerifyMode.exactly(1)) {
+                    fixture.bookEditRepository.updateBook(BookId("book-1"), BookUpdate(narratedByAi = true))
+                }
+                verifySuspend(VerifyMode.not) { fixture.bookEditRepository.setBookContributors(any(), any()) }
+            }
+        }
+
+        test("a new author saved while it is ticked goes without the narrators still on screen") {
+            runTest {
+                val fixture = createFixture()
+                val both = writer.copy(roles = [ContributorRole.AUTHOR, ContributorRole.NARRATOR])
+
+                val _ =
+                    fixture.build()(
+                        createUpdateRequest(contributors = [both, reader], narratedByAi = true),
+                        createOriginalState(contributors = [reader]),
+                    )
+
+                verifySuspend(VerifyMode.exactly(1)) {
+                    fixture.bookEditRepository.setBookContributors(
+                        BookId("book-1"),
+                        [BookContributorInput(ContributorId("stoker"), "Bram Stoker", role = "author", position = 0)],
+                    )
+                }
+            }
+        }
+
+        test("naming a narrator instead is one save, which ends it") {
+            runTest {
+                val fixture = createFixture()
+
+                val _ =
+                    fixture.build()(
+                        createUpdateRequest(contributors = [writer, reader]),
+                        createOriginalState(contributors = [writer], narratedByAi = true),
+                    )
+
+                verifySuspend(VerifyMode.exactly(1)) { fixture.bookEditRepository.setBookContributors(any(), any()) }
+                verifySuspend(VerifyMode.not) { fixture.bookEditRepository.updateBook(any(), any()) }
+            }
+        }
+
+        test("unticking without naming anyone saves that") {
+            runTest {
+                val fixture = createFixture()
+
+                val _ =
+                    fixture.build()(
+                        createUpdateRequest(contributors = [writer]),
+                        createOriginalState(contributors = [writer], narratedByAi = true),
+                    )
+
+                verifySuspend(VerifyMode.exactly(1)) {
+                    fixture.bookEditRepository.updateBook(BookId("book-1"), BookUpdate(narratedByAi = false))
+                }
+                verifySuspend(VerifyMode.not) { fixture.bookEditRepository.setBookContributors(any(), any()) }
+            }
+        }
 
         test("updates series when list changes") {
             runTest {

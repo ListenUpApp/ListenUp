@@ -24,6 +24,7 @@ import com.calypsan.listenup.client.data.local.db.ContributorEntity
 import com.calypsan.listenup.client.data.local.db.GenreDao
 import com.calypsan.listenup.client.data.local.db.SeriesDao
 import com.calypsan.listenup.client.data.local.db.SeriesEntity
+import com.calypsan.listenup.client.domain.model.ContributorRole
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ChapterId
 import com.calypsan.listenup.core.ContributorId
@@ -31,6 +32,8 @@ import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import kotlin.uuid.Uuid
+
+private val NARRATOR = ContributorRole.NARRATOR.apiValue
 
 /**
  * The optimistic Room merge for every [BookMutation], mirroring [com.calypsan.listenup.client.data.sync.domains.BookMirrorApply]'s
@@ -106,7 +109,7 @@ internal class BookMutationLocalApply(
     /**
      * Merge the PATCH into the book row — non-null scalars replace, null leaves untouched — and stamp
      * USER provenance on the edited fields, matching `BookServiceImpl.applyPatch` so the local
-     * provenance is correct offline and before the firehose echo.
+     * provenance is correct offline and before the firehose echo. "Narrated by AI" takes the narrators off, as there.
      */
     private suspend fun applyUpdate(
         bookId: BookId,
@@ -125,21 +128,27 @@ internal class BookMutationLocalApply(
                 isbn = patch.isbn ?: existing.isbn,
                 asin = patch.asin ?: existing.asin,
                 abridged = patch.abridged ?: existing.abridged,
+                narratedByAi = patch.narratedByAi ?: existing.narratedByAi,
                 fieldProvenance = existing.fieldProvenance.stampUser(patch.editedFields()),
             ),
         )
+        if (patch.narratedByAi == true) {
+            bookContributorDao.deleteRole(bookId, NARRATOR)
+        }
     }
 
     /**
      * Replace the book's contributor junctions — mirrors `BookMirrorApply.applyContributors`. Inputs
      * with a known [BookContributorInput.id] link immediately (a missing contributor row is
      * bootstrapped from the input so the FK holds); id-null inputs are auto-created server-side and
-     * surface via the echo.
+     * surface via the echo. As on the server, only the credits that change count as edited by hand, and naming a
+     * narrator ends "Narrated by AI".
      */
     private suspend fun applyContributors(
         bookId: BookId,
         contributors: List<BookContributorInput>,
     ) {
+        val before = bookContributorDao.getForBook(bookId)
         bookContributorDao.deleteContributorsForBook(bookId)
         contributors.forEachIndexed { ordinal, input ->
             // An id-null input is created server-side and arrives with the echo; its position is kept for it.
@@ -154,6 +163,35 @@ internal class BookMutationLocalApply(
                     ordinal = ordinal,
                 ),
             )
+        }
+        val existing = bookDao.getById(bookId) ?: return
+        val namesANarrator = contributors.any { it.role == NARRATOR }
+        bookDao.upsert(
+            existing.copy(
+                narratedByAi = existing.narratedByAi && !namesANarrator,
+                fieldProvenance = existing.fieldProvenance.stampUser(changedCredits(before, contributors)),
+            ),
+        )
+    }
+
+    /** Which of the narrators and the other credits [after] changes, their order included: `BookServiceImpl`'s rule. */
+    private fun changedCredits(
+        before: List<BookContributorCrossRef>,
+        after: List<BookContributorInput>,
+    ): Set<BookField> {
+        val [storedNarrators, storedOthers] =
+            before
+                .sortedBy { it.ordinal }
+                .map { Triple(it.contributorId, it.role, it.creditedAs) }
+                .partition { it.second == NARRATOR }
+        val [editedNarrators, editedOthers] =
+            after
+                .distinctBy { it.id to it.role }
+                .map { Triple(it.id, it.role, it.creditedAs) }
+                .partition { it.second == NARRATOR }
+        return buildSet {
+            if (editedOthers != storedOthers) add(BookField.AUTHORS)
+            if (editedNarrators != storedNarrators) add(BookField.NARRATORS)
         }
     }
 
@@ -330,13 +368,15 @@ internal class BookMutationLocalApply(
  * The scalar [BookField]s this patch edits — a non-null scalar means the user set it.
  *
  * Mirrors `BookServiceImpl.applyPatch` so the client's optimistic provenance matches what the server
- * records. Only scalars are mapped here; contributor and series provenance is set by their own mutations.
+ * records. "Narrated by AI" is an answer to who narrates, so it counts as an edit of the narrators. Other contributor and
+ * series provenance is set by their own mutations.
  */
 private fun BookUpdate.editedFields(): Set<BookField> =
     buildSet {
         if (title != null) add(BookField.TITLE)
         if (subtitle != null) add(BookField.SUBTITLE)
         if (description != null) add(BookField.DESCRIPTION)
+        if (narratedByAi != null) add(BookField.NARRATORS)
     }
 
 /**

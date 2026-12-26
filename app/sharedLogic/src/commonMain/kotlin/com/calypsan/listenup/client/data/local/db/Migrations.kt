@@ -864,6 +864,22 @@ internal val MIGRATION_36_37 =
         }
     }
 
+/**
+ * v37 → v38: `books.narratedByAi`, whether an AI voice reads the book. Non-destructive by construction: one column that
+ * starts at 0, so every book reads as "not known to be".
+ *
+ * The `books` cursor is rewound, because an older app read past the flag of a book its server had already marked, and
+ * that book would show no narrator line at all until its next change. Safe: books are server-wins, an unsynced edit is
+ * shielded while it waits, and a missing cursor is `since = 0`. The cost is one full read of the library.
+ */
+internal val MIGRATION_37_38 =
+    object : Migration(37, 38) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.executeDdl("ALTER TABLE `books` ADD COLUMN `narratedByAi` INTEGER NOT NULL DEFAULT 0")
+            connection.executeDdl("DELETE FROM `sync_cursor` WHERE `domainName` = 'books'")
+        }
+    }
+
 /** Creates the index Room expects for an `@Index` on [column] of [table]. */
 private suspend fun SQLiteConnection.createIndex(
     table: String,

@@ -11,6 +11,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * [BookProgress]'s, read from [currentPositionMs] and [totalDurationMs]: never a second rule.
  *
  * @property narratorNames the narrators joined with ", ", or null when the book names none.
+ * @property narratedByAi whether an AI voice reads it; the book then names no narrator.
  * @property lastPlayedAtMs when the reader last played it, epoch ms (the position's lastPlayedAt, else its updatedAt).
  * @property isDownloaded every file is on this device, so it plays with no server.
  * @property part the part of the book the reader is in, when that is what they were listening to; null for the book.
@@ -20,6 +21,7 @@ data class ContinueListeningBook(
     val title: String,
     val authorNames: String,
     val narratorNames: String?,
+    val narratedByAi: Boolean = false,
     val coverPath: String?,
     val coverHash: String? = null,
     val currentPositionMs: Long,

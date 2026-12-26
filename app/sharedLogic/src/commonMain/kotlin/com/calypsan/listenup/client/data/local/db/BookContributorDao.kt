@@ -46,6 +46,17 @@ internal interface BookContributorDao {
         role: String,
     )
 
+    /** Everyone credited on [bookId], in any order: `ordinal` holds the order of credit. */
+    @Query("SELECT * FROM book_contributors WHERE bookId = :bookId")
+    suspend fun getForBook(bookId: BookId): List<BookContributorCrossRef>
+
+    /** Removes everyone credited on [bookId] as [role]. */
+    @Query("DELETE FROM book_contributors WHERE bookId = :bookId AND role = :role")
+    suspend fun deleteRole(
+        bookId: BookId,
+        role: String,
+    )
+
     @Query("DELETE FROM book_contributors")
     suspend fun deleteAll()
 }

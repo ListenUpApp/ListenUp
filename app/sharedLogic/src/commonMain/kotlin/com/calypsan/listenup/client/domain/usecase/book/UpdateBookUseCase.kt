@@ -11,7 +11,11 @@ import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.domain.model.BookOriginalState
+import com.calypsan.listenup.client.domain.model.BookMetadata
 import com.calypsan.listenup.client.domain.model.BookUpdateRequest
+import com.calypsan.listenup.client.domain.model.ContributorRole
+import com.calypsan.listenup.client.domain.model.EditableContributor
+import com.calypsan.listenup.client.domain.model.creditedWhen
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
@@ -80,8 +84,8 @@ open class UpdateBookUseCase internal constructor(
             "Saving book changes: ${changes.summary()}"
         }
 
-        if (changes.metadataChanged) {
-            when (val result = updateMetadata(current)) {
+        if (changes.metadataChanged || changes.marksAiNarration) {
+            when (val result = updateDetails(current, changes)) {
                 is AppResult.Success -> {}
 
                 is AppResult.Failure -> {
@@ -138,7 +142,11 @@ open class UpdateBookUseCase internal constructor(
     ): BookChanges =
         BookChanges(
             metadataChanged = current.metadata != original.metadata,
-            contributorsChanged = current.contributors != original.contributors,
+            contributorsChanged = current.credits() != original.contributors.creditedWhen(current.narratedByAi),
+            // Naming a narrator already says that people read it, and says it in the same save as the name.
+            marksAiNarration =
+                current.narratedByAi != original.narratedByAi &&
+                    (current.narratedByAi || current.contributors.none { ContributorRole.NARRATOR in it.roles }),
             seriesChanged = current.series != original.series,
             genresChanged = current.genres != original.genres,
             tagsChanged = current.tags != original.tags,
@@ -146,26 +154,35 @@ open class UpdateBookUseCase internal constructor(
             coverChanged = current.pendingCover != null,
         )
 
-    private suspend fun updateMetadata(current: BookUpdateRequest): AppResult<Unit> {
-        logger.debug { "Updating metadata for book ${current.bookId}" }
+    /** Who is credited once this is saved. */
+    private fun BookUpdateRequest.credits(): List<EditableContributor> = contributors.creditedWhen(narratedByAi)
 
-        val metadata = current.metadata
-        val patch =
-            BookUpdate(
-                title = metadata.title,
-                sortTitle = metadata.sortTitle.ifBlank { null },
-                subtitle = metadata.subtitle.ifBlank { null },
-                description = metadata.description.ifBlank { null },
-                publisher = metadata.publisher.ifBlank { null },
-                publishYear = metadata.publishYear.ifBlank { null }?.toIntOrNull(),
-                language = metadata.language,
-                isbn = metadata.isbn.ifBlank { null },
-                asin = metadata.asin.ifBlank { null },
-                abridged = metadata.abridged,
-                addedAt = metadata.addedAt,
-            )
+    /** Saves the metadata and "Narrated by AI" in one patch, each only when it changed. */
+    private suspend fun updateDetails(
+        current: BookUpdateRequest,
+        changes: BookChanges,
+    ): AppResult<Unit> {
+        logger.debug { "Updating details for book ${current.bookId}" }
+
+        val metadata = if (changes.metadataChanged) current.metadata.toPatch() else BookUpdate()
+        val patch = metadata.copy(narratedByAi = current.narratedByAi.takeIf { changes.marksAiNarration })
         return bookEditRepository.updateBook(BookId(current.bookId), patch)
     }
+
+    private fun BookMetadata.toPatch(): BookUpdate =
+        BookUpdate(
+            title = title,
+            sortTitle = sortTitle.ifBlank { null },
+            subtitle = subtitle.ifBlank { null },
+            description = description.ifBlank { null },
+            publisher = publisher.ifBlank { null },
+            publishYear = publishYear.ifBlank { null }?.toIntOrNull(),
+            language = language,
+            isbn = isbn.ifBlank { null },
+            asin = asin.ifBlank { null },
+            abridged = abridged,
+            addedAt = addedAt,
+        )
 
     private suspend fun updateContributors(current: BookUpdateRequest): AppResult<Unit> {
         logger.debug { "Updating contributors for book ${current.bookId}" }
@@ -173,7 +190,8 @@ open class UpdateBookUseCase internal constructor(
         // Wire DTO is one row per (contributor, role); editable model holds a Set<ContributorRole>.
         // Flatten, assigning sequential positions for stable ordering on the server.
         val contributorInputs =
-            current.contributors
+            current
+                .credits()
                 .flatMap { editable ->
                     editable.roles.map { role -> editable to role }
                 }.mapIndexed { index, [editable, role] ->
@@ -329,6 +347,7 @@ open class UpdateBookUseCase internal constructor(
      */
     private data class BookChanges(
         val metadataChanged: Boolean,
+        val marksAiNarration: Boolean,
         val contributorsChanged: Boolean,
         val seriesChanged: Boolean,
         val genresChanged: Boolean,
@@ -338,12 +357,13 @@ open class UpdateBookUseCase internal constructor(
     ) {
         val hasAnyChanges: Boolean
             get() =
-                metadataChanged || contributorsChanged || seriesChanged ||
+                metadataChanged || marksAiNarration || contributorsChanged || seriesChanged ||
                     genresChanged || tagsChanged || moodsChanged || coverChanged
 
         fun summary(): String =
             buildList {
                 if (metadataChanged) add("metadata")
+                if (marksAiNarration) add("narrated by AI")
                 if (contributorsChanged) add("contributors")
                 if (seriesChanged) add("series")
                 if (genresChanged) add("genres")
