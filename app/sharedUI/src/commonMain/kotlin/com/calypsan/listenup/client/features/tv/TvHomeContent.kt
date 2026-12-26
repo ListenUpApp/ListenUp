@@ -1,0 +1,284 @@
+package com.calypsan.listenup.client.features.tv
+
+import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.client.domain.model.ContinueListeningBook
+import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.domain.model.NextInSeries
+import com.calypsan.listenup.client.domain.model.ScanProgressState
+import com.calypsan.listenup.client.domain.model.Shelf
+import com.calypsan.listenup.client.domain.model.UpNextCard
+import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiSession
+import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiState
+import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
+import com.calypsan.listenup.client.presentation.discover.DiscoverUiBook
+import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiBook
+import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
+import com.calypsan.listenup.client.presentation.home.FinishedCard
+import com.calypsan.listenup.client.presentation.home.HomeConnectivity
+import com.calypsan.listenup.client.presentation.home.HomeSlot
+import com.calypsan.listenup.client.presentation.home.HomeUiState
+
+/** The most books the large place holds. */
+private const val MOST_IN_REEL = 10
+
+/** What a television's Home shows. */
+internal sealed interface TvHomeContent {
+    data object Loading : TvHomeContent
+
+    data class Failed(
+        val error: AppError,
+    ) : TvHomeContent
+
+    /** The first books are on their way, and nothing is in progress yet. [scan] counts them, where it can. */
+    data class Arriving(
+        val scan: ScanProgressState?,
+        val soFar: TvRow.Books?,
+    ) : TvHomeContent
+
+    data object Empty : TvHomeContent
+
+    /** Books. [reel] is null when nothing is started and nothing is left to start. */
+    data class Books(
+        val reel: TvReel?,
+        val rows: List<TvRow>,
+        val notice: TvNotice?,
+    ) : TvHomeContent
+}
+
+/** Something wrong that a retry may help. */
+internal enum class TvNotice { ServerUnreachable, Offline, ListeningNotLoaded }
+
+/** The large place at the top. */
+internal data class TvReel(
+    val kind: Kind,
+    val books: List<TvReelBook>,
+) {
+    enum class Kind {
+        /** Books already chosen: OK plays. */
+        ContinueListening,
+
+        /** Books nobody has chosen yet: OK opens. */
+        SomethingNew,
+    }
+}
+
+internal data class TvReelBook(
+    val book: TvBook,
+    val note: TvNote?,
+    /** Null for a book not started. */
+    val place: Place?,
+    val durationMs: Long?,
+) {
+    data class Place(
+        val progress: Float,
+        val leftMs: Long,
+    )
+}
+
+/** A book's cover and the words under it. */
+internal data class TvBook(
+    val id: String,
+    val title: String,
+    val authors: String?,
+    val coverPath: String?,
+    val coverHash: String?,
+)
+
+/** The line over a title: the one thing worth knowing about the book right now. */
+internal sealed interface TvNote {
+    data object NowPlaying : TvNote
+
+    data object Paused : TvNote
+
+    data object NeedsConnection : TvNote
+
+    data class NarratedBy(
+        val names: String,
+    ) : TvNote
+
+    /** It follows [finishedTitle], which was finished lately. */
+    data class NextIn(
+        val name: String,
+        val finishedTitle: String,
+    ) : TvNote
+}
+
+internal sealed interface TvRow {
+    val kind: Kind
+
+    enum class Kind { UpNext, RecentlyAdded, SoFar, Shelves, Others }
+
+    data class Books(
+        override val kind: Kind,
+        val books: List<TvBook>,
+    ) : TvRow
+
+    data class Shelves(
+        val shelves: List<Shelf>,
+    ) : TvRow {
+        override val kind = Kind.Shelves
+    }
+
+    data class Others(
+        val sessions: List<CurrentlyListeningUiSession>,
+    ) : TvRow {
+        override val kind = Kind.Others
+    }
+}
+
+/** The book in the player. */
+internal data class TvLoadedBook(
+    val id: String,
+    val isPlaying: Boolean,
+)
+
+/** Everything [tvHomeContent] is made from. */
+internal data class TvHomeSources(
+    val home: HomeUiState,
+    val fresh: DiscoverBooksUiState,
+    val recent: RecentlyAddedUiState,
+    val others: CurrentlyListeningUiState,
+    val loaded: TvLoadedBook?,
+)
+
+/** Home as a television shows it. A row with nothing in it is not there. */
+internal fun tvHomeContent(sources: TvHomeSources): TvHomeContent =
+    when (val home = sources.home) {
+        HomeUiState.Loading -> TvHomeContent.Loading
+        is HomeUiState.Error -> TvHomeContent.Failed(home.error)
+        is HomeUiState.Ready -> readyContent(home, sources)
+    }
+
+private fun readyContent(
+    home: HomeUiState.Ready,
+    sources: TvHomeSources,
+): TvHomeContent {
+    val recent = (sources.recent as? RecentlyAddedUiState.Ready)?.books.orEmpty().map { it.toTvBook() }
+    val started = startedBooks(home, sources.loaded)
+    val failed = home.continueListeningError != null
+    return when {
+        started.isNotEmpty() || failed -> {
+            booksContent(home, sources, TvReel(TvReel.Kind.ContinueListening, started).takeIf { started.isNotEmpty() }, recent)
+        }
+
+        home.isLibraryArriving -> {
+            TvHomeContent.Arriving(home.scanProgress, booksRow(TvRow.Kind.SoFar, recent))
+        }
+
+        sources.fresh == DiscoverBooksUiState.Loading || sources.recent == RecentlyAddedUiState.Loading -> {
+            TvHomeContent.Loading
+        }
+
+        sources.fresh is DiscoverBooksUiState.Ready && sources.fresh.isEmpty && recent.isEmpty() -> {
+            TvHomeContent.Empty
+        }
+
+        else -> {
+            booksContent(home, sources, newBooks(home, sources.fresh), recent)
+        }
+    }
+}
+
+private fun booksContent(
+    home: HomeUiState.Ready,
+    sources: TvHomeSources,
+    reel: TvReel?,
+    recent: List<TvBook>,
+): TvHomeContent.Books {
+    val inReel = reel?.books.orEmpty().map { it.book.id }
+    val upNext = home.upNext.map { it.toTvBook() }.filterNot { it.id in inReel }.distinctBy { it.id }
+    val others = (sources.others as? CurrentlyListeningUiState.Ready)?.sessions.orEmpty()
+    return TvHomeContent.Books(
+        reel = reel,
+        rows =
+            listOfNotNull(
+                booksRow(TvRow.Kind.UpNext, upNext),
+                booksRow(TvRow.Kind.RecentlyAdded, recent),
+                TvRow.Shelves(home.myShelves).takeIf { home.myShelves.isNotEmpty() },
+                TvRow.Others(others).takeIf { others.isNotEmpty() },
+            ),
+        notice =
+            when {
+                home.connectivity == HomeConnectivity.Offline -> TvNotice.Offline
+                home.isOffline -> TvNotice.ServerUnreachable
+                home.continueListeningError != null -> TvNotice.ListeningNotLoaded
+                else -> null
+            },
+    )
+}
+
+private fun booksRow(
+    kind: TvRow.Kind,
+    books: List<TvBook>,
+): TvRow.Books? = TvRow.Books(kind, books).takeIf { books.isNotEmpty() }
+
+/** Every book in progress, and before them the one that follows a book just finished. */
+private fun startedBooks(
+    home: HomeUiState.Ready,
+    loaded: TvLoadedBook?,
+): List<TvReelBook> {
+    val inProgress =
+        home.continueListening
+            .filterIsInstance<ContinueListeningItem.Ready>()
+            .map { it.book.toReelBook(loaded, home.isOffline) }
+    val next =
+        (home.slot as? HomeSlot.JustFinished)
+            ?.card
+            ?.nextBook(home.isOffline)
+            ?.takeIf { next -> inProgress.none { it.book.id == next.book.id } }
+    return (listOfNotNull(next) + inProgress).take(MOST_IN_REEL)
+}
+
+private fun FinishedCard.nextBook(isOffline: Boolean): TvReelBook? {
+    val book = next ?: return null
+    val follows = TvNote.NextIn(book.order?.name ?: book.seriesName, finishedTitle = this.book.title)
+    return book.toReelBook(note = if (isOffline) TvNote.NeedsConnection else follows)
+}
+
+/** Something to begin: first what follows the series they finished, then books that open a series or stand alone. */
+private fun newBooks(
+    home: HomeUiState.Ready,
+    fresh: DiscoverBooksUiState,
+): TvReel? {
+    val candidate = (home.slot as? HomeSlot.NothingInProgress)?.candidate?.toReelBook(note = null)
+    val picks = (fresh as? DiscoverBooksUiState.Ready)?.books.orEmpty().map { it.toReelBook() }
+    val books = (listOfNotNull(candidate) + picks).distinctBy { it.book.id }.take(MOST_IN_REEL)
+    return TvReel(TvReel.Kind.SomethingNew, books).takeIf { books.isNotEmpty() }
+}
+
+private fun ContinueListeningBook.toReelBook(
+    loaded: TvLoadedBook?,
+    isOffline: Boolean,
+): TvReelBook =
+    TvReelBook(
+        book = TvBook(bookId, title, authorNames, coverPath, coverHash),
+        note =
+            when {
+                loaded?.id == bookId && loaded.isPlaying -> TvNote.NowPlaying
+                isOffline -> TvNote.NeedsConnection
+                loaded?.id == bookId -> TvNote.Paused
+                else -> narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy)
+            },
+        place = TvReelBook.Place(progress, timeRemainingMs),
+        durationMs = totalDurationMs,
+    )
+
+private fun NextInSeries.toReelBook(note: TvNote?): TvReelBook =
+    TvReelBook(
+        book = TvBook(bookId, title, authors = null, coverPath, coverHash),
+        note = note,
+        place = null,
+        durationMs = durationMs,
+    )
+
+private fun DiscoverUiBook.toReelBook(): TvReelBook =
+    TvReelBook(
+        book = TvBook(id, title, authorName, coverPath, coverHash),
+        note = null,
+        place = null,
+        durationMs = durationMs,
+    )
+
+private fun RecentlyAddedUiBook.toTvBook() = TvBook(id, title, authorName, coverPath, coverHash)
+
+private fun UpNextCard.toTvBook() = TvBook(bookId, title, authorNames, coverPath, coverHash)

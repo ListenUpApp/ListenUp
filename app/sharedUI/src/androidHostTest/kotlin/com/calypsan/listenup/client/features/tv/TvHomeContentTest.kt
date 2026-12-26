@@ -1,0 +1,132 @@
+package com.calypsan.listenup.client.features.tv
+
+import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.client.domain.model.ContinueListeningItem
+import com.calypsan.listenup.client.features.home.finishedSlot
+import com.calypsan.listenup.client.features.home.fourShelves
+import com.calypsan.listenup.client.features.home.homeReady
+import com.calypsan.listenup.client.features.home.nextBook
+import com.calypsan.listenup.client.features.home.nothingSlot
+import com.calypsan.listenup.client.features.home.readyItem
+import com.calypsan.listenup.client.features.home.upNextCard
+import com.calypsan.listenup.client.features.home.welcomeSlot
+import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
+import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
+import com.calypsan.listenup.client.presentation.home.HomeConnectivity
+import com.calypsan.listenup.client.presentation.home.HomeSlot
+import com.calypsan.listenup.client.presentation.home.HomeUiState
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+
+/** What a television's Home shows, whatever is going on. */
+class TvHomeContentTest :
+    FunSpec({
+        val inProgress = [readyItem("a"), readyItem("b")]
+
+        fun books(sources: TvHomeSources) = tvHomeContent(sources).shouldBeInstanceOf<TvHomeContent.Books>()
+
+        fun TvHomeContent.Books.reelIds() = reel?.books.orEmpty().map { it.book.id }
+
+        fun TvHomeContent.Books.firstNote() = reel?.books?.first()?.note
+
+        test("the books in progress come first, and OK plays them") {
+            val content = books(sources(homeReady(HomeSlot.Absent, inProgress)))
+            content.reel?.kind shouldBe TvReel.Kind.ContinueListening
+            content.reelIds() shouldContainExactly ["a", "b"]
+            content.firstNote() shouldBe TvNote.NarratedBy("N. Reader")
+        }
+
+        test("a book still on its way has no place") {
+            val items = inProgress + ContinueListeningItem.Loading("c")
+            books(sources(homeReady(HomeSlot.Absent, items))).reelIds() shouldContainExactly ["a", "b"]
+        }
+
+        test("the book in the player says whether it plays") {
+            val home = homeReady(HomeSlot.Absent, inProgress)
+            books(sources(home, loaded = TvLoadedBook("a", isPlaying = true))).firstNote() shouldBe TvNote.NowPlaying
+            books(sources(home, loaded = TvLoadedBook("a", isPlaying = false))).firstNote() shouldBe TvNote.Paused
+        }
+
+        test("without the server a book needs a connection, unless it still plays") {
+            val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.ServerUnreachable)
+            val content = books(sources(home, loaded = TvLoadedBook("a", isPlaying = true)))
+            content.notice shouldBe TvNotice.ServerUnreachable
+            content.reel?.books?.map { it.note } shouldBe [TvNote.NowPlaying, TvNote.NeedsConnection]
+        }
+
+        test("offline says offline") {
+            val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.Offline)
+            books(sources(home)).notice shouldBe TvNotice.Offline
+        }
+
+        test("after a finished book the next in its series takes the first place") {
+            val content = books(sources(homeReady(finishedSlot(), inProgress)))
+            content.reel?.kind shouldBe TvReel.Kind.ContinueListening
+            content.reelIds() shouldContainExactly ["wor", "a", "b"]
+            content.firstNote() shouldBe TvNote.NextIn("Stormlight Archive", "The Way of Kings")
+        }
+
+        test("a next book already started keeps the place its progress gives it") {
+            val content = books(sources(homeReady(finishedSlot(next = nextBook(id = "b")), inProgress)))
+            content.reelIds() shouldContainExactly ["a", "b"]
+        }
+
+        test("with nothing started it offers books to begin, a followed series first") {
+            val fresh = DiscoverBooksUiState.Ready([freshBook("x"), freshBook("wor")])
+            val content = books(sources(homeReady(nothingSlot(), []), fresh = fresh))
+            content.reel?.kind shouldBe TvReel.Kind.SomethingNew
+            content.reelIds() shouldContainExactly ["wor", "x"]
+        }
+
+        test("the large place holds ten books at most") {
+            val many = (1..14).map { readyItem("$it") }
+            books(sources(homeReady(HomeSlot.Absent, many))).reelIds().size shouldBe 10
+        }
+
+        test("rows keep their order, and an empty one is not there") {
+            val home = homeReady(HomeSlot.Absent, inProgress, shelves = fourShelves(), upNext = [upNextCard()])
+            val recent = RecentlyAddedUiState.Ready([recentBook("r")])
+            books(sources(home, recent = recent, others = others(listener("Theo", "t")))).rows.map { it.kind } shouldContainExactly
+                [TvRow.Kind.UpNext, TvRow.Kind.RecentlyAdded, TvRow.Kind.Shelves, TvRow.Kind.Others]
+            books(sources(homeReady(HomeSlot.Absent, inProgress))).rows shouldBe []
+        }
+
+        test("a book in the large place isn't up next as well") {
+            val home = homeReady(finishedSlot(next = nextBook(id = "next-in-ultimate")), [], upNext = [upNextCard()])
+            books(sources(home)).rows shouldBe []
+        }
+
+        test("a library still arriving shows what is there so far, until something is in progress") {
+            val recent = RecentlyAddedUiState.Ready([recentBook("r")])
+            val arriving = homeReady(HomeSlot.FirstSync, [], isLibraryArriving = true)
+            val content = tvHomeContent(sources(arriving, recent = recent)).shouldBeInstanceOf<TvHomeContent.Arriving>()
+            content.soFar?.books?.map { it.id } shouldBe ["r"]
+            books(sources(homeReady(HomeSlot.Absent, inProgress, isLibraryArriving = true), recent = recent))
+        }
+
+        test("an empty library says so") {
+            tvHomeContent(sources(homeReady(welcomeSlot(covers = 0), []))) shouldBe TvHomeContent.Empty
+        }
+
+        test("a library with every book started and none in progress still has its rows") {
+            val recent = RecentlyAddedUiState.Ready([recentBook("r")])
+            val content = books(sources(homeReady(nothingSlot(null), []), DiscoverBooksUiState.AllStarted, recent))
+            content.reel shouldBe null
+            content.rows.map { it.kind } shouldContainExactly [TvRow.Kind.RecentlyAdded]
+        }
+
+        test("it waits for the books to begin rather than call the library empty") {
+            tvHomeContent(sources(homeReady(welcomeSlot(), []), fresh = DiscoverBooksUiState.Loading)) shouldBe
+                TvHomeContent.Loading
+            tvHomeContent(sources(HomeUiState.Loading)) shouldBe TvHomeContent.Loading
+        }
+
+        test("when only the books in progress can't be read, the rest stays") {
+            val home = homeReady(HomeSlot.Absent, [], continueListeningError = InternalError())
+            val content = books(sources(home, recent = RecentlyAddedUiState.Ready([recentBook("r")])))
+            content.notice shouldBe TvNotice.ListeningNotLoaded
+            content.rows.map { it.kind } shouldContainExactly [TvRow.Kind.RecentlyAdded]
+        }
+    })
