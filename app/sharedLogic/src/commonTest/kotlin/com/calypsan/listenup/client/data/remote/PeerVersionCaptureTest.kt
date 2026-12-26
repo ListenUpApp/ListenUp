@@ -66,6 +66,21 @@ class PeerVersionCaptureTest :
             }
         }
 
+        test("the version of every response is passed on, changed or not") {
+            runTest {
+                val seen = mutableListOf<String>()
+                val client =
+                    HttpClient(engineFor("1.2.3", "v1")) {
+                        installPeerVersionCapture(onEveryVersion = { seen += it }, onPeerVersion = { _, _ -> })
+                    }
+
+                client.get("/ping")
+                client.get("/ping")
+
+                seen shouldBe ["1.2.3", "1.2.3"]
+            }
+        }
+
         test("fires again when the peer version changes") {
             runTest {
                 val captured = mutableListOf<Pair<String, String>>()

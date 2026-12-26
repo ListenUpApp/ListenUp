@@ -46,8 +46,8 @@ private val LAST_JUDGED_BY_VERSION = Semver(major = 0, minor = 9, patch = 21)
  * noticed without restarting the app.
  *
  * While the app is connected and the server hasn't answered, it keeps asking, with a growing wait in between. A server
- * too old to list what it supports ([LAST_JUDGED_BY_VERSION]) is judged by the version its responses carry once it has
- * left [QUESTIONS_BEFORE_VERSION_COUNTS] questions open, so that nothing waits for it forever; the questions go on, and
+ * too old to list what it supports ([LAST_JUDGED_BY_VERSION]) is judged by the version its responses on this connection
+ * carry ([sawVersion]) once it has left [QUESTIONS_BEFORE_VERSION_COUNTS] questions open, so that nothing waits for it forever; the questions go on, and
  * a real answer replaces that judgment. A newer one is never judged: it may well support what it was taken not to, and
  * an edit refused on such a guess is lost.
  *
@@ -64,6 +64,7 @@ internal class ServerSupportMonitor(
     ConnectedServerAnswer,
     ServerSupportRefresh {
     private val answer = MutableStateFlow<Answer?>(null)
+    private val seen = MutableStateFlow<SeenVersion?>(null)
     private val questions = Channel<Unit>(Channel.CONFLATED)
 
     override val isKnown: Boolean get() = store.serverAbilities.value != null
@@ -85,6 +86,23 @@ internal class ServerSupportMonitor(
 
     override fun askAgain() {
         val _ = questions.trySend(Unit)
+    }
+
+    /**
+     * A response carried [version]. It counts for the connection that is open now and no other: before the next one opens
+     * the server may have been updated, and on an iPhone opening it tells no version.
+     */
+    fun sawVersion(version: String) {
+        val engine = engineState.value
+        if (engine.connection is ConnectionState.Connected) seen.value = SeenVersion(version, engine.connectionCount)
+    }
+
+    /** The version the server's responses have carried since this connection opened, or null when none has yet. */
+    fun versionOnThisConnection(): String? {
+        val engine = engineState.value
+        return seen.value
+            ?.takeIf { engine.connection is ConnectionState.Connected && it.connection == engine.connectionCount }
+            ?.version
     }
 
     /** Starts keeping the answer current. Call once at app start. */
@@ -157,9 +175,8 @@ internal class ServerSupportMonitor(
      */
     private suspend fun countByVersion() {
         val engine = engineState.value
-        val version = peerVersion.value ?: return
-        if (!listsNothing(version)) return
-        if (engine.connection !is ConnectionState.Connected || abilities() != null) return
+        val version = versionOnThisConnection() ?: return
+        if (!listsNothing(version) || abilities() != null) return
         val known = store.serverAbilities.value
         val judged =
             known?.takeIf { it.version == version }
@@ -187,6 +204,11 @@ internal class ServerSupportMonitor(
         answer.value = Answer(abilities, connection, peerVersion = peerVersion.value)
         return true
     }
+
+    private data class SeenVersion(
+        val version: String,
+        val connection: Int,
+    )
 
     /** What the server said on [connection], while its responses carried [peerVersion]. */
     private data class Answer(

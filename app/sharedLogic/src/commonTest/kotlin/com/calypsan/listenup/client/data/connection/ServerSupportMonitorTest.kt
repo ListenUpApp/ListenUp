@@ -283,9 +283,9 @@ class ServerSupportMonitorTest :
 
         test("a server that never says what it supports counts by its version, so nothing waits forever") {
             supportTest {
-                settings.setPeerServerVersion(version = "0.9.1", api = "v1")
                 server.isUp = false
                 connect()
+                respondAs("0.9.1")
                 support.abilities() shouldBe null
 
                 scope.advanceTimeBy(10.seconds)
@@ -293,6 +293,22 @@ class ServerSupportMonitorTest :
                 support.abilities()?.version shouldBe "0.9.1"
                 support.supports(ServerFeature.DELETE_BOOK) shouldBe false
                 support.supports(ServerFeature.NOTIFICATIONS) shouldBe true
+            }
+        }
+
+        test("a version seen before the app reconnected doesn't count: the server may have been updated in between") {
+            supportTest {
+                server.version = "0.9.21"
+                connect()
+                respondAs("0.9.21")
+                disconnect()
+
+                // Updated to 0.9.22, but no answer says so, nor any response the app can read a version from.
+                server.isUp = false
+                connect()
+                scope.advanceTimeBy(1.hours)
+
+                support.abilities() shouldBe null
             }
         }
 
@@ -304,8 +320,8 @@ class ServerSupportMonitorTest :
                 disconnect()
 
                 server.isUp = false
-                settings.setPeerServerVersion(version = "0.9.23", api = "v1")
                 connect()
+                respondAs("0.9.23")
                 scope.advanceTimeBy(1.hours)
                 support.abilities() shouldBe null
                 support.supports(ServerFeature.BEDTIME) shouldBe true
@@ -323,11 +339,12 @@ class ServerSupportMonitorTest :
                 server.version = "0.9.20"
                 server.features = ["bedtime"]
                 connect()
-                settings.setPeerServerVersion(version = "0.9.20", api = "v1")
+                respondAs("0.9.20")
                 disconnect()
 
                 server.isUp = false
                 connect()
+                respondAs("0.9.20")
                 scope.advanceTimeBy(10.seconds)
 
                 support.abilities()?.features shouldBe setOf("bedtime")
@@ -361,6 +378,13 @@ private class SupportRig(
     }
 
     fun connect() = become(ConnectionState.Connected(lastEventId = null))
+
+    /** Any response from the server, which carries its [version]. */
+    suspend fun respondAs(version: String) {
+        monitor.sawVersion(version)
+        settings.setPeerServerVersion(version = version, api = "v1")
+        scope.runCurrent()
+    }
 
     fun disconnect() = become(ConnectionState.Disconnected(reason = null))
 

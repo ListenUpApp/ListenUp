@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.data.connection.ConnectionEvidence
+import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.data.remote.KtorApiClientFactory
 import com.calypsan.listenup.client.data.remote.RpcAuthRecovery
@@ -43,6 +44,8 @@ internal val networkModule: Module =
                 // has no dependency back on ApiClientFactory, so this is a plain eager `get()` —
                 // no construction-time cycle to break, unlike the AuthRepository seam above.
                 onPeerVersion = get<LocalPreferences>()::setPeerServerVersion,
+                // Looked up per response, and absent from a graph without the connection module.
+                onEveryVersion = { version -> getOrNull<ServerSupportMonitor>()?.sawVersion(version) },
             )
         } binds arrayOf(com.calypsan.listenup.client.data.remote.RemoteCache::class)
 

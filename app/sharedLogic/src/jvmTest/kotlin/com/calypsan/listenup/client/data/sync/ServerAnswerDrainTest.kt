@@ -329,6 +329,24 @@ class ServerAnswerDrainTest :
             }
         }
 
+        test("an updated server that only its older self's version is known of gets an edit that one couldn't take") {
+            drainTest(knownVersion = "0.9.21") {
+                needs = ServerFeature.READING_ORDER_PARTS
+                settings.setPeerServerVersion(version = "0.9.21", api = "v1")
+                server.isUp = false
+
+                start()
+                repeat(6) {
+                    delay(50.milliseconds)
+                    monitor.askAgain()
+                }
+                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
+
+                until { isQueueEmpty() }
+                queue.observeFailedOperations().first() shouldBe emptyList()
+            }
+        }
+
         test("an edit the connected server is too old for fails with that reason") {
             drainTest(knownVersion = "0.9.1") {
                 needs = ServerFeature.BOOK_RATINGS
