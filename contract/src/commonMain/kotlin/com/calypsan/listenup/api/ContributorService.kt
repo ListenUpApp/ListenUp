@@ -106,4 +106,23 @@ interface ContributorService {
         contributorId: ContributorId,
         aliasName: String,
     ): AppResult<ContributorId>
+
+    /**
+     * How many books [markVirtualVoiceBooks] would change for the contributor [id], every book in the library
+     * included, whether or not the caller can see it. Zero when [id] is not Audible's AI voice
+     * ([com.calypsan.listenup.domain.AiNarration]), so whoever asks offers nothing.
+     */
+    suspend fun countVirtualVoiceBooks(id: ContributorId): AppResult<Int>
+
+    /**
+     * Turns the contributor [id], made of Audible's AI voice by an older server, into what it is: its narrator
+     * credit comes off every book, and each book left without a narrator is narrated by AI. Both count as the
+     * caller's own edits, so no scan undoes them. The contributor is deleted when it has no credit left; as an
+     * author somewhere, it stays.
+     *
+     * The books change together or not at all. Returns how many did, or
+     * [com.calypsan.listenup.api.error.ContributorError.NotFound] when [id] doesn't exist or isn't Audible's AI
+     * voice.
+     */
+    suspend fun markVirtualVoiceBooks(id: ContributorId): AppResult<Int>
 }

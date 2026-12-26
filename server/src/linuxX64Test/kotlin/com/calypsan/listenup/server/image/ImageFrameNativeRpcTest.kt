@@ -118,6 +118,10 @@ private class RecordingContributors(
         aliasName: String,
     ): AppResult<ContributorId> = unused()
 
+    override suspend fun countVirtualVoiceBooks(id: ContributorId): AppResult<Int> = unused()
+
+    override suspend fun markVirtualVoiceBooks(id: ContributorId): AppResult<Int> = unused()
+
     private fun unused(): Nothing = error("not part of this test")
 }
 

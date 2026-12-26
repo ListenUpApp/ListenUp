@@ -498,10 +498,6 @@ class BookRepository(
         tx.captureAfterCommit(capture, event)
     }
 
-    /** The live books crediting [id] as a narrator, in title order. */
-    internal suspend fun booksNarratedBy(id: ContributorId): List<BookId> =
-        suspendTransaction(db) { narratedByInTransaction(id) }
-
     /**
      * Applies [patch] to every live book crediting [narrator] as a narrator, in one transaction: all of them change
      * or none does. Returns the books it changed. [patch] must not suspend or have side effects.
@@ -515,21 +511,13 @@ class BookRepository(
         return suspendTransaction(db) {
             // Taken before the read, unused: it makes this transaction a writer, so no other edit can come between.
             val _ = nextRevision()
-            val ids = narratedByInTransaction(narrator)
+            val ids = db.liveBooksNarratedBy(narrator)
             readPayloads(ids.map { it.value }).forEach { book ->
                 captureAfterCommit(capture, upsertEventInOpenTransaction(patch(book), suppressed).second)
             }
             ids
         }
     }
-
-    private fun narratedByInTransaction(id: ContributorId): List<BookId> =
-        db.bookContributorsQueries
-            .creditedBooksForContributor(id.value)
-            .executeAsList()
-            .filter { ContributorRole.fromApiValue(it.role) == ContributorRole.NARRATOR }
-            .map { BookId(it.id) }
-            .distinct()
 
     /** Reads the full book aggregate for [id], or null when absent. */
     suspend fun findById(id: BookId): BookSyncPayload? = suspendTransaction(db) { readPayload(id.value) }
@@ -721,3 +709,12 @@ class BookRepository(
     internal suspend fun readPayloadsForTest(idStrs: List<String>): List<BookSyncPayload> =
         suspendTransaction(db) { readPayloads(idStrs) }
 }
+
+/** The live books crediting [id] as a narrator, in title order. Call it inside a transaction. */
+internal fun ListenUpDatabase.liveBooksNarratedBy(id: ContributorId): List<BookId> =
+    bookContributorsQueries
+        .creditedBooksForContributor(id.value)
+        .executeAsList()
+        .filter { ContributorRole.fromApiValue(it.role) == ContributorRole.NARRATOR }
+        .map { BookId(it.id) }
+        .distinct()

@@ -271,6 +271,11 @@ AuthServicePublic.collectDeviceSignIn(deviceSecret: String)
 AuthServicePublic.observeDeviceSignIn(deviceSecret: String)
 AuthServicePublic.requestDeviceSignIn(device: DeviceInfo, hasOthers: Boolean)
 
+[NARRATED_BY_AI] new #0944016ed776
+BookUpdate.narratedByAi: Boolean?
+ContributorService.countVirtualVoiceBooks(id: String)
+ContributorService.markVirtualVoiceBooks(id: String)
+
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
 UserPermissionsPatch.canContributeStoryWorld: Boolean?
 UserPermissionsPatch.canCurateLibrary: Boolean?
