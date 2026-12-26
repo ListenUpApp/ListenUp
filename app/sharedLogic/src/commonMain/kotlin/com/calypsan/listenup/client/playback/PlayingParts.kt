@@ -12,8 +12,15 @@ import kotlinx.coroutines.flow.StateFlow
  * The listener can choose another part while the last one still sounds, and a player reports the end of a listen in its
  * own time. So what they chose ([loaded]) and what they were heard to play ([heardAs]) are kept apart: a late report
  * belongs to the part it was heard in.
+ *
+ * @property onBookPlaysOn is told of a book that plays on as itself, once only a part of it did: the book, the place it
+ *   goes on from, and how long it is.
  */
-class PlayingParts {
+class PlayingParts internal constructor(
+    private val onBookPlaysOn: (bookId: BookId, fromMs: Long, durationMs: Long) -> Unit,
+) {
+    constructor() : this(onBookPlaysOn = { _, _, _ -> })
+
     /** The part the loaded book is played as; null when it is the book itself, or nothing is loaded. */
     val loaded: StateFlow<PlayingPart?>
         field = MutableStateFlow<PlayingPart?>(null)
@@ -67,6 +74,13 @@ class PlayingParts {
         justChosen.value = null
         heard.update { it + (bookId to null) }
     }
+
+    /** [bookId], of [durationMs], went on as itself while it sounds, so no start will be reported of it at [fromMs]. */
+    internal fun playsOnAsBook(
+        bookId: BookId,
+        fromMs: Long,
+        durationMs: Long,
+    ) = onBookPlaysOn(bookId, fromMs, durationMs)
 
     /** Nothing is loaded. */
     internal fun clear() {

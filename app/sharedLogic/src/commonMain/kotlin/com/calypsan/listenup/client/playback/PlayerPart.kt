@@ -36,8 +36,14 @@ internal class PlayerPart(
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
 
-    /** What sounds goes on as the book [bookId]. */
-    fun goOnAsBook(bookId: BookId) = parts.goOnAsBook(bookId, nowMillis())
+    /** What the engine holds goes on as the book [bookId] from [fromMs]. */
+    fun goOnAsBook(
+        bookId: BookId,
+        fromMs: Long,
+    ) {
+        parts.goOnAsBook(bookId, nowMillis())
+        if (engine.phase.value.isSounding) parts.playsOnAsBook(bookId, fromMs, readout.durationMs.value)
+    }
 
     /** Restores [part] as what its book plays as, or the book itself with null: an undo goes back to that. */
     fun goBackTo(
@@ -64,7 +70,7 @@ internal class PlayerPart(
             startAtMs == null && isHeld && keptMs == playheadMs && !part.isAtEnd(playheadMs) &&
                 (loaded.phase.isUnderWay || !isFinished)
         if (goesOnAsItStands) {
-            goOnAsBook(bookId)
+            goOnAsBook(bookId, fromMs = playheadMs)
             return null
         }
         if (isHeld) engine.pause()

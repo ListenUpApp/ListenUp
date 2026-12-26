@@ -86,6 +86,7 @@ internal fun realPlaybackManager(
     prepareRepository: PlaybackPrepareRepository = testPlaybackPrepareRepository("af-a", "af-b", "af-c"),
     autoRewinds: Boolean = false,
     nowMillis: () -> Long = ::currentEpochMilliseconds,
+    recorder: ListeningEventRecorder? = null,
 ): PlaybackManagerImpl {
     val tokenProvider: AudioTokenProvider = mock()
     everySuspend { tokenProvider.prepareForPlayback() } returns Unit
@@ -126,7 +127,7 @@ internal fun realPlaybackManager(
         reporter =
             PlaybackProgressReporter(
                 tracker,
-                recorder = null,
+                recorder = recorder,
                 scope = scope,
                 localPreferences = localPreferences,
                 nowMillis = nowMillis,

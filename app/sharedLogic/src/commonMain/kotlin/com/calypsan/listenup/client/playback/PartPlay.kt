@@ -52,7 +52,7 @@ internal class PartPlay(
             val endedPart = ended?.let { part.of(it.bookId) }
             if (endedPart != null && !endedPart.endsInCredits) {
                 takeOver()
-                part.goOnAsBook(endedPart.bookId)
+                part.goOnAsBook(endedPart.bookId, fromMs = endedPart.stopMs)
                 goOnFrom(endedPart.bookId, endedPart.stopMs)
             }
         }

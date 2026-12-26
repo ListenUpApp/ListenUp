@@ -86,7 +86,11 @@ internal class PlayerMoves(
             }
 
             else -> {
-                if (loaded.isEngineBound) part.goOnAsBook(loaded.bookId) else part.chooseBook(loaded.bookId)
+                if (loaded.isEngineBound) {
+                    part.goOnAsBook(loaded.bookId, fromMs = startMs)
+                } else {
+                    part.chooseBook(loaded.bookId)
+                }
                 to(startMs)
             }
         }

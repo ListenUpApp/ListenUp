@@ -1,15 +1,11 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.error.PlaybackError
-import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.fake.FakePlayer
-import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 
@@ -35,16 +31,46 @@ class PartEndsTest :
                     }
                 }
 
-                test("nor does a player that says the audio is over, or that breaks down there") {
+                test("nor does a player that says the audio is over a moment early") {
                     partSpec(serviceSaves = serviceSaves) {
                         if (serviceSaves) startService()
-                        [PlaybackState.Ended, PlaybackState.Error(PlaybackError.ConnectionLost())]
-                            .forEach { last ->
-                                hears(lastStory, to = TALES_MS - 500)
-                                player.emitState(last)
-                                testScope.runCurrent()
-                                place(tales).isFinished shouldBe false
-                            }
+                        hears(lastStory, to = TALES_MS - 500)
+                        player.emitState(PlaybackState.Ended)
+                        testScope.runCurrent()
+                        restsUnfinishedAt(STORY_ENDS)
+                    }
+                }
+
+                test("nor does a breakdown in the end credits, after which the listener picks a chapter and closes the book") {
+                    partSpec(serviceSaves = serviceSaves) {
+                        if (serviceSaves) startService()
+                        chaptersOfTales()
+                        hears(lastStory, to = TALES_MS - 30_000)
+                        player.emitState(PlaybackState.Error(PlaybackError.ConnectionLost()))
+                        testScope.testScheduler.advanceTimeBy(2 * MIN)
+                        testScope.runCurrent()
+                        session.session.seekToChapter(0)
+                        testScope.runCurrent()
+                        session.session.closeBook()
+                        testScope.runCurrent()
+                        place(tales).isFinished shouldBe false
+                    }
+                }
+
+                test("at three times the speed it stops once, at its end, however far the player ran on") {
+                    partSpec(serviceSaves = serviceSaves) {
+                        if (serviceSaves) startService()
+                        hears(firstStory, to = STORY_ENDS - 400)
+                        session.session.setSpeed(3f)
+                        testScope.runCurrent()
+                        val pauses = player.calls.count { it == FakePlayer.Call.Pause }
+                        heard(750)
+                        heard(0)
+                        session.loaded.phase shouldBe PlayerPhase.Finished
+                        player.calls.count { it == FakePlayer.Call.Pause } shouldBe pauses + 1
+                        player.positionMs.value shouldBe STORY_ENDS - 1
+                        place(tales).positionMs shouldBe STORY_ENDS - 1
+                        place(tales).readingOrderEntryId shouldBe firstStory.value
                     }
                 }
 
@@ -65,9 +91,7 @@ class PartEndsTest :
                 test("a part of a finished book leaves it finished") {
                     partSpec(serviceSaves = serviceSaves) {
                         if (serviceSaves) startService()
-                        positions
-                            .savePlaybackState(tales, PlaybackUpdate.BookFinished(TALES_MS))
-                            .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                        finishTales()
                         val finishedAt = place(tales).finishedAt
                         hears(firstStory, to = 59 * MIN)
                         heard(2 * MIN)
@@ -79,6 +103,39 @@ class PartEndsTest :
                         place(tales).finishedAt shouldBe finishedAt
                         queued(tales).finished shouldBe true
                     }
+                }
+            }
+        }
+
+        context("the listening history") {
+            test("ends a part where it was heard to, not where the player was put back to") {
+                partSpec(keepsHistory = true) {
+                    hears(firstStory, to = 59 * MIN)
+                    heard(MIN + 40)
+                    session.loaded.phase shouldBe PlayerPhase.Finished
+                    history() shouldBe [STORY_STARTS to STORY_ENDS + 40]
+                }
+            }
+
+            test("counts nothing that a skip to the end left out") {
+                partSpec(keepsHistory = true) {
+                    hears(firstStory, to = 9 * MIN)
+                    heard(MIN)
+                    session.session.seekTo(STORY_ENDS)
+                    testScope.runCurrent()
+                    session.loaded.phase shouldBe PlayerPhase.Finished
+                    history() shouldBe [STORY_STARTS to 10 * MIN]
+                }
+            }
+
+            test("of the last part ends with the book, and still finishes nothing") {
+                partSpec(keepsHistory = true) {
+                    hears(lastStory, to = 119 * MIN)
+                    heard(MIN - 500)
+                    player.emitState(PlaybackState.Ended)
+                    testScope.runCurrent()
+                    history() shouldBe [STORY_ENDS to TALES_MS]
+                    place(tales).isFinished shouldBe false
                 }
             }
         }
@@ -164,15 +221,13 @@ class PartEndsTest :
         }
     })
 
-private suspend fun JumpRig.hears(
-    id: ReadingOrderEntryId,
-    to: Long,
-) {
-    session.session.partPlay.play(onRecord(id))
-    testScope.runCurrent()
-    player.advancePosition(to)
-    testScope.runCurrent()
-}
+/** What was heard of [tales], from where to where. */
+private suspend fun JumpRig.history(): List<Pair<Long, Long>> =
+    db
+        .listeningEventDao()
+        .getByBookForUser("u1", tales.value)
+        .sortedBy { it.startedAt }
+        .map { it.startPositionMs to it.endPositionMs }
 
 /** The part has ended, and [positionMs] is kept and sent as the place of a book that is not finished. */
 private suspend fun JumpRig.restsUnfinishedAt(positionMs: Long) {

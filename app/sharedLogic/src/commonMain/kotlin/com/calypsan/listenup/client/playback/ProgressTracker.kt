@@ -97,7 +97,12 @@ open class ProgressTracker(
         )
 
     /** What the loaded book is played as, and so what each place is a place in. */
-    val parts = PlayingParts()
+    val parts =
+        PlayingParts(
+            onBookPlaysOn = { bookId, fromMs, durationMs ->
+                places.later(bookId) { startRelistenIfPlayingAgain(bookId, fromMs, durationMs) }
+            },
+        )
 
     /**
      * The preparer is starting [bookId] at [startMs], backed up by auto-rewind from the saved [resumedFromMs]
@@ -322,7 +327,8 @@ open class ProgressTracker(
      * A finished book that plays again outside its end credits is a re-listen, however playback got
      * there. Opening the book reaches [startRelisten] through the preparer, but a chapter tap, a scrub
      * or a skip back on a book that has just finished plays on without a prepare — and without this
-     * the flag would survive the whole re-listen, so the next open would start it over at 0.
+     * the flag would survive the whole re-listen, so the next open would start it over at 0. A
+     * book that goes on as itself while only a part of it played makes no new start either.
      *
      * Playing on inside the credits is not a re-listen, and an unknown duration cannot say where the
      * credits are, so neither changes anything.
