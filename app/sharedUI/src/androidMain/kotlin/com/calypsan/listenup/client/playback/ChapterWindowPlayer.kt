@@ -199,7 +199,7 @@ class ChapterWindowPlayer(
 
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> {
                     // A controller asks for this before it plays something that has ended.
-                    playingPart()?.takeIf { it.isAtEnd(context.bookPositionMs) }?.startMs ?: context.window.startMs
+                    playingPart()?.takeIf { it.isOverAt(context.bookPositionMs) }?.startMs ?: context.window.startMs
                 }
 
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM -> {
@@ -219,11 +219,15 @@ class ChapterWindowPlayer(
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         val part = playingPart()
         val context = currentChapterContext()
-        if (playWhenReady && part != null && context != null && part.isAtEnd(context.bookPositionMs)) {
+        if (playWhenReady && part != null && context != null && part.isOverAt(context.bookPositionMs)) {
             seekToBookPosition(part.startMs, context.timeline)
         }
         return super.handleSetPlayWhenReady(playWhenReady)
     }
+
+    /** Whether this part is over at [bookPositionMs]: the audio can run out short of the length the book is said to have. */
+    private fun PlayingPart.isOverAt(bookPositionMs: Long): Boolean =
+        isAtEnd(bookPositionMs) || player.playbackState == Player.STATE_ENDED
 
     private fun seekToBookPosition(
         bookPositionMs: Long,

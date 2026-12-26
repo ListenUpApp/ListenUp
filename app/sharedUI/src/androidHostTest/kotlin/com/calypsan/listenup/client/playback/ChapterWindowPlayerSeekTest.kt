@@ -200,6 +200,18 @@ class ChapterWindowPlayerSeekTest {
     }
 
     @Test
+    fun `play once the audio ran out short of a part's end starts it over too`() {
+        val part = part(startMs = chapterStartMs - 60_000L, endMs = nextChapterStartMs)
+        val short = seekableFakeAt(part.stopMs - 3_000L, playbackState = Player.STATE_ENDED)
+        wrapperOver(short, part = part).play()
+        assertEquals([0 to part.startMs], short.seekCalls)
+
+        val asked = seekableFakeAt(part.stopMs - 3_000L, playbackState = Player.STATE_ENDED)
+        wrapperOver(asked, part = part).seekToDefaultPosition()
+        assertEquals([0 to part.startMs], asked.seekCalls)
+    }
+
+    @Test
     fun `a skip from a headset stays inside the part`() {
         val part = part(startMs = chapterStartMs, endMs = nextChapterStartMs)
         val early = seekableFakeAt(chapterStartMs + 5_000L)
@@ -211,24 +223,27 @@ class ChapterWindowPlayerSeekTest {
         assertEquals([0 to part.stopMs], late.seekCalls)
     }
 
-    private fun seekableFakeAt(positionMs: Long) =
-        FakeExoPlayer(
-            stubbedPosition = positionMs,
-            stubbedMediaItemIndex = 0,
-            availableCommands =
-                Player.Commands
-                    .Builder()
-                    .addAll(
-                        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
-                        Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
-                        Player.COMMAND_SEEK_TO_PREVIOUS,
-                        Player.COMMAND_SEEK_TO_NEXT,
-                        Player.COMMAND_PLAY_PAUSE,
-                        Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
-                        Player.COMMAND_SEEK_BACK,
-                        Player.COMMAND_SEEK_FORWARD,
-                    ).build(),
-        )
+    private fun seekableFakeAt(
+        positionMs: Long,
+        playbackState: Int = Player.STATE_IDLE,
+    ) = FakeExoPlayer(
+        stubbedPosition = positionMs,
+        stubbedPlaybackState = playbackState,
+        stubbedMediaItemIndex = 0,
+        availableCommands =
+            Player.Commands
+                .Builder()
+                .addAll(
+                    Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_PREVIOUS,
+                    Player.COMMAND_SEEK_TO_NEXT,
+                    Player.COMMAND_PLAY_PAUSE,
+                    Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+                    Player.COMMAND_SEEK_BACK,
+                    Player.COMMAND_SEEK_FORWARD,
+                ).build(),
+    )
 }
 
 /** Minimal [PlaybackTransport] over a fake, for the contrast case above. */
