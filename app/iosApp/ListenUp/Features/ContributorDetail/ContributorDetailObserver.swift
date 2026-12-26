@@ -24,6 +24,9 @@ final class ContributorDetailObserver {
     private(set) var canCurateLibrary: Bool = false
     /// Whether the server can keep how the photo is framed.
     private(set) var photoFraming = OptionAvailability.available
+    /// How many books this AI voice narrates, when they may be marked as narrated by AI; nil for a person.
+    private(set) var aiVoiceBooks: Int?
+    private(set) var isMarkingAiVoice = false
     private(set) var series: [SeriesRow] = []
     private(set) var totalDuration: String = ""
     private(set) var bookCount: Int = 0
@@ -51,7 +54,7 @@ final class ContributorDetailObserver {
 
     private let viewModel: ContributorDetailViewModel
     private let bridge = FlowBridge()
-    /// Fired once the ViewModel signals deletion completion via `navActions`.
+    /// Fired once the ViewModel signals, via `navActions`, that the contributor is gone.
     private var onDeletedCallback: (() -> Void)?
 
     init(viewModel: ContributorDetailViewModel) {
@@ -99,6 +102,13 @@ final class ContributorDetailObserver {
         viewModel.confirmDelete()
     }
 
+    /// Marks every book of this AI voice as narrated by AI. `onGone` fires if that leaves the contributor with no
+    /// books and it is removed. A failure reaches the global error alert.
+    func markAiVoiceBooks(_ onGone: @escaping () -> Void) {
+        onDeletedCallback = onGone
+        viewModel.markAiVoiceBooks()
+    }
+
     /// The refusal was read: the ViewModel clears it, and the next state hides the alert.
     func dismissDeleteRefusal() {
         viewModel.dismissDeleteError()
@@ -137,6 +147,8 @@ final class ContributorDetailObserver {
             canEditMetadata = r.canEditMetadata
             canCurateLibrary = r.canCurateLibrary
             photoFraming = OptionAvailability(r.photoFraming)
+            aiVoiceBooks = r.aiVoice.map { Int($0.books) }
+            isMarkingAiVoice = r.aiVoice?.isMarking ?? false
             series = r.series.map { SeriesRow($0) }
             totalDuration = r.formatTotalDuration()
             bookCount = Int(r.bookCount)

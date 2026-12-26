@@ -75,6 +75,7 @@ internal fun WideContributorPortfolio(
     onDeleteClick: () -> Unit,
     onBookClick: (String) -> Unit,
     onViewAllClick: (role: String) -> Unit,
+    onMarkAiVoice: () -> Unit,
 ) {
     var isDescriptionExpanded by rememberSaveable { mutableStateOf(false) }
     val colorScheme = rememberContributorColorScheme(contributorId)
@@ -106,6 +107,12 @@ internal fun WideContributorPortfolio(
                 onAdjustPhoto = onAdjustPhoto,
                 onDeleteClick = onDeleteClick,
             )
+        }
+
+        state.aiVoice?.let { offer ->
+            item(key = "ai-voice", span = { GridItemSpan(maxLineSpan) }, contentType = "ai-voice") {
+                AiVoiceCard(offer = offer, onMark = onMarkAiVoice)
+            }
         }
 
         // Role sections with grid items

@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.time.Duration.Companion.seconds
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
@@ -71,6 +77,10 @@ class ContributorDetailViewModel(
 ) : ViewModel() {
     private val contributorIdFlow = MutableStateFlow<String?>(null)
     private val deleteOverlay = MutableStateFlow<DeleteOverlay>(DeleteOverlay.None)
+    private val markingAiVoice = MutableStateFlow(false)
+
+    /** Bumped once books were marked, to count again the ones an AI voice still has. */
+    private val aiVoiceMarks = MutableStateFlow(0)
 
     private sealed interface DeleteOverlay {
         data object None : DeleteOverlay
@@ -173,6 +183,34 @@ class ContributorDetailViewModel(
         val booksWithRole: List<BookWithContributorRole>,
     )
 
+    /**
+     * How many books the AI voice [ContributorDetailUiState.Ready.aiVoice] offers to mark, or null for no offer: this is
+     * a person, the viewer may not curate the library, or the server is too old or didn't answer.
+     */
+    private val aiVoiceBooks: Flow<Int?> =
+        contributorIdFlow.flatMapLatest { id ->
+            if (id == null) {
+                flowOf(null)
+            } else {
+                combine(
+                    contributorRepository.observeById(id).map { it != null && AiNarration.isVirtualVoice(it.name) },
+                    permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
+                    availabilities.observe(ServerFeature.NARRATED_BY_AI),
+                ) { isAiVoice, canCurate, support -> isAiVoice && canCurate && support.isAvailable }
+                    .distinctUntilChanged()
+                    .flatMapLatest { isOffered ->
+                        if (isOffered) aiVoiceMarks.flatMapLatest { countAiVoiceBooks(id) } else flowOf(null)
+                    }
+            }
+        }
+
+    private fun countAiVoiceBooks(id: String): Flow<Int?> =
+        flow {
+            emit(null)
+            val count = contributorEditRepository.countVirtualVoiceBooks(ContributorId(id))
+            if (count is AppResult.Success) emit(count.data.takeIf { it > 0 })
+        }
+
     val state: StateFlow<ContributorDetailUiState> =
         combine(
             flow = dataState,
@@ -192,6 +230,10 @@ class ContributorDetailViewModel(
             } else {
                 data
             }
+        }.combine(
+            combine(aiVoiceBooks, markingAiVoice) { books, isMarking -> books?.let { AiVoiceOffer(it, isMarking) } },
+        ) { data, offer ->
+            if (data is ContributorDetailUiState.Ready) data.copy(aiVoice = offer) else data
         }.stateIn(
             scope = viewModelScope,
             started = WhileSubscribedForUi,
@@ -235,6 +277,43 @@ class ContributorDetailViewModel(
                 is AppResult.Failure -> {
                     deleteOverlay.value = DeleteOverlay.Failed(result.message)
                 }
+            }
+        }
+    }
+
+    /**
+     * Marks all of this AI voice's books as narrated by AI. Asking first is the screen's job. When nothing credits the
+     * voice any more its page is gone, so the screen goes back, as after a delete.
+     */
+    fun markAiVoiceBooks() {
+        val id = contributorIdFlow.value ?: return
+        if ((state.value as? ContributorDetailUiState.Ready)?.aiVoice == null) return
+        if (!markingAiVoice.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                when (val result = contributorEditRepository.markVirtualVoiceBooks(ContributorId(id))) {
+                    is AppResult.Success -> {
+                        val isGone =
+                            withTimeoutOrNull(MARKED_SYNC_WAIT) {
+                                contributorRepository
+                                    .observeById(id)
+                                    .filter { it == null }
+                                    .map { true }
+                                    .first()
+                            }
+                        if (isGone == true) {
+                            navActionsChannel.trySend(ContributorDetailNavAction.Deleted)
+                        } else {
+                            aiVoiceMarks.update { it + 1 }
+                        }
+                    }
+
+                    is AppResult.Failure -> {
+                        errorBus.emit(result.error)
+                    }
+                }
+            } finally {
+                markingAiVoice.value = false
             }
         }
     }
@@ -304,6 +383,9 @@ class ContributorDetailViewModel(
          */
         internal val NOT_FOUND_SETTLE_WINDOW = 1500.milliseconds
 
+        /** How long the changed books and the removed voice may take to arrive before the page stops waiting. */
+        private val MARKED_SYNC_WAIT = 10.seconds
+
         /** Threshold for showing "View All" button. */
         const val VIEW_ALL_THRESHOLD = 6
 
@@ -352,6 +434,8 @@ sealed interface ContributorDetailUiState {
         val canCurateLibrary: Boolean = false,
         /** Whether the server can keep how the photo is framed ("Adjust photo"). */
         val photoFraming: FeatureAvailability = FeatureAvailability.Available,
+        /** The offer to mark this AI voice's books as narrated by AI; null for a person, or without the permission. */
+        val aiVoice: AiVoiceOffer? = null,
     ) : ContributorDetailUiState {
         /** Formats the total duration as "${hours}h ${minutes}m" or "${minutes}m". */
         fun formatTotalDuration(): String = DurationFormatter.hoursMinutes(totalDuration)
@@ -371,9 +455,15 @@ sealed interface ContributorDetailUiState {
     data object NotFound : ContributorDetailUiState
 }
 
+/** An AI voice stored as a contributor: how many [books] it narrates, and whether they are being marked right now. */
+data class AiVoiceOffer(
+    val books: Int,
+    val isMarking: Boolean,
+)
+
 /** Navigation events emitted by [ContributorDetailViewModel]. */
 sealed interface ContributorDetailNavAction {
-    /** Contributor was deleted — the screen should pop back. */
+    /** The contributor is gone, deleted or marked as an AI voice — the screen should pop back. */
     data object Deleted : ContributorDetailNavAction
 }
 

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import kotlinx.coroutines.test.TestScope
+import com.calypsan.listenup.api.error.TransportError
 import dev.mokkery.verify.VerifyMode
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
@@ -216,6 +218,96 @@ class ContributorDetailViewModelTest :
                 advanceUntilIdle()
 
                 viewModel.state.value shouldBe ContributorDetailUiState.Idle
+            }
+        }
+
+        // ========== An AI voice stored as a contributor ==========
+
+        suspend fun TestScope.openAiVoice(fixture: TestFixture): ContributorDetailViewModel {
+            everySuspend { fixture.contributorEditRepository.countVirtualVoiceBooks(any()) } returns AppResult.Success(6)
+            val viewModel = fixture.build()
+            backgroundScope.launch { viewModel.state.collect { } }
+            viewModel.loadContributor("contributor-1")
+            fixture.contributorFlow.value = createContributor(name = "Virtual Voice")
+            advanceUntilIdle()
+            return viewModel
+        }
+
+        fun ContributorDetailViewModel.offer() = (state.value as ContributorDetailUiState.Ready).aiVoice
+
+        test("an AI voice offers to mark its books, as many as the server counts") {
+            runTest { openAiVoice(createFixture()).offer() shouldBe AiVoiceOffer(books = 6, isMarking = false) }
+        }
+
+        test("a person, a member who may not curate, and an older server have no such offer, and nothing is asked") {
+            runTest {
+                val person = createFixture()
+                val viewModel = person.build()
+                backgroundScope.launch { viewModel.state.collect { } }
+                viewModel.loadContributor("contributor-1")
+                person.contributorFlow.value = createContributor(name = "Mina Harker")
+                advanceUntilIdle()
+                viewModel.offer().shouldBeNull()
+
+                val member = createFixture().apply { permissions.granted.value = setOf(Permission.EDIT_METADATA) }
+                openAiVoice(member).offer().shouldBeNull()
+
+                val older = createFixture()
+                older.availabilities[ServerFeature.NARRATED_BY_AI] =
+                    FeatureAvailability.NeedsNewerServer(null, "0.9.21", isAdmin = true)
+                openAiVoice(older).offer().shouldBeNull()
+
+                for (fixture in [person, member, older]) {
+                    verifySuspend(VerifyMode.not) { fixture.contributorEditRepository.countVirtualVoiceBooks(any()) }
+                }
+            }
+        }
+
+        test("marking its books leaves the page once the voice is gone") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(6)
+                val viewModel = openAiVoice(fixture)
+
+                viewModel.navActions.test {
+                    viewModel.markAiVoiceBooks()
+                    testScheduler.runCurrent()
+                    viewModel.offer() shouldBe AiVoiceOffer(books = 6, isMarking = true)
+                    fixture.contributorFlow.value = null
+                    awaitItem() shouldBe ContributorDetailNavAction.Deleted
+                }
+            }
+        }
+
+        test("a voice that is also an author stays, and so does its page, with nothing left to offer") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(6)
+                val viewModel = openAiVoice(fixture)
+                everySuspend { fixture.contributorEditRepository.countVirtualVoiceBooks(any()) } returns AppResult.Success(0)
+
+                viewModel.navActions.test {
+                    viewModel.markAiVoiceBooks()
+                    advanceUntilIdle()
+                    expectNoEvents()
+                }
+                viewModel.offer().shouldBeNull()
+            }
+        }
+
+        test("a refused mark is said, and the offer stays") {
+            runTest {
+                val fixture = createFixture()
+                val refusal = TransportError.NetworkUnavailable()
+                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Failure(refusal)
+                val viewModel = openAiVoice(fixture)
+
+                fixture.errorBus.errors.test {
+                    viewModel.markAiVoiceBooks()
+                    awaitItem() shouldBe refusal
+                }
+                advanceUntilIdle()
+                viewModel.offer() shouldBe AiVoiceOffer(books = 6, isMarking = false)
             }
         }
 

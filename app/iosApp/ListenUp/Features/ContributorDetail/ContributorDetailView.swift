@@ -216,6 +216,7 @@ struct ContributorDetailView: View {
             VStack(spacing: 24) {
                 heroSection(observer: observer)
                 statSection(observer: observer)
+                aiVoiceSection(observer: observer)
                 aboutSection(observer: observer)
                 roleSections(observer: observer)
                 seriesSection(observer: observer)
@@ -233,6 +234,7 @@ struct ContributorDetailView: View {
                 VStack(spacing: 24) {
                     heroSection(observer: observer)
                     statSection(observer: observer)
+                    aiVoiceSection(observer: observer)
                     aboutSection(observer: observer)
                 }
                 .padding(.bottom, Spacing.xxl)
@@ -346,6 +348,18 @@ struct ContributorDetailView: View {
             .init(value: observer.totalDuration, label: String(localized: "contributor.stat_hours"))
         ])
         .padding(.vertical, Spacing.l)
+    }
+
+    // MARK: - An AI voice
+
+    @ViewBuilder
+    private func aiVoiceSection(observer: ContributorDetailObserver) -> some View {
+        if let books = observer.aiVoiceBooks {
+            AiVoiceGroup(books: books, isMarking: observer.isMarkingAiVoice) {
+                observer.markAiVoiceBooks { dismiss() }
+            }
+            .padding(.horizontal)
+        }
     }
 
     // MARK: - About

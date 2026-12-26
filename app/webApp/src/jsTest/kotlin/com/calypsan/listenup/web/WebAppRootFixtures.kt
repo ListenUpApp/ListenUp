@@ -707,6 +707,7 @@ internal class RecordingContributorDetail {
         ContributorDetailSession(
             state = MutableStateFlow(readyContributor(name = "Contributor $id")),
             onConfirmDelete = {},
+            onMarkAiVoice = {},
             onDismissDeleteError = {},
             onAdjustPhoto = {},
             navActions = emptyFlow(),

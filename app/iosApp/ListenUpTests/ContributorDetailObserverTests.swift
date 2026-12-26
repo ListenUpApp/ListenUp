@@ -27,7 +27,7 @@ struct ContributorDetailObserverTests {
 
     // MARK: - A refused delete
 
-    private func ready(deleteError: String?) -> ContributorDetailUiStateReady {
+    private func ready(deleteError: String?, aiVoice: AiVoiceOffer? = nil) -> ContributorDetailUiStateReady {
         ContributorDetailUiStateReady(
             contributor: Contributor(
                 id: ContributorId(value: "c1"),
@@ -52,8 +52,28 @@ struct ContributorDetailObserverTests {
             deleteError: deleteError,
             canEditMetadata: false,
             canCurateLibrary: true,
-            photoFraming: FeatureAvailabilityAvailable.shared
+            photoFraming: FeatureAvailabilityAvailable.shared,
+            aiVoice: aiVoice
         )
+    }
+
+    @Test func anAiVoiceOffersToMarkItsBooksAndAPersonDoesNot() {
+        let observer = ContributorDetailObserver(viewModel: Dependencies.shared.createContributorDetailViewModel())
+
+        observer.apply(ready(deleteError: nil, aiVoice: AiVoiceOffer(books: 6, isMarking: true)))
+        #expect(observer.aiVoiceBooks == 6)
+        #expect(observer.isMarkingAiVoice)
+
+        observer.apply(ready(deleteError: nil))
+        #expect(observer.aiVoiceBooks == nil)
+        #expect(!observer.isMarkingAiVoice)
+    }
+
+    @Test func oneBookIsCountedAsOne() {
+        let one = AiVoiceGroup.counted(1, one: "contributor.ai_voice_mark_one", many: "contributor.ai_voice_mark")
+        let many = AiVoiceGroup.counted(6, one: "contributor.ai_voice_mark_one", many: "contributor.ai_voice_mark")
+        #expect(one == "Mark 1 book")
+        #expect(many == "Mark 6 books")
     }
 
     @Test func aRefusedDeleteIsShownWithItsReason() {

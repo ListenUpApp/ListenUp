@@ -63,6 +63,7 @@ internal fun NarrowContributorPortfolio(
     onDeleteClick: () -> Unit,
     onBookClick: (String) -> Unit,
     onViewAllClick: (role: String) -> Unit,
+    onMarkAiVoice: () -> Unit,
 ) {
     var isDescriptionExpanded by rememberSaveable { mutableStateOf(false) }
     val colorScheme = rememberContributorColorScheme(contributorId)
@@ -112,6 +113,16 @@ internal fun NarrowContributorPortfolio(
                         onToggleExpanded = { isDescriptionExpanded = !isDescriptionExpanded },
                     )
                 }
+            }
+        }
+
+        state.aiVoice?.let { offer ->
+            item(key = "ai-voice", contentType = "ai-voice") {
+                AiVoiceCard(
+                    offer = offer,
+                    onMark = onMarkAiVoice,
+                    modifier = Modifier.padding(horizontal = Spacing.screenMargin).padding(bottom = Spacing.lg),
+                )
             }
         }
 
