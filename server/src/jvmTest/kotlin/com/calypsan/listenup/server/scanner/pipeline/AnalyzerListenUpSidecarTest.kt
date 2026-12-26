@@ -18,6 +18,7 @@ import com.calypsan.listenup.server.scanner.sidecar.ListenUpSidecarReader
 import com.calypsan.listenup.server.sidecar.ListenUpSidecar
 import com.calypsan.listenup.server.sidecar.SidecarChapter
 import com.calypsan.listenup.server.sidecar.SidecarChapters
+import com.calypsan.listenup.server.sidecar.SidecarContributor
 import com.calypsan.listenup.server.sidecar.SidecarCuratedMetadata
 import com.calypsan.listenup.server.sidecar.SidecarIdentity
 import com.calypsan.listenup.server.sidecar.SidecarJson
@@ -84,6 +85,45 @@ class AnalyzerListenUpSidecarTest :
                         curation.fieldProvenance shouldBe
                             mapOf(BookField.TITLE to FieldProvenance(FieldSourceKind.USER))
                         curation.userChapters.shouldBeNull()
+                    }
+                }
+            }
+        }
+
+        test("a listenup.json that says who reads the book beats the narrators in other files, either way") {
+            withSqlDatabase {
+                audioLibrary {
+                    book("Author/My Book") {
+                        audio("01.mp3")
+                        metadataJson("""{"title":"My Book","narrators":["Nora Vale"]}""")
+                    }
+                }.use { fixture ->
+                    runTest {
+                        val sidecarFile = fixture.root / "Author/My Book" / "listenup.json"
+                        val reader = ListenUpSidecarReader(SidecarWriteStateRepository(sql))
+
+                        suspend fun narration(
+                            narratedByAi: Boolean?,
+                            vararg narrators: String,
+                        ): Pair<Boolean?, List<String>> {
+                            val metadata =
+                                SidecarCuratedMetadata(
+                                    title = "My Book",
+                                    contributors = narrators.map { SidecarContributor(name = it, role = "narrator") },
+                                    narratedByAi = narratedByAi,
+                                )
+                            val sidecar = curatedSidecar("My Book").copy(metadata = metadata)
+                            sidecarFile.writeBytes(SidecarJson.serialize(sidecar))
+                            return analyze(fixture.root.toString(), "Author/My Book", metadataReader, emptyParser, reader)
+                                .run { this.narratedByAi to this.narrators }
+                        }
+
+                        narration(narratedByAi = true) shouldBe (true to [])
+                        narration(narratedByAi = false) shouldBe (false to [])
+                        narration(narratedByAi = null, "Theo Marsh") shouldBe (null to ["Theo Marsh"])
+                        narration(narratedByAi = null) shouldBe (null to ["Nora Vale"])
+                        // Both, in a file somebody edited: a book is read by people or by AI, never both.
+                        narration(narratedByAi = true, "Theo Marsh") shouldBe (true to [])
                     }
                 }
             }

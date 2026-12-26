@@ -19,6 +19,7 @@ import com.calypsan.listenup.server.scanner.ScanOrchestrator
 import com.calypsan.listenup.server.services.LibraryRegistry
 import com.calypsan.listenup.server.testing.authedService
 import com.calypsan.listenup.server.testing.setupRootUser
+import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.useIsolatedTestConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -212,6 +213,75 @@ class SidecarDurabilityE2ETest :
                 libraryDir.toFile().deleteRecursively()
             }
         }
+
+        test("who reads a book, chosen by hand either way, survives a DB wipe and the scans after it") {
+            val libraryDir = Files.createTempDirectory("sidecar-narration-e2e-")
+
+            fun addBook(
+                title: String,
+                narrator: String,
+            ) {
+                val bookDir = (libraryDir / "Bram Stoker" / title).apply { Files.createDirectories(this) }
+                (bookDir / "01.mp3").writeBytes(
+                    buildMp3File {
+                        id3v2(version = 4) {
+                            textFrame("TIT2", title)
+                            textFrame("TPE1", "Bram Stoker")
+                            textFrame("TCOM", narrator)
+                        }
+                        mpegFrames(durationSeconds = 10)
+                    },
+                )
+            }
+            addBook(title = "Dracula", narrator = "Virtual Voice")
+            addBook(title = "The Mystery of the Sea", narrator = "Nora Vale")
+
+            try {
+                testApplication {
+                    useIsolatedTestConfig(libraryPath = libraryDir.toString())
+                    application { module() }
+                    val books = authedService<BookService>(setupRootUser().token)
+                    val repo by application.inject<BookRepository>()
+                    val untick = awaitBookMatching(repo, awaitBookTitled("Dracula")) { it.narratedByAi }
+                    val tick = awaitBookMatching(repo, awaitBookTitled("The Mystery of the Sea")) { true }
+
+                    books.updateBook(BookId(untick.id), BookUpdate(narratedByAi = false)).shouldSucceed()
+                    books.updateBook(BookId(tick.id), BookUpdate(narratedByAi = true)).shouldSucceed()
+
+                    awaitSidecar(libraryDir / untick.rootRelPath / "listenup.json") { it.metadata.narratedByAi == false }
+                    awaitSidecar(libraryDir / tick.rootRelPath / "listenup.json") { it.metadata.narratedByAi == true }
+                }
+
+                testApplication {
+                    useIsolatedTestConfig(libraryPath = libraryDir.toString())
+                    application { module() }
+                    setupRootUser()
+                    val repo by application.inject<BookRepository>()
+                    val untickedId = awaitBookTitled("Dracula")
+                    val tickedId = awaitBookTitled("The Mystery of the Sea")
+
+                    suspend fun shouldBeAsChosen() {
+                        val unticked = repo.findById(BookId(untickedId)).shouldNotBeNull()
+                        val ticked = repo.findById(BookId(tickedId)).shouldNotBeNull()
+                        [unticked.narratedByAi, ticked.narratedByAi] shouldBe [false, true]
+                        (unticked.contributors + ticked.contributors).map { it.role }.toSet() shouldBe setOf("author")
+                        unticked.fieldProvenance[BookField.NARRATORS]?.kind shouldBe FieldSourceKind.USER
+                        ticked.fieldProvenance[BookField.NARRATORS]?.kind shouldBe FieldSourceKind.USER
+                    }
+                    shouldBeAsChosen()
+
+                    // Without the files, only what the database now remembers keeps the choice.
+                    [untickedId, tickedId].forEach { id ->
+                        val book = repo.findById(BookId(id)).shouldNotBeNull()
+                        Files.delete(libraryDir / book.rootRelPath / "listenup.json")
+                    }
+                    scanNow()
+                    shouldBeAsChosen()
+                }
+            } finally {
+                libraryDir.toFile().deleteRecursively()
+            }
+        }
     })
 
 /** Runs a full scan of the library and waits for it to finish. */
@@ -237,6 +307,37 @@ private suspend fun ApplicationTestBuilder.awaitScannedBookId(): String {
         }
         @Suppress("UNREACHABLE_CODE")
         error("unreachable")
+    }
+}
+
+/** Polls the Koin-wired database until the startup scan has landed the book called [title]; returns its id. */
+private suspend fun ApplicationTestBuilder.awaitBookTitled(title: String): String {
+    val db by application.inject<ListenUpDatabase>()
+    val registry by application.inject<LibraryRegistry>()
+    var found: String? = null
+    withTimeout(AWAIT_TIMEOUT_MS) {
+        while (found == null) {
+            found =
+                db.booksQueries
+                    .selectLiveIdsAndPathsForLibrary(registry.currentLibrary().value)
+                    .executeAsList()
+                    .firstOrNull { it.root_rel_path.endsWith(title) }
+                    ?.id
+            if (found == null) delay(POLL_INTERVAL_MS)
+        }
+    }
+    return found.shouldNotBeNull()
+}
+
+/** Waits until the `listenup.json` at [file] exists and [isWritten]. */
+private suspend fun awaitSidecar(
+    file: java.nio.file.Path,
+    isWritten: (ListenUpSidecar) -> Boolean,
+) {
+    withTimeout(AWAIT_TIMEOUT_MS) {
+        while (!(file.exists() && SidecarJson.parseOrNull(file.readBytes())?.let(isWritten) == true)) {
+            delay(POLL_INTERVAL_MS)
+        }
     }
 }
 

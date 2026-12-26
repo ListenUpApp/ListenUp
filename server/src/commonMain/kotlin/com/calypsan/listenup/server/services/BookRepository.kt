@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.services
 
 import app.cash.sqldelight.TransactionWithReturn
 import app.cash.sqldelight.db.SqlDriver
+import com.calypsan.listenup.api.dto.ContributorRole
 import com.calypsan.listenup.api.dto.scanner.AnalyzedBook
 import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.metadata.FieldProvenance
@@ -294,6 +295,7 @@ class BookRepository(
             externalRefs = [],
             releaseDate = null,
             lastMatch = null,
+            narratedByAi = false,
         )
 
     /**
@@ -495,6 +497,39 @@ class BookRepository(
         val event = tx.upsertEventInOpenTransaction(value, suppressed, revision = revision).second
         tx.captureAfterCommit(capture, event)
     }
+
+    /** The live books crediting [id] as a narrator, in title order. */
+    internal suspend fun booksNarratedBy(id: ContributorId): List<BookId> =
+        suspendTransaction(db) { narratedByInTransaction(id) }
+
+    /**
+     * Applies [patch] to every live book crediting [narrator] as a narrator, in one transaction: all of them change
+     * or none does. Returns the books it changed. [patch] must not suspend or have side effects.
+     */
+    internal suspend fun patchBooksNarratedBy(
+        narrator: ContributorId,
+        patch: (BookSyncPayload) -> BookSyncPayload,
+    ): List<BookId> {
+        val suppressed = isFirehoseSuppressed()
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            // Taken before the read, unused: it makes this transaction a writer, so no other edit can come between.
+            val _ = nextRevision()
+            val ids = narratedByInTransaction(narrator)
+            readPayloads(ids.map { it.value }).forEach { book ->
+                captureAfterCommit(capture, upsertEventInOpenTransaction(patch(book), suppressed).second)
+            }
+            ids
+        }
+    }
+
+    private fun narratedByInTransaction(id: ContributorId): List<BookId> =
+        db.bookContributorsQueries
+            .creditedBooksForContributor(id.value)
+            .executeAsList()
+            .filter { ContributorRole.fromApiValue(it.role) == ContributorRole.NARRATOR }
+            .map { BookId(it.id) }
+            .distinct()
 
     /** Reads the full book aggregate for [id], or null when absent. */
     suspend fun findById(id: BookId): BookSyncPayload? = suspendTransaction(db) { readPayload(id.value) }

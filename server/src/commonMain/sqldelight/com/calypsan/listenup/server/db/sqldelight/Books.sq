@@ -7,6 +7,7 @@
 --   V48__books_field_provenance.sql      (field_provenance — per-field authority map, JSON)
 --   V56__volume_boost_and_normalization.sql (normalization_gain_db)
 --   V89__book_release_date.sql             (release_date — full ISO date, year == publish_year)
+--   V110__books_narrated_by_ai.sql         (narrated_by_ai — then no narrator is credited)
 --
 -- revision / created_at / updated_at / scanned_at / total_duration are declared
 -- NOT NULL here so the generated column types are non-null `Long` — every row
@@ -20,7 +21,7 @@
 -- carries a non-null folder_id (the insert path always sets it from the payload),
 -- so the generated type is the non-null `String` the reader/writer rely on.
 --
--- has_scan_warning / abridged / explicit are INTEGER (0/1) in SQLite. SQLDelight maps
+-- has_scan_warning / abridged / explicit / narrated_by_ai are INTEGER (0/1) in SQLite. SQLDelight maps
 -- INTEGER → Long; the repo maps 0/1 ↔ Boolean at the boundary.
 --
 -- FK declarations (library_id → libraries, folder_id → library_folders) are
@@ -44,6 +45,7 @@ CREATE TABLE books (
     asin             TEXT,
     abridged         INTEGER NOT NULL DEFAULT 0,
     explicit         INTEGER NOT NULL DEFAULT 0,
+    narrated_by_ai   INTEGER NOT NULL DEFAULT 0,
     has_scan_warning INTEGER NOT NULL DEFAULT 0,
     total_duration   INTEGER NOT NULL,
     cover_source     TEXT,
@@ -273,6 +275,11 @@ UPDATE books SET created_at = :created_at WHERE id = :id;
 -- against publish_year by then.
 updateReleaseDate:
 UPDATE books SET release_date = :release_date WHERE id = :id;
+
+-- Whether AI reads the book, written after every content write that may also replace its contributors, for the same
+-- reason as the release date.
+updateNarratedByAi:
+UPDATE books SET narrated_by_ai = :narrated_by_ai WHERE id = :id;
 
 -- The provenance column alone, for the targeted cover writes that must record who set the cover.
 selectFieldProvenanceById:

@@ -27,7 +27,7 @@ internal class BookAggregateWriter(
     private val matchPartsAgain: (bookId: String, isSuppressed: Boolean) -> Unit,
 ) {
     /**
-     * Applies the identity invariants ([withReconciledIdentity]) and writes the full book
+     * Applies the invariants ([withReconciledIdentity], [withoutNarratorsWhenAiReadsIt]) and writes the full book
      * aggregate inside the caller's open SQLDelight transaction.
      */
     fun writePayload(
@@ -37,7 +37,7 @@ internal class BookAggregateWriter(
         clientOpId: String?,
         existed: Boolean,
     ) {
-        val reconciled = value.withReconciledIdentity()
+        val reconciled = value.withReconciledIdentity().withoutNarratorsWhenAiReadsIt()
         writeReconciledPayload(value = reconciled, rev = rev, now = now, clientOpId = clientOpId, existed = existed)
         writeIdentityColumns(reconciled)
     }
@@ -245,7 +245,11 @@ internal class BookAggregateWriter(
         preserveChapters: Boolean,
         isSuppressed: Boolean,
     ) {
-        if (!preserveContributors) replaceContributors(value.id, value.contributors)
+        if (!preserveContributors) {
+            replaceContributors(value.id, value.contributors)
+            // With the narrators or not at all: written alone it could leave a book read by people and by AI.
+            val _ = db.booksQueries.updateNarratedByAi(value.narratedByAi.toDbLong(), value.id)
+        }
         if (!preserveSeries) replaceSeries(value.id, value.series)
         if (!preserveChapters) {
             replaceChapters(value.id, value.chapters)

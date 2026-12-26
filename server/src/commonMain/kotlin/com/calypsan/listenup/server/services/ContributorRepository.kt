@@ -365,6 +365,21 @@ class ContributorRepository(
     }
 
     /**
+     * The live contributor a scan would credit for [name], found in the order [resolveOrCreate] uses, or null when
+     * it would revive or create one. Reads only.
+     */
+    suspend fun findCredited(name: String): ContributorId? {
+        val normalized = contributorDedupKey(name, SortKeys.sortName(name, null))
+        val hit =
+            suspendTransaction(db) {
+                db.contributorsQueries.selectByNormalizedName(normalized).executeAsOneOrNull()
+            }
+        if (hit != null && hit.deleted_at == null) return ContributorId(hit.id)
+        return liveAliasOwnersByNameKey()[normalizeForDedup(name)]?.let(::ContributorId)
+            ?: hit?.merged_into?.let { liveRedirectTarget(it) }
+    }
+
+    /**
      * The shared scan-time resolution order over a dedup-lookup outcome — steps 1-4 of
      * [resolveOrCreate]'s contract (live hit, curated alias claim, merge redirect, revive).
      * Returns null when nothing claims the name and the caller must create a fresh row.

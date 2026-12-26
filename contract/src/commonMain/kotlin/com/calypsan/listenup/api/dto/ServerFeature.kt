@@ -128,4 +128,7 @@ enum class ServerFeature(
 
     /** Signing a device in by approving the code it shows on another one. */
     DEVICE_SIGN_IN("deviceSignIn"),
+
+    /** Marking a book as narrated by AI, and turning a "Virtual Voice" contributor's books into such books. */
+    NARRATED_BY_AI("narratedByAi"),
 }

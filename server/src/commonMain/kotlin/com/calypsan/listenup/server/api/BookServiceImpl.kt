@@ -42,6 +42,7 @@ import com.calypsan.listenup.server.services.BookWriteExtras
 import com.calypsan.listenup.server.services.ContributorRepository
 import com.calypsan.listenup.server.services.SeriesRepository
 import com.calypsan.listenup.server.services.contributorDedupKey
+import com.calypsan.listenup.server.services.isNarrator
 import com.calypsan.listenup.server.services.normalizeForDedup
 import kotlinx.coroutines.withContext
 import com.calypsan.listenup.server.auth.requirePermission
@@ -256,13 +257,15 @@ internal class BookServiceImpl(
                     creditedAs = input.creditedAs,
                 )
             }
-        // Record USER provenance for both contributor roles so a later rescan preserves this edit (the
-        // merge in BookRepository skips replaceContributors while either role out-ranks a scan).
         val editor = editorId()
         return editBook(id, movesFolder = true) { book ->
             book.copy(
                 contributors = resolved,
-                fieldProvenance = book.fieldProvenance.stampUser(setOf(BookField.AUTHORS, BookField.NARRATORS), editor),
+                // Naming a narrator says a person reads the book after all.
+                narratedByAi = book.narratedByAi && resolved.none { it.isNarrator },
+                // USER provenance keeps an edit through a rescan. Only the credits that changed get it: every save
+                // sends the whole list, and a changed author says nothing about the narrators.
+                fieldProvenance = book.fieldProvenance.stampUser(changedCredits(book.contributors, resolved), editor),
             )
         }
     }
@@ -565,13 +568,34 @@ private fun bookNotFound(id: BookId): AppResult.Failure =
  * apply (per the tier rule in `BookRepository.mergeByProvenance`); the max-tier union makes it sticky.
  * [by] is the editor's user id — Match details shows "Edited by you".
  */
-private fun Map<BookField, FieldProvenance>.stampUser(
+internal fun Map<BookField, FieldProvenance>.stampUser(
     fields: Set<BookField>,
     by: String?,
 ): Map<BookField, FieldProvenance> {
     if (fields.isEmpty()) return this
     val now = currentEpochMilliseconds()
     return this + fields.associateWith { FieldProvenance(FieldSourceKind.USER, at = now, by = by) }
+}
+
+/** Which of the narrators and the other credits differ between [stored] and [edited], their order included. */
+private fun changedCredits(
+    stored: List<BookContributorPayload>,
+    edited: List<BookContributorPayload>,
+): Set<BookField> {
+    // As the aggregate write stores them: one row for each person and role.
+    fun List<BookContributorPayload>.credits() =
+        distinctBy { it.id to it.role }
+            .partition { it.isNarrator }
+            .let { [narrators, others] ->
+                narrators.map { Triple(it.id, it.role, it.creditedAs) } to
+                    others.map { Triple(it.id, it.role, it.creditedAs) }
+            }
+    val [storedNarrators, storedOthers] = stored.credits()
+    val [editedNarrators, editedOthers] = edited.credits()
+    return buildSet {
+        if (editedOthers != storedOthers) add(BookField.AUTHORS)
+        if (editedNarrators != storedNarrators) add(BookField.NARRATORS)
+    }
 }
 
 private fun BookSyncPayload.applyPatch(
@@ -589,6 +613,8 @@ private fun BookSyncPayload.applyPatch(
         isbn = patch.isbn ?: isbn,
         asin = patch.asin ?: asin,
         abridged = patch.abridged ?: abridged,
+        // The aggregate write takes the narrators off a book that AI reads.
+        narratedByAi = patch.narratedByAi ?: narratedByAi,
         // The added date is stored as createdAt; null leaves it untouched. The DB write is gated by
         // BookWriteExtras.createdAtOverride in writePayload so only this edit path can move it.
         createdAt = patch.addedAt ?: createdAt,
@@ -609,6 +635,7 @@ private fun BookSyncPayload.applyPatch(
                         if (patch.isbn != null) add(BookField.ISBN)
                         if (patch.asin != null) add(BookField.ASIN)
                         if (patch.abridged != null) add(BookField.ABRIDGED)
+                        if (patch.narratedByAi != null) add(BookField.NARRATORS)
                     },
                 by = editorId,
             ),
