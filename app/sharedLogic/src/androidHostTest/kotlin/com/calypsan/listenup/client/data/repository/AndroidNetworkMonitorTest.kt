@@ -137,6 +137,59 @@ class AndroidNetworkMonitorTest {
         monitor.onUnmeteredNetworkFlow.value shouldBe false
         monitor.onLocalNetworkFlow.value shouldBe true
     }
+
+    @Test
+    fun `an app that starts with a network is online before Android's first callback`() {
+        android.connect(wifi, homeWifi)
+        android.route(wifi, homeWifi)
+        android.holdFirstCallbacks()
+
+        val monitor = monitor()
+
+        monitor.isOnline() shouldBe true
+        monitor.onUnmeteredNetworkFlow.value shouldBe true
+        monitor.onLocalNetworkFlow.value shouldBe true
+
+        android.deliverFirstCallbacks()
+        monitor.isOnline() shouldBe true
+        monitor.onUnmeteredNetworkFlow.value shouldBe true
+        monitor.onLocalNetworkFlow.value shouldBe true
+    }
+
+    @Test
+    fun `an app that starts blocked is offline until Android lets it through`() {
+        android.connect(wifi, homeWifi)
+        android.route(wifi, homeWifi)
+        android.block(wifi)
+        android.holdFirstCallbacks()
+
+        val monitor = monitor()
+        monitor.isOnline() shouldBe false
+
+        android.deliverFirstCallbacks()
+        monitor.isOnline() shouldBe false
+        monitor.onUnmeteredNetworkFlow.value shouldBe true
+
+        android.unblock(wifi)
+        monitor.isOnline() shouldBe true
+    }
+
+    @Test
+    fun `an app that starts blocked on a VPN learns of the block from the first callback`() {
+        android.route(vpn, vpnOverWifi)
+        android.block(vpn)
+        android.holdFirstCallbacks()
+
+        // Android still names the VPN as the active network, so nothing says "blocked" yet.
+        val monitor = monitor()
+        monitor.isOnline() shouldBe true
+
+        android.deliverFirstCallbacks()
+        monitor.isOnline() shouldBe false
+
+        android.unblock(vpn)
+        monitor.isOnline() shouldBe true
+    }
 }
 
 private fun capabilities(
@@ -153,6 +206,9 @@ private fun capabilities(
 /**
  * Tells the callbacks for the app's own route apart from those for a request, which Robolectric keeps in one set. A
  * request leaves VPNs out unless it asks for them, so [connect] is for the networks beneath one and [route] for all.
+ *
+ * A new callback hears the current state at once, unless [holdFirstCallbacks] keeps it waiting as Android does: there
+ * it arrives later, on another thread.
  */
 @Implements(ConnectivityManager::class)
 class ShadowRoutes : ShadowConnectivityManager() {
@@ -161,6 +217,23 @@ class ShadowRoutes : ShadowConnectivityManager() {
     private val connected = mutableMapOf<Network, NetworkCapabilities>()
     private var route: Pair<Network, NetworkCapabilities>? = null
     private var isBlocked = false
+    private var isHolding = false
+    private val heldRegistrations = mutableListOf<() -> Unit>()
+
+    /** Callbacks registered from here on hear nothing until [deliverFirstCallbacks]. */
+    fun holdFirstCallbacks() {
+        isHolding = true
+    }
+
+    fun deliverFirstCallbacks() {
+        isHolding = false
+        heldRegistrations.forEach { register -> register() }
+        heldRegistrations.clear()
+    }
+
+    private fun registerNowOrHeld(register: () -> Unit) {
+        if (isHolding) heldRegistrations += register else register()
+    }
 
     /** [network] connects or, if it already is, changes. */
     fun connect(
@@ -217,22 +290,27 @@ class ShadowRoutes : ShadowConnectivityManager() {
         onBlockedStatusChanged(network, isBlocked)
     }
 
-    /** `ConnectivityManager.getActiveNetwork` answers null while the app is blocked. */
+    /** `ConnectivityManager.getActiveNetwork` answers null while the app is blocked, except that it still names a VPN. */
     @Implementation
-    override fun getActiveNetwork(): Network? = route?.run { first.takeUnless { isBlocked } }
+    override fun getActiveNetwork(): Network? =
+        route?.run { first.takeIf { !isBlocked || second.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } }
 
     @Implementation
     override fun registerNetworkCallback(
         request: NetworkRequest,
         networkCallback: ConnectivityManager.NetworkCallback,
     ) {
-        requestCallbacks += networkCallback
-        connected.forEach { [network, capabilities] -> networkCallback.report(network, capabilities) }
+        registerNowOrHeld {
+            requestCallbacks += networkCallback
+            connected.forEach { [network, capabilities] -> networkCallback.report(network, capabilities) }
+        }
     }
 
     @Implementation
     override fun registerDefaultNetworkCallback(networkCallback: ConnectivityManager.NetworkCallback) {
-        routeCallbacks += networkCallback
-        route?.let { [network, capabilities] -> networkCallback.report(network, capabilities) }
+        registerNowOrHeld {
+            routeCallbacks += networkCallback
+            route?.let { [network, capabilities] -> networkCallback.report(network, capabilities) }
+        }
     }
 }

@@ -153,7 +153,37 @@ class ConnectionHealthStoreTest :
                     awaitItem() shouldBe ConnectionHealth.Healthy
                     evidence.boundFor(15.seconds) shouldBe 15.seconds
 
-                    // A failure from here on is news again.
+                    cancelAndConsumeRemainingEvents()
+                }
+            }
+        }
+
+        test("a server that is still down when the network comes back is reported again after the next failure") {
+            runTest {
+                val engineState = SyncEngineState()
+                engineState.setConnection(ConnectionState.Disconnected(reason = "closed"))
+                val network = FakeNetworkMonitor(initialOnline = true)
+                val evidence = ConnectionEvidence()
+                val store =
+                    backgroundScope.buildStore(engineState = engineState, networkMonitor = network, evidence = evidence)
+
+                store.state.test {
+                    awaitItem() shouldBe ConnectionHealth.Healthy
+
+                    // The server goes down while the device is online.
+                    evidence.reportDown()
+                    advanceTimeBy(3_200)
+                    awaitItem().shouldBeInstanceOf<ConnectionHealth.Unreachable>()
+
+                    // Leaving and coming back gives it another chance...
+                    network.online.value = false
+                    advanceTimeBy(3_200)
+                    network.online.value = true
+                    awaitItem() shouldBe ConnectionHealth.Healthy
+                    advanceTimeBy(10_000)
+                    expectNoEvents()
+
+                    // ...until the next call fails too.
                     evidence.reportDown()
                     advanceTimeBy(3_200)
                     awaitItem().shouldBeInstanceOf<ConnectionHealth.Unreachable>()

@@ -49,8 +49,11 @@ private val logger = KotlinLogging.logger {}
  * probe) proves Reachable, and only a newer network-class failure proves Unreachable. A down
  * firehose **by itself is not evidence**: the stream can wedge while unary traffic works fine
  * (the false-permanent-offline production bug), and the supervisor's probes produce authoritative
- * evidence within seconds either way. Failures from before the device got its network back are no
- * evidence either, and are dropped the moment it does.
+ * evidence within seconds either way.
+ *
+ * Every failure is dropped the moment the device gets its network back, those from while it was online
+ * included: we try again rather than repeat an old verdict. The price is that a server that really is
+ * down reads as reachable for a few seconds after each return, until the next call to it fails.
  *
  * Precedence — [ConnectionHealth.SessionExpired] > [ConnectionHealth.Unreachable] >
  * [ConnectionHealth.Outdated] > [ConnectionHealth.Healthy]. [ConnectionHealth.Unreachable] has no

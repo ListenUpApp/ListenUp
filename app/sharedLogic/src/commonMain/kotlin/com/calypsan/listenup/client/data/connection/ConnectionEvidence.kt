@@ -72,8 +72,9 @@ internal class ConnectionEvidence {
     }
 
     /**
-     * Drop every failure so far. For when the device gets its network back: what failed without one says nothing
-     * about the server.
+     * Drop every failure so far, for when the device gets its network back: we try again rather than repeat an old
+     * verdict. That includes failures from while the device was online, so a server that really is down counts as
+     * reachable again until the next call to it fails.
      */
     fun forgetFailures() {
         consecutiveFailures.value = 0
