@@ -45,6 +45,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 
 private const val BOOK_MS = 7_200_000L
@@ -194,17 +195,21 @@ private class ServicePlayerController(
     private val player: FakePlayer,
     private val manager: PlaybackManagerImpl,
     private val give: (audioId: Long) -> Unit,
+    private val land: suspend (queue: suspend () -> Unit) -> Unit,
 ) : PlaybackController by AudioPlayerController(player, manager) {
     override fun stop() = player.releasePlayer()
 
-    override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) {
-        prepareResult.audioId?.let(give)
-        player.load([])
-        player.setSpeed(prepareResult.resumeSpeed)
-        manager.updateSpeed(prepareResult.resumeSpeed)
-        player.seekTo(prepareResult.resumePositionMs)
-        player.play()
-    }
+    override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) =
+        land {
+            prepareResult.audioId?.let(give)
+            // A pause that takes is heard of before the next start is.
+            yield()
+            player.load([])
+            player.setSpeed(prepareResult.resumeSpeed)
+            manager.updateSpeed(prepareResult.resumeSpeed)
+            player.seekTo(prepareResult.resumePositionMs)
+            player.play()
+        }
 }
 
 /**
@@ -303,7 +308,7 @@ internal class JumpRig(
                     playbackController =
                         reachedLate(
                             if (serviceSaves) {
-                                ServicePlayerController(player, manager, ::sessionGives)
+                                ServicePlayerController(player, manager, ::sessionGives, ::sessionGets)
                             } else {
                                 AudioPlayerController(
                                     player,
@@ -408,6 +413,17 @@ internal class JumpRig(
                 }
             }
         val _ = session.scope.launch { player.positionMs.collect { stopsAtTheEndOfThePart() } }
+    }
+
+    /** Whether Android's session is slow to answer: the app has sent the player its queue, and [queueLands] later. */
+    var isQueueLate = false
+    private var lateQueue: (suspend () -> Unit)? = null
+
+    private suspend fun sessionGets(queue: suspend () -> Unit) = if (isQueueLate) lateQueue = queue else queue()
+
+    suspend fun queueLands() {
+        checkNotNull(lateQueue).invoke()
+        testScope.runCurrent()
     }
 
     /** Android's session answers with a new queue. What sounds under another name is paused first, and says so at once. */

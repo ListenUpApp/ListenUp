@@ -137,6 +137,18 @@ class ProgressTrackerPartsTest :
                 }
             }
 
+            test("closed in the end credits by a player that reports its last place only then, finishes nothing") {
+                partsSpec {
+                    plays(last, at = HOUR)
+                    tracker.parts.clear()
+
+                    pauses(at = BOOK_MS - 10_000)
+
+                    stored().isFinished shouldBe false
+                    stored().readingOrderEntryId shouldBe "last"
+                }
+            }
+
             test("reported late, once the listener has chosen the book itself, still finishes nothing") {
                 partsSpec {
                     plays(last, at = HOUR)

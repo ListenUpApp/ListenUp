@@ -156,6 +156,28 @@ class HeldAudioTest :
             }
         }
 
+        test("a part that sounds while the queue of another is on its way is shown until that lands") {
+            heldSpec {
+                hears(firstStory, to = 50 * MIN)
+                pause()
+                isQueueLate = true
+                session.session.partPlay.play(onRecord(lastStory))
+                testScope.runCurrent()
+
+                headsetPlays()
+                session.session.playingPart.value
+                    ?.entryId shouldBe firstStory
+                heard(5 * MIN)
+
+                queueLands()
+                soundsAs?.entryId shouldBe lastStory
+                session.session.playingPart.value
+                    ?.entryId shouldBe lastStory
+                player.positionMs.value shouldBe STORY_ENDS
+                place(tales).readingOrderEntryId shouldBe lastStory.value
+            }
+        }
+
         test("moves the listener made for the book that failed to load don't move the end of the part") {
             heldSpec {
                 finishTales()
@@ -220,19 +242,6 @@ class HeldAudioTest :
                         player.positionMs.value shouldBe STORY_ENDS
                     }
                 }
-            }
-        }
-
-        test("a part closed in the credits, whose last report comes late, finishes nothing") {
-            heldSpec {
-                hears(lastStory, to = IN_CREDITS)
-                session.session.closeBook()
-                testScope.runCurrent()
-                tracker.onPlaybackPaused(tales, IN_CREDITS + 200, speed = 1f, durationMs = TALES_MS)
-                testScope.runCurrent()
-                place(tales).isFinished shouldBe false
-                session.session.playingPart.value
-                    .shouldBeNull()
             }
         }
 
