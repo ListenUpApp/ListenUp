@@ -62,7 +62,7 @@ class WebThemeTest :
             applyTheme(dark = false)
             document.querySelector("meta[name=theme-color]")?.getAttribute("content") shouldBe "#F5F0E8"
         }
-        
+
         test("applying the same theme twice leaves it where it was") {
             applyTheme(dark = true)
             applyTheme(dark = true)
