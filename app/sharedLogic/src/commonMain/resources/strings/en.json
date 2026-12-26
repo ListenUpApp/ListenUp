@@ -3479,6 +3479,27 @@
     "others_listening": "What others are listening to",
     "loading_a11y": "Loading Home",
     "face_a11y": "%1$s. Switch profile, My shelves and Settings",
-    "listener_a11y": "%1$s is listening to %2$s"
+    "listener_a11y": "%1$s is listening to %2$s",
+    "left_in_chapter": "%1$s left in chapter",
+    "back_to_place": "Back to where I was",
+    "place_dropped": "The connection to your server dropped. Your place is saved.",
+    "choose_another": "Choose another book",
+    "cant_play": "Couldn't play this book.",
+    "cause_playback_server_unreachable": "Your server isn't answering. Your place is saved.",
+    "cause_playback_offline_not_downloaded": "This TV is offline. Your book will play once it's connected again.",
+    "cause_auth_session_expired": "You've been signed out. Sign in again to keep listening.",
+    "cause_playback_no_longer_available": "The book was removed, or your access changed.",
+    "cause_playback_unsupported_format": "This TV can't play the kind of file it is. It will still play on a phone or the web.",
+    "finished_label": "You finished",
+    "stars_hint_a11y": "Left and Right change it by half a star. OK keeps it.",
+    "place_of_all": "%1$d of %2$d",
+    "slower": "0.05 slower",
+    "faster": "0.05 faster",
+    "sleep_end_of_chapter": "End of chapter, %1$d min",
+    "sleep_pauses_in": "Pauses in %1$d min",
+    "sleep_fades": "The sound fades before it stops.",
+    "skipped_forward": "Forward %1$d seconds",
+    "skipped_back": "Back %1$d seconds",
+    "skip_seconds": "%1$d sec"
   }
 }

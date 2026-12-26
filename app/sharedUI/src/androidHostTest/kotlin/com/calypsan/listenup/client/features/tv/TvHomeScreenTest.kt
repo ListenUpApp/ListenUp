@@ -5,20 +5,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.InputModeManager
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.pressKey
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.client.design.components.NamedAvatar
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
@@ -36,7 +29,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Home, worked with nothing but a remote's keys. */
-@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-land-television-notouch-dpad")
 class TvHomeScreenTest {
@@ -68,7 +60,7 @@ class TvHomeScreenTest {
     private fun show(first: TvHomeContent = full) {
         content = first
         composeRule.setContent {
-            CompositionLocalProvider(LocalInputModeManager provides Keys) {
+            CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
                 RoomTheme {
                     TvHomeScreen(
                         content = content,
@@ -101,12 +93,7 @@ class TvHomeScreenTest {
                 ),
         )
 
-    private fun press(vararg keys: String) {
-        for (key in keys) {
-            composeRule.onNode(isRoot()).performKeyInput { pressKey(Remote.getValue(key)) }
-            composeRule.waitForIdle()
-        }
-    }
+    private fun press(vararg keys: String) = composeRule.press(*keys)
 
     private fun back() {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -234,22 +221,5 @@ class TvHomeScreenTest {
         composeRule.onNodeWithText("We couldn't load Home.").assertExists()
         press("OK")
         calls shouldContainExactly ["again"]
-    }
-
-    private object Keys : InputModeManager {
-        override val inputMode = InputMode.Keyboard
-
-        override fun requestInputMode(inputMode: InputMode) = inputMode == InputMode.Keyboard
-    }
-
-    private companion object {
-        val Remote =
-            mapOf(
-                "OK" to Key.DirectionCenter,
-                "Left" to Key.DirectionLeft,
-                "Right" to Key.DirectionRight,
-                "Up" to Key.DirectionUp,
-                "Down" to Key.DirectionDown,
-            )
     }
 }
