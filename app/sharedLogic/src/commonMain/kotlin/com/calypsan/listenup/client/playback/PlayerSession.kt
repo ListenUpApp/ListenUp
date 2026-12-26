@@ -102,7 +102,7 @@ class PlayerSession(
     private val placeKeeper = PlaceLeftKeeper(scope)
 
     /** Where the listener was before a long skip, for a while after it; null when there is no way back to offer. */
-    val placeLeft: StateFlow<PlaceLeft?> get() = placeKeeper.place
+    internal val placeLeft: StateFlow<PlaceLeft?> get() = placeKeeper.place
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
 
     /** Where a not-prepared book shows it will start, or null for the saved position. */

@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Where in [bookId] the listener was before a long skip: what "Back to where I was" returns to. */
-data class PlaceLeft(
+internal data class PlaceLeft(
     val bookId: BookId,
     val positionMs: Long,
 )
