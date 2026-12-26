@@ -1482,6 +1482,7 @@ One beautiful library.</string>
     <string name="error_transport_data_malformed">Server response was malformed.</string>
     <string name="error_transport_network_unavailable">Can't reach the server. Check your connection.</string>
     <string name="error_transport_outcome_unknown">The request may not have completed. Check before retrying.</string>
+    <string name="error_transport_server_too_old">This needs a newer ListenUp server.</string>
     <string name="error_transport_timeout">The request took too long. Please try again.</string>
     <string name="error_unknown">Something went wrong.</string>
     <string name="genre_book_count">%1$d book</string>
@@ -3106,6 +3107,7 @@ One beautiful library.</string>
     <string name="server_support_needs_newer">Needs a newer ListenUp server</string>
     <string name="server_support_needs_version">Needs ListenUp server %1$s or newer</string>
     <string name="server_support_option_finish_day">Finish day</string>
+    <string name="server_support_option_order_editing">Reading order editing</string>
     <string name="server_support_option_start_day">Start day</string>
     <string name="server_support_option_timer_off">“Off”</string>
     <string name="server_support_row_hint_ios">Shows what it needs.</string>

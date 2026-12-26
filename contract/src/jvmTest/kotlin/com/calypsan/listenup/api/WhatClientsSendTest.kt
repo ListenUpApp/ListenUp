@@ -5,6 +5,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import java.security.MessageDigest
 
@@ -53,6 +54,25 @@ class WhatClientsSendTest :
             val missing = (sent - recorded.toSet()).sorted()
             withClue(whatToDoAbout(missing)) {
                 missing.shouldBeEmpty()
+            }
+        }
+
+        test("a method an older server doesn't have is not sent to it") {
+            val judged = sections.filterNot { it.isHarmless }
+            // The older form of a method decides: a server that has it does the rest of what the new one asks.
+            val sectionOf =
+                judged.flatMap { section -> section.lines.mapNotNull { it.method }.map { it to section.name } }.toMap() +
+                    judged.flatMap { section -> section.gone.mapNotNull { it.method }.map { it to section.name } }
+            val wrong =
+                sectionOf.filter { [method, section] ->
+                    val [service, name] = method.split('.')
+                    rpcNeeds(service, name)?.name != section.takeUnless { it == OLDEST }
+                }
+            withClue(
+                "Give each method the ServerFeature it is recorded under in RpcNeeds.kt, by its own name or its service's. " +
+                    "Without it the app asks a server that never answers, and then takes it for one out of reach.",
+            ) {
+                wrong.shouldBeEmpty()
             }
         }
 
@@ -117,6 +137,11 @@ class WhatClientsSendTest :
                 .shouldBeEmpty()
         }
     })
+
+private val METHOD_LINE = Regex("""(\w+Service\w*\.\w+)\(.*\)""")
+
+/** `BookService.deleteBook` of a line that records a method, or null for any other. */
+private val String.method: String? get() = METHOD_LINE.matchEntire(this)?.groupValues?.get(1)
 
 private const val RECORD = "what-clients-send.txt"
 private const val OLDEST = "v0.9.0"

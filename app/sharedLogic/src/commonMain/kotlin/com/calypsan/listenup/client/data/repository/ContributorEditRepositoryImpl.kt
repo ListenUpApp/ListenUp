@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.dto.image.ImageFraming
 import com.calypsan.listenup.api.dto.image.contentVersionOf
 import com.calypsan.listenup.api.dto.image.invalidImageFrame
 import com.calypsan.listenup.client.core.image.photoVersionOf
+import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.PendingImageUploadDao
 import com.calypsan.listenup.client.data.remote.RpcChannel

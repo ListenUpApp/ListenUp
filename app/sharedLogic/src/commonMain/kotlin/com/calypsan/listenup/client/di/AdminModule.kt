@@ -87,7 +87,7 @@ internal val adminModule: Module =
         // replace it: Ktor's JS engine buffers a request body whole (see browserUploadModule).
         single<UploadApiContract> { UploadApi(clientFactory = get()) }
         single<UploadRepository> {
-            UploadRepositoryImpl(api = get())
+            UploadRepositoryImpl(api = get(), server = get())
         }
 
         // OrganizeService RPC channel — admin file organizer (settings, preview, run progress).

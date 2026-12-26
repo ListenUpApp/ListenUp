@@ -16292,6 +16292,17 @@
         }
       }
     },
+    "error.transport_server_too_old": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This needs a newer ListenUp server."
+          }
+        }
+      }
+    },
     "error.transport_timeout": {
       "extractionState": "manual",
       "localizations": {
@@ -34152,6 +34163,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finish day"
+          }
+        }
+      }
+    },
+    "server_support.option_order_editing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading order editing"
           }
         }
       }

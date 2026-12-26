@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.remote.ApiClientFactory
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerSupport
@@ -28,6 +29,7 @@ class AdminModuleVerifyTest :
                     [
                         // What the connected server supports: the repositories refuse a write it can't keep.
                         ServerSupport::class,
+                        ServerAbilitiesStore::class,
                         ErrorBus::class,
                         ApiClientFactory::class,
                         ServerConfig::class,

@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.client.data.connection.lacks
+import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import com.calypsan.listenup.api.dto.RecordPositionRequest
@@ -8,6 +11,7 @@ import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryIm
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
@@ -64,6 +68,9 @@ private class DrainRig(
     val server = AnsweringServer()
     val sent = CopyOnWriteArrayList<PendingOperation>()
 
+    /** What a server must support for the app to send it anything. */
+    var needs: ServerFeature? = null
+
     /** Completes when the server confirms what it was sent. */
     var confirms = CompletableDeferred(Unit)
 
@@ -85,7 +92,8 @@ private class DrainRig(
             sender = { op ->
                 sent += op
                 confirms.await()
-                AppResult.Success(Unit)
+                needs?.takeIf { settings.serverAbilities.value.lacks(it) }?.let(::unsupportedByServer)
+                    ?: AppResult.Success(Unit)
             },
             transactionRunner = RoomTransactionRunner(db),
             fitter =
@@ -95,6 +103,7 @@ private class DrainRig(
                     publicProfileDao = db.publicProfileDao(),
                     positionDao = db.playbackPositionDao(),
                 ),
+            hasServerAnswered = { monitor.abilities() != null },
         )
 
     /** The app's own progress writes, for listening while the last known answer still counts. */
@@ -286,6 +295,36 @@ class ServerAnswerDrainTest :
                 confirms.complete(Unit)
                 until { rereads.isNotEmpty() }
                 until { queue.pendingHeals().isEmpty() }
+            }
+        }
+
+        test("an edit the server was too old for when last asked waits for what the server says now") {
+            drainTest(knownVersion = "0.9.1") {
+                needs = ServerFeature.BOOK_RATINGS
+                val answered = CompletableDeferred<Unit>()
+                server.answersAfter = answered
+                server.version = "0.9.21"
+                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
+
+                start()
+                until { sent.isNotEmpty() }
+                answered.complete(Unit)
+
+                until { isQueueEmpty() }
+                queue.observeFailedOperations().first() shouldBe emptyList()
+            }
+        }
+
+        test("an edit the connected server is too old for fails with that reason") {
+            drainTest(knownVersion = "0.9.1") {
+                needs = ServerFeature.BOOK_RATINGS
+                server.version = "0.9.1"
+                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
+
+                start()
+                until { isQueueEmpty() }
+
+                queue.observeFailedOperations().first().map { it.lastError } shouldContainExactly ["TRANSPORT_SERVER_TOO_OLD"]
             }
         }
     })

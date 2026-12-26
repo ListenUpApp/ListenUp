@@ -43,6 +43,7 @@ private val kinds: List<Kind> =
         Kind(TransportError.Server5xx(statusCode = 503), isCurable = true, isOutOfReach = false),
         Kind(TransportError.DataMalformed(detail = "x"), isCurable = false, isOutOfReach = false),
         Kind(TransportError.ContractMismatch(detail = "x"), isCurable = false, isOutOfReach = false),
+        Kind(TransportError.ServerTooOld(), isCurable = false, isOutOfReach = false),
         Kind(TransportError.ImageNotUploaded(), isCurable = false, isOutOfReach = false),
         Kind(TransportError.ChapterTitlesNotKept(), isCurable = false, isOutOfReach = false),
         Kind(TransportError.PhotoPositionNotKept(), isCurable = false, isOutOfReach = false),

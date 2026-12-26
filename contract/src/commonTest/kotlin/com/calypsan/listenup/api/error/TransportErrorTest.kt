@@ -80,4 +80,12 @@ class TransportErrorTest :
             err.isRetryable shouldBe false
             err.withCorrelationId("c-1") shouldBe err.copy(correlationId = "c-1")
         }
+
+        test("ServerTooOld says what is needed, and trying again is no use") {
+            val err = TransportError.ServerTooOld()
+            err.message shouldBe "This needs a newer ListenUp server."
+            err.code shouldBe "TRANSPORT_SERVER_TOO_OLD"
+            err.isRetryable shouldBe false
+            err.withCorrelationId("c-1") shouldBe err.copy(correlationId = "c-1")
+        }
     })

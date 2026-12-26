@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.remote
 
+import com.calypsan.listenup.client.data.connection.ConnectionEvidence
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.sync.SyncFrameApplier
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import kotlinx.coroutines.TimeoutCancellationException
@@ -108,10 +110,15 @@ internal inline fun <reified S : Any> RpcChannel.Companion.forServer(
     serverConfig: ServerConfig,
     policy: RpcPolicy = RpcPolicy.Authed,
     authRecovery: RpcAuthRecovery = RpcAuthRecovery.None,
+    evidence: ConnectionEvidence? = null,
+    server: ServerAbilitiesStore? = null,
 ): RpcChannel<S> =
     RpcChannel(
         RpcProxyCache(apiClientFactory, serverConfig, authRecovery) { client, baseUrl ->
-            client.rpc("$baseUrl${policy.mount}").asConnection { withService<S>() }
+            client.rpc("$baseUrl${policy.mount}").asConnection {
+                KnownCallsRpcClient(this) { server?.run { serverAbilities.value } }.withService<S>()
+            }
         },
         policy,
+        evidence = evidence,
     )

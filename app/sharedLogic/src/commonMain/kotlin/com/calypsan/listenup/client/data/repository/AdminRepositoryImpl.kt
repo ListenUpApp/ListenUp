@@ -25,6 +25,7 @@ import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.api.dto.AccessMode as ContractAccessMode
 import com.calypsan.listenup.api.dto.Library as ContractLibrary
 import com.calypsan.listenup.api.dto.invite.InviteId
+import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.client.data.local.db.AdminUserRosterDao

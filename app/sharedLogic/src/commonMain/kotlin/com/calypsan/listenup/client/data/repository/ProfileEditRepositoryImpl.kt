@@ -10,6 +10,7 @@ import com.calypsan.listenup.api.dto.profile.AvatarUploadResponse
 import com.calypsan.listenup.api.dto.profile.PasswordChange
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.appJson

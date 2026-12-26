@@ -71,7 +71,7 @@ internal interface ReadingOrderRepository : ReadingOrderParts {
      * is held for review, fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] and adds none.
      *
      * They may come from outside the order's series, if the server allows that; otherwise it fails with
-     * [com.calypsan.listenup.api.error.TransportError.ContractMismatch] and adds none.
+     * [com.calypsan.listenup.api.error.TransportError.ServerTooOld] and adds none.
      */
     suspend fun addBooks(
         id: ReadingOrderId,

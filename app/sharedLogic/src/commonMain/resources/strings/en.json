@@ -142,6 +142,7 @@
     "transport_outcome_unknown": "The request may not have completed. Check before retrying.",
     "transport_data_malformed": "Server response was malformed.",
     "transport_contract_mismatch": "The app and server versions don't match.",
+    "transport_server_too_old": "This needs a newer ListenUp server.",
     "sync_not_found": "The requested item could not be found.",
     "auth_session_expired": "Your session expired. Please sign in again.",
     "auth_credentials_unavailable": "This device's secure storage isn't available right now. Try again in a moment.",
@@ -3234,7 +3235,8 @@
     "state_off": "Off",
     "option_timer_off": "“Off”",
     "option_start_day": "Start day",
-    "option_finish_day": "Finish day"
+    "option_finish_day": "Finish day",
+    "option_order_editing": "Reading order editing"
   },
   "widget": {
     "pause_book": "Pause %1$s",
