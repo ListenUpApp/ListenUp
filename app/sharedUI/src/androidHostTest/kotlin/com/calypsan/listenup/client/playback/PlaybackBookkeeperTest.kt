@@ -721,13 +721,13 @@ private class BookkeeperRig(
     }
 }
 
-private object NoTokens : AudioTokenRecovery {
+internal object NoTokens : AudioTokenRecovery {
     override fun currentToken(): String? = null
 
     override suspend fun refresh() = Unit
 }
 
-private object NoListeningSpans : ListeningSpans {
+internal object NoListeningSpans : ListeningSpans {
     override suspend fun onPlay(
         bookId: BookId,
         positionMs: Long,
@@ -746,13 +746,14 @@ private object NoListeningSpans : ListeningSpans {
     ) = Unit
 }
 
-/** [BOOK]'s stored row, last played at [LAST_PLAYED], moved by the same rules as the Room-backed repository. */
-private class OneBookPositions(
+/** The stored row of [bookId], last played at [LAST_PLAYED], moved by the same rules as the Room-backed repository. */
+internal class OneBookPositions(
     isFinished: Boolean,
+    bookId: BookId = BOOK,
 ) : PlaybackPositionRepository {
     var row =
         PlaybackPosition(
-            bookId = BOOK.value,
+            bookId = bookId.value,
             positionMs = SAVED_PLACE_MS,
             playbackSpeed = 1.0f,
             hasCustomSpeed = false,

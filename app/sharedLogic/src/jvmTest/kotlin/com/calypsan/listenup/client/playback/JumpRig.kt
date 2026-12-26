@@ -18,7 +18,9 @@ import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.PendingOperationQueue
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPrepareRepository
+import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
@@ -36,6 +38,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -186,6 +189,22 @@ private class BrowserStartGate(
     override fun release() = player.releasePlayer()
 }
 
+/** Android's controller: it gives the player its queue, and hears what became of it as it hears everything else. */
+private class ServicePlayerController(
+    private val player: FakePlayer,
+    private val manager: PlaybackManagerImpl,
+) : PlaybackController by AudioPlayerController(player, manager) {
+    override fun stop() = player.releasePlayer()
+
+    override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) {
+        player.load([])
+        player.setSpeed(prepareResult.resumeSpeed)
+        manager.updateSpeed(prepareResult.resumeSpeed)
+        player.seekTo(prepareResult.resumePositionMs)
+        player.play()
+    }
+}
+
 /**
  * The web and desktop wiring, where the manager drives the player itself and saves every pause it reports; with
  * [serviceSaves] it saves none of them, as on Android, where the playback service does. [inBrowser] a load empties the
@@ -202,7 +221,7 @@ internal class JumpRig(
 ) {
     val player = FakePlayer()
     val support = FakeServerSupport()
-    val positions =
+    private val storedPositions =
         PlaybackPositionRepositoryImpl(
             dao = db.playbackPositionDao(),
             partMarks = PartMarksAtFinish(db.readingOrderPartMarkDao(), db.bookDao()),
@@ -214,6 +233,21 @@ internal class JumpRig(
             deviceInfo = { DeviceInfo(deviceName = "Test phone") },
             saveDispatcher = testScope.ownDispatcher,
         )
+
+    /** Every place and setting the player saved, in order. */
+    val saves = mutableListOf<PlaybackUpdate>()
+    val positions: PlaybackPositionRepository =
+        object : PlaybackPositionRepository by storedPositions {
+            override suspend fun savePlaybackState(
+                bookId: BookId,
+                update: PlaybackUpdate,
+            ): AppResult<Unit> {
+                saves += update
+                return storedPositions.savePlaybackState(bookId, update)
+            }
+        }
+
+    val errorBus = ErrorBus()
     val server = HeldServer()
 
     /** When set, the player can't be given a book before this completes: Android's controller is still connecting. */
@@ -246,7 +280,7 @@ internal class JumpRig(
                         downloadRepository = FakeDownloadRepository(),
                         positionRepository = positions,
                         scope = scope,
-                        errorBus = ErrorBus(),
+                        errorBus = errorBus,
                         nowMillis = { clockMs },
                         saveDispatcher = scope.ownDispatcher,
                     )
@@ -260,10 +294,21 @@ internal class JumpRig(
                         autoRewinds = autoRewinds,
                         nowMillis = { clockMs },
                         recorder = recorder,
+                        onReporter = { if (serviceSaves) rewindsPlayer(it) },
                     )
                 ManagedPlayerEngine(
                     playbackManager = manager,
-                    playbackController = reachedLate(AudioPlayerController(player, manager)),
+                    playbackController =
+                        reachedLate(
+                            if (serviceSaves) {
+                                ServicePlayerController(player, manager)
+                            } else {
+                                AudioPlayerController(
+                                    player,
+                                    manager,
+                                )
+                            },
+                        ),
                     startGate = if (inBrowser) BrowserStartGate(player) else NoPlaybackStartGate,
                     progressTracker = tracker,
                     outputRoute = NoOutputRoute,
@@ -285,6 +330,13 @@ internal class JumpRig(
             authSession = session.auth,
             partsOnRecord = realPartsOnRecord(db),
         )
+
+    init {
+        if (serviceSaves) {
+            val _ = session.scope.launch { player.state.collect(::appHears) }
+            val _ = session.scope.launch { player.positionMs.collect(manager::updatePosition) }
+        }
+    }
 
     /** Signing out closes the book and clears the library; then another person signs in. */
     suspend fun changeListener() {
@@ -339,10 +391,31 @@ internal class JumpRig(
         testScope.runCurrent()
     }
 
-    /** Android's playback service comes up, which reports each start and stop of the player, and a place as it plays. */
+    /** Android's playback service comes up, which reports each start, stop and end of the player, and a place as it plays. */
     fun startService() {
         isServiceUp = true
         val _ = session.scope.launch { manager.playing.collect(::serviceReports) }
+        val _ =
+            session.scope.launch {
+                player.state.filter { it == PlaybackState.Ended }.collect {
+                    val bookId = manager.currentBookId.value ?: return@collect
+                    tracker.onBookFinished(bookId, player.positionMs.value, BOOK_MS)
+                }
+            }
+    }
+
+    private fun rewindsPlayer(reporter: PlaybackProgressReporter) {
+        reporter.onAutoRewindSeek = { rewindMs ->
+            val bookId = checkNotNull(manager.currentBookId.value)
+            player.seekTo(reporter.withinPart(bookId, player.positionMs.value - rewindMs))
+        }
+    }
+
+    /** What Android's app hears from the player's session, whoever asked for it. */
+    private fun appHears(state: PlaybackState) {
+        if (state is PlaybackState.Error) manager.reportError(state.error) else manager.setPlaybackState(state)
+        manager.setBuffering(state == PlaybackState.Buffering)
+        manager.setPlaying(state == PlaybackState.Playing)
     }
 
     private fun serviceReports(isPlaying: Boolean) {

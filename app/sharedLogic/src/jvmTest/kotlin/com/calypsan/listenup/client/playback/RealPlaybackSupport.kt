@@ -87,6 +87,7 @@ internal fun realPlaybackManager(
     autoRewinds: Boolean = false,
     nowMillis: () -> Long = ::currentEpochMilliseconds,
     recorder: ListeningEventRecorder? = null,
+    onReporter: (PlaybackProgressReporter) -> Unit = {},
 ): PlaybackManagerImpl {
     val tokenProvider: AudioTokenProvider = mock()
     everySuspend { tokenProvider.prepareForPlayback() } returns Unit
@@ -131,7 +132,7 @@ internal fun realPlaybackManager(
                 scope = scope,
                 localPreferences = localPreferences,
                 nowMillis = nowMillis,
-            ),
+            ).also(onReporter),
         scope = scope,
         playbackBandwidthCoordinator = FakePlaybackBandwidthCoordinator(),
         persistTransitionsViaReporter = persistTransitionsViaReporter,

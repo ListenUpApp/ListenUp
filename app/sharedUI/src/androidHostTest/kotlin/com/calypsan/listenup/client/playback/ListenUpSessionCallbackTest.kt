@@ -1654,49 +1654,6 @@ class ListenUpSessionCallbackTest {
         }
     }
 
-    /** The stock 30 s forward / 10 s back, for the cases whose subject is not the interval. */
-    private fun stockIntervals(): SkipIntervalsHolder =
-        intervals(
-            forwardSec = PlaybackPreferences.DEFAULT_SKIP_FORWARD_SEC,
-            backwardSec = PlaybackPreferences.DEFAULT_SKIP_BACKWARD_SEC,
-        )
-
-    /**
-     * A [SkipIntervalsHolder] already following fixed values.
-     *
-     * `Dispatchers.Unconfined` so a `MutableStateFlow`'s replayed value lands synchronously on
-     * `follow` — the holder is fully populated by the time the callback is built, with no
-     * scheduler in the way of the assertions.
-     */
-    private fun intervals(
-        forwardSec: Int,
-        backwardSec: Int,
-    ): SkipIntervalsHolder {
-        val preferences = mock<PlaybackPreferences>()
-        every { preferences.observeDefaultSkipForwardSec() } returns MutableStateFlow(forwardSec)
-        every { preferences.observeDefaultSkipBackwardSec() } returns MutableStateFlow(backwardSec)
-        return SkipIntervalsHolder(preferences).apply { follow(CoroutineScope(Dispatchers.Unconfined)) }
-    }
-
-    /**
-     * `BrowseTreeProvider`, `VoiceIntentResolver` and `SessionMediaResolver` are final classes mokkery cannot mock,
-     * and Kotlin's non-null intrinsic rules out a placeholder — but they take nothing except
-     * repository interfaces, so a real instance over unstubbed mocks is cheap. Neither is
-     * reached by `onCustomCommand`; if that ever changes, the unstubbed mocks underneath fail
-     * loudly rather than quietly answering.
-     */
-    private fun unreachedBrowseTreeProvider(): BrowseTreeProvider =
-        BrowseTreeProvider(
-            homeRepository = mock<HomeRepository>(),
-            bookRepository = mock<BookRepository>(),
-            seriesRepository = mock<SeriesRepository>(),
-            contributorRepository = mock<ContributorRepository>(),
-            downloadRepository = mock<DownloadRepository>(),
-            inboxRepository = mock<InboxRepository>(),
-            packageName = "com.calypsan.listenup.client",
-            strings = SystemStringsHolder(),
-        )
-
     private fun browseTreeWith(book: BookListItem): BrowseTreeProvider {
         val books = mock<BookRepository>()
         everySuspend { books.getBookListItem(book.id.value) } returns book
@@ -1725,15 +1682,6 @@ class ListenUpSessionCallbackTest {
             transport = FakePlaybackTransport(null, 0L),
             failedStartReasons = testFailedStartReasons(),
         )
-
-    private fun voiceIntentResolver(searchRepository: SearchRepository): VoiceIntentResolver =
-        VoiceIntentResolver(
-            searchRepository = searchRepository,
-            homeRepository = mock<HomeRepository>(),
-            seriesRepository = mock<SeriesRepository>(),
-            bookRepository = mock<BookRepository>(),
-            inboxRepository = mock<InboxRepository>(),
-        )
 }
 
 /**
@@ -1742,7 +1690,7 @@ class ListenUpSessionCallbackTest {
  * [never] ends outlasts every wait. The real [SignInDecision], so the gates are tested against the
  * single-flight start and the bounded wait the service uses; a car's wait is [CAR_WAIT].
  */
-private class DecisionRig(
+internal class DecisionRig(
     startsAs: AuthState,
     decidesTo: AuthState? = null,
     never: Boolean = false,
@@ -1928,3 +1876,55 @@ private class FakeLoadedBookRepository(
 
     override suspend fun clear() = Unit
 }
+
+/** The stock 30 s forward / 10 s back, for the cases whose subject is not the interval. */
+internal fun stockIntervals(): SkipIntervalsHolder =
+    intervals(
+        forwardSec = PlaybackPreferences.DEFAULT_SKIP_FORWARD_SEC,
+        backwardSec = PlaybackPreferences.DEFAULT_SKIP_BACKWARD_SEC,
+    )
+
+/**
+ * A [SkipIntervalsHolder] already following fixed values.
+ *
+ * `Dispatchers.Unconfined` so a `MutableStateFlow`'s replayed value lands synchronously on
+ * `follow` — the holder is fully populated by the time the callback is built, with no
+ * scheduler in the way of the assertions.
+ */
+internal fun intervals(
+    forwardSec: Int,
+    backwardSec: Int,
+): SkipIntervalsHolder {
+    val preferences = mock<PlaybackPreferences>()
+    every { preferences.observeDefaultSkipForwardSec() } returns MutableStateFlow(forwardSec)
+    every { preferences.observeDefaultSkipBackwardSec() } returns MutableStateFlow(backwardSec)
+    return SkipIntervalsHolder(preferences).apply { follow(CoroutineScope(Dispatchers.Unconfined)) }
+}
+
+/**
+ * `BrowseTreeProvider`, `VoiceIntentResolver` and `SessionMediaResolver` are final classes mokkery cannot mock,
+ * and Kotlin's non-null intrinsic rules out a placeholder — but they take nothing except
+ * repository interfaces, so a real instance over unstubbed mocks is cheap. Neither is
+ * reached by `onCustomCommand`; if that ever changes, the unstubbed mocks underneath fail
+ * loudly rather than quietly answering.
+ */
+internal fun unreachedBrowseTreeProvider(): BrowseTreeProvider =
+    BrowseTreeProvider(
+        homeRepository = mock<HomeRepository>(),
+        bookRepository = mock<BookRepository>(),
+        seriesRepository = mock<SeriesRepository>(),
+        contributorRepository = mock<ContributorRepository>(),
+        downloadRepository = mock<DownloadRepository>(),
+        inboxRepository = mock<InboxRepository>(),
+        packageName = "com.calypsan.listenup.client",
+        strings = SystemStringsHolder(),
+    )
+
+internal fun voiceIntentResolver(searchRepository: SearchRepository): VoiceIntentResolver =
+    VoiceIntentResolver(
+        searchRepository = searchRepository,
+        homeRepository = mock<HomeRepository>(),
+        seriesRepository = mock<SeriesRepository>(),
+        bookRepository = mock<BookRepository>(),
+        inboxRepository = mock<InboxRepository>(),
+    )
