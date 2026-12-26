@@ -704,7 +704,7 @@ class PlayerSession(
     /** Restart the chapter after 3 s, else the previous one; chapter 1 restarts; a no-op in a chapterless book. */
     fun previousChapter() {
         onPlayer {
-            if (movesThePlayhead()) {
+            if (loadedOrNull().movesThePlayhead) {
                 ChapterNavigation.previousStartMs(positionMs.value, chapters.value)?.let(::seekTo)
             } else {
                 carry(PlaybackMove.PreviousChapter)
@@ -715,18 +715,12 @@ class PlayerSession(
     /** The next chapter's start; a no-op at the last chapter. */
     fun nextChapter() {
         onPlayer {
-            if (movesThePlayhead()) {
+            if (loadedOrNull().movesThePlayhead) {
                 ChapterNavigation.nextStartMs(positionMs.value, chapters.value)?.let(::seekTo)
             } else {
                 carry(PlaybackMove.NextChapter)
             }
         }
-    }
-
-    /** Whether a relative move seeks now: the engine holds the book, or it is finished (a move re-listens from there). */
-    private fun movesThePlayhead(): Boolean {
-        val loaded = loadedOrNull() ?: return false
-        return loaded.isEngineBound || loaded.phase is PlayerPhase.Finished
     }
 
     /**
@@ -773,15 +767,6 @@ class PlayerSession(
                 loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
                 else -> pendingStart.value = start
             }
-        }
-    }
-
-    /** Undo a long skip: back to [placeLeft]. Nothing happens when that is no longer on offer. */
-    fun returnToPlaceLeft() {
-        onPlayer {
-            val place = placeLeft.value ?: return@onPlayer
-            if (place.bookId == currentBookId) seekTo(place.positionMs)
-            placeKeeper.forget()
         }
     }
 
@@ -981,3 +966,7 @@ internal fun PlayerSessionState.Loaded?.resumesOnPlay(
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
+
+/** Whether a relative move seeks now: the engine holds the book, or it is finished (a move re-listens from there). */
+private val PlayerSessionState.Loaded?.movesThePlayhead: Boolean
+    get() = this != null && (isEngineBound || phase is PlayerPhase.Finished)

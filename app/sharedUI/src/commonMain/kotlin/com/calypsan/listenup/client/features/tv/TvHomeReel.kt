@@ -63,7 +63,7 @@ private const val WAITING_ALPHA = 0.8f
 private const val LONG_TITLE_LINES = 3
 
 /** What the large place needs from the page around it. */
-internal class ReelActions(
+internal data class ReelActions(
     val play: (bookId: String) -> Unit,
     val open: (bookId: String) -> Unit,
 )
@@ -114,8 +114,13 @@ internal fun TvHomeReel(
                 actions = actions,
                 modifier =
                     Modifier
-                        .tvItem(places, row, id, isPlace = id == placeKey, ends = RowEnds(index, keys.size))
-                        .focusProperties { this.up = up },
+                        .tvItem(
+                            places = places,
+                            row = row,
+                            item = id,
+                            isPlace = id == placeKey,
+                            ends = RowEnds(index, keys.size),
+                        ).focusProperties { this.up = up },
             )
         }
     }
@@ -218,7 +223,7 @@ private fun ReelWords(book: TvReelBook) {
             overflow = TextOverflow.Ellipsis,
         )
         book.book.authors?.let {
-            Text(it, style = TvText.lead, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = it, style = TvText.lead, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when (val place = book.place) {
             null -> {
@@ -230,9 +235,9 @@ private fun ReelWords(book: TvReelBook) {
                 Text(stringResource(Res.string.book_time_left, shortDuration(place.leftMs)), style = TvText.label)
             }
         }
-        (book.note as? TvNote.NextIn)?.let {
+        (book.note as? TvNote.NextIn)?.let { next ->
             Text(
-                stringResource(Res.string.tv_you_finished, it.finishedTitle),
+                stringResource(Res.string.tv_you_finished, next.finishedTitle),
                 style = TvText.small,
                 color = quietColor(),
             )
@@ -250,7 +255,16 @@ private fun ReelNote(note: TvNote) {
         }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (note == TvNote.NowPlaying) PlayingBars()
-        if (icon != null) Icon(icon, contentDescription = null, tint = quietColor(), modifier = Modifier.size(16.dp))
+        if (icon !=
+            null
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = quietColor(),
+                modifier = Modifier.size(16.dp),
+            )
+        }
         Text(
             text = note.words(),
             style = TvText.label,

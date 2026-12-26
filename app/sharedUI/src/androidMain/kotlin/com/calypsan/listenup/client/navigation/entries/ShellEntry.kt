@@ -1,7 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.navigation.PinSetup
-import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.design.components.ProfileMenuEntry
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
 import com.calypsan.listenup.client.presentation.profiles.PinOffer
@@ -9,7 +8,6 @@ import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.features.bookdetail.BookDetailPlatformActions
 import com.calypsan.listenup.client.navigation.BookEdit
@@ -52,6 +50,7 @@ import com.calypsan.listenup.client.navigation.SeriesDetail
 import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.LocalShellSearchRequests
 import com.calypsan.listenup.client.navigation.Shell
+import com.calypsan.listenup.client.navigation.ShellWiring
 import com.calypsan.listenup.client.navigation.ShelfDetail
 import com.calypsan.listenup.client.navigation.UserProfile
 import com.calypsan.listenup.client.presentation.library.LibraryViewModel
@@ -70,40 +69,20 @@ import org.jetbrains.compose.resources.getString
 /** Shell (root) navigation entry — the main app scaffold with bottom nav. */
 internal fun EntryProviderScope<NavKey>.shellEntry(
     backStack: NavBackStack<NavKey>,
-    currentShellDestination: () -> ShellDestination,
-    onDestinationChange: (ShellDestination) -> Unit,
+    shell: ShellWiring,
     nowPlayingViewModel: PlayerViewModel,
-    readiness: () -> LibraryReadiness,
-    onSignOut: () -> Unit,
     onContinueToPartialLibrary: () -> Unit,
     pendingSelectionExit: PendingSelectionExit,
-    onOpenSearch: () -> Unit,
 ) {
     entry<Shell> {
         val isTelevision = LocalDeviceContext.current.isLeanback
-        val homePlaces = rememberSaveableStateHolder()
-        if (isTelevision && currentShellDestination() == ShellDestination.Home) {
-            homePlaces.SaveableStateProvider(ShellDestination.Home.route) {
-                TvHomeEntry(
-                    backStack = backStack,
-                    player = nowPlayingViewModel,
-                    openLibrary = { onDestinationChange(ShellDestination.Library) },
-                    openSearch = {
-                        // Search lies over the Library here, which Back then leads out of.
-                        onDestinationChange(ShellDestination.Library)
-                        onOpenSearch()
-                    },
-                )
-            }
-            return@entry
-        }
-        PlatformBackHandler(enabled = isTelevision) { onDestinationChange(ShellDestination.Home) }
+        if (isTelevision && showsTvHome(backStack, shell, nowPlayingViewModel)) return@entry
 
         // Read the hoisted state INSIDE the entry content (not as a captured parameter) so the
         // shell recomposes when the selected tab or readiness changes. NavDisplay does not
         // re-invoke this entry builder when only those values change (the Shell back-stack key is
         // unchanged), so a captured snapshot would go stale — bottom-nav taps would no-op.
-        val readinessState = readiness()
+        val readinessState = shell.readiness()
 
         // Readiness gate: while the initial library population is running we show a
         // dedicated full-screen progress screen and DO NOT mount the shell — so the
@@ -124,13 +103,14 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
         @Suppress("UNUSED_VARIABLE")
         val libraryViewModel: LibraryViewModel = koinViewModel()
 
+        val openAdmin: () -> Unit = { backStack.add(Admin()) }
         val selectionModels = rememberTabSelectionModels()
-        val leaveTab = selectionModels.endingSelectionOnLeave(currentShellDestination, onDestinationChange)
+        val leaveTab = selectionModels.endingSelectionOnLeave(shell.currentDestination, shell.onDestinationChange)
 
         // Get search state for overlay
         HeroEntry {
             AppShell(
-                currentDestination = currentShellDestination(),
+                currentDestination = shell.currentDestination(),
                 onDestinationChange = leaveTab,
                 searchRequests = LocalShellSearchRequests.current,
                 nowPlayingContent = {
@@ -165,19 +145,14 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 onTagClick = { tagId, tagName ->
                     backStack.add(BrowseFacet(kind = FacetKind.Tag, facetId = tagId, facetName = tagName))
                 },
-                onAdminClick =
-                    if (!isTelevision) {
-                        { backStack.add(Admin()) }
-                    } else {
-                        null
-                    },
+                onAdminClick = openAdmin.takeUnless { isTelevision },
                 onSettingsClick = {
                     backStack.add(Settings)
                 },
                 onNotificationsClick = {
                     backStack.add(Notifications)
                 },
-                onSignOut = onSignOut,
+                onSignOut = shell.onSignOut,
                 profileEntry = profileMenuEntry(backStack, nowPlayingViewModel),
                 onUserProfileClick = { userId ->
                     backStack.add(UserProfile(userId))

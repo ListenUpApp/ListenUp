@@ -80,7 +80,7 @@ internal fun TvMediaKeys(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
         ) {
-            val seconds = book?.settings?.run { if (wentForward) skipForwardSec else skipBackSec } ?: 0
+            val seconds = book?.run { if (wentForward) settings.skipForwardSec else settings.skipBackSec } ?: 0
             Text(
                 text =
                     stringResource(

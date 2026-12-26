@@ -65,7 +65,7 @@ private const val SEE_ALL = "see-all"
 private const val TITLE_LINES = 2
 
 /** What the rows need from the page around them. */
-internal class RowActions(
+internal data class RowActions(
     val openBook: (bookId: String) -> Unit,
     val openShelf: (shelfId: String) -> Unit,
     val seeAllBooks: () -> Unit,
@@ -158,7 +158,14 @@ private fun Strip(
             itemsIndexed(keys, key = { _, key -> key }) { index, key ->
                 item(
                     key,
-                    Modifier.tvItem(places, name, key, isPlace = key == placeKey, ends = RowEnds(index, keys.size)),
+                    Modifier
+                        .tvItem(
+                            places = places,
+                            row = name,
+                            item = key,
+                            isPlace = key == placeKey,
+                            ends = RowEnds(index, keys.size),
+                        ),
                 )
             }
         }
@@ -187,7 +194,7 @@ private fun RowItem(
         modifier =
             modifier
                 .width(TvRowCover)
-                .clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = spoken },
     ) {
         picture(isFocused)
@@ -236,7 +243,7 @@ private fun ShelfItem(
             )
         },
         // Four small covers don't say what a shelf is, so its name is always there.
-        caption = { isFocused -> Caption(shelf.name, count, isQuiet = !isFocused, titleLines = 1) },
+        caption = { isFocused -> Caption(title = shelf.name, under = count, isQuiet = !isFocused, titleLines = 1) },
     )
 }
 
@@ -275,7 +282,12 @@ private fun ListenerItem(
             }
         },
         caption = { isFocused ->
-            Caption(firstName, if (isFocused) session.bookTitle else null, isQuiet = !isFocused, titleLines = 1)
+            Caption(
+                title = firstName,
+                under = if (isFocused) session.bookTitle else null,
+                isQuiet = !isFocused,
+                titleLines = 1,
+            )
         },
     )
 }
@@ -295,7 +307,7 @@ private fun Caption(
         overflow = TextOverflow.Ellipsis,
     )
     if (under != null) {
-        Text(under, style = TvText.small, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = under, style = TvText.small, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -316,9 +328,14 @@ private fun SeeAllTile(
                 .size(TvRowCover)
                 .focusLift(isFocused)
                 .background(focusContainer(isFocused), RoundedCornerShape(TileCorner))
-                .clickable(interactions, indication = null, role = Role.Button, onClick = onClick),
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick),
     ) {
-        Icon(ListenUpIcons.ArrowForward, contentDescription = null, tint = content, modifier = Modifier.size(24.dp))
+        Icon(
+            imageVector = ListenUpIcons.ArrowForward,
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(24.dp),
+        )
         Text(stringResource(Res.string.common_see_all), style = TvText.label, color = content)
     }
 }

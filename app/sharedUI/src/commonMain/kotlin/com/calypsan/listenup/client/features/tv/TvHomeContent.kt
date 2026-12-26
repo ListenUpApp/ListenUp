@@ -159,10 +159,10 @@ private fun readyContent(
     return when {
         started.isNotEmpty() || failed -> {
             booksContent(
-                home,
-                sources,
-                TvReel(TvReel.Kind.ContinueListening, started).takeIf { started.isNotEmpty() },
-                recent,
+                home = home,
+                sources = sources,
+                reel = TvReel(TvReel.Kind.ContinueListening, started).takeIf { started.isNotEmpty() },
+                recent = recent,
             )
         }
 
@@ -179,7 +179,7 @@ private fun readyContent(
         }
 
         else -> {
-            booksContent(home, sources, newBooks(home, sources.fresh), recent)
+            booksContent(home = home, sources = sources, reel = newBooks(home, sources.fresh), recent = recent)
         }
     }
 }
@@ -260,7 +260,14 @@ private fun ContinueListeningBook.toReelBook(
     isOffline: Boolean,
 ): TvReelBook =
     TvReelBook(
-        book = TvBook(bookId, title, authorNames, coverPath, coverHash),
+        book =
+            TvBook(
+                id = bookId,
+                title = title,
+                authors = authorNames,
+                coverPath = coverPath,
+                coverHash = coverHash,
+            ),
         note =
             when {
                 loaded?.id == bookId && loaded.isPlaying -> TvNote.NowPlaying
@@ -274,7 +281,14 @@ private fun ContinueListeningBook.toReelBook(
 
 private fun NextInSeries.toReelBook(note: TvNote?): TvReelBook =
     TvReelBook(
-        book = TvBook(bookId, title, authors = null, coverPath, coverHash),
+        book =
+            TvBook(
+                id = bookId,
+                title = title,
+                authors = null,
+                coverPath = coverPath,
+                coverHash = coverHash,
+            ),
         note = note,
         place = null,
         durationMs = durationMs,
@@ -282,12 +296,33 @@ private fun NextInSeries.toReelBook(note: TvNote?): TvReelBook =
 
 private fun DiscoverUiBook.toReelBook(): TvReelBook =
     TvReelBook(
-        book = TvBook(id, title, authorName, coverPath, coverHash),
+        book =
+            TvBook(
+                id = id,
+                title = title,
+                authors = authorName,
+                coverPath = coverPath,
+                coverHash = coverHash,
+            ),
         note = null,
         place = null,
         durationMs = durationMs,
     )
 
-private fun RecentlyAddedUiBook.toTvBook() = TvBook(id, title, authorName, coverPath, coverHash)
+private fun RecentlyAddedUiBook.toTvBook() =
+    TvBook(
+        id = id,
+        title = title,
+        authors = authorName,
+        coverPath = coverPath,
+        coverHash = coverHash,
+    )
 
-private fun UpNextCard.toTvBook() = TvBook(bookId, title, authorNames, coverPath, coverHash)
+private fun UpNextCard.toTvBook() =
+    TvBook(
+        id = bookId,
+        title = title,
+        authors = authorNames,
+        coverPath = coverPath,
+        coverHash = coverHash,
+    )

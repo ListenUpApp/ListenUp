@@ -413,7 +413,7 @@ class PlayerViewModel(
 
     /** Undo a long skip: back to [placeLeftMs]. */
     fun returnToPlaceLeft() {
-        session.returnToPlaceLeft()
+        session.placeLeft.value?.let { session.seekTo(it.positionMs) }
     }
 
     /** Set this book's speed. */

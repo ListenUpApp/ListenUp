@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
-import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.components.animatedClearance
 import com.calypsan.listenup.client.features.tv.TvPlayerHost
 import com.calypsan.listenup.client.playback.SpeedStep
@@ -57,7 +56,6 @@ private val SnackbarHeight = 48.dp
  *
  * @param isShellShowing Whether the shell is the top destination: on a phone its bottom navigation is showing (and
  * the shell draws the bar itself); on a wide window its rail is, and the toolbar floats beside it.
- * @param isTvHomeShowing Whether a television's Home is up, which shows the playing book itself and needs no bar.
  * @param isReaderShowing Whether the PDF reader is the top destination. It carries its own strip or listening pane, so
  * neither mini-player shows over it (see `isMiniPlayerShown`).
  */
@@ -66,7 +64,6 @@ private val SnackbarHeight = 48.dp
 internal fun NowPlayingHost(
     isShellShowing: Boolean,
     isReaderShowing: Boolean,
-    isTvHomeShowing: Boolean,
     snackbarHostState: SnackbarHostState?,
     onNavigateToSeries: (String) -> Unit,
     onNavigateToContributor: (String) -> Unit,
@@ -86,27 +83,22 @@ internal fun NowPlayingHost(
     PlayerEventsEffect(viewModel = viewModel, navigation = navigation)
     val isSnackbarVisible = snackbarHostState?.currentSnackbarData != null
 
-    val deviceContext = LocalDeviceContext.current
-    val isTv = deviceContext.isLeanback
     // Pick the bar by the *live* window width, not a static device label: a foldable folded to its
-    // cover screen is compact and gets the phone bar, not the floating toolbar. TV always gets the toolbar.
+    // cover screen is compact and gets the phone bar, not the floating toolbar.
     val useToolbar =
-        isTv ||
-            currentWindowAdaptiveInfoV2()
-                .windowSizeClass
-                .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+        currentWindowAdaptiveInfoV2()
+            .windowSizeClass
+            .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     val loaded = state as? PlayerUiState.Loaded
     // The user's configured transport skips — they drive the icon and the content description as
     // well as the seek, so the button can never claim a number the press does not honour.
     val skipBackwardSec = loaded?.run { settings.skipBackSec } ?: 0
-    val skipForwardSec = loaded?.run { settings.skipForwardSec } ?: 0
 
     // A revoked book closes Now Playing; the mini player then says "No longer in your library" with ✕.
     val closesNowPlaying = PlayerCards.closesNowPlaying(state)
     LaunchedEffect(closesNowPlaying, isExpanded) {
-        // A television has no mini player over its Home, so there the player itself says it.
-        if (closesNowPlaying && isExpanded && !isTv) viewModel.collapse()
+        if (closesNowPlaying && isExpanded) viewModel.collapse()
     }
 
     // One progress for the open and close: the morph from the phone bar into the stacked player, a fade-through
@@ -136,36 +128,22 @@ internal fun NowPlayingHost(
     }
 
     Box(modifier = modifier.fillMaxSize().morphHost()) {
-        // Mini player: the floating toolbar on wide windows and TV, the docked phone bar otherwise — and neither over
+        // Mini player: the floating toolbar on wide windows, the docked phone bar otherwise — and neither over
         // the PDF reader, whose own player replaces it (nothing to measure then; the navigation root reserves no space).
-        if (useToolbar && !isReaderShowing && !isTvHomeShowing) {
-            val density = LocalDensity.current
-            NowPlayingToolbar(
+        if (useToolbar && !isReaderShowing) {
+            FloatingToolbar(
+                viewModel = viewModel,
                 state = state,
                 progress = provideProgress,
                 isExpanded = isExpanded,
-                onTap = viewModel::expand,
-                onPrimary = viewModel::onPrimary,
-                onSkipBack = { viewModel.skipBack() },
-                onSkipForward = { viewModel.skipForward() },
-                onSeek = viewModel::seekWithinChapter,
-                onSpeedClick = viewModel::showSpeedPicker,
-                onSleepClick = viewModel::showSleepTimer,
-                onChaptersClick = viewModel::showChapterPicker,
-                onKeepListening = viewModel::cancelSleepTimer,
-                skipBackwardSec = skipBackwardSec,
-                skipForwardSec = skipForwardSec,
+                onFootprintChanged = onBarFootprintChanged,
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        // Measured outside its margins and the gesture inset, so LocalNowPlayingInsets spans from the
-                        // window's bottom to the toolbar's top (the footprint the old docked bar never reported).
-                        .onSizeChanged { size -> onBarFootprintChanged(with(density) { size.height.toDp() }) }
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        // TV's leanback shell places its own rail; the toolbar spans the window there (M18).
-                        .padding(nowPlayingToolbarPadding(besideRail = isShellShowing && !isTv)),
+                        .padding(nowPlayingToolbarPadding(besideRail = isShellShowing)),
             )
-        } else if (!useToolbar && !isShellShowing && !isReaderShowing) {
+        } else if (!isShellShowing && !isReaderShowing) {
             // Detail screens: no navigation bar under it, so the docked bar sits at the bottom edge and runs under the
             // gesture area, padding its own row clear of it. Its measured footprint therefore already includes that
             // inset, which is what LocalNowPlayingInsets must span for ListenUpScaffold to clear it. (On the shell the
@@ -197,54 +175,128 @@ internal fun NowPlayingHost(
             )
         }
 
-        if (isTv) {
-            TvPlayerHost(viewModel, onHome = navigation.onOpenHome)
-        } else {
-            // Now Playing over the bar, which it rises out of (or fades through over), with the flying parts above both.
-            // Only when a book is loaded: expanding into nothing has no meaningful UI.
-            NowPlayingStage(
-                morph = morph,
-                entryMotion = entryMotion,
-                isExpanded = isExpanded,
-                loaded = loaded,
+        // Now Playing over the bar, which it rises out of (or fades through over), with the flying parts above both.
+        // Only when a book is loaded: expanding into nothing has no meaningful UI.
+        NowPlayingStage(
+            morph = morph,
+            entryMotion = entryMotion,
+            isExpanded = isExpanded,
+            loaded = loaded,
+            progress = provideProgress,
+            skipBackwardSec = skipBackwardSec,
+            visibility = playerVisibility,
+        ) { shown ->
+            NowPlayingScreen(
+                state = shown,
                 progress = provideProgress,
-                skipBackwardSec = skipBackwardSec,
-                visibility = playerVisibility,
-            ) { shown ->
-                NowPlayingScreen(
-                    state = shown,
-                    progress = provideProgress,
-                    onCollapse = viewModel::collapse,
-                    onPrimary = viewModel::onPrimary,
-                    onSeek = viewModel::seekWithinChapter,
-                    onSkipBack = { viewModel.skipBack() },
-                    onSkipForward = { viewModel.skipForward() },
-                    onPreviousChapter = viewModel::previousChapter,
-                    onNextChapter = viewModel::nextChapter,
-                    onSpeedClick = viewModel::showSpeedPicker,
-                    onChaptersClick = viewModel::showChapterPicker,
-                    onSeekToChapter = viewModel::seekToChapter,
-                    onSleepTimerClick = viewModel::showSleepTimer,
-                    onGoToContributor = { contributorId ->
-                        viewModel.collapse()
-                        onNavigateToContributor(contributorId)
-                    },
-                    onShowAuthorPicker = { viewModel.showContributorPicker(ContributorPickerType.AUTHORS) },
-                    onShowNarratorPicker = { viewModel.showContributorPicker(ContributorPickerType.NARRATORS) },
-                    onMenuItem = { item -> viewModel.onMenuItem(item, onNavigateToSeries, onNavigateToContributor) },
-                    onCardAction = viewModel::onCardAction,
-                    onRate = viewModel::rate,
-                    onChapterPanelShown = { showsChapterPanel = it },
-                )
-            }
+                onCollapse = viewModel::collapse,
+                onPrimary = viewModel::onPrimary,
+                onSeek = viewModel::seekWithinChapter,
+                onSkipBack = { viewModel.skipBack() },
+                onSkipForward = { viewModel.skipForward() },
+                onPreviousChapter = viewModel::previousChapter,
+                onNextChapter = viewModel::nextChapter,
+                onSpeedClick = viewModel::showSpeedPicker,
+                onChaptersClick = viewModel::showChapterPicker,
+                onSeekToChapter = viewModel::seekToChapter,
+                onSleepTimerClick = viewModel::showSleepTimer,
+                onGoToContributor = { contributorId ->
+                    viewModel.collapse()
+                    onNavigateToContributor(contributorId)
+                },
+                onShowAuthorPicker = { viewModel.showContributorPicker(ContributorPickerType.AUTHORS) },
+                onShowNarratorPicker = { viewModel.showContributorPicker(ContributorPickerType.NARRATORS) },
+                onMenuItem = { item -> viewModel.onMenuItem(item, onNavigateToSeries, onNavigateToContributor) },
+                onCardAction = viewModel::onCardAction,
+                onRate = viewModel::rate,
+                onChapterPanelShown = { showsChapterPanel = it },
+            )
         }
 
-        // On a television the open player has panels of its own.
-        if (!isTv || !isExpanded) {
+        OverlayDispatch(
+            overlay = overlay,
+            progress = provideProgress,
+            loaded = loaded,
+            viewModel = viewModel,
+            onNavigateToContributor = onNavigateToContributor,
+        )
+    }
+}
+
+/** The toolbar over a page, for windows with room for it. Reports how much of the page it covers. */
+@Composable
+private fun FloatingToolbar(
+    viewModel: PlayerViewModel,
+    state: PlayerUiState,
+    progress: () -> PlayerProgress,
+    isExpanded: Boolean,
+    onFootprintChanged: (Dp) -> Unit,
+    modifier: Modifier,
+) {
+    val density = LocalDensity.current
+    val settings = (state as? PlayerUiState.Loaded)?.settings
+    NowPlayingToolbar(
+        state = state,
+        progress = progress,
+        isExpanded = isExpanded,
+        onTap = viewModel::expand,
+        onPrimary = viewModel::onPrimary,
+        onSkipBack = { viewModel.skipBack() },
+        onSkipForward = { viewModel.skipForward() },
+        onSeek = viewModel::seekWithinChapter,
+        onSpeedClick = viewModel::showSpeedPicker,
+        onSleepClick = viewModel::showSleepTimer,
+        onChaptersClick = viewModel::showChapterPicker,
+        onKeepListening = viewModel::cancelSleepTimer,
+        skipBackwardSec = settings?.skipBackSec ?: 0,
+        skipForwardSec = settings?.skipForwardSec ?: 0,
+        // Measured outside its margins and the gesture inset, so LocalNowPlayingInsets spans from the window's bottom
+        // to the toolbar's top (the footprint the old docked bar never reported).
+        modifier = Modifier.onSizeChanged { onFootprintChanged(with(density) { it.height.toDp() }) }.then(modifier),
+    )
+}
+
+/**
+ * [NowPlayingHost] on a television: its own player when it is open, and the toolbar over the pages that have not got a
+ * layout for a television yet.
+ *
+ * @param isHomeShowing Whether Home is up, which shows the playing book itself.
+ */
+@Composable
+internal fun TvNowPlayingHost(
+    isHomeShowing: Boolean,
+    isReaderShowing: Boolean,
+    onNavigateToContributor: (String) -> Unit,
+    navigation: PlayerNavigation,
+    onOpenHome: () -> Unit,
+    viewModel: PlayerViewModel,
+    onBarFootprintChanged: (Dp) -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val overlay by viewModel.overlay.collectAsStateWithLifecycle()
+    val isExpanded by viewModel.expanded.collectAsStateWithLifecycle()
+    val progress = viewModel.progress.collectAsStateWithLifecycle()
+    PlayerEventsEffect(viewModel = viewModel, navigation = navigation)
+
+    Box(Modifier.fillMaxSize()) {
+        if (!isHomeShowing && !isReaderShowing) {
+            FloatingToolbar(
+                viewModel = viewModel,
+                state = state,
+                progress = { progress.value },
+                isExpanded = isExpanded,
+                onFootprintChanged = onBarFootprintChanged,
+                modifier =
+                    Modifier.align(Alignment.BottomCenter).padding(nowPlayingToolbarPadding(besideRail = false)),
+            )
+        }
+        TvPlayerHost(viewModel, onHome = onOpenHome)
+        // The open player has panels of its own.
+        if (!isExpanded) {
             OverlayDispatch(
                 overlay = overlay,
-                progress = provideProgress,
-                loaded = loaded,
+                progress = { progress.value },
+                loaded = state as? PlayerUiState.Loaded,
                 viewModel = viewModel,
                 onNavigateToContributor = onNavigateToContributor,
             )
@@ -261,7 +313,6 @@ internal data class PlayerNavigation(
     val onNavigateToDocument: (localPath: String, title: String, opensFromNowPlaying: Boolean) -> Unit,
     val onOpenSignIn: () -> Unit,
     val onOpenInbox: () -> Unit,
-    val onOpenHome: () -> Unit = {},
 )
 
 /**

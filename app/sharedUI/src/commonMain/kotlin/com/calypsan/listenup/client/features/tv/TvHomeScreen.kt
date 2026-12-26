@@ -110,7 +110,7 @@ internal data class TvPerson(
 )
 
 /** Everything Home can ask for. */
-internal class TvHomeActions(
+internal data class TvHomeActions(
     val search: () -> Unit,
     val library: () -> Unit,
     val settings: () -> Unit,
@@ -146,8 +146,8 @@ internal fun TvHomeScreen(
 
     val start = if (content is TvHomeContent.Arriving) TOP_BAR else rows.keys.first { it != TOP_BAR || rows.size == 1 }
 
-    KeepFocus(places, rows, start = start, hasMoved = { hasMoved }, isCovered = isFaceOpen || isCovered)
-    FollowFocus(places, scroll, tops, firstRows = setOf(TOP_BAR, NOTICE, REEL, MESSAGE))
+    KeepFocus(places = places, rows = rows, start = start, hasMoved = { hasMoved }, isCovered = isFaceOpen || isCovered)
+    FollowFocus(places = places, scroll = scroll, tops = tops, firstRows = setOf(TOP_BAR, NOTICE, REEL, MESSAGE))
 
     PlatformBackHandler(enabled = !isFaceOpen && !isCovered) {
         val items = rows.getValue(start)
@@ -179,7 +179,12 @@ internal fun TvHomeScreen(
                     actions = actions,
                     openFace = { isFaceOpen = true },
                 )
-                Page(content, places, actions, onPlacedRow = { row, top -> tops[row] = top })
+                Page(
+                    content = content,
+                    places = places,
+                    actions = actions,
+                    onPlacedRow = { row, top -> tops[row] = top },
+                )
             }
         }
         if (person != null) {
@@ -265,14 +270,14 @@ private fun Page(
 
         is TvHomeContent.Arriving -> {
             Arriving(content.scan)
-            content.soFar?.let {
+            content.soFar?.let { row ->
                 Spacer(Modifier.height(SectionGap))
-                PlacedRow(it, places, up = null, actions = actions, onPlacedRow = onPlacedRow)
+                PlacedRow(row = row, places = places, up = null, actions = actions, onPlacedRow = onPlacedRow)
             }
         }
 
         is TvHomeContent.Books -> {
-            BooksPage(content, places, actions, onPlacedRow)
+            BooksPage(content = content, places = places, actions = actions, onPlacedRow = onPlacedRow)
         }
     }
 }
@@ -287,7 +292,7 @@ private fun BooksPage(
     val library = places.requester(LIBRARY)
     val above = if (content.notice != null) places.requester(NOTICE) else library
     if (content.notice != null) {
-        Notice(content.notice, places, up = library, onTryAgain = actions.tryAgain)
+        Notice(notice = content.notice, places = places, up = library, onTryAgain = actions.tryAgain)
     }
     content.reel?.let { reel ->
         Column(Modifier.padding(top = if (content.notice == null) 17.dp else 14.dp)) {
@@ -373,7 +378,7 @@ private fun TopBar(
     fun Modifier.inBar(
         item: String,
         ends: RowEnds = RowEnds(isFirst = false, isLast = false),
-    ) = tvItem(places, TOP_BAR, item, isPlace = item == place, ends = ends)
+    ) = tvItem(places = places, row = TOP_BAR, item = item, isPlace = item == place, ends = ends)
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -416,11 +421,16 @@ private fun SearchBar(
             modifier
                 .focusLift(isFocused, lifted = 1.02f)
                 .background(focusContainer(isFocused), CircleShape)
-                .clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
                 .heightIn(min = SearchHeight)
                 .padding(horizontal = 18.dp, vertical = 5.dp),
     ) {
-        Icon(ListenUpIcons.Search, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        Icon(
+            imageVector = ListenUpIcons.Search,
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(22.dp),
+        )
         Text(
             text = stringResource(Res.string.tv_search_hint),
             style = TvText.label,
@@ -445,7 +455,7 @@ private fun Face(
         modifier
             .focusLift(isFocused, lifted = 1.08f)
             .focusRing(isFocused, corner = AvatarSize.Medium.dp / 2)
-            .clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = spoken },
     ) {
         Box(Modifier.clearAndSetSemantics {}) { avatar(person.userId, person.name, AvatarSize.Medium) }
@@ -513,13 +523,18 @@ private fun Notice(
         modifier = Modifier.fillMaxWidth().padding(start = TvEdge, top = 9.dp, end = TvEdge),
     ) {
         val icon = if (notice == TvNotice.ListeningNotLoaded) ListenUpIcons.ErrorOutline else ListenUpIcons.CloudOff
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Text(
             text = stringResource(words),
             style = TvText.label,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        TryAgain(places, NOTICE, onTryAgain, Modifier.focusProperties { this.up = up })
+        TryAgain(
+            places = places,
+            row = NOTICE,
+            onClick = onTryAgain,
+            modifier = Modifier.focusProperties { this.up = up },
+        )
     }
 }
 
@@ -533,7 +548,15 @@ private fun TryAgain(
     RemoteButton(
         text = stringResource(Res.string.common_try_again),
         onClick = onClick,
-        modifier = modifier.tvItem(places, row, ONLY, isPlace = true, ends = RowEnds(isFirst = true, isLast = true)),
+        modifier =
+            modifier
+                .tvItem(
+                    places = places,
+                    row = row,
+                    item = ONLY,
+                    isPlace = true,
+                    ends = RowEnds(isFirst = true, isLast = true),
+                ),
     )
 }
 
@@ -551,7 +574,7 @@ private fun Message(
     ) {
         Text(title, style = TvText.title, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Text(text, style = TvText.body, color = quietColor())
-        TryAgain(places, MESSAGE, onTryAgain, Modifier.padding(top = 12.dp))
+        TryAgain(places = places, row = MESSAGE, onClick = onTryAgain, modifier = Modifier.padding(top = 12.dp))
     }
 }
 

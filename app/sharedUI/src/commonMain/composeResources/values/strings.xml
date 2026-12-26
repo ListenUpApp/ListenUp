@@ -3387,6 +3387,7 @@ One beautiful library.</string>
     <string name="tv_sleep_end_of_chapter">End of chapter, %1$d min</string>
     <string name="tv_sleep_fades">The sound fades before it stops.</string>
     <string name="tv_sleep_pauses_in">Pauses in %1$d min</string>
+    <string name="tv_sleep_pausing_soon">Pausing in 1 min</string>
     <string name="tv_slower">0.05 slower</string>
     <string name="tv_stars_hint_a11y">Left and Right change it by half a star. OK keeps it.</string>
     <string name="tv_you_finished">You finished %1$s</string>

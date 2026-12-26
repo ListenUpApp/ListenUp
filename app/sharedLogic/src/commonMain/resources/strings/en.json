@@ -3497,6 +3497,7 @@
     "faster": "0.05 faster",
     "sleep_end_of_chapter": "End of chapter, %1$d min",
     "sleep_pauses_in": "Pauses in %1$d min",
+    "sleep_pausing_soon": "Pausing in 1 min",
     "sleep_fades": "The sound fades before it stops.",
     "skipped_forward": "Forward %1$d seconds",
     "skipped_back": "Back %1$d seconds",

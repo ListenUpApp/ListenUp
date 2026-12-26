@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -79,6 +81,7 @@ import com.calypsan.listenup.client.playback.PlaybackPresets
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
+import com.calypsan.listenup.client.presentation.player.PlayerBook
 import com.calypsan.listenup.client.presentation.player.PlayerCard
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerCards
@@ -110,7 +113,7 @@ import listenup.composeapp.generated.resources.tv_skip_seconds
 import org.jetbrains.compose.resources.stringResource
 
 /** What the player asks for. */
-internal class TvPlayerActions(
+internal data class TvPlayerActions(
     val playPause: () -> Unit,
     val skipBack: () -> Unit,
     val skipForward: () -> Unit,
@@ -144,13 +147,16 @@ internal fun TvPlayerScreen(
     actions: TvPlayerActions,
 ) {
     val isPanelOpen = overlay != PlayerOverlay.None
+    // Closing a panel leads back to the button that opened it.
+    var opener by remember { mutableStateOf<PlayerOverlay>(PlayerOverlay.None) }
+    if (isPanelOpen) SideEffect { opener = overlay }
     PlatformBackHandler(enabled = !isPanelOpen, onBack = actions.close)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Box(if (isPanelOpen) Modifier.clearAndSetSemantics {} else Modifier) {
             val card = PlayerCards.of(state)
             when {
                 card is PlayerCard.Problem -> {
-                    TvPlayerProblem(state, progress, card, actions)
+                    TvPlayerProblem(state = state, progress = progress, card = card, actions = actions)
                 }
 
                 card is PlayerCard.Finished -> {
@@ -162,7 +168,14 @@ internal fun TvPlayerScreen(
                 }
 
                 else -> {
-                    Transport(state, progress, placeLeftMs, isPanelOpen, actions)
+                    Transport(
+                        state = state,
+                        progress = progress,
+                        placeLeftMs = placeLeftMs,
+                        isPanelOpen = isPanelOpen,
+                        opener = { opener },
+                        actions = actions,
+                    )
                 }
             }
         }
@@ -170,7 +183,11 @@ internal fun TvPlayerScreen(
             isOpen = overlay == PlayerOverlay.ChapterPicker,
             state = state,
             progress = progress,
-            onChapter = actions.chapter,
+            onChapter = { index ->
+                // The chapter plays now, so the play button is what they need next.
+                opener = PlayerOverlay.None
+                actions.chapter(index)
+            },
             onClose = actions.closePanel,
         )
         SpeedPanel(
@@ -204,6 +221,39 @@ private class Stage {
     var isBack by mutableStateOf(false)
     var presses by mutableIntStateOf(0)
     var shift by mutableIntStateOf(0)
+
+    /** Whether [event] is used up by bringing the controls back. */
+    fun takes(
+        event: KeyEvent,
+        isLastMinute: Boolean,
+    ): Boolean {
+        // Up and Down, and any key in the last minute, only bring the controls back.
+        val onlyWakes = isBack && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || isLastMinute)
+        val counts = if (onlyWakes) KeyEventType.KeyUp else KeyEventType.KeyDown
+        if (event.type == counts) presses++
+        return onlyWakes && event.key != Key.Back
+    }
+}
+
+/** Takes the controls away once nobody has pressed anything for a while, and gives them back at the next press. */
+@Composable
+private fun StepBack(
+    stage: Stage,
+    isAllowed: Boolean,
+    play: FocusRequester,
+) {
+    LaunchedEffect(stage.presses, isAllowed) {
+        stage.isBack = false
+        if (!isAllowed) return@LaunchedEffect
+        delay(StepsBackAfter)
+        // OK pauses at once from here, whatever had the focus.
+        play.requestFocus()
+        stage.isBack = true
+        while (true) {
+            delay(ShiftsEvery)
+            stage.shift++
+        }
+    }
 }
 
 private val SteppedBackTitle = Color(0xFFB3A6A1)
@@ -221,11 +271,21 @@ private fun Transport(
     progress: () -> PlayerProgress,
     placeLeftMs: Long?,
     isPanelOpen: Boolean,
+    opener: () -> PlayerOverlay,
     actions: TvPlayerActions,
 ) {
     val stage = remember { Stage() }
     val play = remember { FocusRequester() }
     val keep = remember { FocusRequester() }
+    val wayBack = remember { FocusRequester() }
+    val openers =
+        remember {
+            mapOf(
+                PlayerOverlay.ChapterPicker to FocusRequester(),
+                PlayerOverlay.SpeedPicker to FocusRequester(),
+                PlayerOverlay.SleepTimer to FocusRequester(),
+            )
+        }
     val scope = rememberCoroutineScope()
     val currentProgress by rememberUpdatedState(progress)
     val currentActions by rememberUpdatedState(actions)
@@ -239,20 +299,11 @@ private fun Transport(
         }
     }
 
-    LaunchedEffect(isPanelOpen) { if (!isPanelOpen) play.requestFocus() }
-    val canStepBack = state.phase == PlayerPhase.Playing && !isPanelOpen && !isScreenResting
-    LaunchedEffect(stage.presses, canStepBack) {
-        stage.isBack = false
-        if (!canStepBack) return@LaunchedEffect
-        delay(StepsBackAfter)
-        // OK pauses at once from here, whatever had the focus.
-        play.requestFocus()
-        stage.isBack = true
-        while (true) {
-            delay(ShiftsEvery)
-            stage.shift++
-        }
+    LaunchedEffect(isPanelOpen) {
+        if (!isPanelOpen) (openers[opener()].takeUnless { isLastMinute } ?: play).requestFocus()
     }
+    val canStepBack = state.phase == PlayerPhase.Playing && !isPanelOpen && !isScreenResting
+    StepBack(stage, isAllowed = canStepBack, play = play)
     // Somebody who reaches for the remote as the sound is about to fade wants one thing.
     LaunchedEffect(isLastMinute, isScreenResting, stage.isBack) {
         if (isLastMinute && !isScreenResting && !stage.isBack && !isPanelOpen) keep.requestFocus()
@@ -266,14 +317,8 @@ private fun Transport(
             Modifier
                 .fillMaxSize()
                 .background(lerp(colors.surface, Color.Black, back))
-                .onPreviewKeyEvent { event ->
-                    // Up and Down, and any key in the last minute, only bring the controls back.
-                    val onlyWakes =
-                        stage.isBack && (event.key == Key.DirectionUp || event.key == Key.DirectionDown || isLastMinute)
-                    if (event.type == KeyEventType.KeyDown && !onlyWakes) stage.presses++
-                    if (event.type == KeyEventType.KeyUp && onlyWakes) stage.presses++
-                    onlyWakes && event.key != Key.Back
-                }.offset(shiftX.dp, shiftY.dp)
+                .onPreviewKeyEvent { stage.takes(it, isLastMinute) }
+                .offset(shiftX.dp, shiftY.dp)
                 .padding(horizontal = TvEdge)
                 .padding(top = 42.dp, bottom = 30.dp),
     ) {
@@ -297,12 +342,27 @@ private fun Transport(
             modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = 1f - back },
         ) {
             Spacer(Modifier.size(22.dp))
-            PlayRow(state, held, play, actions)
+            PlayRow(
+                state = state,
+                held = held,
+                play = play,
+                // The way back is offered for a while only, so Down goes to it before anything else.
+                below = if (placeLeftMs != null && !isLastMinute) wayBack else FocusRequester.Default,
+                actions = actions,
+            )
             Spacer(Modifier.size(20.dp))
             if (isLastMinute) {
-                LastMinuteRow(state, keep, play, actions)
+                LastMinuteRow(state = state, keep = keep, play = play, actions = actions)
             } else {
-                ControlsRow(state, progress, placeLeftMs, play, actions)
+                ControlsRow(
+                    state = state,
+                    progress = progress,
+                    placeLeftMs = placeLeftMs,
+                    play = play,
+                    wayBack = wayBack,
+                    openers = openers,
+                    actions = actions,
+                )
             }
         }
     }
@@ -320,7 +380,7 @@ internal fun PlayerBookWords(
     val book = state.book
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
         TvCover(
-            book = TvBook(book.id, book.title, book.authorLine, book.coverPath, book.coverHash),
+            book = book.onTelevision(),
             size = PlayerCover,
             isFocused = false,
             modifier = Modifier.graphicsLayer { alpha = coverAlpha },
@@ -350,6 +410,9 @@ internal fun PlayerBookWords(
     }
 }
 
+internal fun PlayerBook.onTelevision(): TvBook =
+    TvBook(id = id, title = title, authors = authorLine, coverPath = coverPath, coverHash = coverHash)
+
 internal val PlayerCover = 200.dp
 private const val TITLE_LINES = 3
 private const val LONG_TITLE = 42
@@ -375,8 +438,8 @@ private fun ChapterLine(
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
                 append(if (isStarting) stringResource(Res.string.player_mini_starting) else counter ?: name)
             }
-            if (!isStarting && counter != null && back == 0f) {
-                withStyle(SpanStyle(color = text.copy(alpha = BYLINE_ALPHA))) { append("  $name") }
+            if (!isStarting && counter != null) {
+                withStyle(SpanStyle(color = text.copy(alpha = BYLINE_ALPHA * (1f - back)))) { append("  $name") }
             }
         }
 
@@ -436,6 +499,7 @@ private fun PlayRow(
     state: PlayerUiState.Loaded,
     held: HeldSkip,
     play: FocusRequester,
+    below: FocusRequester,
     actions: TvPlayerActions,
 ) {
     val settings = state.settings
@@ -466,8 +530,9 @@ private fun PlayRow(
             onClick = actions.playPause,
             modifier =
                 Modifier
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = 24.dp)
                     .focusRequester(play)
+                    .focusProperties { down = below }
                     .onFocusChanged { if (!it.isFocused) held.released() }
                     .onPreviewKeyEvent { event ->
                         val direction =
@@ -527,7 +592,9 @@ private fun Wing(
                 }
             },
     ) {
-        val glyph = @Composable { Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp)) }
+        val glyph = @Composable {
+            Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        }
         if (isBack) glyph()
         Text(stringResource(Res.string.tv_skip_seconds, seconds), style = TvText.label, color = color)
         if (!isBack) glyph()
@@ -551,7 +618,7 @@ private fun PlayButton(
                 .focusLift(isFocused, lifted = 1.06f)
                 .focusRing(isFocused, corner = PlaySize / 2)
                 .background(focusContainer(isFocused), CircleShape)
-                .clickable(interactions, indication = null, role = Role.Button, onClick = onClick),
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Icon(
             imageVector = if (pauses) ListenUpIcons.PauseFilled else ListenUpIcons.PlayArrowFilled,
@@ -569,6 +636,8 @@ private fun ControlsRow(
     progress: () -> PlayerProgress,
     placeLeftMs: Long?,
     play: FocusRequester,
+    wayBack: FocusRequester,
+    openers: Map<PlayerOverlay, FocusRequester>,
     actions: TvPlayerActions,
 ) {
     var isOnWayBack by remember { mutableStateOf(false) }
@@ -585,7 +654,7 @@ private fun ControlsRow(
                 text = stringResource(Res.string.tv_back_to_place),
                 onClick = actions.returnToPlaceLeft,
                 icon = ListenUpIcons.Undo,
-                modifier = Modifier.onFocusChanged { isOnWayBack = it.isFocused },
+                modifier = Modifier.focusRequester(wayBack).onFocusChanged { isOnWayBack = it.isFocused },
             )
         }
         if (!state.chapter.isWholeBook) {
@@ -604,12 +673,14 @@ private fun ControlsRow(
                 text = stringResource(Res.string.player_chapters),
                 onClick = { actions.open(PlayerOverlay.ChapterPicker) },
                 icon = ListenUpIcons.ListFilled,
+                modifier = Modifier.focusRequester(openers.getValue(PlayerOverlay.ChapterPicker)),
             )
         }
         RemoteButton(
             text = PlaybackPresets.speedLabel(state.settings.speed),
             onClick = { actions.open(PlayerOverlay.SpeedPicker) },
             icon = ListenUpIcons.SpeedFilled,
+            modifier = Modifier.focusRequester(openers.getValue(PlayerOverlay.SpeedPicker)),
         )
         RemoteButton(
             text =
@@ -620,6 +691,7 @@ private fun ControlsRow(
                 },
             onClick = { actions.open(PlayerOverlay.SleepTimer) },
             icon = ListenUpIcons.BedtimeFilled,
+            modifier = Modifier.focusRequester(openers.getValue(PlayerOverlay.SleepTimer)),
         )
     }
 }
@@ -673,10 +745,20 @@ private fun RoundButton(
                 .focusLift(isFocused, lifted = 1.06f)
                 .graphicsLayer { alpha = if (isEnabled) 1f else DISABLED_ALPHA }
                 .background(focusContainer(isFocused), CircleShape)
-                .clickable(interactions, indication = null, enabled = isEnabled, role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = spoken },
+                .clickable(
+                    interactionSource = interactions,
+                    indication = null,
+                    enabled = isEnabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).semantics { contentDescription = spoken },
     ) {
-        Icon(icon, contentDescription = null, tint = focusedContent(isFocused), modifier = Modifier.size(24.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = focusedContent(isFocused),
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 

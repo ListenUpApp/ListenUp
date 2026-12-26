@@ -194,7 +194,7 @@ internal fun SleepPanel(
 }
 
 /** What can be done with a sleep timer. */
-internal class SleepActions(
+internal data class SleepActions(
     val set: (SleepTimerMode) -> Unit,
     val extend: (minutes: Int) -> Unit,
     val cancel: () -> Unit,
@@ -387,7 +387,7 @@ private fun ChapterRow(
                 .background(
                     focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer),
                     RoundedCornerShape(16.dp),
-                ).clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
+                ).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = spoken }
                 .heightIn(min = RowHeight)
                 .padding(horizontal = 10.dp, vertical = 6.dp),

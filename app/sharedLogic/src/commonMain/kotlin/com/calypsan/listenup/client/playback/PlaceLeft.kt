@@ -46,6 +46,8 @@ internal class PlaceLeftKeeper(
         fromMs: Long,
         toMs: Long,
     ) {
+        // Back where they were: there is nothing left to undo.
+        if (place.value?.let { it.bookId == bookId && it.positionMs == toMs } == true) return forget()
         val began = skipBegan?.takeIf { it.bookId == bookId } ?: PlaceLeft(bookId, fromMs)
         val isLong = abs(toMs - began.positionMs).milliseconds >= LongSkip
         skipBegan = began

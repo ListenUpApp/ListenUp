@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -45,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.design.components.starGlyph
-import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.features.devicesignin.RemoteButton
 import com.calypsan.listenup.client.features.nowplaying.authorLine
@@ -184,7 +182,7 @@ private fun problemButton(
     }
 }
 
-private class PageButton(
+private data class PageButton(
     val text: String,
     val onClick: () -> Unit,
 )
@@ -246,12 +244,12 @@ internal fun TvPlayerFinished(
     actions: TvPlayerActions,
 ) {
     val next = card.info.nextBook
-    val finished = TvBook(book.id, book.title, book.authorLine, book.coverPath, book.coverHash)
+    val finished = book.onTelevision()
     val home = PageButton(stringResource(Res.string.common_home), actions.home)
     val listenAgain = remember { FocusRequester() }
     PlayerPage {
         if (next == null) {
-            FinishedBook(finished, cover = PlayerCover, titleStyle = TvText.hero, authors = book.authorLine)
+            FinishedBook(book = finished, cover = PlayerCover, titleStyle = TvText.hero, authors = book.authorLine)
             Text(
                 stringResource(Res.string.home_how_was_it),
                 style = TvText.title,
@@ -275,7 +273,7 @@ internal fun TvPlayerFinished(
                 takesFocus = false,
             )
         } else {
-            FinishedBook(finished, cover = FinishedCover, titleStyle = TvText.title, authors = null) {
+            FinishedBook(book = finished, cover = FinishedCover, titleStyle = TvText.title, authors = null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.home_how_was_it), style = TvText.body)
                     Stars(card.info.yourHalfStars, onRate = actions.rate, takesFocus = false)
@@ -316,7 +314,7 @@ private fun FinishedBook(
                 color = quietColor(),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            Text(book.title, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = book.title, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (authors != null) Text(authors, style = TvText.lead, color = quietColor())
             under()
         }
@@ -331,7 +329,14 @@ private fun NextBook(
     val place = next.sequenceLabel?.let { stringResource(Res.string.player_np_next_in_series_book, it) }
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
         TvCover(
-            book = TvBook(next.bookId, next.title, authors = null, next.coverPath, next.coverHash),
+            book =
+                TvBook(
+                    id = next.bookId,
+                    title = next.title,
+                    authors = null,
+                    coverPath = next.coverPath,
+                    coverHash = next.coverHash,
+                ),
             size = NextCover,
             isFocused = false,
         )
@@ -341,7 +346,7 @@ private fun NextBook(
                 style = TvText.label,
                 color = quietColor(),
             )
-            Text(next.title, style = TvText.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = next.title, style = TvText.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(place, shortDuration(next.durationMs)).joinToString(" · "),
                 style = TvText.body,
@@ -393,8 +398,9 @@ private fun Stars(
                     if (event.type == KeyEventType.KeyDown) shown = (shown + by).coerceIn(1, MOST_HALF_STARS)
                     true
                 }.background(focusContainer(isFocused), CircleShape)
-                .clickable(interactions, indication = null, role = Role.Button) { if (shown > 0) onRate(shown) }
-                .semantics {
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
+                    if (shown > 0) onRate(shown)
+                }.semantics {
                     contentDescription = "$question $hint"
                     stateDescription = spoken
                 }.padding(horizontal = 14.dp, vertical = 8.dp),

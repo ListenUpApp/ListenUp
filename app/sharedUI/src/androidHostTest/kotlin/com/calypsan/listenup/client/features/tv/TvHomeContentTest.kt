@@ -29,7 +29,7 @@ class TvHomeContentTest :
 
         fun TvHomeContent.Books.reelIds() = reel?.books.orEmpty().map { it.book.id }
 
-        fun TvHomeContent.Books.firstNote() = reel?.books?.first()?.note
+        fun TvHomeContent.Books.firstNote() = reel?.run { books.first().note }
 
         test("the books in progress come first, and OK plays them") {
             val content = books(sources(homeReady(HomeSlot.Absent, inProgress)))
@@ -53,7 +53,7 @@ class TvHomeContentTest :
             val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.ServerUnreachable)
             val content = books(sources(home, loaded = TvLoadedBook("a", isPlaying = true)))
             content.notice shouldBe TvNotice.ServerUnreachable
-            content.reel?.books?.map { it.note } shouldBe [TvNote.NowPlaying, TvNote.NeedsConnection]
+            content.reel?.run { books.map { it.note } } shouldBe [TvNote.NowPlaying, TvNote.NeedsConnection]
         }
 
         test("offline says offline") {
@@ -102,7 +102,7 @@ class TvHomeContentTest :
             val recent = RecentlyAddedUiState.Ready([recentBook("r")])
             val arriving = homeReady(HomeSlot.FirstSync, [], isLibraryArriving = true)
             val content = tvHomeContent(sources(arriving, recent = recent)).shouldBeInstanceOf<TvHomeContent.Arriving>()
-            content.soFar?.books?.map { it.id } shouldBe ["r"]
+            content.soFar?.run { books.map { it.id } } shouldBe ["r"]
             books(sources(homeReady(HomeSlot.Absent, inProgress, isLibraryArriving = true), recent = recent))
         }
 

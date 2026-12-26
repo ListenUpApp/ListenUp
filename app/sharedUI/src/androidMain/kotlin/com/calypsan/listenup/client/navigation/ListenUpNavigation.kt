@@ -78,6 +78,7 @@ import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.features.nowplaying.NowPlayingHost
+import com.calypsan.listenup.client.features.nowplaying.TvNowPlayingHost
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.features.nowplaying.MiniBarHeight
@@ -373,14 +374,13 @@ private fun AuthenticatedNavigation(
     // the single sign-out choke point (engine stop, RPC invalidation, library-data + pending-op
     // clear, token clear, user clear) — so this nav-level action can't drift from what Settings'
     // own sign-out does.
-    val onSignOut: () -> Unit = { scope.launch { signOut(logoutUseCase, errorBus) } }
 
     val shell =
         ShellWiring(
             currentDestination = { currentShellDestination },
             onDestinationChange = { currentShellDestination = it },
             readiness = { readiness },
-            onSignOut = onSignOut,
+            onSignOut = { scope.launch { signOut(logoutUseCase, errorBus) } },
             onOpenSearch = searchRequests::request,
             holdsUnsavedWork = { unsavedWork.isHeld },
         )
@@ -471,7 +471,6 @@ private fun AuthenticatedNavigation(
                         shell = shell,
                         snackbarHostState = snackbarHostState,
                         nowPlayingViewModel = nowPlayingViewModel,
-                        readiness = readiness,
                         onRetryLibrarySetupCheck = { startupViewModel.retryLibrarySetupCheck() },
                         onBarFootprintChanged = { measured ->
                             latchedFootprint = latchFootprint(latchedFootprint, measured, barVisible)
@@ -540,7 +539,7 @@ private fun PopLoginOnceSignedIn(
  * The shell's live wiring, read lazily so tab and readiness changes recompose the Shell entry
  * (NavDisplay won't re-invoke the entry builder).
  */
-private data class ShellWiring(
+internal data class ShellWiring(
     val currentDestination: () -> ShellDestination,
     val onDestinationChange: (ShellDestination) -> Unit,
     val readiness: () -> LibraryReadiness,
@@ -572,14 +571,10 @@ private fun authenticatedNavEntries(
 ) = entryProvider {
     shellEntry(
         backStack = backStack,
-        currentShellDestination = shell.currentDestination,
-        onDestinationChange = shell.onDestinationChange,
+        shell = shell,
         nowPlayingViewModel = nowPlayingViewModel,
-        readiness = shell.readiness,
-        onSignOut = shell.onSignOut,
         onContinueToPartialLibrary = startupViewModel::onContinueToPartialLibrary,
         pendingSelectionExit = pendingSelectionExit,
-        onOpenSearch = shell.onOpenSearch,
     )
     librarySetupEntry(
         backStack = backStack,
@@ -701,7 +696,6 @@ private fun BoxScope.AuthenticatedNavOverlays(
     shell: ShellWiring,
     snackbarHostState: SnackbarHostState,
     nowPlayingViewModel: PlayerViewModel,
-    readiness: LibraryReadiness,
     onRetryLibrarySetupCheck: () -> Unit,
     onBarFootprintChanged: (Dp) -> Unit,
     syncRepository: SyncRepository = koinInject(),
@@ -721,30 +715,33 @@ private fun BoxScope.AuthenticatedNavOverlays(
     // Also animates up when snackbar is visible
     // Pass viewModel explicitly to ensure NowPlayingHost shares the same instance
     // as NowPlayingBar in AppShell - prevents state divergence between screens
-    NowPlayingHost(
-        isShellShowing = backStack.lastOrNull() == Shell,
-        isReaderShowing = backStack.lastOrNull().coversPlayer,
-        isTvHomeShowing =
-            LocalDeviceContext.current.isLeanback && top == Shell && shell.currentDestination() == ShellDestination.Home,
-        snackbarHostState = snackbarHostState,
-        onNavigateToSeries = { seriesId ->
-            backStack.add(SeriesDetail(seriesId))
-        },
-        onNavigateToContributor = { contributorId ->
-            backStack.add(ContributorDetail(contributorId))
-        },
-        navigation =
-            remember(backStack) {
-                backStack.playerNavigation().copy(
-                    onOpenHome = {
-                        backStack.popBackTo(Shell)
-                        shell.onDestinationChange(ShellDestination.Home)
-                    },
-                )
+    val onNavigateToContributor: (String) -> Unit = { backStack.add(ContributorDetail(it)) }
+    val navigation = remember(backStack) { backStack.playerNavigation() }
+    if (LocalDeviceContext.current.isLeanback) {
+        TvNowPlayingHost(
+            isHomeShowing = top == Shell && shell.currentDestination() == ShellDestination.Home,
+            isReaderShowing = top.coversPlayer,
+            onNavigateToContributor = onNavigateToContributor,
+            navigation = navigation,
+            onOpenHome = {
+                backStack.popBackTo(Shell)
+                shell.onDestinationChange(ShellDestination.Home)
             },
-        viewModel = nowPlayingViewModel,
-        onBarFootprintChanged = onBarFootprintChanged,
-    )
+            viewModel = nowPlayingViewModel,
+            onBarFootprintChanged = onBarFootprintChanged,
+        )
+    } else {
+        NowPlayingHost(
+            isShellShowing = top == Shell,
+            isReaderShowing = top.coversPlayer,
+            snackbarHostState = snackbarHostState,
+            onNavigateToSeries = { seriesId -> backStack.add(SeriesDetail(seriesId)) },
+            onNavigateToContributor = onNavigateToContributor,
+            navigation = navigation,
+            viewModel = nowPlayingViewModel,
+            onBarFootprintChanged = onBarFootprintChanged,
+        )
+    }
 
     // App-wide snackbar, and every error reported anywhere: above whichever entry is up, so none is lost with the
     // shell when a screen is pushed over it. The mini player moves up while it shows.
@@ -790,7 +787,7 @@ private fun BoxScope.AuthenticatedNavOverlays(
     // here by one `when`. The overlays use an OPAQUE surface because they sit on top of the
     // default `Shell` back-stack entry, and FullScreenLoadingIndicator is transparent by itself
     // — without a background the shell flashes through (the "shell flash before the picker").
-    when (readiness) {
+    when (shell.readiness()) {
         LibraryReadiness.Checking -> {
             FullScreenLoadingIndicator(modifier = Modifier.background(MaterialTheme.colorScheme.surface))
         }

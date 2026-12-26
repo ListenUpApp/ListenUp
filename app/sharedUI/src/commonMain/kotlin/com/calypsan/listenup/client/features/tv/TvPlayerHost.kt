@@ -42,7 +42,13 @@ internal fun TvPlayerHost(
             // The page underneath is still there, and must not get the focus.
             Modifier.focusProperties { onExit = { if (isShown) cancelFocusChange() } }.focusGroup(),
         ) {
-            TvPlayerScreen(book, { progress.value }, placeLeft, overlay, actions)
+            TvPlayerScreen(
+                state = book,
+                progress = { progress.value },
+                placeLeftMs = placeLeft,
+                overlay = overlay,
+                actions = actions,
+            )
         }
     }
 }

@@ -75,7 +75,7 @@ internal class HeldSkip(
                 val from = positionMs()
                 var heldFor = StepEvery
                 while (true) {
-                    targetMs = heldSkipTarget(from, stepMs, heldFor, chapter)
+                    targetMs = heldSkipTarget(fromMs = from, stepMs = stepMs, heldFor = heldFor, chapter = chapter)
                     delay(StepEvery)
                     heldFor += StepEvery
                 }

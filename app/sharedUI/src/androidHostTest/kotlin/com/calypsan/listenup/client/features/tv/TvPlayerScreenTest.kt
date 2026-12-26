@@ -152,7 +152,7 @@ class TvPlayerScreenTest {
         show()
         placeLeft = state.chapter.startMs + 2 * MINUTE
         composeRule.waitForIdle()
-        press("Down", "Left", "Left", "Left", "Left")
+        press("Down")
         focused(hasText("Back to where I was"))
         press("OK")
         calls shouldContainExactly ["return"]
@@ -180,6 +180,7 @@ class TvPlayerScreenTest {
         press("Down", "Down", "Left")
         overlay shouldBe PlayerOverlay.None
         calls shouldContainExactly []
+        focused(hasText("Chapters"))
     }
 
     @Test

@@ -95,7 +95,8 @@ class PlaceLeftTest :
             withPlaying { rig ->
                 rig.session.seekTo(HOUR)
                 runCurrent()
-                rig.session.returnToPlaceLeft()
+                rig.session.placeLeft.value
+                    ?.let { rig.session.seekTo(it.positionMs) }
                 runCurrent()
                 rig.session.positionMs.value shouldBe START
                 rig.place() shouldBe null
@@ -109,7 +110,8 @@ class PlaceLeftTest :
                 rig.session.playBook(BookId("b2"), 0)
                 runCurrent()
                 rig.place() shouldBe null
-                rig.session.returnToPlaceLeft()
+                rig.session.placeLeft.value
+                    ?.let { rig.session.seekTo(it.positionMs) }
                 runCurrent()
                 rig.session.positionMs.value shouldBe 0
             }

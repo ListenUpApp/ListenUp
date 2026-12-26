@@ -85,7 +85,11 @@ internal class TvPlaces(
                 restore = { saved ->
                     TvPlaces(
                         row = saved[ROW_KEY] as String?,
-                        items = (saved - ROW_KEY).mapValues { it.value as String },
+                        items =
+                            (saved - ROW_KEY)
+                                .entries
+                                .mapNotNull { [row, item] -> (item as? String)?.let { row to it } }
+                                .toMap(),
                     )
                 },
             )

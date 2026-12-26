@@ -24,6 +24,16 @@ data class RestingBook(
     val coverHash: String?,
     /** To the minute, so that reading it changes nothing more often than its words do. */
     val timeLeft: () -> Duration,
+    /** Whether the sleep timer pauses it within a minute. */
+    val isPausingSoon: () -> Boolean = { false },
+)
+
+/** A cover to show on a resting screen while nothing plays. */
+data class RestingCover(
+    val bookId: String,
+    val title: String,
+    val coverPath: String?,
+    val coverHash: String?,
 )
 
 /**
@@ -37,6 +47,9 @@ class ScreenRest {
 
     /** Null while nothing plays. */
     var book by mutableStateOf<RestingBook?>(null)
+
+    /** From the library that is open. Empty while none is: then nobody's books show. */
+    var covers by mutableStateOf<List<RestingCover>>([])
 
     private val presses = MutableStateFlow(0)
 

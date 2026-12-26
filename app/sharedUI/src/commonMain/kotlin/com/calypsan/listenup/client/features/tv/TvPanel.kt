@@ -102,7 +102,12 @@ internal fun TvPanel(
             ) {
                 Text(title, style = TvText.title, modifier = Modifier.padding(start = 10.dp).semantics { heading() })
                 if (under != null) {
-                    Text(under(), style = TvText.lead, color = quietColor(), modifier = Modifier.padding(start = 10.dp))
+                    Text(
+                        text = under(),
+                        style = TvText.lead,
+                        color = quietColor(),
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
                 }
                 Column(
                     modifier = Modifier.weight(1f).padding(top = 14.dp),
@@ -110,7 +115,12 @@ internal fun TvPanel(
                     content = content,
                 )
                 if (note != null) {
-                    Text(note, style = TvText.small, color = quietColor(), modifier = Modifier.padding(start = 10.dp))
+                    Text(
+                        text = note,
+                        style = TvText.small,
+                        color = quietColor(),
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
                 }
             }
         }
@@ -136,11 +146,15 @@ internal fun TvListRow(
             modifier
                 .fillMaxWidth()
                 .background(focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer), RowShape)
-                .clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
+                .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        if (icon !=
+            null
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
+        }
         Column {
             Text(text, style = TvText.body, color = content)
             if (under != null) Text(under, style = TvText.small, color = content.copy(alpha = UNDER_ALPHA))
@@ -178,7 +192,7 @@ internal fun PadKey(
                 ).heightIn(min = 50.dp)
                 .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
-        Text(text, style = TvText.label, color = focusedContent(isFocused), textAlign = TextAlign.Center)
+        Text(text = text, style = TvText.label, color = focusedContent(isFocused), textAlign = TextAlign.Center)
     }
 }
 

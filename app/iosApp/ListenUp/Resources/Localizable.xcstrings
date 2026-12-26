@@ -37247,6 +37247,17 @@
         }
       }
     },
+    "tv.sleep_pausing_soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausing in 1 min"
+          }
+        }
+      }
+    },
     "tv.slower": {
       "extractionState": "manual",
       "localizations": {
