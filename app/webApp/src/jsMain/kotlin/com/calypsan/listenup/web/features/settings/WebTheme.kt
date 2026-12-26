@@ -63,7 +63,9 @@ internal fun applyTheme(dark: Boolean) {
     // task-switcher card otherwise keep whatever colour the meta shipped with, light even at
     // night. Best-effort — the meta ships in index.html, but a page without one (a test harness,
     // an embed) themes fine without it.
-    document.querySelector(THEME_COLOR_SELECTOR)?.setAttribute("content", if (dark) THEME_COLOR_DARK else THEME_COLOR_LIGHT)
+    document
+        .querySelector(THEME_COLOR_SELECTOR)
+        ?.setAttribute("content", if (dark) THEME_COLOR_DARK else THEME_COLOR_LIGHT)
     // The browser chrome follows the page: an installed window's title bar and an Android
     // task-switcher card otherwise keep whatever colour the meta shipped with, light even at
     // night. Best-effort — the meta ships in index.html, but a page without one (a test harness,
