@@ -3,6 +3,8 @@ package com.calypsan.listenup.server.scanner
 import com.calypsan.listenup.api.dto.scan.ScanIssueReason
 import com.calypsan.listenup.api.error.ScanError
 import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.server.services.LibraryLayoutLock
+import com.calypsan.listenup.server.services.SqlRecordedBooks
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -37,7 +39,7 @@ class ScanIssueRepositoryTest :
         test("records an issue and reads it back") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
 
                     repo.record(LIBRARY, "Author/Broken Book", ScanIssueReason.NO_RECOGNIZED_AUDIO, "no audio")
 
@@ -52,7 +54,7 @@ class ScanIssueRepositoryTest :
         test("a repeated failure keeps first_seen but moves last_seen") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
                     repo.record(LIBRARY, "Author/Broken", ScanIssueReason.FILE_UNREADABLE, "first")
                     val first = repo.listOpen(LIBRARY).single()
 
@@ -71,7 +73,7 @@ class ScanIssueRepositoryTest :
         test("clearing a fixed folder removes its issue") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
                     repo.record(LIBRARY, "Author/Broken", ScanIssueReason.FILE_UNREADABLE, null)
 
                     repo.clear(LIBRARY, "Author/Broken")
@@ -84,7 +86,7 @@ class ScanIssueRepositoryTest :
         test("THE ROUND TRIP — a folder that fails, is fixed, then imports has no open issue") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
 
                     // Scan one: the folder fails. The scanner reports an absolute path.
                     repo.reconcile(
@@ -116,7 +118,7 @@ class ScanIssueRepositoryTest :
         test("reconcile records a failure and clears a success in the same pass") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
                     repo.record(LIBRARY, "Author/Now Fine", ScanIssueReason.FILE_UNREADABLE, null)
 
                     repo.reconcile(
@@ -134,7 +136,7 @@ class ScanIssueRepositoryTest :
         test("dismissing hides an issue") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
                     repo.record(LIBRARY, "Author/Whatever", ScanIssueReason.NO_RECOGNIZED_AUDIO, null)
                     val id = repo.listOpen(LIBRARY).single().id
 
@@ -148,7 +150,7 @@ class ScanIssueRepositoryTest :
         test("a dismissed folder failing the SAME way again stays dismissed") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
                     // The `_artwork` folder that will never be a book. The user has said so.
                     repo.record(LIBRARY, "Author/_artwork", ScanIssueReason.NO_RECOGNIZED_AUDIO, null)
                     repo.dismiss(repo.listOpen(LIBRARY).single().id)
@@ -165,7 +167,7 @@ class ScanIssueRepositoryTest :
         test("a dismissed folder failing a DIFFERENT way is raised again") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
                     repo.record(LIBRARY, "Author/Odd", ScanIssueReason.NO_RECOGNIZED_AUDIO, null)
                     repo.dismiss(repo.listOpen(LIBRARY).single().id)
 
@@ -181,7 +183,7 @@ class ScanIssueRepositoryTest :
         test("an unplaceable path is still recorded rather than silently dropped") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
 
                     repo.reconcile(
                         libraryId = LIBRARY,
@@ -200,7 +202,7 @@ class ScanIssueRepositoryTest :
         test("a whole-scan fault names no folder, so it raises no issue") {
             withSqlDatabase {
                 runTest {
-                    val repo = ScanIssueRepository(sql)
+                    val repo = ScanIssueRepository(sql, LibraryLayoutLock(), SqlRecordedBooks(sql))
 
                     repo.reconcile(
                         libraryId = LIBRARY,

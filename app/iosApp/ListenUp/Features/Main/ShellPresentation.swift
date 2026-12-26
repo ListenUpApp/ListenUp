@@ -95,6 +95,9 @@ extension EnvironmentValues {
     /// `.sheet`.
     @Entry var presentShellSheet: (ShellSheet) -> Void = { _ in }
 
+    /// Whether a ``ShellSheet`` is open. A page under one does not disappear, so this is how it learns of the return.
+    @Entry var isShellSheetPresented: Bool = false
+
     /// Present a full-screen cover from the window's shell; see ``presentShellSheet``.
     @Entry var presentShellCover: (ShellCover) -> Void = { _ in }
 }

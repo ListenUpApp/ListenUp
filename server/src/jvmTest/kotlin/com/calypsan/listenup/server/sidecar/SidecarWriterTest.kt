@@ -10,6 +10,7 @@ import com.calypsan.listenup.server.librarywrite.makeReadOnly
 import com.calypsan.listenup.server.librarywrite.SelfWriteRegistry
 import com.calypsan.listenup.server.librarywrite.SqlLibraryRootProvider
 import com.calypsan.listenup.server.librarywrite.WriteJournal
+import com.calypsan.listenup.server.services.LibraryLayoutLock
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
 import com.calypsan.listenup.server.testing.SqlTestDatabases
 import com.calypsan.listenup.server.testing.seedTestBook
@@ -26,9 +27,14 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -36,6 +42,8 @@ import kotlinx.io.readByteArray
 
 /** The debounce window used across these tests — short is irrelevant, time is virtual. */
 private const val WINDOW_MS = 5_000L
+
+private const val SETTLE_MS = 300L
 
 /**
  * Tests for [SidecarWriter] — the per-book debounced write-through pipeline: curation-dirty
@@ -60,6 +68,7 @@ class SidecarWriterTest :
         fun SqlTestDatabases.writer(
             scope: CoroutineScope,
             libraryDir: String,
+            layoutLock: LibraryLayoutLock = LibraryLayoutLock(),
         ): SidecarWriter =
             SidecarWriter(
                 db = sql,
@@ -74,6 +83,7 @@ class SidecarWriterTest :
                     ),
                 writeState = SidecarWriteStateRepository(sql),
                 settings = ServerSettingsRepository(sql, RegistrationPolicy.CLOSED),
+                layoutLock = layoutLock,
                 scope = scope,
                 debounceMs = WINDOW_MS,
             ).also { sql.seedTestLibraryAndFolder(folderPath = libraryDir) }
@@ -304,6 +314,99 @@ class SidecarWriterTest :
                     // The retry sweep therefore has nothing to pick up — a no-op, not a loop.
                     writer.retryPending()
                     writer.pendingBookIds().shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a write that comes due while the book is moving goes to the folder it moved to") {
+            withSqlDatabase {
+                runTest {
+                    val lib = tempLibraryDir()
+                    val layoutLock = LibraryLayoutLock()
+                    val writer = writer(backgroundScope, lib, layoutLock)
+                    seedBookInFolder(lib, bookId = "book1", folder = "Old Title")
+
+                    layoutLock.withLock {
+                        writer.markDirty("book1")
+                        advanceTimeBy(WINDOW_MS + 1)
+                        // Real time: the write's database reads run on real threads.
+                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                        // The move: files first, then the path in the database, as MoveManifestExecutor does.
+                        SystemFileSystem.createDirectories(Path(lib, "New Title"))
+                        val _ =
+                            sql.booksQueries.updateRootRelPath(
+                                root_rel_path = "New Title",
+                                revision = 2L,
+                                updated_at = 2L,
+                                id = "book1",
+                            )
+                    }
+                    writer.awaitQuiescent()
+
+                    SystemFileSystem.exists(Path(lib, "Old Title", "listenup.json")) shouldBe false
+                    SystemFileSystem.exists(Path(lib, "New Title", "listenup.json")) shouldBe true
+                }
+            }
+        }
+
+        test("a write that waited for the lock holds what the book is when it lands, not when it came due") {
+            withSqlDatabase {
+                runTest {
+                    val lib = tempLibraryDir()
+                    val layoutLock = LibraryLayoutLock()
+                    val writer = writer(backgroundScope, lib, layoutLock)
+                    seedBookInFolder(lib, bookId = "book1", folder = "MyBook")
+
+                    layoutLock.withLock {
+                        writer.markDirty("book1")
+                        advanceTimeBy(WINDOW_MS + 1)
+                        // Real time: the write's database reads run on real threads.
+                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                        // A tag edit does not queue a write of its own, so this one has to carry it.
+                        sql.transaction {
+                            sql.tagsQueries.insert("t1", "gothic", "gothic", 1L, 1L, 1L, null, null)
+                            sql.bookTagsQueries.insert("book1:t1", "book1", "t1", 1L, 1L, 1L, null, null)
+                        }
+                    }
+                    writer.awaitQuiescent()
+
+                    val written =
+                        SystemFileSystem
+                            .source(Path(lib, "MyBook", "listenup.json"))
+                            .buffered()
+                            .use { it.readByteArray() }
+                    SidecarJson
+                        .parseOrNull(written)
+                        .shouldNotBeNull()
+                        .metadata.tags shouldContainExactly ["gothic"]
+                }
+            }
+        }
+
+        test("however many writes are due, a delete or a move waits behind only one of them") {
+            withSqlDatabase {
+                runTest {
+                    val lib = tempLibraryDir()
+                    val layoutLock = LibraryLayoutLock()
+                    val writer = writer(backgroundScope, lib, layoutLock)
+                    val books = ["book1", "book2", "book3", "book4"]
+                    books.forEach { seedBookInFolder(lib, bookId = it, folder = it) }
+
+                    fun written() = books.count { SystemFileSystem.exists(Path(lib, it, "listenup.json")) }
+
+                    val writtenBeforeTheMove = CompletableDeferred<Int>()
+                    layoutLock.withLock {
+                        books.forEach { writer.markDirty(it) }
+                        advanceTimeBy(WINDOW_MS + 1)
+                        // The first write has to be in line before the move is; on a busy machine that takes longer.
+                        withContext(Dispatchers.Default) { delay(4 * SETTLE_MS) }
+                        backgroundScope.launch { layoutLock.withLock { writtenBeforeTheMove.complete(written()) } }
+                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                    }
+
+                    writtenBeforeTheMove.await() shouldBe 1
+                    writer.awaitQuiescent()
+                    written() shouldBe books.size
                 }
             }
         }

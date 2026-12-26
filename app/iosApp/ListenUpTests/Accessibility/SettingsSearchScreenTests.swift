@@ -191,7 +191,7 @@ struct SettingsSearchScreenTests {
         )
         defer { hosted.close() }
         #expect(await eventually { isLit(landing, in: hosted) }, "\(hosted.tree)")
-        try await Task.sleep(for: .milliseconds(500))
+        try await waitForRest(landing, in: hosted)
         try expectInView(landing, in: hosted, when: "lit")
         #expect(await eventually { !isLit(landing, in: hosted) })
         try await Task.sleep(for: .milliseconds(600))
@@ -251,6 +251,19 @@ struct SettingsSearchScreenTests {
         let label = hosted.stops.first { $0.identifier == landing.setting.anchor }?.frame
         return label.flatMap { label in
             hosted.listRowFrames.first { $0.contains(CGPoint(x: label.midX, y: label.midY)) }
+        }
+    }
+
+    /// Waits until the row has stopped scrolling: half a second at least, longer on a busy machine, where it can still
+    /// be on its way then. Gives up after five seconds and leaves the verdict to the caller's own check.
+    private func waitForRest(_ landing: Landing, in hosted: HostedView) async throws {
+        var last: CGRect?
+        var still = 0
+        for _ in 0..<50 where still < 5 {
+            try await Task.sleep(for: .milliseconds(100))
+            let now = row(landing, in: hosted)
+            still = now != nil && now == last ? still + 1 : 0
+            last = now
         }
     }
 

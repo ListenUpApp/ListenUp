@@ -121,6 +121,39 @@ class MoveManifestExecutorTest :
             }
         }
 
+        test("a listenup.json written after the move was planned goes with the book, and its old folder goes too") {
+            withSqlDatabase {
+                val libraryRoot = Files.createTempDirectory("listenup-executor-late-sidecar-")
+                sql.seedTestLibraryAndFolder(folderPath = libraryRoot.toString())
+                seedCatalog(sql)
+                val bookDir = libraryRoot.resolve("messy").also { Files.createDirectories(it) }
+                Files.writeString(bookDir.resolve("01.m4b"), "a")
+
+                runTest {
+                    val repo = buildBookRepository(sql, driver)
+                    repo.upsert(
+                        bookPayloadFixture(
+                            id = "b1",
+                            title = "The Way of Kings",
+                            rootRelPath = "messy",
+                            contributors = [authorPayload("c1", "Brandon Sanderson")],
+                            audioFiles = [audioFilePayload("af1", "01.m4b")],
+                        ),
+                    )
+                    val entry =
+                        OrganizePlanBuilder(sql).build(LibraryId("test-library"), settings).entries.single()
+                    Files.writeString(bookDir.resolve("listenup.json"), "{}")
+
+                    val broker = LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql))
+                    MoveManifestExecutor(broker, repo, LibraryLayoutLock()).execute(entry) shouldBe AppResult.Success(Unit)
+
+                    val newDir = libraryRoot.resolve("Brandon Sanderson/The Way of Kings")
+                    newDir.resolve("listenup.json").toFile().exists() shouldBe true
+                    bookDir.toFile().exists() shouldBe false
+                }
+            }
+        }
+
         test("in-place rename: the file is renamed where it stands, the folder survives, the DB follows") {
             withSqlDatabase {
                 val libraryRoot = Files.createTempDirectory("listenup-executor-rename-")

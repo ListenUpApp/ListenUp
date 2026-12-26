@@ -27,6 +27,7 @@ struct AdminInboxView: View {
     /// The inbox book currently being edited in the BookEdit sheet (metadata + admin collections),
     /// so an admin can review and assign collections before releasing. `nil` when no sheet is open.
     @Environment(\.presentShellSheet) private var presentShellSheet
+    @Environment(\.isShellSheetPresented) private var isShellSheetPresented
     /// The inbox book Match details is open for. `nil` when it is closed.
     @State private var matchTarget: BookMatchTarget?
     /// Select is on: rows toggle instead of opening (`InboxMode`).
@@ -59,6 +60,12 @@ struct AdminInboxView: View {
                 .navigationDestination(item: $openedBook) { BookDetailView(bookId: $0.id) }
                 // Match details: pushed onto this stack on a compact width, a full-screen split view on a regular one.
                 .bookMatchDetails($matchTarget)
+                // Editing a book can clear an issue, and the observer outlives the trip, so every return asks
+                // again: from a pushed page this view appears, from the edit sheet it does not.
+                .onAppear { observer.reloadScanIssues() }
+                .onChange(of: isShellSheetPresented) { _, isPresented in
+                    if !isPresented { observer.reloadScanIssues() }
+                }
         }
     }
 
