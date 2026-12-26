@@ -72,6 +72,22 @@ struct ReadingOrderEditorAccessibilityTests {
         #expect(row.customActionNames == ["Needs ListenUp server 0.9.21 or newer"])
     }
 
+    @Test func onAnOlderServerAddBooksExplainsByWhatItIsFor() async throws {
+        let old = FeatureAvailabilityNeedsNewerServer(
+            neededVersion: "0.9.21", serverVersion: "0.9.10", isAdmin: false
+        )
+        let hosted = await HostedView(
+            ReadingOrderEditorContent(observer: Fixture.observer(Fixture.ready(editing: old)))
+                .environment(\.askServerAgain) {},
+            size: Self.phone
+        )
+        defer { hosted.close() }
+        #expect(hosted.activate(labelled: "Add Books…"), "\(hosted.tree)")
+        let title = "Reading order editing needs a newer server"
+        for _ in 0..<40 where hosted.stop(labelled: title) == nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(hosted.stop(labelled: title)?.isHeader == true, "\(hosted.tree)")
+    }
+
     @Test func undoNamesTheBookItPutsBack() async {
         let observer = Fixture.observer()
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))

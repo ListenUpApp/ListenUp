@@ -4,6 +4,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import kotlin.math.abs
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -227,8 +235,94 @@ class MakingOrdersTest {
         composeRule.onNodeWithText(NEEDS_NEWER).assertExists()
         composeRule.onNodeWithContentDescription("New reading order").assertTouchTargetAtLeast().performClick()
 
-        composeRule.onNodeWithText("New reading order needs a newer server").assertExists()
+        composeRule.onNodeWithText("Reading order editing needs a newer server").assertExists()
         calls shouldBe []
+    }
+
+    @Test
+    fun `the explanation names what the + is for, not its label`() {
+        renderOnOldServer(Cosmere.parentPage(), isAdmin = true)
+        composeRule.onNodeWithContentDescription("New reading order").performClick()
+
+        composeRule
+            .onNodeWithText("This server runs ListenUp 0.9.10. Reading order editing needs 0.9.21 or newer.")
+            .assertExists()
+        composeRule.onNodeWithText("Update ListenUp on the server to use Reading order editing.").assertExists()
+    }
+
+    @Test
+    fun `the reason stands under the grayed +, not under the two orders beside it`() {
+        renderOnOldServer(Cosmere.parentPage())
+
+        assertReasonEndsUnderPlus()
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h3000dp")
+    fun `where the two orders leave room beside the +, the reason stays under the +`() {
+        renderOnOldServer(Cosmere.parentPage())
+
+        assertReasonEndsUnderPlus()
+    }
+
+    @Test
+    fun `at the largest font the reason is whole, and still under the +`() {
+        renderOnOldServer(Cosmere.parentPage(), fontScale = 2f)
+
+        assertReasonEndsUnderPlus()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h3000dp")
+    fun `at the largest font on a narrow phone the reason wraps, its lines ending under the +`() {
+        renderOnOldServer(Cosmere.parentPage(), fontScale = 2f)
+
+        assertReasonEndsUnderPlus()
+        reasonLayout().lineCount shouldBeGreaterThanOrEqualTo 2
+    }
+
+    @Test
+    fun `TalkBack hears the reason as part of the +, and only there`() {
+        renderOnOldServer(Cosmere.parentPage())
+
+        val plus = composeRule.onNodeWithContentDescription("New reading order")
+        plus.assert(hasStateDescription(NEEDS_NEWER))
+        plus.fetchSemanticsNode().config[SemanticsActions.OnClick].label shouldBe "learn more"
+        composeRule
+            .onNodeWithText(NEEDS_NEWER)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+    }
+
+    @Test
+    fun `a + that works says nothing about the server`() {
+        render(Cosmere.parentPage().forMaker())
+
+        composeRule
+            .onNodeWithContentDescription("New reading order")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        composeRule.onNodeWithText(NEEDS_NEWER).assertDoesNotExist()
+    }
+
+    private fun reasonLayout(): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(NEEDS_NEWER).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            val _ = it(results)
+        }
+        return results.single()
+    }
+
+    private fun assertReasonEndsUnderPlus() {
+        val plus = composeRule.onNodeWithContentDescription("New reading order").getUnclippedBoundsInRoot()
+        val reason = composeRule.onNodeWithText(NEEDS_NEWER).getUnclippedBoundsInRoot()
+        reason.top shouldBeGreaterThanOrEqualTo plus.bottom
+        reason.left shouldBeGreaterThanOrEqualTo 0.dp
+        abs((reason.right - plus.right).value) shouldBeLessThan 1f
+        val layout = reasonLayout()
+        layout.didOverflowHeight shouldBe false
+        layout.getLineEnd(layout.lineCount - 1) shouldBe NEEDS_NEWER.length
+        repeat(layout.lineCount) { line ->
+            abs(layout.getLineRight(line) - layout.multiParagraph.width) shouldBeLessThan 2f
+        }
     }
 
     @Test
@@ -239,17 +333,21 @@ class MakingOrdersTest {
         composeRule.onNodeWithText(NEEDS_NEWER, useUnmergedTree = true).assertExists()
         composeRule.onNode(hasClickAction() and hasText("New reading order")).performClick()
 
-        composeRule.onNodeWithText("New reading order needs a newer server").assertExists()
+        composeRule.onNodeWithText("Reading order editing needs a newer server").assertExists()
         composeRule.onNodeWithText("Reading orders").assertExists()
         calls shouldBe []
     }
 
-    private fun renderOnOldServer(state: SeriesDetailUiState.Ready) {
-        val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", "0.9.10", isAdmin = false)
+    private fun renderOnOldServer(
+        state: SeriesDetailUiState.Ready,
+        isAdmin: Boolean = false,
+        fontScale: Float = 1f,
+    ) {
+        val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", "0.9.10", isAdmin)
         page = state.forMaker().copy(makingOrders = tooOld)
         composeRule.setOptionContent {
             ListenUpTheme(dynamicColor = false) {
-                SeriesDetailContent(page, {}, {}, {}, {}, {}, {}, hierarchy)
+                AtFontScale(fontScale) { SeriesDetailContent(page, {}, {}, {}, {}, {}, {}, hierarchy) }
             }
         }
     }

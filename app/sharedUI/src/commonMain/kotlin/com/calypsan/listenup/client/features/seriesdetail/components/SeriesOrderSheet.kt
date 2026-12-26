@@ -56,6 +56,7 @@ import listenup.composeapp.generated.resources.series_order_search
 import listenup.composeapp.generated.resources.series_order_search_no_matches
 import listenup.composeapp.generated.resources.series_order_sheet_title
 import listenup.composeapp.generated.resources.series_order_visible_note
+import listenup.composeapp.generated.resources.server_support_option_order_editing
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -172,6 +173,7 @@ private fun NewOrderFooter(
                 name = state.newOrderLabel(),
                 availability = state.makingOrders,
                 modifier = Modifier.fillMaxWidth(),
+                explainedAs = stringResource(Res.string.server_support_option_order_editing),
                 control = button,
             )
         }

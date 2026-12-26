@@ -438,6 +438,7 @@ private fun BooksHeading(
                 name = stringResource(Res.string.series_order_add_books),
                 availability = editing,
                 alignment = Alignment.End,
+                explainedAs = stringResource(Res.string.server_support_option_order_editing),
             ) {
                 AddBooksButton(isEnabled = false, onClick = {})
             }

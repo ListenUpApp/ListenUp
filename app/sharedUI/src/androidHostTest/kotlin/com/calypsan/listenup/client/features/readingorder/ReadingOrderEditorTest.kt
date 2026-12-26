@@ -246,7 +246,7 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("Add books").performClick()
 
         composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
-        composeRule.onNodeWithText("Add books needs a newer server").assertIsDisplayed()
+        composeRule.onNodeWithText("Reading order editing needs a newer server").assertIsDisplayed()
     }
 
     @Test

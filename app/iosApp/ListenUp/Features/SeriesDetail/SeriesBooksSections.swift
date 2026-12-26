@@ -64,8 +64,7 @@ struct SeriesBooksSections: View {
             SeriesOrderListSheet(order: order, onChoose: { observer.chooseOrder($0) })
         }
         .serverSupportSheet(
-            .label(String(localized: "series.order_new_ios")), observer.making.availability,
-            isPresented: $isExplainingMaking
+            .readingOrderEditing, observer.making.availability, isPresented: $isExplainingMaking
         )
     }
 

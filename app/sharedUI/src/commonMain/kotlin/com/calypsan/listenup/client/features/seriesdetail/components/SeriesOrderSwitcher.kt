@@ -7,17 +7,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.ButtonGroupChoice
 import com.calypsan.listenup.client.design.components.ButtonGroupMenu
 import com.calypsan.listenup.client.design.components.ConnectedSelectButtonGroup
 import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpButton
+import com.calypsan.listenup.client.design.components.UnavailableReason
 import com.calypsan.listenup.client.design.components.reason
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -35,6 +39,8 @@ import listenup.composeapp.generated.resources.series_order_publication
 import listenup.composeapp.generated.resources.series_order_publication_short
 import listenup.composeapp.generated.resources.series_order_series
 import listenup.composeapp.generated.resources.series_order_switcher_label
+import listenup.composeapp.generated.resources.server_support_learn_more
+import listenup.composeapp.generated.resources.server_support_option_order_editing
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -59,37 +65,44 @@ internal fun SeriesOrderSwitcher(
     val haptics = LocalHaptics.current
     val offersNew = state.canMakeOrders && state.order.groups.isEmpty()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+        // As wide as the buttons, so that the reason ends under the +, wherever that stands.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            horizontalAlignment = Alignment.End,
         ) {
-            OrderButtonGroup(
-                order = state.order,
-                onChoose = { choice ->
-                    haptics.press()
-                    actions.onChooseOrder(choice)
-                },
-                onOpenSheet = actions.onOpenOrders,
-                // The group stops growing at its widest; the + stays beside it.
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (offersNew) {
-                ExplainedOption(name = state.newOrderLabel(), availability = state.makingOrders) { explain ->
-                    NewOrderButton(
-                        label = state.newOrderLabel(),
-                        isGrayed = explain != null,
-                        onClick = explain ?: actions.onNewOrder,
-                    )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OrderButtonGroup(
+                    order = state.order,
+                    onChoose = { choice ->
+                        haptics.press()
+                        actions.onChooseOrder(choice)
+                    },
+                    onOpenSheet = actions.onOpenOrders,
+                    // The group stops growing at its widest; the + stays beside it.
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (offersNew) {
+                    ExplainedOption(
+                        name = stringResource(Res.string.server_support_option_order_editing),
+                        availability = state.makingOrders,
+                    ) { explain ->
+                        NewOrderButton(
+                            label = state.newOrderLabel(),
+                            whyGrayed = state.makingOrders.reason(),
+                            onClick = explain ?: actions.onNewOrder,
+                        )
+                    }
                 }
             }
-        }
-        if (offersNew) {
-            // The + has no room for it.
-            state.makingOrders.reason()?.let { reason ->
-                Text(
-                    text = reason,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (offersNew) {
+                UnavailableReason(
+                    availability = state.makingOrders,
+                    // The + speaks it.
+                    modifier = Modifier.semantics { hideFromAccessibility() },
+                    textAlign = TextAlign.End,
                 )
             }
         }
@@ -104,23 +117,30 @@ internal fun SeriesOrderSwitcher(
     }
 }
 
-/** @param isGrayed whether it only looks disabled: a tap then explains why. */
+/** @param whyGrayed what it waits for, while it only looks disabled: a tap then explains, and TalkBack says it. */
 @Composable
 private fun NewOrderButton(
     label: String,
-    isGrayed: Boolean,
+    whyGrayed: String?,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
     val colors = IconButtonDefaults.filledTonalIconButtonColors()
+    val learnMore = stringResource(Res.string.server_support_learn_more)
     FilledTonalIconButton(
         onClick = {
             haptics.press()
             onClick()
         },
-        modifier = Modifier.size(MinTouchTarget),
+        modifier =
+            Modifier.size(MinTouchTarget).semantics {
+                if (whyGrayed != null) {
+                    stateDescription = whyGrayed
+                    onClick(label = learnMore, action = null)
+                }
+            },
         colors =
-            if (isGrayed) {
+            if (whyGrayed != null) {
                 colors.copy(
                     containerColor = colors.disabledContainerColor,
                     contentColor = colors.disabledContentColor,

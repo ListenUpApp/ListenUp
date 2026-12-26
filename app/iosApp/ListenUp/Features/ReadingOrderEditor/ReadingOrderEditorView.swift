@@ -140,8 +140,7 @@ private struct ReadingOrderEditorList: View {
         // The question opens from the delete button, so the button stays put while the count is on its way.
         .scrollDisabled(observer.isCountingFollowers)
         .serverSupportSheet(
-            .label(String(localized: "server_support.option_order_editing")), observer.booksEditing,
-            isPresented: $isExplainingEditing
+            .readingOrderEditing, observer.booksEditing, isPresented: $isExplainingEditing
         )
     }
 
@@ -165,9 +164,7 @@ private struct ReadingOrderEditorList: View {
 
     private var booksSection: some View {
         Section(ReadingOrderEditorText.booksHeading(observer.rows.count)) {
-            ExplainedOption(
-                .label(String(localized: "series.order_add_books_ios")), observer.booksEditing
-            ) { explain in
+            ExplainedOption(.readingOrderEditing, observer.booksEditing) { explain in
                 if let explain {
                     unavailableAddBooks(explain)
                 } else {

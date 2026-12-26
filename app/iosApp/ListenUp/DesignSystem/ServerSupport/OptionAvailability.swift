@@ -52,6 +52,9 @@ enum ExplainedName: Equatable {
     case partAndBookTitles
     /// Signing another device in, which is something to do rather than something to have.
     case signingInDevices
+
+    /// New Reading Order, Add Books and the edits of a book in an order: commands, which read oddly in a sentence.
+    static var readingOrderEditing: ExplainedName { .label(String(localized: "server_support.option_order_editing")) }
 }
 
 /// Why an option can't be used on the connected server, and who can change that.
