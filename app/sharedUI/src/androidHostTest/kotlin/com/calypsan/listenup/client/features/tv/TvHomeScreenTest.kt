@@ -195,6 +195,17 @@ class TvHomeScreenTest {
     }
 
     @Test
+    fun `after books that went for a moment the focus is on a book again, not on search`() {
+        show()
+        press("Right")
+        content = TvHomeContent.Loading
+        composeRule.waitForIdle()
+        content = books(["x", "y"])
+        composeRule.waitForIdle()
+        assertOn("Book x")
+    }
+
+    @Test
     fun `somebody already moving isn't pulled away when the books come`() {
         show(TvHomeContent.Loading)
         press("Right")

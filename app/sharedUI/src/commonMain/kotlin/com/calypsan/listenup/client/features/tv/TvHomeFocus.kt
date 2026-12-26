@@ -138,6 +138,7 @@ internal data class RowEnds(
  *
  * @param rows Every row there is, each with its items.
  * @param start The row to stand on until whoever holds the remote goes somewhere themselves.
+ * @param onRowGone The row they were in left the page. Where the focus goes now is not where they went themselves.
  * @param isCovered Whether something over the page has the focus meanwhile.
  */
 @Composable
@@ -146,12 +147,15 @@ internal fun KeepFocus(
     rows: Map<String, List<String>>,
     start: String,
     hasMoved: () -> Boolean,
+    onRowGone: () -> Unit,
     isCovered: Boolean,
 ) {
     val kept = places.row?.takeIf { it in rows && (it != TOP_BAR || hasMoved()) }
     val row = kept ?: start
     val item = places.itemOf(row, rows[row].orEmpty())
+    val isRowGone = places.row != null && places.row !in rows
     LaunchedEffect(row, item, isCovered) {
+        if (isRowGone) onRowGone()
         if (!isCovered && !places.isFocused(row, item)) places.requester(row).requestFocus()
     }
 }

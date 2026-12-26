@@ -27,6 +27,8 @@ import com.calypsan.listenup.client.features.tv.TvHomeSources
 import com.calypsan.listenup.client.features.tv.TvLoadedBook
 import com.calypsan.listenup.client.features.tv.TvPerson
 import com.calypsan.listenup.client.features.tv.TvRow
+import com.calypsan.listenup.client.features.tv.holds
+import com.calypsan.listenup.client.features.tv.onTelevision
 import com.calypsan.listenup.client.features.tv.tvHomeContent
 import com.calypsan.listenup.client.navigation.BookDetail
 import com.calypsan.listenup.client.navigation.MyShelves
@@ -92,7 +94,7 @@ private fun TvHomeEntry(
     val isPlayerOpen by player.expanded.collectAsStateWithLifecycle()
     val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
     val book = playerState as? PlayerUiState.Loaded
-    val loaded = book?.let { TvLoadedBook(it.book.id, isPlaying = it.phase == PlayerPhase.Playing) }
+    val loaded = book?.let { TvLoadedBook(it.book.onTelevision(), isPlaying = it.phase == PlayerPhase.Playing) }
     val isPlaying = loaded?.isPlaying == true
     val profiles = LocalDeviceProfiles.current
     val name = profiles?.run { firstName.ifBlank { null } }
@@ -144,7 +146,7 @@ private fun TvHomeEntry(
                     reel =
                         ReelActions(
                             play = { bookId ->
-                                if (bookId != loaded?.id || !isPlaying) player.playBook(BookId(bookId))
+                                if (!loaded.holds(bookId) || !isPlaying) player.playBook(BookId(bookId))
                                 player.expand()
                             },
                             open = { bookId -> backStack.add(BookDetail(bookId)) },

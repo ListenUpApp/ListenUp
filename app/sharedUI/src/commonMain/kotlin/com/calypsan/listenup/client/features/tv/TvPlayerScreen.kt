@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -264,7 +265,6 @@ private const val STEPPED_BACK_COVER = 0.45f
 
 private const val LAST_MINUTE_MS = 60_000L
 
-@Suppress("LongMethod")
 @Composable
 private fun Transport(
     state: PlayerUiState.Loaded,
@@ -309,6 +309,15 @@ private fun Transport(
         if (isLastMinute && !isScreenResting && !stage.isBack && !isPanelOpen) keep.requestFocus()
     }
 
+    // A row that goes takes the focus with it, and a remote without a focus does nothing at all.
+    var hasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(hasFocus, isPanelOpen, isScreenResting) {
+        if (hasFocus || isPanelOpen || isScreenResting) return@LaunchedEffect
+        // Whoever is about to take it goes first.
+        withFrameNanos {}
+        play.requestFocus()
+    }
+
     val back by animateFloatAsState(if (stage.isBack) 1f else 0f, tween(STEP_BACK_MS))
     val [shiftX, shiftY] = if (stage.isBack) Shifts[stage.shift % Shifts.size] else 0 to 0
     val colors = MaterialTheme.colorScheme
@@ -317,6 +326,7 @@ private fun Transport(
             Modifier
                 .fillMaxSize()
                 .background(lerp(colors.surface, Color.Black, back))
+                .onFocusChanged { hasFocus = it.hasFocus }
                 .onPreviewKeyEvent { stage.takes(it, isLastMinute) }
                 .offset(shiftX.dp, shiftY.dp)
                 .padding(horizontal = TvEdge)
@@ -530,7 +540,7 @@ private fun PlayRow(
             onClick = actions.playPause,
             modifier =
                 Modifier
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = TvGap)
                     .focusRequester(play)
                     .focusProperties { down = below }
                     .onFocusChanged { if (!it.isFocused) held.released() }

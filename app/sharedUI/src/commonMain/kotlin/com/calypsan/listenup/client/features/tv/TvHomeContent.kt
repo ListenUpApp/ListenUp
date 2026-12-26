@@ -25,6 +25,7 @@ private const val MOST_IN_REEL = 10
 internal sealed interface TvHomeContent {
     data object Loading : TvHomeContent
 
+    /** Home could not be read at all. */
     data class Failed(
         val error: AppError,
     ) : TvHomeContent
@@ -53,6 +54,7 @@ internal data class TvReel(
     val kind: Kind,
     val books: List<TvReelBook>,
 ) {
+    /** What the books have in common, which decides what OK does. */
     enum class Kind {
         /** Books already chosen: OK plays. */
         ContinueListening,
@@ -62,6 +64,7 @@ internal data class TvReel(
     }
 }
 
+/** A book in the large place, with what is worth saying about it there. */
 internal data class TvReelBook(
     val book: TvBook,
     val note: TvNote?,
@@ -69,6 +72,7 @@ internal data class TvReelBook(
     val place: Place?,
     val durationMs: Long?,
 ) {
+    /** How far the listener is, and what is left. */
     data class Place(
         val progress: Float,
         val leftMs: Long,
@@ -92,6 +96,7 @@ internal sealed interface TvNote {
 
     data object NeedsConnection : TvNote
 
+    /** Who reads it, for a book the listener may not know. */
     data class NarratedBy(
         val names: String,
     ) : TvNote
@@ -103,22 +108,27 @@ internal sealed interface TvNote {
     ) : TvNote
 }
 
+/** One row under the large place. */
 internal sealed interface TvRow {
     val kind: Kind
 
+    /** Which row it is, in the order they stand. [SoFar] is what has arrived while a library is still arriving. */
     enum class Kind { UpNext, RecentlyAdded, SoFar, Shelves, Others }
 
+    /** A row of covers. OK opens the book. */
     data class Books(
         override val kind: Kind,
         val books: List<TvBook>,
     ) : TvRow
 
+    /** The listener's own shelves. */
     data class Shelves(
         val shelves: List<Shelf>,
     ) : TvRow {
         override val kind = Kind.Shelves
     }
 
+    /** What other people on the server are listening to. */
     data class Others(
         val sessions: List<CurrentlyListeningUiSession>,
     ) : TvRow {
@@ -128,9 +138,12 @@ internal sealed interface TvRow {
 
 /** The book in the player. */
 internal data class TvLoadedBook(
-    val id: String,
+    val book: TvBook,
     val isPlaying: Boolean,
 )
+
+/** Whether the player has [bookId]. */
+internal fun TvLoadedBook?.holds(bookId: String): Boolean = this != null && book.id == bookId
 
 /** Everything [tvHomeContent] is made from. */
 internal data class TvHomeSources(
@@ -235,7 +248,13 @@ private fun startedBooks(
             ?.card
             ?.nextBook(home.isOffline)
             ?.takeIf { next -> inProgress.none { it.book.id == next.book.id } }
-    return (listOfNotNull(next) + inProgress).take(MOST_IN_REEL)
+    val started = listOfNotNull(next) + inProgress
+    // In its closing credits a book is no longer in progress, and can still be heard: it must stay within reach.
+    val playing =
+        loaded
+            ?.takeIf { it.isPlaying && started.none { book -> book.book.id == it.book.id } }
+            ?.let { TvReelBook(book = it.book, note = TvNote.NowPlaying, place = null, durationMs = null) }
+    return (listOfNotNull(playing) + started).take(MOST_IN_REEL)
 }
 
 private fun FinishedCard.nextBook(isOffline: Boolean): TvReelBook? {
@@ -270,9 +289,9 @@ private fun ContinueListeningBook.toReelBook(
             ),
         note =
             when {
-                loaded?.id == bookId && loaded.isPlaying -> TvNote.NowPlaying
+                loaded.holds(bookId) && loaded?.isPlaying == true -> TvNote.NowPlaying
                 isOffline -> TvNote.NeedsConnection
-                loaded?.id == bookId -> TvNote.Paused
+                loaded.holds(bookId) -> TvNote.Paused
                 else -> narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy)
             },
         place = TvReelBook.Place(progress, timeRemainingMs),

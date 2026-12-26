@@ -88,7 +88,10 @@ private const val MINUTES_PER_HOUR = 60
 private const val MINUTE_MS = 60_000L
 
 /** Whole minutes, never fewer than there are: "1 min" until the very end. */
-internal fun minutesLeft(ms: Long): Int = ((ms + MINUTE_MS - 1) / MINUTE_MS).coerceAtLeast(1).toInt()
+private fun minutesLeft(ms: Long): Int = ((ms + MINUTE_MS - 1) / MINUTE_MS).coerceAtLeast(1).toInt()
+
+/** Until the chapter ends, rounded down like the time left in it that the player shows. */
+private fun minutesLeftInChapter(ms: Long): Int = (ms / MINUTE_MS).coerceAtLeast(1).toInt()
 
 /** The speeds as a pad. A choice is heard at once and the pad stays, so the next one is a press away. */
 @Composable
@@ -204,7 +207,11 @@ internal data class SleepActions(
 internal fun sleepMinutesLeft(
     state: PlayerUiState.Loaded,
     progress: PlayerProgress,
-): Int = minutesLeft(SleepCountdowns.remainingMs(state.sleepTimer, progress, state.settings.speed) ?: 0)
+): Int {
+    val left = SleepCountdowns.remainingMs(state.sleepTimer, progress, state.settings.speed) ?: 0
+    val isEndOfChapter = (state.sleepTimer as? SleepTimerState.Active)?.mode == SleepTimerMode.EndOfChapter
+    return if (isEndOfChapter) minutesLeftInChapter(left) else minutesLeft(left)
+}
 
 @Composable
 private fun SleepChoices(
@@ -217,7 +224,7 @@ private fun SleepChoices(
     if (offersEnd) {
         val left = progress().chapterRemainingMs / state.settings.speed.coerceAtLeast(MIN_SPEED)
         PadKey(
-            text = stringResource(Res.string.tv_sleep_end_of_chapter, minutesLeft(left.toLong())),
+            text = stringResource(Res.string.tv_sleep_end_of_chapter, minutesLeftInChapter(left.toLong())),
             onClick = { onChoose(SleepTimerMode.EndOfChapter) },
             modifier = Modifier.fillMaxWidth().focusRequester(first),
         )

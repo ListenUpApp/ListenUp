@@ -93,7 +93,7 @@ internal fun TvMediaKeys(
                     Modifier
                         .background(MaterialTheme.colorScheme.inverseSurface, CircleShape)
                         .semantics { liveRegion = LiveRegionMode.Polite }
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                        .padding(horizontal = TvGap, vertical = 12.dp),
             )
         }
     }

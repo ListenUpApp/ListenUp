@@ -25,6 +25,14 @@ class TvHomeContentTest :
     FunSpec({
         val inProgress = [readyItem("a"), readyItem("b")]
 
+        fun loaded(
+            id: String,
+            isPlaying: Boolean,
+        ) = TvLoadedBook(
+            book = TvBook(id = id, title = id, authors = null, coverPath = null, coverHash = null),
+            isPlaying = isPlaying,
+        )
+
         fun books(sources: TvHomeSources) = tvHomeContent(sources).shouldBeInstanceOf<TvHomeContent.Books>()
 
         fun TvHomeContent.Books.reelIds() = reel?.books.orEmpty().map { it.book.id }
@@ -45,13 +53,24 @@ class TvHomeContentTest :
 
         test("the book in the player says whether it plays") {
             val home = homeReady(HomeSlot.Absent, inProgress)
-            books(sources(home, loaded = TvLoadedBook("a", isPlaying = true))).firstNote() shouldBe TvNote.NowPlaying
-            books(sources(home, loaded = TvLoadedBook("a", isPlaying = false))).firstNote() shouldBe TvNote.Paused
+            books(sources(home, loaded = loaded("a", isPlaying = true))).firstNote() shouldBe TvNote.NowPlaying
+            books(sources(home, loaded = loaded("a", isPlaying = false))).firstNote() shouldBe TvNote.Paused
+        }
+
+        test("a book that plays is there even when it no longer counts as in progress") {
+            // Its closing credits, say: the server calls it finished, and it can still be heard.
+            val content = books(sources(homeReady(HomeSlot.Absent, inProgress), loaded = loaded("z", isPlaying = true)))
+            content.reelIds() shouldContainExactly ["z", "a", "b"]
+            content.firstNote() shouldBe TvNote.NowPlaying
+            books(sources(homeReady(HomeSlot.Absent, []), loaded = loaded("z", isPlaying = true))).reel?.kind shouldBe
+                TvReel.Kind.ContinueListening
+            books(sources(homeReady(HomeSlot.Absent, inProgress), loaded = loaded("z", isPlaying = false)))
+                .reelIds() shouldContainExactly ["a", "b"]
         }
 
         test("without the server a book needs a connection, unless it still plays") {
             val home = homeReady(HomeSlot.Absent, inProgress, connectivity = HomeConnectivity.ServerUnreachable)
-            val content = books(sources(home, loaded = TvLoadedBook("a", isPlaying = true)))
+            val content = books(sources(home, loaded = loaded("a", isPlaying = true)))
             content.notice shouldBe TvNotice.ServerUnreachable
             content.reel?.run { books.map { it.note } } shouldBe [TvNote.NowPlaying, TvNote.NeedsConnection]
         }

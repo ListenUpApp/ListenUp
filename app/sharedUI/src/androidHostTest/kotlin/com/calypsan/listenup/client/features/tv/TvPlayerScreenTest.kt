@@ -201,7 +201,7 @@ class TvPlayerScreenTest {
         show()
         overlay = PlayerOverlay.SleepTimer
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("End of chapter, 13 min").assertIsFocused()
+        composeRule.onNodeWithText("End of chapter, 12 min").assertIsFocused()
         press("OK")
         calls shouldContainExactly ["sleep ${SleepTimerMode.EndOfChapter}"]
         overlay shouldBe PlayerOverlay.None
@@ -234,6 +234,22 @@ class TvPlayerScreenTest {
         composeRule.onNodeWithText("Keep listening").assertIsFocused()
         press("OK")
         calls shouldContainExactly ["no sleep"]
+    }
+
+    @Test
+    fun `once the timer has paused the book, the focus is on play`() {
+        show(chapteredState().copy(sleepTimer = timer(leftMs = 50_000)))
+        state = chapteredState(phase = PlayerPhase.Paused, primary = PrimaryControl.Play)
+        composeRule.waitForIdle()
+        focused(hasContentDescription("Play"))
+        press("OK")
+        calls shouldContainExactly ["play or pause"]
+    }
+
+    @Test
+    fun `the end of the chapter is as far off here as it is on the player`() {
+        show(chapteredState().copy(sleepTimer = timer(leftMs = 12 * MINUTE + 1, mode = SleepTimerMode.EndOfChapter)))
+        composeRule.onNodeWithText("12 min").assertExists()
     }
 
     @Test
@@ -288,13 +304,15 @@ class TvPlayerScreenTest {
         calls shouldContainExactly ["rate 1", "card ListenAgain"]
     }
 
-    private fun timer(leftMs: Long) =
-        SleepTimerState.Active(
-            mode = SleepTimerMode.Duration(30),
-            remainingMs = leftMs,
-            totalMs = 30 * MINUTE,
-            startedAt = 0,
-        )
+    private fun timer(
+        leftMs: Long,
+        mode: SleepTimerMode = SleepTimerMode.Duration(30),
+    ) = SleepTimerState.Active(
+        mode = mode,
+        remainingMs = leftMs,
+        totalMs = 30 * MINUTE,
+        startedAt = 0,
+    )
 
     private fun finished(next: Boolean) =
         chapteredState(phase = PlayerPhase.Finished, primary = PrimaryControl.ListenAgain).copy(

@@ -146,7 +146,14 @@ internal fun TvHomeScreen(
 
     val start = if (content is TvHomeContent.Arriving) TOP_BAR else rows.keys.first { it != TOP_BAR || rows.size == 1 }
 
-    KeepFocus(places = places, rows = rows, start = start, hasMoved = { hasMoved }, isCovered = isFaceOpen || isCovered)
+    KeepFocus(
+        places = places,
+        rows = rows,
+        start = start,
+        hasMoved = { hasMoved },
+        onRowGone = { hasMoved = false },
+        isCovered = isFaceOpen || isCovered,
+    )
     FollowFocus(places = places, scroll = scroll, tops = tops, firstRows = setOf(TOP_BAR, NOTICE, REEL, MESSAGE))
 
     PlatformBackHandler(enabled = !isFaceOpen && !isCovered) {
