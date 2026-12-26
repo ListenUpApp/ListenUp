@@ -388,6 +388,24 @@ class ReadingOrderPartWritesTest :
             }
         }
 
+        test("a server too old to edit an order's books refuses that, and still takes its new name") {
+            withParts {
+                orders.addBooks(RO, [BookId("a"), BookId("b")]).value() shouldBe 2
+                val entries = entries()
+                val queued = queuedKinds()
+                server.serverAbilities.value = serverWithout(ServerFeature.EDIT_READING_ORDER)
+
+                orders.addBooks(RO, [NOVEL]).refusedByServer()
+                orders.restoreBook(RO, NOVEL, after = null).refusedByServer()
+                orders.removeEntry(RO, entries.first().id).refusedByServer()
+                orders.reorder(RO, entries.map { it.id }.reversed()).refusedByServer()
+
+                entries() shouldBe entries
+                queuedKinds() shouldContainExactly queued
+                orders.rename(RO, "Publication order").value()
+            }
+        }
+
         test("a server with guests but not parts takes a book from anywhere") {
             withParts {
                 server.serverAbilities.value = serverWithout(ServerFeature.READING_ORDER_PARTS)
@@ -602,5 +620,5 @@ private fun AppResult<*>.refusedAsInvalid() {
 }
 
 private fun AppResult<*>.refusedByServer() {
-    shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<TransportError.ContractMismatch>()
+    shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<TransportError.ServerTooOld>()
 }

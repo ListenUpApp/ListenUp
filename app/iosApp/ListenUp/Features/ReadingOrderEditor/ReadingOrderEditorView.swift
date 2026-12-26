@@ -80,6 +80,7 @@ private struct ReadingOrderEditorList: View {
     @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 22
     @FocusState private var isNameFocused: Bool
     @AccessibilityFocusState private var focus: ReadingOrderFocus?
+    @State private var isExplainingEditing = false
 
     private static let deleteButton = "delete"
 
@@ -138,6 +139,10 @@ private struct ReadingOrderEditorList: View {
         .background(ListDragReader(observer: observer).accessibilityHidden(true))
         // The question opens from the delete button, so the button stays put while the count is on its way.
         .scrollDisabled(observer.isCountingFollowers)
+        .serverSupportSheet(
+            .label(String(localized: "server_support.option_order_editing")), observer.editing,
+            isPresented: $isExplainingEditing
+        )
     }
 
     private var nameSection: some View {
@@ -160,29 +165,36 @@ private struct ReadingOrderEditorList: View {
 
     private var booksSection: some View {
         Section(ReadingOrderEditorText.booksHeading(observer.rows.count)) {
-            Button { observer.openAddBooks() } label: {
-                HStack(spacing: Spacing.m) {
-                    // The system's own insert badge, above its delete badges, which stop growing at about this size.
-                    Image(systemName: "plus.circle.fill")
-                        .resizable()
-                        .foregroundStyle(.white, Color(.systemGreen))
-                        .frame(width: min(badgeSize, 40), height: min(badgeSize, 40))
-                        .opacity(observer.canAddBooks ? 1 : 0.4)
-                    Text(String(localized: "series.order_add_books_button_ios"))
-                        .foregroundStyle(observer.canAddBooks ? Color.luTint : Color.secondary)
+            ExplainedOption(.label(String(localized: "series.order_add_books_ios")), observer.editing) { explain in
+                if let explain {
+                    unavailableAddBooks(explain)
+                } else {
+                    Button { observer.openAddBooks() } label: {
+                        HStack(spacing: Spacing.m) {
+                            insertBadge.opacity(observer.canAddBooks ? 1 : UnavailableStyle.opacity)
+                            Text(String(localized: "series.order_add_books_button_ios"))
+                                .foregroundStyle(observer.canAddBooks ? Color.luTint : Color.secondary)
+                        }
+                    }
+                    .disabled(!observer.canAddBooks)
                 }
             }
-            .disabled(!observer.canAddBooks)
             .accessibilityFocused($focus, equals: .addBooks)
             ForEach(observer.rows) { row in
                 ReadingOrderEditorRow(row: row)
                     .id(ReadingOrderReveal.Place.row(row.id))
-                    .contextMenu { edits(of: row) }
-                    .accessibilityActions { edits(of: row) }
+                    .contextMenu {
+                        Group { edits(of: row) }.disabled(!observer.editing.isAvailable)
+                        whyNoEdits
+                    }
+                    // VoiceOver lists what a row can do, so it hears the reason instead of moves that do nothing.
+                    .accessibilityActions {
+                        if observer.editing.isAvailable { edits(of: row) } else { whyNoEdits }
+                    }
                     .accessibilityFocused($focus, equals: .row(row.id))
                     // `disabled` leaves the list's own handles and buttons working.
-                    .moveDisabled(observer.isDeleting)
-                    .deleteDisabled(observer.isDeleting)
+                    .moveDisabled(!observer.canEditBooks)
+                    .deleteDisabled(!observer.canEditBooks)
             }
             .onDelete { offsets in
                 // Resolved first: the first removal may shorten the list the others count in.
@@ -190,6 +202,36 @@ private struct ReadingOrderEditorList: View {
             }
             .onMove { observer.move(fromOffsets: $0, toOffset: $1) }
         }
+    }
+
+    /// The system's own insert badge, above its delete badges, which stop growing at about this size.
+    private var insertBadge: some View {
+        Image(systemName: "plus.circle.fill")
+            .resizable()
+            .foregroundStyle(.white, Color(.systemGreen))
+            .frame(width: min(badgeSize, 40), height: min(badgeSize, 40))
+    }
+
+    private func unavailableAddBooks(_ explain: @escaping () -> Void) -> some View {
+        let title = String(localized: "series.order_add_books_button_ios")
+        return Button(action: explain) {
+            HStack(spacing: Spacing.m) {
+                insertBadge.opacity(UnavailableStyle.opacity)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.primary)
+                    UnavailableReason(availability: observer.editing)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .speaksReason(title, availability: observer.editing)
+    }
+
+    /// Why the edits of a row are grayed; nothing while they work.
+    private var whyNoEdits: some View {
+        UnavailableReasonMenuItem(availability: observer.editing) { isExplainingEditing = true }
     }
 
     private var deleteSection: some View {

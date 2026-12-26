@@ -59,6 +59,19 @@ struct ReadingOrderEditorAccessibilityTests {
         ])
     }
 
+    /// No remove button, no handle, and the one action left says why.
+    @Test func onAnOlderServerARowOffersOnlyTheReason() async throws {
+        let old = FeatureAvailabilityNeedsNewerServer(
+            neededVersion: "0.9.21", serverVersion: "0.9.10", isAdmin: false
+        )
+        let hosted = await editor(Fixture.ready(editing: old))
+        defer { hosted.close() }
+        let row = try #require(
+            hosted.stop(labelled: "2, The Final Empire, Mistborn Era 1 · Book 1"), "\(hosted.tree)"
+        )
+        #expect(row.customActionNames == ["Needs ListenUp server 0.9.21 or newer"])
+    }
+
     @Test func undoNamesTheBookItPutsBack() async {
         let observer = Fixture.observer()
         observer.handle(ReadingOrderEditorEventRemoved(title: "Elantris", undo: RemovedBookToken()))

@@ -412,12 +412,27 @@ struct ServerSupportSnapshotExportTests {
         }
     }
 
+    // MARK: - Reading orders
+
+    @Test func readingOrderEditor() async throws {
+        for look in Look.all {
+            let state = ReadingOrderEditorFixture.ready(editing: Self.sharedOld)
+            let editor = ReadingOrderEditorContent(observer: ReadingOrderEditorFixture.observer(state))
+            try await export("13-reading-order", look: look, showing: editor)
+        }
+        let working = ReadingOrderEditorContent(observer: ReadingOrderEditorFixture.observer())
+        try await export("13-reading-order-new", showing: working)
+    }
+
     // MARK: - Saved without
 
     @Test func savedAlerts() async throws {
         let errors: [(String, any AppError)] = [
             ("12-saved-without-titles", TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil)),
-            ("12-saved-without-position", TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil))
+            ("12-saved-without-position", TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil)),
+            ("12-saved-without-image", TransportErrorImageNotUploaded(correlationId: nil, debugInfo: nil)),
+            ("12-saved-image-later", TransportErrorImageUploadQueued(correlationId: nil, debugInfo: nil)),
+            ("12-server-too-old", TransportErrorServerTooOld(correlationId: nil, debugInfo: nil))
         ]
         for (name, error) in errors {
             for look in [Look.phone, .dark] {

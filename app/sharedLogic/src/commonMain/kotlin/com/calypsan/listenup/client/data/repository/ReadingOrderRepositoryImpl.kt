@@ -261,11 +261,11 @@ internal class ReadingOrderRepositoryImpl(
         id: ReadingOrderId,
         bookIds: List<BookId>,
     ): AppResult<Int> =
-        edits.editOrder(id) { order ->
-            edits.refusalOfHeld(bookIds)?.let { return@editOrder it }
+        edits.editBooks(id) { order ->
+            edits.refusalOfHeld(bookIds)?.let { return@editBooks it }
             val present = entryDao.liveForOrder(order.id).mapTo(HashSet()) { it.bookId }
             val added = bookIds.filterNot { it.value in present }.distinct()
-            edits.refusalOfGuests(order, added)?.let { return@editOrder it }
+            edits.refusalOfGuests(order, added)?.let { return@editBooks it }
             val firstPosition = edits.nextPosition(order.id)
             val now = currentEpochMilliseconds()
             with(edits) {
@@ -284,11 +284,11 @@ internal class ReadingOrderRepositoryImpl(
         bookId: BookId,
         after: ReadingOrderEntryId?,
     ): AppResult<Unit> =
-        edits.editOrder(id) { order ->
+        edits.editBooks(id) { order ->
             val current = edits.entriesOf(order.id)
-            if (current.any { !it.isPart && it.bookId == bookId.value }) return@editOrder AppResult.Success(Unit)
-            edits.refusalOfHeld([bookId])?.let { return@editOrder it }
-            edits.refusalOfGuests(order, [bookId])?.let { return@editOrder it }
+            if (current.any { !it.isPart && it.bookId == bookId.value }) return@editBooks AppResult.Success(Unit)
+            edits.refusalOfHeld([bookId])?.let { return@editBooks it }
+            edits.refusalOfGuests(order, [bookId])?.let { return@editBooks it }
             with(edits) {
                 val restored =
                     addBook(
@@ -307,7 +307,7 @@ internal class ReadingOrderRepositoryImpl(
         id: ReadingOrderId,
         entryId: ReadingOrderEntryId,
     ): AppResult<Unit> =
-        edits.editOrder(id) { order ->
+        edits.editBooks(id) { order ->
             val entry = edits.entriesOf(order.id).firstOrNull { it.id == entryId.value }
             if (entry != null) {
                 with(edits) { remove(order.id, entry) }
@@ -320,7 +320,7 @@ internal class ReadingOrderRepositoryImpl(
         id: ReadingOrderId,
         orderedEntryIds: List<ReadingOrderEntryId>,
     ): AppResult<Unit> =
-        edits.editOrder(id) { order ->
+        edits.editBooks(id) { order ->
             val isMoved =
                 with(edits) {
                     rearrange(

@@ -55,6 +55,21 @@ struct ReadingOrderEditsTests {
         #expect(edits.calls.isEmpty)
     }
 
+    /// The name and deleting the order don't need what editing its books does.
+    @Test func aServerTooOldForItLeavesTheBooksAsTheyAre() {
+        let old = FeatureAvailabilityNeedsNewerServer(
+            neededVersion: "0.9.21", serverVersion: "0.9.10", isAdmin: false
+        )
+        let observer = observer(Fixture.ready(editing: old))
+        #expect(!observer.canEditBooks)
+        #expect(observer.editing.reason == "Needs ListenUp server 0.9.21 or newer")
+        observer.typeName("Publication order")
+        observer.commitName()
+        #expect(edits.calls == [.commitName("Publication order")])
+        observer.apply(Fixture.ready())
+        #expect(observer.canEditBooks)
+    }
+
     @Test func moveUp() {
         observer().moveUp("entry-2")
         #expect(edits.calls == [.moveUp("entry-2")])

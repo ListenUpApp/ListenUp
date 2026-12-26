@@ -206,6 +206,16 @@ struct ServerSupportRowsTests {
         )
     }
 
+    // MARK: - Reading orders
+
+    @Test func addingBooksToAnOrderExplains() async throws {
+        let observer = ReadingOrderEditorFixture.observer(ReadingOrderEditorFixture.ready(editing: Self.sharedOld))
+        let hosted = await hosted(ReadingOrderEditorContent(observer: observer))
+        defer { hosted.close() }
+        try await expectExplains(hosted, String(localized: "series.order_add_books_button_ios"), value: nil)
+        #expect(!observer.isAddingBooks)
+    }
+
     // MARK: - Chapters
 
     private let chapter = EditableChapterRow(

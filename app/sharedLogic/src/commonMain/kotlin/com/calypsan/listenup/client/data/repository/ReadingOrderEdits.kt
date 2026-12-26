@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.data.repository
 
-import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.api.dto.ReadingOrderBookMutation
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.dto.ReadingOrderPartMutation
@@ -8,6 +7,7 @@ import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
@@ -52,6 +52,17 @@ internal class ReadingOrderEdits(
         offlineEditor.editTogether {
             liveOrder(id)?.let { edit(it) }
                 ?: AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "order=${id.value}"))
+        }
+
+    /** [editOrder] for changing which books are in the order, or their sequence: refused where the server can't. */
+    suspend fun <R> editBooks(
+        id: ReadingOrderId,
+        edit: suspend OutboxBatch.(ReadingOrderEntity) -> AppResult<R>,
+    ): AppResult<R> =
+        if (serverSupport.supports(ServerFeature.EDIT_READING_ORDER)) {
+            editOrder(id, edit)
+        } else {
+            unsupportedByServer(ServerFeature.EDIT_READING_ORDER)
         }
 
     suspend fun liveOrder(id: ReadingOrderId): ReadingOrderEntity? =

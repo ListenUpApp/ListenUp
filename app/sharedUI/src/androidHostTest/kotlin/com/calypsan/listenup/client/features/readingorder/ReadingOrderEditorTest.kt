@@ -20,7 +20,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -32,6 +34,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,9 +46,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.design.components.LocalAskServerAgain
 import com.calypsan.listenup.client.design.components.LocalNowPlayingInsets
 import com.calypsan.listenup.client.design.components.LocalSnackbarHostState
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.features.shell.components.GlobalErrorSnackbar
 import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
@@ -129,6 +135,7 @@ class ReadingOrderEditorTest {
                 CompositionLocalProvider(
                     LocalSnackbarHostState provides snackbars,
                     LocalNowPlayingInsets provides WindowInsets(bottom = 0.dp),
+                    LocalAskServerAgain provides {},
                 ) {
                     AtFontScale(fontScale) {
                         Box {
@@ -223,6 +230,48 @@ class ReadingOrderEditorTest {
         composeRule.onNodeWithText("Add books").performClick()
 
         composeRule.onNodeWithText("Add books from Cosmere").assertExists()
+    }
+
+    // ── A server too old to edit its books ──────────────────────────────────────
+
+    private val tooOld =
+        FeatureAvailability.NeedsNewerServer(neededVersion = "0.9.21", serverVersion = "0.9.10", isAdmin = false)
+
+    @Test
+    fun `on an older server Add books says what it needs, and explains instead of opening the list`() {
+        render(EditorFixtures.ready().copy(editing = tooOld))
+
+        composeRule.onNodeWithText("Needs ListenUp server 0.9.21 or newer").assertIsDisplayed()
+        composeRule.onNodeWithText("Add books").performClick()
+
+        composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
+        composeRule.onNodeWithText("Add books needs a newer server").assertIsDisplayed()
+    }
+
+    @Test
+    fun `on an older server a book's menu is grayed, and says why`() {
+        render(EditorFixtures.ready().copy(editing = tooOld))
+
+        openMenu("Warbreaker")
+        ["Move up", "Move down", "Move to top", "Move to bottom", "Remove from order"].forEach {
+            composeRule.onNodeWithText(it).assertIsNotEnabled()
+        }
+        composeRule.onAllNodesWithText("Needs ListenUp server 0.9.21 or newer").onLast().performClick()
+
+        composeRule.onNodeWithText("Reading order editing needs a newer server").assertIsDisplayed()
+        log.calls.shouldBeEmpty()
+    }
+
+    @Test
+    fun `on an older server the order can still be renamed and deleted`() {
+        render(EditorFixtures.ready().copy(editing = tooOld))
+
+        nameField.performTextReplacement("Cosmere, my way")
+        nameField.performImeAction()
+        composeRule.waitForIdle()
+
+        log.calls shouldContain "commit:Cosmere, my way"
+        composeRule.onNodeWithContentDescription("More options").assertIsEnabled()
     }
 
     // ── Name ────────────────────────────────────────────────────────────────────
@@ -536,6 +585,24 @@ class ReadingOrderEditorTest {
     }
 
     private val list get() = composeRule.onNode(hasScrollToIndexAction())
+
+    @Test
+    fun `on an older server no book can be dragged, by hand or by a screen reader`() {
+        render(EditorFixtures.ready().copy(editing = tooOld))
+
+        actionLabels("Warbreaker").shouldBeEmpty()
+        val from = handleOf("Warbreaker")
+        val origin = list.fetchSemanticsNode().boundsInRoot.topLeft
+        list.performTouchInput {
+            down(from - origin)
+            moveBy(Offset(0f, viewConfiguration.touchSlop + 1f))
+            moveBy(Offset(0f, -200f))
+            up()
+        }
+        composeRule.waitForIdle()
+
+        log.calls.shouldBeEmpty()
+    }
 
     @Test
     fun `dragging a handle lifts the row, moves it past its neighbours and drops it once`() {
