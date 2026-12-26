@@ -457,7 +457,7 @@ extension ServerSupportSnapshotExportTests {
         ("new", FeatureAvailabilityAvailable.shared)
     ]
 
-    private func editor(_ editing: any FeatureAvailability) -> some View {
+    private func orderEditor(_ editing: any FeatureAvailability) -> some View {
         let state = ReadingOrderEditorUiStateReady(
             name: "The grand tour", nameError: nil, seriesName: "Oz", hasSubSeries: false, rows: Self.ozRows,
             liftedEntryId: nil, isOnline: true, deletion: nil, editing: editing
@@ -468,7 +468,7 @@ extension ServerSupportSnapshotExportTests {
     @Test func readingOrderEditor() async throws {
         for (server, editing) in Self.servers {
             for look in Look.all {
-                try await export("13-reading-order-\(server)", look: look, showing: editor(editing))
+                try await export("13-reading-order-\(server)", look: look, showing: orderEditor(editing))
             }
         }
     }
@@ -476,7 +476,8 @@ extension ServerSupportSnapshotExportTests {
     @Test func readingOrderRowMenu() async throws {
         for (server, editing) in Self.servers {
             for look in [Look.phone, .dark] {
-                try await export("13-reading-order-menu-\(server)", look: look, showing: editor(editing)) { hosted in
+                let page = orderEditor(editing)
+                try await export("13-reading-order-menu-\(server)", look: look, showing: page) { hosted in
                     let row = hosted.stops(labelContaining: "Ozma of Oz").first?.label ?? ""
                     #expect(hosted.openContextMenu(onStopLabelled: row), "\(hosted.tree)")
                 }
@@ -487,7 +488,7 @@ extension ServerSupportSnapshotExportTests {
     @Test func readingOrderExplanation() async throws {
         let addBooks = String(localized: "series.order_add_books_button_ios")
         for look in [Look.phone, .dark, .largest] {
-            try await export("13-reading-order-old-explained", look: look, showing: editor(Self.servers[0].1)) {
+            try await export("13-reading-order-old-explained", look: look, showing: orderEditor(Self.servers[0].1)) {
                 #expect($0.activate(labelled: addBooks), "\($0.tree)")
             }
         }
