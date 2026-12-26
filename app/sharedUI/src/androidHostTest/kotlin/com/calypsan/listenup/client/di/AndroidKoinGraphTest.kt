@@ -66,6 +66,8 @@ class AndroidKoinGraphTest {
     @After
     fun stopTheAppsGraph() {
         processScope.cancel()
+        // A graph that never started has already failed the test, for a reason this must not hide.
+        if (!::koin.isInitialized) return stopKoin()
         // Koin does not cancel the scopes it hands out; these run for the app's life.
         koin.get<CoroutineScope>().cancel()
         koin.get<CoroutineScope>(named("playerScope")).cancel()
@@ -88,7 +90,7 @@ class AndroidKoinGraphTest {
                 runCatching { resolve() }
                     .exceptionOrNull()
                     // Koin wraps the missing definition; the innermost cause names it.
-                    ?.let { failure -> "$name: ${generateSequence(failure) { it.cause }.last().message}" }
+                    ?.let { failure -> "$name: ${generateSequence(failure) { it.cause }.last()}" }
             }
 
         unresolved.shouldBeEmpty()
