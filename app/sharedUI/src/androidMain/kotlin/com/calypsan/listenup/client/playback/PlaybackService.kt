@@ -456,6 +456,7 @@ class PlaybackService :
                     carSignIn = carSignIn,
                     serviceScope = serviceScope,
                     transport = this,
+                    parts = progressTracker.parts,
                     uriPermissionGranter = uriPermissionGranter,
                     strings = systemStrings,
                     skipIntervals = skipIntervals,

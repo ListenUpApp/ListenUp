@@ -20,10 +20,23 @@ internal class PartEnd(
 ) : Player.Listener {
     private var callOff: (() -> Unit)? = null
 
-    /** Stops at the end of the part once the player has got there. */
+    /**
+     * Stops at the end of the part once the player has got there, and brings it back from before the start: a television's
+     * own controls move a receiver anywhere in the book.
+     */
     fun check() {
         val part = transport.playingPart() ?: return
-        if (part.isAtEnd(transport.bookRelativePositionMs())) stopAtTheEndOf(part)
+        val positionMs = transport.bookRelativePositionMs()
+        when {
+            part.isAtEnd(positionMs) -> {
+                stopAtTheEndOf(part)
+            }
+
+            part.isBefore(positionMs) -> {
+                seekTo(part.startMs)
+                publish(part.startMs)
+            }
+        }
     }
 
     /** Ends the part that plays, with nothing more of it to hear. Answers which it was, or null when the book itself plays. */

@@ -94,6 +94,12 @@ internal class ServiceRig(
     val currentBook = MutableStateFlow<BookId?>(null)
     val timeline = MutableStateFlow<PlaybackTimeline?>(null)
 
+    /** The part a book is prepared to be played as, whoever asks for it. */
+    val playAs = mutableMapOf<BookId, PlayingPart>()
+
+    /** The part the player has, or null for the book itself. */
+    val held: PlayingPart? get() = tracker.parts.heldAs(TALES)
+
     /** What the app would resume. */
     var loadedBook: BookId? = null
     private val manager =
@@ -264,6 +270,7 @@ internal class ServiceRig(
             resumeBoostDb = 0f,
             measuredGainDb = null,
             normalizationGainDb = null,
+            audioId = tracker.parts.prepared(bookId, playAs[bookId]),
         )
     }
 
@@ -292,6 +299,7 @@ internal class ServiceRig(
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             serviceScope = scope,
             transport = this,
+            parts = tracker.parts,
             uriPermissionGranter = { _, _ -> },
             strings = SystemStringsHolder(),
             skipIntervals = stockIntervals(),

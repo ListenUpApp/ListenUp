@@ -55,7 +55,8 @@ internal class ListenUpSessionCallback(
     private val mediaResolver: SessionMediaResolver,
     private val carSignIn: CarSignIn,
     private val serviceScope: CoroutineScope,
-    transport: PlaybackTransport,
+    private val transport: PlaybackTransport,
+    private val parts: PlayingParts,
     private val uriPermissionGranter: UriPermissionGranter,
     private val strings: SystemStringsHolder,
     private val skipIntervals: SkipIntervalsHolder,
@@ -564,6 +565,9 @@ internal class ListenUpSessionCallback(
      * The queue is the prepared book's from here on. `currentBookId` is what every progress write is keyed on (and what
      * `PlayerSession` adopts), and no screen sees these starts to set it: a book started from Auto, the Assistant or a
      * media button used to save its position onto whatever the app happened to activate last.
+     *
+     * It is also what the player's audio counts as from here on ([PlayingParts.handOver]): Media3 gives the player these
+     * items in this same call, and a request that was cancelled never gets here.
      */
     private fun StartResolution.Ready.becomeQueue(
         requestedStartIndex: Int,
@@ -571,6 +575,8 @@ internal class ListenUpSessionCallback(
         requestItemCount: Int,
     ): MediaSession.MediaItemsWithStartPosition {
         prepared?.let { playbackManager.activateBook(it.timeline.bookId) }
+        val audioId = if (prepared == null) items.queuedAudioId else prepared.audioId
+        audioId?.let { parts.handOver(it, silence = ::silencePlayer) }
         val [startIndex, startPositionMs] =
             autoStartPosition(
                 requestedStartIndex = requestedStartIndex,
@@ -580,6 +586,11 @@ internal class ListenUpSessionCallback(
                 resumePositionMs = prepared?.resumePositionMs ?: 0L,
             )
         return MediaSession.MediaItemsWithStartPosition(items, startIndex, startPositionMs)
+    }
+
+    /** Pauses what plays or waits to, which the player reports at once. An empty player waits for these very items. */
+    private fun silencePlayer() {
+        transport.activeTransportPlayer()?.takeIf { it.playWhenReady && it.mediaItemCount > 0 }?.pause()
     }
 
     // ========== Custom Commands ==========

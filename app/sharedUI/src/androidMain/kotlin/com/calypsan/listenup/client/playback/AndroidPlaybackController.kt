@@ -181,7 +181,8 @@ class AndroidPlaybackController(
                             .setArtworkUri(item.artworkUri?.let { Uri.parse(it) })
                             .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
                             .build(),
-                    ).build()
+                    ).setQueuedAudioId(item.audioId)
+                    .build()
             }
         val [startIndex, positionInItem] = resolveQueuePosition(items, startPositionMs)
         controller.setMediaItems(mediaItems, startIndex, positionInItem)
@@ -219,6 +220,7 @@ class AndroidPlaybackController(
                 artist = prepareResult.bookAuthor,
                 albumTitle = prepareResult.seriesName,
                 artworkUri = artworkUri,
+                audioId = prepareResult.audioId,
             )
         }
     }

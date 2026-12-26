@@ -68,6 +68,16 @@ class PartEndTest :
             rig.playWhenReady shouldBe false
         }
 
+        test("a player that something else moved to before the start is brought back, and plays on") {
+            val rig = PartEndRig(part, positionMs = 60_000)
+            rig.plays()
+            rig.positionMs = 20_000
+            rig.partEnd.check()
+            rig.positionMs shouldBe part.startMs
+            rig.published shouldBe part.startMs
+            rig.playWhenReady shouldBe true
+        }
+
         test("audio that is over leaves it resting at its end, once") {
             val rig = PartEndRig(part, positionMs = 149_000)
             rig.plays()
