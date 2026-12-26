@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.client.domain.bulkedit.BulkEdit
 import com.calypsan.listenup.client.domain.bulkedit.BulkEditApplier
 import com.calypsan.listenup.client.domain.bulkedit.actionsFor
+import com.calypsan.listenup.client.domain.bulkedit.withholdsNarratorFrom
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookGenreInput
@@ -107,6 +108,7 @@ class BulkEditViewModel internal constructor(
                                 edit = edit,
                                 // Counted through the same function that will do the work.
                                 affectedCount = loaded.count { [edit].actionsFor(it).isNotEmpty() },
+                                aiNarratedCount = loaded.count(edit::withholdsNarratorFrom),
                             )
                         },
                     // The same planning function the preview and apply() use, so the number on

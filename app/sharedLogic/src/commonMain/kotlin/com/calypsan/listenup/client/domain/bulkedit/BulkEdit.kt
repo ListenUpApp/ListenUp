@@ -103,6 +103,8 @@ sealed interface BulkEdit {
      * key compares. Where the single-book path *drops* a role its enum does not recognise, this one
      * deliberately keeps it: a bulk edit must not be the thing that silently discards a credit the
      * library already contains.
+     *
+     * A narrator goes only to books read by people: a book narrated by AI keeps that answer.
      */
     data class AddContributors(
         val contributors: List<BookContributorInput>,

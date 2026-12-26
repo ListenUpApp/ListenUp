@@ -29,9 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.ListenUpTextField
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.domain.bulkedit.BulkEdit
+import com.calypsan.listenup.client.presentation.bulkedit.BulkEditPreviewRow
 import com.calypsan.listenup.client.presentation.bulkedit.BulkEditUiState
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.bulk_edit_clear_field
+import listenup.composeapp.generated.resources.bulk_edit_consequence_ai_left_alone
+import listenup.composeapp.generated.resources.bulk_edit_consequence_ai_left_alone_one
+import listenup.composeapp.generated.resources.bulk_edit_consequence_ai_no_narrator
+import listenup.composeapp.generated.resources.bulk_edit_consequence_ai_no_narrator_one
 import listenup.composeapp.generated.resources.bulk_edit_consequence_agreed_one
 import listenup.composeapp.generated.resources.bulk_edit_consequence_agreed_plural
 import listenup.composeapp.generated.resources.bulk_edit_consequence_differs_one
@@ -247,7 +252,7 @@ internal fun ConsequenceLine(consequence: FieldConsequence) {
             modifier = Modifier.size(ConsequenceIconSize).padding(top = 2.dp),
         )
         Text(
-            text = consequence.text,
+            text = listOfNotNull(consequence.text, consequence.note).joinToString(" "),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (loud) FontWeight.Bold else FontWeight.Medium,
             color = tint,
@@ -263,11 +268,13 @@ internal fun ConsequenceLine(consequence: FieldConsequence) {
  *   turns out to change nothing, an open padlock when the field is untouched and safe.
  * @property writes true only when at least one book would actually be written to — the single
  *   condition that earns the accent colour.
+ * @property note a second sentence for the books this field passes over, or null.
  */
 internal data class FieldConsequence(
     val text: String,
     val icon: ImageVector,
     val writes: Boolean,
+    val note: String? = null,
 )
 
 /**
@@ -299,9 +306,15 @@ private inline fun <reified T : BulkEdit> BulkEditUiState.Editing.consequenceOf(
 internal inline fun <reified T : BulkEdit> BulkEditUiState.Editing.armedConsequenceOf(): FieldConsequence? {
     val typed = edits.any { it is T }
     if (typed) {
-        val affected = preview.firstOrNull { it.edit is T }?.affectedCount ?: 0
+        val row = preview.firstOrNull { it.edit is T }
+        val affected = row?.affectedCount ?: 0
+        val aiNote = row?.let { aiNarratedNote(it) }
         val arrow = ListenUpIcons.ArrowForward
         return when {
+            affected == 0 && aiNote != null -> {
+                FieldConsequence(text = aiNote, icon = ListenUpIcons.Remove, writes = false)
+            }
+
             affected == 0 -> {
                 FieldConsequence(
                     text = stringResource(Res.string.bulk_edit_consequence_written_none),
@@ -315,6 +328,7 @@ internal inline fun <reified T : BulkEdit> BulkEditUiState.Editing.armedConseque
                     text = stringResource(Res.string.bulk_edit_consequence_written_single_book),
                     icon = arrow,
                     writes = true,
+                    note = aiNote,
                 )
             }
 
@@ -323,6 +337,7 @@ internal inline fun <reified T : BulkEdit> BulkEditUiState.Editing.armedConseque
                     text = stringResource(Res.string.bulk_edit_consequence_written_one, bookCount),
                     icon = arrow,
                     writes = true,
+                    note = aiNote,
                 )
             }
 
@@ -331,11 +346,28 @@ internal inline fun <reified T : BulkEdit> BulkEditUiState.Editing.armedConseque
                     text = stringResource(Res.string.bulk_edit_consequence_written_plural, affected, bookCount),
                     icon = arrow,
                     writes = true,
+                    note = aiNote,
                 )
             }
         }
     }
     return null
+}
+
+/**
+ * Why some books don't get the narrator [row] adds, or null when none is narrated by AI. "Left alone"
+ * only when it is true: the same instruction may add an author, whom those books do get.
+ */
+@Composable
+internal fun aiNarratedNote(row: BulkEditPreviewRow): String? {
+    val count = row.aiNarratedCount
+    return when {
+        count == 0 -> null
+        row.leavesAiNarratedAlone && count == 1 -> stringResource(Res.string.bulk_edit_consequence_ai_left_alone_one)
+        row.leavesAiNarratedAlone -> stringResource(Res.string.bulk_edit_consequence_ai_left_alone, count)
+        count == 1 -> stringResource(Res.string.bulk_edit_consequence_ai_no_narrator_one)
+        else -> stringResource(Res.string.bulk_edit_consequence_ai_no_narrator, count)
+    }
 }
 
 /** What an untouched publishing field says: the value the books agree on, or that they do not. */
