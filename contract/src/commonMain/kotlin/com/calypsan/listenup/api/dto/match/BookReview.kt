@@ -31,11 +31,15 @@ sealed interface FieldValue {
         @SerialName("text") val text: String,
     ) : FieldValue
 
-    /** People credited in one role, in credit order. */
+    /**
+     * People credited in one role, in credit order. For the narrators, [narratedByAi] says AI reads the book: [names]
+     * then holds the name Audible gives its AI voice, for an app that doesn't know that field.
+     */
     @Serializable
     @SerialName("FieldValue.People")
     data class People(
         @SerialName("names") val names: List<String>,
+        @SerialName("narratedByAi") val narratedByAi: Boolean = false,
     ) : FieldValue
 
     /** Series placements. */
