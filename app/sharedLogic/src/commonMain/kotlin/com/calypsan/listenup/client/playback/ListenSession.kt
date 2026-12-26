@@ -98,8 +98,13 @@ internal class ListenSession(
         bookId: BookId,
         positionMs: Long,
     ) {
-        val resting = paused(bookId) ?: return
-        if (!isSamePlace(resting.positionMs, positionMs)) rest(bookId, positionMs)
+        val now = nowMillis()
+        state.update { current ->
+            val hasMoved =
+                current is SessionState.Paused && current.bookId == bookId &&
+                    !isSamePlace(current.positionMs, positionMs)
+            if (hasMoved) current.copy(positionMs = positionMs, restingSince = now) else current
+        }
     }
 
     /** A paused [bookId] was prepared again and sits at [startMs]. The listener didn't move it, so it rests as long as before. */
