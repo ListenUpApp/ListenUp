@@ -25,7 +25,8 @@ import kotlinx.serialization.serializer
  *
  * Not seen: a meaning or a format that changes under the same name and type, two types that share a short name, and the
  * values of a field that is a `String` in Kotlin too, such as a notification's type. What goes over HTTP instead of RPC
- * is in the same record, compared with the server's routes by `NoRestSurfaceRegrowthRule`.
+ * is in the same record, compared with the server's routes by `NoRestSurfaceRegrowthRule`. That one knows the routes
+ * only: a query parameter or a form field added to one of them is not seen, and an older server ignores it.
  */
 internal fun whatClientsSend(): Set<String> =
     buildSet {

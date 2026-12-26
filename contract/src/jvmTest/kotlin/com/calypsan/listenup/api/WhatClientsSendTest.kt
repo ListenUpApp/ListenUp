@@ -78,6 +78,24 @@ class WhatClientsSendTest :
             }
         }
 
+        test("a whole service an older server lacks names its feature, even one recorded as harmless") {
+            val inOldest = sections.filter { it.name == OLDEST }.flatMap { it.lines + it.gone }.services()
+            val harmless = sections.filter { it.isHarmless }.flatMap { it.lines }
+            val unnamed =
+                (harmless.services() - inOldest).filter { service ->
+                    harmless.mapNotNull { it.method }.any { it.startsWith("$service.") && !it.namesItsFeature() }
+                }
+            withClue(
+                "A server never answers a call to a service it doesn't have, so the app waits and then takes it for one " +
+                    "out of reach. That is never harmless: give the service a ServerFeature, and name it in RpcNeeds.kt.",
+            ) {
+                (unnamed - NOT_CALLED_YET).shouldBeEmpty()
+            }
+            withClue("These have a feature now, or are gone. Take them off NOT_CALLED_YET.") {
+                (NOT_CALLED_YET - unnamed.toSet()).shouldBeEmpty()
+            }
+        }
+
         test("nothing is recorded that clients no longer send, and nothing twice") {
             val stale = recorded.filterNot { it in sent }
             withClue("Clients no longer send these. Put `- ` before each in a closed section; delete it in any other.") {
@@ -147,6 +165,18 @@ private val HTTP_LINE = Regex("""[A-Z]+ /\S+""")
 
 /** `BookService.deleteBook` of a line that records a method, or null for any other. */
 private val String.method: String? get() = METHOD_LINE.matchEntire(this)?.run { groupValues[1] }
+
+/** The services among the methods that these lines record. */
+private fun List<String>.services(): Set<String> = mapNotNull { it.method?.substringBefore('.') }.toSet()
+
+/** Whether the app knows by `RpcNeeds.kt` what a server must support for `Service.method`. */
+private fun String.namesItsFeature(): Boolean = rpcNeeds(substringBefore('.'), substringAfter('.')) != null
+
+/**
+ * The services of Story World, which no app offers, so nobody can set off a call to one. The first app that does needs
+ * a `ServerFeature`, and then they leave this list. Nothing joins it.
+ */
+private val NOT_CALLED_YET: Set<String> = ["EntityService", "WorldEventService"]
 
 private const val RECORD = "what-clients-send.txt"
 private const val OLDEST = "v0.9.0"
