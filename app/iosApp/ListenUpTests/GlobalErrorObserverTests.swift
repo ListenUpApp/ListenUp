@@ -40,13 +40,22 @@ struct GlobalErrorObserverTests {
     @Test func aSaveThatLeftSomethingOutIsNotCalledAFailure() async throws {
         let saved: [any AppError] = [
             TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil),
-            TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil)
+            TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil),
+            TransportErrorImageNotUploaded(correlationId: nil, debugInfo: nil),
+            TransportErrorImageUploadQueued(correlationId: nil, debugInfo: nil)
         ]
         for error in saved {
             let alert = try await alert(for: error)
             #expect(alert.title == error.message)
             #expect(alert.message == nil)
         }
+    }
+
+    @Test func somethingTheServerIsTooOldForIsNotCalledAFault() async throws {
+        let error = TransportErrorServerTooOld(correlationId: nil, debugInfo: nil)
+        let alert = try await alert(for: error)
+        #expect(alert.title == "This needs a newer ListenUp server.")
+        #expect(alert.message == nil)
     }
 
     @Test func aFailureKeepsItsTitle() async throws {

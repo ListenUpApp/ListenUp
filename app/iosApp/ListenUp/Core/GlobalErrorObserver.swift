@@ -49,15 +49,20 @@ final class GlobalErrorObserver {
         }
     }
 
-    /// The alert for `error`. A save that went through with something left out isn't a failure, so its own sentence is
-    /// the title and nothing says that something went wrong.
+    /// The alert for `error`. "Something went wrong" is for a fault, so an error that isn't one is its own title.
     static func alert(for error: any AppError) -> ErrorAlert {
-        if error is TransportErrorChapterTitlesNotKept || error is TransportErrorPhotoPositionNotKept {
-            return ErrorAlert(title: error.message, message: nil)
-        }
+        if saysItAll(error) { return ErrorAlert(title: error.message, message: nil) }
         return ErrorAlert(message: alertText(
             code: error.code, message: error.message, correlationId: error.correlationId
         ))
+    }
+
+    /// Whether nothing went wrong: a save that went through with something left out or still to come, or something this
+    /// server is too old for.
+    private static func saysItAll(_ error: any AppError) -> Bool {
+        error is TransportErrorChapterTitlesNotKept || error is TransportErrorPhotoPositionNotKept
+            || error is TransportErrorImageNotUploaded || error is TransportErrorImageUploadQueued
+            || error is TransportErrorServerTooOld
     }
 
     /// Whether the shared alert presents this error. A refused delete because another book shares the folder is
