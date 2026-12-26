@@ -25,6 +25,7 @@ import com.calypsan.listenup.client.design.components.UnavailableReason
 import com.calypsan.listenup.client.design.components.reason
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.text.LayoutEnd
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
@@ -102,7 +103,7 @@ internal fun SeriesOrderSwitcher(
                     availability = state.makingOrders,
                     // The + speaks it.
                     modifier = Modifier.semantics { hideFromAccessibility() },
-                    textAlign = TextAlign.End,
+                    textAlign = TextAlign.LayoutEnd,
                 )
             }
         }

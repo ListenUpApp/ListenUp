@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.text.LayoutEnd
+import com.calypsan.listenup.client.design.text.LayoutStart
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
@@ -287,7 +289,7 @@ fun UnavailableControl(
             }
             UnavailableReason(
                 availability = availability,
-                textAlign = if (alignment == Alignment.End) TextAlign.End else TextAlign.Start,
+                textAlign = if (alignment == Alignment.End) TextAlign.LayoutEnd else TextAlign.LayoutStart,
             )
         }
     }
@@ -298,7 +300,7 @@ fun UnavailableControl(
 internal fun UnavailableReason(
     availability: FeatureAvailability,
     modifier: Modifier = Modifier,
-    textAlign: TextAlign = TextAlign.Start,
+    textAlign: TextAlign = TextAlign.LayoutStart,
 ) {
     Text(
         text = availability.reason() ?: return,
