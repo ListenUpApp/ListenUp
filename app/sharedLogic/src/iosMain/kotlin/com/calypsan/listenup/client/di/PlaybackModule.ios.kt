@@ -142,10 +142,12 @@ internal val iosPlaybackModule: Module =
         // A book whose original the decoder refuses falls back to the server's transcode (prepareTranscoded).
         single {
             val preparer = get<PlaybackPreparer>()
+            val parts = get<ProgressTracker>().parts
             NativePlayerEngine(
                 prepare = { bookId, start -> preparer.prepare(bookId, start) },
                 scope = get(named(PLAYER_SCOPE)),
                 prepareTranscoded = { bookId, start -> preparer.prepare(bookId, start, forceTranscode = true) },
+                onAudioGiven = { audioId -> parts.handOver(audioId) },
             )
         }
         single<PlayerEngine> { get<NativePlayerEngine>() }

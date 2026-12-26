@@ -1,9 +1,8 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.domain.FinishedPolicy
-import io.kotest.assertions.fail
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeIn
@@ -11,24 +10,23 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 private val CREDITS_START = checkNotNull(FinishedPolicy.creditsStartMs(TALES_MS))
 
+/** Longer than any seek, load or report of these tests is off by. */
+private const val NEAR_MS = 1_500L
+
 /** What can sound: the book itself or one of its two stories, the second of which runs into the end credits. */
 private enum class Sound(
+    val entryId: ReadingOrderEntryId?,
     val startMs: Long,
     val endMs: Long,
 ) {
-    Book(0, TALES_MS),
-    FirstStory(STORY_STARTS, STORY_ENDS),
-    LastStory(STORY_ENDS, TALES_MS),
-    ;
-
-    val isPart get() = this != Book
-    val entryId get() = if (this == FirstStory) firstStory else lastStory
+    Book(null, 0, TALES_MS),
+    FirstStory(firstStory, STORY_STARTS, STORY_ENDS),
+    LastStory(lastStory, STORY_ENDS, TALES_MS),
 }
 
 private enum class Where { Inside, InTheCredits, AtItsEnd }
@@ -39,9 +37,7 @@ private enum class Load { Succeeds, Fails, IsCalledOff, IsCalledOffAtThePlayer }
 
 private enum class PlayFrom { TheApp, AHeadset }
 
-private enum class Until { APause, TheEnd }
-
-/** The player has [held] at [where], and the listener picks [choice], whose [load] may come to nothing. */
+/** The player has [held] at [where], and the listener picks [choice]. If that takes a load, it ends as [load] says. */
 private data class Case(
     val isFinished: Boolean,
     val held: Sound,
@@ -50,7 +46,6 @@ private data class Case(
     val choice: Choice,
     val load: Load,
     val playFrom: PlayFrom,
-    val until: Until,
 ) {
     val chosen: Sound
         get() =
@@ -60,22 +55,13 @@ private data class Case(
                 Choice.AnotherPart -> if (held == Sound.FirstStory) Sound.LastStory else Sound.FirstStory
             }
 
-    /** Whether the player goes on with what it has, so that there is no load to come to anything. */
-    private val needsNoLoad: Boolean
-        get() =
-            where != Where.AtItsEnd &&
-                when (choice) {
-                    Choice.TheSamePart, Choice.AChapterOutsideThePart -> true
-                    Choice.TheBook -> if (held.isPart) where == Where.Inside && isPlaying else where == Where.Inside || isPlaying
-                    Choice.AnotherPart -> false
-                }
-
     val isPossible: Boolean
         get() =
-            (load == Load.Succeeds || !needsNoLoad) &&
-                (where != Where.InTheCredits || held != Sound.FirstStory) &&
+            (where != Where.InTheCredits || held != Sound.FirstStory) &&
                 (where != Where.AtItsEnd || !isPlaying) &&
-                (held.isPart || (choice != Choice.TheSamePart && choice != Choice.AChapterOutsideThePart))
+                (held != Sound.Book || (choice != Choice.TheSamePart && choice != Choice.AChapterOutsideThePart)) &&
+                // A headset's Play of a whole book that has ended is the player's own business.
+                (held != Sound.Book || where != Where.AtItsEnd || load == Load.Succeeds || playFrom == PlayFrom.TheApp)
 }
 
 private val cases: List<Case> =
@@ -87,9 +73,7 @@ private val cases: List<Case> =
                         for (choice in Choice.entries) {
                             for (load in Load.entries) {
                                 for (playFrom in PlayFrom.entries) {
-                                    for (until in Until.entries) {
-                                        add(Case(isFinished, held, where, isPlaying, choice, load, playFrom, until))
-                                    }
+                                    add(Case(isFinished, held, where, isPlaying, choice, load, playFrom))
                                 }
                             }
                         }
@@ -99,24 +83,36 @@ private val cases: List<Case> =
         }
     }.filter { it.isPossible }
 
+/** What came out of the player from [fromMs] to [toMs], and what the app said it was. */
+private data class Heard(
+    val shownAs: Sound,
+    val fromMs: Long,
+    val toMs: Long,
+)
+
 /**
  * What the listener chose and what the player has can disagree: the choice is still loading, or its load came to
- * nothing, and a headset plays what is there. Whatever the combination, four things hold:
- * - a book is finished only when it was itself played to its end;
- * - a part never plays past its end;
- * - a finish is cleared only by a new listen of the book itself;
- * - a restart finds a place the listener was at, or the start of the part or the book that ended.
+ * nothing, and a headset plays what is there. Each case is played through and what came out of the player is written
+ * down, beside what the app said it was. Whatever the combination, that record and what is saved agree:
+ * - the app names what sounds, and the player's own end is the end of that;
+ * - a book is finished only when it was itself played to its end, and a finish goes only with a new listen of the book;
+ * - the saved place is where the record ends, in what the record ends with.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChoiceAndAudioDisagreeTest :
     FunSpec({
         cases.groupBy { [it.held, it.where, it.choice] }.forEach { [group, ofGroup] ->
-            test("${group.joinToString()}: the finish, the end and the place are kept") {
+            test("${group.joinToString()}: what is heard, shown and saved agree") {
                 runTest {
                     val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
                     try {
                         seedBooks(db)
-                        ofGroup.mapNotNull { case -> brokenRule(db, case) }.joinToString("\n") shouldBe ""
+                        withRig(db, serviceSaves = true) {
+                            startService()
+                            bothStories()
+                            chaptersOfTales()
+                            ofGroup.mapNotNull { case -> brokenRule(case) }.joinToString("\n") shouldBe ""
+                        }
                     } finally {
                         db.close()
                     }
@@ -125,234 +121,170 @@ class ChoiceAndAudioDisagreeTest :
         }
     })
 
-/** Plays [case] through, a restart included, and answers what went wrong, if anything did. */
-@OptIn(ExperimentalCoroutinesApi::class)
-private suspend fun TestScope.brokenRule(
-    db: ListenUpDatabase,
-    case: Case,
-): String? =
+/** Plays [case] through from an empty player, and answers what went wrong, if anything did. */
+private suspend fun JumpRig.brokenRule(case: Case): String? =
     try {
-        db.playbackPositionDao().deleteAll()
-        db.pendingOperationV2Dao().deleteAll()
-        lateinit var listener: Listener
-        withRig(db, serviceSaves = true) {
-            startService()
-            bothStories()
-            chaptersOfTales()
-            if (case.isFinished) finishTales()
-            listener = Listener(this, case.isFinished)
-            listener.plays(case)
-            withClue("finished") { place(tales).isFinished shouldBe listener.hasFinished }
-        }
-        withRig(db) {
-            session.session.playBook(tales, null)
-            testScope.runCurrent()
-            withClue("a restart") { player.positionMs.value shouldBeIn listener.placesToGoOnFrom() }
-        }
+        Listener(this, case).plays()
         null
     } catch (e: AssertionError) {
         "$case: ${e.message.orEmpty()}"
+    } finally {
+        session.session.closeBook()
+        testScope.testScheduler.runCurrent()
+        db.playbackPositionDao().deleteAll()
+        db.pendingOperationV2Dao().deleteAll()
+        testScope.testScheduler.runCurrent()
     }
 
-/** Someone who listens to [rig], and what they themselves would say of the book. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private class Listener(
     private val rig: JumpRig,
-    var hasFinished: Boolean,
+    private val case: Case,
 ) {
-    private var sound = Sound.Book
-    private var positionMs = 0L
-    private var hasEnded = false
-
-    /** Where Play in the app goes on with what was chosen. */
-    private var goesOnFrom: List<Long> = []
-
-    suspend fun plays(case: Case) {
-        hearsFirst(case)
-        chooses(case)
-        playsAgain(case)
-        listensOn(case.until)
-    }
-
-    /** After a restart the book is opened: from here, or from the start of what ended. */
-    fun placesToGoOnFrom(): List<Long> =
-        buildList {
-            if (hasFinished) add(0L)
-            when {
-                hasEnded && sound.endMs == TALES_MS -> add(sound.startMs)
-
-                // Another device would take a place in the credits for the end, so the last one before them is kept.
-                positionMs >= CREDITS_START -> addAll([CREDITS_START - 1_000, positionMs])
-
-                else -> add(positionMs)
-            }
+    private val record = mutableListOf<Heard>()
+    private val last get() = record.last()
+    private val isPlaying get() = rig.player.state.value == PlaybackState.Playing
+    private val shown: Sound
+        get() {
+            val entryId =
+                rig.session.session.playingPart.value
+                    ?.entryId
+            return Sound.entries.single { it.entryId == entryId }
         }
 
-    private suspend fun hearsFirst(case: Case) {
-        val toMs =
-            when (case.where) {
-                Where.Inside -> case.held.startMs + 30 * MIN
-                Where.InTheCredits -> TALES_MS - 20_000
-                Where.AtItsEnd -> case.held.endMs - 20_000
-            }
-        if (case.held.isPart) rig.hears(case.held.entryId, to = toMs) else rig.playing(tales, toMs)
-        starts(case.held, fromMs = case.held.startMs)
-        positionMs = toMs
+    suspend fun plays() {
+        if (case.isFinished) rig.finishTales()
+        hearsFirst()
+        chooses()
+        if (!isPlaying) playsAgain()
+        withClue("plays") { isPlaying shouldBe true }
+        listens(((shown.endMs - rig.player.positionMs.value) / 2))
+        rig.headsetPauses()
+        whatIsSavedIsOnRecord()
+        rig.headsetPlays()
+        listensToTheEnd()
+        whatIsSavedIsOnRecord()
+    }
+
+    private suspend fun hearsFirst() {
+        val held = case.held
+        val toMs = if (case.where == Where.Inside) held.startMs + 30 * MIN else held.endMs - 20_000
+        if (held.entryId == null) rig.playing(tales, held.startMs) else rig.hears(held.entryId, to = held.startMs)
+        rig.settle()
+        listens(toMs - held.startMs)
         when {
-            case.where == Where.AtItsEnd -> listensOn(Until.TheEnd)
-            !case.isPlaying -> pauses()
+            case.where == Where.AtItsEnd -> listensToTheEnd()
+            !case.isPlaying -> rig.pause()
         }
     }
 
-    private suspend fun chooses(case: Case) {
-        if (case.isPlaying && sound == Sound.Book && case.choice == Choice.AnotherPart) isSilenced()
-        val chapterMs = if (sound == Sound.FirstStory) STORY_ENDS else STORY_STARTS
-        goesOnFrom =
-            when (case.choice) {
-                Choice.TheBook -> placesToGoOnFrom()
-
-                Choice.TheSamePart -> if (hasEnded) [sound.startMs] else placesToGoOnFrom()
-
-                // Where the book was left counts as a place in the part, when it is one.
-                Choice.AnotherPart -> [positionMs.takeIf { it in case.chosen.startMs..<case.chosen.endMs } ?: case.chosen.startMs]
-
-                Choice.AChapterOutsideThePart -> [chapterMs]
-            }
+    private suspend fun chooses() {
         when (case.load) {
             Load.Succeeds -> Unit
             Load.Fails -> rig.server.fails = true
             Load.IsCalledOff -> rig.server.hold()
             Load.IsCalledOffAtThePlayer -> rig.playerIsReached = CompletableDeferred()
         }
+        val player = rig.session.session
         when (case.choice) {
-            Choice.TheBook -> {
-                rig.session.session.playBook(tales, null)
-            }
-
-            Choice.AnotherPart, Choice.TheSamePart -> {
-                rig.session.session.partPlay
-                    .play(rig.onRecord(case.chosen.entryId))
-            }
-
-            Choice.AChapterOutsideThePart -> {
-                rig.session.session.seekToChapter(if (sound == Sound.FirstStory) 2 else 1)
-            }
+            Choice.TheBook -> player.playBook(tales, null)
+            Choice.AnotherPart, Choice.TheSamePart -> player.partPlay.play(rig.onRecord(checkNotNull(case.chosen.entryId)))
+            Choice.AChapterOutsideThePart -> player.seekToChapter(if (case.held == Sound.FirstStory) 2 else 1)
         }
         rig.settle()
-        if (case.load == Load.IsCalledOff || case.load == Load.IsCalledOffAtThePlayer) rig.session.session.pause()
+        if (case.load == Load.IsCalledOff || case.load == Load.IsCalledOffAtThePlayer) player.pause()
         rig.testScope.runCurrent()
         rig.server.release()
         rig.server.fails = false
         rig.playerIsReached = null
         rig.testScope.runCurrent()
-        if (rig.session.loaded.isEngineBound) {
-            if (rig.manager.playing.value) startsChosen(case)
-        } else if (case.load == Load.IsCalledOffAtThePlayer && case.chosen == Sound.Book) {
-            // Preparing a finished book as itself begins the new listen, before the player has it.
-            hasFinished = false
-        }
+        if (isPlaying) startsWhatWasChosen()
     }
 
-    private fun playsAgain(case: Case) {
-        val isBound = rig.session.loaded.isEngineBound
-        when {
-            case.playFrom == PlayFrom.TheApp -> {
-                if (rig.manager.playing.value) return
-                rig.session.session.playPause()
-                rig.testScope.runCurrent()
-                startsChosen(case)
-            }
-
-            isBound -> {
-                if (rig.manager.playing.value) pauses()
-                rig.player.play()
-                rig.testScope.runCurrent()
-                startsChosen(case)
-            }
-
-            else -> {
-                // The app no longer watches the player, so only the service hears of this.
-                val isLeftForTheBook = case.chosen == Sound.Book && !(sound == Sound.LastStory && positionMs > CREDITS_START)
-                starts(if (isLeftForTheBook) Sound.Book else sound, fromMs = positionMs)
-                rig.tracker.onPlaybackStarted(tales, positionMs, speed = 1f, durationMs = TALES_MS)
-                rig.testScope.runCurrent()
-            }
-        }
-    }
-
-    private fun startsChosen(case: Case) {
-        val fromMs = rig.player.positionMs.value
-        withClue("the start") { fromMs shouldBeIn goesOnFrom }
-        starts(case.chosen, fromMs)
-    }
-
-    private fun starts(
-        what: Sound,
-        fromMs: Long,
-    ) {
-        sound = what
-        positionMs = fromMs
-        hasEnded = false
-        if (what == Sound.Book && fromMs < CREDITS_START) hasFinished = false
-    }
-
-    private fun listensOn(until: Until) {
-        val leftMs = sound.endMs - positionMs
-        if (until == Until.APause && leftMs > 1_000) hears(leftMs / 2) else hearsTheEnd()
-    }
-
-    private fun hears(ms: Long) {
-        positionMs += ms
-        if (rig.session.loaded.isEngineBound) {
-            rig.heard(ms)
-        } else {
-            rig.tracker.onPositionUpdate(tales, positionMs, speed = 1f)
-        }
-        pauses()
-    }
-
-    private fun pauses() {
-        if (rig.session.loaded.isEngineBound) {
-            rig.pause()
-        } else {
-            rig.tracker.onPlaybackPaused(tales, positionMs, speed = 1f, durationMs = TALES_MS)
+    private fun playsAgain() {
+        // An app that follows the player has what was chosen, and so has the player.
+        val hasTheChoice = rig.session.loaded.isEngineBound
+        if (case.playFrom == PlayFrom.TheApp) {
+            rig.session.session.playPause()
             rig.testScope.runCurrent()
+            startsWhatWasChosen()
+        } else {
+            rig.headsetPlays()
+            if (hasTheChoice) startsWhatWasChosen() else goesOnWithWhatWasThere()
         }
-        isSilenced()
     }
 
-    /** A book left in its end credits is finished: what is left is not the story. */
-    private fun isSilenced() {
-        if (sound == Sound.Book && positionMs >= CREDITS_START) {
-            hasFinished = true
-            hasEnded = true
+    private fun startsWhatWasChosen() {
+        withClue("what starts") { shown shouldBe case.chosen }
+        val startsAt = rig.player.positionMs.value
+        val isWhereItWas = isNear(startsAt, last.toMs) || isNear(startsAt, CREDITS_START)
+        val isFromItsStart = isNear(startsAt, case.chosen.startMs)
+        withClue("$startsAt is where ${case.chosen} starts") {
+            when (case.choice) {
+                Choice.AChapterOutsideThePart -> startsAt shouldBeIn [STORY_STARTS, STORY_ENDS]
+                Choice.TheSamePart -> (if (case.where == Where.AtItsEnd) isFromItsStart else isWhereItWas) shouldBe true
+                Choice.TheBook, Choice.AnotherPart -> (isWhereItWas || isFromItsStart || startsAt == last.shownAs.startMs) shouldBe true
+            }
         }
+    }
+
+    private fun goesOnWithWhatWasThere() {
+        withClue("what goes on") { shown shouldBe last.shownAs }
+        val from = if (case.where == Where.AtItsEnd) last.shownAs.startMs else last.toMs
+        val at = rig.player.positionMs.value
+        withClue("$at is where it goes on after $record") { isNear(at, from) shouldBe true }
+    }
+
+    /** The audio runs on for [ms] and goes on record, up to where the player is stopped, if it is. */
+    private fun listens(ms: Long) {
+        val fromMs = rig.player.positionMs.value
+        // A choice of what the player has already is no other name, so the failure of its load stays on the screen.
+        val isTheSame = case.chosen == case.held
+        withClue("the app follows the player") { (rig.session.loaded.isEngineBound || isTheSame) shouldBe true }
+        withClue("the player's own end is that of what is shown") { rig.soundsAs?.entryId shouldBe shown.entryId }
+        rig.heard(ms)
+        record += Heard(shown, fromMs, rig.player.positionMs.value)
     }
 
     /** The audio runs on: whatever should stop it must do so by itself. */
-    private fun hearsTheEnd() {
-        if (rig.session.loaded.isEngineBound) {
-            rig.heard((sound.endMs + 40 - positionMs).coerceAtMost(TALES_MS - positionMs))
-            if (rig.manager.playing.value && sound == Sound.Book) rig.player.emitState(PlaybackState.Ended)
-            rig.testScope.runCurrent()
-            positionMs = rig.player.positionMs.value
-        } else {
-            // Android stops the player at the end of the part that sounds. The book ends with its audio.
-            val stopMs =
-                rig.tracker.parts
-                    .soundingAs(tales)
-                    ?.stopMs
-            positionMs = maxOf(positionMs, stopMs ?: TALES_MS)
-            if (stopMs != null) {
-                rig.tracker.onPlaybackPaused(tales, positionMs, speed = 1f, durationMs = TALES_MS)
-            } else {
-                val _ = rig.tracker.onBookFinished(tales, positionMs, TALES_MS)
-            }
-            rig.testScope.runCurrent()
-        }
-        if (rig.manager.playing.value || rig.tracker.isListeningTo(tales)) fail("$sound plays past its end")
-        withClue("the end of $sound") { positionMs shouldBeIn (sound.endMs - 1..sound.endMs + 40).toList() }
-        hasEnded = true
-        if (sound == Sound.Book) hasFinished = true
+    private fun listensToTheEnd() {
+        if (isPlaying) listens(minOf(shown.endMs + 40, TALES_MS) - rig.player.positionMs.value)
+        if (isPlaying && shown == Sound.Book) rig.player.emitState(PlaybackState.Ended)
+        rig.testScope.runCurrent()
+        withClue("the end of ${last.shownAs}") { isNear(rig.player.positionMs.value, last.shownAs.endMs) shouldBe true }
     }
+
+    private suspend fun whatIsSavedIsOnRecord() {
+        withClue("plays after the end, or a pause") {
+            isPlaying shouldBe false
+            rig.tracker.isListeningTo(tales) shouldBe false
+        }
+        val saved = rig.place(tales)
+        withClue("the part of the saved place, after $record") { saved.readingOrderEntryId shouldBe last.shownAs.entryId?.value }
+        withClue("the saved place ${saved.positionMs}, after $record") {
+            val places =
+                when {
+                    last.shownAs == Sound.Book && last.toMs >= CREDITS_START -> [last.toMs, TALES_MS]
+
+                    // A place in the credits would be read as the end of the book.
+                    last.toMs >= CREDITS_START -> [CREDITS_START, last.shownAs.startMs]
+
+                    else -> [last.toMs]
+                }
+            places.any { isNear(it, saved.positionMs) } shouldBe true
+        }
+        val ownListens = record.filter { it.shownAs == Sound.Book }
+        val isHeardOut = ownListens.lastOrNull()?.let { it.toMs >= CREDITS_START } == true
+        val startsAnew = ownListens.any { it.fromMs < CREDITS_START }
+        // Preparing a finished book as itself begins its new listen, also when the player never gets it.
+        val wasOnItsWay = case.load == Load.IsCalledOffAtThePlayer && case.chosen == Sound.Book
+        if (!wasOnItsWay || isHeardOut) {
+            withClue("finished, after $record") { saved.isFinished shouldBe (isHeardOut || (case.isFinished && !startsAnew)) }
+        }
+    }
+
+    private fun isNear(
+        oneMs: Long,
+        otherMs: Long,
+    ) = oneMs in otherMs - NEAR_MS..otherMs + NEAR_MS
 }

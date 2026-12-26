@@ -164,7 +164,7 @@ class PlaybackPreparerPartsTest :
             test("the part of another book is let go of") {
                 partSpec {
                     val _ = picks(lastStory)
-                    val _ = manager.prepareForPlayback(bookC, PlaybackStart.Resume)
+                    val _ = resumes(bookId = bookC)
                     tracker.parts.loaded.value
                         .shouldBeNull()
                 }
@@ -199,10 +199,15 @@ private suspend fun JumpRig.picks(id: ReadingOrderEntryId): Long {
     return resumes(PlaybackStart.Part)
 }
 
-private suspend fun JumpRig.resumes(start: PlaybackStart = PlaybackStart.Resume): Long =
+private suspend fun JumpRig.resumes(
+    start: PlaybackStart = PlaybackStart.Resume,
+    bookId: BookId = tales,
+): Long =
     manager
-        .prepareForPlayback(tales, start)
+        .prepareForPlayback(bookId, start)
         .shouldBeInstanceOf<AppResult.Success<PlaybackManager.PrepareResult>>()
-        .data.resumePositionMs
+        .data
+        .also { tracker.parts.handOver(it.audioId.shouldNotBeNull()) }
+        .resumePositionMs
 
 private suspend fun JumpRig.starts(at: Long) = tracker.onPlaybackStartedNow(tales, at, speed = 1f, durationMs = TALES_MS)

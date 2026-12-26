@@ -37,11 +37,15 @@ class PlayingPartTest :
             middle.clamp(HOUR + 5) shouldBe HOUR - 1
         }
 
-        test("a place just outside is still the part's, as an engine reports late, and one further off isn't") {
-            middle.holds(HOUR / 2 - 200) shouldBe true
-            middle.holds(HOUR + 2_000) shouldBe true
-            middle.holds(HOUR / 2 - 20_000) shouldBe false
-            middle.holds(HOUR + 20_000) shouldBe false
+        test("a place just before the start is still the part's, as an engine is not exact, and one further off isn't") {
+            middle.isBefore(HOUR / 2 - 200) shouldBe false
+            middle.isBefore(HOUR / 2 - 20_000) shouldBe true
+        }
+
+        test("a Play that knows of no parts starts over at the end, or once the audio ended, and else goes on") {
+            middle.startsOverAt(HOUR - 1, hasEnded = false) shouldBe HOUR / 2
+            middle.startsOverAt(HOUR - 5_000, hasEnded = true) shouldBe HOUR / 2
+            middle.startsOverAt(HOUR - 5_000, hasEnded = false) shouldBe null
         }
 
         context("the place to save") {

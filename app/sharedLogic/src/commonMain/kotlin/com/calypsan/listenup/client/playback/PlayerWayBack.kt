@@ -60,7 +60,7 @@ internal class PlayerWayBack(
         val positionMs = standing.positionMs ?: return false
         if (!isHeldReady(standing.bookId)) return false
         // The jump went into another part of the book, or out of one: only a load goes back to what it was played as.
-        if (part.of(standing.bookId)?.entryId != standing.part?.entryId) return false
+        if (!part.isPlayedAs(standing.bookId, standing.part)) return false
         takeOver(standing.bookId.takeIf { standing.isPlaying })
         seek(positionMs)
         if (!standing.isPlaying) engine.pause()

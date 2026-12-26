@@ -36,9 +36,22 @@ internal class PartPlay(
             if (isChosen && preparingBookId.value == bookId) {
                 askedAgain(bookId)
             } else {
-                val loaded = loadedNow()?.takeIf { isChosen && it.bookId == bookId && it.isEngineBound }
-                if (loaded == null || !loaded.phase.isUnderWay) part.choose(picked)
-                if (loaded == null) load(bookId, PlaybackStart.Part) else resume(bookId)
+                val held = loadedNow()?.takeIf { isChosen && it.bookId == bookId && it.isEngineBound }
+                when {
+                    held != null && part.isStopped(held) -> {
+                        part.choose(picked)
+                        resume(bookId)
+                    }
+
+                    held != null && part.goOnAs(picked) -> {
+                        resume(bookId)
+                    }
+
+                    else -> {
+                        part.choose(picked)
+                        load(bookId, PlaybackStart.Part)
+                    }
+                }
             }
         }
 
@@ -52,8 +65,13 @@ internal class PartPlay(
             val endedPart = ended?.let { part.of(it.bookId) }
             if (endedPart != null && !endedPart.endsInCredits) {
                 takeOver()
-                part.goOnAsBook(endedPart.bookId, fromMs = endedPart.stopMs)
-                goOnFrom(endedPart.bookId, endedPart.stopMs)
+                if (part.canGoOnAsBook(ended, toMs = endedPart.stopMs)) {
+                    part.goOnAsBook(endedPart.bookId, fromMs = endedPart.stopMs)
+                    goOnFrom(endedPart.bookId, endedPart.stopMs)
+                } else {
+                    part.leaveForBook(endedPart.bookId)
+                    load(endedPart.bookId, PlaybackStart.At(endedPart.stopMs))
+                }
             }
         }
 }

@@ -103,17 +103,16 @@ internal class HeldBookResume(
     /**
      * Where the listener's Play starts [loaded] when it has to be prepared: where they moved it since, else its saved
      * place. A finished book starts over, unless a failure broke off its listen, which no failed Retry or dismissal
-     * ends. A finish on another device since does end it, and so does having nothing left to hear.
+     * ends. A finish on another device since does end it, and so does having nothing left to hear. A finished book that a
+     * part of it was left for has not played since, so the chapter it was left for is where it starts.
      */
     fun startOnPlay(loaded: PlayerSessionState.Loaded): PlaybackStart {
         val part = parts.of(loaded.bookId)
         if (part != null && loaded.phase == PlayerPhase.Finished) return PlaybackStart.At(part.startMs)
         val isOver = newerPositionFromElsewhere(loaded.bookId)?.let(::isOver) == true || isAtItsEnd(loaded.bookId)
-        // Left for the finished book itself, which has not played since: a chapter picked from it is where that starts.
-        if (!isOver && loaded.phase == PlayerPhase.Finished && parts.isLeftUnplayed(loaded.bookId)) {
-            return if (loaded.isEngineBound) PlaybackStart.At(engine.positionMs.value) else pendingStart.value
-        }
-        val pending = pendingStart.value.takeUnless { loaded.phase == PlayerPhase.Finished } ?: PlaybackStart.Resume
+        val startsOver =
+            loaded.phase == PlayerPhase.Finished && (part != null || parts.heldAs(loaded.bookId) == null)
+        val pending = pendingStart.value.takeUnless { startsOver } ?: PlaybackStart.Resume
         return if (pending == PlaybackStart.Resume && !isOver && goesOn(loaded.bookId)) PlaybackStart.GoOn else pending
     }
 
@@ -173,7 +172,7 @@ internal class HeldBookResume(
     /** Whether [row] is the place the engine's playhead is kept as: that of a part never lies in the end credits. */
     private fun isAtThePlayhead(row: PlaybackPosition): Boolean {
         val playheadMs = engine.positionMs.value
-        val keptMs = parts.heardAs(BookId(row.bookId))?.placeToSave(playheadMs) ?: playheadMs
+        val keptMs = parts.heldAs(BookId(row.bookId))?.placeToSave(playheadMs) ?: playheadMs
         return abs(row.positionMs - keptMs) <= NEWER_POSITION_TOLERANCE_MS
     }
 }

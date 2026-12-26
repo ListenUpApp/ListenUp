@@ -89,23 +89,19 @@ internal class ManagedPlayerEngine(
      * Start [bookId], already activated, or let go of it if the start throws (the browser cannot fetch hls.js from a
      * server that just died). An engine that kept naming a book it never started would read as holding it, and the
      * session would take that for the engine playing it by itself and drop the error for a silent Paused, as the
-     * iOS engine never adopts a book whose start failed. A player that didn't take the audio still has what it had.
+     * iOS engine never adopts a book whose start failed.
      */
     private suspend fun startOrLetGo(
         bookId: BookId,
         prepared: PlaybackManager.PrepareResult,
     ) {
-        var isTaken = false
         try {
             playbackController.startPlayback(prepared)
-            isTaken = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (playbackManager.currentBookId.value == bookId) playbackManager.clearPlayback()
             throw e
-        } finally {
-            if (!isTaken) progressTracker.parts.takeBack(bookId)
         }
     }
 

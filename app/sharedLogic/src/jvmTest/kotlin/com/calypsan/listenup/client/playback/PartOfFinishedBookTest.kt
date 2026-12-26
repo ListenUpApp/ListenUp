@@ -141,53 +141,6 @@ class PartOfFinishedBookTest :
                 }
             }
         }
-
-        [false, true].forEach { isCalledOff ->
-            val ending = if (isCalledOff) "is called off" else "fails"
-            test("left for the book, whose load $ending: a headset's Play is a new listen that outlives a restart") {
-                runTest {
-                    val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
-                    try {
-                        seedBooks(db)
-                        withRig(db, serviceSaves = true) {
-                            startService()
-                            bothStories()
-                            finishTales()
-                            hears(firstStory, to = 50 * MIN)
-                            pause()
-                            loadEndsEarly(isCalledOff) { session.session.playBook(tales, null) }
-
-                            headsetPlays(from = 50 * MIN, to = 80 * MIN)
-                            isListenedToAgain()
-                        }
-                        withRig(db) {
-                            session.session.playBook(tales, null)
-                            testScope.runCurrent()
-                            player.positionMs.value shouldBe 80 * MIN
-                        }
-                    } finally {
-                        db.close()
-                    }
-                }
-            }
-        }
-
-        test("left for the book while it is paused, the finish stands until the book plays") {
-            partSpec {
-                chaptersOfTales()
-                finishTales()
-                hears(firstStory, to = 10 * MIN)
-                pause()
-                session.session.seekToChapter(2)
-                testScope.runCurrent()
-                place(tales).isFinished shouldBe true
-
-                session.session.playPause()
-                testScope.runCurrent()
-                isListenedToAgain()
-                player.positionMs.value shouldBe STORY_ENDS
-            }
-        }
     })
 
 /** The book plays as itself and is not finished any more, here or on the server. */

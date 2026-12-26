@@ -49,6 +49,8 @@ class NativePlayerEngine internal constructor(
     private val scope: CoroutineScope,
     /** Prepare asking the server to transcode whatever the device declared; null never falls back. */
     private val prepareTranscoded: (suspend (BookId, PlaybackStart) -> AppResult<PreparedPlayback>)? = null,
+    /** Told the audio that goes to Swift, by its [PreparedPlayback.audioId]. */
+    private val onAudioGiven: (audioId: Long) -> Unit = {},
 ) : PlayerEngine {
     private val commandChannel = Channel<EngineCommand>(Channel.UNLIMITED)
 
@@ -159,6 +161,7 @@ class NativePlayerEngine internal constructor(
         bookId: BookId,
         prepared: PreparedPlayback,
     ) {
+        prepared.audioId?.let(onAudioGiven)
         restartFrom = null
         isListening = false
         dropRecoveryGeneration = null

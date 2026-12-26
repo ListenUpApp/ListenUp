@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
@@ -58,6 +59,7 @@ class PlayerSession(
     private val sleepTimer: SleepTimerManager,
     private val playbackPreferences: PlaybackPreferences,
     private val parts: PlayingParts,
+    errorBus: ErrorBus,
     /** True where the device keeps downloads; the browser does not, so it never says "offline, not downloaded". */
     val offlineCopiesSupported: Boolean,
     private val scope: CoroutineScope,
@@ -103,6 +105,7 @@ class PlayerSession(
         PlayerPart(
             parts = parts,
             engine = engine,
+            stage = stage,
             readout = readout,
             sleep = sleep,
             nowMillis = nowMillis,
@@ -197,12 +200,28 @@ class PlayerSession(
             loadFor = ::loadFor,
         )
 
+    private val soundOutsideTheApp =
+        SoundOutsideTheApp(
+            parts = parts,
+            engine = engine,
+            stage = stage,
+            pendingStart = pendingStart,
+            retries = retries,
+            errorBus = errorBus,
+            loadedNow = ::loadedOrNull,
+            takeOver = callerClaim::release,
+            onNewBook = { bookId ->
+                awaitedStarts.replacedBy(bookId)
+                scope.launch { loadedBooks.rememberLoaded(bookId) }
+            },
+        )
+
     /** The session's one state. Never re-emits on a position tick. */
     val state: StateFlow<PlayerSessionState> = derivation.state
 
     init {
         scope.launch { loadedBooks.observeLoadedBookId().collect(::onPersistedBookId) }
-        scope.launch { engine.loadedBookId.collect(::onEngineBook) }
+        scope.launch { soundOutsideTheApp.followBook() }
         scope.launch { watchLiveness() }
         scope.launch { haltSurfacedFailures() }
         scope.launch {
@@ -210,6 +229,7 @@ class PlayerSession(
         }
         scope.launch { heldBookResume.accountForOwnPositionWrites() }
         scope.launch { part.stopAtTheEnd() }
+        scope.launch { soundOutsideTheApp.followName() }
         sleep.start(loadedBookId = stageBookId)
     }
 
@@ -247,36 +267,6 @@ class PlayerSession(
     private fun isHeldInMemory(current: SessionStage): Boolean =
         current is SessionStage.Preparing ||
             (current is SessionStage.Engine && engine.loadedBookId.value == current.bookId)
-
-    private fun onEngineBook(held: BookId?) {
-        val current = stage.value
-        when {
-            current is SessionStage.Preparing -> {
-                // The load in flight decides what is loaded; the engine's interim book must not interrupt it.
-            }
-
-            held == null -> {
-                if (current is SessionStage.Engine) stage.value = SessionStage.Idle(current.bookId)
-            }
-
-            current == null || current.bookId != held -> {
-                // The engine started this book itself: the listener's start, which a caller can't call off.
-                callerClaim.release()
-                awaitedStarts.replacedBy(held)
-                stage.value = SessionStage.Engine(held)
-                pendingStart.value = PlaybackStart.Resume
-                scope.launch { loadedBooks.rememberLoaded(held) }
-            }
-
-            current is SessionStage.Idle || current is SessionStage.Failed -> {
-                // The engine started this book itself (a headset Play, Media3 resumption): it plays, so a failed
-                // prepare's error no longer stands, and it is the listener's start, not a caller's.
-                callerClaim.release()
-                stage.value = SessionStage.Engine(held)
-                pendingStart.value = PlaybackStart.Resume
-            }
-        }
-    }
 
     private suspend fun watchLiveness() {
         readout.liveness.collect { [_, verdict] ->

@@ -175,7 +175,13 @@ internal class PlaybackManagerImpl(
             }
 
         currentTimeline.value = prepared.timeline
-        preparedStart = PreparedStart(bookId, prepared.resumePositionMs, prepared.resumeSpeed)
+        preparedStart =
+            PreparedStart(
+                bookId = bookId,
+                positionMs = prepared.resumePositionMs,
+                speed = prepared.resumeSpeed,
+                audioId = prepared.audioId,
+            )
         // Note: currentBookId is set by caller after reachability checks pass
         totalDurationMs.value = prepared.timeline.totalDurationMs
         chapters.value = prepared.chapters
@@ -202,6 +208,7 @@ internal class PlaybackManagerImpl(
                 measuredGainDb = prepared.measuredGainDb,
                 normalizationGainDb = prepared.normalizationGainDb,
                 serverConversion = prepared.serverConversion,
+                audioId = prepared.audioId,
             ),
         )
     }
@@ -253,6 +260,7 @@ internal class PlaybackManagerImpl(
 
         // Load segments into player
         player.load(segments)
+        preparedStart?.audioId?.let(reporter::onAudioGiven)
 
         // Set speed before seeking/playing
         player.setSpeed(resumeSpeed)
@@ -639,9 +647,10 @@ internal class PlaybackManagerImpl(
     }
 }
 
-/** The start of a prepared book: from [positionMs], at [speed]. */
+/** The start of a prepared book: from [positionMs], at [speed], with the audio known as [audioId] ([PlayingParts.prepared]). */
 private data class PreparedStart(
     val bookId: BookId,
     val positionMs: Long,
     val speed: Float,
+    val audioId: Long?,
 )

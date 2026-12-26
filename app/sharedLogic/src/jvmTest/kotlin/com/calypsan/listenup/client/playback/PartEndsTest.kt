@@ -166,7 +166,7 @@ class PartEndsTest :
                 // A headset reaches the player itself, which the service hears.
                 tracker.onPlaybackStarted(tales, 90 * MIN, speed = 1f, durationMs = TALES_MS)
                 testScope.runCurrent()
-                tracker.parts.soundingAs(tales)?.entryId shouldBe lastStory
+                tracker.parts.heldAs(tales)?.entryId shouldBe lastStory
                 place(tales).readingOrderEntryId shouldBe lastStory.value
                 place(tales).positionMs shouldBe 90 * MIN
 
@@ -174,7 +174,7 @@ class PartEndsTest :
                 testScope.runCurrent()
                 player.positionMs.value shouldBe STORY_STARTS
                 heard(5_000)
-                tracker.parts.soundingAs(tales)?.entryId shouldBe firstStory
+                tracker.parts.heldAs(tales)?.entryId shouldBe firstStory
                 place(tales).readingOrderEntryId shouldBe firstStory.value
             }
         }
@@ -188,22 +188,21 @@ class PartEndsTest :
                     pause()
                     loadEndsEarly(isCalledOff) { session.session.partPlay.play(onRecord(lastStory)) }
 
-                    headsetPlays(from = 50 * MIN, to = 55 * MIN)
+                    headsetPlays()
+                    heard(5 * MIN)
+                    headsetPauses()
                     place(tales).positionMs shouldBe 55 * MIN
                     place(tales).readingOrderEntryId shouldBe firstStory.value
 
-                    // Android stops the player at the end of the part this names.
-                    val sounding = tracker.parts.soundingAs(tales).shouldNotBeNull()
-                    sounding.entryId shouldBe firstStory
-                    tracker.onPartEnded(sounding)
-                    testScope.runCurrent()
+                    headsetPlays()
+                    heard(5 * MIN)
                     place(tales).positionMs shouldBe STORY_ENDS - 1
                     place(tales).readingOrderEntryId shouldBe firstStory.value
 
-                    session.session.playPause()
+                    session.session.partPlay.play(onRecord(lastStory))
                     testScope.runCurrent()
                     player.positionMs.value shouldBe STORY_ENDS
-                    tracker.parts.soundingAs(tales)?.entryId shouldBe lastStory
+                    tracker.parts.heldAs(tales)?.entryId shouldBe lastStory
                     place(tales).readingOrderEntryId shouldBe lastStory.value
                 }
             }
@@ -217,7 +216,7 @@ class PartEndsTest :
                 story(firstStory, startMs = STORY_STARTS, endMs = 70 * MIN, name = "The Snow Queen")
                 session.session.partPlay.play(onRecord(firstStory))
                 testScope.runCurrent()
-                tracker.parts.soundingAs(tales)?.endMs shouldBe 70 * MIN
+                tracker.parts.heldAs(tales)?.endMs shouldBe 70 * MIN
             }
         }
 

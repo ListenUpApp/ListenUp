@@ -18,18 +18,17 @@ internal data class KeptPlace(
         PlaybackUpdate.PlaybackStarted(positionMs = positionMs, speed = speed, readingOrderEntryId = entryId)
 }
 
-/** The part of [bookId] that was playing at [positionMs], or null when that is a place in the book itself. */
-internal fun PlayingParts.partAt(
-    bookId: BookId,
-    positionMs: Long,
-): PlayingPart? = heardAs(bookId)?.takeIf { it.holds(positionMs) }
-
-/** [positionMs] of [bookId] as it is kept: in a part, where that keeps its places ([PlayingPart.placeToSave]). */
+/**
+ * [positionMs] of [bookId] as it is kept: in the part the player has, where that keeps its places
+ * ([PlayingPart.placeToSave]). Null for a place before the part: the listener was not there, the player was only moved
+ * there by something that doesn't know of parts, and it is put back.
+ */
 internal fun PlayingParts.placeIn(
     bookId: BookId,
     positionMs: Long,
-): KeptPlace {
-    val part = partAt(bookId, positionMs) ?: return KeptPlace(positionMs, entryId = null)
+): KeptPlace? {
+    val part = heldAs(bookId) ?: return KeptPlace(positionMs, entryId = null)
+    if (part.isBefore(positionMs)) return null
     return KeptPlace(part.placeToSave(positionMs), part.entryId.value)
 }
 
@@ -44,4 +43,4 @@ internal fun PlayingParts.isInEndCredits(
     bookId: BookId,
     positionMs: Long,
     durationMs: Long,
-): Boolean = FinishedPolicy.isFinished(positionMs, durationMs, flag = false) && partAt(bookId, positionMs) == null
+): Boolean = FinishedPolicy.isFinished(positionMs, durationMs, flag = false) && heldAs(bookId) == null

@@ -32,7 +32,7 @@ internal class PartToPlay(
             } else {
                 leftAs?.let { onRecord.find(it) }?.copy(chosenAtMs = place.lastPlayedAtMs)
             }
-        return part?.copy(bookDurationMs = bookDurationMs).also { parts.settle(bookId, it) }
+        return part?.copy(bookDurationMs = bookDurationMs)
     }
 
     /**

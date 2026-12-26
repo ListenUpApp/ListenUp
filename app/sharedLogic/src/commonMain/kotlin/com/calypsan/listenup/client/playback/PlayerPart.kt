@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.core.BookId
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -14,6 +15,7 @@ internal enum class PartStanding { None, UnderWay, Over }
 internal class PlayerPart(
     private val parts: PlayingParts,
     private val engine: PlayerEngine,
+    private val stage: StateFlow<SessionStage?>,
     private val readout: PlayerReadout,
     private val sleep: PlayerSleep,
     private val nowMillis: () -> Long,
@@ -23,6 +25,9 @@ internal class PlayerPart(
 
     /** Whether [part] is what its book plays as already. */
     fun isChosen(part: PlayingPart): Boolean = of(part.bookId)?.entryId == part.entryId
+
+    /** Whether a failure has stopped [loaded], so that only a load plays it again. */
+    fun isStopped(loaded: PlayerSessionState.Loaded): Boolean = loaded.isStoppedByFailure(stage.value)
 
     /**
      * The listener picked [part]. What its book sounded as falls silent first, so that its last place is kept as what
@@ -36,13 +41,57 @@ internal class PlayerPart(
     /** The listener picked the book [bookId] itself. */
     fun chooseBook(bookId: BookId) = parts.chooseBook(bookId, nowMillis())
 
+    /** The listener picked the book [bookId] itself, and it has to be loaded: the part of it falls silent first. */
+    fun leaveForBook(bookId: BookId) {
+        if (engine.loadedBookId.value == bookId) engine.pause()
+        chooseBook(bookId)
+    }
+
+    /** Whether [part] of [bookId], or the book itself with null, is what is chosen and what the engine has. */
+    fun isPlayedAs(
+        bookId: BookId,
+        part: PlayingPart?,
+    ): Boolean = of(bookId)?.entryId == part?.entryId && parts.heldAs(bookId)?.entryId == part?.entryId
+
+    /**
+     * Whether the engine can go on as the book itself with the audio it has, from [toMs]. A place in the end credits
+     * belongs to the part alone, the player's own included: the book would be finished there a moment later. And a new
+     * listen of a finished book begins with a start, which only audio that sounds, or a load, makes.
+     */
+    fun canGoOnAsBook(
+        loaded: PlayerSessionState.Loaded,
+        toMs: Long,
+    ): Boolean {
+        val part = of(loaded.bookId) ?: return true
+        if (!loaded.isEngineBound || isStopped(loaded)) return false
+        val startsNoListen = readout.savedPosition.value?.isFinished == true && !loaded.phase.isUnderWay
+        return !startsNoListen && part.canGoOnAsTheBook(engine.positionMs.value) && part.canGoOnAsTheBook(toMs)
+    }
+
     /** What the engine holds goes on as the book [bookId] from [fromMs]. */
     fun goOnAsBook(
         bookId: BookId,
         fromMs: Long,
     ) {
-        parts.goOnAsBook(bookId, nowMillis())
-        if (engine.phase.value.isSounding) parts.playsOnAsBook(bookId, fromMs, readout.durationMs.value)
+        parts.goOnAs(bookId, part = null, atMs = nowMillis())
+        // No start is reported of audio that sounds already.
+        if (engine.phase.value.isSounding) parts.onBookPlaysOn(bookId, fromMs, readout.durationMs.value)
+    }
+
+    /**
+     * The part [picked] is the one the engine has, and goes on to where it ends now: that may have been edited. Answers
+     * false, having done nothing, when the player is not inside it any more.
+     */
+    fun goOnAs(picked: PlayingPart): Boolean {
+        val playheadMs = engine.positionMs.value
+        if (!isPlayedAs(picked.bookId, picked) || playheadMs < picked.startMs ||
+            picked.isAtEnd(playheadMs)
+        ) {
+            return false
+        }
+        val nowMs = nowMillis()
+        parts.goOnAs(picked.bookId, picked.copy(chosenAtMs = nowMs), atMs = nowMs)
+        return true
     }
 
     /** Restores [part] as what its book plays as, or the book itself with null: an undo goes back to that. */
@@ -52,9 +101,8 @@ internal class PlayerPart(
     ) = if (part == null) chooseBook(bookId) else parts.choose(part.copy(chosenAtMs = nowMillis()))
 
     /**
-     * Opens [bookId] itself while [part] of it is loaded, from [startAtMs] or else from where the listener is. Answers
-     * where it has to be loaded, or null when it goes on as it stands. A place in the end credits belongs to the part
-     * alone: the book would be finished there a moment later, so it starts where such a place is kept.
+     * Opens the book itself while [part] of it is loaded, from [startAtMs] or else from where the listener is. Answers
+     * where it has to be loaded, or null when Play goes on with it as it stands.
      */
     fun openBook(
         part: PlayingPart,
@@ -62,22 +110,23 @@ internal class PlayerPart(
         loaded: PlayerSessionState.Loaded?,
     ): PlaybackStart? {
         val bookId = part.bookId
-        val playheadMs = engine.positionMs.value
-        val keptMs = part.placeToSave(playheadMs)
-        val isHeld = loaded != null && loaded.bookId == bookId && loaded.isEngineBound
-        val isFinished = readout.savedPosition.value?.isFinished == true
-        val goesOnAsItStands =
-            startAtMs == null && isHeld && keptMs == playheadMs && !part.isAtEnd(playheadMs) &&
-                (loaded.phase.isUnderWay || !isFinished)
-        if (goesOnAsItStands) {
-            goOnAsBook(bookId, fromMs = playheadMs)
-            return null
+        val held = loaded?.takeIf { it.bookId == bookId && it.isEngineBound }
+        if (startAtMs == null && held != null) {
+            val playheadMs = engine.positionMs.value
+            if (isStopped(held)) {
+                chooseBook(bookId)
+                return null
+            }
+            if (!part.isAtEnd(playheadMs) && canGoOnAsBook(held, toMs = playheadMs)) {
+                goOnAsBook(bookId, fromMs = playheadMs)
+                return null
+            }
         }
-        if (isHeld) engine.pause()
-        chooseBook(bookId)
+        leaveForBook(bookId)
+        val isFinished = readout.savedPosition.value?.isFinished == true
         return when {
             startAtMs != null -> PlaybackStart.At(startAtMs)
-            isHeld && !isFinished -> PlaybackStart.At(keptMs)
+            held != null && !isFinished -> PlaybackStart.At(part.placeToSave(engine.positionMs.value))
             else -> PlaybackStart.Resume
         }
     }
@@ -100,7 +149,8 @@ internal class PlayerPart(
         combine(readout.partStanding, parts.loaded, engine.phase) { standing, part, phase ->
             Triple(standing, part?.entryId, phase.isSounding)
         }.distinctUntilChanged().collect { [standing, _, isSounding] ->
-            val part = parts.loaded.value
+            // Audio of something else, which the next queue is about to replace, has an end of its own.
+            val part = parts.loaded.value?.takeIf { isPlayedAs(it.bookId, it) }
             // The playhead as it was read may be one from before a move or another start: the engine knows better.
             val isAtEnd =
                 part != null && engine.loadedBookId.value == part.bookId && part.isAtEnd(engine.positionMs.value)
@@ -115,4 +165,4 @@ internal class PlayerPart(
     }
 }
 
-private val EnginePhase.isSounding: Boolean get() = this == EnginePhase.PLAYING || this == EnginePhase.BUFFERING
+internal val EnginePhase.isSounding: Boolean get() = this == EnginePhase.PLAYING || this == EnginePhase.BUFFERING

@@ -462,7 +462,7 @@ class PlaybackService :
                 ),
             )
         serviceScope.launch { skipIntervals.changes.collect { pushMediaButtons() } }
-        serviceScope.launch { progressTracker.parts.loaded.collect { wrapper.invalidate() } }
+        serviceScope.launch { progressTracker.parts.heldPart.collect { wrapper.invalidate() } }
 
         logger.info { "MediaLibrarySession initialized" }
     }
@@ -700,7 +700,7 @@ class PlaybackService :
         profile.letGo()
     }
 
-    override fun playingPart(): PlayingPart? = bookkeeper.currentBookId?.let(progressTracker.parts::soundingAs)
+    override fun playingPart(): PlayingPart? = bookkeeper.currentBookId?.let(progressTracker.parts::heldAs)
 
     /** Applies a book's saved speed to the local player, for the starts [SessionMediaResolver] resolves. */
     override fun applyResumeSpeed(speed: Float) {

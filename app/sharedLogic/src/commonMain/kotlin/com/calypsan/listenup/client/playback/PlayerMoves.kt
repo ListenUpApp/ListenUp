@@ -79,19 +79,21 @@ internal class PlayerMoves(
                 to(startMs)
             }
 
-            // The end of the part takes a load to play again.
-            loaded.phase == PlayerPhase.Finished -> {
+            // Past its end, it takes a load to play again.
+            loaded.phase != PlayerPhase.Finished && part.canGoOnAsBook(loaded, toMs = startMs) -> {
+                part.goOnAsBook(loaded.bookId, fromMs = startMs)
+                to(startMs)
+            }
+
+            // Nothing plays or is on its way there, so Play decides when it starts.
+            part.isStopped(loaded) || loaded.isAtRest() -> {
                 part.chooseBook(loaded.bookId)
-                loadFor(loaded.bookId, PlaybackStart.At(startMs))
+                to(startMs)
             }
 
             else -> {
-                if (loaded.isEngineBound) {
-                    part.goOnAsBook(loaded.bookId, fromMs = startMs)
-                } else {
-                    part.chooseBook(loaded.bookId)
-                }
-                to(startMs)
+                part.leaveForBook(loaded.bookId)
+                loadFor(loaded.bookId, PlaybackStart.At(startMs))
             }
         }
     }
@@ -156,9 +158,13 @@ internal class PlayerMoves(
     }
 }
 
+/** Whether nothing is loaded into the engine or on its way there. */
+private fun PlayerSessionState.Loaded.isAtRest(): Boolean =
+    !isEngineBound && phase != PlayerPhase.Preparing && phase != PlayerPhase.Finished
+
 /**
  * Whether a failure has stopped this engine-bound book: it shows the failure, or a dismissed one halted it. Nothing
  * playable is behind it, so a seek is where Retry starts rather than an engine seek (#1743).
  */
-private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
+internal fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true

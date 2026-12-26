@@ -80,19 +80,6 @@ internal suspend fun JumpRig.loadEndsEarly(
     testScope.runCurrent()
 }
 
-/** A headset plays [tales] and pauses it again. It reaches the player itself, which only the service hears. */
-@OptIn(ExperimentalCoroutinesApi::class)
-internal fun JumpRig.headsetPlays(
-    from: Long,
-    to: Long,
-) {
-    tracker.onPlaybackStarted(tales, from, speed = 1f, durationMs = TALES_MS)
-    testScope.runCurrent()
-    tracker.onPositionUpdate(tales, to, speed = 1f)
-    tracker.onPlaybackPaused(tales, to, speed = 1f, durationMs = TALES_MS)
-    testScope.runCurrent()
-}
-
 /** The whole of [tales] was heard, some time ago. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal suspend fun JumpRig.finishTales() {

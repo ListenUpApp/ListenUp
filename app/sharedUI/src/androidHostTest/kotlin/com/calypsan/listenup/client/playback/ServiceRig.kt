@@ -166,7 +166,7 @@ internal class ServiceRig(
 
     override fun bookRelativePositionMs(): Long = bookkeeper.bookRelativePositionMs()
 
-    override fun playingPart(): PlayingPart? = bookkeeper.currentBookId?.let(tracker.parts::soundingAs)
+    override fun playingPart(): PlayingPart? = bookkeeper.currentBookId?.let(tracker.parts::heldAs)
 
     override fun applyResumeSpeed(speed: Float) = Unit
 

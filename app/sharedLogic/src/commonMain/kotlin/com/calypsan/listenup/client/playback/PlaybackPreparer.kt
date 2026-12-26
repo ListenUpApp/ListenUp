@@ -255,6 +255,7 @@ class PlaybackPreparer internal constructor(
         progressTracker.places.foundPlaces(bookId, local = savedPosition, server = serverPosition)
 
         val part = partToPlay.decide(bookId, resolved, timeline.totalDurationMs)
+        val audioId = progressTracker.parts.prepared(bookId, part)
         val resumePositionMs =
             if (part != null) {
                 startPart(part = part, start = start, resolved = resolved, chapters = chapters)
@@ -292,9 +293,6 @@ class PlaybackPreparer internal constructor(
         // 7. Trigger background download if not fully downloaded (best-effort caching)
         triggerBackgroundDownloadIfNeeded(bookId, timeline)
 
-        // Last, so that a load called off on the way leaves the player's audio with the name it had.
-        progressTracker.parts.handOver(bookId, isSounding = progressTracker.isListeningTo(bookId))
-
         return AppResult.Success(
             PreparedPlayback(
                 timeline = timeline,
@@ -314,6 +312,7 @@ class PlaybackPreparer internal constructor(
                 measuredGainDb = savedPosition?.measuredGainDb,
                 normalizationGainDb = book.normalizationGainDb,
                 serverConversion = buildResult.serverConversion,
+                audioId = audioId,
             ),
         )
     }

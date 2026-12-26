@@ -262,11 +262,14 @@ class PlaybackProgressReporter(
      */
     var onAutoRewindSeek: ((rewindMs: Long) -> Unit)? = null
 
-    /** The nearest place to [positionMs] that a rewind of [bookId] may go to: inside the part it plays as, if any. */
+    /** The player has the audio that was prepared as [audioId] in place of what it had ([PlayingParts.handOver]). */
+    internal fun onAudioGiven(audioId: Long) = progressTracker.parts.handOver(audioId)
+
+    /** The nearest place to [positionMs] that a rewind of [bookId] may go to: inside the part the player has, if any. */
     internal fun withinPart(
         bookId: BookId,
         positionMs: Long,
-    ): Long = progressTracker.parts.of(bookId)?.clamp(positionMs) ?: positionMs.coerceAtLeast(0L)
+    ): Long = progressTracker.parts.heldAs(bookId)?.clamp(positionMs) ?: positionMs.coerceAtLeast(0L)
 
     /**
      * Playback paused: record the moment so [notePlaybackResumed] can measure how long the

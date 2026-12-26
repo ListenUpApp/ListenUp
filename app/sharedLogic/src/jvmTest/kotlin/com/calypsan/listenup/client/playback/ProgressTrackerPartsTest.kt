@@ -41,8 +41,7 @@ class ProgressTrackerPartsTest :
                 stored().readingOrderEntryId shouldBe "first"
 
                 tracker.parts.chooseBook(WINTER_TALES, atMs = 1)
-                tracker.parts.settle(WINTER_TALES, null)
-                tracker.parts.handOver(WINTER_TALES, isSounding = false)
+                playerGets(null)
                 starts(at = 25_000)
                 stored().readingOrderEntryId.shouldBeNull()
             }
@@ -155,7 +154,7 @@ class ProgressTrackerPartsTest :
             partsSpec {
                 plays(last, at = HOUR)
                 pauses(at = BOOK_MS - 20_000)
-                tracker.parts.goOnAsBook(WINTER_TALES, atMs = 1)
+                tracker.parts.goOnAs(WINTER_TALES, part = null, atMs = 1)
                 starts(at = BOOK_MS - 20_000)
 
                 pauses(at = BOOK_MS - 10_000)
@@ -199,8 +198,7 @@ class ProgressTrackerPartsTest :
                 stored().positionMs shouldBe 41_000
                 stored().readingOrderEntryId shouldBe "first"
 
-                tracker.parts.settle(WINTER_TALES, last)
-                tracker.parts.handOver(WINTER_TALES, isSounding = false)
+                playerGets(last)
                 starts(at = HOUR)
                 stored().readingOrderEntryId shouldBe "last"
             }
@@ -211,8 +209,7 @@ class ProgressTrackerPartsTest :
                 plays(first, at = 5_000)
                 pauses(at = 40_000)
                 tracker.parts.choose(last)
-                tracker.parts.settle(WINTER_TALES, last)
-                tracker.parts.handOver(WINTER_TALES, isSounding = false)
+                playerGets(last)
                 tracker.noteStartOffset(WINTER_TALES, startMs = HOUR, resumedFromMs = HOUR)
 
                 tracker.onSeek(WINTER_TALES, BOOK_MS - 5_000, speed = 1f, durationMs = BOOK_MS)
@@ -226,6 +223,7 @@ class ProgressTrackerPartsTest :
         test("a rewound start in a part keeps the place it backed up from") {
             partsSpec {
                 tracker.parts.choose(last)
+                playerGets(last)
                 tracker.noteStartOffset(WINTER_TALES, startMs = HOUR + 20_000, resumedFromMs = HOUR + 50_000)
                 starts(at = HOUR + 20_000)
 
@@ -234,14 +232,26 @@ class ProgressTrackerPartsTest :
             }
         }
 
-        test("a place far outside the part is a place in the book") {
+        test("a place before the part is not kept, but a pause there still ends the listen") {
             partsSpec {
-                plays(last, at = HOUR)
+                plays(last, at = HOUR + 30_000)
                 tracker.onPositionUpdate(WINTER_TALES, 60_000, speed = 1f)
-                advanceUntilIdle()
+                tracker.onSpeedChanged(WINTER_TALES, 60_000, newSpeed = 1.5f)
+                pauses(at = 60_000)
 
-                stored().positionMs shouldBe 60_000
-                stored().readingOrderEntryId.shouldBeNull()
+                stored().positionMs shouldBe HOUR + 30_000
+                stored().readingOrderEntryId shouldBe "last"
+                tracker.isListeningTo(WINTER_TALES) shouldBe false
+            }
+        }
+
+        test("a report from long after the end of the part is a place at its end") {
+            partsSpec {
+                plays(first, at = 5_000)
+                pauses(at = HOUR + 60_000)
+
+                stored().positionMs shouldBe HOUR - 1
+                stored().readingOrderEntryId shouldBe "first"
             }
         }
     })
@@ -262,9 +272,12 @@ private class PartsSpec(
         at: Long,
     ) {
         tracker.parts.choose(part)
-        tracker.parts.handOver(WINTER_TALES, isSounding = false)
+        playerGets(part)
         starts(at)
     }
+
+    /** The player gets audio of the book that plays as [part], or as the book itself with null. */
+    fun playerGets(part: PlayingPart?) = tracker.parts.handOver(tracker.parts.prepared(WINTER_TALES, part))
 
     fun starts(at: Long) {
         tracker.onPlaybackStarted(WINTER_TALES, at, speed = 1f, durationMs = BOOK_MS)

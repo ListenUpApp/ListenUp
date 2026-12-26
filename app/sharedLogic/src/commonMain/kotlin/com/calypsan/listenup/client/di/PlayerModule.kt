@@ -83,6 +83,7 @@ internal val playerModule =
                 sleepTimer = get(),
                 playbackPreferences = get(),
                 parts = get<ProgressTracker>().parts,
+                errorBus = get(),
                 offlineCopiesSupported = get(named(OFFLINE_COPIES)),
                 scope = get(named(PLAYER_SCOPE)),
             )

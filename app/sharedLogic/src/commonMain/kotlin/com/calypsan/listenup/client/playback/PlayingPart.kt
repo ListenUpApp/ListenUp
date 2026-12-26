@@ -14,9 +14,6 @@ private const val AT_THE_END_MS = 1_000L
 /** An engine asked for the start can report a moment before it. */
 private const val EARLY_MS = 1_000L
 
-/** An engine can run past the end for a moment before it is stopped, and longer on a Cast receiver at speed. */
-private const val LATE_MS = 5_000L
-
 /** How far before the end credits a place is kept: another device may know the book as a little shorter. */
 private const val CREDITS_MARGIN_MS = 1_000L
 
@@ -54,8 +51,17 @@ data class PlayingPart(
     /** The nearest place in the part. */
     fun clamp(positionMs: Long): Long = positionMs.coerceIn(startMs, stopMs)
 
-    /** Whether a player that reports [positionMs] can be playing the part, allowing for how late it may be. */
-    fun holds(positionMs: Long): Boolean = positionMs in (startMs - EARLY_MS)..(endMs + LATE_MS)
+    /** Whether [positionMs] is before the part, and not only as far as a player that was asked for the start can be off. */
+    fun isBefore(positionMs: Long): Boolean = positionMs < startMs - EARLY_MS
+
+    /**
+     * Where a Play that knows nothing of parts, as a headset's, has to start with the player at [positionMs]: over again
+     * at the end, or once the audio [hasEnded]. Null when it goes on from there.
+     */
+    fun startsOverAt(
+        positionMs: Long,
+        hasEnded: Boolean,
+    ): Long? = startMs.takeIf { hasEnded || isAtEnd(positionMs) }
 
     /**
      * What to keep of a listener at [positionMs]. In the end credits every device would take the place for the end of the

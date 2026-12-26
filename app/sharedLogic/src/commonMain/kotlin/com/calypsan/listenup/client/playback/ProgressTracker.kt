@@ -174,7 +174,7 @@ open class ProgressTracker(
             onPlaybackPaused(bookId = bookId, positionMs = positionMs, speed = speed, durationMs = durationMs)
             return
         }
-        saveRestingPlaceLater(bookId, restingPlace(bookId, positionMs, durationMs))
+        saveRestingPlaceLater(bookId, positionMs, durationMs)
     }
 
     /**
@@ -229,7 +229,6 @@ open class ProgressTracker(
         positionMs: Long,
         speed: Float,
     ): ReportedStart {
-        parts.started(bookId, positionMs)
         listen.begin(bookId, positionMs, speed)
         logger.info { "🎧 LISTENING SESSION STARTED: book=${bookId.value}, position=$positionMs, speed=$speed" }
         val savedPositionMs = rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = true)
@@ -244,7 +243,7 @@ open class ProgressTracker(
             speed = speed,
             isJump = jumpedMs != null && isSamePlace(positionMs, jumpedMs),
             hasJumped = jumpedMs != null,
-            isStillFinished = stillFinishedAt.spend(bookId, positionMs) || parts.partAt(bookId, positionMs) != null,
+            isStillFinished = stillFinishedAt.spend(bookId, positionMs) || parts.heldAs(bookId) != null,
         )
     }
 
@@ -263,9 +262,10 @@ open class ProgressTracker(
                 bookId = bookId,
                 positionMs = start.positionMs,
                 durationMs = durationMs,
-                savedPositionMs = start.saved.positionMs,
+                savedPositionMs = start.saved?.positionMs ?: start.positionMs,
             )
         }
+        if (start.saved == null) return
         when (val r = save(bookId, start.saved.startedAt(start.speed))) {
             is AppResult.Success -> {
                 consecutivePeriodicFailures.value = 0
@@ -306,7 +306,7 @@ open class ProgressTracker(
         logPausedTransition(bookId, positionMs, priorState)
 
         if (priorState is SessionState.Paused && priorState.bookId == bookId) {
-            saveRestingPlaceLater(bookId, restingPlace(bookId, positionMs, durationMs))
+            saveRestingPlaceLater(bookId, positionMs, durationMs)
             return
         }
         if (parts.isInEndCredits(bookId, positionMs, durationMs)) {
@@ -314,7 +314,7 @@ open class ProgressTracker(
             return
         }
         // A book loaded paused at its rewound start (web and desktop report the load as a pause) keeps the note.
-        val place = placeToSave(bookId, positionMs)
+        val place = placeToSave(bookId, positionMs) ?: return
         places.later(bookId) {
             // Save position immediately
             savePosition(bookId, place.listenedTo(speed))
@@ -364,6 +364,7 @@ open class ProgressTracker(
         val place = placeToSave(bookId, positionMs)
         places.later(bookId) {
             first()
+            if (place == null) return@later
             // Save position locally. Periodic (fires every 5-10s) — gated so a persistent
             // failure is surfaced once, not spammed every tick.
             savePosition(
@@ -394,7 +395,7 @@ open class ProgressTracker(
         }
         listen.foundAt(bookId, positionMs)
         val isJump = isListeningTo(bookId) && jumpedTo.spend(bookId, positionMs)
-        if (isJump && parts.partAt(bookId, positionMs) == null) {
+        if (isJump && parts.heldAs(bookId) == null) {
             saveWherePlaying(bookId, positionMs, speed) { startRelistenIfPlayingAgain(bookId, positionMs, durationMs) }
         } else {
             saveWherePlaying(bookId, positionMs, speed)
@@ -408,13 +409,13 @@ open class ProgressTracker(
     private fun placeIfListening(
         bookId: BookId,
         positionMs: Long,
-    ): Long? = parts.placeIn(bookId, positionMs).positionMs.takeIf { isListeningTo(bookId) }
+    ): Long? = if (isListeningTo(bookId)) parts.placeIn(bookId, positionMs)?.positionMs else null
 
-    /** The place to save for a player at [positionMs], which may still sit at a rewound start ([RewoundStarts]). */
+    /** The place to save for a player at [positionMs], if any: it may still sit at a rewound start ([RewoundStarts]). */
     private fun placeToSave(
         bookId: BookId,
         positionMs: Long,
-    ): KeptPlace = parts.placeIn(bookId, rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = false))
+    ): KeptPlace? = parts.placeIn(bookId, rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = false))
 
     /**
      * Save a place, described by [update], via the repository seam
@@ -637,7 +638,7 @@ open class ProgressTracker(
     ) {
         val session = listen.playing(bookId)
         if (session == null) {
-            saveRestingPlace(bookId, restingPlace(bookId, positionMs, durationMs))
+            restingPlace(bookId, positionMs, durationMs)?.let { saveRestingPlace(bookId, it) }
             return
         }
         val place = placeToSave(bookId, positionMs)
@@ -646,17 +647,20 @@ open class ProgressTracker(
             finishBook(bookId, finalPositionMs = durationMs)
             return
         }
-        savePosition(bookId, place.listenedTo(session.speed))
+        if (place != null) savePosition(bookId, place.listenedTo(session.speed))
     }
 
-    /** What [positionMs] of [durationMs] says about [bookId], which is not playing: where it rests, and since when. */
+    /**
+     * What [positionMs] of [durationMs] says about [bookId], which is not playing: where it rests, and since when. Null
+     * when that is no place to keep.
+     */
     private fun restingPlace(
         bookId: BookId,
         positionMs: Long,
         durationMs: Long,
-    ): PlaybackUpdate.RestingPlace {
+    ): PlaybackUpdate.RestingPlace? {
         listen.foundAt(bookId, positionMs)
-        val place = placeToSave(bookId, positionMs)
+        val place = placeToSave(bookId, positionMs) ?: return null
         val inEndCredits = parts.isInEndCredits(bookId, positionMs, durationMs)
         return PlaybackUpdate.RestingPlace(
             positionMs = if (inEndCredits) durationMs else place.positionMs,
@@ -668,8 +672,10 @@ open class ProgressTracker(
 
     private fun saveRestingPlaceLater(
         bookId: BookId,
-        place: PlaybackUpdate.RestingPlace,
+        positionMs: Long,
+        durationMs: Long,
     ) {
+        val place = restingPlace(bookId, positionMs, durationMs) ?: return
         places.later(bookId) { saveRestingPlace(bookId, place) }
     }
 
@@ -723,7 +729,7 @@ open class ProgressTracker(
             }
             return false
         }
-        val part = parts.partAt(bookId, positionMs)
+        val part = parts.heldAs(bookId)
         when {
             part == null -> {
                 markFinished(bookId, finalPositionMs = durationMs)
@@ -914,7 +920,7 @@ private data class RewoundStart(
 private data class ReportedStart(
     val bookId: BookId,
     val positionMs: Long,
-    val saved: KeptPlace,
+    val saved: KeptPlace?,
     val speed: Float,
     val isJump: Boolean,
     val hasJumped: Boolean,

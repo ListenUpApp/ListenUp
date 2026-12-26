@@ -193,10 +193,12 @@ private class BrowserStartGate(
 private class ServicePlayerController(
     private val player: FakePlayer,
     private val manager: PlaybackManagerImpl,
+    private val give: (audioId: Long) -> Unit,
 ) : PlaybackController by AudioPlayerController(player, manager) {
     override fun stop() = player.releasePlayer()
 
     override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) {
+        prepareResult.audioId?.let(give)
         player.load([])
         player.setSpeed(prepareResult.resumeSpeed)
         manager.updateSpeed(prepareResult.resumeSpeed)
@@ -301,7 +303,7 @@ internal class JumpRig(
                     playbackController =
                         reachedLate(
                             if (serviceSaves) {
-                                ServicePlayerController(player, manager)
+                                ServicePlayerController(player, manager, ::sessionGives)
                             } else {
                                 AudioPlayerController(
                                     player,
@@ -317,6 +319,7 @@ internal class JumpRig(
             },
             positionRepository = positions,
             playingParts = { tracker.parts },
+            errorBus = errorBus,
             partsOnRecord = realPartsOnRecord(db),
         ).also { it.nowMs = clockMs }
     val jump =
@@ -387,7 +390,9 @@ internal class JumpRig(
         idle(ms)
         player.advancePosition(player.positionMs.value + ms)
         testScope.runCurrent()
-        if (isServiceUp) tracker.onPositionUpdate(checkNotNull(session.session.currentBookId), playheadMs, speed = 1f)
+        if (isServiceUp && player.state.value == PlaybackState.Playing) {
+            tracker.onPositionUpdate(checkNotNull(session.session.currentBookId), player.positionMs.value, speed = 1f)
+        }
         testScope.runCurrent()
     }
 
@@ -402,6 +407,46 @@ internal class JumpRig(
                     tracker.onBookFinished(bookId, player.positionMs.value, BOOK_MS)
                 }
             }
+        val _ = session.scope.launch { player.positionMs.collect { stopsAtTheEndOfThePart() } }
+    }
+
+    /** Android's session answers with a new queue. What sounds under another name is paused first, and says so at once. */
+    private fun sessionGives(audioId: Long) =
+        tracker.parts.handOver(audioId) {
+            if (player.state.value == PlaybackState.Playing) {
+                player.pause()
+                appHears(PlaybackState.Paused)
+                serviceReports(isPlaying = false)
+            }
+        }
+
+    /** The part the service takes the audio for, or null for the book itself. */
+    val soundsAs: PlayingPart? get() = manager.currentBookId.value?.let(tracker.parts::heldAs)
+
+    /** Android's service stops the player at the end of the part, whatever the app shows. */
+    private fun stopsAtTheEndOfThePart() {
+        val part = soundsAs?.takeIf { it.isAtEnd(player.positionMs.value) } ?: return
+        if (player.state.value != PlaybackState.Playing) return
+        player.pause()
+        player.seekTo(part.stopMs)
+    }
+
+    /** A headset, the lock screen or a car says Play. It reaches the player itself, through the session's own rule. */
+    fun headsetPlays() {
+        soundsAs
+            ?.startsOverAt(player.positionMs.value, hasEnded = player.state.value == PlaybackState.Ended)
+            ?.let(player::seekTo)
+        player.play()
+        testScope.runCurrent()
+        // The service tells the app the place a moment later, and as it plays.
+        manager.updatePosition(player.positionMs.value)
+        testScope.runCurrent()
+    }
+
+    /** A headset, the lock screen or a car says Pause. */
+    fun headsetPauses() {
+        player.pause()
+        testScope.runCurrent()
     }
 
     private fun rewindsPlayer(reporter: PlaybackProgressReporter) {
@@ -418,9 +463,13 @@ internal class JumpRig(
         manager.setPlaying(state == PlaybackState.Playing)
     }
 
+    private var wasPlaying: Boolean? = null
+
     private fun serviceReports(isPlaying: Boolean) {
+        if (!isServiceUp || isPlaying == wasPlaying) return
+        wasPlaying = isPlaying
         val bookId = manager.currentBookId.value ?: return
-        val positionMs = manager.currentPositionMs.value
+        val positionMs = player.positionMs.value
         if (isPlaying) {
             tracker.onPlaybackStarted(bookId, positionMs, speed = 1f, durationMs = BOOK_MS)
         } else {

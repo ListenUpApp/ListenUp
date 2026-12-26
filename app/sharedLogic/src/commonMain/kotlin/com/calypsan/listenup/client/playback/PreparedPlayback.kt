@@ -37,6 +37,8 @@ data class PreparedPlayback(
     val coverHash: String? = null,
     /** Whether the server could convert every file this device can't play; a downloaded book never asks it. */
     val serverConversion: ServerConversion = ServerConversion.COVERED,
+    /** Names this audio to [PlayingParts.handOver] once the player has it. */
+    val audioId: Long? = null,
 )
 
 /**

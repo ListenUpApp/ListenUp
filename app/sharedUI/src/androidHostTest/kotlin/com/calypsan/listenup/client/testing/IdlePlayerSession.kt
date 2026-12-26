@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.testing
 
+import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
@@ -48,6 +49,7 @@ internal fun idlePlayerSession(scope: CoroutineScope): PlayerSession =
         authSession = mock(MockMode.autoUnit),
         sleepTimer = SleepTimerManager(scope = scope),
         parts = PlayingParts(),
+        errorBus = ErrorBus(),
         playbackPreferences =
             mock<PlaybackPreferences>(MockMode.autoUnit) {
                 every { observeDefaultPlaybackSpeed() } returns flowOf(PlaybackPreferences.DEFAULT_PLAYBACK_SPEED)

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.testing
 
+import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.appfunctions.book
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -84,6 +85,7 @@ internal class SlowStartRig(
             authSession = mock<AuthSession> { every { authState } returns MutableStateFlow(AuthState.Initializing) },
             sleepTimer = SleepTimerManager(scope = scope),
             parts = PlayingParts(),
+            errorBus = ErrorBus(),
             playbackPreferences =
                 mock<PlaybackPreferences> {
                     every { observeDefaultPlaybackSpeed() } returns flowOf(PlaybackPreferences.DEFAULT_PLAYBACK_SPEED)
