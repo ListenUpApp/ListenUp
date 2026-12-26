@@ -90,7 +90,7 @@ internal class HeldBookResume(
     ): ResumePlan {
         val newer = if (startAtMs == null) newerPositionFromElsewhere(bookId) else null
         val isPlayedAsNow = newer == null || newer.readingOrderEntryId == parts.of(bookId)?.run { entryId.value }
-        if (newer?.isFinished == true || !isPlayedAsNow) return ResumePlan.DecideByLoad
+        if (!isPlayedAsNow || (newer != null && isOver(newer))) return ResumePlan.DecideByLoad
         if (newer != null) ownPositionStamp = newer.effectiveLastPlayedAtMs
         val target = (startAtMs ?: newer?.positionMs)?.coerceIn(0L, (durationMs - 1).coerceAtLeast(0L))
         return if (streamUrlsHaveLapsed(bookId)) {
@@ -108,7 +108,7 @@ internal class HeldBookResume(
     fun startOnPlay(loaded: PlayerSessionState.Loaded): PlaybackStart {
         val part = parts.of(loaded.bookId)
         if (part != null && loaded.phase == PlayerPhase.Finished) return PlaybackStart.At(part.startMs)
-        val isOver = newerPositionFromElsewhere(loaded.bookId)?.isFinished == true || isAtItsEnd(loaded.bookId)
+        val isOver = newerPositionFromElsewhere(loaded.bookId)?.let(::isOver) == true || isAtItsEnd(loaded.bookId)
         val pending = pendingStart.value.takeUnless { loaded.phase == PlayerPhase.Finished } ?: PlaybackStart.Resume
         return if (pending == PlaybackStart.Resume && !isOver && goesOn(loaded.bookId)) PlaybackStart.GoOn else pending
     }
@@ -141,10 +141,18 @@ internal class HeldBookResume(
         val row = savedPosition.value?.takeIf { it.bookId == bookId.value } ?: return null
         val own = ownPositionStamp ?: return null
         if (row.effectiveLastPlayedAtMs <= own) return null
-        // That the book was finished says nothing of where the listener is in a part of it.
-        val isFinish = row.isFinished && parts.of(bookId) == null
-        return row.takeIf { isFinish || (!row.isFinished && !isAtThePlayhead(row)) }
+        return when {
+            isOver(row) -> row
+
+            // Only the finish of the book: that says nothing of where the listener is in a part of it.
+            row.isFinished && row.readingOrderEntryId == null -> null
+
+            else -> row.takeUnless(::isAtThePlayhead)
+        }
     }
+
+    /** Whether [row] leaves nothing to go on with: the finish of a book is one of the book itself, not of a part of it. */
+    private fun isOver(row: PlaybackPosition): Boolean = row.isFinished && parts.of(BookId(row.bookId)) == null
 
     /** Whether the engine streams [bookId] from signed URLs that have lapsed, or will within the margin. */
     private fun streamUrlsHaveLapsed(bookId: BookId): Boolean {
