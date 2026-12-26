@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.library.components
 
+import com.calypsan.listenup.client.design.components.narratorLine
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -483,7 +484,7 @@ private fun BookGrid(
                         BookCard(
                             cover = gridItem.book.toCoverModel(),
                             onClick = { onBookClick(bookId) },
-                            narrators = gridItem.book.narratorNames.ifBlank { null },
+                            narratorLine = narratorLine(gridItem.book.narratorNames, gridItem.book.narratedByAi),
                             libraryStatus = bookStatus[gridItem.book.id],
                             downloadPhase = downloadPhases[bookId],
                             progressUnderTitle = progressUnderTitle,

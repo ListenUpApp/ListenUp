@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.home
 
+import com.calypsan.listenup.client.design.components.narratorLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +48,6 @@ import listenup.composeapp.generated.resources.home_series_book_length
 import listenup.composeapp.generated.resources.home_series_length
 import listenup.composeapp.generated.resources.home_welcome_body
 import listenup.composeapp.generated.resources.home_welcome_headline
-import listenup.composeapp.generated.resources.library_card_read_by
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -127,9 +127,9 @@ private fun CandidateIdentity(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            next.narratorNames?.takeIf { it.isNotBlank() }?.let { narrators ->
+            narratorLine(next.narratorNames, next.narratedByAi)?.let { line ->
                 Text(
-                    text = stringResource(Res.string.library_card_read_by, narrators),
+                    text = line,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

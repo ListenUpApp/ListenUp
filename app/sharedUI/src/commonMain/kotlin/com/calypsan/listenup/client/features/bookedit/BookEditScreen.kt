@@ -38,6 +38,7 @@ import com.calypsan.listenup.client.features.bookedit.components.ClassificationS
 import com.calypsan.listenup.client.features.bookedit.components.IdentifiersSection
 import com.calypsan.listenup.client.features.bookedit.components.IdentityHeader
 import com.calypsan.listenup.client.features.bookedit.components.LibrarySection
+import com.calypsan.listenup.client.features.bookedit.components.NarratedByAiRow
 import com.calypsan.listenup.client.features.bookedit.components.PublishingSection
 import com.calypsan.listenup.client.features.bookedit.components.SeriesSection
 import com.calypsan.listenup.client.features.bookedit.components.StudioCard
@@ -311,6 +312,16 @@ private fun SingleColumnCardsLayout(
                 },
                 onAddRoleSection = { onEvent(BookEditUiEvent.AddRoleSection(it)) },
                 onRemoveRoleSection = { onEvent(BookEditUiEvent.RemoveRoleSection(it)) },
+                canClearRole = state::canClearRole,
+                narratedByAi = state.narratedByAi,
+                narratorOptions = {
+                    NarratedByAiRow(
+                        checked = state.narratedByAi,
+                        note = state.aiNarrationNote,
+                        support = state.aiNarrationSupport,
+                        onCheckedChange = { onEvent(BookEditUiEvent.NarratedByAiChanged(it)) },
+                    )
+                },
             )
         }
 
@@ -486,6 +497,16 @@ private fun TwoColumnCardsLayout(
                         },
                         onAddRoleSection = { onEvent(BookEditUiEvent.AddRoleSection(it)) },
                         onRemoveRoleSection = { onEvent(BookEditUiEvent.RemoveRoleSection(it)) },
+                        canClearRole = state::canClearRole,
+                        narratedByAi = state.narratedByAi,
+                        narratorOptions = {
+                            NarratedByAiRow(
+                                checked = state.narratedByAi,
+                                note = state.aiNarrationNote,
+                                support = state.aiNarrationSupport,
+                                onCheckedChange = { onEvent(BookEditUiEvent.NarratedByAiChanged(it)) },
+                            )
+                        },
                     )
                 }
 

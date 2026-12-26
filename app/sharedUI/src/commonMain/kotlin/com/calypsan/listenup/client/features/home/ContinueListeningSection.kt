@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.home
 
+import com.calypsan.listenup.client.design.components.narratorLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +41,6 @@ import listenup.composeapp.generated.resources.home_continue_listening
 import listenup.composeapp.generated.resources.home_card_by_author
 import listenup.composeapp.generated.resources.home_in_library
 import listenup.composeapp.generated.resources.library_card_progress_a11y
-import listenup.composeapp.generated.resources.library_card_read_by
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.runtime.key
@@ -229,7 +229,7 @@ internal fun HomeBookCard(
             BookCard(
                 cover = book.toCoverModel(),
                 onClick = { if (selection.isActive) selection.onToggle(book.bookId) else onOpenBook(book.bookId) },
-                narrators = if (isWide) book.narratorNames else null,
+                narratorLine = if (isWide) narratorLine(book.narratorNames, book.narratedByAi) else null,
                 libraryStatus =
                     BookCardStatus.InProgress(
                         fraction = book.progress,
@@ -262,9 +262,7 @@ internal fun homeCardLabel(
     listOfNotNull(
         book.title,
         book.authorNames.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.home_card_by_author, it) },
-        book.narratorNames
-            ?.takeIf { withNarrator && it.isNotBlank() }
-            ?.let { stringResource(Res.string.library_card_read_by, it) },
+        if (withNarrator) narratorLine(book.narratorNames, book.narratedByAi) else null,
         stringResource(Res.string.library_card_progress_a11y, book.progressPercent),
         if (needsConnection) {
             stringResource(Res.string.home_needs_connection_a11y)

@@ -34,7 +34,7 @@ class BookCardLibraryStatusTest {
                         coverHash = null,
                     ),
                 onClick = {},
-                narrators = "Kate Reading, Michael Kramer",
+                narratorLine = "Read by Kate Reading, Michael Kramer",
                 libraryStatus = status,
                 progressUnderTitle = progressUnderTitle,
             )
