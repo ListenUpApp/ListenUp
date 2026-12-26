@@ -72,6 +72,16 @@ internal class ConnectionEvidence {
     }
 
     /**
+     * Drop every failure so far. For when the device gets its network back: what failed without one says nothing
+     * about the server.
+     */
+    fun forgetFailures() {
+        consecutiveFailures.value = 0
+        callsWhileOpen.value = 0
+        lastDownAt.value = null
+    }
+
+    /**
      * The timeout a call should actually run under, given what the transport has just proved.
      *
      * Evidence used to be write-only: the engine recorded that the socket was dead and then

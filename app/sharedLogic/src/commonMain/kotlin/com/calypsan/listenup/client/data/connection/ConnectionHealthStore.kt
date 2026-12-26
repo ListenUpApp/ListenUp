@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -47,7 +49,8 @@ private val logger = KotlinLogging.logger {}
  * probe) proves Reachable, and only a newer network-class failure proves Unreachable. A down
  * firehose **by itself is not evidence**: the stream can wedge while unary traffic works fine
  * (the false-permanent-offline production bug), and the supervisor's probes produce authoritative
- * evidence within seconds either way.
+ * evidence within seconds either way. Failures from before the device got its network back are no
+ * evidence either, and are dropped the moment it does.
  *
  * Precedence — [ConnectionHealth.SessionExpired] > [ConnectionHealth.Unreachable] >
  * [ConnectionHealth.Outdated] > [ConnectionHealth.Healthy]. [ConnectionHealth.Unreachable] has no
@@ -147,6 +150,12 @@ internal class ConnectionHealthStore(
         }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, ConnectionHealth.Healthy)
 
     init {
+        scope.launch {
+            networkMonitor.onlineFlow
+                .drop(1)
+                .filter { online -> online }
+                .collect { evidence.forgetFailures() }
+        }
         // Re-arm the auth-report dedup on every return to Authenticated — mirrors
         // ConnectionIssueReporter's init, generalized to a StateFlow<AuthState>. A guarded
         // per-item try/catch keeps the collector alive across a transient failure instead of

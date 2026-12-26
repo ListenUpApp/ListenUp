@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.seconds
 
 private fun authed() = AuthState.Authenticated(UserId("u1"), SessionId("s1"))
 
@@ -125,6 +126,37 @@ class ConnectionHealthStoreTest :
                     // heals the reading the instant it happens.
                     evidence.reportUp()
                     awaitItem() shouldBe ConnectionHealth.Healthy
+
+                    cancelAndConsumeRemainingEvents()
+                }
+            }
+        }
+
+        test("a failure from before the network came back says nothing about the server now") {
+            runTest {
+                val engineState = SyncEngineState()
+                engineState.setConnection(ConnectionState.Disconnected(reason = "closed"))
+                val network = FakeNetworkMonitor(initialOnline = true)
+                val evidence = ConnectionEvidence()
+                val store =
+                    backgroundScope.buildStore(engineState = engineState, networkMonitor = network, evidence = evidence)
+
+                store.state.test {
+                    awaitItem() shouldBe ConnectionHealth.Healthy
+
+                    network.online.value = false
+                    repeat(CONSECUTIVE_FAILURES_TO_OPEN) { evidence.reportDown() }
+                    advanceTimeBy(3_200)
+                    awaitItem().shouldBeInstanceOf<ConnectionHealth.Unreachable>()
+
+                    network.online.value = true
+                    awaitItem() shouldBe ConnectionHealth.Healthy
+                    evidence.boundFor(15.seconds) shouldBe 15.seconds
+
+                    // A failure from here on is news again.
+                    evidence.reportDown()
+                    advanceTimeBy(3_200)
+                    awaitItem().shouldBeInstanceOf<ConnectionHealth.Unreachable>()
 
                     cancelAndConsumeRemainingEvents()
                 }
