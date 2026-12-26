@@ -35,6 +35,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -246,6 +247,17 @@ class ReadingOrderEditorTest {
 
         composeRule.onNodeWithText("Add books from Cosmere").assertDoesNotExist()
         composeRule.onNodeWithText("Add books needs a newer server").assertIsDisplayed()
+    }
+
+    @Test
+    fun `on an older server Add books stays at the end of its line`() {
+        render(EditorFixtures.ready().copy(editing = tooOld))
+
+        val button = composeRule.onAllNodesWithText("Add books", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
+        val heading = composeRule.onNodeWithText("Books · 6").getUnclippedBoundsInRoot()
+        val reason = composeRule.onNodeWithText("Needs ListenUp server 0.9.21 or newer", useUnmergedTree = true)
+        button.left shouldBeGreaterThan heading.right
+        abs((reason.getUnclippedBoundsInRoot().right - button.right).value) shouldBeLessThan 2f
     }
 
     @Test

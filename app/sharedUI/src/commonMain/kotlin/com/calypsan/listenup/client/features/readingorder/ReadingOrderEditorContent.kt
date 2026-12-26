@@ -434,7 +434,11 @@ private fun BooksHeading(
         if (editing.isAvailable) {
             AddBooksButton(isEnabled = true, onClick = onAddBooks)
         } else {
-            UnavailableControl(name = stringResource(Res.string.series_order_add_books), availability = editing) {
+            UnavailableControl(
+                name = stringResource(Res.string.series_order_add_books),
+                availability = editing,
+                alignment = Alignment.End,
+            ) {
                 AddBooksButton(isEnabled = false, onClick = {})
             }
         }

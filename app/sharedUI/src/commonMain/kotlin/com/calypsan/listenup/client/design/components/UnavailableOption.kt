@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -243,6 +244,7 @@ private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): St
  * @param name What the option is called, as its own label says it.
  * @param control The control, drawn disabled; it is only a picture here, so its own semantics are left out.
  * @param value The option's value, when the control shows one.
+ * @param alignment The side of the screen the control sits at, which the reason under it, usually wider, keeps to.
  */
 @Composable
 fun UnavailableControl(
@@ -250,6 +252,7 @@ fun UnavailableControl(
     availability: FeatureAvailability,
     modifier: Modifier = Modifier,
     value: String? = null,
+    alignment: Alignment.Horizontal = Alignment.Start,
     control: @Composable () -> Unit,
 ) {
     val haptics = LocalHaptics.current
@@ -267,6 +270,7 @@ fun UnavailableControl(
                         explain?.invoke()
                     },
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            horizontalAlignment = alignment,
         ) {
             Box(
                 Modifier.clearAndSetSemantics {
