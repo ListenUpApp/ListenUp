@@ -15,6 +15,7 @@ import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.playback.EnginePlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerEngine
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.client.test.db.createInMemoryTestDatabase
 import com.calypsan.listenup.server.module
@@ -51,17 +52,7 @@ internal class DiWiredClientFixture private constructor(
     val koin: KoinApplication,
 ) : AutoCloseable {
     override fun close() {
-        @Suppress("MagicNumber")
-        server.stop(gracePeriodMillis = 100, timeoutMillis = 500)
-        // The Ktor Koin plugin starts the global Koin context via install(Koin).
-        // server.stop() triggers the application-stop hook that calls stopKoin(), but
-        // the timing is not guaranteed within the grace/timeout window. Explicitly
-        // stopping here is a no-op when the hook already ran and ensures co-resident
-        // tests that call startKoin() (e.g. KoinTestRuleTest) never see a stale
-        // global context.
-        if (GlobalContext.getKoinApplicationOrNull() != null) {
-            stopKoin()
-        }
+        stop(server)
         // The session is created at start and collects for the life of its scope; Koin does not cancel scopes.
         koin.koin.get<CoroutineScope>(named(PLAYER_SCOPE)).cancel()
         koin.close()
@@ -111,19 +102,37 @@ internal class DiWiredClientFixture private constructor(
             val port = runBlocking { server.engine.resolvedConnectors() }.first().port
             val baseUrl = "http://127.0.0.1:$port"
 
+            // A graph that can't be built must not leave the server, and the global Koin it started, to later specs.
             val koin =
-                koinApplication {
-                    allowOverride(true)
-                    modules(sharedModules(ProfileHome.Original) + testOverrides(baseUrl))
-                }
+                runCatching {
+                    koinApplication {
+                        allowOverride(true)
+                        modules(sharedModules(ProfileHome.Original) + testOverrides(baseUrl))
+                    }
+                }.onFailure { stop(server) }.getOrThrow()
 
             return DiWiredClientFixture(server, koin)
         }
 
+        private fun stop(server: EmbeddedServer<*, *>) {
+            @Suppress("MagicNumber")
+            server.stop(gracePeriodMillis = 100, timeoutMillis = 500)
+            // The Ktor Koin plugin starts the global Koin context via install(Koin).
+            // server.stop() triggers the application-stop hook that calls stopKoin(), but
+            // the timing is not guaranteed within the grace/timeout window. Explicitly
+            // stopping here is a no-op when the hook already ran and ensures co-resident
+            // tests that call startKoin() (e.g. KoinTestRuleTest) never see a stale
+            // global context.
+            if (GlobalContext.getKoinApplicationOrNull() != null) {
+                stopKoin()
+            }
+        }
+
         /**
          * The only test doubles in the graph: an in-memory Room database, a
-         * fixed-URL [ServerConfig], the player engine a platform module would
-         * bind, and the player's scope. Declared after `sharedModules` so they override the production bindings.
+         * fixed-URL [ServerConfig], the player engine and progress tracker a platform
+         * module would bind, and the player's scope. Declared after `sharedModules` so they
+         * override the production bindings.
          *
          * `allowOverride(true)` is set on the [koinApplication] because Koin 4.2.1's
          * [module] function has no per-module `override` parameter.
@@ -140,6 +149,15 @@ internal class DiWiredClientFixture private constructor(
                 // sharedModules alone does not: the engine, what is playing, and whether this device keeps downloads.
                 single<PlayerEngine> { FakePlayerEngine() }
                 single<PlaybackStateProvider> { EnginePlaybackStateProvider(get()) }
+                // The player and the loaded book share the tracker's record of which part is playing.
+                single {
+                    ProgressTracker(
+                        downloadRepository = get(),
+                        positionRepository = get(),
+                        scope = get(named(PLAYER_SCOPE)),
+                        errorBus = get(),
+                    )
+                }
                 // playerModule runs the session on Dispatchers.Main, which a headless JVM does not have; the
                 // session is created at start, so without this every graph build fails or depends on which spec
                 // last called setMain. One thread keeps the session's main-thread confinement.

@@ -38,8 +38,10 @@ import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.client.download.DownloadService
 import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlaybackController
 import com.calypsan.listenup.client.playback.PlayerEngine
+import com.calypsan.listenup.client.playback.PlayingParts
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.error.ErrorBus
@@ -117,6 +119,9 @@ class KoinModuleVerifyTest :
                         PlaybackPositionRepository::class,
                         PlaybackPrepareRepository::class,
                         ProgressTracker::class,
+                        // Which part is playing: read off the tracker inline, not bound on its own.
+                        PlayingParts::class,
+                        PartsOnRecord::class,
                         HomeRepository::class,
                         BookAvailability::class,
                         FeatureAvailabilities::class,
