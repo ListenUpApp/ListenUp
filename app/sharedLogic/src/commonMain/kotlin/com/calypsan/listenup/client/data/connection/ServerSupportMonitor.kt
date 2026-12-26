@@ -66,6 +66,8 @@ internal class ServerSupportMonitor(
     private val answer = MutableStateFlow<Answer?>(null)
     private val questions = Channel<Unit>(Channel.CONFLATED)
 
+    override val isKnown: Boolean get() = store.serverAbilities.value != null
+
     override fun supports(feature: ServerFeature): Boolean = store.serverAbilities.value?.contains(feature) == true
 
     override fun observe(feature: ServerFeature): Flow<Boolean> =

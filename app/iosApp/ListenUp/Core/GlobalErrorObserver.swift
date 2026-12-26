@@ -58,11 +58,11 @@ final class GlobalErrorObserver {
     }
 
     /// Whether nothing went wrong: a save that went through with something left out or still to come, or something this
-    /// server is too old for.
+    /// server is too old for, or that has to wait for the first connection to it.
     private static func saysItAll(_ error: any AppError) -> Bool {
         error is TransportErrorChapterTitlesNotKept || error is TransportErrorPhotoPositionNotKept
             || error is TransportErrorImageNotUploaded || error is TransportErrorImageUploadQueued
-            || error is TransportErrorServerTooOld
+            || error is TransportErrorServerTooOld || error is TransportErrorServerNeverReached
     }
 
     /// Whether the shared alert presents this error. A refused delete because another book shares the folder is

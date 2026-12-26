@@ -58,6 +58,13 @@ struct GlobalErrorObserverTests {
         #expect(alert.message == nil)
     }
 
+    @Test func aServerThatWasNeverReachedIsNotCalledAFault() async throws {
+        let error = TransportErrorServerNeverReached(correlationId: nil, debugInfo: nil)
+        let alert = try await alert(for: error)
+        #expect(alert.title == "Connect to your server to change this.")
+        #expect(alert.message == nil)
+    }
+
     @Test func aFailureKeepsItsTitle() async throws {
         let error = TransportErrorNetworkUnavailable(correlationId: nil, debugInfo: nil)
         let alert = try await alert(for: error)

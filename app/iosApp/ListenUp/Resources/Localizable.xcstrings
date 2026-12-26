@@ -16303,6 +16303,17 @@
         }
       }
     },
+    "error.transport_server_never_reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your server to change this."
+          }
+        }
+      }
+    },
     "error.transport_server_too_old": {
       "extractionState": "manual",
       "localizations": {

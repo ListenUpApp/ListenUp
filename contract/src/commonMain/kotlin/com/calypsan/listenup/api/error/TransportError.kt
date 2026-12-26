@@ -158,6 +158,23 @@ sealed interface TransportError : AppError {
     }
 
     /**
+     * What was asked needs something of the server, and the app was never connected to it, so nobody knows yet whether
+     * it can. Client-local, like [ServerTooOld], and nothing was changed or queued. [debugInfo] names the feature.
+     */
+    @Serializable
+    @SerialName("TransportError.ServerNeverReached")
+    data class ServerNeverReached(
+        override val correlationId: String? = null,
+        override val debugInfo: String? = null,
+    ) : TransportError {
+        override val message: String = "Connect to your server to change this."
+        override val code: String = "TRANSPORT_SERVER_NEVER_REACHED"
+        override val isRetryable: Boolean = false
+
+        override fun withCorrelationId(id: String?): AppError = copy(correlationId = id)
+    }
+
+    /**
      * A save went through but the new cover or photo did not reach the server, and the server will not
      * take it as it is (a refusal, not a bad connection): nothing is queued, so re-saving the image
      * is the way to try again. Client-local, raised by an edit screen's save outcome, never by the

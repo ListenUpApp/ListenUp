@@ -181,7 +181,8 @@ internal class ReadingOrderRepositoryImpl(
         seriesId: SeriesId,
         name: String,
     ): AppResult<ReadingOrderId> =
-        offlineEditor.editTogether {
+        // An order that can never be filled is of no use, and everyone would see it.
+        edits.refusalOfBooks() ?: offlineEditor.editTogether {
             checkedName(seriesId.value, name).mapSuspend { valid ->
                 val id = ReadingOrderId(Uuid.random().toString())
                 val now = currentEpochMilliseconds()

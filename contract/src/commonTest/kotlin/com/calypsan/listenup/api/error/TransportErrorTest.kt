@@ -81,6 +81,14 @@ class TransportErrorTest :
             err.withCorrelationId("c-1") shouldBe err.copy(correlationId = "c-1")
         }
 
+        test("ServerNeverReached says to connect, and trying again before that is no use") {
+            val err = TransportError.ServerNeverReached()
+            err.message shouldBe "Connect to your server to change this."
+            err.code shouldBe "TRANSPORT_SERVER_NEVER_REACHED"
+            err.isRetryable shouldBe false
+            err.withCorrelationId("c-1") shouldBe err.copy(correlationId = "c-1")
+        }
+
         test("ServerTooOld says what is needed, and trying again is no use") {
             val err = TransportError.ServerTooOld()
             err.message shouldBe "This needs a newer ListenUp server."

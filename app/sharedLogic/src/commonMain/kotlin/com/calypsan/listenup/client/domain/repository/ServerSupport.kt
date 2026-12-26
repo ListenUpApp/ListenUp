@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
  * stands while the server is out of reach and across restarts.
  */
 internal interface ServerSupport {
+    /** Whether the connected server has ever said what it supports. Until it has, a "no" from [supports] is a guess. */
+    val isKnown: Boolean
+
     /** Whether the connected server supports [feature], as last known. */
     fun supports(feature: ServerFeature): Boolean
 

@@ -143,6 +143,7 @@
     "transport_data_malformed": "Server response was malformed.",
     "transport_contract_mismatch": "The app and server versions don't match.",
     "transport_server_too_old": "This needs a newer ListenUp server.",
+    "transport_server_never_reached": "Connect to your server to change this.",
     "sync_not_found": "The requested item could not be found.",
     "auth_session_expired": "Your session expired. Please sign in again.",
     "auth_credentials_unavailable": "This device's secure storage isn't available right now. Try again in a moment.",
