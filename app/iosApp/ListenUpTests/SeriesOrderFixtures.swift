@@ -131,7 +131,8 @@ enum SeriesOrderFixture {
         name: String = "Cosmere", books: [BookListItem] = books, order: SeriesOrderUi = .builtIn(),
         childSeries: [ChildSeriesUi] = [], bookSections: [SeriesBookSection] = [], resume: SeriesResumeUi? = nil,
         progress: [BookId: BookProgressInProgress] = [:], finished: Set<BookId> = [],
-        canMakeOrders: Bool = false, newOrder: NewOrderUi? = nil, nudge: NewBooksNudgeUi? = nil,
+        canMakeOrders: Bool = false, makingOrders: any FeatureAvailability = FeatureAvailabilityAvailable.shared,
+        newOrder: NewOrderUi? = nil, nudge: NewBooksNudgeUi? = nil,
         ancestors: [SeriesCrumb] = []
     ) -> SeriesDetailUiStateReady {
         SeriesDetailUiStateReady(
@@ -142,7 +143,8 @@ enum SeriesOrderFixture {
             resumeTarget: resume.map { BookId(value: $0.bookId) },
             ancestors: ancestors, childSeries: childSeries, bookSections: bookSections, resumeBook: resume,
             order: order,
-            canMakeOrders: canMakeOrders, newOrder: newOrder, nudge: nudge, canEditMetadata: false, isOnline: true
+            canMakeOrders: canMakeOrders, makingOrders: makingOrders, newOrder: newOrder, nudge: nudge,
+            canEditMetadata: false, isOnline: true
         )
     }
 

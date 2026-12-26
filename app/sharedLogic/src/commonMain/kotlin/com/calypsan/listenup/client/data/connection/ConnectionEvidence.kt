@@ -116,6 +116,11 @@ internal class ConnectionEvidence {
                     is TransportError.OutcomeUnknown,
                     -> reportDown()
 
+                    // Decided on this side, without asking the server.
+                    is TransportError.ServerTooOld,
+                    is TransportError.ServerNeverReached,
+                    -> Unit
+
                     else -> reportUp()
                 }
             }

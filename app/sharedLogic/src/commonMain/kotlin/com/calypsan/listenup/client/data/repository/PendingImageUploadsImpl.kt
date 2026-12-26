@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.data.repository
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
+import com.calypsan.listenup.client.data.connection.lacks
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.core.image.photoVersionOf
 import com.calypsan.listenup.api.dto.image.ImageFrame
@@ -11,7 +12,6 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.PendingImageUploadDao
 import com.calypsan.listenup.client.data.local.db.PendingImageUploadEntity
 import com.calypsan.listenup.client.data.remote.ImageApiContract
-import com.calypsan.listenup.client.data.sync.lacks
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.ImageStorage

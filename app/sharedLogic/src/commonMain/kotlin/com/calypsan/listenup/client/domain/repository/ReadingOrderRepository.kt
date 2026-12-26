@@ -44,6 +44,10 @@ internal interface ReadingOrderRepository : ReadingOrderParts {
     /**
      * Makes an empty order on [seriesId] and returns its id. Fails with `InvalidName`, or `NameAlreadyExists` when
      * the series has another order by that name, before writing anything. Following it is a separate [choose].
+     *
+     * A server that takes no books into an order gets none either: that fails with
+     * [com.calypsan.listenup.api.error.TransportError.ServerTooOld], or with
+     * [com.calypsan.listenup.api.error.TransportError.ServerNeverReached] before the server was ever reached.
      */
     suspend fun create(
         seriesId: SeriesId,
@@ -71,7 +75,7 @@ internal interface ReadingOrderRepository : ReadingOrderParts {
      * is held for review, fails with [com.calypsan.listenup.api.error.BookError.HeldForReview] and adds none.
      *
      * They may come from outside the order's series, if the server allows that; otherwise it fails with
-     * [com.calypsan.listenup.api.error.TransportError.ContractMismatch] and adds none.
+     * [com.calypsan.listenup.api.error.TransportError.ServerTooOld] and adds none.
      */
     suspend fun addBooks(
         id: ReadingOrderId,

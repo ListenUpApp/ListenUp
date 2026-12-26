@@ -26,6 +26,7 @@ struct SeriesEditAccessTests {
             resumeBook: nil,
             order: .builtIn(),
             canMakeOrders: false,
+            makingOrders: FeatureAvailabilityAvailable.shared,
             newOrder: nil,
             nudge: nil,
             canEditMetadata: canEditMetadata,

@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerSupport
+import com.calypsan.listenup.client.domain.version.Semver
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,9 @@ private val LONGEST_RETRY_WAIT = 5.minutes
 /** How many questions in a row a connected server may leave open before its version answers for it. */
 private const val QUESTIONS_BEFORE_VERSION_COUNTS = 3
 
+/** The last server that doesn't list what it supports. The version of a later one doesn't tell, only its answer does. */
+private val LAST_JUDGED_BY_VERSION = Semver(major = 0, minor = 9, patch = 21)
+
 /**
  * The [ServerSupport] answer, from what the server said last ([store]), and what keeps that current: it asks the
  * server again whenever the app connects to it, when a response carries another version than the one it knows
@@ -42,8 +46,10 @@ private const val QUESTIONS_BEFORE_VERSION_COUNTS = 3
  * noticed without restarting the app.
  *
  * While the app is connected and the server hasn't answered, it keeps asking, with a growing wait in between. A server
- * that leaves [QUESTIONS_BEFORE_VERSION_COUNTS] questions open is judged by the version its responses carry, so that
- * nothing waits for its answer forever; the questions go on, and a real answer replaces that judgment.
+ * too old to list what it supports ([LAST_JUDGED_BY_VERSION]) is judged by the version its responses on this
+ * connection carry ([sawVersion]) once it has left [QUESTIONS_BEFORE_VERSION_COUNTS] questions open, so that nothing
+ * waits for it forever; the questions go on, and a real answer replaces that judgment. A newer one is never judged: it
+ * may well support what it was taken not to, and an edit refused on such a guess is lost.
  *
  * It asks at the active address, which away from home is the remote one.
  */
@@ -58,7 +64,10 @@ internal class ServerSupportMonitor(
     ConnectedServerAnswer,
     ServerSupportRefresh {
     private val answer = MutableStateFlow<Answer?>(null)
+    private val seen = MutableStateFlow<SeenVersion?>(null)
     private val questions = Channel<Unit>(Channel.CONFLATED)
+
+    override val isKnown: Boolean get() = store.serverAbilities.value != null
 
     override fun supports(feature: ServerFeature): Boolean = store.serverAbilities.value?.contains(feature) == true
 
@@ -77,6 +86,23 @@ internal class ServerSupportMonitor(
 
     override fun askAgain() {
         val _ = questions.trySend(Unit)
+    }
+
+    /**
+     * A response carried [version]. It counts for the connection that is open now and no other: before the next one
+     * opens the server may have been updated, and on an iPhone opening it tells no version.
+     */
+    fun sawVersion(version: String) {
+        val engine = engineState.value
+        if (engine.connection is ConnectionState.Connected) seen.value = SeenVersion(version, engine.connectionCount)
+    }
+
+    /** The version the server's responses have carried since this connection opened, or null when none has yet. */
+    fun versionOnThisConnection(): String? {
+        val engine = engineState.value
+        return seen.value
+            ?.takeIf { engine.connection is ConnectionState.Connected && it.connection == engine.connectionCount }
+            ?.version
     }
 
     /** Starts keeping the answer current. Call once at app start. */
@@ -149,8 +175,8 @@ internal class ServerSupportMonitor(
      */
     private suspend fun countByVersion() {
         val engine = engineState.value
-        val version = peerVersion.value ?: return
-        if (engine.connection !is ConnectionState.Connected || abilities() != null) return
+        val version = versionOnThisConnection() ?: return
+        if (!listsNothing(version) || abilities() != null) return
         val known = store.serverAbilities.value
         val judged =
             known?.takeIf { it.version == version }
@@ -163,6 +189,10 @@ internal class ServerSupportMonitor(
         val _ = keep(judged, engine.connectionCount)
     }
 
+    /** Whether a server of [version] is too old to list what it supports. One that can't be read may be newer. */
+    private fun listsNothing(version: String): Boolean =
+        Semver.parseOrNull(version)?.let { it <= LAST_JUDGED_BY_VERSION } == true
+
     /** Keeps [abilities] as what the server said on [connection]; false when they are another server's. */
     private suspend fun keep(
         abilities: ServerAbilities,
@@ -174,6 +204,11 @@ internal class ServerSupportMonitor(
         answer.value = Answer(abilities, connection, peerVersion = peerVersion.value)
         return true
     }
+
+    private data class SeenVersion(
+        val version: String,
+        val connection: Int,
+    )
 
     /** What the server said on [connection], while its responses carried [peerVersion]. */
     private data class Answer(

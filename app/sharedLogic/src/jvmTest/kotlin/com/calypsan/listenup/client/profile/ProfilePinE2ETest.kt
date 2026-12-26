@@ -139,6 +139,8 @@ private class Device(
             lock = lock,
             serverSupport =
                 object : ServerSupport {
+                    override val isKnown = true
+
                     override fun supports(feature: ServerFeature) = supportsPins
 
                     override fun observe(feature: ServerFeature): Flow<Boolean> = flowOf(supportsPins)

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.remote
 
 import com.calypsan.listenup.api.contractJson
+import com.calypsan.listenup.client.core.TypedAppErrorException
 import com.calypsan.listenup.client.data.remote.RpcFailureClassifier.isDeadRpcClient
 import com.calypsan.listenup.client.data.remote.RpcFailureClassifier.isPreDeliveryTransportFailure
 import com.calypsan.listenup.client.data.remote.RpcFailureClassifier.isWsHandshake401
@@ -311,6 +312,9 @@ internal class RpcProxyCache<T : Any>(
                     // A downstream truncation/abort on a HEALTHY generation — propagate the consumer's own
                     // throwable unchanged. No invalidate, no OutcomeUnknown rewrap.
                     throw e.cause
+                } catch (e: TypedAppErrorException) {
+                    // Refused on this side ([KnownCallsRpcClient]) before anything was sent: the connection is fine.
+                    throw e
                 } catch (e: Throwable) {
                     if (e.isCallerCancellation()) throw e
                     e
@@ -430,6 +434,11 @@ internal class RpcProxyCache<T : Any>(
         block: suspend (T) -> R,
     ): R {
         when {
+            // Refused on this side ([KnownCallsRpcClient]) before anything was sent: the connection is fine.
+            e is TypedAppErrorException -> {
+                throw e
+            }
+
             // Stale-session handshake 401 — refresh + rebuild, then retry once (or surface if refresh fails).
             isWsHandshake401(e) -> {
                 return retryAfterAuthRefresh(

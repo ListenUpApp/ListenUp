@@ -6,7 +6,6 @@ import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.ReadingOrderError
-import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.local.db.BookSeriesCrossRef
 import com.calypsan.listenup.client.data.local.db.ChapterEntity
@@ -339,9 +338,9 @@ class ReadingOrderPartWritesTest :
 
         // ── What the server can take ────────────────────────────────────────────
 
-        for ([case, abilities] in [
-            "never reached" to null,
-            "without parts" to serverWithout(ServerFeature.READING_ORDER_PARTS),
+        for ([case, abilities, refusal] in [
+            Triple("never reached", null, UNTIL_CONNECTED),
+            Triple("without parts", serverWithout(ServerFeature.READING_ORDER_PARTS), TOO_OLD),
         ]) {
             test("a server $case gets no part: every write is refused, with nothing changed or queued") {
                 withParts {
@@ -353,13 +352,13 @@ class ReadingOrderPartWritesTest :
 
                     server.serverAbilities.value = abilities
 
-                    orders.addParts(RO, [story(1)]).refusedByServer()
-                    orders.changePart(RO, part, story(2)).refusedByServer()
-                    orders.splitBook(RO, entries.first().id, [story(1)], keepsBook = false).refusedByServer()
-                    orders.restorePart(RO, removed, after = null).refusedByServer()
-                    orders.markPartFinished(part).refusedByServer()
-                    orders.markPartNotFinished(part).refusedByServer()
-                    orders.setPartMark(part, PartMark(finishedAtMs = 1)).refusedByServer()
+                    orders.addParts(RO, [story(1)]).refused(refusal)
+                    orders.changePart(RO, part, story(2)).refused(refusal)
+                    orders.splitBook(RO, entries.first().id, [story(1)], keepsBook = false).refused(refusal)
+                    orders.restorePart(RO, removed, after = null).refused(refusal)
+                    orders.markPartFinished(part).refused(refusal)
+                    orders.markPartNotFinished(part).refused(refusal)
+                    orders.setPartMark(part, PartMark(finishedAtMs = 1)).refused(refusal)
 
                     entries() shouldBe entries
                     queuedKinds() shouldContainExactly queued
@@ -385,6 +384,48 @@ class ReadingOrderPartWritesTest :
                 val _ = orders.addParts(RO, [story(1)]).value()
 
                 entries().map { it.label() } shouldContainExactly ["a", "b", "Story 1"]
+            }
+        }
+
+        test("a server too old to edit an order's books refuses that, and still takes its new name") {
+            withParts {
+                orders.addBooks(RO, [BookId("a"), BookId("b")]).value() shouldBe 2
+                val entries = entries()
+                val queued = queuedKinds()
+                server.serverAbilities.value = serverWithout(ServerFeature.EDIT_READING_ORDER)
+
+                orders.addBooks(RO, [NOVEL]).refusedByServer()
+                orders.restoreBook(RO, NOVEL, after = null).refusedByServer()
+                orders.removeEntry(RO, entries.first().id).refusedByServer()
+                orders.reorder(RO, entries.map { it.id }.reversed()).refusedByServer()
+
+                entries() shouldBe entries
+                queuedKinds() shouldContainExactly queued
+                orders.rename(RO, "Publication order").value()
+            }
+        }
+
+        test("no order is made on a server that couldn't fill it") {
+            withParts {
+                server.serverAbilities.value = serverWithout(ServerFeature.EDIT_READING_ORDER)
+
+                orders.create(SeriesId("saga"), "Mine").refusedByServer()
+
+                orders
+                    .observeReadingOrders()
+                    .first()
+                    .orders
+                    .map { it.name } shouldContainExactly ["Ultimate"]
+                queuedKinds() shouldBe emptyList()
+            }
+        }
+
+        test("before the server was ever reached, an edit of books says to connect, not that the server is too old") {
+            withParts {
+                server.serverAbilities.value = null
+
+                orders.addBooks(RO, [NOVEL]).refused(UNTIL_CONNECTED)
+                orders.create(SeriesId("saga"), "Mine").refused(UNTIL_CONNECTED)
             }
         }
 
@@ -601,6 +642,11 @@ private fun AppResult<*>.refusedAsInvalid() {
     shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<ReadingOrderError.InvalidInput>()
 }
 
-private fun AppResult<*>.refusedByServer() {
-    shouldBeInstanceOf<AppResult.Failure>().error.shouldBeInstanceOf<TransportError.ContractMismatch>()
+private const val TOO_OLD = "This needs a newer ListenUp server."
+private const val UNTIL_CONNECTED = "Connect to your server to change this."
+
+private fun AppResult<*>.refused(message: String) {
+    shouldBeInstanceOf<AppResult.Failure>().error.message shouldBe message
 }
+
+private fun AppResult<*>.refusedByServer() = refused(TOO_OLD)

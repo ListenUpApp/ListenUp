@@ -208,6 +208,8 @@ internal class KtorApiClientFactory(
      * Defaults to a no-op so test call sites unrelated to version capture don't need updating.
      */
     private val onPeerVersion: suspend (version: String, api: String) -> Unit = { _, _ -> },
+    /** Called with the server's version off every response, changed or not. */
+    private val onEveryVersion: (version: String) -> Unit = {},
     /**
      * Test-only engine override. `null` (production) selects the platform-default
      * engine; tests inject a `MockEngine` so the real client configuration —
@@ -252,7 +254,7 @@ internal class KtorApiClientFactory(
 
         val config: HttpClientConfig<*>.() -> Unit = {
             installListenUpErrorHandling()
-            installPeerVersionCapture(onPeerVersion)
+            installPeerVersionCapture(onEveryVersion, onPeerVersion)
 
             install(ContentNegotiation) {
                 json(appJson)

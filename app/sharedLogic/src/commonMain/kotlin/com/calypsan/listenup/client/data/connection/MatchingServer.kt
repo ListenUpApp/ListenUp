@@ -31,6 +31,8 @@ internal object MatchingServer :
 
     override fun abilities(): ServerAbilities = everything
 
+    override val isKnown: Boolean = true
+
     override fun supports(feature: ServerFeature): Boolean = true
 
     override fun observe(feature: ServerFeature): Flow<Boolean> = flowOf(true)

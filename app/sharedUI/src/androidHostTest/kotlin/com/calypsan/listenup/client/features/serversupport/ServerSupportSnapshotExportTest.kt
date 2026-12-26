@@ -1,25 +1,14 @@
 package com.calypsan.listenup.client.features.serversupport
 
-import com.calypsan.listenup.client.testing.setOptionContent
 import com.calypsan.listenup.client.features.chaptereditor.chapterMarkerHeaders
 import com.calypsan.listenup.client.features.chaptereditor.ChapterMarkerActions
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -32,12 +21,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.unit.dp
-import androidx.test.platform.app.InstrumentationRegistry
 import com.calypsan.listenup.client.design.image.decodePhotosWithBitmapFactory
 import com.calypsan.listenup.client.design.image.pngFile
 import com.calypsan.listenup.client.design.image.restoreCoil
 import com.calypsan.listenup.client.design.image.startKoinForContributorPhotos
-import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.features.bookdetail.components.MarkCompleteDialog
@@ -54,7 +41,6 @@ import com.calypsan.listenup.client.features.settings.search.searchViewModel
 import com.calypsan.listenup.client.playback.BedtimeSettings
 import com.calypsan.listenup.client.presentation.contributoredit.ContributorEditForm
 import com.calypsan.listenup.client.presentation.contributoredit.ContributorEditUiState
-import com.calypsan.listenup.client.testing.UnderStatusBar
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -66,9 +52,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-
-/** How dark Android makes what is behind a dialog, out of 255 (`backgroundDimAmount` 0.32). */
-private const val DIM = 82
 
 /** A dialog with text fields never settles in Robolectric's wider windows. */
 private const val NARROW = "en-rUS-w320dp-h844dp-xhdpi"
@@ -216,12 +199,6 @@ class ServerSupportSnapshotExportTest {
     @Test
     @Config(qualifiers = NARROW)
     fun finishedNew() = finished("9-mark-finished-new", start = FeatureAvailability.Available, finish = FeatureAvailability.Available)
-
-    private fun needs(
-        version: String?,
-        isAdmin: Boolean = false,
-        runs: String = "0.9.1",
-    ) = FeatureAvailability.NeedsNewerServer(version, serverVersion = runs, isAdmin = isAdmin)
 
     private fun settings(
         name: String,
@@ -386,38 +363,7 @@ class ServerSupportSnapshotExportTest {
     private fun show(
         isDark: Boolean = false,
         content: @Composable () -> Unit,
-    ) = composeRule.setOptionContent {
-        UnderStatusBar(height = 32.dp) {
-            ListenUpTheme(darkTheme = isDark, dynamicColor = false) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content)
-            }
-        }
-    }
+    ) = composeRule.showForPicture(isDark, content)
 
-    /**
-     * The whole screen, with the menus that live in windows of their own. Robolectric puts a dialog's window in the
-     * corner and doesn't dim what is behind it, so a dialog is drawn where a phone shows it.
-     */
-    private fun save(name: String) {
-        composeRule.waitForIdle()
-        val dialogs = composeRule.onAllNodes(isDialog())
-        val screen =
-            if (dialogs.fetchSemanticsNodes().isEmpty()) {
-                InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-            } else {
-                val page =
-                    composeRule
-                        .onAllNodes(isRoot())
-                        .onFirst()
-                        .captureToImage()
-                        .asAndroidBitmap()
-                val dialog = dialogs.onFirst().captureToImage().asAndroidBitmap()
-                page.copy(Bitmap.Config.ARGB_8888, true).also { screen ->
-                    val canvas = Canvas(screen)
-                    canvas.drawColor(Color.argb(DIM, 0, 0, 0))
-                    canvas.drawBitmap(dialog, (page.width - dialog.width) / 2f, (page.height - dialog.height) / 2f, null)
-                }
-            }
-        File(dir, "$name.png").outputStream().use { screen.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun save(name: String) = composeRule.savePicture(File(dir, "$name.png"))
 }

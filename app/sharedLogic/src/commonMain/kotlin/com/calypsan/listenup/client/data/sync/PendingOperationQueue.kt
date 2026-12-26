@@ -233,12 +233,13 @@ private fun AuthError.isAboutTheSession(): Boolean =
     }
 
 /**
- * True when a terminal failure is the server's verdict that the op did NOT land: a 4xx, or a typed domain
- * error the server returned. Every other transport failure that reaches Terminal is no such verdict — a lost
- * response ([TransportError.OutcomeUnknown]) or an unparseable 2xx ([TransportError.ContractMismatch],
- * [TransportError.DataMalformed]) may well have been applied.
+ * True when a terminal failure proves that the op did NOT land: a 4xx or a typed domain error the server
+ * returned, or [TransportError.ServerTooOld], for which nothing was sent. Every other transport failure that
+ * reaches Terminal proves nothing: a lost response ([TransportError.OutcomeUnknown]) or an unparseable 2xx
+ * ([TransportError.ContractMismatch], [TransportError.DataMalformed]) may well have been applied.
  */
-private fun AppError.isRefusal(): Boolean = this !is TransportError || this is TransportError.Server4xx
+private fun AppError.isRefusal(): Boolean =
+    this !is TransportError || this is TransportError.Server4xx || this is TransportError.ServerTooOld
 
 /**
  * Classify a drain failure against the budget contract. Unreachable failures ([TransportError.NetworkUnavailable],
@@ -248,8 +249,9 @@ private fun AppError.isRefusal(): Boolean = this !is TransportError || this is T
  * [AuthError], such as [AuthError.PermissionDenied], is the server's verdict on the op and dead-letters. A
  * provably-sent-but-lost-response ([TransportError.OutcomeUnknown]) parks on a declared-idempotent channel
  * (safe to re-send) and dead-letters otherwise. A server-answered retryable failure (5xx) or a sanitized
- * escaped-exception fault ([InternalError], usually transient server trouble) burns budget. Everything else
- * non-retryable (4xx, malformed) dead-letters immediately.
+ * escaped-exception fault ([InternalError], usually transient server trouble) burns budget. Everything
+ * else non-retryable dead-letters immediately: a 4xx, a malformed answer, or a server too old for the op
+ * ([TransportError.ServerTooOld]), which only the server's own answer on this connection says.
  */
 private fun classifyFailure(
     error: AppError,
@@ -819,7 +821,7 @@ internal class PendingOperationQueue(
                         entity.copy(
                             lastAttemptAt = nowMillis(),
                             lastError = error.code,
-                            mayHaveLanded = entity.mayHaveLanded || !error.isPreSend(),
+                            mayHaveLanded = entity.mayHaveLanded || !(error.isPreSend() || error.isRefusal()),
                         ),
                     )
                     logger.warn {

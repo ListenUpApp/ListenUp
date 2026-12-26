@@ -2,13 +2,16 @@ package com.calypsan.listenup.client.presentation.readingorder
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
@@ -60,6 +63,7 @@ class ReadingOrderEditorViewModel internal constructor(
     userRepository: UserRepository,
     permissionsRepository: PermissionsRepository,
     networkMonitor: NetworkMonitor,
+    availabilities: FeatureAvailabilities,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
     private val id = ReadingOrderId(orderId)
@@ -83,11 +87,29 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** The order being edited. */
     val state: StateFlow<ReadingOrderEditorUiState> =
-        combine(contents, inputs, networkMonitor.onlineFlow) { current, input, online ->
+        combine(
+            flow = contents,
+            flow2 = inputs,
+            flow3 = networkMonitor.onlineFlow,
+            flow4 = availabilities.observe(ServerFeature.EDIT_READING_ORDER),
+        ) { current, input, online, editing ->
             when (current) {
-                is ReadingOrderContents.Loading -> ReadingOrderEditorUiState.Loading
-                is ReadingOrderContents.Gone -> ReadingOrderEditorUiState.Gone
-                is ReadingOrderContents.Open -> readyState(current, input, online)
+                is ReadingOrderContents.Loading -> {
+                    ReadingOrderEditorUiState.Loading
+                }
+
+                is ReadingOrderContents.Gone -> {
+                    ReadingOrderEditorUiState.Gone
+                }
+
+                is ReadingOrderContents.Open -> {
+                    readyState(
+                        contents = current,
+                        input = input,
+                        isOnline = online,
+                        editing = editing,
+                    )
+                }
             }
         }.stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderEditorUiState.Loading)
 
@@ -516,6 +538,7 @@ private fun readyState(
     contents: ReadingOrderContents.Open,
     input: EditorInputs,
     isOnline: Boolean,
+    editing: FeatureAvailability,
 ): ReadingOrderEditorUiState.Ready {
     val rows = input.shownRows(contents)
     return ReadingOrderEditorUiState.Ready(
@@ -536,6 +559,7 @@ private fun readyState(
                     }
                 OrderDeletionUi(followers, isDeleting = deletion.isDeleting)
             },
+        editing = editing,
     )
 }
 

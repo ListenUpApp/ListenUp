@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.client.data.connection.ServerAbilities
+import com.calypsan.listenup.client.data.connection.lacks
 
 /*
  * What is left of a request for a server that is known to lack some of its fields. Such a server ignores a field it
@@ -16,9 +17,6 @@ import com.calypsan.listenup.client.data.connection.ServerAbilities
  * A server that was never asked (null) keeps every field: leaving one out on a guess would lose an edit that a newer
  * server takes.
  */
-
-/** Whether the server is known, and known not to support [feature]. */
-internal fun ServerAbilities?.lacks(feature: ServerFeature): Boolean = this != null && feature !in this
 
 /** This patch without the settings [server] can't keep. */
 internal fun UpdateUserPreferencesRequest.supportedBy(server: ServerAbilities?): UpdateUserPreferencesRequest =
