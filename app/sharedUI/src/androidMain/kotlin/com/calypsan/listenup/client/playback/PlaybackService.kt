@@ -214,7 +214,9 @@ class PlaybackService :
         )
     }
 
-    override fun checkPartEnd() = partEnd.check()
+    override fun checkPartEnd() {
+        partEnd.check()
+    }
 
     /** [PlaybackTransport] view of [PlaybackBookkeeper.bookRelativePositionMs]. */
     override fun bookRelativePositionMs(): Long = bookkeeper.bookRelativePositionMs()
@@ -334,15 +336,15 @@ class PlaybackService :
         positionInFileMs: Long,
         onReached: () -> Unit,
     ): () -> Unit {
+        val local = player?.takeIf { mediaItemIndex < it.mediaItemCount } ?: return {}
         val message =
-            player
-                ?.takeIf { mediaItemIndex < it.mediaItemCount }
-                ?.createMessage { _, _ -> onReached() }
-                ?.setLooper(mainLooper)
-                ?.setPosition(mediaItemIndex, positionInFileMs)
-                ?.setDeleteAfterDelivery(false)
-                ?.send()
-        return { message?.cancel() }
+            local
+                .createMessage { _, _ -> onReached() }
+                .setLooper(mainLooper)
+                .setPosition(mediaItemIndex, positionInFileMs)
+                .setDeleteAfterDelivery(false)
+                .send()
+        return { message.cancel() }
     }
 
     private fun pauseAtZeroVolume(local: ExoPlayer) {

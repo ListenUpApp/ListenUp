@@ -110,6 +110,18 @@ private class PartEndRig(
                 ],
         )
 
+    val partEnd =
+        PartEnd(
+            transport = this,
+            timeline = { timeline },
+            wakeAt = { index, ms, reached ->
+                wakesAt = index to ms
+                onReached = reached
+                { wakesAt = null }
+            },
+            publish = { published = it },
+        )
+
     private val player =
         Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, args ->
             when (method.name) {
@@ -131,18 +143,6 @@ private class PartEndRig(
                 }
             }
         } as Player
-
-    val partEnd =
-        PartEnd(
-            transport = this,
-            timeline = { timeline },
-            wakeAt = { index, ms, reached ->
-                wakesAt = index to ms
-                onReached = reached
-                { wakesAt = null }
-            },
-            publish = { published = it },
-        )
 
     fun plays() {
         playWhenReady = true
