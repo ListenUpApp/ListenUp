@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.error.ScanError
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
+import com.calypsan.listenup.server.services.LibraryLayoutLock
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -16,7 +17,7 @@ import kotlin.uuid.Uuid
  * database — the same shape as [WatcherSupervisorPort] next door, and for the same reason.
  */
 interface ScanIssueStore {
-    /** Open issues for [libraryId], oldest first. */
+    /** Open issues for [libraryId] that still hold on disk, oldest first. */
     suspend fun listOpen(libraryId: LibraryId): List<ScanIssue>
 
     /** Stops showing [issueId]. Idempotent. */
@@ -37,6 +38,8 @@ interface ScanIssueStore {
  */
 class ScanIssueRepository(
     private val db: ListenUpDatabase,
+    private val layoutLock: LibraryLayoutLock,
+    private val books: RecordedBooks,
     private val clock: Clock = Clock.System,
 ) : ScanIssueStore {
     /**
@@ -72,6 +75,26 @@ class ScanIssueRepository(
     }
 
     /**
+     * Records each of [sightings] that still holds once no move is under way. The walk behind them ran
+     * without [layoutLock], so it can have caught a book halfway to its new folder and found the old one,
+     * or the new one, without audio.
+     */
+    internal suspend fun recordStanding(
+        libraryId: LibraryId,
+        sightings: List<ScanIssueSighting>,
+    ) {
+        if (sightings.isEmpty()) return
+        layoutLock.withLock {
+            val recheck = ScanIssueRecheck.of(db, books)
+            sightings
+                .filter { recheck.stillStands(it.rootRelPath, it.reason) }
+                .forEach {
+                    record(libraryId = libraryId, rootRelPath = it.rootRelPath, reason = it.reason, detail = it.detail)
+                }
+        }
+    }
+
+    /**
      * Forgets any issue recorded against [rootRelPath] — the folder scanned cleanly this time.
      *
      * The row is deleted rather than marked dismissed: the problem is *gone*, not acknowledged,
@@ -86,7 +109,22 @@ class ScanIssueRepository(
         }
     }
 
-    override suspend fun listOpen(libraryId: LibraryId): List<ScanIssue> =
+    /**
+     * The open issues, less those that are over, which are forgotten here. A scan clears an issue only by
+     * importing its folder, and a folder that is gone is never imported. Asking on every read also covers
+     * issues recorded by earlier versions. It does not wait for a move under way: that could hold the inbox
+     * up for minutes.
+     */
+    override suspend fun listOpen(libraryId: LibraryId): List<ScanIssue> {
+        val open = readOpen(libraryId)
+        if (open.isEmpty()) return open
+        val recheck = ScanIssueRecheck.of(db, books)
+        val [standing, over] = open.partition { recheck.stillStands(it.rootRelPath, it.reason) }
+        over.forEach { clear(libraryId, it.rootRelPath) }
+        return standing
+    }
+
+    private suspend fun readOpen(libraryId: LibraryId): List<ScanIssue> =
         suspendTransaction(db) {
             db.scanIssuesQueries
                 .selectOpen(libraryId.value)
@@ -122,6 +160,13 @@ class ScanIssueRepository(
         }
     }
 }
+
+/** A folder one scan could not import, by its library-relative path. */
+internal data class ScanIssueSighting(
+    val rootRelPath: String,
+    val reason: ScanIssueReason,
+    val detail: String?,
+)
 
 /**
  * Folds a stored reason string back to its enum.
@@ -225,14 +270,15 @@ suspend fun ScanIssueRepository.reconcile(
     if (recorded.isNotEmpty()) {
         importedRelPaths.asSequence().filter { it in recorded }.forEach { clear(libraryId, it) }
     }
-    errors.forEach { error ->
-        error.issuePathOrNull()?.let { absolute ->
-            record(
-                libraryId = libraryId,
-                rootRelPath = relativizeToRoot(absolute, folderRoots),
-                reason = error.toIssueReason(),
-                detail = error.debugInfo,
-            )
+    val sightings =
+        errors.mapNotNull { error ->
+            error.issuePathOrNull()?.let { absolute ->
+                ScanIssueSighting(
+                    rootRelPath = relativizeToRoot(absolute, folderRoots),
+                    reason = error.toIssueReason(),
+                    detail = error.debugInfo,
+                )
+            }
         }
-    }
+    recordStanding(libraryId, sightings)
 }

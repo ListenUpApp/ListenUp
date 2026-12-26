@@ -61,6 +61,8 @@ import com.calypsan.listenup.server.services.ContributorRepository
 import com.calypsan.listenup.server.services.GenreAutoCreator
 import com.calypsan.listenup.server.services.GenreRepository
 import com.calypsan.listenup.server.services.LibraryLayoutLock
+import com.calypsan.listenup.server.services.SqlRecordedBooks
+import com.calypsan.listenup.server.scanner.RecordedBooks
 import com.calypsan.listenup.server.services.LibraryRegistry
 import com.calypsan.listenup.server.services.OrphanParentPurger
 import com.calypsan.listenup.server.services.PendingGenrePromotion
@@ -365,8 +367,9 @@ private fun Module.coverAndPersisterBindings(
     }
     single { DocumentFileLocator(get<ListenUpDatabase>()) }
 
-    // Shared by the persister, the organizer's MoveManifestExecutor and BookDeleter — see LibraryLayoutLock.
+    // Shared by everything that must not overlap a book's move — see LibraryLayoutLock.
     single { LibraryLayoutLock() }
+    single<RecordedBooks> { SqlRecordedBooks(sql = get()) }
 
     single {
         BookPersister(
