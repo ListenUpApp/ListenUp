@@ -468,7 +468,12 @@ extension ServerSupportSnapshotExportTests {
     @Test func readingOrderEditor() async throws {
         for (server, editing) in Self.servers {
             for look in Look.all {
-                try await export("13-reading-order-\(server)", look: look, showing: orderEditor(editing))
+                try await export("13-reading-order-\(server)", look: look, showing: orderEditor(editing)) { hosted in
+                    // At the default size the whole order is on screen.
+                    if look.text != .large || look.size.width > look.size.height {
+                        await scroll(hosted, to: String(localized: "series.order_add_books_button_ios"))
+                    }
+                }
             }
         }
     }
