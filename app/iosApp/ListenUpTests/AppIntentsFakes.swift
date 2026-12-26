@@ -205,6 +205,7 @@ func libraryBook(_ id: String, title: String) -> BookListItem {
         isbn: nil,
         asin: nil,
         abridged: false,
+        narratedByAi: false,
         hasDocuments: false
     )
 }

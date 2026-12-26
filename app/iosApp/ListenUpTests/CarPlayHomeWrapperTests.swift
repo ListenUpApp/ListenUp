@@ -8,8 +8,8 @@ import Testing
 struct CarPlayHomeWrapperTests {
     @Test func itemsMapEveryBookInProgressInOrder() {
         let book = ContinueListeningBook(
-            bookId: "a", title: "A", authorNames: "W", narratorNames: nil, coverPath: nil, coverHash: nil,
-            currentPositionMs: 1, totalDurationMs: 2, lastPlayedAtMs: 0, isDownloaded: false, part: nil
+            bookId: "a", title: "A", authorNames: "W", narratorNames: nil, narratedByAi: false, coverPath: nil,
+            coverHash: nil, currentPositionMs: 1, totalDurationMs: 2, lastPlayedAtMs: 0, isDownloaded: false, part: nil
         )
         let items = CarPlayHomeWrapper.items(from: [
             ContinueListeningItemReady(bookId: "a", book: book),

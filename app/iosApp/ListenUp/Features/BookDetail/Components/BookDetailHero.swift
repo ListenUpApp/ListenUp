@@ -31,6 +31,8 @@ struct BookDetailHero: View {
     let narrators: [CastMember]
     /// Plain narrators string for the VoiceOver summary and the no-contributors fallback.
     let narratorsText: String
+    /// An AI voice reads the book: the line says so, with nobody to open.
+    var narratedByAi = false
     /// The length in hours and minutes ("45 hr 30 min"), see `durationText(ms:)`.
     let duration: String
     let year: Int?
@@ -156,7 +158,12 @@ struct BookDetailHero: View {
 
     @ViewBuilder
     private var narratorsLine: some View {
-        if narrators.count > inlineContributorLimit,
+        if narratedByAi {
+            Text(String(localized: "book.narrated_by_ai"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        } else if narrators.count > inlineContributorLimit,
            let summary = collapsedContributorSummary(names: narrators.map(\.name), limit: inlineContributorLimit) {
             collapsedLine(prefix: String(localized: "book.detail_narrated_by_prefix"), summary: summary)
                 .font(.subheadline)
@@ -237,13 +244,17 @@ struct BookDetailHero: View {
 
     // MARK: - Accessibility
 
+    /// "Narrated by Kate Reading" or "Narrated by AI" in the spoken summary; nil when nobody is known to read it.
+    static func narratedBy(_ narrators: String, narratedByAi: Bool) -> String? {
+        if narratedByAi { return String(localized: "book.narrated_by_ai") }
+        return narrators.isEmpty ? nil : String(localized: .bookDetailNarratedByValue(narrators))
+    }
+
     private var accessibilitySummary: String {
         var parts: [String] = [title]
         if let subtitle, !subtitle.isEmpty { parts.append(subtitle) }
         if !author.isEmpty { parts.append(author) }
-        if !narratorsText.isEmpty {
-            parts.append(String(localized: .bookDetailNarratedByValue(narratorsText)))
-        }
+        if let narratedBy = Self.narratedBy(narratorsText, narratedByAi: narratedByAi) { parts.append(narratedBy) }
         return parts.joined(separator: ", ")
     }
 }

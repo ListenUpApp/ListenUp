@@ -34,6 +34,7 @@ struct BookDetailOrdersTests {
                 coverPath: nil, coverHash: nil, addedAt: Timestamp(epochMillis: 0),
                 updatedAt: Timestamp(epochMillis: 0), description: nil, series: [], publishYear: nil,
                 releaseDate: nil, publisher: nil, language: nil, isbn: nil, asin: nil, abridged: false,
+                narratedByAi: false, narratorsEditedByHand: false,
                 allContributors: [], genres: [], tags: [], hasScanWarning: false, moods: [], audioFiles: [],
                 normalizationGainDb: nil
             ),

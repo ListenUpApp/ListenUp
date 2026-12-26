@@ -325,7 +325,8 @@ struct ServerSupportSnapshotExportTests {
             ),
             roleSections: [], bookProgress: [:], bookCreditedAs: [:], series: [], bookCount: 0,
             totalDuration: ExportedKotlinPackages.kotlin.time.Duration.Companion.shared.ZERO, isDeleting: false,
-            deleteError: nil, canEditMetadata: true, canCurateLibrary: true, photoFraming: Self.framing
+            deleteError: nil, canEditMetadata: true, canCurateLibrary: true, photoFraming: Self.framing,
+            aiVoice: nil
         )
     }
 
