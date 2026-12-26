@@ -196,7 +196,7 @@ internal class PlaceJump(
 
     /** A point for a jump into [bookId] now. While the listener has not settled there, it shares the last one's place. */
     private fun undoPointFor(bookId: BookId): UndoPoint {
-        val heardMs = progressTracker.heardMs(bookId)
+        val heardMs = progressTracker.listen.heardMs(bookId)
         undoPoints.removeAll { !isOwn(it) }
         val earlier = undoPoints.lastOrNull { it.bookId == bookId && heardMs - it.heardMs < HEARD_TO_SETTLE_MS }
         return UndoPoint(
