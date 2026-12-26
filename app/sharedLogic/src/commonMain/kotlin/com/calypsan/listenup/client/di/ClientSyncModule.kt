@@ -193,7 +193,6 @@ internal val clientSyncModule =
                         publicProfileDao = get(),
                         positionDao = get(),
                     ),
-                hasServerAnswered = { get<ConnectedServerAnswer>().abilities() != null },
             )
         }
         single { OfflineEditor(pendingQueue = get(), transactionRunner = get(), authSession = get()) }

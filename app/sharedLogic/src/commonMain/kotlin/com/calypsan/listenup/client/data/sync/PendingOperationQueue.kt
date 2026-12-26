@@ -249,21 +249,15 @@ private fun AppError.isRefusal(): Boolean =
  * [AuthError], such as [AuthError.PermissionDenied], is the server's verdict on the op and dead-letters. A
  * provably-sent-but-lost-response ([TransportError.OutcomeUnknown]) parks on a declared-idempotent channel
  * (safe to re-send) and dead-letters otherwise. A server-answered retryable failure (5xx) or a sanitized
- * escaped-exception fault ([InternalError], usually transient server trouble) burns budget. An op the server is too
- * old for ([TransportError.ServerTooOld]) parks while only an answer from an earlier connection says so, because the
- * server may have been updated since, and dead-letters once this connection's does ([hasServerAnswered]). Everything
- * else non-retryable (4xx, malformed) dead-letters immediately.
+ * escaped-exception fault ([InternalError], usually transient server trouble) burns budget. Everything
+ * else non-retryable dead-letters immediately: a 4xx, a malformed answer, or a server too old for the op
+ * ([TransportError.ServerTooOld]), which only the server's own answer on this connection says.
  */
 private fun classifyFailure(
     error: AppError,
     domainName: String,
-    hasServerAnswered: Boolean,
 ): FailureDisposition =
     when {
-        error is TransportError.ServerTooOld -> {
-            if (hasServerAnswered) FailureDisposition.Terminal else FailureDisposition.Parked
-        }
-
         // Unreachable, or op-independent + pre-delivery (the session lapsed/blipped): the op never reached
         // the server. Park so it re-sends the instant the server or session recovers instead of
         // dead-lettering the edit.
@@ -342,7 +336,6 @@ internal class PendingOperationQueue(
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val transactionRunner: TransactionRunner = PassThroughTransactionRunner,
     private val fitter: OutboxEditFitter = OutboxEditFitter { FittedEdit.Whole },
-    private val hasServerAnswered: () -> Boolean = { true },
 ) {
     // Serializes drain() waves so the class is safe by construction against ANY caller —
     // concurrent drain() calls both reading nextDispatchable() before either deletes its
@@ -750,8 +743,6 @@ internal class PendingOperationQueue(
                     dropped++
                     continue
                 }
-                // Asked before sending: the refusal may rest on what the server said last time.
-                val hasAnswered = hasServerAnswered()
                 when (val result = trySending(entity, op.copy(payload = reduced?.payload ?: op.payload))) {
                     null -> {
                         failures += FailureDisposition.Burn
@@ -764,13 +755,7 @@ internal class PendingOperationQueue(
                     }
 
                     is AppResult.Failure -> {
-                        val failed =
-                            recordFailure(
-                                entity = entity,
-                                op = op,
-                                error = result.error,
-                                hasServerAnswered = hasAnswered,
-                            )
+                        val failed = recordFailure(entity, op, result.error)
                         failures += failed.disposition
                         setAside += failed.setAside
                     }
@@ -824,9 +809,8 @@ internal class PendingOperationQueue(
         entity: PendingOperationV2Entity,
         op: PendingOperation,
         error: AppError,
-        hasServerAnswered: Boolean,
     ): FailedSend {
-        val disposition = classifyFailure(error, op.domainName, hasServerAnswered)
+        val disposition = classifyFailure(error, op.domainName)
         val setAside: Set<String> =
             when (disposition) {
                 FailureDisposition.Parked -> {

@@ -4,9 +4,11 @@ import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.preferences.BedtimePreferencesDto
 import com.calypsan.listenup.api.dto.preferences.UpdateUserPreferencesRequest
+import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
+import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileId
@@ -17,12 +19,14 @@ import com.calypsan.listenup.client.data.sync.domains.OutboxChannels
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.domain.repository.BookRatingRepository
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.client.domain.repository.VerifiedServer
 import com.calypsan.listenup.core.ServerUrl
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -36,6 +40,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val OLD_VERSION = "0.9.1"
+private const val BOOK = "dracula"
 private val BEDTIME_ON = UpdateUserPreferencesRequest(bedtime = BedtimePreferencesDto(enabled = true))
 private val FASTER = UpdateUserPreferencesRequest(defaultPlaybackSpeed = 1.5f)
 
@@ -103,6 +108,37 @@ class ProfileServerSupportTest :
             device.use(ben, bensServer.url) {
                 comeBack()
                 withTimeout(15.seconds) { while (queued() > 0) delay(10.milliseconds) }
+            }
+        }
+
+        test("what the connected server is too old for is refused, asked for directly or from the outbox") {
+            device.use(ben, bensServer.url, OldServer(bensServer.url).bindings) {
+                comeBack()
+                withTimeout(15.seconds) {
+                    while (koin.get<ConnectedServerAnswer>().abilities() == null) delay(10.milliseconds)
+                }
+
+                refreshRatings().shouldBeInstanceOf<TransportError.ServerTooOld>()
+
+                koin.get<BookRatingRepository>().clear(BOOK).shouldBeInstanceOf<AppResult.Success<*>>()
+                withTimeout(15.seconds) { while (failed().isEmpty()) delay(10.milliseconds) }
+                failed() shouldContainExactly ["TRANSPORT_SERVER_TOO_OLD"]
+                koin.get<PendingOperationQueue>().observeFailedOperations().first().forEach {
+                    koin.get<PendingOperationQueue>().dismissOp(it.clientOpId)
+                }
+            }
+        }
+
+        test("a server that was too old when last asked gets the call until it says so again") {
+            val silent = OldServer(bensServer.url).apply { isSilent = true }
+            device.use(ben, bensServer.url, silent.bindings) {
+                koin.get<LocalPreferences>().initializeLocalPreferences()
+                comeBack()
+                koin.get<ServerAbilitiesStore>().serverAbilities.value?.version shouldBe OLD_VERSION
+
+                // The real server behind it answers: it has no such book.
+                val error = refreshRatings()
+                (error is TransportError) shouldBe false
             }
         }
 
@@ -179,6 +215,20 @@ private suspend fun KoinApplication.queue(patch: UpdateUserPreferencesRequest) {
             signal = false,
         )
 }
+
+private suspend fun KoinApplication.refreshRatings(): AppError =
+    koin
+        .get<BookRatingRepository>()
+        .refreshExternal(BOOK)
+        .shouldBeInstanceOf<AppResult.Failure>()
+        .error
+
+private suspend fun KoinApplication.failed(): List<String?> =
+    koin
+        .get<PendingOperationQueue>()
+        .observeFailedOperations()
+        .first()
+        .map { it.lastError }
 
 private suspend fun KoinApplication.queued(): Int =
     koin

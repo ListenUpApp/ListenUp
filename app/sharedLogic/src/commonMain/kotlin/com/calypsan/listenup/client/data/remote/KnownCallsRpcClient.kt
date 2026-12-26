@@ -20,12 +20,14 @@ import kotlinx.rpc.internal.utils.ExperimentalRpcApi
  * Both are refused here before anything is sent, with
  * [com.calypsan.listenup.api.error.TransportError.ServerTooOld].
  *
- * It goes by what the server says it supports ([serverAbilities]) and by [rpcNeeds], never by how a call failed, so a
- * fault on an up-to-date server can't pass for an old one. Until the server has said so, every call goes out.
+ * It goes by what the server has said it supports on this connection ([answer]) and by [rpcNeeds], never by how a call
+ * failed, so a fault on an up-to-date server can't pass for an old one. That also makes the refusal final. Until the
+ * server has answered, every call goes out: what it said on an earlier connection may be from before an update, and a
+ * long wait is better than refusing what it supports.
  */
 internal class KnownCallsRpcClient(
     private val sender: RpcClient,
-    private val serverAbilities: () -> ServerAbilities?,
+    private val answer: () -> ServerAbilities?,
 ) : RpcClient {
     override suspend fun <T> call(call: RpcCall): T {
         refuseUnknown(call)
@@ -43,6 +45,6 @@ internal class KnownCallsRpcClient(
     private fun refuseUnknown(call: RpcCall) {
         val service = call.descriptor.fqName.substringAfterLast('.')
         val needed = rpcNeeds(service, call.callableName) ?: return
-        if (serverAbilities().lacks(needed)) throw TypedAppErrorException(unsupportedByServer(needed).error)
+        if (answer().lacks(needed)) throw TypedAppErrorException(unsupportedByServer(needed).error)
     }
 }

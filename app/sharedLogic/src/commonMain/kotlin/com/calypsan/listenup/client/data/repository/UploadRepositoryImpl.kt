@@ -5,7 +5,7 @@ import com.calypsan.listenup.api.dto.uploads.UploadFinalizeResult
 import com.calypsan.listenup.api.dto.uploads.UploadSessionSummary
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.core.error.ErrorMapper
-import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.connection.lacks
 import com.calypsan.listenup.client.data.connection.unsupportedByServer
 import com.calypsan.listenup.client.data.remote.UploadApiContract
@@ -57,7 +57,7 @@ private val RETRY_BACKOFF = [1.seconds, 4.seconds]
  */
 internal class UploadRepositoryImpl(
     private val api: UploadApiContract,
-    private val server: ServerAbilitiesStore,
+    private val server: ConnectedServerAnswer,
 ) : UploadRepository {
     override fun upload(candidates: List<UploadCandidate>): Flow<UploadStep> =
         channelFlow {
@@ -68,7 +68,7 @@ internal class UploadRepositoryImpl(
                 return@channelFlow
             }
 
-            if (server.serverAbilities.value.lacks(ServerFeature.UPLOAD_BOOKS)) {
+            if (server.abilities().lacks(ServerFeature.UPLOAD_BOOKS)) {
                 send(UploadStep.Failed(unsupportedByServer(ServerFeature.UPLOAD_BOOKS).error))
                 return@channelFlow
             }

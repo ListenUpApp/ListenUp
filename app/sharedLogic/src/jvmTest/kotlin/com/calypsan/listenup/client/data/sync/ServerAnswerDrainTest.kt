@@ -92,7 +92,7 @@ private class DrainRig(
             sender = { op ->
                 sent += op
                 confirms.await()
-                needs?.takeIf { settings.serverAbilities.value.lacks(it) }?.let(::unsupportedByServer)
+                needs?.takeIf { monitor.abilities().lacks(it) }?.let(::unsupportedByServer)
                     ?: AppResult.Success(Unit)
             },
             transactionRunner = RoomTransactionRunner(db),
@@ -103,7 +103,6 @@ private class DrainRig(
                     publicProfileDao = db.publicProfileDao(),
                     positionDao = db.playbackPositionDao(),
                 ),
-            hasServerAnswered = { monitor.abilities() != null },
         )
 
     /** The app's own progress writes, for listening while the last known answer still counts. */
@@ -298,17 +297,32 @@ class ServerAnswerDrainTest :
             }
         }
 
-        test("an edit the server was too old for when last asked waits for what the server says now") {
+        test("an edit goes to a server that was too old for it when last asked and hasn't answered yet") {
             drainTest(knownVersion = "0.9.1") {
                 needs = ServerFeature.BOOK_RATINGS
-                val answered = CompletableDeferred<Unit>()
-                server.answersAfter = answered
-                server.version = "0.9.21"
+                server.answersAfter = CompletableDeferred()
                 val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
 
                 start()
-                until { sent.isNotEmpty() }
-                answered.complete(Unit)
+
+                until { isQueueEmpty() }
+                sent.size shouldBe 1
+                queue.observeFailedOperations().first() shouldBe emptyList()
+            }
+        }
+
+        test("an updated server that doesn't say what it supports gets an edit its older self couldn't take") {
+            drainTest(knownVersion = "0.9.21") {
+                needs = ServerFeature.READING_ORDER_PARTS
+                settings.setPeerServerVersion(version = "0.9.23", api = "v1")
+                server.isUp = false
+
+                start()
+                repeat(6) {
+                    delay(50.milliseconds)
+                    monitor.askAgain()
+                }
+                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
 
                 until { isQueueEmpty() }
                 queue.observeFailedOperations().first() shouldBe emptyList()
@@ -319,9 +333,10 @@ class ServerAnswerDrainTest :
             drainTest(knownVersion = "0.9.1") {
                 needs = ServerFeature.BOOK_RATINGS
                 server.version = "0.9.1"
-                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
 
                 start()
+                until { monitor.abilities() != null }
+                val _ = queue.enqueue(notesChannel, "n1", OpKind.Upsert, "{}", "u1")
                 until { isQueueEmpty() }
 
                 queue.observeFailedOperations().first().map { it.lastError } shouldContainExactly ["TRANSPORT_SERVER_TOO_OLD"]

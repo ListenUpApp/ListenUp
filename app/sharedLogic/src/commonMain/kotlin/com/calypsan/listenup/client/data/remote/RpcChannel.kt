@@ -7,8 +7,8 @@ import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.streaming.RpcEvent
 import com.calypsan.listenup.api.sync.Mutated
 import com.calypsan.listenup.client.core.error.ErrorMapper
+import com.calypsan.listenup.client.data.connection.ConnectedServerAnswer
 import com.calypsan.listenup.client.data.connection.ConnectionEvidence
-import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
 import com.calypsan.listenup.client.data.sync.SyncFrameApplier
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import kotlinx.coroutines.flow.Flow
@@ -272,7 +272,7 @@ internal inline fun <reified S : Any> Module.rpcChannel(policy: RpcPolicy = RpcP
                             )
                         }
                     client.rpc(url).asConnection {
-                        KnownCallsRpcClient(this) { get<ServerAbilitiesStore>().serverAbilities.value }
+                        KnownCallsRpcClient(this) { get<ConnectedServerAnswer>().abilities() }
                             .withService<S>()
                     }
                 },
