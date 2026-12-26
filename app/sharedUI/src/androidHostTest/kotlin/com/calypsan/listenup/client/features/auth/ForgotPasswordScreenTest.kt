@@ -46,6 +46,7 @@ class ForgotPasswordScreenTest {
         onCheckStatus: () -> Unit = {},
         onCompleteReset: (String, String) -> Unit = { _, _ -> },
         onRetry: () -> Unit = {},
+        way: ResetWay = ResetWay.ToSignIn,
     ) {
         composeRule.setContent {
             MaterialTheme {
@@ -56,6 +57,7 @@ class ForgotPasswordScreenTest {
                     onCheckStatus = onCheckStatus,
                     onCompleteReset = onCompleteReset,
                     onRetry = onRetry,
+                    way = way,
                 )
             }
         }
@@ -71,6 +73,39 @@ class ForgotPasswordScreenTest {
         composeRule.onNodeWithText("An admin on this server gets your request and approves it.").assertExists()
         composeRule.onNodeWithText("You enter the code here and pick a new password.").assertExists()
         composeRule.onNodeWithText("Send request").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `on the way to a new PIN the account is named instead of asked for`() {
+        val asked = mutableListOf<String>()
+        setContent(
+            state = ForgotPasswordUiState.EnterEmail,
+            onRequestReset = { asked += it },
+            way = ResetWay.ToNewPin("ada@example.com"),
+        )
+
+        composeRule
+            .onNodeWithText("This resets the password for ada@example.com and signs you out on your other devices.")
+            .assertExists()
+        composeRule.onNodeWithText("Email").assertDoesNotExist()
+        composeRule.onNodeWithText("Send request").performSemanticsAction(SemanticsActions.OnClick)
+
+        asked shouldBe ["ada@example.com"]
+    }
+
+    @Test
+    fun `on the way to a new PIN nothing leads to a sign-in`() {
+        var wentBack = false
+        setContent(
+            state = ForgotPasswordUiState.Denied,
+            onBack = { wentBack = true },
+            way = ResetWay.ToNewPin("ada@example.com"),
+        )
+
+        composeRule.onNodeWithText("Back to Sign In", ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Back").performSemanticsAction(SemanticsActions.OnClick)
+
+        wentBack shouldBe true
     }
 
     @Test

@@ -14,12 +14,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 private val logger = KotlinLogging.logger {}
 
 /** After this many failures in a row a profile is taken to be broken, and its owner may sign in to it afresh. */
 private const val OPENS_BEFORE_BROKEN = 2
+
+/** How long [SharedDevice.lookForNewPin] waits for the server. Whoever types a PIN meanwhile waits with it. */
+private val LOOK_TIMEOUT = 2.seconds
 
 internal val ListedProfile.isBroken get() = failedOpens >= OPENS_BEFORE_BROKEN
 
@@ -112,6 +117,12 @@ internal class SharedDevice(
     /** What [openWithPassword] was given: it proves the new PIN as well. Held until they are in, or give up. */
     private var provenPassword: String? = null
 
+    /**
+     * Whose graph [lookForNewPin] keeps open behind the list. Nobody's library: the next to open is this one, once its
+     * PIN is right, or it closes first.
+     */
+    private var lookingAt: ProfileHome? = null
+
     fun profiles(): List<ListedProfile> = registry.profiles()
 
     /** Whoever's profile is open: in their library, or signed in on the way there. */
@@ -146,6 +157,29 @@ internal class SharedDevice(
             DeviceAnswer.Done
         }
 
+    /**
+     * Asks the server for [home]'s PIN, which may have changed on another device since that library was last open here.
+     * True when this device has a different one now. Its graph stays open, ready for the right PIN, until
+     * [stopLooking] or whatever opens next.
+     */
+    suspend fun lookForNewPin(home: ProfileHome): Boolean =
+        alone {
+            if (!isOnTheList(home)) return@alone false
+            val account = look(home) ?: return@alone false
+            try {
+                val before = lockOf(home).record()
+                val _ = withTimeoutOrNull(LOOK_TIMEOUT) { account.refreshPinBehindTheList() }
+                val now = lockOf(home).record()
+                now != null && now != before
+            } catch (e: SecureStorageUnavailableException) {
+                logger.warn(e) { "Can't tell whether a PIN has changed" }
+                false
+            }
+        }
+
+    /** Closes what [lookForNewPin] left open. */
+    suspend fun stopLooking() = alone { closeLookedAt() }
+
     /** Opens [home] if [pin] is its PIN. */
     suspend fun open(
         home: ProfileHome,
@@ -172,16 +206,51 @@ internal class SharedDevice(
         alone {
             if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
             val account = tryOpen(home) ?: return@alone DeviceAnswer.WontOpen
-            val email = (account.person() ?: listed(home)?.person)?.email
-            val signedIn = email?.let { account.signIn(it, password) }
-            if (signedIn is AppResult.Success) {
-                provenPassword = password
-                stage.value = DeviceStage.SigningIn(home)
-                return@alone DeviceAnswer.Done
-            }
-            graphs.close()
-            (signedIn as? AppResult.Failure)?.let { DeviceAnswer.Failed(it.error) } ?: DeviceAnswer.WontOpen
+            val answer = signInAgain(account, home, password)
+            if (answer == DeviceAnswer.Done) stage.value = DeviceStage.SigningIn(home) else graphs.close()
+            answer
         }
+
+    /** Opens [home]'s graph for the screens that reset its account's password, and for nothing else. */
+    suspend fun startReset(home: ProfileHome): DeviceAnswer =
+        alone {
+            if (!isOnTheList(home)) return@alone DeviceAnswer.NotNow
+            val account = tryOpen(home) ?: return@alone DeviceAnswer.WontOpen
+            account.holdTypedPassword()
+            show(DeviceStage.SigningIn(home))
+            DeviceAnswer.Done
+        }
+
+    /**
+     * The password has been reset, which ended all of its account's sessions: signs its person in again with the new
+     * one. Once done they [choosePin].
+     */
+    suspend fun finishReset(): DeviceAnswer =
+        alone {
+            val home = (stage.value as? DeviceStage.SigningIn)?.home ?: return@alone DeviceAnswer.NotNow
+            val account = graphs.account()
+            val password = account.typedPassword() ?: return@alone DeviceAnswer.PasswordNeeded
+            signInAgain(account, home, password)
+        }
+
+    /** On [DeviceAnswer.Done] the [password] also proves the new PIN they choose next. */
+    private suspend fun signInAgain(
+        account: ProfileAccount,
+        home: ProfileHome,
+        password: String,
+    ): DeviceAnswer {
+        val email = (account.person() ?: listed(home)?.person)?.email ?: return DeviceAnswer.WontOpen
+        return when (val signedIn = account.signIn(email, password)) {
+            is AppResult.Success -> {
+                provenPassword = password
+                DeviceAnswer.Done
+            }
+
+            is AppResult.Failure -> {
+                DeviceAnswer.Failed(signedIn.error)
+            }
+        }
+    }
 
     // endregion
 
@@ -408,9 +477,9 @@ internal class SharedDevice(
         ui.enter(next)
     }
 
-    /** Opens [home]'s graph, or leaves nothing open and counts the failure. */
+    /** Opens [home]'s graph, or leaves nothing open. */
     @Suppress("SuspendFunSwallowedCancellation") // ensureActive passes on this scope's own; see below
-    private suspend fun tryOpen(home: ProfileHome): ProfileAccount? =
+    private suspend fun openGraph(home: ProfileHome): ProfileAccount? =
         try {
             graphs.open(home)
         } catch (e: Exception) {
@@ -418,9 +487,31 @@ internal class SharedDevice(
             currentCoroutineContext().ensureActive()
             logger.error(e) { "Could not open a profile" }
             graphs.close()
-            registry.countFailedOpen(home)
             null
         }
+
+    /** [openGraph], or the one already open behind the list. A failure counts towards the profile being broken. */
+    private suspend fun tryOpen(home: ProfileHome): ProfileAccount? {
+        if (lookingAt == home) {
+            lookingAt = null
+            return graphs.account()
+        }
+        closeLookedAt()
+        return openGraph(home) ?: null.also { registry.countFailedOpen(home) }
+    }
+
+    /** Opens [home] behind the list. A failure doesn't count: nobody asked for their library yet. */
+    private suspend fun look(home: ProfileHome): ProfileAccount? {
+        if (lookingAt == home) return graphs.account()
+        closeLookedAt()
+        return openGraph(home)?.also { lookingAt = home }
+    }
+
+    private suspend fun closeLookedAt() {
+        if (lookingAt == null) return
+        lookingAt = null
+        graphs.close()
+    }
 
     /** Why nobody can be added yet, or null when everyone here has a PIN. */
     private suspend fun whatPinsAreMissing(from: DeviceStage): DeviceAnswer? {

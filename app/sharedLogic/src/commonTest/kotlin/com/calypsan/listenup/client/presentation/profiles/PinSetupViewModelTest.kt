@@ -5,8 +5,11 @@ import com.calypsan.listenup.api.error.ProfileError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
+import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.profile.newPinRecord
+import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.serverRunning
@@ -32,6 +35,15 @@ private const val OLD_PIN = "4071"
 private const val NEW_PIN = "2580"
 private const val OTHER_PIN = "1111"
 private const val PASSWORD = "correct horse"
+private val ada =
+    User(
+        id = UserId("u-ada"),
+        email = "ada@example.com",
+        displayName = "Ada Lane",
+        isAdmin = false,
+        createdAtMs = 0,
+        updatedAtMs = 0,
+    )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PinSetupViewModelTest :
@@ -266,6 +278,58 @@ class PinSetupViewModelTest :
             }
         }
 
+        test("a forgotten password is reset on the way, and proves the new PIN without being typed again") {
+            setup(hasPin = true) {
+                start(PinGoal.OWN_PIN)
+                viewModel.forgotPin()
+                viewModel.forgotPassword()
+                settle()
+                state shouldBe
+                    PinSetupUiState.ResetPassword(email = "ada@example.com", reason = PasswordReason.FORGOT_PIN)
+
+                typed.accepted("a new password")
+                viewModel.passwordReset()
+                settle()
+                signIns shouldContainExactly ["ada@example.com a new password"]
+                typed.value shouldBe null
+                repeat(2) { viewModel.choosePin(NEW_PIN) }
+                settle()
+
+                state shouldBe PinSetupUiState.Saved(isNew = false)
+                account.asked shouldContainExactly ["password a new password"]
+            }
+        }
+
+        test("leaving the reset goes back to the password, and forgets what was typed") {
+            setup(hasPin = true) {
+                start(PinGoal.OWN_PIN)
+                viewModel.forgotPin()
+                viewModel.forgotPassword()
+                settle()
+                typed.accepted("a new password")
+                viewModel.back()
+
+                password().reason shouldBe PasswordReason.FORGOT_PIN
+                typed.value shouldBe null
+                typed.isWanted shouldBe false
+            }
+        }
+
+        test("when signing in fails after the reset, the password is asked for, with why") {
+            setup(hasPin = false) {
+                start(PinGoal.OWN_PIN)
+                viewModel.forgotPassword()
+                settle()
+                typed.accepted("a new password")
+                signInFails = TransportError.NetworkUnavailable()
+                viewModel.passwordReset()
+                settle()
+
+                password().reason shouldBe PasswordReason.NO_PIN_YET
+                password().problem shouldBe PasswordProblem.NO_SERVER
+            }
+        }
+
         test("the password step says when the device goes offline, and when it is back") {
             setup(hasPin = false) {
                 start(PinGoal.OWN_PIN)
@@ -288,7 +352,24 @@ private class Setup(
     val account = FakeAccountPin(lock)
     val network = FakeNetworkMonitor()
     val server = FakeServerSupport()
-    val viewModel by lazy { PinSetupViewModel(account, lock, FakeUserRepository(), network, server) }
+    val typed = TypedPassword()
+    val signIns = mutableListOf<String>()
+    var signInFails: AppError? = null
+    private val users = FakeUserRepository().apply { currentUser.value = ada }
+    val viewModel by lazy {
+        PinSetupViewModel(
+            pins = account,
+            lock = lock,
+            users = users,
+            network = network,
+            serverSupport = server,
+            typedPassword = typed,
+            signIn = { email, password ->
+                signIns += "$email $password"
+                signInFails?.let { AppResult.Failure(it) } ?: AppResult.Success(Unit)
+            },
+        )
+    }
     val state get() = viewModel.state.value
 
     fun settle() {

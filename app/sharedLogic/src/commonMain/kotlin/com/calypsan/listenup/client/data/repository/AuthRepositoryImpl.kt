@@ -190,6 +190,14 @@ internal class AuthRepositoryImpl(
     }
 
     /**
+     * Returns once no refresh is under way. Ending one half-way can lose the token the server has already swapped the
+     * old one for, and presenting the old one after the grace window ends the session.
+     */
+    suspend fun awaitRefresh() {
+        val _ = refreshMutex.withLock { inFlightRefresh }?.await()
+    }
+
+    /**
      * The actual refresh + persist work. Caller (the leader launch above) owns [deferred].
      *
      * A refresh whose reply never arrived ([TransportError.OutcomeUnknown] / [TransportError.Timeout])
@@ -221,6 +229,12 @@ internal class AuthRepositoryImpl(
             logger.info { "Token refresh reply was lost; retrying the same token in $wait (server grace covers it)" }
             delay(wait)
             result = authPublicChannel.call { it.refreshSession(RefreshRequest(token, clientVersion = clientVersion)) }
+        }
+        if (result.refusesToken() && storedRefreshTokenOrNull().let { it != null && it != token }) {
+            // They signed in again while the old session was being refused, as after a password reset. The refusal is
+            // about a session nobody holds any more, and must not end the new one.
+            logger.info { "A refused refresh token has been replaced since; refreshing with the new one" }
+            return performRefresh()
         }
         if (result is AppResult.Success) {
             val session = result.data
@@ -274,6 +288,10 @@ internal val RECENT_REFRESH_WINDOW: Duration = 5.seconds
  */
 internal val LOST_REPLY_RETRY_DELAYS: List<Duration> =
     [2.seconds, 10.seconds, 30.seconds, 1.minutes, 2.minutes, 4.minutes]
+
+/** The server knows the refresh token it was given, or the lack of one, and says no. */
+private fun AppResult<*>.refusesToken(): Boolean =
+    this is AppResult.Failure && (error is AuthError.SessionExpired || error is AuthError.InvalidRefreshToken)
 
 /** The request may have reached the server and its answer never came back. */
 private fun AppResult<*>.isLostReply(): Boolean =

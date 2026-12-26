@@ -250,6 +250,7 @@ private fun editProfileShapes(): Map<String, @Composable () -> Unit> {
                 hadPin = true,
                 onSubmit = { _, _ -> },
                 onForgotPin = {},
+                onForgotPassword = {},
                 onDismiss = {},
             )
         },

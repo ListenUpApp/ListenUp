@@ -36,6 +36,9 @@ import org.jetbrains.compose.web.dom.Text
  * The field values live here rather than per-state, so they survive the state changes that happen
  * underneath them — an address typed in [ForgotPasswordUiState.EnterEmail] must still be there
  * during [ForgotPasswordUiState.Submitting], which is a different state object entirely.
+ *
+ * @param knownEmail Whose password it is, when that isn't a question: it is named instead of asked for.
+ * @param backLabel Names where [onBackToSignIn] leads when that isn't the sign-in.
  */
 @Composable
 fun ForgotPasswordPanel(
@@ -45,20 +48,23 @@ fun ForgotPasswordPanel(
     onCheckStatus: () -> Unit,
     onRetryRequest: () -> Unit,
     onBackToSignIn: () -> Unit,
+    knownEmail: String? = null,
+    backLabel: String = "Back to sign in",
 ) {
+    val back: @Composable () -> Unit = { BackLink(backLabel, onBackToSignIn) }
     when (state) {
         ForgotPasswordUiState.EnterEmail,
         ForgotPasswordUiState.Submitting,
         -> {
-            RequestStep(submitting = state is ForgotPasswordUiState.Submitting, onRequestReset, onBackToSignIn)
+            RequestStep(submitting = state is ForgotPasswordUiState.Submitting, knownEmail, onRequestReset, back)
         }
 
         is ForgotPasswordUiState.AwaitingApproval -> {
-            WaitingStep(onCheckStatus, onBackToSignIn)
+            WaitingStep(onCheckStatus, back)
         }
 
         is ForgotPasswordUiState.EnterCode -> {
-            CodeStep(state, onCompleteReset, onBackToSignIn)
+            CodeStep(state, onCompleteReset, back)
         }
 
         ForgotPasswordUiState.Denied -> {
@@ -68,7 +74,7 @@ fun ForgotPasswordPanel(
                 actionLabel = "Ask again",
                 actionIcon = WebIcon.Lock,
                 onAction = onRetryRequest,
-                onBackToSignIn = onBackToSignIn,
+                back = back,
             )
         }
 
@@ -79,7 +85,7 @@ fun ForgotPasswordPanel(
                 actionLabel = "Sign in",
                 actionIcon = WebIcon.LogIn,
                 onAction = onBackToSignIn,
-                onBackToSignIn = null,
+                back = null,
             )
         }
 
@@ -90,7 +96,7 @@ fun ForgotPasswordPanel(
                 actionLabel = "Try again",
                 actionIcon = WebIcon.Lock,
                 onAction = onRetryRequest,
-                onBackToSignIn = onBackToSignIn,
+                back = back,
             )
         }
     }
@@ -100,10 +106,11 @@ fun ForgotPasswordPanel(
 @Composable
 private fun RequestStep(
     submitting: Boolean,
+    knownEmail: String?,
     onRequestReset: (email: String) -> Unit,
-    onBackToSignIn: () -> Unit,
+    back: @Composable () -> Unit,
 ) {
-    var email by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(knownEmail.orEmpty()) }
 
     // A real <form> for the same reason LoginForm uses one: Enter in a text field submits the form
     // it is in, and no keydown listener reproduces that — implicit submission is driven by real
@@ -120,16 +127,20 @@ private fun RequestStep(
     }) {
         P { Text("We'll ask this server's admin to approve a reset. They'll give you a code to finish with.") }
 
-        Field(
-            label = "Email",
-            value = email,
-            onInput = { email = it },
-            leading = WebIcon.Mail,
-            placeholder = "you@example.com",
-            type = InputType.Email,
-            id = RESET_EMAIL_ID,
-            autocomplete = "username",
-        )
+        if (knownEmail == null) {
+            Field(
+                label = "Email",
+                value = email,
+                onInput = { email = it },
+                leading = WebIcon.Mail,
+                placeholder = "you@example.com",
+                type = InputType.Email,
+                id = RESET_EMAIL_ID,
+                autocomplete = "username",
+            )
+        } else {
+            P { Text("This resets the password for $knownEmail and signs you out on your other devices.") }
+        }
 
         Button(
             kind = ButtonKind.Primary,
@@ -144,7 +155,7 @@ private fun RequestStep(
             Text(if (submitting) "Asking…" else "Ask for a reset")
         }
 
-        BackToSignIn(onBackToSignIn)
+        back()
     }
 }
 
@@ -158,7 +169,7 @@ private fun RequestStep(
 @Composable
 private fun WaitingStep(
     onCheckStatus: () -> Unit,
-    onBackToSignIn: () -> Unit,
+    back: @Composable () -> Unit,
 ) {
     Div(attrs = { classes(FIELDS_CLASS) }) {
         P {
@@ -172,7 +183,7 @@ private fun WaitingStep(
             Text("Check again")
         }
 
-        BackToSignIn(onBackToSignIn)
+        back()
     }
 }
 
@@ -188,7 +199,7 @@ private fun WaitingStep(
 private fun CodeStep(
     state: ForgotPasswordUiState.EnterCode,
     onCompleteReset: (code: String, newPassword: String) -> Unit,
-    onBackToSignIn: () -> Unit,
+    back: @Composable () -> Unit,
 ) {
     var code by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -271,7 +282,7 @@ private fun CodeStep(
             Text(if (state.isCompleting) "Setting new password…" else "Set new password")
         }
 
-        BackToSignIn(onBackToSignIn)
+        back()
     }
 }
 
@@ -283,7 +294,7 @@ private fun OutcomeStep(
     actionLabel: String,
     actionIcon: WebIcon,
     onAction: () -> Unit,
-    onBackToSignIn: (() -> Unit)?,
+    back: (@Composable () -> Unit)?,
 ) {
     Div(attrs = { classes(FIELDS_CLASS) }) {
         if (isError) {
@@ -297,14 +308,17 @@ private fun OutcomeStep(
             Text(actionLabel)
         }
 
-        onBackToSignIn?.let { BackToSignIn(it) }
+        back?.invoke()
     }
 }
 
 @Composable
-private fun BackToSignIn(onBackToSignIn: () -> Unit) {
+private fun BackLink(
+    label: String,
+    onBack: () -> Unit,
+) {
     Div(attrs = { classes("auth-alt") }) {
-        LinkButton("Back to sign in", onClick = onBackToSignIn)
+        LinkButton(label, onClick = onBack)
     }
 }
 

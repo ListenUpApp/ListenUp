@@ -30,6 +30,8 @@ final class DeviceScreensObserver {
     func tryPinAgain() { screens.tryPinAgain() }
     func forgotPin() { screens.forgotPin() }
     func enterPassword(_ password: String) { screens.enterPassword(password: password) }
+    func forgotPassword() { screens.forgotPassword() }
+    func passwordReset() { screens.passwordReset() }
     func signedIn() { screens.signedIn() }
     func choosePin(_ pin: String) { screens.choosePin(pin: pin) }
     func stopAdding() { screens.stopAdding() }
@@ -60,8 +62,13 @@ struct DeviceScreensView: View {
                 }
             case .enterPassword(let password):
                 NavigationStack {
-                    EnterPasswordView(password: password, onPassword: observer.enterPassword, onBack: observer.back)
+                    EnterPasswordView(
+                        password: password, onPassword: observer.enterPassword,
+                        onForgotPassword: observer.forgotPassword, onBack: observer.back
+                    )
                 }
+            case .resetPassword(let email):
+                ResetPasswordView(email: email, onReset: observer.passwordReset, onBack: observer.back)
             case .signIn(let staying, let startsWithNewAccount):
                 JoinDeviceView(
                     staying: staying, startsWithNewAccount: startsWithNewAccount,
@@ -177,15 +184,19 @@ struct EnterPinView: View {
                 if !typeSize.isAccessibilitySize, verticalSizeClass != .compact { ProfileFaceView(face: pin.face) }
                 PinTitle(
                     title: pin.face.shownName,
-                    text: pin.isAlreadyHere
-                        ? String(localized: .profilesPinAlreadyHere(DeviceNoun.current))
-                        : String(localized: "profiles.pin_prompt")
+                    text: prompt
                 )
             } footer: {
                 ProfileQuietButton(title: String(localized: "profiles.pin_forgot"), action: onForgot)
                     .disabled(pin.isChecking)
             }
         }
+    }
+
+    private var prompt: String {
+        if pin.isNewPin { return String(localized: "profiles.pin_is_new") }
+        return pin.isAlreadyHere
+            ? String(localized: .profilesPinAlreadyHere(DeviceNoun.current)) : String(localized: "profiles.pin_prompt")
     }
 
     private var problemText: String? {
@@ -200,6 +211,7 @@ struct EnterPinView: View {
 struct EnterPasswordView: View {
     let password: EnterPasswordValue
     let onPassword: (String) -> Void
+    let onForgotPassword: () -> Void
     let onBack: () -> Void
 
     private var name: String { password.face.firstName }
@@ -208,8 +220,9 @@ struct EnterPasswordView: View {
         Group {
             if password.isOnline {
                 ProfilePasswordStep(
-                    title: title, text: text, label: String(localized: "profiles.password_label"),
-                    problem: password.problem, isBusy: password.isChecking, onPassword: onPassword
+                    title: title, texts: texts, label: String(localized: "profiles.password_label"),
+                    problem: password.problem, isBusy: password.isChecking, onPassword: onPassword,
+                    onForgotPassword: onForgotPassword
                 ) { ProfileFaceView(face: password.face) }
             } else {
                 offline
@@ -224,6 +237,10 @@ struct EnterPasswordView: View {
         case .tooManyTries: String(localized: "profiles.password_locked_title")
         case .noPinYet: String(localized: .profilesPasswordNoPinTitle(name))
         }
+    }
+
+    private var texts: [String] {
+        password.reason == .noPinYet ? [text] : [text, String(localized: "profiles.password_elsewhere")]
     }
 
     private var text: String {
@@ -260,6 +277,24 @@ struct EnterPasswordView: View {
         } actions: {
             Button(action: onBack) { ActionLabel(title: back.titleStyled) }.prominentAction()
         }
+    }
+}
+
+/// The screens that reset a forgotten password, on the graph opened for it.
+private struct ResetPasswordView: View {
+    let email: String
+    let onReset: () -> Void
+    let onBack: () -> Void
+
+    /// Tells `ProfileHost` when these screens are gone: the graph they read closes then.
+    @State private var screens = ProfileHost.shared.openScreens()
+
+    var body: some View {
+        NavigationStack {
+            ForgotPasswordView(way: .toNewPin(email: email, onReset: onReset, onBack: onBack))
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        .onDisappear { screens.wentAway() }
     }
 }
 

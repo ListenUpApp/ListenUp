@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.profile
 
+import com.calypsan.listenup.web.features.auth.ForgotPasswordSession
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.presentation.profile.EditProfileEvent
 import com.calypsan.listenup.client.presentation.profile.EditProfileUiState
@@ -17,8 +19,36 @@ fun fixedPinSetup(
     onStart: () -> Unit = {},
     onSubmit: (String, String) -> Unit = { _, _ -> },
     onForgotPin: () -> Unit = {},
+    onForgotPassword: () -> Unit = {},
+    openReset: () -> ForgotPasswordSession = { fixedReset(MutableStateFlow(ForgotPasswordUiState.EnterEmail)) },
+    onPasswordReset: () -> Unit = {},
+    onBack: () -> Unit = {},
     onClose: () -> Unit = {},
-) = PinSetupSession(MutableStateFlow(offer), state, onStart, onSubmit, onForgotPin, onClose)
+) = PinSetupSession(
+    offer = MutableStateFlow(offer),
+    state = state,
+    onStart = onStart,
+    onSubmit = onSubmit,
+    onForgotPin = onForgotPin,
+    onForgotPassword = onForgotPassword,
+    openReset = openReset,
+    onPasswordReset = onPasswordReset,
+    onBack = onBack,
+    onClose = onClose,
+)
+
+/** A password reset over states a spec moves by hand. */
+fun fixedReset(
+    state: StateFlow<ForgotPasswordUiState>,
+    requestReset: (String) -> Unit = {},
+) = ForgotPasswordSession(
+    state = state,
+    requestReset = requestReset,
+    completeReset = { _, _ -> },
+    checkStatus = {},
+    retryRequest = {},
+    close = {},
+)
 
 /** A session over a state that never changes — the shape specs use in place of the graph. */
 fun fixedEditProfile(

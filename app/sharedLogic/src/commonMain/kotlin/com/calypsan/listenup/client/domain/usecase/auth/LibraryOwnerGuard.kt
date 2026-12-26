@@ -10,6 +10,9 @@ import com.calypsan.listenup.core.SecureStorage
  * offline and sign back in. This guard runs before any OTHER sign-in is persisted and wipes the copy
  * first when the incoming user is not its owner. The user-side twin of [AdoptServerUseCase], which
  * makes the same decision about the server.
+ *
+ * Whoever signs in, [dropConnections] ends what is still connected as the session before: a password reset, for one,
+ * ends that session on the server, which then refuses every call on them.
  */
 internal class LibraryOwnerGuard(
     private val secureStorage: SecureStorage,
@@ -18,6 +21,7 @@ internal class LibraryOwnerGuard(
     private val localSignOut: suspend () -> Unit,
     private val deleteDeviceFiles: suspend () -> Unit,
     private val hasPin: suspend () -> Boolean,
+    private val dropConnections: suspend () -> Unit,
 ) {
     /** Call before the incoming session's user or tokens are written anywhere. */
     suspend fun beforeSignIn(incomingUserId: String) {
@@ -33,6 +37,7 @@ internal class LibraryOwnerGuard(
         }
         // Recorded only after the wipe succeeded: a failed wipe must be retried, not skipped next time.
         secureStorage.save(KEY_LIBRARY_OWNER_USER_ID, incomingUserId)
+        dropConnections()
     }
 
     private companion object {

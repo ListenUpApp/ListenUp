@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.profile
 
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import com.calypsan.listenup.client.presentation.profiles.NewPinProblem
 import com.calypsan.listenup.client.presentation.profiles.PasswordProblem
 import com.calypsan.listenup.client.presentation.profiles.PasswordReason
@@ -94,6 +95,50 @@ class PinDialogTest :
             awaitFrame()
 
             submitted shouldContainExactly [PASSWORD to "2580"]
+        }
+
+        test("a forgotten password is reset in the dialog, for the account it already knows") {
+            val state = MutableStateFlow<PinSetupUiState>(passwordStep)
+            val reset = MutableStateFlow<ForgotPasswordUiState>(ForgotPasswordUiState.EnterEmail)
+            val asked = mutableListOf<String>()
+            var wasReset = false
+            val host = document.createElement("div") as HTMLElement
+            document.body!!.appendChild(host)
+            hosts += host
+            val session =
+                fixedPinSetup(
+                    offer = PinOffer.Add,
+                    state = state,
+                    onForgotPassword = {
+                        state.value = PinSetupUiState.ResetPassword("ada@example.com", PasswordReason.NO_PIN_YET)
+                    },
+                    openReset = { fixedReset(reset, requestReset = { asked += it }) },
+                    onPasswordReset = { wasReset = true },
+                    onBack = { state.value = passwordStep },
+                    onClose = { state.value = PinSetupUiState.Closed },
+                )
+            renderComposable(root = host) {
+                CompositionLocalProvider(LocalToastQueue provides toasts) { PinDialogRoute(session) }
+            }
+            awaitFrame()
+
+            buttonLabelled("Forgot password?").shouldNotBeNull().click()
+            awaitFrame()
+            host.textContent!! shouldContain "This resets the password for ada@example.com"
+            document.getElementById("auth-reset-email").shouldBeNull()
+            buttonLabelled("Ask for a reset").shouldNotBeNull().click()
+            awaitFrame()
+            asked shouldContainExactly ["ada@example.com"]
+
+            buttonLabelled("Back").shouldNotBeNull().click()
+            awaitFrame()
+            document.getElementById("pin-proof").shouldNotBeNull()
+
+            buttonLabelled("Forgot password?").shouldNotBeNull().click()
+            reset.value = ForgotPasswordUiState.Complete
+            awaitFrame()
+            awaitFrame()
+            wasReset shouldBe true
         }
 
         test("PINs that differ send nothing, and only the second is typed again") {

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.profile
 
+import com.calypsan.listenup.api.dto.profile.PinRecord
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
@@ -138,6 +139,8 @@ internal class FakeAccount(
     var onServer: KnownServer? = null
     var typedPassword: String? = DEVICE_PASSWORD
     var pinProvenBy: String? = null
+    var password = DEVICE_PASSWORD
+    var refreshes = 0
 
     override suspend fun person() = signedIn
 
@@ -155,15 +158,27 @@ internal class FakeAccount(
         email: String,
         password: String,
     ): AppResult<Unit> =
-        if (email == signedIn?.email && password == DEVICE_PASSWORD) {
+        if (!offline && email == signedIn?.email && password == this.password) {
             AppResult.Success(Unit)
         } else {
-            AppResult.Failure(AuthError.InvalidCredentials())
+            AppResult.Failure(if (offline) TransportError.NetworkUnavailable() else AuthError.InvalidCredentials())
         }
 
+    private var recordedPin: String? = null
+    private var record: PinRecord? = null
+
+    override suspend fun refreshPinBehindTheList() = refreshPin()
+
     override suspend fun refreshPin(): AppResult<Unit> {
+        refreshes++
         if (offline) return AppResult.Failure(TransportError.NetworkUnavailable())
-        accountPin?.let { lock.keep(newPinRecord(it)) }
+        // The account keeps one record, so a second look at the same PIN finds nothing new.
+        val pin = accountPin
+        if (pin != null && pin != recordedPin) {
+            recordedPin = pin
+            record = newPinRecord(pin)
+        }
+        record?.let { lock.keep(it) }
         return AppResult.Success(Unit)
     }
 

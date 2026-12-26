@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.profiles
 
+import com.calypsan.listenup.client.features.auth.ResetPasswordScreen
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +92,7 @@ enum class PinSetupEnd {
  *
  * @param face Who they are.
  * @param device What to call this device in a sentence: "phone" or "tablet".
+ * @param resetPassword The view model behind the screens that reset a forgotten password. Asked for once they show.
  */
 @Composable
 fun PinSetupScreen(
@@ -97,6 +100,7 @@ fun PinSetupScreen(
     face: ProfileFace,
     device: String,
     viewModel: PinSetupViewModel,
+    resetPassword: @Composable () -> ForgotPasswordViewModel,
     onEnd: (PinSetupEnd) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -114,6 +118,16 @@ fun PinSetupScreen(
                 face = face,
                 device = device,
                 onPassword = viewModel::enterPassword,
+                onForgotPassword = viewModel::forgotPassword,
+                onBack = viewModel::back,
+            )
+        }
+
+        is PinSetupUiState.ResetPassword -> {
+            ResetPasswordScreen(
+                viewModel = resetPassword(),
+                email = now.email,
+                onReset = viewModel::passwordReset,
                 onBack = viewModel::back,
             )
         }
@@ -147,7 +161,7 @@ private fun PinSetupUiState.end(): PinSetupEnd? =
         is PinSetupUiState.Saved -> if (isNew) PinSetupEnd.ADDED else PinSetupEnd.CHANGED
 
         PinSetupUiState.Starting, PinSetupUiState.HandOver, is PinSetupUiState.EnterPassword,
-        is PinSetupUiState.EnterCurrentPin, is PinSetupUiState.ChoosePin,
+        is PinSetupUiState.ResetPassword, is PinSetupUiState.EnterCurrentPin, is PinSetupUiState.ChoosePin,
         -> null
     }
 
@@ -157,6 +171,7 @@ private fun PasswordStep(
     face: ProfileFace,
     device: String,
     onPassword: (String) -> Unit,
+    onForgotPassword: () -> Unit,
     onBack: () -> Unit,
 ) {
     val name = face.firstName
@@ -215,6 +230,7 @@ private fun PasswordStep(
                 problem = state.problem,
                 isBusy = state.isSaving,
                 onPassword = onPassword,
+                onForgotPassword = onForgotPassword,
             )
         } else {
             PinProblemText(
