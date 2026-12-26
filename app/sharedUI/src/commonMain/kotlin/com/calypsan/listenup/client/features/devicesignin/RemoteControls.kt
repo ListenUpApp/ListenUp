@@ -1,12 +1,16 @@
 package com.calypsan.listenup.client.features.devicesignin
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +51,7 @@ internal fun RemoteButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     whyNot: String? = null,
+    icon: ImageVector? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
@@ -59,8 +64,15 @@ internal fun RemoteButton(
         targetValue = if (isFocused) FOCUSED_SCALE else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
     )
-    Box(
-        contentAlignment = Alignment.Center,
+    val content =
+        when {
+            isFocused -> colors.surface
+            whyNot != null -> colors.onSurfaceVariant
+            else -> colors.onSurface
+        }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .graphicsLayer {
@@ -77,14 +89,17 @@ internal fun RemoteButton(
                 }.heightIn(min = 44.dp)
                 .padding(horizontal = Spacing.xl, vertical = 10.dp),
     ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = content,
+            )
+        }
         Text(
             text = text,
-            color =
-                when {
-                    isFocused -> colors.surface
-                    whyNot != null -> colors.onSurfaceVariant
-                    else -> colors.onSurface
-                },
+            color = content,
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
         )
     }

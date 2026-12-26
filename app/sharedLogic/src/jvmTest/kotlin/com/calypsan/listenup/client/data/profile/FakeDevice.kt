@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.io.files.Path
@@ -40,6 +41,7 @@ internal class FakeDevice(
         Path(SystemTemporaryDirectory, "device-${Uuid.random()}").also { SystemFileSystem.createDirectories(it) },
     val storage: InMemorySecureStorage = InMemorySecureStorage(),
     private val opensAtStart: ProfileHome? = annasHome,
+    private val alwaysAsks: Boolean = false,
 ) : ProfileGraphs,
     ProfileUi {
     val steps = mutableListOf<String>()
@@ -64,6 +66,7 @@ internal class FakeDevice(
                         CoroutineExceptionHandler { _, e -> uncaught += e },
                 ),
             openAtStart = opensAtStart,
+            alwaysAsks = alwaysAsks,
         )
 
     init {
@@ -79,7 +82,8 @@ internal class FakeDevice(
             [annasHome, bensHome].forEach { lock(it).keep(newPinRecord(DEVICE_PIN)) }
         }
 
-    fun restarted() = FakeDevice(test, folder, storage, opensAtStart = registry.atStart())
+    fun restarted(alwaysAsks: Boolean = this.alwaysAsks) =
+        FakeDevice(test, folder, storage, opensAtStart = registry.atStart(alwaysAsks), alwaysAsks = alwaysAsks)
 
     fun lock(home: ProfileHome) = ProfilePinLock(ProfileSecureStorage(storage, home))
 
@@ -130,8 +134,10 @@ internal class FakeDevice(
 
 internal class FakeAccount(
     private val lock: ProfilePinLock,
-    var signedIn: ProfilePerson?,
+    signedIn: ProfilePerson?,
 ) : ProfileAccount {
+    private val whoever = MutableStateFlow(signedIn)
+    var signedIn by whoever::value
     var accountPin: String? = null
     var unsent = false
     var offline = false
@@ -143,6 +149,8 @@ internal class FakeAccount(
     var refreshes = 0
 
     override suspend fun person() = signedIn
+
+    override fun observePerson() = whoever
 
     override suspend fun server() = onServer
 

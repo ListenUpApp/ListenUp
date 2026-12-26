@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.device.DeviceContextProvider
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
@@ -461,6 +462,8 @@ class ListenUp :
             startGraph = ::openGraph,
             library = ListenUpProfileScreens(this, ::followLibrary),
             scope = processScope,
+            // Whoever switches a TV on may not be who switched it off.
+            alwaysAsks = DeviceContextProvider(this).detect().isLeanback,
         )
     }
 

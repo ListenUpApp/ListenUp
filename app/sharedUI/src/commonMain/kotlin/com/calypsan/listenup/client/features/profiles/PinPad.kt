@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.profiles
 
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -305,6 +306,7 @@ internal fun PinProblemText(
     text: String,
     modifier: Modifier = Modifier,
     icon: ImageVector = ListenUpIcons.ErrorOutline,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     Row(
         modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
@@ -316,6 +318,6 @@ internal fun PinProblemText(
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(20.dp),
         )
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        Text(text, style = style, color = MaterialTheme.colorScheme.error)
     }
 }

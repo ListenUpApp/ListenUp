@@ -29,13 +29,15 @@ interface AndroidProfileScreens {
  * The profiles on this device, for the Android process that opens one of them at a time.
  *
  * [startGraph] starts Koin with a profile's shared modules, and nothing that reaches outside the app: the graph may be
- * for the sign-in screens alone. [scope] belongs to the process and runs on the main thread.
+ * for the sign-in screens alone. [scope] belongs to the process and runs on the main thread. With [alwaysAsks] every
+ * start shows who is listening, even when that can only be one person.
  */
 class AndroidProfiles(
     context: Context,
     private val startGraph: (sharedModules: List<Module>) -> Unit,
     private val library: AndroidProfileScreens,
     private val scope: CoroutineScope,
+    private val alwaysAsks: Boolean,
 ) {
     private val deviceDir = AndroidStoragePaths(context).filesDir
     private val registry = ProfileRegistry(deviceDir)
@@ -65,7 +67,8 @@ class AndroidProfiles(
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(context.getDatabasePath("listenup.db").absolutePath)),
             scope = scope,
-            openAtStart = registry.atStart(),
+            openAtStart = registry.atStart(alwaysAsks),
+            alwaysAsks = alwaysAsks,
         )
 
     /** What the app shows about the people here. Outlives every screen, so a change of profile can't lose it. */
@@ -74,7 +77,7 @@ class AndroidProfiles(
     /** Opens the only person's library, or none when several share the device: then [screens] asks who is listening. */
     fun start() {
         isOutsideLibraries = true
-        registry.atStart()?.let { home ->
+        registry.atStart(alwaysAsks)?.let { home ->
             start(home)
             openedLibrary()
         }

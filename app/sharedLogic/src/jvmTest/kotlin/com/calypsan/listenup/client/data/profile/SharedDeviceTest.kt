@@ -376,6 +376,85 @@ class SharedDeviceTest :
             }
         }
 
+        context("alone on a device that always asks who is listening") {
+            test("whoever signs in is on the list from the next start, and gone from it once signed out") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true)
+                    app.accounts.getValue("anna").signedIn = null
+                    testScheduler.runCurrent()
+                    app.registry.atStart(alwaysAsks = true) shouldBe annasHome
+
+                    app.accounts.getValue("anna").signedIn = annaHerself
+                    testScheduler.runCurrent()
+                    app
+                        .restarted()
+                        .device.stage.value shouldBe DeviceStage.List
+
+                    app.accounts.getValue("anna").signedIn = null
+                    testScheduler.runCurrent()
+                    app.registry.atStart(alwaysAsks = true) shouldBe annasHome
+                }
+            }
+
+            test("any other device remembers nobody until their library closes") {
+                runTest {
+                    val app = FakeDevice(this)
+                    testScheduler.runCurrent()
+                    app.registry
+                        .profiles()
+                        .single()
+                        .person shouldBe null
+                }
+            }
+
+            test("their library opens without a PIN, though they have one") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true)
+                    app.lock(annasHome).keep(newPinRecord(DEVICE_PIN))
+                    testScheduler.runCurrent()
+                    val restarted = app.restarted()
+
+                    restarted.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.Done
+                    restarted.device.stage.value shouldBe DeviceStage.Library(annasHome)
+                }
+            }
+
+            test("a library that fails to open once can be tried again, still without a PIN") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true)
+                    testScheduler.runCurrent()
+                    val restarted = app.restarted()
+                    restarted.onOpen = { error("disk is busy") }
+                    restarted.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.WontOpen
+                    restarted.device.stage.value shouldBe DeviceStage.List
+
+                    restarted.onOpen = {}
+                    restarted.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("taking everyone else off the list is no way around the PIN of whoever is left") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true).shared()
+                    app.device.showList()
+                    app.device.remove(annasHome) shouldBe DeviceAnswer.Done
+
+                    app.device.openOnlyPerson(bensHome) shouldBe DeviceAnswer.NotNow
+                    val restarted = app.restarted()
+                    restarted.device.openOnlyPerson(bensHome) shouldBe DeviceAnswer.NotNow
+                    restarted.device.open(bensHome, DEVICE_PIN) shouldBe DeviceAnswer.Done
+                    restarted.restarted().device.openOnlyPerson(bensHome) shouldBe DeviceAnswer.Done
+                }
+            }
+
+            test("nobody gets in without a PIN while two are listed") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true).shared()
+                    app.restarted().device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.NotNow
+                }
+            }
+        }
+
         context("leaving") {
             test("signing out takes one person off the device and shows the list, even for one person left") {
                 runTest {

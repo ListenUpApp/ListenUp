@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.components.AvatarSize
-import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.NamedAvatar
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
@@ -258,7 +257,7 @@ private fun CurrentPinStep(
             title = stringResource(Res.string.profiles_pin_cant_check_title),
             texts = [stringResource(Res.string.profiles_pin_cant_check_text, device)],
             onBack = viewModel::back,
-        ) { ListenUpButton(stringResource(Res.string.common_back), onClick = viewModel::back) }
+        ) { MainButton(stringResource(Res.string.common_back), onClick = viewModel::back) }
         return
     }
     PinScreen(
@@ -345,7 +344,7 @@ private fun HandOverStep(
             }
         },
     ) {
-        ListenUpButton(stringResource(Res.string.profiles_add_handover_go), onClick = onGo)
+        MainButton(stringResource(Res.string.profiles_add_handover_go), onClick = onGo)
         QuietButton(stringResource(Res.string.profiles_not_now), onNotNow, Modifier.fillMaxWidth())
     }
 }

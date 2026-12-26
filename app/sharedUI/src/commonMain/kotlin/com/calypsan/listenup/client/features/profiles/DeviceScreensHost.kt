@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.profiles
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import listenup.composeapp.generated.resources.profiles_password_type
 import listenup.composeapp.generated.resources.auth_forgot_password
 import listenup.composeapp.generated.resources.profiles_password_elsewhere
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +34,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.LocalDeviceContext
-import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
 import com.calypsan.listenup.client.design.components.ListenUpTextField
@@ -105,6 +108,8 @@ fun DeviceScreensHost(
                 noticeShown = screens::noticeShown,
             )
         }
+    // Back from somebody's keypad, a remote's focus is on their face again.
+    var focusedId by rememberSaveable { mutableStateOf<String?>(null) }
     when (val now = screen) {
         DeviceScreen.Library -> {
             OpeningScreen(DeviceScreen.Opening())
@@ -115,7 +120,13 @@ fun DeviceScreensHost(
         }
 
         is DeviceScreen.People -> {
-            PeopleScreen(now, device, people)
+            PeopleScreen(
+                state = now,
+                device = device,
+                actions = people,
+                startId = focusedId ?: now.lastId,
+                onFocus = { focusedId = it },
+            )
         }
 
         is DeviceScreen.EnterPin -> {
@@ -297,10 +308,21 @@ internal fun PasswordForm(
     // Never saved: a secret must not reach the saved-instance Bundle.
     val password = remember { TextFieldState() }
     var isVisible by remember { mutableStateOf(false) }
+    val isRoom = LocalDeviceContext.current.isLeanback
+    var isTyping by remember { mutableStateOf(!isRoom) }
+    if (!isTyping) {
+        // A keyboard over half the screen only comes when it is asked for.
+        MainButton(stringResource(Res.string.profiles_password_type), onClick = { isTyping = true })
+        QuietButton(stringResource(Res.string.auth_forgot_password), onForgotPassword)
+        return
+    }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (isRoom) field.requestFocus() }
     val submit = { if (!isBusy && password.text.isNotEmpty()) onPassword(password.text.toString()) }
     ListenUpTextField(
         state = password,
         label = label,
+        modifier = Modifier.focusRequester(field),
         enabled = !isBusy,
         isError = problem != null,
         supportingText = problem?.let { passwordProblemText(it) },
@@ -312,11 +334,11 @@ internal fun PasswordForm(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
         onKeyboardAction = submit,
     )
-    ListenUpButton(
+    MainButton(
         text = stringResource(if (isBusy) Res.string.profiles_checking else Res.string.common_continue),
         onClick = submit,
-        enabled = !isBusy,
-        isLoading = isBusy,
+        isBusy = isBusy,
+        takesFocus = false,
     )
     QuietButton(
         text = stringResource(Res.string.auth_forgot_password),
@@ -364,8 +386,11 @@ private fun OfflineScreen(
                     [
                         stringResource(Res.string.profiles_locked_offline_text, name, device),
                         stringResource(Res.string.profiles_locked_offline_do, device),
-                        stringResource(Res.string.profiles_locked_offline_safe, name, device),
-                    ]
+                    ] +
+                        listOfNotNull(
+                            stringResource(Res.string.profiles_locked_offline_safe, name, device)
+                                .takeIf { LocalDeviceContext.current.supportsDownloads },
+                        )
                 }
 
                 PasswordReason.NO_PIN_YET -> {
@@ -374,7 +399,7 @@ private fun OfflineScreen(
             },
         onBack = onBack,
     ) {
-        ListenUpButton(
+        MainButton(
             text =
                 stringResource(if (isForgotten) Res.string.profiles_back_to_pin else Res.string.profiles_back_to_list),
             onClick = onBack,
@@ -402,7 +427,7 @@ internal fun FinishSignInScreen(
             ],
         onBack = onBack,
     ) {
-        ListenUpButton(stringResource(Res.string.profiles_try_again), onClick = onTryAgain)
+        MainButton(stringResource(Res.string.profiles_try_again), onClick = onTryAgain)
         QuietButton(stringResource(Res.string.profiles_back_to_list), onBack, Modifier.fillMaxWidth())
     }
 }
