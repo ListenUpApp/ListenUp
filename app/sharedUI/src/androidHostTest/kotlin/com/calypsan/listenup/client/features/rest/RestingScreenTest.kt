@@ -1,0 +1,70 @@
+package com.calypsan.listenup.client.features.rest
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import com.calypsan.listenup.client.design.components.LocalOpenOverlays
+import com.calypsan.listenup.client.design.components.OpenOverlays
+import com.calypsan.listenup.client.design.text.ThemedFor
+import io.kotest.matchers.shouldBe
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What a remote's keys do to a screen that rests. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w960dp-h540dp-land-television-notouch-dpad")
+class RestingScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private var woken = 0
+
+    private fun show() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = null, onWake = { woken++ }) } }
+        composeRule.mainClock.advanceTimeBy(100)
+    }
+
+    @Test
+    fun `OK wakes it only once let go, so the screen underneath gets nothing of the press`() {
+        show()
+        composeRule.onNode(isRoot()).performKeyInput { keyDown(Key.DirectionCenter) }
+        woken shouldBe 0
+        composeRule.onNode(isRoot()).performKeyInput { keyUp(Key.DirectionCenter) }
+        woken shouldBe 1
+    }
+
+    @Test
+    fun `the volume can be changed without waking it`() {
+        show()
+        composeRule.onNode(isRoot()).performKeyInput { pressKey(Key.VolumeUp) }
+        woken shouldBe 0
+    }
+
+    @Test
+    fun `a message waits for somebody to wake it`() {
+        val overlays = OpenOverlays()
+        val rest = ScreenRest()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            ThemedFor(rtl = false) { CompositionLocalProvider(LocalOpenOverlays provides overlays) { ScreenRestHost(rest) } }
+        }
+        composeRule.mainClock.advanceTimeBy(RestsElsewhere.inWholeMilliseconds - 1_000)
+        overlays.isAnyOpen shouldBe false
+
+        composeRule.mainClock.advanceTimeBy(2_000)
+        overlays.isAnyOpen shouldBe true
+
+        rest.wake()
+        composeRule.mainClock.advanceTimeBy(100)
+        overlays.isAnyOpen shouldBe false
+    }
+}

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client
 
+import com.calypsan.listenup.client.features.rest.ScreenRest
+import com.calypsan.listenup.client.features.rest.ProvideScreenRest
 import androidx.compose.ui.platform.LocalContext
 import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
 import com.calypsan.listenup.client.design.components.LocalAskServerAgain
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val authSession: AuthSession by inject()
+    private val rest = ScreenRest()
     private val syncRepository: SyncRepository by inject()
     private val localPreferences: LocalPreferences by inject()
     private val connectionCoordinator: ConnectionCoordinator by inject()
@@ -188,7 +191,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             PostureProvider {
                 ProvideMotionPreferences {
-                    ListenUpApp()
+                    ProvideScreenRest(rest) { ListenUpApp() }
                 }
             }
         }
@@ -270,6 +273,11 @@ class MainActivity : ComponentActivity() {
         if (get<DeviceContext>().isLeanback) return
         val appName = applicationInfo.loadLabel(packageManager)
         data += KeyboardShortcutGroup(appName, shellShortcutHelp(labels))
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        rest.touched()
     }
 
     override fun onNewIntent(intent: Intent) {
