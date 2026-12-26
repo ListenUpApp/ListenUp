@@ -51,6 +51,8 @@ private const val MAX_STREAM_RETRY_ATTEMPTS = 5
 class ForgotPasswordViewModel internal constructor(
     private val repository: PasswordResetRepository,
     private val errorBus: ErrorBus,
+    /** Told the new password once the server has it, for whoever goes on without asking for it again. */
+    private val onPasswordAccepted: (String) -> Unit = {},
 ) : ViewModel() {
     val state: StateFlow<ForgotPasswordUiState>
         field = MutableStateFlow<ForgotPasswordUiState>(ForgotPasswordUiState.EnterEmail)
@@ -133,6 +135,7 @@ class ForgotPasswordViewModel internal constructor(
             when (val result = repository.completeReset(ticketId, code, newPassword)) {
                 is AppResult.Success -> {
                     stopWatching()
+                    onPasswordAccepted(newPassword)
                     state.value = ForgotPasswordUiState.Complete
                 }
 

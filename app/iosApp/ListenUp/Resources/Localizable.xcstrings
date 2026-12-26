@@ -4126,6 +4126,17 @@
         }
       }
     },
+    "auth.forgot_password_account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This resets the password for %1$@ and signs you out on your other devices."
+          }
+        }
+      }
+    },
     "auth.forgot_password_attempts": {
       "extractionState": "manual",
       "localizations": {
@@ -30317,6 +30328,17 @@
         }
       }
     },
+    "profiles.password_elsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or change your PIN in ListenUp on another device, and this screen will ask for the new one."
+          }
+        }
+      }
+    },
     "profiles.password_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -30654,6 +30676,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forgot PIN?"
+          }
+        }
+      }
+    },
+    "profiles.pin_is_new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your PIN was changed on another device. Enter the new one."
           }
         }
       }

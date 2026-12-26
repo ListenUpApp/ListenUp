@@ -13,10 +13,15 @@ import com.calypsan.listenup.client.data.profile.isBroken
 import com.calypsan.listenup.client.data.profile.isPin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 /** What came of asking to leave a library so that someone can be added. */
 enum class LeaveToAdd {
@@ -29,6 +34,9 @@ enum class LeaveToAdd {
     /** Not right now: secure storage can't say who has a PIN, or something else is going on. Nothing changed. */
     NOT_NOW,
 }
+
+/** How often a screen that only a password or a new PIN gets past asks whether there is a new PIN. */
+private val LOOK_AGAIN_AFTER = 5.seconds
 
 /**
  * Everything the app shows about the people on this device: who is listening, the keypad, the password, a new PIN.
@@ -69,6 +77,11 @@ class DeviceScreens internal constructor(
             online.collect { isOnline ->
                 screen.update { if (it is DeviceScreen.EnterPassword) it.copy(isOnline = isOnline) else it }
             }
+        }
+        scope.launch {
+            combine(screen, online) { now, isOnline -> now.pinWait.takeIf { isOnline || it == PinWait.Over } }
+                .distinctUntilChanged()
+                .collectLatest { wait -> if (wait != null) followPin(wait) }
         }
     }
 
@@ -267,6 +280,101 @@ class DeviceScreens internal constructor(
         }
     }
 
+    /** Opens the screens that reset the password being asked for. */
+    fun forgotPassword() {
+        act {
+            val asked = screen.value as? DeviceScreen.EnterPassword ?: return@act
+            val home = homeOf(asked.face.id) ?: return@act
+            if (device.startReset(home) != DeviceAnswer.Done) {
+                screen.value = people(PeopleNotice.CouldNotOpen(asked.face.firstName))
+                return@act
+            }
+            opening = asked.face
+            screen.value =
+                DeviceScreen.ResetPassword(
+                    password = asked.copy(problem = null),
+                    email = device.person()?.email.orEmpty(),
+                )
+        }
+    }
+
+    /** The reset screens have a new password, which signs them in: only a new PIN is left to choose. */
+    fun passwordReset() {
+        act {
+            val asked = screen.value as? DeviceScreen.ResetPassword ?: return@act
+            when (val answer = device.finishReset()) {
+                DeviceAnswer.Done -> {
+                    screen.value = DeviceScreen.ChoosePin(asked.password.face.firstName, isNewPerson = false)
+                }
+
+                is DeviceAnswer.Failed -> {
+                    leaveReset(asked, answer.error.asPasswordProblem())
+                }
+
+                DeviceAnswer.CantTell, DeviceAnswer.WontOpen, DeviceAnswer.NotNow, DeviceAnswer.PasswordNeeded,
+                DeviceAnswer.UnsentChanges, is DeviceAnswer.WrongPin, is DeviceAnswer.PinNeeded,
+                is DeviceAnswer.AlreadyHere,
+                -> {
+                    leaveReset(asked)
+                }
+            }
+        }
+    }
+
+    private suspend fun leaveReset(
+        asked: DeviceScreen.ResetPassword,
+        problem: PasswordProblem? = null,
+    ) {
+        val _ = device.cancelSignIn()
+        screen.value = asked.password.copy(isOnline = online.value, problem = problem)
+    }
+
+    /** A PIN changed on another device has to reach this one, though the profile it belongs to isn't open. */
+    private suspend fun followPin(wait: PinWait) {
+        when (wait) {
+            PinWait.Over -> {
+                device.stopLooking()
+            }
+
+            is PinWait.Once -> {
+                if (hasNewPin(wait.id)) sayPinIsNew(wait.id)
+            }
+
+            is PinWait.UntilNew -> {
+                while (!hasNewPin(wait.id)) delay(LOOK_AGAIN_AFTER)
+                sayPinIsNew(wait.id)
+            }
+        }
+    }
+
+    private suspend fun hasNewPin(id: String) = homeOf(id)?.let { device.lookForNewPin(it) } == true
+
+    private fun sayPinIsNew(id: String) {
+        // Whatever they are in the middle of answers for itself.
+        if (isActing) return
+        when (val now = screen.value) {
+            is DeviceScreen.EnterPin -> {
+                if (now.face.id == id) screen.value = now.copy(problem = null, isNewPin = true)
+            }
+
+            is DeviceScreen.EnterPassword -> {
+                if (now.face.id != id) return
+                if (now.reason == PasswordReason.NO_PIN_YET) {
+                    screen.value = people()
+                    addSomeone()
+                } else {
+                    screen.value = DeviceScreen.EnterPin(now.face, isNewPin = true)
+                }
+            }
+
+            DeviceScreen.Library, is DeviceScreen.Opening, is DeviceScreen.People, is DeviceScreen.ResetPassword,
+            is DeviceScreen.SignIn, is DeviceScreen.FinishSignIn, is DeviceScreen.MakePin, is DeviceScreen.ChoosePin,
+            -> {
+                return
+            }
+        }
+    }
+
     // endregion
 
     // region Someone new, and a new PIN
@@ -367,6 +475,10 @@ class DeviceScreens internal constructor(
             is DeviceScreen.EnterPassword -> {
                 screen.value =
                     if (now.reason == PasswordReason.FORGOT_PIN) DeviceScreen.EnterPin(now.face) else people()
+            }
+
+            is DeviceScreen.ResetPassword -> {
+                act { leaveReset(now) }
             }
 
             is DeviceScreen.SignIn, is DeviceScreen.FinishSignIn, is DeviceScreen.MakePin -> {
@@ -548,6 +660,37 @@ class DeviceScreens internal constructor(
             }
     }
 }
+
+/** What a screen wants to know about a PIN changed elsewhere. */
+private sealed interface PinWait {
+    /** Nothing any more: nobody is being let in. */
+    data object Over : PinWait
+
+    /** Whether [id]'s has changed, before they type it. */
+    data class Once(
+        val id: String,
+    ) : PinWait
+
+    /** When [id]'s changes: that would let them in without a password. */
+    data class UntilNew(
+        val id: String,
+    ) : PinWait
+}
+
+/** Null while the screen is on its way somewhere, or has a graph of its own open. */
+private val DeviceScreen.pinWait: PinWait?
+    get() =
+        when (this) {
+            is DeviceScreen.People -> PinWait.Over
+
+            is DeviceScreen.EnterPin -> PinWait.Once(face.id)
+
+            is DeviceScreen.EnterPassword -> PinWait.UntilNew(face.id)
+
+            DeviceScreen.Library, is DeviceScreen.Opening, is DeviceScreen.ResetPassword, is DeviceScreen.SignIn,
+            is DeviceScreen.FinishSignIn, is DeviceScreen.MakePin, is DeviceScreen.ChoosePin,
+            -> null
+        }
 
 private fun ListedProfile.asFace(sharedNames: Set<String>) =
     ProfileFace(

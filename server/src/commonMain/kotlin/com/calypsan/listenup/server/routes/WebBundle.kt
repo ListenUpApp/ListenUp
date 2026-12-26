@@ -162,6 +162,7 @@ private fun contentTypeFor(name: String): ContentType =
         "css" -> ContentType.Text.CSS
         "wasm" -> ContentType("application", "wasm")
         "json", "map" -> ContentType.Application.Json
+        "webmanifest" -> ContentType("application", "manifest+json")
         "svg" -> ContentType.Image.SVG
         "png" -> ContentType.Image.PNG
         "woff2" -> ContentType("font", "woff2")

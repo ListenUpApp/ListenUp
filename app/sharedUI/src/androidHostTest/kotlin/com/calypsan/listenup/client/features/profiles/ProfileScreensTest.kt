@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.profiles
 
+import com.calypsan.listenup.client.presentation.profiles.PasswordReason
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -120,6 +121,42 @@ class ProfileScreensTest {
         enterPin(DeviceScreen.EnterPin(ines, isChecking = true))
         composeRule.onNodeWithContentDescription("Back").assertIsNotEnabled()
         composeRule.onNodeWithText("4").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a PIN changed on another device is asked for as such`() {
+        enterPin(DeviceScreen.EnterPin(ines, isNewPin = true))
+        composeRule.onNodeWithText("Your PIN was changed on another device. Enter the new one.").assertExists()
+    }
+
+    private fun enterPassword(state: DeviceScreen.EnterPassword) =
+        composeRule.setContent {
+            ThemedFor(rtl = false) {
+                EnterPasswordScreen(
+                    state = state,
+                    device = "phone",
+                    onPassword = { calls += it },
+                    onForgotPassword = { calls += "forgot" },
+                    onBack = { calls += "back" },
+                )
+            }
+        }
+
+    @Test
+    fun `a locked profile says how else to get in, and a forgotten password can be reset`() {
+        enterPassword(DeviceScreen.EnterPassword(ines, PasswordReason.TOO_MANY_TRIES))
+        composeRule
+            .onNodeWithText(
+                "Or change your PIN in ListenUp on another device, and this screen will ask for the new one.",
+            ).assertExists()
+        composeRule.onNodeWithText("Forgot password?").performClick()
+        calls shouldContainExactly ["forgot"]
+    }
+
+    @Test
+    fun `offline a forgotten password can't be reset`() {
+        enterPassword(DeviceScreen.EnterPassword(ines, PasswordReason.FORGOT_PIN, isOnline = false))
+        composeRule.onNodeWithText("Forgot password?").assertDoesNotExist()
     }
 
     @Test

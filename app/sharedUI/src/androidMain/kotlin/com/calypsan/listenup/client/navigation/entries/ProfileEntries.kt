@@ -163,6 +163,7 @@ private fun PinSetupEntry(
         face = face,
         device = profiles?.device.orEmpty(),
         viewModel = koinViewModel(),
+        resetPassword = { koinViewModel() },
         onEnd = { end ->
             when (end) {
                 PinSetupEnd.LEFT -> {

@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.error.ProfileError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.profile.PinAnswer
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
+import com.calypsan.listenup.client.data.profile.TypedPassword
 import com.calypsan.listenup.client.data.profile.isPin
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
@@ -59,6 +60,15 @@ sealed interface PinSetupUiState {
         val problem: PasswordProblem? = null,
     ) : PinSetupUiState
 
+    /**
+     * The screens that reset a forgotten password, for the account with [email], or one they type when that is empty.
+     * Back leads to the password asked for [reason].
+     */
+    data class ResetPassword(
+        val email: String,
+        val reason: PasswordReason,
+    ) : PinSetupUiState
+
     /** The PIN they have, before a new one. */
     data class EnterCurrentPin(
         val isOnline: Boolean,
@@ -98,6 +108,8 @@ class PinSetupViewModel internal constructor(
     private val users: UserRepository,
     private val network: NetworkMonitor,
     serverSupport: ServerSupport,
+    private val typedPassword: TypedPassword,
+    private val signIn: suspend (email: String, password: String) -> AppResult<Unit>,
 ) : ViewModel() {
     val state: StateFlow<PinSetupUiState>
         field = MutableStateFlow<PinSetupUiState>(PinSetupUiState.Closed)
@@ -138,7 +150,8 @@ class PinSetupViewModel internal constructor(
                         is PinSetupUiState.EnterCurrentPin -> step.copy(isOnline = isOnline)
 
                         PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver,
-                        PinSetupUiState.ReadyToAdd, is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
+                        PinSetupUiState.ReadyToAdd, is PinSetupUiState.ResetPassword, is PinSetupUiState.ChoosePin,
+                        is PinSetupUiState.Saved,
                         -> step
                     }
                 }
@@ -189,6 +202,10 @@ class PinSetupViewModel internal constructor(
                     now.reason == PasswordReason.FORGOT_PIN -> askCurrentPin()
                     else -> close()
                 }
+            }
+
+            is PinSetupUiState.ResetPassword -> {
+                askPassword(now.reason)
             }
 
             is PinSetupUiState.EnterCurrentPin, PinSetupUiState.Closed, PinSetupUiState.Starting,
@@ -259,6 +276,43 @@ class PinSetupViewModel internal constructor(
         if (!asked.isChecking) askPassword(PasswordReason.FORGOT_PIN)
     }
 
+    /** Opens the screens that reset the password being asked for. */
+    fun forgotPassword() {
+        val asked = state.value as? PinSetupUiState.EnterPassword ?: return
+        if (asked.isSaving) return
+        forgetTyped()
+        typedPassword.isWanted = true
+        viewModelScope.launch {
+            val email = users.getCurrentUser()?.email.orEmpty()
+            state.update { if (it == asked) PinSetupUiState.ResetPassword(email, asked.reason) else it }
+        }
+    }
+
+    /**
+     * The reset screens have a new password. The reset ended every session of the account, this device's too, so the new
+     * password signs them in again before it proves their PIN.
+     */
+    fun passwordReset() {
+        val asked = state.value as? PinSetupUiState.ResetPassword ?: return
+        val new = typedPassword.value ?: return askPassword(asked.reason)
+        viewModelScope.launch {
+            val signedIn = signIn(asked.email, new)
+            if (state.value != asked) return@launch
+            when (signedIn) {
+                is AppResult.Success -> {
+                    forgetTyped()
+                    password = new
+                    state.value = PinSetupUiState.ChoosePin(goal)
+                }
+
+                is AppResult.Failure -> {
+                    askPassword(asked.reason)
+                    state.value = passwordStep(asked.reason).copy(problem = signedIn.error.asPasswordProblem())
+                }
+            }
+        }
+    }
+
     /** A new PIN as typed: the first time it is asked for again, and the second time it is saved. */
     fun choosePin(pin: String) {
         val asked = state.value as? PinSetupUiState.ChoosePin ?: return
@@ -311,7 +365,7 @@ class PinSetupViewModel internal constructor(
             }
 
             PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver,
-            PinSetupUiState.ReadyToAdd, is PinSetupUiState.Saved,
+            PinSetupUiState.ReadyToAdd, is PinSetupUiState.ResetPassword, is PinSetupUiState.Saved,
             -> {
                 return
             }
@@ -409,6 +463,7 @@ class PinSetupViewModel internal constructor(
         currentPin = null
         firstPin = null
         agreedPin = null
+        typedPassword.forget()
     }
 
     /** When this can't be told they are offered to add one, which only needs their password and so always works. */

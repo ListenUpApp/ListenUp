@@ -1,5 +1,7 @@
 package com.calypsan.listenup.web.features.profile
 
+import com.calypsan.listenup.web.features.auth.graphAuth
+import com.calypsan.listenup.web.features.auth.ForgotPasswordSession
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.presentation.profiles.PinGoal
 import com.calypsan.listenup.client.presentation.profiles.PinOffer
@@ -16,6 +18,13 @@ class PinSetupSession(
     /** The password or current PIN, whichever is asked for, and the new PIN. */
     val onSubmit: (String, String) -> Unit,
     val onForgotPin: () -> Unit,
+    val onForgotPassword: () -> Unit,
+    /** Opens the reset of a forgotten password. */
+    val openReset: () -> ForgotPasswordSession,
+    /** The reset has a new password, which signs them in again. */
+    val onPasswordReset: () -> Unit,
+    /** From the reset to the password it is about. */
+    val onBack: () -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -32,6 +41,10 @@ fun graphPinSetup(
         onStart = { viewModel.start(PinGoal.OWN_PIN) },
         onSubmit = viewModel::submit,
         onForgotPin = viewModel::forgotPin,
+        onForgotPassword = viewModel::forgotPassword,
+        openReset = graphAuth(koin)::openForgotPassword,
+        onPasswordReset = viewModel::passwordReset,
+        onBack = viewModel::back,
         onClose = viewModel::close,
     )
 }

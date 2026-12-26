@@ -56,7 +56,10 @@ class AndroidProfiles(
                     }
 
                     override suspend fun enter(stage: DeviceStage) {
-                        if (stage is DeviceStage.Library) openedLibrary()
+                        if (stage !is DeviceStage.Library) return
+                        // The next one to sign in here must not be shown what these screens were left at.
+                        library.leaveSignIn()
+                        openedLibrary()
                     }
                 },
             storage = storage,

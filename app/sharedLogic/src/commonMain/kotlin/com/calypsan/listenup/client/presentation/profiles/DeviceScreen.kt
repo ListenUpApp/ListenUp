@@ -41,6 +41,8 @@ sealed interface DeviceScreen {
         val problem: PinProblem? = null,
         /** They tried to add themselves a second time. */
         val isAlreadyHere: Boolean = false,
+        /** Their PIN was changed on another device, and the new one is wanted from now on. */
+        val isNewPin: Boolean = false,
     ) : DeviceScreen
 
     /** The account password of [face], which a new PIN follows. */
@@ -50,6 +52,16 @@ sealed interface DeviceScreen {
         val isOnline: Boolean = true,
         val isChecking: Boolean = false,
         val problem: PasswordProblem? = null,
+    ) : DeviceScreen
+
+    /**
+     * The screens that reset a forgotten password, for the person asked for it in [password], where Back leads. They
+     * end in a sign-in with the new one, and a new PIN.
+     */
+    data class ResetPassword(
+        val password: EnterPassword,
+        /** Their account's. Empty when it isn't known, and then they type it. */
+        val email: String,
     ) : DeviceScreen
 
     /** The sign-in screens, for someone new. */

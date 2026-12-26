@@ -120,6 +120,7 @@ internal fun MakePinNavigation(
         face = state.face,
         device = device,
         viewModel = koinViewModel(),
+        resetPassword = { koinViewModel() },
         onEnd = { end ->
             isTypingPassword = false
             if (end != PinSetupEnd.LEFT) onLook()

@@ -41,6 +41,7 @@ enum DeviceScreenValue: Equatable {
     case people(PeopleValue)
     case enterPin(EnterPinValue)
     case enterPassword(EnterPasswordValue)
+    case resetPassword(email: String)
     case signIn(staying: String, startsWithNewAccount: Bool)
     case finishSignIn(isChecking: Bool, isOffline: Bool)
     case choosePin(ChoosePinValue)
@@ -55,6 +56,7 @@ enum DeviceScreenValue: Equatable {
         case .signIn: 4
         case .finishSignIn: 5
         case .choosePin: 6
+        case .resetPassword: 7
         }
     }
 }
@@ -109,6 +111,8 @@ struct EnterPinValue: Equatable {
     var isChecking = false
     var problem: PinProblemValue?
     var isAlreadyHere = false
+    /// Their PIN was changed on another device.
+    var isNewPin = false
 }
 
 enum PinProblemValue: Hashable {
@@ -180,7 +184,8 @@ extension DeviceScreenValue {
             let value = type.value
             self = .enterPin(EnterPinValue(
                 face: ProfileFaceValue(value.face), isChecking: value.isChecking,
-                problem: value.problem.map { PinProblemValue($0) }, isAlreadyHere: value.isAlreadyHere
+                problem: value.problem.map { PinProblemValue($0) }, isAlreadyHere: value.isAlreadyHere,
+                isNewPin: value.isNewPin
             ))
         case .enterPassword(let type):
             let value = type.value
@@ -189,6 +194,7 @@ extension DeviceScreenValue {
                 isOnline: value.isOnline, isChecking: value.isChecking,
                 problem: value.problem.map { PasswordProblemValue($0) }
             ))
+        case .resetPassword(let type): self = .resetPassword(email: type.value.email)
         case .signIn(let type):
             self = .signIn(staying: type.value.staying, startsWithNewAccount: type.value.startsWithNewAccount)
         case .finishSignIn(let type):
