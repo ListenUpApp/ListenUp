@@ -33,7 +33,8 @@ fun interface RecordedBooks {
  * to clear it. An issue is dropped only on proof that it is over; whenever the disk cannot be read, or a
  * library folder looks unmounted, the issue stands.
  *
- * One instance answers for one pass over the issues: it reads each directory once.
+ * One instance answers for one pass over the issues: it reads each directory, and looks at each entry in it,
+ * once. Issues share the folders above them, and one of those can hold a thousand others.
  */
 internal class ScanIssueRecheck private constructor(
     private val books: RecordedBooks,
@@ -46,6 +47,7 @@ internal class ScanIssueRecheck private constructor(
 
     private val rootPaths = roots.map { it.path }
     private val listings = mutableMapOf<Path, List<Path>?>()
+    private val walks = mutableMapOf<Path, List<Pair<Path, WalkedEntry>>?>()
 
     /** False when the folder at [relPath] is gone, or was reported for having no audio and that is no longer a problem. */
     suspend fun stillStands(
@@ -111,9 +113,11 @@ internal class ScanIssueRecheck private constructor(
 
     /** What a scan makes of each entry of [folder], or null when it cannot be listed. */
     private suspend fun walked(folder: Path): List<Pair<Path, WalkedEntry>>? =
-        withContext(fileIoDispatcher) {
-            if (SkipRules.hasIgnoreSentinel(folder)) return@withContext []
-            children(folder)?.map { it to walkedEntry(it, rootPaths) }
+        walks.getOrPut(folder) {
+            withContext(fileIoDispatcher) {
+                if (SkipRules.hasIgnoreSentinel(folder)) return@withContext []
+                children(folder)?.map { it to walkedEntry(it, rootPaths) }
+            }
         }
 
     private suspend fun children(directory: Path): List<Path>? =

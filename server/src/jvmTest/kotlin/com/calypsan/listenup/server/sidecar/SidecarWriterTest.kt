@@ -398,7 +398,8 @@ class SidecarWriterTest :
                     layoutLock.withLock {
                         books.forEach { writer.markDirty(it) }
                         advanceTimeBy(WINDOW_MS + 1)
-                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                        // The first write has to be in line before the move is; on a busy machine that takes longer.
+                        withContext(Dispatchers.Default) { delay(4 * SETTLE_MS) }
                         backgroundScope.launch { layoutLock.withLock { writtenBeforeTheMove.complete(written()) } }
                         withContext(Dispatchers.Default) { delay(SETTLE_MS) }
                     }

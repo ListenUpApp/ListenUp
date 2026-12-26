@@ -134,14 +134,19 @@ class ScanIssueRecheckTest :
                 sql.seedTestLibraryAndFolder(folderPath = library.toString())
                 library.file("$PLACE/listenup.json")
                 runTest {
-                    val neverAnswers = RecordedBooks { _, _ -> awaitCancellation() }
+                    val asked = CompletableDeferred<Unit>()
+                    val neverAnswers =
+                        RecordedBooks { _, _ ->
+                            asked.complete(Unit)
+                            awaitCancellation()
+                        }
                     val issues = ScanIssueRepository(sql, LibraryLayoutLock(), neverAnswers)
                     issues.record(LIBRARY, "A Folder That Is Gone", ScanIssueReason.NO_RECOGNIZED_AUDIO, null)
                     withContext(Dispatchers.Default) { delay(CLOCK_TICK_MS) }
                     issues.record(LIBRARY, PLACE, ScanIssueReason.NO_RECOGNIZED_AUDIO, null)
 
                     val read = launch { val _ = issues.listOpen(LIBRARY) }
-                    withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                    asked.await()
                     read.cancelAndJoin()
 
                     issues.pathsWithIssues(LIBRARY) shouldBe setOf(PLACE)

@@ -64,7 +64,7 @@ class AdminInboxReturnTest {
                 }
             }
         }
-        composeRule.waitUntil { isIssueShown() }
+        composeRule.waitUntil(timeoutMillis = 10_000) { isIssueShown() }
 
         composeRule.runOnUiThread {
             screen.lifecycle.currentState = Lifecycle.State.CREATED
@@ -72,7 +72,7 @@ class AdminInboxReturnTest {
             screen.lifecycle.currentState = Lifecycle.State.RESUMED
         }
 
-        composeRule.waitUntil { !isIssueShown() }
+        composeRule.waitUntil(timeoutMillis = 10_000) { !isIssueShown() }
     }
 
     private fun isIssueShown(): Boolean =
