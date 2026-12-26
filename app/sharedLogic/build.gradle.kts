@@ -280,6 +280,11 @@ tasks.named<Test>("jvmTest") {
                 .map { fileTree(it) { include("**/*.kt") } },
         ).withPropertyName("konsistProductionSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // NoRestSurfaceRegrowthRule compares this with the server's routes.
+    inputs
+        .file(rootProject.file("contract/src/jvmTest/resources/what-clients-send.txt"))
+        .withPropertyName("whatClientsSend")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // Pin the E2E retry ledger (written by HeavyweightE2ERetryExtension) to an absolute path under
     // this module's build/, so its location is workingDir-independent and identical in shape to the
     // server's — CI reads app/sharedLogic/build/e2e-retries.log.

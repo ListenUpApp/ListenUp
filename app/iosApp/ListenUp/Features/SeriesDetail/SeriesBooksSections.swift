@@ -11,6 +11,7 @@ struct SeriesBooksSections: View {
     @Environment(\.presentShellSheet) private var presentShellSheet
     @State private var isReversed = false
     @State private var showsAllOrders = false
+    @State private var isExplainingMaking = false
 
     private var order: SeriesOrderPage { observer.order }
 
@@ -54,12 +55,18 @@ struct SeriesBooksSections: View {
                 choose: { observer.chooseOrder($0) },
                 showAll: { showsAllOrders = true },
                 makeNew: observer.making.isOffered ? { observer.openNewOrder() } : nil,
+                makingAvailability: observer.making.availability,
+                explainMaking: { isExplainingMaking = true },
                 edit: edit
             )
         )
         .sheet(isPresented: $showsAllOrders) {
             SeriesOrderListSheet(order: order, onChoose: { observer.chooseOrder($0) })
         }
+        .serverSupportSheet(
+            .label(String(localized: "series.order_new_ios")), observer.making.availability,
+            isPresented: $isExplainingMaking
+        )
     }
 
     private func edit(_ orderId: String) { presentShellSheet(.readingOrderEdit(orderId: orderId)) }

@@ -21,13 +21,15 @@ import com.calypsan.listenup.client.share.ShareTarget
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
@@ -55,7 +57,7 @@ class DeviceCodeViewModel internal constructor(
     private val deviceSignIn: DeviceSignInRepository,
     private val collect: CollectDeviceSignInUseCase,
     private val instance: InstanceRepository,
-    private val availabilities: FeatureAvailabilities,
+    availabilities: FeatureAvailabilities,
     private val hasOthers: () -> Boolean,
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
@@ -69,10 +71,20 @@ class DeviceCodeViewModel internal constructor(
     /** How often in a row the server couldn't be reached. */
     private var failures = 0
 
+    /**
+     * Watched all along, so that nothing is asked again of a server that turns out to be too old. One that was never
+     * reached may not be: asking it for a code finds out.
+     */
+    private val serverTooOld: Flow<Boolean> =
+        availabilities
+            .observe(ServerFeature.DEVICE_SIGN_IN)
+            .map { it is FeatureAvailability.NeedsNewerServer }
+            .distinctUntilChanged()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<DeviceCodeUiState> =
-        attempt
-            .flatMapLatest { flow { emit(showCodes()) } }
+        combine(attempt, serverTooOld) { _, isTooOld -> isTooOld }
+            .flatMapLatest { isTooOld -> flow { emit(if (isTooOld) DeviceCodeUiState.NotSupported else showCodes()) } }
             .distinctUntilChanged()
             .transformLatest { next ->
                 if (next.isConnectionLost()) delay(UNMENTIONED_LOSS)
@@ -95,7 +107,6 @@ class DeviceCodeViewModel internal constructor(
         failures = 0
         while (true) {
             outcome?.let { return it }
-            if (isServerTooOld()) return DeviceCodeUiState.NotSupported
             val current = ticket ?: requestCode().also { ticket = it }
             when (awaitAnswer(current)) {
                 DeviceSignInStatus.APPROVED -> signIn(current)
@@ -105,10 +116,6 @@ class DeviceCodeViewModel internal constructor(
             ticket = null
         }
     }
-
-    /** One that was never reached may not be: asking it for a code finds out. */
-    private suspend fun isServerTooOld(): Boolean =
-        availabilities.observe(ServerFeature.DEVICE_SIGN_IN).first() is FeatureAvailability.NeedsNewerServer
 
     private suspend fun FlowCollector<DeviceCodeUiState>.requestCode(): DeviceSignInTicket {
         emit(DeviceCodeUiState.GettingCode)

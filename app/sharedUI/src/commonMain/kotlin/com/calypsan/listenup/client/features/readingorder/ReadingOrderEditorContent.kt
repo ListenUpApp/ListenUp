@@ -52,20 +52,25 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpScaffold
 import com.calypsan.listenup.client.design.components.ListenUpTopAppBar
 import com.calypsan.listenup.client.design.components.OfflineBanner
 import com.calypsan.listenup.client.design.components.SectionSegment
 import com.calypsan.listenup.client.design.components.SegmentGap
 import com.calypsan.listenup.client.design.components.SegmentedGroup
+import com.calypsan.listenup.client.design.components.UnavailableControl
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.features.readingorder.components.OrderEntryAction
 import com.calypsan.listenup.client.features.readingorder.components.OrderEntryRow
 import com.calypsan.listenup.client.features.readingorder.components.OrderRowDrag
 import com.calypsan.listenup.client.features.readingorder.components.OrderRowDragActions
+import com.calypsan.listenup.client.features.readingorder.components.RowEditing
 import com.calypsan.listenup.client.features.readingorder.components.rememberOrderRowDrag
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
@@ -82,6 +87,7 @@ import listenup.composeapp.generated.resources.series_order_new_note
 import listenup.composeapp.generated.resources.series_order_new_note_flat
 import listenup.composeapp.generated.resources.series_order_offline_body
 import listenup.composeapp.generated.resources.series_order_series_label
+import listenup.composeapp.generated.resources.server_support_option_order_editing
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -132,7 +138,7 @@ internal fun ReadingOrderEditorContent(
                         modifier = Modifier.weight(DETAILS_SHARE).fillMaxHeight().verticalScroll(rememberScrollState()),
                     )
                     OrderBooks(
-                        rows = state.rows,
+                        state = state,
                         list = list,
                         actions = actions,
                         onAddBooks = onAddBooks,
@@ -141,7 +147,7 @@ internal fun ReadingOrderEditorContent(
                 }
             } else {
                 OrderBooks(
-                    rows = state.rows,
+                    state = state,
                     list = list,
                     actions = actions,
                     onAddBooks = onAddBooks,
@@ -214,7 +220,7 @@ private data class AfterChange(
  */
 @Composable
 private fun OrderBooks(
-    rows: List<OrderedBookRow>,
+    state: ReadingOrderEditorUiState.Ready,
     list: LazyListState,
     actions: ReadingOrderEditorActions,
     onAddBooks: () -> Unit,
@@ -222,6 +228,7 @@ private fun OrderBooks(
     above: (@Composable () -> Unit)? = null,
 ) {
     val haptics = LocalHaptics.current
+    val rows = state.rows
     val ids = rows.map { it.entryId }
     val currentIds by rememberUpdatedState(ids)
     val focus = remember { EditorFocus() }
@@ -262,30 +269,44 @@ private fun OrderBooks(
         afterChange = null
     }
 
-    LazyColumn(
-        state = list,
-        modifier = modifier,
-        contentPadding = PaddingValues(bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(SegmentGap),
-    ) {
-        if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
-        item(key = HEADING_KEY, contentType = HEADING_KEY) {
-            BooksHeading(count = rows.size, headingFocus = focus.heading, onAddBooks = onAddBooks)
-        }
-        if (rows.isEmpty()) {
-            item(key = "empty", contentType = "empty") { NoBooks() }
-        }
-        entryRows(rows = rows, drag = drag, focus = focus, pinnedId = afterChange?.entryId) { id, action ->
-            val index = ids.indexOf(id)
-            val goesTo =
-                if (action == OrderEntryAction.Remove) ids.getOrNull(index + 1) ?: ids.getOrNull(index - 1) else id
-            afterChange = AfterChange(entryId = goesTo, before = ids)
-            when (action) {
-                OrderEntryAction.MoveUp -> actions.onMoveUp(id)
-                OrderEntryAction.MoveDown -> actions.onMoveDown(id)
-                OrderEntryAction.MoveToTop -> actions.onMoveToTop(id)
-                OrderEntryAction.MoveToBottom -> actions.onMoveToBottom(id)
-                OrderEntryAction.Remove -> actions.onRemove(id)
+    // Hosted here, not in each row: a row scrolled away would take its explanation with it.
+    ExplainedOption(stringResource(Res.string.server_support_option_order_editing), state.editing) { explain ->
+        LazyColumn(
+            state = list,
+            modifier = modifier,
+            contentPadding = PaddingValues(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(SegmentGap),
+        ) {
+            if (above != null) item(key = DETAILS_KEY, contentType = DETAILS_KEY) { above() }
+            item(key = HEADING_KEY, contentType = HEADING_KEY) {
+                BooksHeading(
+                    count = rows.size,
+                    headingFocus = focus.heading,
+                    editing = state.editing,
+                    onAddBooks = onAddBooks,
+                )
+            }
+            if (rows.isEmpty()) {
+                item(key = "empty", contentType = "empty") { NoBooks() }
+            }
+            entryRows(
+                rows = rows,
+                drag = drag,
+                focus = focus,
+                pinnedId = afterChange?.entryId,
+                editing = RowEditing(state.editing, onExplain = { explain?.invoke() }),
+            ) { id, action ->
+                val index = ids.indexOf(id)
+                val goesTo =
+                    if (action == OrderEntryAction.Remove) ids.getOrNull(index + 1) ?: ids.getOrNull(index - 1) else id
+                afterChange = AfterChange(entryId = goesTo, before = ids)
+                when (action) {
+                    OrderEntryAction.MoveUp -> actions.onMoveUp(id)
+                    OrderEntryAction.MoveDown -> actions.onMoveDown(id)
+                    OrderEntryAction.MoveToTop -> actions.onMoveToTop(id)
+                    OrderEntryAction.MoveToBottom -> actions.onMoveToBottom(id)
+                    OrderEntryAction.Remove -> actions.onRemove(id)
+                }
             }
         }
     }
@@ -296,6 +317,7 @@ private fun LazyListScope.entryRows(
     drag: OrderRowDrag,
     focus: EditorFocus,
     pinnedId: String?,
+    editing: RowEditing,
     onAction: (entryId: String, OrderEntryAction) -> Unit,
 ) {
     itemsIndexed(items = rows, key = { _, row -> row.entryId }, contentType = { _, _ -> "entry" }) { index, row ->
@@ -307,6 +329,7 @@ private fun LazyListScope.entryRows(
             count = rows.size,
             drag = drag,
             focus = focus.rowOf(row.entryId),
+            editing = editing,
             onAction = { onAction(row.entryId, it) },
             modifier = settling(isLifted),
         )
@@ -394,9 +417,9 @@ private fun KeepPlaceAcrossLayouts(
 private fun BooksHeading(
     count: Int,
     headingFocus: FocusRequester,
+    editing: FeatureAvailability,
     onAddBooks: () -> Unit,
 ) {
-    val haptics = LocalHaptics.current
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.xs, top = Spacing.sm, bottom = Spacing.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -408,16 +431,32 @@ private fun BooksHeading(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.focusRequester(headingFocus).focusable().semantics { heading() },
         )
-        FilledTonalButton(
-            onClick = {
-                haptics.press()
-                onAddBooks()
-            },
-        ) {
-            Icon(ListenUpIcons.AddFilled, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(Res.string.series_order_add_books))
+        if (editing.isAvailable) {
+            AddBooksButton(isEnabled = true, onClick = onAddBooks)
+        } else {
+            UnavailableControl(name = stringResource(Res.string.series_order_add_books), availability = editing) {
+                AddBooksButton(isEnabled = false, onClick = {})
+            }
         }
+    }
+}
+
+@Composable
+private fun AddBooksButton(
+    isEnabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHaptics.current
+    FilledTonalButton(
+        onClick = {
+            haptics.press()
+            onClick()
+        },
+        enabled = isEnabled,
+    ) {
+        Icon(ListenUpIcons.AddFilled, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(Res.string.series_order_add_books))
     }
 }
 

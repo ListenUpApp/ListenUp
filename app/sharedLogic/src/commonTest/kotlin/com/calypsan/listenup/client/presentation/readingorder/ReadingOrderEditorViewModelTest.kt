@@ -2,10 +2,12 @@ package com.calypsan.listenup.client.presentation.readingorder
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
@@ -86,6 +88,22 @@ class ReadingOrderEditorViewModelTest :
 
                 editor.ready.isOnline shouldBe false
                 editor.stored.first() shouldBe "alloy"
+            }
+        }
+
+        test("a server too old to edit an order's books is said so, and the name still saves") {
+            runTest {
+                val editor = openEditor()
+                editor.ready.editing shouldBe FeatureAvailability.Available
+
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", "0.9.10", isAdmin = false)
+                editor.availabilities[ServerFeature.EDIT_READING_ORDER] = tooOld
+                advanceUntilIdle()
+                editor.ready.editing shouldBe tooOld
+
+                editor.viewModel.commitName("Publication order")
+                advanceUntilIdle()
+                editor.ready.name shouldBe "Publication order"
             }
         }
 

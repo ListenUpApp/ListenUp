@@ -64,6 +64,7 @@ class DeviceCodeViewModelTest :
             isOffline = isOffline,
         )
 
+        val tooOld = FeatureAvailability.NeedsNewerServer("0.9.0", "0.1.0", isAdmin = false)
         var watching: Job? = null
 
         fun TestScope.leaveFor(time: Duration) {
@@ -78,10 +79,10 @@ class DeviceCodeViewModelTest :
 
         fun onDevice(
             availability: FeatureAvailability = FeatureAvailability.Available,
+            availabilities: FakeFeatureAvailabilities = FakeFeatureAvailabilities(),
             body: suspend TestScope.(FakeDeviceSignIn, DeviceCodeViewModel) -> Unit,
         ) = runTest(dispatcher) {
             val server = FakeDeviceSignIn()
-            val availabilities = FakeFeatureAvailabilities()
             availabilities[ServerFeature.DEVICE_SIGN_IN] = availability
             val viewModel =
                 DeviceCodeViewModel(
@@ -112,9 +113,40 @@ class DeviceCodeViewModelTest :
         }
 
         test("a server that is too old is never asked for a code") {
-            onDevice(FeatureAvailability.NeedsNewerServer("0.9.0", "0.1.0", isAdmin = false)) { server, viewModel ->
+            onDevice(tooOld) { server, viewModel ->
                 viewModel.state.value shouldBe DeviceCodeUiState.NotSupported
                 server.requests shouldBe 0
+            }
+        }
+
+        test("a server found to be too old while a code is asked for is asked no more") {
+            val availabilities = FakeFeatureAvailabilities()
+            onDevice(FeatureAvailability.ServerUnknown, availabilities) { server, viewModel ->
+                server.refusal = TransportError.ServerTooOld()
+                server.answer(DeviceSignInStatus.EXPIRED)
+                advanceTimeBy(60.seconds)
+                availabilities[ServerFeature.DEVICE_SIGN_IN] = tooOld
+                runCurrent()
+                viewModel.state.value shouldBe DeviceCodeUiState.NotSupported
+
+                server.refusal = null
+                advanceTimeBy(600.seconds)
+                server.requests shouldBe 1
+                viewModel.state.value shouldBe DeviceCodeUiState.NotSupported
+            }
+        }
+
+        test("a server found to be too old while its code is up, or collected, doesn't keep the screen waiting") {
+            [DeviceSignInStatus.WAITING, DeviceSignInStatus.APPROVED].forEach { status ->
+                val availabilities = FakeFeatureAvailabilities()
+                onDevice(FeatureAvailability.ServerUnknown, availabilities) { server, viewModel ->
+                    server.collected = AppResult.Failure(TransportError.ServerTooOld())
+                    if (status == DeviceSignInStatus.APPROVED) server.answer(status)
+                    advanceTimeBy(60.seconds)
+                    availabilities[ServerFeature.DEVICE_SIGN_IN] = tooOld
+                    runCurrent()
+                    viewModel.state.value shouldBe DeviceCodeUiState.NotSupported
+                }
             }
         }
 

@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.client.domain.repository.BookRepository
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.GenreRepository
 import com.calypsan.listenup.client.domain.repository.MoodRepository
 import com.calypsan.listenup.client.domain.repository.TagRepository
@@ -33,6 +34,7 @@ class BrowsePresentationModuleVerifyTest :
                         MoodRepository::class,
                         BookRepository::class,
                         ErrorBus::class,
+                        FeatureAvailabilities::class,
                     ],
             )
         }

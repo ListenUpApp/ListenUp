@@ -8,6 +8,7 @@ import com.calypsan.listenup.api.dto.preferences.UserPreferencesDto
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.client.core.error.ErrorMapper
+import com.calypsan.listenup.client.data.connection.refusalOf
 import com.calypsan.listenup.client.data.local.db.UserPreferencesDao
 import com.calypsan.listenup.client.data.local.db.UserPreferencesEntity
 import com.calypsan.listenup.client.data.remote.RpcChannel
@@ -139,7 +140,7 @@ internal class UserPreferencesRepositoryImpl(
         needs: ServerFeature? = null,
         mutate: (UserPreferences) -> UserPreferences,
     ): AppResult<Unit> {
-        if (needs != null && !serverSupport.supports(needs)) return unsupportedByServer(needs)
+        if (needs != null && !serverSupport.supports(needs)) return serverSupport.refusalOf(needs)
         val userId =
             authSession.getUserId()
                 ?: return AppResult.Failure(ErrorMapper.map(IllegalStateException("No signed-in user")))

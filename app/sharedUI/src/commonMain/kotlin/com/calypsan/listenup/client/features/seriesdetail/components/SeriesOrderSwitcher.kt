@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,7 +16,9 @@ import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.ButtonGroupChoice
 import com.calypsan.listenup.client.design.components.ButtonGroupMenu
 import com.calypsan.listenup.client.design.components.ConnectedSelectButtonGroup
+import com.calypsan.listenup.client.design.components.ExplainedOption
 import com.calypsan.listenup.client.design.components.ListenUpButton
+import com.calypsan.listenup.client.design.components.reason
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -52,6 +57,7 @@ internal fun SeriesOrderSwitcher(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHaptics.current
+    val offersNew = state.canMakeOrders && state.order.groups.isEmpty()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -67,10 +73,24 @@ internal fun SeriesOrderSwitcher(
                 // The group stops growing at its widest; the + stays beside it.
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (state.canMakeOrders &&
-                state.order.groups.isEmpty()
-            ) {
-                NewOrderButton(state.newOrderLabel(), actions.onNewOrder)
+            if (offersNew) {
+                ExplainedOption(name = state.newOrderLabel(), availability = state.makingOrders) { explain ->
+                    NewOrderButton(
+                        label = state.newOrderLabel(),
+                        isGrayed = explain != null,
+                        onClick = explain ?: actions.onNewOrder,
+                    )
+                }
+            }
+        }
+        if (offersNew) {
+            // The + has no room for it.
+            state.makingOrders.reason()?.let { reason ->
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         state.order.justLooking?.let { look ->
@@ -84,18 +104,30 @@ internal fun SeriesOrderSwitcher(
     }
 }
 
+/** @param isGrayed whether it only looks disabled: a tap then explains why. */
 @Composable
 private fun NewOrderButton(
     label: String,
+    isGrayed: Boolean,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
+    val colors = IconButtonDefaults.filledTonalIconButtonColors()
     FilledTonalIconButton(
         onClick = {
             haptics.press()
             onClick()
         },
         modifier = Modifier.size(MinTouchTarget),
+        colors =
+            if (isGrayed) {
+                colors.copy(
+                    containerColor = colors.disabledContainerColor,
+                    contentColor = colors.disabledContentColor,
+                )
+            } else {
+                colors
+            },
     ) {
         Icon(ListenUpIcons.AddFilled, contentDescription = label)
     }

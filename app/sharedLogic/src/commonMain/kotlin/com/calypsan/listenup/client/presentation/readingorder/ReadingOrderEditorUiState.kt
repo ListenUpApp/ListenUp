@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.presentation.readingorder
 
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 
 /** What the reading-order editor shows. */
@@ -28,6 +29,8 @@ sealed interface ReadingOrderEditorUiState {
      * @property liftedEntryId the row picked up by [ReadingOrderEditorViewModel.liftEntry], until it is put down.
      * @property isOnline false shows the "You're offline" note. Everything still saves.
      * @property deletion the "Delete this order?" dialog, while it is open.
+     * @property editing whether the connected server takes books added, moved and removed. The name and deleting the
+     *   order don't depend on it.
      */
     data class Ready(
         val name: String,
@@ -38,6 +41,7 @@ sealed interface ReadingOrderEditorUiState {
         val liftedEntryId: String?,
         val isOnline: Boolean,
         val deletion: OrderDeletionUi?,
+        val editing: FeatureAvailability = FeatureAvailability.Available,
     ) : ReadingOrderEditorUiState
 }
 

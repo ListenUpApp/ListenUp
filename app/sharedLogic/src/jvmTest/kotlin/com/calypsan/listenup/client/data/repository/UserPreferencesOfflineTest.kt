@@ -72,7 +72,10 @@ class UserPreferencesOfflineTest :
                         sender = PendingOperationSender { AppResult.Success(Unit) },
                     )
                 val authSession = FakeAuthSession(userId = "u1")
-                [serverRunning("0.9.1"), null].forEach { abilities ->
+                [
+                    serverRunning("0.9.1") to "This needs a newer ListenUp server.",
+                    null to "Connect to your server to change this.",
+                ].forEach { [abilities, message] ->
                     val repo =
                         UserPreferencesRepositoryImpl(
                             channel = RpcChannel.forTest(mock<UserPreferencesService>()),
@@ -82,7 +85,11 @@ class UserPreferencesOfflineTest :
                             serverSupport = FakeServerSupport(abilities),
                         )
 
-                    repo.setBedtime(BedtimeSettings.DEFAULT.copy(enabled = true)).shouldBeInstanceOf<AppResult.Failure>()
+                    repo
+                        .setBedtime(BedtimeSettings.DEFAULT.copy(enabled = true))
+                        .shouldBeInstanceOf<AppResult.Failure>()
+                        .error
+                        .message shouldBe message
                     repo.setStatsTimeZone(StatsTimeZone.Automatic).shouldBeInstanceOf<AppResult.Failure>()
                     repo.setDefaultSleepTimerMin(null).shouldBeInstanceOf<AppResult.Failure>()
                 }

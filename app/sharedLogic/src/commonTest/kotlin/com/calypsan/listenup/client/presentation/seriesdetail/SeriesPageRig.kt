@@ -1,13 +1,16 @@
 package com.calypsan.listenup.client.presentation.seriesdetail
 
 import androidx.lifecycle.ViewModelStore
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
@@ -72,6 +75,7 @@ internal fun TestScope.openPage(
     access: FakePermissionsRepository = FakePermissionsRepository(),
     reader: User? = null,
     held: Set<String> = emptySet(),
+    makingOrders: FeatureAvailability = FeatureAvailability.Available,
 ): OpenPage {
     val seriesRepository = cosmereRepository(MutableStateFlow(books), held)
     val imageRepository: ImageRepository = mock()
@@ -92,6 +96,7 @@ internal fun TestScope.openPage(
             permissionsRepository = access,
             userRepository = FakeUserRepository().apply { currentUser.value = reader },
             networkMonitor = networkMonitor,
+            availabilities = FakeFeatureAvailabilities().apply { set(ServerFeature.EDIT_READING_ORDER, makingOrders) },
             seriesEditRepository = mock(),
             errorBus = errorBus,
         )

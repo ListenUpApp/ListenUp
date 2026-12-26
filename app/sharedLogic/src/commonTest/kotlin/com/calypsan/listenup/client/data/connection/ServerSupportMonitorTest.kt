@@ -4,6 +4,7 @@ import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileId
 import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.advanceTimeBy
@@ -292,6 +293,28 @@ class ServerSupportMonitorTest :
                 support.abilities()?.version shouldBe "0.9.1"
                 support.supports(ServerFeature.DELETE_BOOK) shouldBe false
                 support.supports(ServerFeature.NOTIFICATIONS) shouldBe true
+            }
+        }
+
+        test("a server that lists what it supports is never judged by its version") {
+            supportTest {
+                server.version = "0.9.22"
+                server.features = ["bedtime"]
+                connect()
+                disconnect()
+
+                server.isUp = false
+                settings.setPeerServerVersion(version = "0.9.23", api = "v1")
+                connect()
+                scope.advanceTimeBy(1.hours)
+                support.abilities() shouldBe null
+                support.supports(ServerFeature.BEDTIME) shouldBe true
+
+                server.isUp = true
+                server.version = "0.9.23"
+                server.features = ["bedtime", "readingOrderParts"]
+                scope.advanceTimeBy(5.minutes)
+                support.abilities()?.version shouldBe "0.9.23"
             }
         }
 

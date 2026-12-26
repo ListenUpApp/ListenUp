@@ -1,11 +1,13 @@
 import ListenupContract
 import Shared
 
-/// What a reader who may make reading orders finds on the series page. Nothing here is ever shown disabled: without the
-/// permission it is absent.
+/// What a reader who may make reading orders finds on the series page. Without the permission it is absent; only a
+/// server that couldn't fill an order leaves it there, grayed.
 struct SeriesOrderMaking: Hashable {
     /// "New Reading Order…" is in the menu.
     var isOffered = false
+    /// Whether the connected server takes books into an order, without which one is of no use.
+    var availability = OptionAvailability.available
     /// The sheet that asks for a new order's name, while it is open.
     var form: NewOrderForm?
     /// Books that came to the series after the reader last changed the order showing.
@@ -30,6 +32,7 @@ extension SeriesOrderMaking {
     init(_ ready: SeriesDetailUiStateReady) {
         self.init(
             isOffered: ready.canMakeOrders,
+            availability: OptionAvailability(ready.makingOrders),
             form: ready.newOrder.map { NewOrderForm(nameError: $0.nameError?.message, isCreating: $0.isCreating) },
             newBooks: ready.nudge.map { nudge in
                 let count = Int(nudge.count)

@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.dto.image.ImageFraming
 import com.calypsan.listenup.api.dto.image.contentVersionOf
 import com.calypsan.listenup.api.dto.image.invalidImageFrame
 import com.calypsan.listenup.client.core.image.photoVersionOf
+import com.calypsan.listenup.client.data.connection.refusalOf
 import com.calypsan.listenup.client.data.local.db.ContributorDao
 import com.calypsan.listenup.client.data.local.db.PendingImageUploadDao
 import com.calypsan.listenup.client.data.remote.RpcChannel
@@ -111,7 +112,7 @@ internal class ContributorEditRepositoryImpl(
         frame: ImageFrame,
     ): AppResult<Unit> {
         if (!serverSupport.supports(ServerFeature.IMAGE_FRAMING)) {
-            return unsupportedByServer(ServerFeature.IMAGE_FRAMING)
+            return serverSupport.refusalOf(ServerFeature.IMAGE_FRAMING)
         }
         val version =
             photoVersionOnThisDevice(id.value)

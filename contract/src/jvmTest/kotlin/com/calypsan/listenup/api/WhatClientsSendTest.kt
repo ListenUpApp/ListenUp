@@ -5,6 +5,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import java.security.MessageDigest
 
@@ -34,14 +35,16 @@ class WhatClientsSendTest :
     FunSpec({
         val sent = whatClientsSend()
         val sections = recordedSections()
-        val recorded = sections.flatMap { it.lines }
+        val recorded = sections.flatMap { it.lines }.filterNot(HTTP_LINE::matches)
 
-        test("the reader sees methods, parameters, fields, enum values and subtypes") {
+        test("the reader sees methods, parameters, fields, their types, enum values and subtypes") {
             sent shouldContainAll
                 [
-                    "BookService.deleteBook(id)",
-                    "UpdateUserPreferencesRequest.bedtime",
-                    "BedtimePreferencesDto.startMinute",
+                    // A value class is what it wraps.
+                    "BookService.deleteBook(id: String)",
+                    "UpdateUserPreferencesRequest.bedtime: BedtimePreferencesDto?",
+                    "BedtimePreferencesDto.startMinute: Int",
+                    "SeriesService.reorderChildSeries(parentId: String, orderedChildIds: List<String>)",
                     "HardcoverShareMode.FINISHED_ONLY",
                     "ReadingOrderChoice:ReadingOrderChoice.UserMade",
                     // Its serializer writes a plain string.
@@ -53,6 +56,43 @@ class WhatClientsSendTest :
             val missing = (sent - recorded.toSet()).sorted()
             withClue(whatToDoAbout(missing)) {
                 missing.shouldBeEmpty()
+            }
+        }
+
+        test("a method an older server doesn't have is not sent to it") {
+            val judged = sections.filterNot { it.isHarmless }
+            // The older form of a method decides: a server that has it does the rest of what the new one asks.
+            val sectionOf =
+                judged.flatMap { section -> section.lines.mapNotNull { it.method }.map { it to section.name } }.toMap() +
+                    judged.flatMap { section -> section.gone.mapNotNull { it.method }.map { it to section.name } }
+            val wrong =
+                sectionOf.filter { [method, section] ->
+                    val [service, name] = method.split('.')
+                    rpcNeeds(service, name)?.name != section.takeUnless { it == OLDEST }
+                }
+            withClue(
+                "Give each method the ServerFeature it is recorded under in RpcNeeds.kt, by its own name or its service's. " +
+                    "Without it the app asks a server that never answers, and then takes it for one out of reach.",
+            ) {
+                wrong.shouldBeEmpty()
+            }
+        }
+
+        test("a whole service an older server lacks names its feature, even one recorded as harmless") {
+            val inOldest = sections.filter { it.name == OLDEST }.flatMap { it.lines + it.gone }.services()
+            val harmless = sections.filter { it.isHarmless }.flatMap { it.lines }
+            val unnamed =
+                (harmless.services() - inOldest).filter { service ->
+                    harmless.mapNotNull { it.method }.any { it.startsWith("$service.") && !it.namesItsFeature() }
+                }
+            withClue(
+                "A server never answers a call to a service it doesn't have, so the app waits and then takes it for one " +
+                    "out of reach. That is never harmless: give the service a ServerFeature, and name it in RpcNeeds.kt.",
+            ) {
+                (unnamed - NOT_CALLED_YET).shouldBeEmpty()
+            }
+            withClue("These have a feature now, or are gone. Take them off NOT_CALLED_YET.") {
+                (NOT_CALLED_YET - unnamed.toSet()).shouldBeEmpty()
             }
         }
 
@@ -118,6 +158,26 @@ class WhatClientsSendTest :
         }
     })
 
+private val METHOD_LINE = Regex("""(\w+Service\w*\.\w+)\(.*\)""")
+
+/** `POST /api/v1/admin/uploads`, which `NoRestSurfaceRegrowthRule` compares with the server's routes. */
+private val HTTP_LINE = Regex("""[A-Z]+ /\S+""")
+
+/** `BookService.deleteBook` of a line that records a method, or null for any other. */
+private val String.method: String? get() = METHOD_LINE.matchEntire(this)?.run { groupValues[1] }
+
+/** The services among the methods that these lines record. */
+private fun List<String>.services(): Set<String> = mapNotNull { it.method?.substringBefore('.') }.toSet()
+
+/** Whether the app knows by `RpcNeeds.kt` what a server must support for `Service.method`. */
+private fun String.namesItsFeature(): Boolean = rpcNeeds(substringBefore('.'), substringAfter('.')) != null
+
+/**
+ * The services of Story World, which no app offers, so nobody can set off a call to one. The first app that does needs
+ * a `ServerFeature`, and then they leave this list. Nothing joins it.
+ */
+private val NOT_CALLED_YET: Set<String> = ["EntityService", "WorldEventService"]
+
 private const val RECORD = "what-clients-send.txt"
 private const val OLDEST = "v0.9.0"
 private const val HARMLESS = "harmless: "
@@ -141,9 +201,10 @@ private fun whatToDoAbout(missing: List<String>): String =
     |    ServerSupport.supports(it) or observe(it) says so;
     |  - under [harmless: why], if an older server ignoring or refusing it takes nothing from anyone.
     |Never add to a feature that is already released: the servers that have it don't have this. Make a new one.
-    |A method is listed with its parameters, so a new parameter makes a new line: record that one here, and put `- `
-    |before the old one, where it is. Ask the feature before sending the parameter, not before calling the method: an
-    |older server still does the rest.
+    |A method is listed with its parameters, and those and each field with their types, so a new parameter or a changed
+    |type makes a new line: record that one here, and put `- ` before the old one, where it is. Ask the feature before
+    |sending the parameter, not before calling the method: an older server still does the rest. It can't read another
+    |type at all, though, so better add a new field than change the type of one.
     |
     |${missing.joinToString("\n")}
     """.trimMargin()
@@ -185,7 +246,7 @@ private class Section(
             |with the `wireKey` and `since` of its ServerFeature.
             |  - Something new? Never add it here. The app would offer it on a server that has [$name] and not this.
             |    Make a new ServerFeature without `since`, in a section `[THAT_FEATURE] new`.
-            |  - A method with a new parameter? The same: that is a new line. Keep the old one here, with `- ` before it.
+            |  - A new parameter, or another type? The same: that is a new line. Keep the old one, with `- ` before it.
             |  - Gone from the contract? Keep its line, with `- ` before it.
             |  - A merge conflict in this heading? A release closed it meanwhile. Take main's section, and make a new
             |    feature for what your branch adds.

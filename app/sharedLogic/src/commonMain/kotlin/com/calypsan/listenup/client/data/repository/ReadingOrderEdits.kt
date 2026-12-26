@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.refusalOf
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderBookEntity
@@ -53,6 +54,20 @@ internal class ReadingOrderEdits(
                 ?: AppResult.Failure(ReadingOrderError.NotFound(debugInfo = "order=${id.value}"))
         }
 
+    /** [editOrder] for changing which books are in the order, or their sequence: refused where the server can't. */
+    suspend fun <R> editBooks(
+        id: ReadingOrderId,
+        edit: suspend OutboxBatch.(ReadingOrderEntity) -> AppResult<R>,
+    ): AppResult<R> = refusalOfBooks() ?: editOrder(id, edit)
+
+    /** The refusal to put books in any order, or null where the server takes them. */
+    fun refusalOfBooks(): AppResult.Failure? =
+        if (serverSupport.supports(ServerFeature.EDIT_READING_ORDER)) {
+            null
+        } else {
+            serverSupport.refusalOf(ServerFeature.EDIT_READING_ORDER)
+        }
+
     suspend fun liveOrder(id: ReadingOrderId): ReadingOrderEntity? =
         orderDao.findById(id.value)?.takeIf { it.deletedAt == null }
 
@@ -76,7 +91,7 @@ internal class ReadingOrderEdits(
         if (serverSupport.supports(ServerFeature.READING_ORDER_GUESTS)) return null
         val ids = bookIds.map { it.value }
         val ofSeries = orderDao.booksOfSeries(order.seriesId, ids).toSet()
-        return if (ids.all { it in ofSeries }) null else unsupportedByServer(ServerFeature.READING_ORDER_GUESTS)
+        return if (ids.all { it in ofSeries }) null else serverSupport.refusalOf(ServerFeature.READING_ORDER_GUESTS)
     }
 
     /**
