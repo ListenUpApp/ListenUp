@@ -205,6 +205,19 @@ class PlaybackService :
 
     override fun localPlayer(): ExoPlayer? = player
 
+    private val partEnd: PartEnd by profile.held {
+        PartEnd(
+            transport = this,
+            timeline = { playbackManager.currentTimeline.value },
+            wakeAt = ::wakeAt,
+            publish = playbackManager::updatePosition,
+        )
+    }
+
+    override fun checkPartEnd() {
+        partEnd.check()
+    }
+
     /** [PlaybackTransport] view of [PlaybackBookkeeper.bookRelativePositionMs]. */
     override fun bookRelativePositionMs(): Long = bookkeeper.bookRelativePositionMs()
 
@@ -304,6 +317,7 @@ class PlaybackService :
                 errorHandler = errorHandler,
                 progressTracker = progressTracker,
                 playbackManager = playbackManager,
+                endPart = { partEnd.end() },
                 onSeek = listeningEventRecorder::onSeek,
             )
         player =
@@ -313,6 +327,25 @@ class PlaybackService :
                 gainProcessor = gainProcessor,
                 listener = listener,
             ).also(::pauseAtZeroVolume)
+        // After the listener above, which reports a start: the part that sounds is known from then on.
+        player?.addListener(partEnd)
+    }
+
+    /** Asks the local player to call [onReached] as it plays past that place, and answers how to call that off. */
+    private fun wakeAt(
+        mediaItemIndex: Int,
+        positionInFileMs: Long,
+        onReached: () -> Unit,
+    ): () -> Unit {
+        val local = player?.takeIf { mediaItemIndex < it.mediaItemCount } ?: return {}
+        val message =
+            local
+                .createMessage { _, _ -> onReached() }
+                .setLooper(mainLooper)
+                .setPosition(mediaItemIndex, positionInFileMs)
+                .setDeleteAfterDelivery(false)
+                .send()
+        return { message.cancel() }
     }
 
     private fun pauseAtZeroVolume(local: ExoPlayer) {
@@ -399,6 +432,7 @@ class PlaybackService :
                 chaptersProvider = { playbackManager.chapters.value },
                 timelineProvider = { playbackManager.currentTimeline.value },
                 strings = { systemStrings.current },
+                playingPart = ::playingPart,
             )
         chapterWindowPlayer = wrapper
 
@@ -428,6 +462,7 @@ class PlaybackService :
                 ),
             )
         serviceScope.launch { skipIntervals.changes.collect { pushMediaButtons() } }
+        serviceScope.launch { progressTracker.parts.loaded.collect { wrapper.invalidate() } }
 
         logger.info { "MediaLibrarySession initialized" }
     }
@@ -664,6 +699,8 @@ class PlaybackService :
         serviceScope.cancel()
         profile.letGo()
     }
+
+    override fun playingPart(): PlayingPart? = bookkeeper.currentBookId?.let(progressTracker.parts::soundingAs)
 
     /** Applies a book's saved speed to the local player, for the starts [SessionMediaResolver] resolves. */
     override fun applyResumeSpeed(speed: Float) {

@@ -37,9 +37,14 @@ object FinishedPolicy {
         flag: Boolean,
     ): Boolean {
         if (flag) return true
-        if (durationMs <= 0L) return false
-        val creditsWindowMs = minOf((durationMs * CREDITS_WINDOW_FRACTION).toLong(), CREDITS_WINDOW_MAX_MS)
-        return durationMs - positionMs <= creditsWindowMs
+        val creditsStartMs = creditsStartMs(durationMs) ?: return false
+        return positionMs >= creditsStartMs
+    }
+
+    /** Where the end credits of a book of [durationMs] begin, or null when its duration is unknown (`<= 0`). */
+    fun creditsStartMs(durationMs: Long): Long? {
+        if (durationMs <= 0L) return null
+        return durationMs - minOf((durationMs * CREDITS_WINDOW_FRACTION).toLong(), CREDITS_WINDOW_MAX_MS)
     }
 
     /**

@@ -435,6 +435,12 @@ val downloadModule =
         }
     }
 
+/** Everything the Android app is built from: a profile's [sharedModules], and what only Android supplies. */
+internal fun androidAppModules(sharedModules: List<Module>): List<Module> =
+    sharedModules + androidModule + playbackModule + androidPlaybackModule +
+        androidPlaybackPresentationModule() + androidDownloadModule + downloadModule +
+        assistantFunctionsModule + widgetModule
+
 /**
  * ListenUp Application class.
  *
@@ -541,11 +547,7 @@ class ListenUp :
             androidContext(this@ListenUp)
 
             // Load all shared and Android-specific modules
-            modules(
-                sharedModules + androidModule + playbackModule + androidPlaybackModule +
-                    androidPlaybackPresentationModule() + androidDownloadModule + downloadModule +
-                    assistantFunctionsModule + widgetModule,
-            )
+            modules(androidAppModules(sharedModules))
         }
 
         // Attach the rotating file sink to the logging tap. From here on, every log line

@@ -18,6 +18,9 @@ import com.calypsan.listenup.client.domain.model.PlaybackPosition
  * place. Their `positionMs` is where the player is while the listener is listening, and null otherwise: the player
  * of a resting book may be behind another device, so the stored row then keeps its own place.
  *
+ * The updates that say where the listener is ([PlaybackStarted], [PeriodicUpdate], [RestingPlace]) also say what they
+ * are playing: `readingOrderEntryId` is the part of the book in a reading order, or null for the book itself.
+ *
  * Single-writer ownership rule: every mutation of `playback_positions` MUST
  * route through one of these variants. Adding a new write pattern means adding
  * a new variant — the sealed `when` exhaustiveness compile-error reminds every
@@ -66,6 +69,7 @@ sealed interface PlaybackUpdate {
     data class PlaybackStarted(
         val positionMs: Long,
         val speed: Float,
+        val readingOrderEntryId: String? = null,
     ) : PlaybackUpdate
 
     /** Player paused. */
@@ -78,6 +82,7 @@ sealed interface PlaybackUpdate {
     data class PeriodicUpdate(
         val positionMs: Long,
         val speed: Float,
+        val readingOrderEntryId: String? = null,
     ) : PlaybackUpdate
 
     /**
@@ -93,6 +98,7 @@ sealed interface PlaybackUpdate {
         val positionMs: Long,
         val observedAt: Long?,
         val finished: Boolean,
+        val readingOrderEntryId: String? = null,
     ) : PlaybackUpdate
 
     /** Player reached end of book. Sets isFinished = true; queues MarkComplete pending-op. */
@@ -123,6 +129,15 @@ sealed interface PlaybackUpdate {
      * the dismissal, and only upward; never touches position, finish or lastPlayedAt — dismissing is not listening.
      */
     data class DismissFinishedCard(
+        val atMs: Long,
+    ) : PlaybackUpdate
+
+    /**
+     * The reader answered, or left alone, the question whether they have finished this book, which they get once they
+     * finished all its parts. It isn't asked again on any device unless they discard their progress after [atMs]. Never
+     * touches position, finish or lastPlayedAt.
+     */
+    data class SettlePartsQuestion(
         val atMs: Long,
     ) : PlaybackUpdate
 

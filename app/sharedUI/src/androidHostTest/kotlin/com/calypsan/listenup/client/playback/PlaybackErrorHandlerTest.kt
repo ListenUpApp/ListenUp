@@ -248,6 +248,7 @@ class PlaybackErrorHandlerTest {
                     // persists the book-relative value passed in, not player.currentPosition.
                     bookPositionMs = 9_012_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -275,6 +276,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = null,
                     bookPositionMs = 0L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = {},
                 )
 
@@ -303,6 +305,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book1"),
                     bookPositionMs = 1_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = {},
                 )
 
@@ -328,6 +331,7 @@ class PlaybackErrorHandlerTest {
                         currentBookId = BookId("book1"),
                         bookPositionMs = 1_000L,
                         bookDurationMs = BOOK_DURATION_MS,
+                        endPart = { null },
                         onShowError = { errors += it },
                     )
             }
@@ -341,6 +345,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book1"),
                     bookPositionMs = 1_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -371,6 +376,7 @@ class PlaybackErrorHandlerTest {
                         currentBookId = BookId("book1"),
                         bookPositionMs = 1_000L,
                         bookDurationMs = BOOK_DURATION_MS,
+                        endPart = { null },
                         onShowError = { errors += it },
                     )
                 }
@@ -442,6 +448,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book1"),
                     bookPositionMs = 3_600_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -466,6 +473,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book1"),
                     bookPositionMs = BOOK_DURATION_MS - 400L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -476,6 +484,42 @@ class PlaybackErrorHandlerTest {
                     PlaybackUpdate.BookFinished(finalPositionMs = BOOK_DURATION_MS)
             }
             player.playWhenReady shouldBe false
+            player.prepareCount shouldBe 0
+        }
+
+    @Test
+    fun `a failure in the last second of a part ends the part at its beginning, and finishes nothing`() =
+        runTest {
+            val part = part(startMs = 3_600_000L, endMs = 7_200_000L)
+            val tracker = FakeProgressTracker(listenedTo = part.bookId)
+            val player = FakeExoPlayer(playWhenReady = true)
+            val errors = mutableListOf<AppError>()
+            var ended = 0
+
+            val result =
+                makeHandler(tracker).handle(
+                    error = PlaybackErrorHandler.ClassifiedError.ServerRefused(PlaybackError.CouldNotStart()),
+                    player = player,
+                    currentBookId = part.bookId,
+                    bookPositionMs = part.endMs - 400L,
+                    bookDurationMs = part.bookDurationMs,
+                    endPart = {
+                        ended++
+                        part
+                    },
+                    onShowError = { errors += it },
+                )
+
+            result shouldBe false
+            errors.isEmpty() shouldBe true
+            withClue("The player is sent to the end of the part, once") { ended shouldBe 1 }
+            tracker.savePlaybackStateCalls.last().second shouldBe
+                PlaybackUpdate.PeriodicUpdate(
+                    positionMs = part.startMs,
+                    speed = 1f,
+                    readingOrderEntryId = part.entryId.value,
+                )
+            tracker.savePlaybackStateCalls.none { it.second is PlaybackUpdate.BookFinished } shouldBe true
             player.prepareCount shouldBe 0
         }
 
@@ -496,6 +540,7 @@ class PlaybackErrorHandlerTest {
                         currentBookId = BookId("book1"),
                         bookPositionMs = 1_000L,
                         bookDurationMs = BOOK_DURATION_MS,
+                        endPart = { null },
                         onShowError = { errors += it },
                     )
             }
@@ -507,6 +552,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book1"),
                     bookPositionMs = 1_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -533,6 +579,7 @@ class PlaybackErrorHandlerTest {
                     // Book-relative, distinct from the file-relative player position (4_500).
                     bookPositionMs = 5_400_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -566,6 +613,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = null,
                     bookPositionMs = 0L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -596,6 +644,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book5"),
                     bookPositionMs = 7_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -625,6 +674,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book5"),
                     bookPositionMs = 7_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -655,6 +705,7 @@ class PlaybackErrorHandlerTest {
                         currentBookId = BookId("book5"),
                         bookPositionMs = 7_000L,
                         bookDurationMs = BOOK_DURATION_MS,
+                        endPart = { null },
                         onShowError = { errors += it },
                     )
             }
@@ -667,6 +718,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book5"),
                     bookPositionMs = 7_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -699,6 +751,7 @@ class PlaybackErrorHandlerTest {
                     // it re-seeks within the same media item.
                     bookPositionMs = 3_612_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -732,6 +785,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = null,
                     bookPositionMs = 0L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = {},
                 )
 
@@ -755,6 +809,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book4"),
                     bookPositionMs = 3_003_000L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = { errors += it },
                 )
 
@@ -800,6 +855,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book-b"),
                     bookPositionMs = 0L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = {},
                 )
 
@@ -821,6 +877,7 @@ class PlaybackErrorHandlerTest {
                     currentBookId = BookId("book-b"),
                     bookPositionMs = 0L,
                     bookDurationMs = BOOK_DURATION_MS,
+                    endPart = { null },
                     onShowError = {},
                 )
 
@@ -895,6 +952,7 @@ private suspend fun PlaybackErrorHandler.handleNetworkAt(
         currentBookId = BookId("book1"),
         bookPositionMs = positionMs,
         bookDurationMs = BOOK_DURATION_MS,
+        endPart = { null },
         onShowError = { errors += it },
     )
 
@@ -1113,6 +1171,7 @@ internal class FakeExoPlayer(
     private val stubbedMetadata: MediaMetadata = MediaMetadata.EMPTY,
     // The rate, for the speed-scaled system skips.
     private val stubbedSpeed: Float = 1f,
+    private val stubbedPlaybackState: Int = Player.STATE_IDLE,
 ) : ExoPlayer {
     private val _currentPosition = stubbedPosition
     private val _currentMediaItemIndex = stubbedMediaItemIndex
@@ -1268,7 +1327,7 @@ internal class FakeExoPlayer(
 
     override fun getAvailableCommands(): Player.Commands = availableCommands ?: Player.Commands.EMPTY
 
-    override fun getPlaybackState(): Int = Player.STATE_IDLE
+    override fun getPlaybackState(): Int = stubbedPlaybackState
 
     override fun getPlaybackSuppressionReason(): Int = Player.PLAYBACK_SUPPRESSION_REASON_NONE
 

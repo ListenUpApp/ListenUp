@@ -1,0 +1,19 @@
+package com.calypsan.listenup.client.playback
+
+import com.calypsan.listenup.client.domain.readingorder.SavedPlace
+import com.calypsan.listenup.core.ReadingOrderEntryId
+
+/** The parts of books as this device knows them from the reading orders, for the player to start. */
+internal interface PartsOnRecord {
+    /** The part [entryId] as it is now, or null when it is in no order any more or its book has become too short for it. */
+    suspend fun find(entryId: ReadingOrderEntryId): PlayingPart?
+
+    /**
+     * Where [part] starts when the listener picks it, with its book left at [saved]: the last place they reached in it.
+     * Null when it starts at its beginning, because they haven't started it or are done with it.
+     */
+    suspend fun lastPlaceIn(
+        part: PlayingPart,
+        saved: SavedPlace?,
+    ): Long?
+}

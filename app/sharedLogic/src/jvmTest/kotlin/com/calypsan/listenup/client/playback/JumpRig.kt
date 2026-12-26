@@ -1,13 +1,12 @@
 package com.calypsan.listenup.client.playback
 
-import com.calypsan.listenup.api.dto.auth.DeviceInfo
-import com.calypsan.listenup.api.dto.auth.SessionId
-import com.calypsan.listenup.api.dto.auth.UserId
-import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.PreparePurpose
 import com.calypsan.listenup.api.dto.PreparedPlayback
 import com.calypsan.listenup.api.dto.RecordPositionRequest
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.SessionId
+import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
@@ -25,10 +24,14 @@ import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakePlayer
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +42,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 
 private const val BOOK_MS = 7_200_000L
 
@@ -98,6 +102,7 @@ internal fun serverPlace(
     positionMs: Long,
     lastPlayedAt: Long,
     finishedAt: Long? = null,
+    entryId: ReadingOrderEntryId? = null,
 ) = PlaybackPositionSyncPayload(
     id = "p",
     bookId = bookB.value,
@@ -107,6 +112,7 @@ internal fun serverPlace(
     playbackSpeed = 1f,
     currentChapterId = null,
     finishedAt = finishedAt,
+    readingOrderEntryId = entryId?.value,
     revision = 1L,
     updatedAt = lastPlayedAt,
     createdAt = 1L,
@@ -117,12 +123,20 @@ internal fun jumpSpec(
     serviceSaves: Boolean = false,
     autoRewinds: Boolean = false,
     inBrowser: Boolean = false,
+    keepsHistory: Boolean = false,
     block: suspend JumpRig.() -> Unit,
 ) = runTest {
     val db = createInMemoryTestDatabase(StandardTestDispatcher(testScheduler))
     try {
         seedBooks(db)
-        withRig(db, serviceSaves, autoRewinds, inBrowser, block)
+        withRig(
+            db = db,
+            serviceSaves = serviceSaves,
+            autoRewinds = autoRewinds,
+            inBrowser = inBrowser,
+            keepsHistory = keepsHistory,
+            block = block,
+        )
     } finally {
         db.close()
     }
@@ -137,9 +151,18 @@ internal suspend fun TestScope.withRig(
     serviceSaves: Boolean = false,
     autoRewinds: Boolean = false,
     inBrowser: Boolean = false,
+    keepsHistory: Boolean = false,
     block: suspend JumpRig.() -> Unit,
 ) {
-    val rig = JumpRig(this, db, serviceSaves, autoRewinds, inBrowser)
+    val rig =
+        JumpRig(
+            testScope = this,
+            db = db,
+            serviceSaves = serviceSaves,
+            autoRewinds = autoRewinds,
+            inBrowser = inBrowser,
+            keepsHistory = keepsHistory,
+        )
     try {
         [bookA, bookB, bookC].forEach { rig.session.withBook(it.value, durationMs = BOOK_MS) }
         runCurrent()
@@ -166,7 +189,7 @@ private class BrowserStartGate(
 /**
  * The web and desktop wiring, where the manager drives the player itself and saves every pause it reports; with
  * [serviceSaves] it saves none of them, as on Android, where the playback service does. [inBrowser] a load empties the
- * player before the server is asked, to spend the tap.
+ * player before the server is asked, to spend the tap. What was heard is recorded only when it [keepsHistory].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class JumpRig(
@@ -175,6 +198,7 @@ internal class JumpRig(
     serviceSaves: Boolean = false,
     autoRewinds: Boolean = false,
     inBrowser: Boolean = false,
+    keepsHistory: Boolean = false,
 ) {
     val player = FakePlayer()
     val support = FakeServerSupport()
@@ -194,6 +218,20 @@ internal class JumpRig(
 
     /** The tracker's clock, which only [heard] moves. */
     private var clockMs = 1_000_000L
+    private val recorder =
+        ListeningEventRecorder(
+            listeningEventDao = db.listeningEventDao(),
+            tentativeSpanDao = db.tentativeSpanDao(),
+            transactionRunner = RoomTransactionRunner(db),
+            enqueue = { _, _, _ -> },
+            currentUserId = { "u1" },
+            deviceInfo = { DeviceInfo(deviceName = "Test phone") },
+            clock =
+                object : Clock {
+                    override fun now(): Instant = Instant.fromEpochMilliseconds(clockMs)
+                },
+            timeZone = { TimeZone.UTC },
+        ).takeIf { keepsHistory }
     lateinit var tracker: ProgressTracker
     lateinit var manager: PlaybackManagerImpl
     val session =
@@ -218,6 +256,7 @@ internal class JumpRig(
                         prepareRepository = server,
                         autoRewinds = autoRewinds,
                         nowMillis = { clockMs },
+                        recorder = recorder,
                     )
                 ManagedPlayerEngine(
                     playbackManager = manager,
@@ -229,8 +268,20 @@ internal class JumpRig(
                 )
             },
             positionRepository = positions,
+            playingParts = { tracker.parts },
+            partsOnRecord = realPartsOnRecord(db),
         )
-    val jump = PlaceJump(session.session, tracker, positions, server, support, session.books, session.auth)
+    val jump =
+        PlaceJump(
+            session = session.session,
+            progressTracker = tracker,
+            positions = positions,
+            server = server,
+            support = support,
+            books = session.books,
+            authSession = session.auth,
+            partsOnRecord = realPartsOnRecord(db),
+        )
 
     /** Signing out closes the book and clears the library; then another person signs in. */
     suspend fun changeListener() {
@@ -291,6 +342,20 @@ internal class JumpRig(
         } else {
             tracker.onPlaybackPaused(bookId, positionMs, speed = 1f, durationMs = BOOK_MS)
         }
+    }
+
+    /**
+     * The stream breaks where Android's player is, in the last second of the book, and the service ends [part] there:
+     * the player is silent already, so it moves it to the end and says where it is.
+     */
+    suspend fun streamBreaksAtTheEndOf(part: PlayingPart) {
+        val brokeAtMs = playheadMs
+        player.emitState(PlaybackState.Paused)
+        testScope.runCurrent()
+        tracker.savePositionNow(part.bookId, brokeAtMs, durationMs = 0L)
+        manager.updatePosition(part.stopMs)
+        tracker.onBookFinished(part.bookId, brokeAtMs, BOOK_MS)
+        testScope.runCurrent()
     }
 
     /** What was asked of the player so far has happened. Media3 stops for a moment at a seek, and the service says so. */
@@ -354,6 +419,7 @@ internal class JumpRig(
         finishedAt: Long? = null,
         startedAt: Long = 1_000L,
         lastPlayedAt: Long = 3_000L,
+        entryId: ReadingOrderEntryId? = null,
     ) = db.playbackPositionDao().save(
         PlaybackPositionEntity(
             bookId = bookId,
@@ -366,6 +432,7 @@ internal class JumpRig(
             isFinished = finishedAt != null,
             finishedAt = finishedAt,
             startedAt = startedAt,
+            readingOrderEntryId = entryId?.value,
         ),
     )
 

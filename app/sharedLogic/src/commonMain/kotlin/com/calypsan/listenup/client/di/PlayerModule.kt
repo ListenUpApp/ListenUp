@@ -13,12 +13,14 @@ import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.PlayerSession
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SleepTimerManager
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerSheetState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +30,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZoneContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
-import kotlin.time.Clock
 
 /** Qualifier for the player's process-lifetime scope. */
 internal const val PLAYER_SCOPE = "playerScope"
@@ -59,6 +60,8 @@ internal val playerModule =
                 positionRepository = get(),
                 homeRepository = get(),
                 engine = get(),
+                parts = get<ProgressTracker>().parts,
+                partsOnRecord = get(),
             )
         }
         // The loaded book's live playhead, for Book Detail: the session is it.
@@ -79,6 +82,7 @@ internal val playerModule =
                 authSession = get(),
                 sleepTimer = get(),
                 playbackPreferences = get(),
+                parts = get<ProgressTracker>().parts,
                 offlineCopiesSupported = get(named(OFFLINE_COPIES)),
                 scope = get(named(PLAYER_SCOPE)),
             )
@@ -93,6 +97,7 @@ internal val playerModule =
                 support = get(),
                 books = get(),
                 authSession = get(),
+                partsOnRecord = get(),
             )
         }
         // Starts a book for an assistant's function, which has no screen, and answers once it plays.

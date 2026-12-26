@@ -23,6 +23,7 @@ internal fun Module.playbackPreparerSingle(scopeQualifier: Qualifier? = null) {
             chapterDao = get(),
             imageStorage = get(),
             progressTracker = get(),
+            partsOnRecord = get(),
             tokenProvider = get(),
             deviceContext = get(),
             downloadService = get(),

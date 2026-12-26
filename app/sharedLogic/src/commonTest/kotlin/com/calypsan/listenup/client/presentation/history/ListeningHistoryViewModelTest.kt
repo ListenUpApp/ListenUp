@@ -1,7 +1,5 @@
 package com.calypsan.listenup.client.presentation.history
 
-import com.calypsan.listenup.client.test.fake.FakeServerSupport
-import com.calypsan.listenup.client.test.ownDispatcher
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.calypsan.listenup.api.dto.activity.ListenSpan
@@ -15,6 +13,7 @@ import com.calypsan.listenup.client.domain.history.ListeningTotals
 import com.calypsan.listenup.client.domain.history.buildListeningHistory
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.ListeningHistoryRepository
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
 import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlaybackStart
 import com.calypsan.listenup.client.playback.PlayerSessionRig
@@ -23,6 +22,8 @@ import com.calypsan.listenup.client.playback.threeChapters
 import com.calypsan.listenup.client.test.SimulatedFailure
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakeServerPlaces
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.ownDispatcher
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -36,10 +37,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -326,6 +327,7 @@ private class HistoryRig(
             support = FakeServerSupport(),
             books = player.books,
             authSession = player.auth,
+            partsOnRecord = NoPartsOnRecord,
         )
 
     fun viewModel(

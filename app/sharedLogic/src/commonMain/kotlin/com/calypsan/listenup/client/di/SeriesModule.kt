@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.SeriesService
 import com.calypsan.listenup.api.sync.SeriesSyncPayload
 import com.calypsan.listenup.api.sync.SyncDomains
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.data.repository.PartsOnRecordImpl
 import com.calypsan.listenup.client.data.repository.ReadingOrderEdits
 import com.calypsan.listenup.client.data.repository.ReadingOrderPartsImpl
 import com.calypsan.listenup.client.data.repository.ReadingOrderRepositoryImpl
@@ -16,9 +17,11 @@ import com.calypsan.listenup.client.domain.repository.SeriesEditRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveFollowedReadingUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
+import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
 import com.calypsan.listenup.client.domain.usecase.series.UpdateSeriesUseCase
 import com.calypsan.listenup.client.playback.ListeningEventRecorder
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -109,6 +112,17 @@ internal val seriesModule: Module =
             )
         }
 
+        // The same parts for the player, which starts them.
+        single<PartsOnRecord> {
+            PartsOnRecordImpl(
+                partDao = get(),
+                markDao = get(),
+                bookDao = get(),
+                playbackPositionDao = get(),
+                listeningEventDao = get(),
+            )
+        }
+
         // ReadingOrderRepository — the orders made for a series, and which one the reader follows.
         single<ReadingOrderRepository> {
             ReadingOrderRepositoryImpl(
@@ -141,6 +155,14 @@ internal val seriesModule: Module =
                 observeFollowedReading = get(),
                 bookRepository = get(),
                 downloadRepository = get(),
+            )
+        }
+
+        factory {
+            PartEndingUseCase(
+                readingOrders = get(),
+                observeFollowedReading = get(),
+                positions = get(),
             )
         }
 

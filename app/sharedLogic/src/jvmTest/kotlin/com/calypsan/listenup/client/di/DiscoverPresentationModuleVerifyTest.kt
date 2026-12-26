@@ -21,6 +21,7 @@ import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveUpNextUseCase
 import com.calypsan.listenup.client.domain.usecase.series.ObserveNextInSeriesUseCase
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
 import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.playback.ProgressTracker
@@ -28,11 +29,11 @@ import com.calypsan.listenup.client.presentation.discover.ActivityFeedViewModel
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.history.BookListeningViewModel
 import com.calypsan.listenup.client.presentation.history.ListeningHistoryViewModel
-import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeDownloadRepository
 import com.calypsan.listenup.client.test.fake.FakeServerPlaces
 import com.calypsan.listenup.client.test.fake.FakeServerReachability
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -188,6 +189,7 @@ class DiscoverPresentationModuleVerifyTest :
                                     support = FakeServerSupport(),
                                     books = player.books,
                                     authSession = player.auth,
+                                    partsOnRecord = NoPartsOnRecord,
                                 )
                             }
                         },

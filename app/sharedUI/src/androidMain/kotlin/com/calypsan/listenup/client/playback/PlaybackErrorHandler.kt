@@ -177,7 +177,8 @@ class PlaybackErrorHandler(
      * Returns true if playback should continue (error was handled).
      *
      * [bookDurationMs] is the whole book's length, or 0 when unknown: a failure in the book's last
-     * second ([FinishedPolicy.failureEndsBook]) finishes it rather than surfacing an error.
+     * second ([FinishedPolicy.failureEndsBook]) finishes it rather than surfacing an error. When only a part of the
+     * book plays, that ends the part instead: [endPart] takes the player to its end, and answers which part it was.
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun handle(
@@ -186,6 +187,7 @@ class PlaybackErrorHandler(
         currentBookId: BookId?,
         bookPositionMs: Long,
         bookDurationMs: Long,
+        endPart: () -> PlayingPart?,
         onShowError: (AppError) -> Unit,
     ): Boolean {
         // ALWAYS save position first - position is sacred.
@@ -210,10 +212,15 @@ class PlaybackErrorHandler(
             FinishedPolicy.failureEndsBook(bookPositionMs, bookDurationMs)
         ) {
             logger.info {
-                "Playback failed ${bookDurationMs - bookPositionMs}ms from the end ($error); finishing the book"
+                "Playback failed ${bookDurationMs - bookPositionMs}ms from the end ($error); it ends here"
             }
-            player.pause()
-            progressTracker.onBookFinished(currentBookId, positionMs = bookPositionMs, durationMs = bookDurationMs)
+            val part = endPart()
+            if (part != null) {
+                progressTracker.onPartEnded(part)
+            } else {
+                player.pause()
+                progressTracker.onBookFinished(currentBookId, positionMs = bookPositionMs, durationMs = bookDurationMs)
+            }
             return false
         }
 

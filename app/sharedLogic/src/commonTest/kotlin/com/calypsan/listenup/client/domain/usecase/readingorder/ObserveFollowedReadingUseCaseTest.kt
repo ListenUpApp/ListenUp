@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.test.SimulatedFailure
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookRepository
 import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.SeriesId
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -78,6 +79,31 @@ class ObserveFollowedReadingUseCaseTest :
                     rig.player.loaded.value = LoadedBook.Loaded("well", isPlaying = false, isFinished = false)
                     awaitItem().states shouldBe mapOf(BookId("well") to BookReadingState.InProgress)
                 }
+            }
+        }
+
+        test("a part in the player is in progress, and its book is not") {
+            runTest {
+                val rig = Rig(backgroundScope)
+                rig.player.loaded.value =
+                    LoadedBook.Loaded("well", isPlaying = true, isFinished = false, part = ReadingOrderEntryId("story"))
+
+                rig.observe().test {
+                    val reading = awaitItem()
+                    reading.states shouldBe emptyMap()
+                    reading.partStates shouldBe mapOf(ReadingOrderEntryId("story") to BookReadingState.InProgress)
+                }
+            }
+        }
+
+        test("a part of a finished book in the player is in progress too") {
+            runTest {
+                val rig = Rig(backgroundScope)
+                rig.player.loaded.value =
+                    LoadedBook.Loaded("well", isPlaying = true, isFinished = true, part = ReadingOrderEntryId("story"))
+
+                rig.observe().first().partStates shouldBe
+                    mapOf(ReadingOrderEntryId("story") to BookReadingState.InProgress)
             }
         }
 

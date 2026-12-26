@@ -39,7 +39,7 @@ internal class SessionCustomCommandHandler(
                 // Book-relative position, less the interval in seconds of listening (× speed), then seek.
                 val backwardMs = skipDistanceMs(skipIntervals.backwardSec, p.playbackParameters.speed)
                 val currentBookPosition = transport.bookRelativePositionMs()
-                val newPosition = (currentBookPosition - backwardMs).coerceAtLeast(0)
+                val newPosition = transport.withinPart((currentBookPosition - backwardMs).coerceAtLeast(0))
 
                 // Resolve new position to mediaItemIndex and filePosition
                 if (timeline != null) {
@@ -57,7 +57,7 @@ internal class SessionCustomCommandHandler(
                 val forwardMs = skipDistanceMs(skipIntervals.forwardSec, p.playbackParameters.speed)
                 val currentBookPosition = transport.bookRelativePositionMs()
                 val maxPosition = timeline?.totalDurationMs ?: p.duration
-                val newPosition = (currentBookPosition + forwardMs).coerceAtMost(maxPosition)
+                val newPosition = transport.withinPart((currentBookPosition + forwardMs).coerceAtMost(maxPosition))
 
                 if (timeline != null) {
                     val resolved = timeline.resolve(newPosition)
@@ -74,7 +74,7 @@ internal class SessionCustomCommandHandler(
                 // COMMAND_SEEK_TO_PREVIOUS branch and every other surface use it.
                 val target = ChapterNavigation.previousStartMs(transport.bookRelativePositionMs(), chapters)
                 if (timeline != null && target != null) {
-                    val resolved = timeline.resolve(target)
+                    val resolved = timeline.resolve(transport.withinPart(target))
                     playbackManager.seekAndPublish(p, resolved.mediaItemIndex, resolved.positionInFileMs)
                     logger.debug { "Previous chapter target: ${target}ms" }
                 } else {
@@ -90,9 +90,11 @@ internal class SessionCustomCommandHandler(
                 // The shared ChapterNavigation rule, as ChapterWindowPlayer.handleSeek's COMMAND_SEEK_TO_NEXT
                 // branch uses it. At the last chapter there is no next: nothing moves, and the head unit is
                 // told so rather than told it worked.
-                val target = ChapterNavigation.nextStartMs(transport.bookRelativePositionMs(), chapters)
+                val target =
+                    ChapterNavigation.nextStartMs(transport.bookRelativePositionMs(), chapters)
+                        ?: transport.playingPart()?.stopMs
                 if (timeline != null && target != null) {
-                    val resolved = timeline.resolve(target)
+                    val resolved = timeline.resolve(transport.withinPart(target))
                     playbackManager.seekAndPublish(p, resolved.mediaItemIndex, resolved.positionInFileMs)
                     logger.debug { "Next chapter target: ${target}ms" }
                 } else {
@@ -121,7 +123,7 @@ internal class SessionCustomCommandHandler(
                     return SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE)
                 }
                 if (timeline != null) {
-                    val resolved = timeline.resolve(target.coerceIn(0L, timeline.totalDurationMs))
+                    val resolved = timeline.resolve(transport.withinPart(target.coerceIn(0L, timeline.totalDurationMs)))
                     playbackManager.seekAndPublish(p, resolved.mediaItemIndex, resolved.positionInFileMs)
                 } else {
                     playbackManager.seekAndPublish(p, target)

@@ -8,6 +8,11 @@ import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.playback.EnginePhase
+import com.calypsan.listenup.client.playback.KnownParts
+import com.calypsan.listenup.client.playback.NoPartsOnRecord
+import com.calypsan.listenup.client.playback.PartsOnRecord
+import com.calypsan.listenup.client.playback.PlayingParts
+import com.calypsan.listenup.client.playback.playingPart
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeHomeRepository
 import com.calypsan.listenup.client.test.fake.FakeLoadedBookStore
@@ -27,12 +32,23 @@ class LoadedBookRepositoryImplTest :
             migrated: Boolean = true,
             val home: FakeHomeRepository = FakeHomeRepository(),
             continueListening: HomeRepository = home,
+            onRecord: PartsOnRecord = NoPartsOnRecord,
         ) {
+            val parts = PlayingParts()
             val positions = FakePlaybackPositionRepository()
             val store = FakeLoadedBookStore(stored, migrated)
             val books = FakeBookRepository()
             val engine = FakePlayerEngine()
-            val repository = LoadedBookRepositoryImpl(store, books, positions, continueListening, engine)
+            val repository =
+                LoadedBookRepositoryImpl(
+                    store = store,
+                    bookRepository = books,
+                    positionRepository = positions,
+                    homeRepository = continueListening,
+                    engine = engine,
+                    parts = parts,
+                    partsOnRecord = onRecord,
+                )
         }
 
         test("a fresh install is Restoring, then NothingLoaded, from local storage alone") {
@@ -67,6 +83,54 @@ class LoadedBookRepositoryImplTest :
                 rig.repository.observe().test {
                     awaitItem() shouldBe LoadedBook.Restoring
                     awaitItem() shouldBe LoadedBook.Loaded(bookId = "b1", isPlaying = false, isFinished = false)
+                }
+            }
+        }
+
+        context("a book left in a part of it") {
+            val part = playingPart(BookId("b1"), startMs = 100_000, endMs = 200_000, bookDurationMs = 300_000)
+
+            fun left(
+                entryId: String?,
+                isFinished: Boolean = false,
+            ) = positionFor("b1", positionMs = 150_000, isFinished = isFinished).copy(readingOrderEntryId = entryId)
+
+            test("restores the part, also when the book is finished") {
+                runTest {
+                    [false, true].forEach { isFinished ->
+                        val rig = Rig(stored = "b1", onRecord = KnownParts(part))
+                        rig.books.setBookDetail(TestData.bookDetail(id = "b1"))
+                        rig.positions.setPosition(left(part.entryId.value, isFinished))
+                        rig.repository.observe().test {
+                            awaitItem() shouldBe LoadedBook.Restoring
+                            awaitItem() shouldBe
+                                LoadedBook.Loaded("b1", isPlaying = false, isFinished = isFinished, part = part.entryId)
+                        }
+                        rig.parts.of(BookId("b1"))?.entryId shouldBe part.entryId
+                    }
+                }
+            }
+
+            test("restores the book when the part is in no order any more, but not a finished book") {
+                runTest {
+                    val rig = Rig(stored = "b1")
+                    rig.positions.setPosition(left(part.entryId.value))
+                    rig.repository.loadedBookId() shouldBe BookId("b1")
+                    rig.parts.of(BookId("b1")) shouldBe null
+
+                    val finished = Rig(stored = "b1")
+                    finished.positions.setPosition(left(part.entryId.value, isFinished = true))
+                    finished.repository.loadedBookId() shouldBe null
+                }
+            }
+
+            test("leaves alone what the listener chose before it was read") {
+                runTest {
+                    val rig = Rig(stored = "b1", onRecord = KnownParts(part))
+                    rig.positions.setPosition(left(part.entryId.value))
+                    rig.parts.chooseBook(BookId("b1"), atMs = 1L)
+                    rig.repository.loadedBookId() shouldBe BookId("b1")
+                    rig.parts.of(BookId("b1")) shouldBe null
                 }
             }
         }

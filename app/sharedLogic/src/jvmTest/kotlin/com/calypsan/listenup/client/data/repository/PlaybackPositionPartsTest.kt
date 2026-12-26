@@ -248,6 +248,73 @@ class PlaybackPositionPartsTest :
             }
         }
 
+        context("playing a part") {
+            test("says which one from the first moment on, also of a book never played") {
+                partsRig {
+                    save(PlaybackUpdate.PlaybackStarted(positionMs = 5, speed = 1f, readingOrderEntryId = "story"))
+                    place()?.readingOrderEntryId shouldBe "story"
+                    sent().readingOrderEntryId shouldBe "story"
+
+                    save(playing(at = 40).copy(readingOrderEntryId = "later"))
+                    place()?.readingOrderEntryId shouldBe "later"
+                    sent().readingOrderEntryId shouldBe "later"
+                }
+            }
+
+            test("of a finished book leaves it finished, here and in what is sent") {
+                partsRig {
+                    row(positionMs = HOUR_MS, lastPlayedAt = 900, finishedAt = 900)
+
+                    save(PlaybackUpdate.PlaybackStarted(positionMs = 5, speed = 1f, readingOrderEntryId = "story"))
+                    save(playing(at = 40).copy(readingOrderEntryId = "story"))
+
+                    place()?.isFinished shouldBe true
+                    place()?.finishedAtMs shouldBe 900
+                    sent().finished shouldBe true
+                    sent().finishRecordedAt.shouldBeNull()
+                }
+            }
+
+            test("rests in it, unless newer listening knows better") {
+                partsRig {
+                    val left =
+                        PlaybackUpdate.RestingPlace(
+                            positionMs = 40,
+                            observedAt = 2_000,
+                            finished = false,
+                            readingOrderEntryId = "story",
+                        )
+                    save(left)
+                    place()?.readingOrderEntryId shouldBe "story"
+
+                    row(positionMs = 5, lastPlayedAt = 1_500)
+                    save(left)
+                    place()?.readingOrderEntryId shouldBe "story"
+                    sent().readingOrderEntryId shouldBe "story"
+
+                    row(positionMs = 5, lastPlayedAt = 3_000, entryId = "later")
+                    save(left)
+                    place()?.readingOrderEntryId shouldBe "later"
+                }
+            }
+        }
+
+        test("settling whether the parts finished the book moves nothing else, and only ever forward") {
+            partsRig {
+                row(positionMs = 5, lastPlayedAt = 900, entryId = "story")
+
+                save(PlaybackUpdate.SettlePartsQuestion(atMs = 2_000))
+                save(PlaybackUpdate.SettlePartsQuestion(atMs = 1_000))
+
+                place()?.partsQuestionAtMs shouldBe 2_000
+                place()?.lastPlayedAtMs shouldBe 900
+                place()?.readingOrderEntryId shouldBe "story"
+                sent().partsQuestionAt shouldBe 2_000
+                sent().lastPlayedAt shouldBe 900
+                sent().positionMs shouldBe 5
+            }
+        }
+
         test("marking the whole book as finished takes the place out of the part it was in") {
             partsRig {
                 row(positionMs = 5, lastPlayedAt = 900, entryId = "story")

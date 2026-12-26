@@ -16,6 +16,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +81,43 @@ class PlaybackBookkeeperTest {
             bookkeeper.saveCurrentPositionBlocking()
 
             positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `the end of a part is looked for four times a second, but only while there is sound`() =
+        withRig {
+            plays()
+            test.advanceTimeBy(1.seconds + 1.milliseconds)
+            partEndChecks shouldBe 4
+
+            isPlayerPlaying = false
+            test.advanceTimeBy(1.seconds)
+            partEndChecks shouldBe 4
+        }
+
+    @Test
+    fun `a part that has ended is kept ready as long as a book that has`() =
+        withRig {
+            playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
+            plays()
+            playerPositionMs = LATER_PLACE_MS
+            pauses()
+
+            test.advanceTimeBy(PlaybackBookkeeper.IDLE_TIMEOUT_LONG - 1.minutes)
+            idleStops shouldBe 0
+            test.advanceTimeBy(2.minutes)
+            idleStops shouldBe 1
+        }
+
+    @Test
+    fun `a part paused on the way is let go of like any pause`() =
+        withRig {
+            playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
+            plays()
+            pauses()
+
+            test.advanceTimeBy(PlaybackBookkeeper.IDLE_TIMEOUT_SHORT + 1.minutes)
+            idleStops shouldBe 1
         }
 
     @Test
@@ -447,6 +485,17 @@ private class BookkeeperRig(
     /** The book whose listen a failure broke off, as the app's session tells it. */
     var brokenOffByFailure: BookId? = null
 
+    /** The part of the book that plays, if only that does. */
+    var playingPart: PlayingPart? = null
+
+    /** How often the service stopped itself for want of use. */
+    var idleStops = 0
+        private set
+
+    /** How often the end of a part was looked for. */
+    var partEndChecks = 0
+        private set
+
     /** How often the app itself moved the player. */
     var seeks = 0
         private set
@@ -490,9 +539,17 @@ private class BookkeeperRig(
 
                     override fun localPlayer(): ExoPlayer? = null
 
+                    override fun playingPart(): PlayingPart? = playingPart
+
+                    override fun checkPartEnd() {
+                        partEndChecks++
+                    }
+
                     override fun announceIdleRelease() = Unit
 
-                    override fun stopService() = Unit
+                    override fun stopService() {
+                        idleStops++
+                    }
                 },
             serviceScope = serviceScope,
             transport = transport,
@@ -520,6 +577,7 @@ private class BookkeeperRig(
             errorHandler = errorHandler,
             progressTracker = progressTracker,
             playbackManager = playbackManager,
+            endPart = { playingPart },
             onSeek = { _, _ -> },
         )
     val cast: Player.Listener = CastPlaybackListener(bookkeeper)
@@ -566,6 +624,8 @@ private class BookkeeperRig(
 
                     override fun bookRelativePositionMs(): Long = playerPositionMs
 
+                    override fun playingPart(): PlayingPart? = null
+
                     override fun applyResumeSpeed(speed: Float) = Unit
                 },
             timelineProvider = { null },
@@ -578,6 +638,7 @@ private class BookkeeperRig(
             currentBookId = BOOK,
             bookPositionMs = playerPositionMs,
             bookDurationMs = DURATION_MS,
+            endPart = { null },
             onShowError = {},
         )
 
@@ -696,6 +757,7 @@ private class OneBookPositions(
                 is PlaybackUpdate.MarkComplete,
                 PlaybackUpdate.DiscardProgress,
                 is PlaybackUpdate.DismissFinishedCard,
+                is PlaybackUpdate.SettlePartsQuestion,
                 is PlaybackUpdate.PutBack,
                 -> {
                     error("$update is not part of these tests")

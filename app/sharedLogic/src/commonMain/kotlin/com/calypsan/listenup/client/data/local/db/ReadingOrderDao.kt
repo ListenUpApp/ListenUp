@@ -418,6 +418,10 @@ internal interface ReadingOrderPartMarkDao {
     @Query("SELECT * FROM reading_order_part_marks WHERE id = :id")
     suspend fun findById(id: String): ReadingOrderPartMarkEntity?
 
+    /** What the signed-in user says about the part [entryId], or null. */
+    @Query("SELECT * FROM reading_order_part_marks WHERE entryId = :entryId AND deletedAt IS NULL LIMIT 1")
+    suspend fun liveForEntry(entryId: String): ReadingOrderPartMarkEntity?
+
     /**
      * Lets all listening count again for the parts of [bookId]: the whole book was finished at [finishMadeAt]. A mark
      * made after that moment stands, as on the server. The rows keep their revisions, which only the server moves.

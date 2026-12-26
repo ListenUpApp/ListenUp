@@ -15,8 +15,11 @@ internal const val STREAM_URL_EXPIRY_MARGIN_MS = 5 * 60_000L
 
 /** How [PlayerSession] resumes a book the engine holds, paused. */
 internal sealed interface ResumePlan {
-    /** A newer place from another device finished the book: a load decides it, as Play on a finished book does. */
-    data object DecideFinished : ResumePlan
+    /**
+     * Another device has since finished the book, or played it as something else, a part of it or the book itself: a load
+     * decides, as Play on a finished book does.
+     */
+    data object DecideByLoad : ResumePlan
 
     /** The stream's signed URLs have lapsed: prepare the book again at [positionMs], which signs fresh ones. */
     data class Reprepare(
@@ -43,6 +46,7 @@ internal sealed interface ResumePlan {
 internal class HeldBookResume(
     private val engine: PlayerEngine,
     readout: PlayerReadout,
+    private val parts: PlayingParts,
     private val nowMillis: () -> Long,
     private val goesOn: (BookId) -> Boolean,
 ) {
@@ -85,7 +89,8 @@ internal class HeldBookResume(
         durationMs: Long,
     ): ResumePlan {
         val newer = if (startAtMs == null) newerPositionFromElsewhere(bookId) else null
-        if (newer?.isFinished == true) return ResumePlan.DecideFinished
+        val isPlayedAsNow = newer == null || newer.readingOrderEntryId == parts.of(bookId)?.run { entryId.value }
+        if (!isPlayedAsNow || (newer != null && isOver(newer))) return ResumePlan.DecideByLoad
         if (newer != null) ownPositionStamp = newer.effectiveLastPlayedAtMs
         val target = (startAtMs ?: newer?.positionMs)?.coerceIn(0L, (durationMs - 1).coerceAtLeast(0L))
         return if (streamUrlsHaveLapsed(bookId)) {
@@ -101,7 +106,9 @@ internal class HeldBookResume(
      * ends. A finish on another device since does end it, and so does having nothing left to hear.
      */
     fun startOnPlay(loaded: PlayerSessionState.Loaded): PlaybackStart {
-        val isOver = newerPositionFromElsewhere(loaded.bookId)?.isFinished == true || isAtItsEnd(loaded.bookId)
+        val part = parts.of(loaded.bookId)
+        if (part != null && loaded.phase == PlayerPhase.Finished) return PlaybackStart.At(part.startMs)
+        val isOver = newerPositionFromElsewhere(loaded.bookId)?.let(::isOver) == true || isAtItsEnd(loaded.bookId)
         val pending = pendingStart.value.takeUnless { loaded.phase == PlayerPhase.Finished } ?: PlaybackStart.Resume
         return if (pending == PlaybackStart.Resume && !isOver && goesOn(loaded.bookId)) PlaybackStart.GoOn else pending
     }
@@ -134,9 +141,18 @@ internal class HeldBookResume(
         val row = savedPosition.value?.takeIf { it.bookId == bookId.value } ?: return null
         val own = ownPositionStamp ?: return null
         if (row.effectiveLastPlayedAtMs <= own) return null
-        val elsewhere = abs(row.positionMs - engine.positionMs.value) > NEWER_POSITION_TOLERANCE_MS
-        return row.takeIf { row.isFinished || elsewhere }
+        return when {
+            isOver(row) -> row
+
+            // Only the finish of the book: that says nothing of where the listener is in a part of it.
+            row.isFinished && row.readingOrderEntryId == null -> null
+
+            else -> row.takeUnless(::isAtThePlayhead)
+        }
     }
+
+    /** Whether [row] leaves nothing to go on with: the finish of a book is one of the book itself, not of a part of it. */
+    private fun isOver(row: PlaybackPosition): Boolean = row.isFinished && parts.of(BookId(row.bookId)) == null
 
     /** Whether the engine streams [bookId] from signed URLs that have lapsed, or will within the margin. */
     private fun streamUrlsHaveLapsed(bookId: BookId): Boolean {
@@ -148,5 +164,12 @@ internal class HeldBookResume(
     private fun isOwnPositionWrite(row: PlaybackPosition): Boolean =
         engine.phase.value == EnginePhase.PLAYING ||
             engine.phase.value == EnginePhase.BUFFERING ||
-            abs(row.positionMs - engine.positionMs.value) <= NEWER_POSITION_TOLERANCE_MS
+            isAtThePlayhead(row)
+
+    /** Whether [row] is the place the engine's playhead is kept as: that of a part never lies in the end credits. */
+    private fun isAtThePlayhead(row: PlaybackPosition): Boolean {
+        val playheadMs = engine.positionMs.value
+        val keptMs = parts.heardAs(BookId(row.bookId))?.placeToSave(playheadMs) ?: playheadMs
+        return abs(row.positionMs - keptMs) <= NEWER_POSITION_TOLERANCE_MS
+    }
 }

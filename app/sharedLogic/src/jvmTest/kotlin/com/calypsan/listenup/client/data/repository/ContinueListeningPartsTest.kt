@@ -65,6 +65,15 @@ class ContinueListeningPartsTest :
             }
         }
 
+        test("a part that plays on another device is on the shelf before its listening arrives") {
+            withCollection {
+                left(atMinute = 30)
+
+                shelf().single().part shouldBe
+                    BookPartInProgress(BookPart("story", "A Story"), percent = 50, remainingMs = 10 * MINUTE)
+            }
+        }
+
         test("a part that was heard before stays away when it is played again, and its book with it") {
             withCollection {
                 listened(from = 20, to = 40)
@@ -152,7 +161,8 @@ class ContinueListeningPartsTest :
                 look(40 * MINUTE)
 
                 val changes = seen.drop(1).filterIndexed { index, [_, isThere] -> isThere != seen[index].second }
-                changes shouldBe [MINUTE + startMs to true, 39 * MINUTE to false]
+                seen.first() shouldBe (MINUTE + startMs to true)
+                changes shouldBe [39 * MINUTE to false]
             }
         }
 

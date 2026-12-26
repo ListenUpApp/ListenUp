@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.readingorder
 
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.domain.BookProgress
 
 /** A part's ending: hearing half of it finishes the part. A part shorter than this is all ending. */
@@ -18,11 +19,19 @@ internal data class HeardSpan(
     val endedAtMs: Long,
 )
 
-/** Where a book was left, and when. */
+/** Where a book was left, and when: in the part [entryId] of it, or in the book itself. */
 internal data class SavedPlace(
     val positionMs: Long,
     val savedAtMs: Long,
+    val entryId: ReadingOrderEntryId? = null,
 )
+
+/** The [SavedPlace] a stored position tells of, which names its part by [entryId]. */
+internal fun savedPlaceOf(
+    positionMs: Long,
+    savedAtMs: Long,
+    entryId: String?,
+) = SavedPlace(positionMs, savedAtMs, entryId?.let(::ReadingOrderEntryId))
 
 /**
  * What is known of someone's listening to one book.
@@ -71,18 +80,17 @@ internal sealed interface PartProgress {
 /**
  * Where a listener is with [part]. Worked out from the listening each time, so a part added today already knows what was
  * heard last year, and every device agrees.
+ *
+ * @param entryId the part's entry, which the places reached in it name.
  */
 internal fun partProgressOf(
     part: BookStretch,
     book: BookListening,
     mark: PartMark = PartMark(),
     isPlaying: Boolean = false,
+    entryId: ReadingOrderEntryId? = null,
 ): PartProgress {
-    val countsFrom = maxOf(mark.countsFromMs ?: 0, book.countsFromMs ?: 0)
-    val heard =
-        book.spans
-            .filter { it.startedAtMs >= countsFrom }
-            .mapNotNull { span -> span.stretch.within(part)?.let { span.copy(stretch = it) } }
+    val [heard, place] = book.countedIn(part, mark)
 
     // Discarding progress ends a finish by itself, so one that is still there is newer.
     val bookFinishedAt = book.finishedAtMs?.takeIf { mark.countsFromMs == null }
@@ -93,14 +101,55 @@ internal fun partProgressOf(
             PartProgress.Finished(finishedAt)
         }
 
-        isPlaying || heard.map { it.stretch }.totalMs() > REWOUND_MS -> {
-            part.inProgressAt(lastPlaceIn(part, heard, book.place?.takeIf { it.savedAtMs >= countsFrom }))
+        isPlaying || heard.map { it.stretch }.totalMs() > REWOUND_MS || place.isWellInto(part, entryId) -> {
+            part.inProgressAt(lastPlaceIn(part, heard, place))
         }
 
         else -> {
             PartProgress.NotStarted
         }
     }
+}
+
+/**
+ * Whether this is a place reached in the part [entryId] itself, further in than a rewind goes and short of its end,
+ * where a skip leaves it with nothing heard. What was heard is stored only at a pause, and the place while it plays, so
+ * another device can know this first.
+ */
+private fun SavedPlace?.isWellInto(
+    part: BookStretch,
+    entryId: ReadingOrderEntryId?,
+): Boolean =
+    this != null && entryId != null && this.entryId == entryId &&
+        positionMs > part.startMs + REWOUND_MS && positionMs < part.endMs - AT_THE_END_MS
+
+/**
+ * Where to go on in [part] when the listener picks it: the last place they reached inside it, or null when it starts at
+ * its beginning, because there is none or they are done with it.
+ */
+internal fun placeToGoOnFrom(
+    part: BookStretch,
+    book: BookListening,
+    mark: PartMark,
+): Long? {
+    if (partProgressOf(part, book, mark) is PartProgress.Finished) return null
+    val [heard, place] = book.countedIn(part, mark)
+    return lastPlaceIn(part, heard, place).takeIf { it > part.startMs }
+}
+
+/** What was heard inside [part] and where the book was left, leaving out all from before the listener started afresh. */
+private fun BookListening.countedIn(
+    part: BookStretch,
+    mark: PartMark,
+): BookListening {
+    val countsFrom = maxOf(mark.countsFromMs ?: 0, countsFromMs ?: 0)
+    return copy(
+        spans =
+            spans
+                .filter { it.startedAtMs >= countsFrom }
+                .mapNotNull { span -> span.stretch.within(part)?.let { span.copy(stretch = it) } },
+        place = place?.takeIf { it.savedAtMs >= countsFrom },
+    )
 }
 
 /** This mark once the part is marked as finished. */

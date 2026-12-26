@@ -92,8 +92,10 @@ internal class ObserveFollowedReadingUseCase(
                 combine(
                     readingOrderRepository.observeReadingStates(books.mapTo(HashSet()) { it.bookId }),
                     observePartStates(parts.mapNotNull { it.part }),
-                    loadedUnfinishedBook(),
-                ) { states, partStates, loaded -> FollowedReading(followed, states.withLoaded(loaded), partStates) }
+                    loaded(),
+                ) { states, partStates, [book, part] ->
+                    FollowedReading(followed, states.withLoaded(book), partStates.withLoaded(part))
+                }
             }
 
     private fun observePartStates(
@@ -104,16 +106,28 @@ internal class ObserveFollowedReadingUseCase(
             .map { progress -> progress.mapValues { it.value.toReadingState() } }
             .distinctUntilChanged()
 
-    /** The unfinished book in the player: its first position may take a while to be saved. */
-    private fun loadedUnfinishedBook(): Flow<BookId?> =
+    /** What is in the player, a part or an unfinished book: its first position may take a while to be saved. */
+    private fun loaded(): Flow<LoadedReading> =
         loadedBookRepository
             .observe()
             .filter { it != LoadedBook.Restoring }
-            .map { loaded -> (loaded as? LoadedBook.Loaded)?.takeUnless { it.isFinished }?.let { BookId(it.bookId) } }
-            .distinctUntilChanged()
+            .map { loaded ->
+                when {
+                    loaded !is LoadedBook.Loaded -> LoadedReading()
+                    loaded.part != null -> LoadedReading(part = loaded.part)
+                    loaded.isFinished -> LoadedReading()
+                    else -> LoadedReading(book = BookId(loaded.bookId))
+                }
+            }.distinctUntilChanged()
 }
 
-private fun Map<BookId, BookReadingState>.withLoaded(loaded: BookId?): Map<BookId, BookReadingState> =
+/** The [book] in the player, or the [part] of one. */
+private data class LoadedReading(
+    val book: BookId? = null,
+    val part: ReadingOrderEntryId? = null,
+)
+
+private fun <K> Map<K, BookReadingState>.withLoaded(loaded: K?): Map<K, BookReadingState> =
     if (loaded == null ||
         this[loaded] is BookReadingState.Finished
     ) {

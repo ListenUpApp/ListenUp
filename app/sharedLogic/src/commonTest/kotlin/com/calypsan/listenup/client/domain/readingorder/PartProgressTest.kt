@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.readingorder
 
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -90,6 +91,15 @@ class PartProgressTest :
             progress(first).shouldBeInstanceOf<PartProgress.InProgress>()
         }
 
+        test("skipped to its end with nothing heard, it is not started") {
+            val entry = ReadingOrderEntryId("part")
+
+            fun leftAt(positionMs: Long) = partProgressOf(PART, BookListening(place = SavedPlace(positionMs, 1, entry)), entryId = entry)
+
+            leftAt(120 * MINUTE - 1) shouldBe PartProgress.NotStarted
+            leftAt(90 * MINUTE).shouldBeInstanceOf<PartProgress.InProgress>()
+        }
+
         // ── Where to go on ──────────────────────────────────────────────────────
 
         test("it goes on from the last place inside it: the latest heard, or the one saved since") {
@@ -117,6 +127,29 @@ class PartProgressTest :
         test("while it plays it is in progress from the first second, and stays finished when heard again") {
             progress(isPlaying = true) shouldBe PartProgress.InProgress(60 * MINUTE, percent = 1, remainingMs = 60 * MINUTE)
             progress(heard(60, 120, at = 1), heard(60, 70, at = 2), isPlaying = true) shouldBe PartProgress.Finished(atMs = 1)
+        }
+
+        test("a place saved in it says it is started, before any listening is on record") {
+            fun left(
+                atMs: Long,
+                entry: String? = "this",
+                discardedAt: Long? = null,
+                mark: PartMark = PartMark(),
+            ) = partProgressOf(
+                part = PART,
+                book = BookListening(place = SavedPlace(atMs, 5, entry?.let(::ReadingOrderEntryId)), countsFromMs = discardedAt),
+                mark = mark,
+                entryId = ReadingOrderEntryId("this"),
+            )
+
+            left(90 * MINUTE) shouldBe PartProgress.InProgress(90 * MINUTE, percent = 50, remainingMs = 30 * MINUTE)
+            left(60 * MINUTE + 30 * SECOND) shouldBe PartProgress.NotStarted
+            left(90 * MINUTE, entry = null) shouldBe PartProgress.NotStarted
+            left(90 * MINUTE, entry = "another") shouldBe PartProgress.NotStarted
+            left(130 * MINUTE) shouldBe PartProgress.NotStarted
+            left(90 * MINUTE, discardedAt = 6) shouldBe PartProgress.NotStarted
+            left(90 * MINUTE, mark = PartMark(countsFromMs = 6)) shouldBe PartProgress.NotStarted
+            left(90 * MINUTE, mark = PartMark(finishedAtMs = 6)) shouldBe PartProgress.Finished(atMs = 6)
         }
 
         // ── The whole book ──────────────────────────────────────────────────────

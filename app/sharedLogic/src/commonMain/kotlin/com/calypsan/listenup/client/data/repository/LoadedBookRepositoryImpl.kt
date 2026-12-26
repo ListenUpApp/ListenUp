@@ -9,8 +9,12 @@ import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookStore
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.playback.EnginePhase
+import com.calypsan.listenup.client.playback.PartsOnRecord
 import com.calypsan.listenup.client.playback.PlayerEngine
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.playback.PlayingParts
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +46,8 @@ internal class LoadedBookRepositoryImpl(
     private val positionRepository: PlaybackPositionRepository,
     private val homeRepository: HomeRepository,
     private val engine: PlayerEngine,
+    private val parts: PlayingParts,
+    private val partsOnRecord: PartsOnRecord,
 ) : LoadedBookRepository {
     /** Whether the persisted id has been read from [store] yet, and what it was. */
     private sealed interface Persisted {
@@ -63,7 +69,10 @@ internal class LoadedBookRepositoryImpl(
         (persisted.value as? Persisted.Read)?.let { return it.bookId }
         return readLock.withLock {
             (persisted.value as? Persisted.Read)?.bookId
-                ?: readStoreOrNothing().also { persisted.value = Persisted.Read(it) }
+                ?: readStoreOrNothing().also { bookId ->
+                    if (bookId != null) restorePart(bookId)
+                    persisted.value = Persisted.Read(bookId)
+                }
         }
     }
 
@@ -93,7 +102,7 @@ internal class LoadedBookRepositoryImpl(
     private suspend fun readOrSeed(): BookId? {
         val stored = store.readLoadedBookId()?.let(::BookId)
         val needsSeed = !store.readLoadedBookMigrated()
-        if (stored != null && !isFinished(stored)) {
+        if (stored != null && (!isFinished(stored) || partLeft(stored) != null)) {
             if (needsSeed) store.saveLoadedBookMigrated()
             return stored
         }
@@ -113,6 +122,27 @@ internal class LoadedBookRepositoryImpl(
         if (next != stored) store.saveLoadedBookId(next?.value)
         if (needsSeed) store.saveLoadedBookMigrated()
         return next
+    }
+
+    /**
+     * The part [bookId] was left in, if it is still in a reading order. One of a finished book may be under way: the
+     * finish is the book's, not the part's.
+     */
+    private suspend fun partLeft(bookId: BookId): PlayingPart? {
+        val place = (positionRepository.get(bookId) as? AppResult.Success)?.data ?: return null
+        val entryId = place.readingOrderEntryId?.let(::ReadingOrderEntryId) ?: return null
+        return partsOnRecord.find(entryId)?.copy(chosenAtMs = place.effectiveLastPlayedAtMs)
+    }
+
+    /** Shows the part [bookId] was left in from the start. A part that can't be read leaves the book, as the store does. */
+    private suspend fun restorePart(bookId: BookId) {
+        try {
+            partLeft(bookId)?.let(parts::restore)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Could not read the part ${bookId.value} was left in; restoring the book" }
+        }
     }
 
     /** Whether [bookId]'s position row says it is finished; a row that cannot be read counts as not finished. */
@@ -163,7 +193,8 @@ internal class LoadedBookRepositoryImpl(
             flow2 = engine.loadedBookId,
             flow3 = engine.phase,
             flow4 = positionRepository.observe(bookId).map { it?.isFinished == true }.distinctUntilChanged(),
-        ) { rowExists, engineBook, phase, isFinished ->
+            flow5 = parts.loaded,
+        ) { rowExists, engineBook, phase, isFinished, part ->
             if (!rowExists) {
                 LoadedBook.NothingLoaded
             } else {
@@ -171,6 +202,7 @@ internal class LoadedBookRepositoryImpl(
                     bookId = bookId.value,
                     isPlaying = engineBook == bookId && phase == EnginePhase.PLAYING,
                     isFinished = isFinished,
+                    part = part?.takeIf { it.bookId == bookId }?.entryId,
                 )
             }
         }

@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.di
 
-import kotlinx.coroutines.CoroutineScope
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.CollectionBookDao
@@ -20,17 +19,19 @@ import com.calypsan.listenup.client.data.sync.OfflineEditor
 import com.calypsan.listenup.client.data.sync.SyncDomainHandler
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
+import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
-import com.calypsan.listenup.client.domain.repository.PendingImageUploads
 import com.calypsan.listenup.client.domain.repository.ImageStorage
-import com.calypsan.listenup.client.domain.repository.DownloadRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
+import com.calypsan.listenup.client.domain.repository.PendingImageUploads
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import io.kotest.core.spec.style.FunSpec
+import kotlinx.coroutines.CoroutineScope
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -63,6 +64,7 @@ import org.koin.test.verify.verify
  *  - [InboxRepository] — owned by `collectionModule`.
  *  - [PlaybackPositionDao] — owned by `persistenceModule`.
  *  - [LoadedBookRepository] — owned by `playerModule`.
+ *  - [PlaybackPositionRepository] — owned by `listeningModule`.
  *  - [DownloadRepository] — owned by `mediaModule`.
  *  - [CoroutineScope] (`appScope`) — owned by `appCoreModule`.
  */
@@ -88,6 +90,8 @@ class SeriesModuleVerifyTest :
                         PublicProfileDao::class,
                         PlaybackPositionDao::class,
                         LoadedBookRepository::class,
+                        PlaybackPositionRepository::class,
+                        Function0::class, // PartEndingUseCase's clock, which has a default
                         DownloadRepository::class,
                         CollectionBookDao::class,
                         OfflineEditor::class,
