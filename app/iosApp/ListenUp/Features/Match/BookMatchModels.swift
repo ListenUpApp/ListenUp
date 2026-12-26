@@ -192,6 +192,8 @@ struct MatchFieldRow: Identifiable, Equatable {
     let isLongText: Bool
     let isTicked: Bool
     let isEdited: Bool
+    /// "Audible names Virtual Voice, its AI voice.", under a proposed "Narrated by AI".
+    let sourceNote: String?
     /// "Edited by you, 12 Sep. Kept unless you tick it."
     let editedNote: String?
     let segments: [MatchSourceSegment]

@@ -71,9 +71,11 @@ enum MatchCopy {
         }
     }
 
-    /// Narrators as a row says them; the shared rule decides between names and "Full cast".
-    static func narrators(_ names: [String], format: EditionFormat?) -> String? {
-        switch SharedMatchFacts.narratorCredit(narrators: names, format: format) {
+    /// Narrators as a row says them; the shared rule decides between names, "Full cast" and
+    /// "Narrated by AI".
+    static func narrators(_ names: [String], format: EditionFormat?, narratedByAi: Bool) -> String? {
+        switch SharedMatchFacts.narratorCredit(narrators: names, format: format, narratedByAi: narratedByAi) {
+        case .Ai: String(localized: "book.narrated_by_ai")
         case .Names: names.joined(separator: ", ")
         case .FullCast: String(localized: "match.full_cast")
         case .None: nil
@@ -96,14 +98,16 @@ enum MatchCopy {
     /// The edition label, unless the narrator slot already says it ("Full cast" for a dramatized edition).
     private static func editionFormat(of candidate: CandidateUi) -> String? {
         guard let edition = candidate.format,
-              SharedMatchFacts.showsEditionFormat(narrators: candidate.narrators, format: edition) else { return nil }
+              SharedMatchFacts.showsEditionFormat(
+                  narrators: candidate.narrators, format: edition, narratedByAi: candidate.narratedByAi
+              ) else { return nil }
         return format(edition)
     }
 
     /// "Ray Porter · 16h 10m · 2021 · Unabridged".
     static func metadataLine(_ candidate: CandidateUi) -> String {
         [
-            narrators(candidate.narrators, format: candidate.format),
+            narrators(candidate.narrators, format: candidate.format, narratedByAi: candidate.narratedByAi),
             length(ms: candidate.durationMs),
             candidate.year.map { String($0) },
             editionFormat(of: candidate)
@@ -114,7 +118,11 @@ enum MatchCopy {
 
     /// "16h 10m · Ray Porter · 36 chapters".
     static func yourCopyLine(_ copy: YourCopyUi) -> String? {
-        let parts = [length(ms: copy.durationMs), narrators(copy.narrators, format: nil), chapters(copy.chapterCount)]
+        let parts = [
+            length(ms: copy.durationMs),
+            narrators(copy.narrators, format: nil, narratedByAi: copy.narratedByAi),
+            chapters(copy.chapterCount)
+        ]
             .compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -210,6 +218,7 @@ enum MatchCopy {
         case .text(let textType):
             return plainText(textType.value.text)
         case .people(let peopleType):
+            if peopleType.value.narratedByAi { return String(localized: "book.narrated_by_ai") }
             return peopleType.value.names.joined(separator: ", ")
         case .seriesEntries(let seriesType):
             return seriesType.value.entries.map { entry in

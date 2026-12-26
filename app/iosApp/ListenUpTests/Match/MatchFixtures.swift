@@ -32,6 +32,7 @@ enum MatchFixtures {
         isStrong: Bool = true,
         isBest: Bool = true,
         isCurrentLink: Bool = false,
+        narratedByAi: Bool = false,
         reasons: [any MatchReason] = [
             MatchReasonSameNarrator.shared, MatchReasonSameLength.shared, MatchReasonSameChapterCount(count: 36)
         ]
@@ -40,7 +41,7 @@ enum MatchFixtures {
             id: id, key: key(id), title: title, subtitle: nil, authors: ["Andy Weir"], narrators: narrators,
             durationMs: durationMs, year: year, format: format, chapterCount: chapterCount,
             coverUrl: "https://example.com/c.jpg", foundIn: foundIn, tier: isStrong ? .strong : .maybe, isBest: isBest,
-            isCurrentLink: isCurrentLink, reasons: reasons
+            isCurrentLink: isCurrentLink, reasons: reasons, narratedByAi: narratedByAi
         )
     }
 

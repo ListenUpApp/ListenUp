@@ -156,10 +156,10 @@ internal fun compareRows(
         ),
         CompareRow(
             "Narrator",
-            narratorsText(copy?.narrators.orEmpty(), null) ?: NOT_LISTED,
+            copy?.let { narratorsText(it.narrators, null, it.narratedByAi) } ?: NOT_LISTED,
             candidates.map {
                 CompareCell(
-                    narratorsText(it.narrators, it.format) ?: NOT_LISTED,
+                    narratorsText(it.narrators, it.format, it.narratedByAi) ?: NOT_LISTED,
                     narratorNote(it.reasons),
                 )
             },

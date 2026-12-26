@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.match
 
+import listenup.composeapp.generated.resources.book_narrated_by_ai
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.api.dto.match.EditionFormat
 import com.calypsan.listenup.api.dto.match.FieldValue
@@ -175,7 +176,7 @@ internal fun FieldValue.displayText(): String =
         }
 
         is FieldValue.People -> {
-            names.joinToString(", ")
+            if (narratedByAi) stringResource(Res.string.book_narrated_by_ai) else names.joinToString(", ")
         }
 
         is FieldValue.Year -> {
@@ -250,10 +251,10 @@ internal fun MatchReason.displayText(): String =
 @Composable
 internal fun CandidateUi.factsLine(): String =
     listOfNotNull(
-        narratorsText(narrators, format),
+        narratorsText(narrators, format, narratedByAi),
         durationMs?.let(::lengthText),
         year?.toString(),
-        format?.takeIf { showsEditionFormat(narrators, format) }?.displayName(),
+        format?.takeIf { showsEditionFormat(narrators, format, narratedByAi) }?.displayName(),
     ).joinToString(DOT)
 
 /** Your copy's facts: "16h 10m · Ray Porter · 36 chapters". */
@@ -261,17 +262,19 @@ internal fun CandidateUi.factsLine(): String =
 internal fun YourCopyUi.factsLine(): String =
     listOfNotNull(
         durationMs?.let(::lengthText),
-        narratorsText(narrators, null),
+        narratorsText(narrators, null, narratedByAi),
         chapterCount?.let { chapterCountText(it) },
     ).joinToString(DOT)
 
-/** The narrator slot as words: the names, "Full cast", or null when none is known. */
+/** The narrator slot as words: the names, "Full cast", "Narrated by AI", or null when none is known. */
 @Composable
 private fun narratorsText(
     narrators: List<String>,
     format: EditionFormat?,
+    narratedByAi: Boolean,
 ): String? =
-    when (narratorCredit(narrators, format)) {
+    when (narratorCredit(narrators, format, narratedByAi)) {
+        NarratorCredit.Ai -> stringResource(Res.string.book_narrated_by_ai)
         NarratorCredit.Names -> narrators.joinToString(", ")
         NarratorCredit.FullCast -> stringResource(Res.string.match_full_cast)
         NarratorCredit.None -> null
