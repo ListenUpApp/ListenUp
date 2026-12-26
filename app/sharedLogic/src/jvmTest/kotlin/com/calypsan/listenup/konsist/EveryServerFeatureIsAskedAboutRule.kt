@@ -5,6 +5,7 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.shouldBe
 
 /**
  * Never offer an option the connected server can't support: so the client asks about every [ServerFeature] somewhere.
@@ -14,7 +15,9 @@ import io.kotest.matchers.maps.shouldBeEmpty
  * [RELIES_ON_THE_REFUSAL], which almost every server has by now. It isn't for anything new, so nothing can join: a
  * feature may only be there if servers had it before they listed what they support.
  *
- * This finds the question, in production code. It can't tell whether the right screen asks it.
+ * This finds the question in production code: `supports(ServerFeature.X)` or `observe(ServerFeature.X)`. Naming the
+ * feature in any other way, such as in an import, a log line or the refusal itself, asks nothing. It can't tell whether
+ * the right screen asks.
  */
 class EveryServerFeatureIsAskedAboutRule :
     FunSpec({
@@ -28,6 +31,25 @@ class EveryServerFeatureIsAskedAboutRule :
             ) {
                 (names - asked - RELIES_ON_THE_REFUSAL.keys).shouldBeEmpty()
             }
+        }
+
+        test("only a question counts as one") {
+            fun asked(code: String) = featuresAskedAboutIn(["/app/sharedLogic/src/A.kt" to code])
+
+            [
+                "if (server.supports(ServerFeature.BEDTIME)) save()",
+                "availabilities\n    .observe(ServerFeature.BEDTIME)",
+                "availabilities.observe(\n    ServerFeature.BEDTIME,\n)",
+                "server.supports(feature = ServerFeature.BEDTIME)",
+            ].forEach { code -> withClue(code) { asked(code) shouldBe setOf("BEDTIME") } }
+            [
+                "import com.calypsan.listenup.api.dto.ServerFeature.BEDTIME",
+                "logger.info { \"no ${'$'}{ServerFeature.BEDTIME}\" }",
+                "return unsupportedByServer(ServerFeature.BEDTIME)",
+                "return serverSupport.refusalOf(ServerFeature.BEDTIME)",
+                "if (abilities.lacks(ServerFeature.BEDTIME)) return",
+                "// server.supports(ServerFeature.BEDTIME)",
+            ].forEach { code -> withClue(code) { asked(code).shouldBeEmpty() } }
         }
 
         test("the list of features that aren't asked about only shrinks") {
@@ -52,9 +74,9 @@ class EveryServerFeatureIsAskedAboutRule :
         }
     })
 
-private val QUESTION = Regex("""\bServerFeature\.([A-Z][A-Z0-9_]*)\b""")
+private val QUESTION = Regex("""\b(?:supports|observe)\(\s*(?:feature\s*=\s*)?ServerFeature\.([A-Z][A-Z0-9_]*)\b""")
 
-/** The names of the features that the app's own code, among [files] (`path` to `text`), mentions outside comments. */
+/** The names of the features that the app's own code, among [files] (`path` to `text`), asks about outside comments. */
 private fun featuresAskedAboutIn(files: List<Pair<String, String>>): Set<String> =
     files
         .filter { [path, text] -> "/app/" in path && "ServerFeature." in text }
@@ -84,6 +106,7 @@ private val RELIES_ON_THE_REFUSAL =
         "DELETE_BOOK" to REFUSED,
         "ORGANIZE_FILES" to REFUSED,
         "SCAN_ISSUES" to REFUSED,
+        "UPLOAD_BOOKS" to "an upload is refused before a file is sent, and says that the server needs updating",
         "BOOK_SPEED_AND_BOOST" to IGNORED + "at worst a book's own speed or boost doesn't reach the other devices",
         "BOOK_RATINGS" to REFUSED,
         "HARDCOVER" to "$REFUSED, and the settings leave Hardcover out",

@@ -37,7 +37,8 @@ import java.io.File
  *
  * A route is also something an older server may not have, exactly like an `@Rpc` method. So each one a client calls is in
  * the record of what clients send, `what-clients-send.txt`, under the `ServerFeature` it needs. `WhatClientsSendTest`
- * keeps the released sections of that record as they are.
+ * keeps the released sections of that record as they are. Only the route is seen, not what goes with it: whoever adds
+ * a query parameter or a form field has to think of the older server, which ignores it, without this rule.
  */
 class NoRestSurfaceRegrowthRule :
     FunSpec({
