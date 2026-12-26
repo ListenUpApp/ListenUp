@@ -89,6 +89,7 @@ internal val bookPresentationModule =
                 userRepository = get(),
                 inboxRepository = get(),
                 imageStagingRepository = get(),
+                availabilities = get(),
                 errorBus = get(),
             )
         }

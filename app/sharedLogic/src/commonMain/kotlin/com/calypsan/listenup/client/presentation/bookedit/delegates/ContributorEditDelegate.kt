@@ -4,7 +4,9 @@ package com.calypsan.listenup.client.presentation.bookedit.delegates
 
 import com.calypsan.listenup.client.domain.model.ContributorSearchResult
 import com.calypsan.listenup.client.domain.model.MIN_SEARCH_QUERY_LENGTH
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
+import com.calypsan.listenup.client.presentation.bookedit.ALWAYS_VISIBLE_ROLES
 import com.calypsan.listenup.client.presentation.bookedit.BookEditForm
 import com.calypsan.listenup.client.presentation.edit.FormSlot
 import com.calypsan.listenup.client.presentation.bookedit.ContributorRole
@@ -238,9 +240,9 @@ internal class ContributorEditDelegate(
             // Check if any contributors still have this role
             val roleStillHasContributors = updatedContributors.any { role in it.roles }
 
-            // Auto-hide section if empty (unless it's AUTHOR which always shows)
+            // Auto-hide section if empty (unless it always shows)
             val updatedVisibleRoles =
-                if (!roleStillHasContributors && role != ContributorRole.AUTHOR) {
+                if (!roleStillHasContributors && role !in ALWAYS_VISIBLE_ROLES) {
                     current.visibleRoles - role
                 } else {
                     current.visibleRoles
@@ -255,7 +257,19 @@ internal class ContributorEditDelegate(
     }
 
     /**
-     * Remove an entire role section and all contributors from that role.
+     * Says whether an AI voice reads the book. The narrators stay in the form either way, so that unticking brings
+     * them back as they were; a search for one ends, because none can be added while it is ticked.
+     */
+    fun setNarratedByAi(narratedByAi: Boolean) {
+        if (!current.aiNarrationSupport.isAvailable) return
+        if (narratedByAi) endSearch(ContributorRole.NARRATOR)
+        state.update { it.copy(narratedByAi = narratedByAi) }
+        onChangesMade()
+    }
+
+    /**
+     * Remove an entire role section and all contributors from that role. A section that always shows stays,
+     * empty.
      */
     fun removeRoleSection(role: ContributorRole) {
         state.update { current ->
@@ -270,23 +284,32 @@ internal class ContributorEditDelegate(
                     }
                 }
 
-            // Remove from visible roles and clean up search state
             current.copy(
                 contributors = updatedContributors,
-                visibleRoles = current.visibleRoles - role,
-                roleSearchQueries = current.roleSearchQueries - role,
-                roleSearchResults = current.roleSearchResults - role,
-                roleSearchLoading = current.roleSearchLoading - role,
-                roleOfflineResults = current.roleOfflineResults - role,
+                visibleRoles = if (role in ALWAYS_VISIBLE_ROLES) current.visibleRoles else current.visibleRoles - role,
             )
         }
 
-        // Clean up the query flow
-        val _ = roleQueryFlows.remove(role)
-        roleSearchJobs[role]?.cancel()
-        roleSearchJobs.remove(role)
+        endSearch(role)
+        if (role !in ALWAYS_VISIBLE_ROLES) {
+            val _ = roleQueryFlows.remove(role)
+        }
 
         onChangesMade()
+    }
+
+    /** Clears what was typed and found for [role], and drops a search still on its way. */
+    private fun endSearch(role: ContributorRole) {
+        roleSearchJobs.remove(role)?.cancel()
+        roleQueryFlows[role]?.value = ""
+        state.update { form ->
+            form.copy(
+                roleSearchQueries = form.roleSearchQueries - role,
+                roleSearchResults = form.roleSearchResults - role,
+                roleSearchLoading = form.roleSearchLoading - role,
+                roleOfflineResults = form.roleOfflineResults - role,
+            )
+        }
     }
 
     private fun performRoleSearch(

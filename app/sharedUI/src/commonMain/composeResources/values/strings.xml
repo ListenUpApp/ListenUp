@@ -733,6 +733,12 @@ One beautiful library.</string>
     <string name="book_edit_add_subtitle">+ Add subtitle</string>
     <string name="book_edit_add_tag">Add tag…</string>
     <string name="book_edit_add_trimmedquery">Add “%1$s”</string>
+    <string name="book_edit_ai_on_from_details">Turned on for you: this book’s details name Virtual Voice, Audible’s AI voice. Turn it off if that’s wrong.</string>
+    <string name="book_edit_ai_on_no_names">Turn this off to add narrators.</string>
+    <string name="book_edit_ai_on_takes_names_off">Saving takes the narrators below off this book. Turn this off to keep them.</string>
+    <string name="book_edit_ai_ticked_from_details">Ticked for you: this book’s details name Virtual Voice, Audible’s AI voice. Untick if that’s wrong.</string>
+    <string name="book_edit_ai_ticked_no_names">Untick to add narrators.</string>
+    <string name="book_edit_ai_ticked_takes_names_off">Saving takes the narrators below off this book. Untick to keep them.</string>
     <string name="book_edit_asin">ASIN</string>
     <string name="book_edit_authors">Authors</string>
     <string name="book_edit_book_cover">Book cover</string>
@@ -780,6 +786,7 @@ One beautiful library.</string>
     <string name="book_edit_unsaved_changes">Unsaved changes</string>
     <string name="book_edit_year">Year</string>
     <string name="book_edit_you_have_unsaved_changes_are">You have unsaved changes. Are you sure you want to discard them?</string>
+    <string name="book_narrated_by_ai">Narrated by AI</string>
     <string name="book_order_also_in">Also in %1$d reading orders</string>
     <string name="book_order_also_in_one">Also in 1 reading order</string>
     <string name="book_order_in">In %1$d reading orders</string>
@@ -854,6 +861,10 @@ One beautiful library.</string>
     <string name="bulk_edit_clear_field">Clear %1$s</string>
     <string name="bulk_edit_consequence_agreed_one">This book says %1$s. Leave it and no book is written to.</string>
     <string name="bulk_edit_consequence_agreed_plural">All %1$d books say %2$s. Leave it and no book is written to.</string>
+    <string name="bulk_edit_consequence_ai_left_alone">%1$d are narrated by AI, so they are left alone.</string>
+    <string name="bulk_edit_consequence_ai_left_alone_one">1 is narrated by AI, so it is left alone.</string>
+    <string name="bulk_edit_consequence_ai_no_narrator">%1$d are narrated by AI, so they get no narrator.</string>
+    <string name="bulk_edit_consequence_ai_no_narrator_one">1 is narrated by AI, so it gets no narrator.</string>
     <string name="bulk_edit_consequence_differs_one">This book has no value here. Leave it and no book is written to.</string>
     <string name="bulk_edit_consequence_differs_plural">Differs across %1$d books. Leave it and no book is written to.</string>
     <string name="bulk_edit_consequence_written_none">Written to no books — they already say this.</string>
@@ -1163,6 +1174,17 @@ One beautiful library.</string>
     <string name="connect_server_url_placeholder">example.com or 192.168.1.100:8080</string>
     <string name="connect_servers">Servers</string>
     <string name="connect_version_prefix">v%1$s</string>
+    <string name="contributor_ai_voice_body">Virtual Voice is Audible’s name for its AI voice. Its %1$d books can say “Narrated by AI” instead.</string>
+    <string name="contributor_ai_voice_body_one">Virtual Voice is Audible’s name for its AI voice. Its book can say “Narrated by AI” instead.</string>
+    <string name="contributor_ai_voice_confirm_body">Virtual Voice comes off these books and leaves your narrators. There is no undo for all %1$d at once, but you can untick each book.</string>
+    <string name="contributor_ai_voice_confirm_body_one">Virtual Voice comes off this book and leaves your narrators. You can untick the book again.</string>
+    <string name="contributor_ai_voice_confirm_title">Mark %1$d books as narrated by AI?</string>
+    <string name="contributor_ai_voice_confirm_title_one">Mark 1 book as narrated by AI?</string>
+    <string name="contributor_ai_voice_mark">Mark %1$d books</string>
+    <string name="contributor_ai_voice_mark_one">Mark 1 book</string>
+    <string name="contributor_ai_voice_mark_row">Mark %1$d Books…</string>
+    <string name="contributor_ai_voice_mark_row_one">Mark 1 Book…</string>
+    <string name="contributor_ai_voice_title">An AI voice, not a person</string>
     <string name="contributor_aka">aka %1$s</string>
     <string name="contributor_also_known_as">Also known as</string>
     <string name="contributor_biography">Biography</string>
@@ -2150,6 +2172,7 @@ One beautiful library.</string>
     <string name="licenses_version_prefix">v%1$s</string>
     <string name="licenses_view_license">View license</string>
     <string name="licenses_view_project">View project</string>
+    <string name="match_ai_narration_from_audible">Audible names Virtual Voice, its AI voice.</string>
     <string name="match_already_same_one">1 field already matches: %1$s</string>
     <string name="match_already_same_summary">%1$d fields already match: %2$s</string>
     <string name="match_applied">Applied</string>
@@ -3104,6 +3127,9 @@ One beautiful library.</string>
     <string name="series_top_level">Top level</string>
     <string name="series_top_level_no_parent">Top level (no parent)</string>
     <string name="series_x_of_y">%1$d of %2$d</string>
+    <string name="server_support_ai_narration_admin">Update ListenUp on the server to mark books as narrated by AI.</string>
+    <string name="server_support_ai_narration_connect">ListenUp hasn’t reached your server yet, so it can’t tell whether marking a book as narrated by AI works there. Connect to it and try again.</string>
+    <string name="server_support_ai_narration_option">Marking a book as narrated by AI</string>
     <string name="server_support_explain_admin">Update ListenUp on the server to use %1$s.</string>
     <string name="server_support_explain_connect">ListenUp hasn’t reached your server yet, so it can’t tell whether %1$s works there. Connect to it and try again.</string>
     <string name="server_support_explain_connect_title">Connect to your server</string>

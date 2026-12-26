@@ -8053,6 +8053,72 @@
         }
       }
     },
+    "book.edit_ai_on_from_details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turned on for you: this book’s details name Virtual Voice, Audible’s AI voice. Turn it off if that’s wrong."
+          }
+        }
+      }
+    },
+    "book.edit_ai_on_no_names": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn this off to add narrators."
+          }
+        }
+      }
+    },
+    "book.edit_ai_on_takes_names_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving takes the narrators below off this book. Turn this off to keep them."
+          }
+        }
+      }
+    },
+    "book.edit_ai_ticked_from_details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticked for you: this book’s details name Virtual Voice, Audible’s AI voice. Untick if that’s wrong."
+          }
+        }
+      }
+    },
+    "book.edit_ai_ticked_no_names": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untick to add narrators."
+          }
+        }
+      }
+    },
+    "book.edit_ai_ticked_takes_names_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving takes the narrators below off this book. Untick to keep them."
+          }
+        }
+      }
+    },
     "book.edit_asin": {
       "extractionState": "manual",
       "localizations": {
@@ -8566,6 +8632,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "You have unsaved changes. Are you sure you want to discard them?"
+          }
+        }
+      }
+    },
+    "book.narrated_by_ai": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrated by AI"
           }
         }
       }
@@ -9380,6 +9457,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "All %1$d books say %2$@. Leave it and no book is written to."
+          }
+        }
+      }
+    },
+    "bulk_edit.consequence_ai_left_alone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d are narrated by AI, so they are left alone."
+          }
+        }
+      }
+    },
+    "bulk_edit.consequence_ai_left_alone_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 is narrated by AI, so it is left alone."
+          }
+        }
+      }
+    },
+    "bulk_edit.consequence_ai_no_narrator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d are narrated by AI, so they get no narrator."
+          }
+        }
+      }
+    },
+    "bulk_edit.consequence_ai_no_narrator_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 is narrated by AI, so it gets no narrator."
           }
         }
       }
@@ -12779,6 +12900,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "v%1$@"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Virtual Voice is Audible’s name for its AI voice. Its %1$d books can say “Narrated by AI” instead."
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_body_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Virtual Voice is Audible’s name for its AI voice. Its book can say “Narrated by AI” instead."
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_confirm_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Virtual Voice comes off these books and leaves your narrators. There is no undo for all %1$d at once, but you can untick each book."
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_confirm_body_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Virtual Voice comes off this book and leaves your narrators. You can untick the book again."
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %1$d books as narrated by AI?"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_confirm_title_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark 1 book as narrated by AI?"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_mark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %1$d books"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_mark_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark 1 book"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_mark_row": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %1$d Books…"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_mark_row_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark 1 Book…"
+          }
+        }
+      }
+    },
+    "contributor.ai_voice_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An AI voice, not a person"
           }
         }
       }
@@ -23640,6 +23882,17 @@
         }
       }
     },
+    "match.ai_narration_from_audible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audible names Virtual Voice, its AI voice."
+          }
+        }
+      }
+    },
     "match.already_same_one": {
       "extractionState": "manual",
       "localizations": {
@@ -34130,6 +34383,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$d of %2$d"
+          }
+        }
+      }
+    },
+    "server_support.ai_narration_admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update ListenUp on the server to mark books as narrated by AI."
+          }
+        }
+      }
+    },
+    "server_support.ai_narration_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp hasn’t reached your server yet, so it can’t tell whether marking a book as narrated by AI works there. Connect to it and try again."
+          }
+        }
+      }
+    },
+    "server_support.ai_narration_option": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marking a book as narrated by AI"
           }
         }
       }

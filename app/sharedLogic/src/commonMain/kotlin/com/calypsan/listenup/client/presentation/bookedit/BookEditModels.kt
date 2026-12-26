@@ -2,6 +2,7 @@
 package com.calypsan.listenup.client.presentation.bookedit
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.BookEditData
 import com.calypsan.listenup.client.domain.model.ContributorSearchResult
 import com.calypsan.listenup.client.presentation.edit.EditPhase
@@ -22,6 +23,9 @@ typealias EditableTag = DomainEditableTag
 typealias EditableMood = DomainEditableMood
 typealias EditableCollection = DomainEditableCollection
 typealias ContributorRole = DomainContributorRole
+
+/** The roles whose section shows even with nobody in it. The narrators' holds "Narrated by AI" too. */
+internal val ALWAYS_VISIBLE_ROLES: Set<ContributorRole> = [ContributorRole.AUTHOR, ContributorRole.NARRATOR]
 
 /**
  * Extension property for ContributorRole display name.
@@ -145,6 +149,12 @@ data class BookEditForm(
     val addedAt: Long? = null, // Epoch milliseconds when book was added to library
     // Contributors
     val contributors: List<EditableContributor> = [],
+    /** Whether the book is read by an AI voice. Its narrators then stay in [contributors], gray, until Save. */
+    val narratedByAi: Boolean = false,
+    /** Whether [narratedByAi] is on because the book's details name an AI voice, and nobody has said so by hand. */
+    val aiNarrationFromDetails: Boolean = false,
+    /** Whether the connected server can keep [narratedByAi]. */
+    val aiNarrationSupport: FeatureAvailability = FeatureAvailability.Available,
     // Series (multi-series support)
     val series: List<EditableSeries> = [],
     val seriesSearchQuery: String = "",
@@ -223,6 +233,27 @@ data class BookEditForm(
     val narrators: List<EditableContributor>
         get() = contributorsForRole(ContributorRole.NARRATOR)
 
+    /** What to say under "Narrated by AI", or null. An older server's reason ([aiNarrationSupport]) comes before it. */
+    val aiNarrationNote: AiNarrationNote?
+        get() =
+            when {
+                !narratedByAi -> null
+                narrators.isNotEmpty() -> AiNarrationNote.TakesNarratorsOff
+                aiNarrationFromDetails -> AiNarrationNote.TickedFromDetails
+                else -> AiNarrationNote.UntickToAddNarrators
+            }
+
+    /**
+     * Whether [role]'s section offers to remove everyone in it. A section that always shows offers it only while there
+     * is someone to remove, and the narrators' not while "Narrated by AI" already takes them off.
+     */
+    fun canClearRole(role: ContributorRole): Boolean =
+        when {
+            role == ContributorRole.NARRATOR && narratedByAi -> false
+            role in ALWAYS_VISIBLE_ROLES -> contributorsForRole(role).isNotEmpty()
+            else -> true
+        }
+
     /**
      * Roles that are not yet visible (available to add).
      */
@@ -282,6 +313,18 @@ data class BookEditForm(
     fun searchResultsForRole(role: ContributorRole): List<ContributorSearchResult> = roleSearchResults[role].orEmpty()
 }
 
+/** The sentence under a ticked "Narrated by AI". */
+enum class AiNarrationNote {
+    /** The book's own details name an AI voice, and nobody ticked it by hand. */
+    TickedFromDetails,
+
+    /** Saving takes the narrators shown below off the book. */
+    TakesNarratorsOff,
+
+    /** Narrators can be added once it is unticked. */
+    UntickToAddNarrators,
+}
+
 /**
  * Events from the book edit UI.
  */
@@ -338,6 +381,11 @@ sealed interface BookEditUiEvent {
     /** User toggled the abridged flag. */
     data class AbridgedChanged(
         val abridged: Boolean,
+    ) : BookEditUiEvent
+
+    /** User said whether an AI voice reads the book. */
+    data class NarratedByAiChanged(
+        val narratedByAi: Boolean,
     ) : BookEditUiEvent
 
     // Library metadata

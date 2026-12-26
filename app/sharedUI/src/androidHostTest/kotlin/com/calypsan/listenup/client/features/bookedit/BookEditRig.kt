@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.bookedit
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookEditData
 import com.calypsan.listenup.client.domain.model.BookMetadata
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.book.LoadBookForEditUseCase
@@ -34,6 +35,7 @@ internal fun bookEditViewModel(): BookEditViewModel {
         userRepository = users,
         inboxRepository = mock { every { observeHeldBookIds() } returns flowOf([]) },
         imageStagingRepository = mock(),
+        availabilities = { flowOf(FeatureAvailability.Available) },
         errorBus = ErrorBus(),
     )
 }
