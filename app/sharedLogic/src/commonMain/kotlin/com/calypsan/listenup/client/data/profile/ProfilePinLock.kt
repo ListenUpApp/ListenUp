@@ -9,6 +9,7 @@ import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -97,13 +98,19 @@ internal class ProfilePinLock(
     /** Whether this device has a PIN for the profile, tried too often or not. */
     suspend fun isSet(): Boolean = storage.readCredential(KEY_PIN_RECORD) != null
 
+    /** The PIN's record on this device, or null without one, to tell a changed PIN by. */
+    suspend fun record(): PinRecord? = storage.readCredential(KEY_PIN_RECORD)?.let(::decode)
+
     /** Keeps [record] from now on. A new one starts with no wrong tries; the one already here changes nothing. */
     suspend fun keep(record: PinRecord) =
         oneAtATime.withLock {
-            if (storage.readCredential(KEY_PIN_RECORD)?.let(::decode) == record) return@withLock
-            storage.save(KEY_PIN_RECORD, recordJson.encodeToString(record))
-            storage.delete(KEY_PIN_WRONG_TRIES)
-            changes.update { it + 1 }
+            if (record() == record) return@withLock
+            // Both or neither: a new PIN that kept the old one's wrong tries would stay locked.
+            withContext(NonCancellable) {
+                storage.save(KEY_PIN_RECORD, recordJson.encodeToString(record))
+                storage.delete(KEY_PIN_WRONG_TRIES)
+                changes.update { it + 1 }
+            }
         }
 
     /** Removes the PIN from this device. */

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.profiles
 
+import listenup.composeapp.generated.resources.profiles_pin_is_new
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,10 +123,10 @@ internal fun EnterPinScreen(
             PinTitle(
                 title = state.face.name.ifBlank { stringResource(Res.string.profiles_list_unnamed) },
                 text =
-                    if (state.isAlreadyHere) {
-                        stringResource(Res.string.profiles_pin_already_here, device)
-                    } else {
-                        stringResource(Res.string.profiles_pin_prompt)
+                    when {
+                        state.isNewPin -> stringResource(Res.string.profiles_pin_is_new)
+                        state.isAlreadyHere -> stringResource(Res.string.profiles_pin_already_here, device)
+                        else -> stringResource(Res.string.profiles_pin_prompt)
                     },
                 onColor = onColor,
             )

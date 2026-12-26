@@ -79,18 +79,19 @@ extension ProfileMessage where Extra == EmptyView {
 /// A password only the server can check, with Continue under it.
 struct ProfilePasswordStep<Accessory: View>: View {
     let title: String
-    let text: String
+    let texts: [String]
     let label: String
     var problem: PasswordProblemValue?
     var isBusy = false
     let onPassword: (String) -> Void
+    let onForgotPassword: () -> Void
     @ViewBuilder var accessory: Accessory
 
     @State private var password = ""
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        ProfileMessage(title: title, texts: [text]) {
+        ProfileMessage(title: title, texts: texts) {
             accessory
         } extra: {
             AuthFieldGroup {
@@ -112,6 +113,8 @@ struct ProfilePasswordStep<Accessory: View>: View {
             }
             .prominentAction()
             .disabled(isBusy || password.isEmpty)
+            ProfileQuietButton(title: String(localized: "auth.forgot_password"), action: onForgotPassword)
+                .disabled(isBusy)
         }
         .onAppear { isFocused = true }
         .onChange(of: problem) { _, problem in

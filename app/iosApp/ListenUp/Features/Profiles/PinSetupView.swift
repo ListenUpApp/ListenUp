@@ -12,6 +12,7 @@ enum PinOfferValue: Equatable {
 enum PinSetupValue: Equatable {
     case closed, starting
     case enterPassword(PasswordStep)
+    case resetPassword(email: String)
     case enterCurrentPin(isOnline: Bool, isChecking: Bool, problem: PinProblemValue?)
     case choosePin(isSecondTime: Bool, isSaving: Bool, problem: NewPinProblemValue?)
     case handOver, readyToAdd
@@ -49,6 +50,8 @@ final class PinSetupObserver {
     func enterPassword(_ password: String) { viewModel.enterPassword(typed: password) }
     func enterCurrentPin(_ pin: String) { viewModel.enterCurrentPin(pin: pin) }
     func forgotPin() { viewModel.forgotPin() }
+    func forgotPassword() { viewModel.forgotPassword() }
+    func passwordReset() { viewModel.passwordReset() }
     func choosePin(_ pin: String) { viewModel.choosePin(pin: pin) }
 }
 
@@ -73,6 +76,7 @@ extension PinSetupValue {
                 isOnline: type.value.isOnline, isSaving: type.value.isSaving,
                 problem: type.value.problem.map { PasswordProblemValue($0) }
             ))
+        case .resetPassword(let type): .resetPassword(email: type.value.email)
         case .enterCurrentPin(let type):
             .enterCurrentPin(
                 isOnline: type.value.isOnline, isChecking: type.value.isChecking,
@@ -99,6 +103,8 @@ struct PinSetupActions {
     var enterCurrentPin: (String) -> Void = { _ in }
     var choosePin: (String) -> Void = { _ in }
     var forgotPin: () -> Void = {}
+    var forgotPassword: () -> Void = {}
+    var passwordReset: () -> Void = {}
     var handOver: () -> Void = {}
     var back: () -> Void = {}
 }
@@ -107,7 +113,8 @@ extension PinSetupObserver {
     var actions: PinSetupActions {
         PinSetupActions(
             enterPassword: enterPassword, enterCurrentPin: enterCurrentPin, choosePin: choosePin,
-            forgotPin: forgotPin, handOver: handOver, back: back
+            forgotPin: forgotPin, forgotPassword: forgotPassword, passwordReset: passwordReset, handOver: handOver,
+            back: back
         )
     }
 }
@@ -129,7 +136,7 @@ struct PinSetupView: View {
             case .closed: onEnd(.left)
             case .saved(let isNew): onEnd(.saved(isNew: isNew))
             case .readyToAdd: onEnd(.readyToAdd)
-            case .starting, .enterPassword, .enterCurrentPin, .choosePin, .handOver: break
+            case .starting, .enterPassword, .resetPassword, .enterCurrentPin, .choosePin, .handOver: break
             }
         }
         .onDisappear { observer.close() }
@@ -189,10 +196,12 @@ struct PinSetupSteps: View {
     let actions: PinSetupActions
 
     var body: some View {
-        step
-            .navigationBarBackButtonHidden()
-            .navigationBarTitleDisplayMode(.inline)
-            .profileBack(isDisabled: isBusy, action: actions.back)
+        Group {
+            // The reset screens bring the same way back with them.
+            if case .resetPassword = state { step } else { step.profileBack(isDisabled: isBusy, action: actions.back) }
+        }
+        .navigationBarBackButtonHidden()
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var isBusy: Bool {
@@ -200,7 +209,7 @@ struct PinSetupSteps: View {
         case .enterPassword(let step): step.isSaving
         case .enterCurrentPin(_, let isChecking, _): isChecking
         case .choosePin(_, let isSaving, _): isSaving
-        case .closed, .starting, .handOver, .readyToAdd, .saved: false
+        case .closed, .starting, .resetPassword, .handOver, .readyToAdd, .saved: false
         }
     }
 
@@ -208,6 +217,8 @@ struct PinSetupSteps: View {
     private var step: some View {
         switch state {
         case .enterPassword(let step): password(step)
+        case .resetPassword(let email):
+            ForgotPasswordView(way: .toNewPin(email: email, onReset: actions.passwordReset, onBack: actions.back))
         case .enterCurrentPin(let isOnline, let isChecking, let problem):
             currentPin(isOnline: isOnline, isChecking: isChecking, problem: problem)
         case .choosePin(let isSecondTime, let isSaving, let problem):
@@ -230,11 +241,12 @@ struct PinSetupSteps: View {
         let isFirst = step.reason == .noPinYet
         if step.isOnline {
             ProfilePasswordStep(
-                title: passwordTitle(step), text: passwordText(step),
+                title: passwordTitle(step), texts: [passwordText(step)],
                 label: isAddingSomeone
                     ? String(localized: .profilesAddFirstLabel(step.firstName))
                     : String(localized: "profiles.password_label"),
-                problem: step.problem, isBusy: step.isSaving, onPassword: actions.enterPassword
+                problem: step.problem, isBusy: step.isSaving, onPassword: actions.enterPassword,
+                onForgotPassword: actions.forgotPassword
             ) { if isAddingSomeone, isFirst { WhoseTurn(face: face) } }
         } else {
             ProfileMessage(title: passwordTitle(step), texts: [passwordText(step)]) {

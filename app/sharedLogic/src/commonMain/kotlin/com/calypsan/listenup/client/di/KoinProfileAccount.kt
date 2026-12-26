@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.client.core.suspendRunCatching
@@ -80,6 +81,11 @@ internal class KoinProfileAccount(
     ): AppResult<Unit> = koin.get<LoginUseCase>()(email, password).map { }
 
     override suspend fun refreshPin(): AppResult<Unit> = koin.get<ProfilePinRepository>().refresh()
+
+    override suspend fun refreshPinBehindTheList(): AppResult<Unit> {
+        koin.get<LocalPreferences>().initializeLocalPreferences()
+        return refreshPin()
+    }
 
     override suspend fun setPin(
         pin: String,

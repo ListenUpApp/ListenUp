@@ -32,6 +32,9 @@
 .auth-col > .badge { margin-bottom: 18px; }
 
 .auth-fields { display: flex; flex-direction: column; gap: 20px; margin-top: 30px; }
+/* In a dialog, which has its own gap under the title and its own voice for what it says. */
+dialog.dlg .auth-fields { margin-top: 0; }
+dialog.dlg .auth-fields > p { margin: 0; font-size: 0.9rem; line-height: 1.55; color: var(--ink-2); }
 .auth-row { display: flex; gap: var(--sp-12); }
 /* Each half takes an equal share of the row and nothing more. `min-width: 0` is the load-bearing
    part: a flex item's automatic minimum size is its MIN-CONTENT, so without this the halves refuse

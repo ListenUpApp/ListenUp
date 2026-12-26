@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.InviteService
 import com.calypsan.listenup.api.InviteServicePublic
 import com.calypsan.listenup.client.data.profile.ProfilePinLock
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.data.remote.RpcCacheInvalidator
 import com.calypsan.listenup.client.data.remote.RotatedTokenPresenter
 import com.calypsan.listenup.client.data.remote.RpcPolicy
 import com.calypsan.listenup.client.data.remote.rpcChannel
@@ -232,6 +233,7 @@ internal val clientAuthModule: Module
                         }
                     },
                     hasPin = { scope.get<ProfilePinLock>().isSet() },
+                    dropConnections = get<RpcCacheInvalidator>()::invalidateAll,
                 )
             }
             // Every connect path adopts its server here; a different server signs out locally first

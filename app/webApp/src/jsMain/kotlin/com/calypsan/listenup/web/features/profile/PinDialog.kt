@@ -1,5 +1,8 @@
 package com.calypsan.listenup.web.features.profile
 
+import com.calypsan.listenup.web.nav.rememberSession
+import com.calypsan.listenup.web.features.auth.ForgotPasswordPanel
+import com.calypsan.listenup.client.presentation.auth.ForgotPasswordUiState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,21 +61,52 @@ internal fun PinDialogRoute(session: PinSetupSession) {
             }
 
             PinSetupUiState.Closed, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
-            is PinSetupUiState.EnterPassword, is PinSetupUiState.EnterCurrentPin, is PinSetupUiState.ChoosePin,
+            is PinSetupUiState.EnterPassword, is PinSetupUiState.ResetPassword, is PinSetupUiState.EnterCurrentPin,
+            is PinSetupUiState.ChoosePin,
             -> {
                 return@LaunchedEffect
             }
         }
     }
 
+    (state as? PinSetupUiState.ResetPassword)?.let { ResetDialog(it, session) }
     if (state.isInDialog) {
         PinDialog(
             state = state,
             hadPin = hadPin,
             onSubmit = session.onSubmit,
             onForgotPin = session.onForgotPin,
+            onForgotPassword = session.onForgotPassword,
             onDismiss = session.onClose,
         )
+    }
+}
+
+/** The reset of a forgotten password, in the PIN's place until there is a new one. */
+@Composable
+private fun ResetDialog(
+    state: PinSetupUiState.ResetPassword,
+    session: PinSetupSession,
+) {
+    val reset = rememberSession { session.openReset() }
+    val progress by reset.state.collectAsState()
+    val isReset = progress == ForgotPasswordUiState.Complete
+    LaunchedEffect(isReset) { if (isReset) session.onPasswordReset() }
+    ModalDialog(open = true, title = "Reset your password", onDismiss = session.onClose) {
+        if (isReset) {
+            DialogText("Your password is set. Signing you in…")
+        } else {
+            ForgotPasswordPanel(
+                state = progress,
+                onRequestReset = reset.requestReset,
+                onCompleteReset = reset.completeReset,
+                onCheckStatus = reset.checkStatus,
+                onRetryRequest = reset.retryRequest,
+                onBackToSignIn = session.onBack,
+                knownEmail = state.email.ifBlank { null },
+                backLabel = "Back",
+            )
+        }
     }
 }
 
@@ -92,7 +126,7 @@ private class PinForm {
             is PinSetupUiState.EnterCurrentPin -> currentPin.takeIf { it.length == PIN_LENGTH }.orEmpty()
 
             PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
-            is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
+            is PinSetupUiState.ResetPassword, is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
             -> ""
         }
 
@@ -127,6 +161,7 @@ internal fun PinDialog(
     hadPin: Boolean,
     onSubmit: (String, String) -> Unit,
     onForgotPin: () -> Unit,
+    onForgotPassword: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val form = remember { PinForm() }
@@ -156,7 +191,9 @@ internal fun PinDialog(
                         "lock the app.",
                 )
             }
-            if (state is PinSetupUiState.EnterPassword) PasswordProof(state, form.password) { form.password = it }
+            if (state is PinSetupUiState.EnterPassword) {
+                PasswordProof(state, form.password, { form.password = it }, onForgotPassword)
+            }
             if (state is PinSetupUiState.EnterCurrentPin) {
                 CurrentPinProof(state, form.currentPin, { form.currentPin = it }, onForgotPin)
             }
@@ -208,6 +245,7 @@ private fun PasswordProof(
     state: PinSetupUiState.EnterPassword,
     value: String,
     onInput: (String) -> Unit,
+    onForgotPassword: () -> Unit,
 ) {
     if (state.reason == PasswordReason.TOO_MANY_TRIES) {
         DialogText("Too many tries. Enter your ListenUp password, then choose a new PIN.")
@@ -225,6 +263,11 @@ private fun PasswordProof(
                 PasswordProblem.NO_SERVER, PasswordProblem.OTHER, null -> null
             },
     )
+    Div {
+        Button(kind = ButtonKind.Ghost, onClick = onForgotPassword, enabled = state.isOnline && !state.isSaving) {
+            Text("Forgot password?")
+        }
+    }
 }
 
 @Composable
@@ -284,7 +327,8 @@ internal val PinSetupUiState.isInDialog: Boolean
             is PinSetupUiState.ChoosePin,
             -> true
 
-            PinSetupUiState.Closed, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd, is PinSetupUiState.Saved,
+            PinSetupUiState.Closed, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
+            is PinSetupUiState.ResetPassword, is PinSetupUiState.Saved,
             -> false
         }
 
@@ -298,7 +342,7 @@ private val PinSetupUiState.isBusy: Boolean
             is PinSetupUiState.ChoosePin -> isSaving
 
             PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
-            is PinSetupUiState.Saved,
+            is PinSetupUiState.ResetPassword, is PinSetupUiState.Saved,
             -> false
         }
 
@@ -310,7 +354,7 @@ private val PinSetupUiState.isOnline: Boolean
             is PinSetupUiState.EnterCurrentPin -> isOnline
 
             PinSetupUiState.Closed, PinSetupUiState.Starting, PinSetupUiState.HandOver, PinSetupUiState.ReadyToAdd,
-            is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
+            is PinSetupUiState.ResetPassword, is PinSetupUiState.ChoosePin, is PinSetupUiState.Saved,
             -> true
         }
 

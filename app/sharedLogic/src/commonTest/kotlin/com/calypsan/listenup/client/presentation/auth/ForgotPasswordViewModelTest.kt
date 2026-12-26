@@ -100,6 +100,8 @@ private const val STREAM_RETRY_BUDGET_UPPER_BOUND = 20
  */
 private const val RETRY_BUDGET_EXHAUSTION_MILLIS = 40_000L
 
+private val approved = PasswordResetStatusEvent(PasswordResetStatus.APPROVED, expiresAt = 1L)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ForgotPasswordViewModelTest :
     FunSpec({
@@ -115,6 +117,30 @@ class ForgotPasswordViewModelTest :
         // and runTest's own post-test drain then spins forever trying to reach idle — turning a
         // clean assertion failure into an unreadable hang. `try/finally` guarantees close() runs
         // either way.
+
+        test("whoever waits for the new password is handed it, once the server has taken it") {
+            runTest {
+                Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+                val repository = FakePasswordResetRepository(resumable = "t-1", fetchStatusResult = approved)
+                val accepted = mutableListOf<String>()
+                val vm = ForgotPasswordViewModel(repository, ErrorBus(), onPasswordAccepted = accepted::add)
+                try {
+                    runCurrent()
+                    repository.completeResetResult = AppResult.Failure(AuthError.ResetCodeIncorrect(attemptsRemaining = 2))
+                    vm.completeReset("ABCD-2345", "a new password")
+                    runCurrent()
+                    accepted.shouldBeEmpty()
+
+                    repository.completeResetResult = AppResult.Success(Unit)
+                    vm.completeReset("ABCD-2345", "a new password")
+                    runCurrent()
+                    accepted shouldBe ["a new password"]
+                    vm.state.value shouldBe ForgotPasswordUiState.Complete
+                } finally {
+                    vm.close()
+                }
+            }
+        }
 
         test("requesting a reset moves EnterEmail to AwaitingApproval") {
             runTest {

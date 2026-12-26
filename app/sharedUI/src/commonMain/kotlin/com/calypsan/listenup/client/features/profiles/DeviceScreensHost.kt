@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.profiles
 
+import listenup.composeapp.generated.resources.auth_forgot_password
+import listenup.composeapp.generated.resources.profiles_password_elsewhere
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,6 +81,7 @@ import org.jetbrains.compose.resources.stringResource
  *
  * @param device What to call this device in a sentence: "phone" or "tablet".
  * @param signIn The sign-in screens, for [DeviceScreen.SignIn]. They read the open graph, as [makePin] does.
+ * @param resetPassword The screens that reset a forgotten password, for [DeviceScreen.ResetPassword]. They read it too.
  * @param makePin Waits for someone new to make their PIN on another device, for [DeviceScreen.MakePin].
  */
 @Composable
@@ -86,6 +89,7 @@ fun DeviceScreensHost(
     screens: DeviceScreens,
     device: String,
     signIn: @Composable (DeviceScreen.SignIn) -> Unit,
+    resetPassword: @Composable (DeviceScreen.ResetPassword) -> Unit,
     makePin: @Composable (DeviceScreen.MakePin) -> Unit,
 ) {
     val screen by screens.screen.collectAsStateWithLifecycle()
@@ -126,7 +130,17 @@ fun DeviceScreensHost(
         }
 
         is DeviceScreen.EnterPassword -> {
-            EnterPasswordScreen(state = now, device = device, onPassword = screens::enterPassword, onBack = back)
+            EnterPasswordScreen(
+                state = now,
+                device = device,
+                onPassword = screens::enterPassword,
+                onForgotPassword = screens::forgotPassword,
+                onBack = back,
+            )
+        }
+
+        is DeviceScreen.ResetPassword -> {
+            resetPassword(now)
         }
 
         is DeviceScreen.SignIn -> {
@@ -225,6 +239,7 @@ internal fun EnterPasswordScreen(
     state: DeviceScreen.EnterPassword,
     device: String,
     onPassword: (String) -> Unit,
+    onForgotPassword: () -> Unit,
     onBack: () -> Unit,
 ) {
     val name = state.face.firstName
@@ -241,7 +256,7 @@ internal fun EnterPasswordScreen(
                 PasswordReason.NO_PIN_YET -> stringResource(Res.string.profiles_password_no_pin_title, name)
             },
         texts =
-            [
+            listOfNotNull(
                 when (state.reason) {
                     PasswordReason.FORGOT_PIN -> {
                         stringResource(Res.string.profiles_password_forgot_text, name)
@@ -255,7 +270,9 @@ internal fun EnterPasswordScreen(
                         stringResource(Res.string.profiles_password_no_pin_text, name, device)
                     }
                 },
-            ],
+                stringResource(Res.string.profiles_password_elsewhere)
+                    .takeIf { state.reason != PasswordReason.NO_PIN_YET },
+            ),
         onBack = onBack,
     ) {
         PasswordForm(
@@ -263,17 +280,19 @@ internal fun EnterPasswordScreen(
             problem = state.problem,
             isBusy = state.isChecking,
             onPassword = onPassword,
+            onForgotPassword = onForgotPassword,
         )
     }
 }
 
-/** One password field and Continue. */
+/** One password field and Continue, and a way on for whoever has forgotten it. */
 @Composable
 internal fun PasswordForm(
     label: String,
     problem: PasswordProblem?,
     isBusy: Boolean,
     onPassword: (String) -> Unit,
+    onForgotPassword: () -> Unit,
 ) {
     // Never saved: a secret must not reach the saved-instance Bundle.
     val password = remember { TextFieldState() }
@@ -298,6 +317,12 @@ internal fun PasswordForm(
         onClick = submit,
         enabled = !isBusy,
         isLoading = isBusy,
+    )
+    QuietButton(
+        text = stringResource(Res.string.auth_forgot_password),
+        onClick = onForgotPassword,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !isBusy,
     )
 }
 

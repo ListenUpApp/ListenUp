@@ -273,7 +273,6 @@ private val EXCUSED =
         "PinSetupViewModel.enterPassword",
         "PinSetupViewModel.enterCurrentPin",
         "PinSetupViewModel.choosePin",
-        "PinSetupViewModel.back",
         "PinSetupViewModel.handOver",
         // ── FALSE POSITIVE (capability present under another name) ────────────────────────────
         // Reached through the session's `close = store::clear`: clearing the ViewModelStore runs

@@ -167,6 +167,7 @@ private class Device(
                         localSignOut = signOutLocally,
                         deleteDeviceFiles = {},
                         hasPin = { false },
+                        dropConnections = {},
                     )::beforeSignIn,
             )
 
