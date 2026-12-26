@@ -98,6 +98,11 @@ class PlayerSession(
             scope = scope,
         )
     private val stageBookId: Flow<BookId?> get() = readout.stageBookId
+
+    private val placeKeeper = PlaceLeftKeeper(scope)
+
+    /** Where the listener was before a long skip, for a while after it; null when there is no way back to offer. */
+    val placeLeft: StateFlow<PlaceLeft?> get() = placeKeeper.place
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
 
     /** Where a not-prepared book shows it will start, or null for the saved position. */
@@ -180,6 +185,7 @@ class PlayerSession(
             ) { bookId -> stage.update { it.withStartThatNeverSettled(bookId) } }
         }
         scope.launch { heldBookResume.accountForOwnPositionWrites() }
+        scope.launch { stageBookId.distinctUntilChanged().collect { placeKeeper.forget() } }
         sleep.start(loadedBookId = stageBookId)
     }
 
@@ -761,11 +767,21 @@ class PlayerSession(
             val target = positionMs.coerceAtLeast(0L)
             val start = PlaybackStart.At(target, isGoingOn = retries.goesOn(loaded.bookId))
             retries.movedTo(loaded, start)
+            placeKeeper.moved(loaded.bookId, fromMs = this.positionMs.value, toMs = target)
             when {
                 loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, start)
                 loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
                 else -> pendingStart.value = start
             }
+        }
+    }
+
+    /** Undo a long skip: back to [placeLeft]. Nothing happens when that is no longer on offer. */
+    fun returnToPlaceLeft() {
+        onPlayer {
+            val place = placeLeft.value ?: return@onPlayer
+            if (place.bookId == currentBookId) seekTo(place.positionMs)
+            placeKeeper.forget()
         }
     }
 

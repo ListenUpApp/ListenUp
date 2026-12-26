@@ -234,6 +234,14 @@ class PlayerViewModel(
             )
         }.stateIn(viewModelScope, WhileSubscribedForUi, PlayerProgress.Zero)
 
+    /**
+     * Where in the loaded book the listener was before a long skip, in book milliseconds, for a while after it; null
+     * when there is no way back to offer.
+     */
+    val placeLeftMs: StateFlow<Long?> =
+        combine(session.placeLeft, loadedBookId) { place, bookId -> place?.takeIf { it.bookId == bookId }?.positionMs }
+            .stateIn(viewModelScope, WhileSubscribedForUi, null)
+
     private fun observePlayerBook(id: BookId): Flow<PlayerBook?> =
         bookRepository.observeBookDetail(id.value).flatMapLatest { detail ->
             if (detail == null) {
@@ -401,6 +409,11 @@ class PlayerViewModel(
     /** A book-relative seek, used by the web scrubber and the Media Session `seekto` action. */
     fun seekTo(positionMs: Long) {
         session.seekTo(positionMs)
+    }
+
+    /** Undo a long skip: back to [placeLeftMs]. */
+    fun returnToPlaceLeft() {
+        session.returnToPlaceLeft()
     }
 
     /** Set this book's speed. */
