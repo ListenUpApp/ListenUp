@@ -187,6 +187,7 @@ struct MainTabView: View {
         .fullScreenCover(item: $shell.presentedCover) { cover in
             ShellCoverContent(cover: cover, shell: shell)
         }
+        .deviceSignInHost(shell)
         .environment(pinSetup)
         // The menu bar's Playback and View commands act on the focused window's shell and player.
         .focusedSceneValue(\.mainShell, shell)
@@ -262,6 +263,7 @@ struct MainTabView: View {
         guard let claimed = deepLinkRouter.claimShellOutcome(for: sceneID) else { return }
         switch claimed {
         case .openBook(let id): shell.open(BookDestination(id: id))
+        case .signInDevice(let link): shell.signInDevice(link)
         case .openSearch: shell.focusSearch()
         case .openListening(let bookId): Task { await shell.showListening(bookId, in: deps.playerObserver) }
         case .playBook(let id):
@@ -500,6 +502,8 @@ struct ShellNavigationActions: ViewModifier {
             .environment(\.openSettingPage, { shell.open($0, landingOn: $1) })
             .environment(\.presentShellSheet, { shell.present($0) })
             .environment(\.presentShellCover, { shell.present($0) })
+            .environment(\.typeDeviceCode, { shell.signInDevice() })
+            .environment(\.approvedDevices, shell.approvedDevices)
             .environment(\.openOwnProfile, { shell.open(UserProfileDestination()) })
     }
 }

@@ -1,8 +1,5 @@
 package com.calypsan.listenup.web.features.devices
 
-import com.calypsan.listenup.client.presentation.settings.search.SettingId
-import com.calypsan.listenup.web.design.ButtonKind
-import com.calypsan.listenup.web.design.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -12,10 +9,13 @@ import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.device.DeviceGlyph
 import com.calypsan.listenup.client.presentation.settings.DeviceRow
 import com.calypsan.listenup.client.presentation.settings.DevicesUiState
+import com.calypsan.listenup.client.presentation.settings.search.SettingId
 import com.calypsan.listenup.client.util.relativeLastActive
+import com.calypsan.listenup.web.design.Button
+import com.calypsan.listenup.web.design.ButtonKind
+import com.calypsan.listenup.web.design.ConfirmDialog
 import com.calypsan.listenup.web.design.EmptyLook
 import com.calypsan.listenup.web.design.EmptyState
-import com.calypsan.listenup.web.design.ConfirmDialog
 import com.calypsan.listenup.web.design.Icon
 import com.calypsan.listenup.web.design.PageHeader
 import com.calypsan.listenup.web.design.WebIcon
@@ -42,6 +42,7 @@ fun DevicesPage(
     onRevoke: (String) -> Unit,
     onSignOutOthers: () -> Unit,
     onRetry: () -> Unit,
+    onTypeCode: () -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
 
@@ -76,6 +77,8 @@ fun DevicesPage(
                         DeviceCard(device, nowMs, revoking = false, onRevoke = null)
                     }
                 }
+
+                SignInCard(onTypeCode)
 
                 Div(attrs = { classes("dev-section") }) {
                     H2(attrs = { classes("dev-section-h") }) { Text("Other devices") }
@@ -125,6 +128,21 @@ fun DevicesPage(
                 )
             }
         }
+    }
+}
+
+/** The way to sign another device in from here. A server hands out its own web app, so it is never too old for it. */
+@Composable
+private fun SignInCard(onTypeCode: () -> Unit) {
+    SettingRow(SettingId.SIGN_IN_DEVICE, "dev-card") {
+        Div(attrs = { classes("dev-card-who") }) {
+            Span(attrs = { classes("dev-card-icon") }) { Icon(WebIcon.Keyboard, size = DEVICE_ICON_SIZE) }
+            Div(attrs = { classes("dev-card-text") }) {
+                Span(attrs = { classes("dev-card-t") }) { Text("Sign in a device") }
+                Span(attrs = { classes("dev-card-sub") }) { Text("Type the code your TV is showing") }
+            }
+        }
+        Button(kind = ButtonKind.Secondary, onClick = { onTypeCode() }) { Text("Type a code") }
     }
 }
 

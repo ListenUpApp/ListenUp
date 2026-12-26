@@ -46,4 +46,18 @@ sealed interface ShareTarget {
         val code: String,
         val remoteUrl: String? = null,
     ) : ShareTarget
+
+    /**
+     * A device that wants to be signed in, from the QR code on its screen.
+     *
+     * @property userCode names the request, and can only be used to answer it. What the device signs in with is a
+     *   secret of its own, which is never in a link.
+     * @property serverInstanceId the server the device is on, or `null` when the link doesn't say.
+     * @property serverName what that server calls itself, to tell somebody who is on another one.
+     */
+    data class DeviceSignIn(
+        val userCode: String,
+        val serverInstanceId: String?,
+        val serverName: String?,
+    ) : ShareTarget
 }

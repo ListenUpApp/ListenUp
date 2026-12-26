@@ -1,15 +1,11 @@
 package com.calypsan.listenup.web.features.profile
 
-import com.calypsan.listenup.api.dto.image.ImageFrame
-import com.calypsan.listenup.web.nav.RouteSession
 import androidx.lifecycle.ViewModelStore
+import com.calypsan.listenup.api.dto.image.ImageFrame
 import com.calypsan.listenup.client.presentation.profile.EditProfileEvent
 import com.calypsan.listenup.client.presentation.profile.EditProfileUiState
 import com.calypsan.listenup.client.presentation.profile.EditProfileViewModel
-import com.calypsan.listenup.client.presentation.profiles.PinGoal
-import com.calypsan.listenup.client.presentation.profiles.PinOffer
-import com.calypsan.listenup.client.presentation.profiles.PinSetupUiState
-import com.calypsan.listenup.client.presentation.profiles.PinSetupViewModel
+import com.calypsan.listenup.web.nav.RouteSession
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.Koin
@@ -39,17 +35,6 @@ class EditProfileSession(
     override val close: () -> Unit,
 ) : RouteSession
 
-/** Adding or changing your PIN, from the same page: whether there is anything to offer, and the dialog's state. */
-class PinSetupSession(
-    val offer: StateFlow<PinOffer>,
-    val state: StateFlow<PinSetupUiState>,
-    val onStart: () -> Unit,
-    /** The password or current PIN, whichever is asked for, and the new PIN. */
-    val onSubmit: (String, String) -> Unit,
-    val onForgotPin: () -> Unit,
-    val onClose: () -> Unit,
-)
-
 /** How the form gets its state. Production resolves the real ViewModel; specs hand over a state. */
 typealias OpenEditProfile = () -> EditProfileSession
 
@@ -63,12 +48,7 @@ typealias OpenEditProfile = () -> EditProfileSession
 fun graphEditProfile(koin: Koin): OpenEditProfile =
     {
         val viewModel = koin.get<EditProfileViewModel>()
-        val pin = koin.get<PinSetupViewModel>()
-        val store =
-            ViewModelStore().apply {
-                put("edit-profile", viewModel)
-                put("pin-setup", pin)
-            }
+        val store = ViewModelStore().apply { put("edit-profile", viewModel) }
         EditProfileSession(
             state = viewModel.state,
             events = viewModel.events,
@@ -82,15 +62,7 @@ fun graphEditProfile(koin: Koin): OpenEditProfile =
             onReframeAvatar = viewModel::stageAvatarReframe,
             onRemoveAvatar = viewModel::stageAvatarRevert,
             onSave = viewModel::save,
-            pin =
-                PinSetupSession(
-                    offer = pin.offer,
-                    state = pin.state,
-                    onStart = { pin.start(PinGoal.OWN_PIN) },
-                    onSubmit = pin::submit,
-                    onForgotPin = pin::forgotPin,
-                    onClose = pin::close,
-                ),
+            pin = graphPinSetup(koin, store),
             close = store::clear,
         )
     }

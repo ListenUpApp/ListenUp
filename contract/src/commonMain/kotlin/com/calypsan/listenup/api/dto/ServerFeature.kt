@@ -125,4 +125,7 @@ enum class ServerFeature(
 
     /** Keeping a PIN on the account, which opens its profile on a shared device. */
     PROFILE_PIN("profilePin"),
+
+    /** Signing a device in by approving the code it shows on another one. */
+    DEVICE_SIGN_IN("deviceSignIn"),
 }

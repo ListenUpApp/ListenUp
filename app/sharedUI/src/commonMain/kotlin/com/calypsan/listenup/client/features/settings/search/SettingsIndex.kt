@@ -136,7 +136,10 @@ import listenup.composeapp.generated.resources.settings_search_keywords_server_n
 import listenup.composeapp.generated.resources.settings_search_keywords_server_push_notifications
 import listenup.composeapp.generated.resources.settings_search_keywords_server_version
 import listenup.composeapp.generated.resources.settings_search_keywords_sign_out
+import listenup.composeapp.generated.resources.settings_search_keywords_sign_in_device
 import listenup.composeapp.generated.resources.settings_search_keywords_sign_out_other_devices
+import listenup.composeapp.generated.resources.device_sign_in_row_text
+import listenup.composeapp.generated.resources.device_sign_in_row_title
 import listenup.composeapp.generated.resources.settings_search_keywords_skip_backward
 import listenup.composeapp.generated.resources.settings_search_keywords_skip_forward
 import listenup.composeapp.generated.resources.settings_search_keywords_store_region
@@ -627,6 +630,13 @@ private fun devicesPage(): List<IndexedSetting> =
         ),
     ) {
         [
+            item(
+                id = SettingId.SIGN_IN_DEVICE,
+                title = Res.string.device_sign_in_row_title,
+                keywords = Res.string.settings_search_keywords_sign_in_device,
+                icon = ListenUpIcons.KeyboardFilled,
+                description = stringResource(Res.string.device_sign_in_row_text),
+            ),
             item(
                 id = SettingId.SIGN_OUT_OTHER_DEVICES,
                 title = Res.string.devices_sign_out_all_others,

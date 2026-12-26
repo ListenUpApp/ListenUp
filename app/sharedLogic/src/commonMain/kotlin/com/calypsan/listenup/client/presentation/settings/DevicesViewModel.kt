@@ -2,14 +2,18 @@ package com.calypsan.listenup.client.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.SessionSummary
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.device.deviceDisplayName
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.AuthRepository
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -18,6 +22,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
+import kotlin.time.Duration.Companion.seconds
+
+/** A device collects its session within a second or so; a slow one is still found by the second look. */
+private val WAITS_FOR_NEW_DEVICE = [1.seconds, 4.seconds]
 
 /**
  * ViewModel for the Devices screen.
@@ -34,7 +42,14 @@ import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 class DevicesViewModel(
     private val authRepository: AuthRepository,
     private val errorBus: ErrorBus,
+    availabilities: FeatureAvailabilities,
 ) : ViewModel() {
+    /** Whether another device can be signed in from here with a code. */
+    val signInAvailability: StateFlow<FeatureAvailability> =
+        availabilities
+            .observe(ServerFeature.DEVICE_SIGN_IN)
+            .stateIn(viewModelScope, WhileSubscribedForUi, FeatureAvailability.ServerUnknown)
+
     private val refresh = MutableStateFlow(0)
     private val signingOut = MutableStateFlow<Set<String>>(emptySet())
     private val signingOutOthers = MutableStateFlow(false)
@@ -62,6 +77,16 @@ class DevicesViewModel(
     /** Re-fetch the session list (e.g. after a transient load failure). */
     fun retry() {
         refresh.update { it + 1 }
+    }
+
+    /** Another device has just been approved from here. It joins the list a moment later, when it collects its session. */
+    fun deviceApproved() {
+        viewModelScope.launch {
+            for (wait in WAITS_FOR_NEW_DEVICE) {
+                delay(wait)
+                retry()
+            }
+        }
     }
 
     /**

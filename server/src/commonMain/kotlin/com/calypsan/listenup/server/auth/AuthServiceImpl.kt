@@ -4,6 +4,10 @@ import com.calypsan.listenup.api.AuthServiceAuthed
 import com.calypsan.listenup.api.AuthServicePublic
 import com.calypsan.listenup.api.dto.auth.AccessToken
 import com.calypsan.listenup.api.dto.auth.AuthSession
+import com.calypsan.listenup.api.dto.auth.DeviceInfo
+import com.calypsan.listenup.api.dto.auth.DeviceSignInDetails
+import com.calypsan.listenup.api.dto.auth.DeviceSignInEvent
+import com.calypsan.listenup.api.dto.auth.DeviceSignInTicket
 import com.calypsan.listenup.api.dto.auth.LoginRequest
 import com.calypsan.listenup.api.dto.auth.PasswordResetStatusEvent
 import com.calypsan.listenup.api.dto.auth.PasswordResetTicket
@@ -152,6 +156,7 @@ class AuthServiceImpl(
             clock = clock,
             rootResetToken = RootResetToken.disarmed(),
         ),
+    internal val deviceSignInService: DeviceSignInService = DeviceSignInService(db, sessionIssuer, clock),
 ) : AuthServicePublic,
     AuthServiceAuthed {
     private val registrationSideEffects =
@@ -585,6 +590,51 @@ class AuthServiceImpl(
         return AppResult.Success(Unit)
     }
 
+    @OpenToAllMembers(
+        reason = "public pre-auth surface; every method is rate-bucketed (PublicAuthMethodsAreBucketedRule)",
+    )
+    override suspend fun requestDeviceSignIn(
+        device: DeviceInfo,
+        hasOthers: Boolean,
+    ): AppResult<DeviceSignInTicket> {
+        enforceRate(AuthRateBucket.REQUEST_DEVICE_SIGN_IN)?.let { return AppResult.Failure(it) }
+        return deviceSignInService.request(device, hasOthers)
+    }
+
+    @OpenRead(reason = "public pre-auth surface")
+    override fun observeDeviceSignIn(deviceSecret: String): Flow<RpcEvent<DeviceSignInEvent>> =
+        flow {
+            enforceRate(AuthRateBucket.OBSERVE_DEVICE_SIGN_IN)?.let { rateError ->
+                emit(RpcEvent.Error(rateError))
+                return@flow
+            }
+            emitAll(deviceSignInService.observe(deviceSecret).map { RpcEvent.Data(it) })
+        }
+
+    @OpenToAllMembers(
+        reason = "public pre-auth surface; every method is rate-bucketed (PublicAuthMethodsAreBucketedRule)",
+    )
+    override suspend fun collectDeviceSignIn(deviceSecret: String): AppResult<AuthSession> {
+        enforceRate(AuthRateBucket.COLLECT_DEVICE_SIGN_IN)?.let { return AppResult.Failure(it) }
+        return deviceSignInService.collect(deviceSecret, requestUserAgent)
+    }
+
+    override suspend fun findDeviceSignIn(userCode: String): AppResult<DeviceSignInDetails> {
+        val p = principalProvider.current() ?: return AppResult.Failure(AuthError.SessionExpired())
+        enforceRate(AuthRateBucket.ANSWER_DEVICE_SIGN_IN, p.userId.value)?.let { return AppResult.Failure(it) }
+        return deviceSignInService.find(userCode)
+    }
+
+    @OpenToAllMembers(reason = "signs a device in to the caller's own account and no other")
+    override suspend fun decideDeviceSignIn(
+        userCode: String,
+        approve: Boolean,
+    ): AppResult<Unit> {
+        val p = principalProvider.current() ?: return AppResult.Failure(AuthError.SessionExpired())
+        enforceRate(AuthRateBucket.ANSWER_DEVICE_SIGN_IN, p.userId.value)?.let { return AppResult.Failure(it) }
+        return deviceSignInService.decide(userCode, p.userId, approve)
+    }
+
     /**
      * Produce a copy bound to a specific [PrincipalProvider]. Route handlers
      * call this with `PrincipalProvider { p }` so the per-call principal
@@ -643,17 +693,20 @@ class AuthServiceImpl(
             notifications = notifications,
             passwordResetService = passwordResetService,
             rootPasswordResetService = rootPasswordResetService,
+            deviceSignInService = deviceSignInService,
         )
 
     /**
-     * Per-IP throttle probe for [bucket]. Returns an [AuthError.RateLimited] to short-circuit the
-     * caller when over the ceiling, or null to proceed. A no-op (null) unless BOTH the remote host
-     * and the limiter are bound — i.e. only on the RPC public mount.
+     * Throttle probe for [bucket], keyed by [caller]: the remote host, unless a signed-in caller passes their user id.
+     * Returns an [AuthError.RateLimited] to short-circuit the caller when over the ceiling, or null to proceed. A
+     * no-op (null) unless both the caller and the limiter are known.
      */
-    private suspend fun enforceRate(bucket: AuthRateBucket): AuthError? {
-        val host = remoteHost ?: return null
+    private suspend fun enforceRate(
+        bucket: AuthRateBucket,
+        caller: String? = remoteHost,
+    ): AuthError? {
         val limiter = loginRateLimiter ?: return null
-        return when (val decision = limiter.check(bucket, host)) {
+        return when (val decision = limiter.check(bucket, caller ?: return null)) {
             RateDecision.Allowed -> null
             is RateDecision.Throttled -> AuthError.RateLimited(retryAfterSeconds = decision.retryAfterSeconds)
         }

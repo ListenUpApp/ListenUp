@@ -13366,6 +13366,897 @@
         }
       }
     },
+    "device_sign_in.approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in"
+          }
+        }
+      }
+    },
+    "device_sign_in.approved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is signed in"
+          }
+        }
+      }
+    },
+    "device_sign_in.approved_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The device is signed in"
+          }
+        }
+      }
+    },
+    "device_sign_in.approving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in…"
+          }
+        }
+      }
+    },
+    "device_sign_in.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the code"
+          }
+        }
+      }
+    },
+    "device_sign_in.code_expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code has expired. Your TV is showing a newer one."
+          }
+        }
+      }
+    },
+    "device_sign_in.code_field": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code, 8 characters"
+          }
+        }
+      }
+    },
+    "device_sign_in.code_on_screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code on the screen"
+          }
+        }
+      }
+    },
+    "device_sign_in.code_wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code isn’t right, or it has expired. Check the one on your TV."
+          }
+        }
+      }
+    },
+    "device_sign_in.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not me"
+          }
+        }
+      }
+    },
+    "device_sign_in.declined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was signed in"
+          }
+        }
+      }
+    },
+    "device_sign_in.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong. Try again in a moment."
+          }
+        }
+      }
+    },
+    "device_sign_in.failed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn’t work"
+          }
+        }
+      }
+    },
+    "device_sign_in.no_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has no name of its own"
+          }
+        }
+      }
+    },
+    "device_sign_in.no_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t reach your server. Try again in a moment."
+          }
+        }
+      }
+    },
+    "device_sign_in.no_server_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No connection"
+          }
+        }
+      }
+    },
+    "device_sign_in.other_do": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone who is signed in to %1$@ can scan it instead."
+          }
+        }
+      }
+    },
+    "device_sign_in.other_do_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone who is signed in there can scan it instead."
+          }
+        }
+      }
+    },
+    "device_sign_in.other_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re signed in to %1$@ on this %2$@, so nothing was sent."
+          }
+        }
+      }
+    },
+    "device_sign_in.other_text_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re signed in to another server on this %1$@, so nothing was sent."
+          }
+        }
+      }
+    },
+    "device_sign_in.other_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code is for %1$@"
+          }
+        }
+      }
+    },
+    "device_sign_in.other_title_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This code is for another server"
+          }
+        }
+      }
+    },
+    "device_sign_in.pin_make": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make a PIN"
+          }
+        }
+      }
+    },
+    "device_sign_in.pin_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other people use %1$@. A PIN keeps your library yours."
+          }
+        }
+      }
+    },
+    "device_sign_in.pin_text_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other people use that device. A PIN keeps your library yours."
+          }
+        }
+      }
+    },
+    "device_sign_in.pin_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, a PIN for you"
+          }
+        }
+      }
+    },
+    "device_sign_in.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to %1$@ as %2$@?"
+          }
+        }
+      }
+    },
+    "device_sign_in.question_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to this device as %1$@?"
+          }
+        }
+      }
+    },
+    "device_sign_in.question_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to this %1$@ as %2$@?"
+          }
+        }
+      }
+    },
+    "device_sign_in.row_admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update ListenUp on the server to sign in devices."
+          }
+        }
+      }
+    },
+    "device_sign_in.row_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a code"
+          }
+        }
+      }
+    },
+    "device_sign_in.row_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp hasn’t reached your server yet, so it can’t tell whether you can sign in devices there. Connect to it and try again."
+          }
+        }
+      }
+    },
+    "device_sign_in.row_option": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in a device"
+          }
+        }
+      }
+    },
+    "device_sign_in.row_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the code your TV is showing"
+          }
+        }
+      }
+    },
+    "device_sign_in.row_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in a device"
+          }
+        }
+      }
+    },
+    "device_sign_in.server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
+    "device_sign_in.too_many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many tries. Wait a few minutes, then try again."
+          }
+        }
+      }
+    },
+    "device_sign_in.too_many_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait a few minutes, then try again."
+          }
+        }
+      }
+    },
+    "device_sign_in.too_many_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many tries"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_bigger": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press OK for a bigger code."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_bigger_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Back when you’re done."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_cant_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t scan?"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_code_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your code is back."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_code_spoken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code. %1$@"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_declined_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone chose Not me on their phone."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_declined_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody was signed in"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_getting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting a code"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_lost_panel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can’t reach your server"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_lost_password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking a password needs your server too."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_lost_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trying again. A code will be back here as soon as it answers."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_lost_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give it a moment."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_new_code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a new code"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_new_code_spoken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New code. %1$@"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a password instead"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_joining": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other people use this TV. A PIN keeps %1$@’s library theirs."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type %1$@’s password here"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_staying": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon two people will use this TV, so each of you needs one."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_step_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Edit profile, then Add a PIN."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_step_profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ListenUp, open your profile."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, a PIN for %1$@"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_waits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This screen carries on by itself."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_pin_where": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On %1$@’s phone"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_scan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point your phone’s camera at the code."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_scan_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person you’re adding points their phone’s camera at the code."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your server: %1$@"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with your phone"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_title_add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a profile"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ListenUp, open Settings → Devices → Sign in a device, and type the code."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_type_spoken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ListenUp, open Settings, then Devices, then Sign in a device, and type the code."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_used_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code is used up"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_wait_panel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No code just now"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_wait_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your server asked this TV to wait a little. A code will appear here by itself."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_wait_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait for the code, or use a password."
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_welcome": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome, %1$@"
+          }
+        }
+      }
+    },
+    "device_sign_in.tv_welcome_spoken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in. Welcome, %1$@."
+          }
+        }
+      }
+    },
+    "device_sign_in.type_new_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the new code here, or scan it."
+          }
+        }
+      }
+    },
+    "device_sign_in.type_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the code your TV is showing."
+          }
+        }
+      }
+    },
+    "device_sign_in.type_text_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the code on your TV."
+          }
+        }
+      }
+    },
+    "device_sign_in.type_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in a device"
+          }
+        }
+      }
+    },
+    "device_sign_in.unknown_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown device"
+          }
+        }
+      }
+    },
+    "device_sign_in.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only sign in a device that’s in front of you and showing this code."
+          }
+        }
+      }
+    },
     "devices.active": {
       "extractionState": "manual",
       "localizations": {
@@ -28953,6 +29844,17 @@
         }
       }
     },
+    "profiles.device_tv": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV"
+          }
+        }
+      }
+    },
     "profiles.forgot_offline_text": {
       "extractionState": "manual",
       "localizations": {
@@ -34812,6 +35714,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "server release"
+          }
+        }
+      }
+    },
+    "settings_search.keywords_sign_in_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TV, television, QR code, scan a code, type a code, add a device"
           }
         }
       }

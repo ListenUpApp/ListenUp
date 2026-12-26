@@ -4,7 +4,12 @@ import com.calypsan.listenup.client.domain.usecase.auth.AdoptServerUseCase
 import com.calypsan.listenup.client.data.push.PushRegistrar
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.domain.repository.AuthSession
+import com.calypsan.listenup.client.data.profile.ProfilePinLock
+import com.calypsan.listenup.client.domain.repository.DeviceSignInRepository
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
+import com.calypsan.listenup.client.domain.repository.ProfilePinRepository
+import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.domain.usecase.auth.CollectDeviceSignInUseCase
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.LocalNetworkAccess
 import com.calypsan.listenup.client.domain.repository.PasswordResetRepository
@@ -44,6 +49,9 @@ import org.koin.test.verify.verify
  *  - [AdoptServerUseCase] — owned by `clientAuthModule`.
  *  - [RpcChannel] — constructed inline by `rpcChannel<LibraryAdminService>()`, not resolved by Koin.
  *  - [String] — `PendingApprovalViewModel` takes `userId`/`email` as runtime `parametersOf` args.
+ *  - [DeviceSignInRepository], [CollectDeviceSignInUseCase] — owned by `authModule`.
+ *  - [ProfilePinRepository], [ProfilePinLock], [UserRepository] — owned by `socialModule`.
+ *  - [Function0], [Function1] — what the two device sign-in ViewModels ask of others, passed as function references.
  */
 @OptIn(KoinExperimentalAPI::class)
 class AuthPresentationModuleVerifyTest :
@@ -70,6 +78,13 @@ class AuthPresentationModuleVerifyTest :
                         AdoptServerUseCase::class,
                         RpcChannel::class,
                         String::class,
+                        DeviceSignInRepository::class,
+                        CollectDeviceSignInUseCase::class,
+                        ProfilePinRepository::class,
+                        ProfilePinLock::class,
+                        UserRepository::class,
+                        Function0::class,
+                        Function1::class,
                     ],
             )
         }

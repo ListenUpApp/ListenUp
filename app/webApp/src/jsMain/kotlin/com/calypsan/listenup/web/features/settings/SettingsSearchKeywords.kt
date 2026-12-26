@@ -39,6 +39,7 @@ internal val SETTING_KEYWORDS: Map<SettingId, String> =
         SettingId.TIME_ZONE_AUTOMATIC to "automatic timezone, automatic time zone, travel",
         SettingId.TIME_ZONE to "timezone, streaks, listening stats, midnight, GMT, UTC",
         SettingId.DEVICES to "sessions, signed in, logged in, phones, tablets",
+        SettingId.SIGN_IN_DEVICE to "TV, television, QR code, scan a code, type a code, add a device",
         SettingId.SIGN_OUT_OTHER_DEVICES to
             "log out everywhere, sign out everywhere, log out other devices, lost phone",
         SettingId.NOTIFICATIONS to "alerts, push notifications",

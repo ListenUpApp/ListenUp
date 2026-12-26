@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.components.ListenUpLoadingIndicator
@@ -34,8 +35,10 @@ import com.calypsan.listenup.client.design.components.ListenUpTextField
 import com.calypsan.listenup.client.design.components.NamedAvatar
 import com.calypsan.listenup.client.design.components.passwordVisibilityDescription
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.features.devicesignin.RoomOpening
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreen
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
+import com.calypsan.listenup.client.presentation.profiles.ProfileFace
 import com.calypsan.listenup.client.presentation.profiles.PasswordProblem
 import com.calypsan.listenup.client.presentation.profiles.PasswordReason
 import kotlinx.coroutines.delay
@@ -75,13 +78,15 @@ import org.jetbrains.compose.resources.stringResource
  * Draws [DeviceScreens]: everything the app shows while nobody's library is open.
  *
  * @param device What to call this device in a sentence: "phone" or "tablet".
- * @param signIn The sign-in screens, for [DeviceScreen.SignIn]. They read the open graph, which nothing else here may.
+ * @param signIn The sign-in screens, for [DeviceScreen.SignIn]. They read the open graph, as [makePin] does.
+ * @param makePin Waits for someone new to make their PIN on another device, for [DeviceScreen.MakePin].
  */
 @Composable
 fun DeviceScreensHost(
     screens: DeviceScreens,
     device: String,
     signIn: @Composable (DeviceScreen.SignIn) -> Unit,
+    makePin: @Composable (DeviceScreen.MakePin) -> Unit,
 ) {
     val screen by screens.screen.collectAsStateWithLifecycle()
     val back: () -> Unit = { val _ = screens.back() }
@@ -132,6 +137,10 @@ fun DeviceScreensHost(
             FinishSignInScreen(now, screens::signedIn, back)
         }
 
+        is DeviceScreen.MakePin -> {
+            makePin(now)
+        }
+
         is DeviceScreen.ChoosePin -> {
             ChoosePinScreen(
                 state = now,
@@ -160,6 +169,19 @@ internal fun OpeningScreen(state: DeviceScreen.Opening) {
         isSlow = true
     }
     val face = state.face
+    if (face != null && LocalDeviceContext.current.isLeanback) {
+        RoomOpening(face, saysOpening)
+    } else {
+        OpeningFace(face, saysOpening, isSlow)
+    }
+}
+
+@Composable
+private fun OpeningFace(
+    face: ProfileFace?,
+    saysOpening: Boolean,
+    isSlow: Boolean,
+) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Box(contentAlignment = Alignment.Center) {
             Column(

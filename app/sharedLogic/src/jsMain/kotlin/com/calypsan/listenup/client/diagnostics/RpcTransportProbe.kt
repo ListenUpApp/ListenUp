@@ -111,7 +111,7 @@ data class ProductionWebSocketConfigProbe(
  *  - `ApiClientFactory`'s `install(HttpTimeout) { requestTimeoutMillis = 30_000; connectTimeoutMillis =
  *    10_000; socketTimeoutMillis = 30_000 }` block.
  *  - `ApiClientFactory`'s `install(WebSockets) { pingIntervalMillis = 15_000 }` keepalive block (see
- *    `WS_PING_INTERVAL_MS` there).
+ *    `WS_PING_INTERVAL` there).
  *  - `RpcProxyCache.rpcClient()`'s `.config { installKrpc { ... } }` derivation, which installs
  *    `WebSockets` a SECOND time (with an empty config block) on top of the first — the real production
  *    shape, not a hypothetical.
@@ -139,7 +139,7 @@ suspend fun probeProductionWebSocketConfig(
                 connectTimeoutMillis = 10_000
                 socketTimeoutMillis = 30_000
             }
-            // Mirrors ApiClientFactory's WS_PING_INTERVAL_MS keepalive block.
+            // Mirrors ApiClientFactory's WS_PING_INTERVAL keepalive block.
             install(WebSockets) {
                 pingIntervalMillis = 15_000
             }

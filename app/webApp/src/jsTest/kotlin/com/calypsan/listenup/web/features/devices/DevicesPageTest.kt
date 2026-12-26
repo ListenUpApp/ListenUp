@@ -6,6 +6,7 @@ import com.calypsan.listenup.client.presentation.settings.DeviceRow
 import com.calypsan.listenup.client.presentation.settings.DevicesUiState
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
+import com.calypsan.listenup.web.design.buttonLabelled
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -40,6 +41,9 @@ private fun ready(
     signingOutOthers: Boolean = false,
 ) = DevicesUiState.Ready(devices = devices.toList(), signingOut = signingOut, signingOutOthers = signingOutOthers)
 
+/** The buttons that end a session, apart from the one that signs a device in. */
+private fun HTMLElement.signOutButtons() = querySelectorAll(".dev-card button[aria-label^=\"Sign out\"]")
+
 /**
  * Devices, and mostly the one rule that matters: you cannot revoke yourself by accident.
  */
@@ -58,6 +62,7 @@ class DevicesPageTest :
                             device("s3", "Mystery", deviceType = "toaster"),
                         ),
                         NOW_MS,
+                        {},
                         {},
                         {},
                         {},
@@ -88,11 +93,11 @@ class DevicesPageTest :
             // one on a laptop you no longer have. A button doing the first while looking like the
             // second is the trap this separation exists to avoid.
             val host =
-                mounts.mount { DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}) }
+                mounts.mount { DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}, {}) }
 
             host.textContent.orEmpty() shouldContain "This device"
             // The only buttons on the page are the deliberate one at the bottom.
-            host.querySelectorAll(".dev-card button").length shouldBe 0
+            host.signOutButtons().length shouldBe 0
         }
 
         test("other devices each get their own sign-out, naming the device") {
@@ -104,10 +109,11 @@ class DevicesPageTest :
                         {},
                         {},
                         {},
+                        {},
                     )
                 }
 
-            val buttons = host.querySelectorAll(".dev-card button")
+            val buttons = host.signOutButtons()
             buttons.length shouldBe 1
             (buttons.item(0) as HTMLElement).getAttribute("aria-label") shouldBe "Sign out Simon's iPhone"
         }
@@ -122,10 +128,11 @@ class DevicesPageTest :
                         { revoked = it },
                         {},
                         {},
+                        {},
                     )
                 }
 
-            (host.querySelectorAll(".dev-card button").item(1) as HTMLElement).click()
+            (host.signOutButtons().item(1) as HTMLElement).click()
 
             revoked shouldBe "s3"
         }
@@ -139,10 +146,11 @@ class DevicesPageTest :
                         {},
                         {},
                         {},
+                        {},
                     )
                 }
 
-            val button = host.querySelectorAll(".dev-card button").item(0) as HTMLElement
+            val button = host.signOutButtons().item(0) as HTMLElement
             button.getAttribute("disabled") shouldBe ""
             button.textContent shouldContain "Signing out"
         }
@@ -156,14 +164,28 @@ class DevicesPageTest :
                         {},
                         {},
                         {},
+                        {},
                     )
                 }
 
             host.textContent.orEmpty() shouldContain "Active now"
         }
 
+        test("a device can be signed in from here, between this one and the others") {
+            var typing = 0
+            val host =
+                mounts.mount {
+                    DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}, { typing++ })
+                }
+
+            host.textContent.orEmpty() shouldContain "Sign in a deviceType the code your TV is showing"
+            buttonLabelled("Type a code")!!.click()
+
+            typing shouldBe 1
+        }
+
         test("another device says how long ago it was used") {
-            val host = mounts.mount { DevicesPage(ready(device("s2", "iPhone")), NOW_MS, {}, {}, {}) }
+            val host = mounts.mount { DevicesPage(ready(device("s2", "iPhone")), NOW_MS, {}, {}, {}, {}) }
 
             host.textContent.orEmpty() shouldContain "2 days ago"
         }
@@ -174,7 +196,14 @@ class DevicesPageTest :
             var signedOut = 0
             val host =
                 mounts.mount {
-                    DevicesPage(ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel")), NOW_MS, {}, { signedOut++ }, {})
+                    DevicesPage(
+                        ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel")),
+                        NOW_MS,
+                        {},
+                        { signedOut++ },
+                        {},
+                        {},
+                    )
                 }
 
             val button = host.querySelector(".dev-danger button") as HTMLElement
@@ -192,7 +221,14 @@ class DevicesPageTest :
             var signedOut = 0
             val host =
                 mounts.mount {
-                    DevicesPage(ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel")), NOW_MS, {}, { signedOut++ }, {})
+                    DevicesPage(
+                        ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel")),
+                        NOW_MS,
+                        {},
+                        { signedOut++ },
+                        {},
+                        {},
+                    )
                 }
 
             (host.querySelector(".dev-danger button") as HTMLElement).click()
@@ -206,7 +242,14 @@ class DevicesPageTest :
             var signedOut = 0
             val host =
                 mounts.mount {
-                    DevicesPage(ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel")), NOW_MS, {}, { signedOut++ }, {})
+                    DevicesPage(
+                        ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel")),
+                        NOW_MS,
+                        {},
+                        { signedOut++ },
+                        {},
+                        {},
+                    )
                 }
 
             (host.querySelector(".dev-danger button") as HTMLElement).click()
@@ -220,7 +263,7 @@ class DevicesPageTest :
 
         test("with no other device there is nothing to sign out of, so no button offers to") {
             val host =
-                mounts.mount { DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}) }
+                mounts.mount { DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}, {}) }
 
             host.querySelector(".dev-danger") shouldBe null
         }
@@ -231,6 +274,7 @@ class DevicesPageTest :
                     DevicesPage(
                         ready(device("s1", "This Mac", isCurrent = true), device("s2", "Pixel"), signingOutOthers = true),
                         NOW_MS,
+                        {},
                         {},
                         {},
                         {},
@@ -247,7 +291,7 @@ class DevicesPageTest :
 
         test("signing out of nowhere else says so rather than showing an empty heading") {
             val host =
-                mounts.mount { DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}) }
+                mounts.mount { DevicesPage(ready(device("s1", "This Mac", isCurrent = true)), NOW_MS, {}, {}, {}, {}) }
 
             host.textContent.orEmpty() shouldContain "You are not signed in anywhere else."
         }
@@ -262,6 +306,7 @@ class DevicesPageTest :
                         {},
                         {},
                         { retried++ },
+                        {},
                     )
                 }
 
@@ -277,7 +322,7 @@ class DevicesPageTest :
             // only fail again, which is a way out only in appearance.
             val host =
                 mounts.mount {
-                    DevicesPage(DevicesUiState.Error(SessionExpired()), NOW_MS, {}, {}, {})
+                    DevicesPage(DevicesUiState.Error(SessionExpired()), NOW_MS, {}, {}, {}, {})
                 }
 
             host.textContent.orEmpty() shouldContain "Please sign in again."

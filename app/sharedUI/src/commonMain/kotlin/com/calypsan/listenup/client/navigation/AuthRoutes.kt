@@ -34,6 +34,12 @@ data object ServerSetup : AuthRoute
 data object Setup : AuthRoute
 
 /**
+ * A code for a phone to scan - how a device without a keyboard starts, with [Login] behind it.
+ */
+@Serializable
+data object DeviceCode : AuthRoute
+
+/**
  * Login screen - authentication when server is configured.
  * User enters credentials to access their account.
  */

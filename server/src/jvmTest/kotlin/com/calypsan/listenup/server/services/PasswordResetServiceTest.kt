@@ -8,7 +8,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.server.auth.Argon2Limiter
 import com.calypsan.listenup.server.auth.PasswordHasher
 import com.calypsan.listenup.server.auth.PepperedHasher
-import com.calypsan.listenup.server.auth.ResetCodeGenerator
+import com.calypsan.listenup.server.auth.ReadableCodeGenerator
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.testing.FixedClock
 import com.calypsan.listenup.server.testing.seedTestUser
@@ -40,7 +40,7 @@ class PasswordResetServiceTest :
         ) = PasswordResetService(
             db = db,
             hasher = PepperedHasher(pepper),
-            codes = ResetCodeGenerator(),
+            codes = ReadableCodeGenerator(),
             clock = FixedClock(at),
             sessions = sessions,
             passwords = passwords,
@@ -179,11 +179,11 @@ class PasswordResetServiceTest :
                     // the DISPLAY form, so normalize() is what bridges them.
                     stored.code_hash shouldBe
                         PepperedHasher(pepper).hash(
-                            PasswordResetService.CODE_DOMAIN + ResetCodeGenerator.normalize(code),
+                            PasswordResetService.CODE_DOMAIN + ReadableCodeGenerator.normalize(code),
                         )
                     // The plaintext must never be persisted.
                     stored.code_hash shouldNotBe code
-                    stored.code_hash shouldNotBe ResetCodeGenerator.normalize(code)
+                    stored.code_hash shouldNotBe ReadableCodeGenerator.normalize(code)
                 }
             }
         }

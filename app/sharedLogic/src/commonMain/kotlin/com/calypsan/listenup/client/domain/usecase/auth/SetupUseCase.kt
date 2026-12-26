@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.domain.usecase.auth
 
-import com.calypsan.listenup.api.dto.auth.AuthSession
 import com.calypsan.listenup.api.dto.auth.EMAIL_MAX
 import com.calypsan.listenup.api.dto.auth.PASSWORD_MIN
 import com.calypsan.listenup.api.dto.auth.RegisterRequest
@@ -12,7 +11,6 @@ import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.core.ValidationField
 import com.calypsan.listenup.client.device.DeviceInfoProvider
 import com.calypsan.listenup.client.domain.model.User
-import com.calypsan.listenup.client.domain.model.toDomain
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession as AuthSessionStore
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -58,27 +56,18 @@ open class SetupUseCase(
 
         return authRepository
             .setup(request)
-            .flatMap { session -> storingSignIn(AuthError.SetupAlreadyComplete()) { persistSession(session) } }
-    }
-
-    private suspend fun persistSession(session: AuthSession): AppResult<User> {
-        // Whoever owned the local copy must be gone before this user is written into it.
-        beforeSignIn(session.user.id.value)
-        // Persist the user locally BEFORE flipping auth state. saveAuthTokens moves
-        // AuthState to Authenticated, which immediately spins up the post-login
-        // startup check (AppStartupViewModel). That check reads the current user to
-        // decide whether an admin still needs to create a library; if Room is empty
-        // because we hadn't saved yet, it reads null and silently lands the admin in
-        // the Shell instead of the Create-Library wizard. Save first, then authenticate.
-        val user = session.user.toDomain()
-        userRepository.saveUser(user)
-        authSession.saveAuthTokens(
-            access = session.accessToken,
-            refresh = session.refreshToken,
-            sessionId = session.sessionId.value,
-            userId = session.user.id.value,
-        )
-        return AppResult.Success(user)
+            .flatMap { session ->
+                storingSignIn(AuthError.SetupAlreadyComplete()) {
+                    AppResult.Success(
+                        keepSession(
+                            session = session,
+                            beforeSignIn = beforeSignIn,
+                            userRepository = userRepository,
+                            authSession = authSession,
+                        ),
+                    )
+                }
+            }
     }
 
     private fun validate(

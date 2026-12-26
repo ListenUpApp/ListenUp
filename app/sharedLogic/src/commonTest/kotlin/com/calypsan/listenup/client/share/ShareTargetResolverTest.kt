@@ -22,6 +22,13 @@ class ShareTargetResolverTest :
             resolution shouldBe ShareResolution.OpenInviteClaim("https://lib.example.com", "JOIN9")
         }
 
+        test("a device's code is asked about whatever server it is for, so that the question can name it") {
+            ShareTargetResolver.resolve(
+                ShareTarget.DeviceSignIn("K7QF2M9X", serverInstanceId = "inst-1", serverName = "Kit"),
+                connectedInstanceId = "inst-2",
+            ) shouldBe ShareResolution.OpenDeviceSignIn("K7QF2M9X", serverInstanceId = "inst-1", serverName = "Kit")
+        }
+
         test("a book on the connected server resolves to OpenBook") {
             ShareTargetResolver.resolve(book(instanceId = "inst-1"), connectedInstanceId = "inst-1") shouldBe
                 ShareResolution.OpenBook(BookId("book-1"))

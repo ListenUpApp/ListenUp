@@ -151,7 +151,7 @@ internal val settingsPresentationModule =
             )
         }
         // DevicesViewModel for the Devices (active sessions) screen
-        factory { DevicesViewModel(authRepository = get(), errorBus = get()) }
+        factory { DevicesViewModel(authRepository = get(), errorBus = get(), availabilities = get()) }
         // factory (NOT single) — same cancelled-viewModelScope hazard as the Library VMs above.
         factory {
             SyncIndicatorViewModel(

@@ -193,6 +193,10 @@ extension DeviceScreenValue {
             self = .signIn(staying: type.value.staying, startsWithNewAccount: type.value.startsWithNewAccount)
         case .finishSignIn(let type):
             self = .finishSignIn(isChecking: type.value.isChecking, isOffline: type.value.isOffline)
+        case .makePin:
+            // Only a device that showed a code for somebody else's phone gets here, which this one never does. Their
+            // library opens as soon as they have a PIN.
+            self = .finishSignIn(isChecking: false, isOffline: false)
         case .choosePin(let type):
             let value = type.value
             self = .choosePin(ChoosePinValue(

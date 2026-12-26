@@ -65,7 +65,7 @@ struct SettingsIndexRowsTests {
     @Test func signingOutOthersNeedsOthers() async {
         let hosted = await hosted(SettingsFixture.devices(others: 0))
         defer { hosted.close() }
-        #expect(anchors(hosted).isEmpty, "\(hosted.tree)")
+        #expect(anchors(hosted) == [SettingId.signInDevice.anchor], "\(hosted.tree)")
     }
 
     @Test func timeZone() async {

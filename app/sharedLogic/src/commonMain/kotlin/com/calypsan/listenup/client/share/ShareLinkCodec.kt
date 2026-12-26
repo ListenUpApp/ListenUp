@@ -8,7 +8,7 @@ import io.ktor.http.parseQueryString
  * Pure, two-way translation between share-link URL strings and [ShareTarget].
  *
  * Every shareable link is the `https://link.listenup.audio/o?…` universal-link form — one shape
- * for books and invites alike, so a tapped link opens the app (or falls back to the install page)
+ * for books, invites and devices alike, so a tapped link opens the app (or falls back to the install page)
  * on both platforms. [encode] builds it; [decode] parses it, living once in `commonMain` rather
  * than per platform.
  *
@@ -25,11 +25,12 @@ object ShareLinkCodec {
     private val rfc3986UnreservedChars: Set<Char> =
         (('a'..'z') + ('A'..'Z') + ('0'..'9') + listOf('-', '.', '_', '~')).toSet()
 
-    /** Builds the `https` `/o` universal-link for [target] — `t=book` for books, `t=invite` for invites. */
+    /** Builds the `https` `/o` universal-link for [target] — `t=book`, `t=invite` or `t=device`. */
     fun encode(target: ShareTarget): String =
         when (target) {
             is ShareTarget.Book -> encodeBook(target)
             is ShareTarget.Invite -> encodeInvite(target)
+            is ShareTarget.DeviceSignIn -> encodeDeviceSignIn(target)
         }
 
     /**
@@ -63,6 +64,15 @@ object ShareLinkCodec {
             }
         }
 
+    private fun encodeDeviceSignIn(device: ShareTarget.DeviceSignIn): String =
+        buildString {
+            append(ShareLinkConstants.SHARE_URL_PREFIX)
+            append("?t=device")
+            append("&code=").append(device.userCode.percentEncodeQueryValue())
+            device.serverInstanceId?.let { append("&i=").append(it.percentEncodeQueryValue()) }
+            device.serverName?.let { append("&n=").append(it.percentEncodeQueryValue()) }
+        }
+
     private fun decodeHttpsForm(url: String): ShareTarget? {
         // Length-based slice is safe: the prefix matched ignore-case, so its length is unchanged.
         val remainder = url.substring(ShareLinkConstants.SHARE_URL_PREFIX.length)
@@ -76,6 +86,7 @@ object ShareLinkCodec {
         return when (params["t"]) {
             "book" -> decodeBookParams(params)
             "invite" -> decodeInviteParams(params)
+            "device" -> decodeDeviceParams(params)
             else -> null
         }
     }
@@ -86,6 +97,15 @@ object ShareLinkCodec {
             bookId = BookId(bookId),
             serverInstanceId = params["i"]?.takeIf { it.isNotBlank() },
             serverUrl = params["u"]?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun decodeDeviceParams(params: Parameters): ShareTarget? {
+        val code = params["code"]?.takeIf { it.isNotBlank() } ?: return null
+        return ShareTarget.DeviceSignIn(
+            userCode = code,
+            serverInstanceId = params["i"]?.takeIf { it.isNotBlank() },
+            serverName = params["n"]?.takeIf { it.isNotBlank() },
         )
     }
 

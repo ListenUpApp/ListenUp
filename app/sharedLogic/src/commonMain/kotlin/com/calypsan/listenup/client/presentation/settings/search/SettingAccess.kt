@@ -66,6 +66,7 @@ internal val SettingId.requirement: SettingRequirement
             SettingId.TIME_ZONE,
             SettingId.SERVER_ADDRESS,
             SettingId.DEVICES,
+            SettingId.SIGN_IN_DEVICE,
             SettingId.SIGN_OUT_OTHER_DEVICES,
             SettingId.HAPTIC_FEEDBACK,
             SettingId.ASSISTANT_ACCESS,

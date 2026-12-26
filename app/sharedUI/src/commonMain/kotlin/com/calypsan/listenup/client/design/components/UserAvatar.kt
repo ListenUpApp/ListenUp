@@ -78,6 +78,9 @@ enum class AvatarSize(
     // A person among several to choose from.
     Tile(72.dp, 24.sp),
     Large(96.dp, 28.sp),
+
+    // One person on a screen of their own, seen from across a room.
+    Hero(120.dp, 46.sp),
 }
 
 /**
@@ -410,7 +413,7 @@ private fun LoadingPlaceholder(modifier: Modifier) {
  * Uses [Uuid.toLongs] for a fully cross-platform stable hash. Falls back gracefully
  * when [userId] is not a valid UUID.
  */
-private fun stableColorForUserId(userId: String): Color {
+internal fun stableColorForUserId(userId: String): Color {
     val index =
         try {
             Uuid.parse(userId).toLongs { msb, _ -> msb.hashCode() }.mod(SharedIdentityPalette.size)

@@ -313,6 +313,33 @@ class DeviceScreensTest :
                 }
             }
 
+            test("someone who joined with a code and has no PIN waits until they have made one elsewhere") {
+                onScreens {
+                    screens.leaveToAdd()
+                    settle()
+                    val account = app.signsIn(cat).apply { typedPassword = null }
+                    screens.signedIn()
+                    settle()
+                    val waiting = screen.shouldBeInstanceOf<DeviceScreen.MakePin>()
+                    waiting.face.name shouldBe "Cat"
+
+                    screens.signedIn()
+                    settle()
+                    screen shouldBe waiting
+
+                    account.offline = true
+                    screens.signedIn()
+                    settle()
+                    screen shouldBe waiting
+
+                    account.offline = false
+                    account.accountPin = "7777"
+                    screens.signedIn()
+                    settle()
+                    screen shouldBe DeviceScreen.Library
+                }
+            }
+
             test("a new account starts at the form for one") {
                 onList {
                     screens.addSomeone(withNewAccount = true)

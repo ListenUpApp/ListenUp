@@ -55,6 +55,21 @@ class ShareLinkCodecTest :
             ShareLinkCodec.decode(url.substringBefore("#")) shouldBe invite
         }
 
+        test("a device's link carries its code and its server, and reads back the same") {
+            val device = ShareTarget.DeviceSignIn("K7QF2M9X", serverInstanceId = "inst-123", serverName = "Ana's Books & Co")
+            val url = ShareLinkCodec.encode(device)
+
+            url shouldBe
+                "https://link.listenup.audio/o?t=device&code=K7QF2M9X&i=inst-123&n=Ana%27s%20Books%20%26%20Co"
+            ShareLinkCodec.decode(url) shouldBe device
+        }
+
+        test("a device's link without a server still opens, and one without a code doesn't") {
+            ShareLinkCodec.decode("https://link.listenup.audio/o?t=device&code=K7QF2M9X") shouldBe
+                ShareTarget.DeviceSignIn("K7QF2M9X", serverInstanceId = null, serverName = null)
+            ShareLinkCodec.decode("https://link.listenup.audio/o?t=device&code=&i=inst-123") shouldBe null
+        }
+
         test("decode parses the https /o form from the fragment") {
             val target =
                 ShareLinkCodec.decode(

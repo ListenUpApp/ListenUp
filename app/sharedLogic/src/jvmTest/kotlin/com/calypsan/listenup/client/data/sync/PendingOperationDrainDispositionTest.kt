@@ -47,6 +47,7 @@ private val terminalAuthErrors: List<AuthError> =
         AuthError.AccountDenied(),
         AuthError.WeakPassword(reason = WeakPasswordReason.TOO_SHORT),
         AuthError.RegistrationNotFound(),
+        AuthError.DeviceSignInNotFound(),
         AuthError.ResetRequestNotFound(),
         AuthError.ResetNotApproved(),
         AuthError.ResetCodeIncorrect(attemptsRemaining = 1),

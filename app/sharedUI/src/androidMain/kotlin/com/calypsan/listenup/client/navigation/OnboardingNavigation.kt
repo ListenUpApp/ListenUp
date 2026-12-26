@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -14,6 +15,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.device.DeviceContext
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.client.design.components.FullScreenLoadingIndicator
 import com.calypsan.listenup.client.domain.repository.AuthSession
@@ -25,10 +27,16 @@ import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.auth_sign_in
 import listenup.composeapp.generated.resources.auth_sign_in_to_access_your
+import com.calypsan.listenup.client.core.suspendRunCatching
+import io.github.oshai.kotlinlogging.KotlinLogging
+import com.calypsan.listenup.api.result.onFailure
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import com.calypsan.listenup.api.result.AppResult
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Navigation for pending approval screen.
@@ -172,11 +180,16 @@ internal fun AndroidSetupNavigation() {
     )
 }
 
-/** How signing in looks to someone new on a device others already use. */
+/**
+ * How signing in looks to someone new on a device others already use.
+ *
+ * @property isHere Whether the person with this user ID has a profile on it already.
+ */
 internal data class JoiningDevice(
     val title: String,
     val subtitle: String,
     val startsWithNewAccount: Boolean,
+    val isHere: (userId: String) -> Boolean,
     val onBack: () -> Unit,
 )
 
@@ -186,22 +199,32 @@ internal data class JoiningDevice(
  *
  * @param openRegistration Whether the server allows public registration
  * @param joining Someone new on a device others already use; null for an ordinary sign-in
+ * @param welcome Keeps these screens up while the TV greets whoever signed in with their phone
  */
 @Composable
 internal fun AndroidLoginNavigation(
     authSession: AuthSession,
     openRegistration: Boolean,
     joining: JoiningDevice? = null,
+    welcome: WelcomeHold = remember { WelcomeHold() },
     signInDecision: SignInDecision = koinInject(),
+    device: DeviceContext = koinInject(),
 ) {
     val backStack =
-        if (joining?.startsWithNewAccount == true) {
-            rememberNavBackStack(Login, Register)
-        } else {
-            rememberNavBackStack(Login)
+        when {
+            joining?.startsWithNewAccount == true -> rememberNavBackStack(Login, Register)
+            device.isLeanback -> rememberNavBackStack(DeviceCode)
+            else -> rememberNavBackStack(Login)
         }
     val serverConfig: com.calypsan.listenup.client.domain.repository.ServerConfig = koinInject()
     val instanceRepository: com.calypsan.listenup.client.domain.repository.InstanceRepository = koinInject()
+    val scope = rememberCoroutineScope()
+    val changeServer: () -> Unit = {
+        scope.launch {
+            suspendRunCatching { serverConfig.disconnectFromServer() }
+                .onFailure { error -> logger.error { "Could not leave the server: $error" } }
+        }
+    }
     var rootResetArmed by remember { mutableStateOf(false) }
 
     // This screen can be standing in for a stored sign-in that couldn't be read. That one must not replace it while the
@@ -238,6 +261,17 @@ internal fun AndroidLoginNavigation(
         },
         entryProvider =
             entryProvider {
+                entry<DeviceCode> {
+                    DeviceCodeEntry(
+                        authSession = authSession,
+                        joining = joining,
+                        welcome = welcome,
+                        onPassword = { backStack.add(Login) },
+                        // Nothing to go back to: this server can't sign anyone in with a phone.
+                        onNotSupported = { backStack[0] = Login },
+                        onBack = joining?.onBack ?: changeServer,
+                    )
+                }
                 entry<Login> {
                     com.calypsan.listenup.client.features.auth
                         .LoginScreen(

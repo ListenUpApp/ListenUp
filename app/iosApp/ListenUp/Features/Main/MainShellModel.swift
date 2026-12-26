@@ -71,6 +71,10 @@ final class MainShellModel {
     var presentedSheet: ShellSheet?
     /// The full-screen cover the shell presents above the tabs (see ``ShellCover``).
     var presentedCover: ShellCover?
+    /// A request to sign another device in, shown over whatever is open (see `DeviceSignInWindow`).
+    var deviceSignIn: DeviceSignInRequest?
+    /// How many devices were signed in from this window; the list of devices looks again on every change.
+    private(set) var approvedDevices = 0
     /// The PDF the full player's reader shows, claimed from the player's requests by this window.
     var playerDocument: ReaderDocument?
     /// Whether one of the full player's sheets, or its PDF reader, is open: Esc closes that first, so Close Player waits.
@@ -97,6 +101,11 @@ final class MainShellModel {
     func present(_ sheet: ShellSheet) { presentedSheet = sheet }
 
     func present(_ cover: ShellCover) { presentedCover = cover }
+
+    /// Asks whether to sign in the device whose code was scanned, or without a `link` for its code.
+    func signInDevice(_ link: DeviceCodeLink? = nil) { deviceSignIn = DeviceSignInRequest(link: link) }
+
+    func deviceApproved() { approvedDevices += 1 }
 
     /// Closes whatever the shell is presenting.
     func dismissPresentation() {

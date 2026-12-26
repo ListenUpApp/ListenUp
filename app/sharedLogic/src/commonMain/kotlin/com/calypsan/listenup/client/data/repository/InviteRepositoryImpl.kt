@@ -9,10 +9,10 @@ import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.api.result.onSuccess
 import com.calypsan.listenup.client.data.remote.RpcChannel
 import com.calypsan.listenup.client.device.DeviceInfoProvider
-import com.calypsan.listenup.client.domain.model.toDomain
 import com.calypsan.listenup.client.domain.repository.InviteRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession as ClientAuthSession
+import com.calypsan.listenup.client.domain.usecase.auth.keepSession
 import com.calypsan.listenup.client.domain.usecase.auth.storingSignIn
 
 /**
@@ -49,23 +49,16 @@ internal class InviteRepositoryImpl(
                     deviceInfo = deviceInfoProvider.current(),
                 )
             }.onSuccess { onPasswordAccepted(password) }
-            .flatMap { session -> storingSignIn(InviteError.EmailInUse()) { persistSession(session) } }
-
-    private suspend fun persistSession(session: AuthSession): AppResult<AuthSession> {
-        // Whoever owned the local copy must be gone before this user is written into it.
-        beforeSignIn(session.user.id.value)
-        // Persist the user locally BEFORE flipping auth state. saveAuthTokens moves
-        // AuthState to Authenticated, which immediately spins up the post-login startup
-        // check; that check reads the current user, so Room must already hold it or the
-        // check races an empty database and reads null. Save first, then authenticate —
-        // mirrors LoginUseCase.persistSession.
-        userRepository.saveUser(session.user.toDomain())
-        authSession.saveAuthTokens(
-            access = session.accessToken,
-            refresh = session.refreshToken,
-            sessionId = session.sessionId.value,
-            userId = session.user.id.value,
-        )
-        return AppResult.Success(session)
-    }
+            .flatMap { session ->
+                storingSignIn(InviteError.EmailInUse()) {
+                    val _ =
+                        keepSession(
+                            session = session,
+                            beforeSignIn = beforeSignIn,
+                            userRepository = userRepository,
+                            authSession = authSession,
+                        )
+                    AppResult.Success(session)
+                }
+            }
 }

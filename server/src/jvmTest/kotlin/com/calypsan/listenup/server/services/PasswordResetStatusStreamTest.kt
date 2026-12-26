@@ -9,7 +9,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.server.auth.Argon2Limiter
 import com.calypsan.listenup.server.auth.PasswordHasher
 import com.calypsan.listenup.server.auth.PepperedHasher
-import com.calypsan.listenup.server.auth.ResetCodeGenerator
+import com.calypsan.listenup.server.auth.ReadableCodeGenerator
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.testing.MutableClock
 import com.calypsan.listenup.server.testing.seedTestUser
@@ -40,7 +40,7 @@ class PasswordResetStatusStreamTest :
         ) = PasswordResetService(
             db = db,
             hasher = PepperedHasher(pepper),
-            codes = ResetCodeGenerator(),
+            codes = ReadableCodeGenerator(),
             clock = clock,
             sessions = SessionRevoker { },
             passwords = Argon2Limiter(PasswordHasher()),

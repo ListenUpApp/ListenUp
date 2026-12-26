@@ -15,8 +15,17 @@ object ShareTargetResolver {
         connectedInstanceId: String?,
     ): ShareResolution =
         when (target) {
-            is ShareTarget.Invite -> ShareResolution.OpenInviteClaim(target.serverUrl, target.code)
-            is ShareTarget.Book -> resolveBook(target, connectedInstanceId)
+            is ShareTarget.Invite -> {
+                ShareResolution.OpenInviteClaim(target.serverUrl, target.code)
+            }
+
+            is ShareTarget.Book -> {
+                resolveBook(target, connectedInstanceId)
+            }
+
+            is ShareTarget.DeviceSignIn -> {
+                ShareResolution.OpenDeviceSignIn(target.userCode, target.serverInstanceId, target.serverName)
+            }
         }
 
     private fun resolveBook(

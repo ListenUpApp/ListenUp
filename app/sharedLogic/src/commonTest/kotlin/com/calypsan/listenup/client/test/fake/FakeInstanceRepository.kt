@@ -10,13 +10,14 @@ import com.calypsan.listenup.client.domain.repository.VerifiedServer
 /** An [InstanceRepository] answering a fixed [ServerInfo]; [permissionFlags] is what the server advertises. */
 class FakeInstanceRepository(
     private val permissionFlags: Set<String> = ["canEdit", "canCurateLibrary"],
+    private val name: String = "ListenUp",
 ) : InstanceRepository {
     override suspend fun findReachableUrl(urls: List<String>): String? = urls.firstOrNull()
 
     override suspend fun getServerInfo(forceRefresh: Boolean): AppResult<ServerInfo> =
         AppResult.Success(
             ServerInfo(
-                name = "ListenUp",
+                name = name,
                 version = "0.0.0",
                 apiVersion = "v1",
                 setupRequired = false,

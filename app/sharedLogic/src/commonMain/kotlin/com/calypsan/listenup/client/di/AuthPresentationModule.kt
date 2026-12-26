@@ -2,6 +2,9 @@ package com.calypsan.listenup.client.di
 
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.client.data.remote.rpcChannel
+import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.presentation.auth.ApproveDeviceViewModel
+import com.calypsan.listenup.client.presentation.auth.DeviceCodeViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.LoginViewModel
 import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
@@ -74,6 +77,28 @@ internal val authPresentationModule =
             ForgotPasswordViewModel(
                 repository = get(),
                 errorBus = get(),
+            )
+        }
+        // A device nobody is signed in to: the code it shows until somebody approves it elsewhere.
+        factory { params ->
+            val hasOthers = params.get<Boolean>()
+            DeviceCodeViewModel(
+                deviceSignIn = get(),
+                collect = get(),
+                instance = get(),
+                availabilities = get(),
+                hasOthers = { hasOthers },
+            )
+        }
+        // Whoever is signed in here, asked about such a device.
+        factory {
+            ApproveDeviceViewModel(
+                deviceSignIn = get(),
+                pins = get(),
+                lock = get(),
+                users = get(),
+                instance = get(),
+                connectedServerId = get<ServerConfig>()::getConnectedServerId,
             )
         }
         factory {

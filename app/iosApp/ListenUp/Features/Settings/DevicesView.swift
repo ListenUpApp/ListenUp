@@ -10,6 +10,8 @@ struct DevicesView: View {
     /// The search result that opened the page.
     var arrival: SettingArrival?
 
+    @Environment(\.typeDeviceCode) private var typeDeviceCode
+    @Environment(\.approvedDevices) private var approvedDevices
     @State private var showSignOutAllConfirmation = false
     /// The device whose sign-out is waiting on confirmation — ending another device's session also
     /// removes its downloads, which it can't get back without signing in again.
@@ -21,6 +23,7 @@ struct DevicesView: View {
         } content: { observer in
             content(observer: observer)
                 .landsOnSetting(arrival, content: observer.phase.settingContent)
+                .onChange(of: approvedDevices) { observer.deviceApproved() }
                 .background(Color.luSurface)
                 .navigationTitle(String(localized: "devices.title"))
                 .navigationBarTitleDisplayMode(.large)
@@ -88,6 +91,10 @@ struct DevicesView: View {
                 }
             }
 
+            Section {
+                SignInDeviceRow(availability: observer.signIn, onTap: typeDeviceCode)
+            }
+
             if !otherDevices.isEmpty {
                 Section {
                     ForEach(otherDevices) { device in
@@ -99,23 +106,7 @@ struct DevicesView: View {
                     Text(String(localized: "devices.note_sign_out_effect"))
                 }
 
-                Section {
-                    Button(role: .destructive) {
-                        showSignOutAllConfirmation = true
-                    } label: {
-                        if signingOutOthers {
-                            HStack {
-                                ProgressView()
-                                Text(String(localized: "devices.signing_out_others"))
-                            }
-                        } else {
-                            Label(String(localized: "devices.sign_out_all_others"), systemImage: "iphone.slash")
-                                .destructiveInkWhileHighlighted()
-                        }
-                    }
-                    .disabled(signingOutOthers)
-                    .settingRow(.signOutOtherDevices)
-                }
+                signOutOthers(signingOutOthers)
             } else if currentDevice != nil {
                 Section(String(localized: "devices.other_devices")) {
                     Text(String(localized: "devices.empty"))
@@ -138,6 +129,26 @@ struct DevicesView: View {
             Button(String(localized: "common.cancel"), role: .cancel) { pendingRevoke = nil }
         } message: { target in
             Text(target.displayName)
+        }
+    }
+
+    private func signOutOthers(_ signingOutOthers: Bool) -> some View {
+        Section {
+            Button(role: .destructive) {
+                showSignOutAllConfirmation = true
+            } label: {
+                if signingOutOthers {
+                    HStack {
+                        ProgressView()
+                        Text(String(localized: "devices.signing_out_others"))
+                    }
+                } else {
+                    Label(String(localized: "devices.sign_out_all_others"), systemImage: "iphone.slash")
+                        .destructiveInkWhileHighlighted()
+                }
+            }
+            .disabled(signingOutOthers)
+            .settingRow(.signOutOtherDevices)
         }
     }
 
@@ -242,6 +253,47 @@ struct DevicesView: View {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         return formatter.localizedString(for: date, relativeTo: Date())
+    }
+}
+
+/// Opens the sheet for typing another device's code. On a server too old for that it stays, faded, and says why.
+struct SignInDeviceRow: View {
+    let availability: OptionAvailability
+    let onTap: () -> Void
+
+    private var title: String { String(localized: "device_sign_in.row_title").titleStyled }
+
+    var body: some View {
+        ExplainedOption(.signingInDevices, availability) { explain in
+            if let explain {
+                Button(action: explain) {
+                    label(iconOpacity: UnavailableStyle.opacity) { UnavailableReason(availability: availability) }
+                }
+                .buttonStyle(.plain)
+                .speaksReason(title, availability: availability)
+            } else {
+                Button(action: onTap) {
+                    label(iconOpacity: 1) {
+                        Text(String(localized: "device_sign_in.row_text")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .settingRow(.signInDevice)
+    }
+
+    private func label(iconOpacity: Double, @ViewBuilder detail: () -> some View) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).foregroundStyle(Color.primary)
+                detail()
+            }
+        } icon: {
+            SettingsIconTile(systemImage: "keyboard", tint: .blue).opacity(iconOpacity)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
     }
 }
 

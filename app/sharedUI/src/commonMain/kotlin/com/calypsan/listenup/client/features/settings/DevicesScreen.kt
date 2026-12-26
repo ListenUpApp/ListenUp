@@ -1,5 +1,16 @@
 package com.calypsan.listenup.client.features.settings
 
+import listenup.composeapp.generated.resources.device_sign_in_row_title
+import listenup.composeapp.generated.resources.device_sign_in_row_text
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.design.components.SettingRow
+import com.calypsan.listenup.client.design.components.SegmentedGroup
+import com.calypsan.listenup.client.design.components.ExplainedName
+import com.calypsan.listenup.client.design.LocalDeviceApprovals
+import com.calypsan.listenup.client.design.DeviceApprovals
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import com.calypsan.listenup.client.design.components.bottomClearance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +114,7 @@ import com.calypsan.listenup.client.design.theme.HeroInk
  *
  * @param onBack Navigate back to Settings.
  * @param landing The setting to open at, from a search in Settings.
+ * @param approvals What signs another device in from here.
  * @param viewModel The Devices ViewModel, provided via Koin.
  */
 @Composable
@@ -110,9 +122,17 @@ fun DevicesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     landing: SettingLanding? = null,
+    approvals: DeviceApprovals? = LocalDeviceApprovals.current,
     viewModel: DevicesViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val signInAvailability by viewModel.signInAvailability.collectAsStateWithLifecycle()
+    val approved = approvals?.count ?: 0
+    var seenApproved by rememberSaveable { mutableIntStateOf(approved) }
+    LaunchedEffect(approved) {
+        if (approved > seenApproved) viewModel.deviceApproved()
+        seenApproved = approved
+    }
     var showSignOutOthersDialog by remember { mutableStateOf(false) }
 
     if (showSignOutOthersDialog) {
@@ -141,6 +161,8 @@ fun DevicesScreen(
             onSignOutOthers = { showSignOutOthersDialog = true },
             onRetry = viewModel::retry,
             modifier = modifier,
+            signInAvailability = signInAvailability,
+            onSignInDevice = { approvals?.run { typeCode() } },
         )
     }
 }
@@ -154,7 +176,10 @@ internal fun DevicesBody(
     onSignOutOthers: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    signInAvailability: FeatureAvailability = FeatureAvailability.Available,
+    onSignInDevice: () -> Unit = {},
 ) {
+    val signInRow: @Composable () -> Unit = { SignInDeviceRow(signInAvailability, onSignInDevice) }
     when (state) {
         is DevicesUiState.Loading -> {
             FullScreenLoadingIndicator(modifier = modifier)
@@ -183,6 +208,7 @@ internal fun DevicesBody(
                     onBack = onBack,
                     onRevokeDevice = onRevokeDevice,
                     onSignOutOthers = onSignOutOthers,
+                    signInRow = signInRow,
                     modifier = modifier,
                 )
             } else {
@@ -194,6 +220,7 @@ internal fun DevicesBody(
                     onBack = onBack,
                     onRevokeDevice = onRevokeDevice,
                     onSignOutOthers = onSignOutOthers,
+                    signInRow = signInRow,
                     modifier = modifier,
                 )
             }
@@ -212,6 +239,7 @@ private fun DevicesPhoneLayout(
     onBack: () -> Unit,
     onRevokeDevice: (String) -> Unit,
     onSignOutOthers: () -> Unit,
+    signInRow: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -220,8 +248,12 @@ private fun DevicesPhoneLayout(
             state = listState,
             modifier =
                 Modifier
-                    .landingViewport(listState) {
-                        OTHER_DEVICES_INDEX.takeIf { _ -> it == SettingId.SIGN_OUT_OTHER_DEVICES }
+                    .landingViewport(listState) { setting ->
+                        when (setting) {
+                            SettingId.SIGN_IN_DEVICE -> SIGN_IN_INDEX
+                            SettingId.SIGN_OUT_OTHER_DEVICES -> OTHER_DEVICES_INDEX
+                            else -> null
+                        }
                     }.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp + bottomClearance()),
         ) {
@@ -233,6 +265,10 @@ private fun DevicesPhoneLayout(
                     onBack = onBack,
                     isWide = false,
                 )
+            }
+
+            item(key = ITEM_SIGN_IN, contentType = ITEM_SIGN_IN) {
+                Column(modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = 22.dp)) { signInRow() }
             }
 
             // Other Devices section
@@ -275,6 +311,7 @@ private fun DevicesWideLayout(
     onBack: () -> Unit,
     onRevokeDevice: (String) -> Unit,
     onSignOutOthers: () -> Unit,
+    signInRow: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The phone's hero reaches behind the status bar; these panels don't, so they start under it.
@@ -318,12 +355,16 @@ private fun DevicesWideLayout(
                 }
             }
 
-            // Right: other devices + note
+            // Right: signing one in, other devices + note
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(bottom = bottomClearance()),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
+                item(key = ITEM_SIGN_IN, contentType = ITEM_SIGN_IN) {
+                    signInRow()
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
                 item(key = ITEM_OTHER_DEVICES, contentType = ITEM_OTHER_DEVICES) {
                     DevicesOtherSection(
                         otherDevices = otherDevices,
@@ -339,10 +380,12 @@ private fun DevicesWideLayout(
     }
 }
 
+private const val ITEM_SIGN_IN = "sign-in"
 private const val ITEM_OTHER_DEVICES = "other-devices"
 
-/** Where the other devices, and the button that signs them all out, come in the phone's list: after the hero. */
-private const val OTHER_DEVICES_INDEX = 1
+/** Where the other devices, and the button that signs them all out, come in the phone's list: after the hero and signing one in. */
+private const val SIGN_IN_INDEX = 1
+private const val OTHER_DEVICES_INDEX = 2
 
 // ─────────────────────────── Hero blocks ─────────────────────────────
 
@@ -631,6 +674,26 @@ private fun SignedInCountPill(count: Int) {
                 fontWeight = FontWeight.Bold,
             )
         }
+    }
+}
+
+// ─────────────────────────── Signing a device in ─────────────────────
+
+@Composable
+private fun SignInDeviceRow(
+    availability: FeatureAvailability,
+    onClick: () -> Unit,
+) {
+    SegmentedGroup {
+        SettingRow(
+            title = stringResource(Res.string.device_sign_in_row_title),
+            subtitle = stringResource(Res.string.device_sign_in_row_text),
+            icon = ListenUpIcons.KeyboardFilled,
+            availability = availability,
+            explainedAs = ExplainedName.SigningInDevice,
+            anchor = SettingId.SIGN_IN_DEVICE,
+            onClick = onClick,
+        )
     }
 }
 

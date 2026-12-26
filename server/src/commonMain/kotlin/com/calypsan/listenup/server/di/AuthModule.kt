@@ -16,6 +16,7 @@ import com.calypsan.listenup.server.hardcover.HardcoverSourceSettings
 import com.calypsan.listenup.server.auth.Argon2Limiter
 import com.calypsan.listenup.server.auth.AuthServiceImpl
 import com.calypsan.listenup.server.auth.DEFAULT_ARGON2_PARALLELISM
+import com.calypsan.listenup.server.auth.DeviceSignInService
 import com.calypsan.listenup.server.auth.InviteCodeGenerator
 import com.calypsan.listenup.server.auth.InviteRateLimiter
 import com.calypsan.listenup.server.auth.LoginRateLimiter
@@ -179,6 +180,8 @@ fun authModule(
         // redeems — two halves of the same handshake, so they must be the same instance.
         single { SocketTicketStore(clock = get()) }
 
+        single { DeviceSignInService(db = get<ListenUpDatabase>(), sessionIssuer = get(), clock = get()) }
+
         single { buildDefaultAllBooksGrantIssuer() }
 
         single { buildAuthService() }
@@ -313,6 +316,7 @@ private fun Scope.buildAuthService(): AuthServiceImpl =
         registrationPolicyBroadcaster = get(),
         passwordResetService = get(),
         rootPasswordResetService = get(),
+        deviceSignInService = get(),
     )
 
 /**

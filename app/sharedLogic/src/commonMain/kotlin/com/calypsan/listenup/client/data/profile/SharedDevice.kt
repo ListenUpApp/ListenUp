@@ -236,6 +236,11 @@ internal class SharedDevice(
             }
         }
 
+    /** Whether whoever is signing in typed the password that [choosePin] needs. */
+    fun canChoosePin(): Boolean =
+        stage.value is DeviceStage.SigningIn &&
+            (provenPassword != null || graphs.account().typedPassword() != null)
+
     /**
      * Gives the person signing in a new [pin], and lets them in. The password they signed in with proves it is theirs;
      * [DeviceAnswer.PasswordNeeded] when that isn't known any more.

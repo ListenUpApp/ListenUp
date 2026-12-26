@@ -294,7 +294,8 @@ internal fun ShareLinkEffect(
 
             // OpenInviteClaim handled at top level; NoAccess not produced by the pure resolver
             // (an inaccessible book opens Book Detail, which shows its own empty state).
-            is ShareResolution.OpenInviteClaim, ShareResolution.NoAccess -> {}
+            // A device's sign-in is ApproveDeviceHost's.
+            is ShareResolution.OpenInviteClaim, is ShareResolution.OpenDeviceSignIn, ShareResolution.NoAccess -> {}
         }
         // consumeTarget after showSnackbar (which suspends until dismissed) so the link stays live
         // until the user has actually seen the error.

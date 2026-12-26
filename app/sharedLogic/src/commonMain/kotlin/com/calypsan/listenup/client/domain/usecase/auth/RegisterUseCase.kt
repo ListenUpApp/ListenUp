@@ -11,7 +11,6 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.client.core.ValidationField
 import com.calypsan.listenup.client.device.DeviceInfoProvider
-import com.calypsan.listenup.client.domain.model.toDomain
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -88,20 +87,14 @@ open class RegisterUseCase(
     ): AppResult<RegisterResult> {
         when (outcome) {
             is RegisterResult.Authenticated -> {
-                // Open registration: the server issued a session immediately. Persist the
-                // user BEFORE flipping auth state (saveAuthTokens moves AuthState to
-                // Authenticated, which spins up the startup check that reads the current
-                // user) — mirrors LoginUseCase so we don't race an empty database.
-                val session = outcome.session
-                // Whoever owned the local copy must be gone before this user is written into it.
-                beforeSignIn(session.user.id.value)
-                userRepository.saveUser(session.user.toDomain())
-                authSession.saveAuthTokens(
-                    access = session.accessToken,
-                    refresh = session.refreshToken,
-                    sessionId = session.sessionId.value,
-                    userId = session.user.id.value,
-                )
+                // Open registration: the server issued a session immediately.
+                val _ =
+                    keepSession(
+                        session = outcome.session,
+                        beforeSignIn = beforeSignIn,
+                        userRepository = userRepository,
+                        authSession = authSession,
+                    )
             }
 
             is RegisterResult.PendingApproval -> {

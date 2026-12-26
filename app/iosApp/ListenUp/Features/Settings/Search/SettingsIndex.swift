@@ -245,6 +245,10 @@ enum SettingsIndex {
                 detail: String(localized: "settings.manage_active_sessions"), .devices
             ),
             section.row(
+                .signInDevice, String(localized: "device_sign_in.row_title").titleStyled,
+                detail: String(localized: "device_sign_in.row_text"), .devices, on: .devices
+            ),
+            section.row(
                 .signOutOtherDevices, String(localized: "devices.sign_out_all_others"), .devices, on: .devices
             ),
             section.row(.hardcover, String(localized: "hardcover.row_title"), .hardcover)

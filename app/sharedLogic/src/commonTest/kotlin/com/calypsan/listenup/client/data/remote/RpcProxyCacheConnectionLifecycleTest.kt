@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The lifecycle of the kotlinx.rpc clients behind [RpcProxyCache]'s proxies — each one a WebSocket.
@@ -195,11 +196,13 @@ class RpcProxyCacheConnectionLifecycleTest :
         test("invalidate closes the current connection and every retired one, in use or not") {
             runTest {
                 val ledger = Ledger()
-                val inFlightCanFinish = CompletableDeferred<Unit>()
                 val cache = ledgerCache(ledger, FakeProxy(), FakeProxy(), FakeProxy(onWork = { "current" }))
 
                 // Connection 0 is retired while a call still rides it; connection 1 is retired idle.
-                val inFlight = async(start = CoroutineStart.UNDISPATCHED) { cache.call { inFlightCanFinish.await() } }
+                val inFlight =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        shouldThrow<RpcOutcomeUnknownException> { cache.call { awaitCancellation() } }
+                    }
                 shouldThrow<RpcOutcomeUnknownException> { cache.call(timeout = 50.milliseconds) { it.work() } }
                 shouldThrow<RpcOutcomeUnknownException> { cache.call(timeout = 50.milliseconds) { it.work() } }
                 cache.call { it.work() } shouldBe "current"
@@ -209,9 +212,38 @@ class RpcProxyCacheConnectionLifecycleTest :
                 // An identity change leaves nothing open — not even the connection still carrying a call…
                 ledger.stillOpen.shouldBeEmpty()
                 // …and when that call ends, its release does not close it a second time.
-                inFlightCanFinish.complete(Unit)
-                inFlight.await()
+                val _ = inFlight.await()
                 ledger.stillOpen.shouldBeEmpty()
+            }
+        }
+
+        test("a call whose connection invalidate closes ends then, rather than waiting out its bound") {
+            runTest {
+                // A connection closed while it still opens never tells the call waiting for it.
+                val cache = ledgerCache(Ledger())
+                val inFlight =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        shouldThrow<RpcOutcomeUnknownException> { cache.call(timeout = 15.seconds) { it.work() } }
+                    }
+
+                cache.invalidate()
+                val _ = inFlight.await()
+
+                testScheduler.currentTime shouldBe 0L
+            }
+        }
+
+        test("a read whose connection invalidate closes is asked again on the next one") {
+            runTest {
+                val ledger = Ledger()
+                val cache = ledgerCache(ledger, FakeProxy(), FakeProxy(onWork = { "next" }))
+                val inFlight =
+                    async(start = CoroutineStart.UNDISPATCHED) { cache.call(idempotent = true) { it.work() } }
+
+                cache.invalidate()
+
+                inFlight.await() shouldBe "next"
+                ledger.stillOpen shouldContainExactly [1]
             }
         }
 

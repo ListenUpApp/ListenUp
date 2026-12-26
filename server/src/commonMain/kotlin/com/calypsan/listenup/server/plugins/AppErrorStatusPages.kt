@@ -229,28 +229,51 @@ internal fun AppError.toHttpStatus(): HttpStatusCode =
 private fun AuthError.toHttpStatus(): HttpStatusCode =
     when (this) {
         is AuthError.InvalidCredentials -> HttpStatusCode.Unauthorized
+
         is AuthError.EmailAlreadyExists -> HttpStatusCode.Conflict
+
         is AuthError.RegistrationDisabled -> HttpStatusCode.Forbidden
+
         is AuthError.SetupRequired -> HttpStatusCode.Conflict
+
         is AuthError.SetupAlreadyComplete -> HttpStatusCode.Conflict
+
         is AuthError.PendingApproval -> HttpStatusCode.Forbidden
+
         is AuthError.AccountDenied -> HttpStatusCode.Forbidden
+
         is AuthError.SessionExpired -> HttpStatusCode.Unauthorized
+
         is AuthError.ServerInstanceChanged -> HttpStatusCode.Unauthorized
+
         is AuthError.SessionNotFound -> HttpStatusCode.Unauthorized
+
         is AuthError.InvalidRefreshToken -> HttpStatusCode.Unauthorized
+
         is AuthError.RateLimited -> HttpStatusCode.TooManyRequests
+
         is AuthError.WeakPassword -> HttpStatusCode.BadRequest
+
         is AuthError.PermissionDenied -> HttpStatusCode.Forbidden
-        is AuthError.RegistrationNotFound -> HttpStatusCode.NotFound
-        is AuthError.ResetRequestNotFound -> HttpStatusCode.NotFound
+
+        // One branch for all three keeps this function under the cyclomatic-complexity threshold.
+        is AuthError.RegistrationNotFound, is AuthError.DeviceSignInNotFound, is AuthError.ResetRequestNotFound,
+        -> HttpStatusCode.NotFound
+
         is AuthError.ResetNotApproved -> HttpStatusCode.Forbidden
+
         is AuthError.ResetCodeIncorrect -> HttpStatusCode.BadRequest
+
         is AuthError.ResetAttemptsExhausted -> HttpStatusCode.TooManyRequests
+
         is AuthError.RootResetUnavailable -> HttpStatusCode.Forbidden
+
         is AuthError.CredentialsUnavailable -> HttpStatusCode.ServiceUnavailable
+
         is AuthError.AssistantAccessOff -> HttpStatusCode.Forbidden
+
         is AuthError.NotYourProfile -> HttpStatusCode.Forbidden
+
         is AuthError.NoProfileOpen -> HttpStatusCode.Forbidden
     }
 

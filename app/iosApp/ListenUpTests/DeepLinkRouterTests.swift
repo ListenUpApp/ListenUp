@@ -81,6 +81,24 @@ struct DeepLinkRouterTests {
         #expect(router.outcome == expected)
     }
 
+    // MARK: - Another device's code
+
+    @Test func aScannedCodeOpensTheQuestionInOneWindow() async {
+        let manager = DeepLinkManager()
+        let router = DeepLinkRouter(deepLinkManager: manager)
+        router.receive(url: URL(string: "https://link.listenup.audio/o?t=device&code=K7QF2M9X&i=inst-1&n=Home")!)
+        await awaitObservation { router.outcome != .none }
+
+        let front = UUID()
+        router.sceneBecameActive(front)
+        #expect(router.claimShellOutcome(for: UUID()) == nil)
+        #expect(
+            router.claimShellOutcome(for: front)
+                == .signInDevice(DeviceCodeLink(code: "K7QF2M9X", serverID: "inst-1", serverName: "Home"))
+        )
+        #expect(router.claimShellOutcome(for: front) == nil)
+    }
+
     // MARK: - Book links
 
     @Test func aBookFromTheConnectedServerOpens() async {

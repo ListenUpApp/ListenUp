@@ -75,6 +75,7 @@ import com.calypsan.listenup.client.presentation.admin.CreateInviteViewModel
 import com.calypsan.listenup.client.presentation.admin.imports.ImportFlowViewModel
 import com.calypsan.listenup.client.presentation.admin.upload.UploadBooksViewModel
 import com.calypsan.listenup.client.presentation.visibility.RestrictedBooksViewModel
+import com.calypsan.listenup.client.presentation.auth.ApproveDeviceViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.LoginViewModel
 import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
@@ -268,6 +269,8 @@ object KoinHelper {
     fun getRegisterViewModel(): RegisterViewModel = resolve(RegisterViewModel::class)
 
     fun getSetupViewModel(): SetupViewModel = resolve(SetupViewModel::class)
+
+    fun getApproveDeviceViewModel(): ApproveDeviceViewModel = resolve(ApproveDeviceViewModel::class)
 
     fun getPinSetupViewModel(): PinSetupViewModel = resolve(PinSetupViewModel::class)
 

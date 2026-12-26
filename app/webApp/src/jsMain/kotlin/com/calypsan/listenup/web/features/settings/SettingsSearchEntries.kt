@@ -80,6 +80,7 @@ private val WEB_SETTINGS: List<WebSetting> =
         WebSetting(SettingId.TIME_ZONE_AUTOMATIC, "Set time zone automatically", SettingPlace.LISTENING_STATS),
         WebSetting(SettingId.TIME_ZONE, "Time zone", SettingPlace.LISTENING_STATS),
         WebSetting(SettingId.DEVICES, "Devices you are signed in on", SettingPlace.ACCOUNT),
+        WebSetting(SettingId.SIGN_IN_DEVICE, "Sign in a device", SettingPlace.DEVICES),
         WebSetting(SettingId.SIGN_OUT_OTHER_DEVICES, "Sign out all other devices", SettingPlace.DEVICES),
         WebSetting(SettingId.NOTIFICATIONS, "Which notifications reach you", SettingPlace.ACCOUNT),
         WebSetting(SettingId.NOTIFY_CAMPFIRE_INVITES, "Campfire invites", SettingPlace.NOTIFICATIONS),

@@ -14,6 +14,8 @@ import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.client.core.Failure
 import com.calypsan.listenup.client.data.auth.SignInDecision
+import com.calypsan.listenup.client.device.DeviceContext
+import com.calypsan.listenup.client.device.DeviceType
 import com.calypsan.listenup.client.domain.model.AuthState
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
@@ -80,6 +82,7 @@ class AndroidLoginNavigationTest {
                             module {
                                 single { server }
                                 single { instance }
+                                single { DeviceContext(DeviceType.Phone) }
                                 viewModel { LoginViewModel(LoginUseCase(mock(), auth, mock(), mock()) {}) }
                                 viewModel { RegisterViewModel(RegisterUseCase(mock(), auth, mock(), mock()) {}) }
                             },
