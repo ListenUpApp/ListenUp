@@ -7,13 +7,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Installable as an app: the manifest names the icons and the standalone display the
-+         browser's install affordance needs; theme-color paints the window chrome in the page's
-+         paper so an installed window does not sit on a white bar. WebTheme keeps the meta in step
-+         with the chosen theme after the app mounts — the pre-paint script above deliberately does
-+         not touch it, because editing that script changes its CSP hash, which three files pin
-+         (test/csp.test.mjs fails until all three agree). -->
-+    <link rel="manifest" href="/manifest.webmanifest" />
-+    <meta name="theme-color" content="#F5F0E8" />
+         browser's install affordance needs; theme-color paints the window chrome in the page's
+         paper so an installed window does not sit on a white bar. WebTheme keeps the meta in step
+         with the chosen theme after the app mounts — the pre-paint script above deliberately does
+         not touch it, because editing that script changes its CSP hash, which three files pin
+         (test/csp.test.mjs fails until all three agree). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#F5F0E8" />
     <!-- The theme, before first paint. The app's ThemeEffect owns `data-theme` once it mounts, but
          that is after the bundle, the store and the stored preferences have all loaded; until then
          a reader who chose dark would stare at a white page. This reads the same stored mode
