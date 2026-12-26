@@ -4,7 +4,6 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.test.fake.FakePlayer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi

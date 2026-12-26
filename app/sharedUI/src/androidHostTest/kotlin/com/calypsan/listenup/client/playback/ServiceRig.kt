@@ -238,7 +238,7 @@ internal class ServiceRig(
         scope.cancel()
     }
 
-    private suspend fun prepare(
+    private fun prepare(
         bookId: BookId,
         start: PlaybackStart,
     ): PlaybackManager.PrepareResult {
@@ -331,9 +331,26 @@ internal fun serviceSpec(block: suspend ServiceRig.() -> Unit) =
 private fun PlaybackUpdate.told(bookId: BookId): String =
     when (this) {
         is PlaybackUpdate.PlaybackStarted -> "${bookId.value} started $positionMs"
+
         is PlaybackUpdate.PeriodicUpdate -> "${bookId.value} at $positionMs"
+
         is PlaybackUpdate.RestingPlace -> "${bookId.value} rests $positionMs"
+
         is PlaybackUpdate.Restart -> "${bookId.value} restarted $positionMs"
+
         is PlaybackUpdate.BookFinished -> "${bookId.value} finished"
-        else -> toString()
+
+        is PlaybackUpdate.Position,
+        is PlaybackUpdate.Speed,
+        is PlaybackUpdate.SpeedReset,
+        is PlaybackUpdate.VolumeBoost,
+        is PlaybackUpdate.BoostReset,
+        is PlaybackUpdate.MeasuredGain,
+        is PlaybackUpdate.PlaybackPaused,
+        is PlaybackUpdate.MarkComplete,
+        PlaybackUpdate.DiscardProgress,
+        is PlaybackUpdate.DismissFinishedCard,
+        is PlaybackUpdate.SettlePartsQuestion,
+        is PlaybackUpdate.PutBack,
+        -> toString()
     }

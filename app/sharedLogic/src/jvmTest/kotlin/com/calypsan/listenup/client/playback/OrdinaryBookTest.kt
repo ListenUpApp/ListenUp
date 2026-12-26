@@ -119,17 +119,17 @@ class OrdinaryBookTest :
                         app.closeBook()
                         happens() shouldBe
                             if (serviceSaves) {
-                                "release, at 605000, shows null"
+                                "release, at 605000, shows nothing"
                             } else {
-                                "pause, at 605000, rests 605000, shows null"
+                                "pause, at 605000, rests 605000, shows nothing"
                             }
                         isPaused()
                         app.closeBook()
                         happens() shouldBe
                             if (serviceSaves) {
-                                "release, rests 610000, shows null"
+                                "release, rests 610000, shows nothing"
                             } else {
-                                "pause, rests 610000, shows null"
+                                "pause, rests 610000, shows nothing"
                             }
                     }
                 }
@@ -175,7 +175,7 @@ private class OrdinaryBook(
         callsSeen = rig.player.calls.size
         savesSeen = rig.saves.size
         val shown = (app.state.value as? PlayerSessionState.Loaded)?.phase
-        val all = calls + saves + errors.map { "error $it" } + "shows ${shown?.let { it::class.simpleName }}"
+        val all = calls + saves + errors.map { "error $it" } + "shows ${shown?.let { it::class.simpleName } ?: "nothing"}"
         errors.clear()
         return all.joinToString()
     }
@@ -193,11 +193,28 @@ private class OrdinaryBook(
     private fun saved(update: PlaybackUpdate): String =
         when (update) {
             is PlaybackUpdate.PlaybackStarted -> "started ${update.positionMs}"
+
             is PlaybackUpdate.PeriodicUpdate -> "at ${update.positionMs}"
+
             is PlaybackUpdate.RestingPlace -> "rests ${update.positionMs}"
+
             is PlaybackUpdate.Restart -> "restarted ${update.positionMs}"
+
             is PlaybackUpdate.BookFinished -> "finished"
-            else -> update.toString()
+
+            is PlaybackUpdate.Position,
+            is PlaybackUpdate.Speed,
+            is PlaybackUpdate.SpeedReset,
+            is PlaybackUpdate.VolumeBoost,
+            is PlaybackUpdate.BoostReset,
+            is PlaybackUpdate.MeasuredGain,
+            is PlaybackUpdate.PlaybackPaused,
+            is PlaybackUpdate.MarkComplete,
+            PlaybackUpdate.DiscardProgress,
+            is PlaybackUpdate.DismissFinishedCard,
+            is PlaybackUpdate.SettlePartsQuestion,
+            is PlaybackUpdate.PutBack,
+            -> update.toString()
         }
 }
 

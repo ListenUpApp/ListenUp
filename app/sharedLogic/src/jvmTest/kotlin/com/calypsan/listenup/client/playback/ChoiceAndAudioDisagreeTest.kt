@@ -158,7 +158,7 @@ private class Listener(
         chooses()
         if (!isPlaying) playsAgain()
         withClue("plays") { isPlaying shouldBe true }
-        listens(((shown.endMs - rig.player.positionMs.value) / 2))
+        listens((shown.endMs - rig.player.positionMs.value) / 2)
         rig.headsetPauses()
         whatIsSavedIsOnRecord()
         rig.headsetPlays()
