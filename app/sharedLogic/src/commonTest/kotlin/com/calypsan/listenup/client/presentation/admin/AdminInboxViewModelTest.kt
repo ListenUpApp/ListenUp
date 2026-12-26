@@ -567,7 +567,7 @@ class AdminInboxViewModelTest :
             }
         }
 
-        test("coming back to the inbox drops an issue that has cleared, without a loading flash") {
+        test("reloading the scan issues drops one that has cleared, without a loading flash") {
             runTest(dispatcher) {
                 val f = Fixture()
                 f.inbox.scanIssues =

@@ -299,8 +299,9 @@ private val EXCUSED =
         "SearchViewModel.setTypeFilter",
         // Web signs out through AuthGraph.signOut() — see AuthGate.
         "SettingsViewModel.signOut",
-        // Loaded by the ViewModel itself — when first observed, from Retry (`loadInboxBooks`, which web
-        // wires), and again when an admin event says a scan ran. No client wires it directly.
+        // Android and iPhone call it on every return to the inbox, whose ViewModel outlives the trip to a
+        // book. Web opens a new ViewModel on every visit, and that loads the issues when first observed;
+        // Retry (`loadInboxBooks`, which web wires) and a finished scan load them again.
         "AdminInboxViewModel.loadScanIssues",
         // A building block. Clients drive the two wrappers that cover it — `selectBook` and
         // `skipBook` — and web wires both.

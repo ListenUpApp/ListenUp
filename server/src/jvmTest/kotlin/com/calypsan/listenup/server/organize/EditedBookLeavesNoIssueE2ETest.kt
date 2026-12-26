@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.ScannerService
 import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.api.dto.scan.ScanIssueReason
+import com.calypsan.listenup.api.error.ScanError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
@@ -157,7 +158,15 @@ private fun Path.files(): List<String> =
 private suspend fun ApplicationTestBuilder.scanNow() {
     val orchestrator by application.inject<ScanOrchestrator>()
     val registry by application.inject<LibraryRegistry>()
-    orchestrator.scanLibrary(registry.currentLibrary()).shouldBeInstanceOf<AppResult.Success<*>>()
+    withTimeout(AWAIT_MS) {
+        var scan = orchestrator.scanLibrary(registry.currentLibrary())
+        // The scan the server runs as it starts can still be under way.
+        while ((scan as? AppResult.Failure)?.error is ScanError.AlreadyRunning) {
+            delay(POLL_MS)
+            scan = orchestrator.scanLibrary(registry.currentLibrary())
+        }
+        scan.shouldBeInstanceOf<AppResult.Success<*>>()
+    }
 }
 
 private suspend fun ApplicationTestBuilder.awaitBookId(): String {
