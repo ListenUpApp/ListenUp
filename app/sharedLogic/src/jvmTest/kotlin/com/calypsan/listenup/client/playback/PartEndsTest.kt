@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.test.fake.FakePlayer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -165,7 +166,7 @@ class PartEndsTest :
                 // A headset reaches the player itself, which the service hears.
                 tracker.onPlaybackStarted(tales, 90 * MIN, speed = 1f, durationMs = TALES_MS)
                 testScope.runCurrent()
-                tracker.parts.soundingAs(tales).shouldBeNull()
+                tracker.parts.soundingAs(tales)?.entryId shouldBe lastStory
                 place(tales).readingOrderEntryId shouldBe lastStory.value
                 place(tales).positionMs shouldBe 90 * MIN
 
@@ -175,6 +176,36 @@ class PartEndsTest :
                 heard(5_000)
                 tracker.parts.soundingAs(tales)?.entryId shouldBe firstStory
                 place(tales).readingOrderEntryId shouldBe firstStory.value
+            }
+        }
+
+        [false, true].forEach { isCalledOff ->
+            val ending = if (isCalledOff) "is called off" else "fails"
+            test("a headset that plays after the load of another part $ending plays the one before, to its end") {
+                partSpec(serviceSaves = true) {
+                    startService()
+                    hears(firstStory, to = 50 * MIN)
+                    pause()
+                    loadEndsEarly(isCalledOff) { session.session.partPlay.play(onRecord(lastStory)) }
+
+                    headsetPlays(from = 50 * MIN, to = 55 * MIN)
+                    place(tales).positionMs shouldBe 55 * MIN
+                    place(tales).readingOrderEntryId shouldBe firstStory.value
+
+                    // Android stops the player at the end of the part this names.
+                    val sounding = tracker.parts.soundingAs(tales).shouldNotBeNull()
+                    sounding.entryId shouldBe firstStory
+                    tracker.onPartEnded(sounding)
+                    testScope.runCurrent()
+                    place(tales).positionMs shouldBe STORY_ENDS - 1
+                    place(tales).readingOrderEntryId shouldBe firstStory.value
+
+                    session.session.playPause()
+                    testScope.runCurrent()
+                    player.positionMs.value shouldBe STORY_ENDS
+                    tracker.parts.soundingAs(tales)?.entryId shouldBe lastStory
+                    place(tales).readingOrderEntryId shouldBe lastStory.value
+                }
             }
         }
 

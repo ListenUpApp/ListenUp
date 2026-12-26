@@ -292,6 +292,9 @@ class PlaybackPreparer internal constructor(
         // 7. Trigger background download if not fully downloaded (best-effort caching)
         triggerBackgroundDownloadIfNeeded(bookId, timeline)
 
+        // Last, so that a load called off on the way leaves the player's audio with the name it had.
+        progressTracker.parts.handOver(bookId, isSounding = progressTracker.isListeningTo(bookId))
+
         return AppResult.Success(
             PreparedPlayback(
                 timeline = timeline,

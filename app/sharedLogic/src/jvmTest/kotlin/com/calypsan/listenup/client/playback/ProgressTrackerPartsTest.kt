@@ -42,6 +42,7 @@ class ProgressTrackerPartsTest :
 
                 tracker.parts.chooseBook(WINTER_TALES, atMs = 1)
                 tracker.parts.settle(WINTER_TALES, null)
+                tracker.parts.handOver(WINTER_TALES, isSounding = false)
                 starts(at = 25_000)
                 stored().readingOrderEntryId.shouldBeNull()
             }
@@ -193,12 +194,13 @@ class ProgressTrackerPartsTest :
                 stored().positionMs shouldBe 40_000
                 stored().readingOrderEntryId shouldBe "first"
 
-                // What the player still holds is started again before the next part is prepared.
+                // What the player still holds is started again before the player is given the next part.
                 starts(at = 41_000)
                 stored().positionMs shouldBe 41_000
                 stored().readingOrderEntryId shouldBe "first"
 
                 tracker.parts.settle(WINTER_TALES, last)
+                tracker.parts.handOver(WINTER_TALES, isSounding = false)
                 starts(at = HOUR)
                 stored().readingOrderEntryId shouldBe "last"
             }
@@ -210,6 +212,7 @@ class ProgressTrackerPartsTest :
                 pauses(at = 40_000)
                 tracker.parts.choose(last)
                 tracker.parts.settle(WINTER_TALES, last)
+                tracker.parts.handOver(WINTER_TALES, isSounding = false)
                 tracker.noteStartOffset(WINTER_TALES, startMs = HOUR, resumedFromMs = HOUR)
 
                 tracker.onSeek(WINTER_TALES, BOOK_MS - 5_000, speed = 1f, durationMs = BOOK_MS)
@@ -259,6 +262,7 @@ private class PartsSpec(
         at: Long,
     ) {
         tracker.parts.choose(part)
+        tracker.parts.handOver(WINTER_TALES, isSounding = false)
         starts(at)
     }
 

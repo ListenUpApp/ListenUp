@@ -123,8 +123,6 @@ open class ProgressTracker(
         resumedFromMs: Long,
     ) {
         rewoundStarts.note(bookId, startMs = startMs, resumedFromMs = resumedFromMs)
-        // What still sounds is what was chosen before, so a book that is playing keeps that until it starts again.
-        if (!isListeningTo(bookId)) parts.started(bookId)
         places.started(bookId)
         listen.preparedAt(bookId, startMs)
     }

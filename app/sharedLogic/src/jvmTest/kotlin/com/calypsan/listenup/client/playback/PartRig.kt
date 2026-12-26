@@ -64,6 +64,35 @@ internal suspend fun JumpRig.hears(
     testScope.runCurrent()
 }
 
+/** [load] asks for a book that is never handed to the player: the listener calls it off, or the server can't be reached. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun JumpRig.loadEndsEarly(
+    isCalledOff: Boolean,
+    load: suspend () -> Unit,
+) {
+    if (isCalledOff) server.hold() else server.fails = true
+    load()
+    testScope.runCurrent()
+    if (isCalledOff) session.session.pause()
+    testScope.runCurrent()
+    server.release()
+    server.fails = false
+    testScope.runCurrent()
+}
+
+/** A headset plays [tales] and pauses it again. It reaches the player itself, which only the service hears. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun JumpRig.headsetPlays(
+    from: Long,
+    to: Long,
+) {
+    tracker.onPlaybackStarted(tales, from, speed = 1f, durationMs = TALES_MS)
+    testScope.runCurrent()
+    tracker.onPositionUpdate(tales, to, speed = 1f)
+    tracker.onPlaybackPaused(tales, to, speed = 1f, durationMs = TALES_MS)
+    testScope.runCurrent()
+}
+
 /** The whole of [tales] was heard, some time ago. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal suspend fun JumpRig.finishTales() {

@@ -9,9 +9,13 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * What the loaded book is played as: a part of it, as an entry in a reading order, or the book itself.
  *
- * The listener can choose another part while the last one still sounds, and a player reports the end of a listen in its
- * own time. So what they chose ([loaded]) and what they were heard to play ([heardAs]) are kept apart: a late report
- * belongs to the part it was heard in.
+ * The listener can choose another part while the last one still sounds, its load can come to nothing, and a player
+ * reports the end of a listen in its own time. So three things are kept apart, and each has one thing that changes it:
+ * - what the listener chose ([loaded]);
+ * - what the audio in the player plays as ([held]): another part only once the player is given it ([handOver]), whatever
+ *   becomes of a load, but the book itself at once, since any audio of a book can go on as the book;
+ * - what the listener was heard to play ([heardAs]), which a start makes of the audio in the player. A late report
+ *   belongs to that.
  *
  * @property onBookPlaysOn is told of a book that plays on as itself, once only a part of it did: the book, the place it
  *   goes on from, and how long it is.
@@ -31,8 +35,8 @@ class PlayingParts internal constructor(
     /** The book whose choice has not started yet. */
     private val justChosen = atomic<BookId?>(null)
 
-    /** The book whose choice has not been prepared yet, so that the player still holds what was chosen before. */
-    private val unprepared = atomic<BookId?>(null)
+    /** What the audio the player has of each book plays as; a null part is the book itself. */
+    private val held = atomic(emptyMap<BookId, PlayingPart?>())
 
     /** What each book last sounded as; a null part is the book itself. */
     private val heard = atomic(emptyMap<BookId, PlayingPart?>())
@@ -41,16 +45,16 @@ class PlayingParts internal constructor(
     fun of(bookId: BookId): PlayingPart? = loaded.value?.takeIf { it.bookId == bookId }
 
     /**
-     * The part [bookId] sounds as, or null for the book itself. Not yet [of] while a choice is on its way: until it
-     * starts, the player still holds what was heard before, and its places are not that part's.
+     * The part [bookId] sounds as, or null for the book itself. While another part is on its way, and after its load came
+     * to nothing, that is the one before. From when the player is given the next one until that starts, it is neither:
+     * the places the player still tells are not that part's.
      */
-    fun soundingAs(bookId: BookId): PlayingPart? = of(bookId)?.takeIf { it.entryId == heardAs(bookId)?.entryId }
+    fun soundingAs(bookId: BookId): PlayingPart? = heldAs(bookId)?.takeIf { it.entryId == heardAs(bookId)?.entryId }
 
     /** The listener chose [part]. */
     internal fun choose(part: PlayingPart) {
         chosenBook.value = null
         justChosen.value = part.bookId
-        unprepared.value = part.bookId
         loaded.value = part
     }
 
@@ -66,7 +70,7 @@ class PlayingParts internal constructor(
     ) {
         chosenBook.value = bookId to atMs
         justChosen.value = bookId
-        unprepared.value = bookId
+        held.update { it + (bookId to null) }
         loaded.value = null
     }
 
@@ -76,9 +80,7 @@ class PlayingParts internal constructor(
         atMs: Long,
     ) {
         chooseBook(bookId, atMs)
-        justChosen.value = null
-        unprepared.value = null
-        heard.update { it + (bookId to null) }
+        started(bookId)
     }
 
     /** [bookId], of [durationMs], went on as itself while it sounds, so no start will be reported of it at [fromMs]. */
@@ -92,7 +94,7 @@ class PlayingParts internal constructor(
     internal fun clear() {
         chosenBook.value = null
         justChosen.value = null
-        unprepared.value = null
+        held.value = emptyMap()
         loaded.value = null
     }
 
@@ -119,18 +121,31 @@ class PlayingParts internal constructor(
         loaded.value = part
         if (part != null) chosenBook.value = null
         if (justChosen.value != bookId) justChosen.value = null
-        unprepared.value = null
     }
 
     /**
-     * [bookId] starts to sound as what was chosen. While that is still being prepared, a headset can only start what the
-     * player has: the part before it.
+     * What [bookId] was [settle]d as is ready, and the player is given it. While the book [isSounding], what is heard is
+     * still what was chosen before, until it starts again.
      */
+    internal fun handOver(
+        bookId: BookId,
+        isSounding: Boolean,
+    ) {
+        held.update { it + (bookId to of(bookId)) }
+        if (!isSounding) started(bookId)
+    }
+
+    /** [bookId] starts to sound, as what the player has of it: a headset can start that whatever was chosen since. */
     internal fun started(bookId: BookId) {
-        val isAnother = of(bookId)?.entryId != heardAs(bookId)?.entryId
-        if (unprepared.value == bookId && isAnother) return
-        if (justChosen.value == bookId) justChosen.value = null
-        heard.update { it + (bookId to of(bookId)) }
+        val starting = heldAs(bookId)
+        if (justChosen.value == bookId && starting?.entryId == of(bookId)?.entryId) justChosen.value = null
+        heard.update { it + (bookId to starting) }
+    }
+
+    /** The part the audio in the player plays [bookId] as, or is to when it has none yet; null for the book itself. */
+    private fun heldAs(bookId: BookId): PlayingPart? {
+        val held = held.value
+        return if (bookId in held) held[bookId] else of(bookId)
     }
 
     /** The part [bookId] was last heard as, or is about to be; null for the book itself. */
