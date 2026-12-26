@@ -377,6 +377,7 @@ dialog.dlg.bd-credits { width:520px; }
 .credit-row:focus-visible { outline:2px solid var(--coral); outline-offset:-2px; }
 .credit-photo { width:48px; height:48px; flex:none; border-radius:var(--r-pill); overflow:hidden; display:flex; align-items:center; justify-content:center; color:#FFFFFF; font-weight:800; font-size:1rem; }
 .credit-info { display:flex; flex-direction:column; min-width:0; }
+.credit-ai { margin:var(--sp-8) var(--sp-8) 0; padding-top:var(--sp-12); border-top:1px solid var(--line); font-size:var(--fs-body); color:var(--ink); }
 .credit-name { font-size:var(--fs-body); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .credit-role-h { margin:var(--sp-12) var(--sp-8) var(--sp-4); font-size:var(--fs-caption); font-weight:600; text-transform:uppercase; letter-spacing:.6px; color:var(--ink-2); }
 .credit-role-h:first-child { margin-top:0; }
@@ -413,6 +414,12 @@ dialog.dlg.bd-credits { width:520px; }
   font-family:inherit; font-size:var(--fs-small); font-weight:600;
 }
 @media (hover: hover) { .rel-add-role:hover { border-style:solid; border-color:var(--coral); color:var(--coral-text); } }
+/* "Narrated by AI", above the narrators it decides about. Its sentence keeps full contrast while they turn gray. */
+.luw .bke-ai { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-12); }
+.luw .bke-ai .f-check { min-height: 32px; align-self: flex-start; color: var(--ink); }
+.luw .bke-ai p { margin: 0; padding-inline-start: 28px; font-size: var(--fs-small); line-height: 1.45; color: var(--ink-2); }
+.luw .bke-ai p:empty { display: none; }
+.luw .rel-chip.gone { padding: 5px var(--sp-12); border-style: dashed; border-color: var(--ink-3); background: none; color: var(--ink-2); }
 /* Free text, not a number input: "1.5", "0" and "Prequel" are all real positions. */
 .rel-seq {
   width:52px; padding:2px 6px; border-radius:7px;

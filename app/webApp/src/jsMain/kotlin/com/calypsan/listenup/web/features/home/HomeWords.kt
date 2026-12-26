@@ -113,7 +113,4 @@ internal object HomeWords {
         done: Int,
         total: Int,
     ): String = "$BUILDING_TITLE · ${groupedCount(done)} of ${groupedCount(total)} books"
-
-    /** "Read by Michael Kramer & Kate Reading". */
-    fun readBy(narrators: String): String = "Read by $narrators"
 }

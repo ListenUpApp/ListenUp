@@ -354,7 +354,8 @@ a.cd-site { display:inline-block; font-weight:600; color:var(--coral-text); }
 .cd-stat-label { font-size:var(--fs-ui); font-weight:700; color:var(--ink); }
 /* Panel wrappers carry no look of their own — Panel draws the card — but need to shrink inside
    the page's flex column the same way `.bd-main`/`.bd-side` do. */
-.cd-about, .cd-role-section, .cd-series-section { min-width:0; }
+.cd-about, .cd-ai-voice, .cd-role-section, .cd-series-section { min-width:0; }
+.cd-ai-voice .cd-bio { margin-bottom:var(--sp-12); }
 /* A biography keeps the paragraphs it was typed with. */
 .cd-bio { margin:0; line-height:1.6; color:var(--ink-2); white-space:pre-line; }
 .cd-count-badge {

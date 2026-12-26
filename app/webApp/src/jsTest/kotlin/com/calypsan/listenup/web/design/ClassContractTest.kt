@@ -79,6 +79,7 @@ class ClassContractTest :
                     FrameEditorDialog(null, null, FrameShape.Circle, FrameConfirm.Done, {}, {}, {})
                     CreditsDialog(
                         credits = [BookContributor(id = "a1", name = "Ann Leckie", roles = ["author"])],
+                        narratedByAi = true,
                         onOpenContributor = {},
                         onDismiss = {},
                     )
