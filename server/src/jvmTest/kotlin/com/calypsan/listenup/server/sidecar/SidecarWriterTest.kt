@@ -27,12 +27,14 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -343,6 +345,67 @@ class SidecarWriterTest :
 
                     SystemFileSystem.exists(Path(lib, "Old Title", "listenup.json")) shouldBe false
                     SystemFileSystem.exists(Path(lib, "New Title", "listenup.json")) shouldBe true
+                }
+            }
+        }
+
+        test("a write that waited for the lock holds what the book is when it lands, not when it came due") {
+            withSqlDatabase {
+                runTest {
+                    val lib = tempLibraryDir()
+                    val layoutLock = LibraryLayoutLock()
+                    val writer = writer(backgroundScope, lib, layoutLock)
+                    seedBookInFolder(lib, bookId = "book1", folder = "MyBook")
+
+                    layoutLock.withLock {
+                        writer.markDirty("book1")
+                        advanceTimeBy(WINDOW_MS + 1)
+                        // Real time: the write's database reads run on real threads.
+                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                        // A tag edit does not queue a write of its own, so this one has to carry it.
+                        sql.transaction {
+                            sql.tagsQueries.insert("t1", "gothic", "gothic", 1L, 1L, 1L, null, null)
+                            sql.bookTagsQueries.insert("book1:t1", "book1", "t1", 1L, 1L, 1L, null, null)
+                        }
+                    }
+                    writer.awaitQuiescent()
+
+                    val written =
+                        SystemFileSystem
+                            .source(Path(lib, "MyBook", "listenup.json"))
+                            .buffered()
+                            .use { it.readByteArray() }
+                    SidecarJson
+                        .parseOrNull(written)
+                        .shouldNotBeNull()
+                        .metadata.tags shouldContainExactly ["gothic"]
+                }
+            }
+        }
+
+        test("however many writes are due, a delete or a move waits behind only one of them") {
+            withSqlDatabase {
+                runTest {
+                    val lib = tempLibraryDir()
+                    val layoutLock = LibraryLayoutLock()
+                    val writer = writer(backgroundScope, lib, layoutLock)
+                    val books = ["book1", "book2", "book3", "book4"]
+                    books.forEach { seedBookInFolder(lib, bookId = it, folder = it) }
+
+                    fun written() = books.count { SystemFileSystem.exists(Path(lib, it, "listenup.json")) }
+
+                    val writtenBeforeTheMove = CompletableDeferred<Int>()
+                    layoutLock.withLock {
+                        books.forEach { writer.markDirty(it) }
+                        advanceTimeBy(WINDOW_MS + 1)
+                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                        backgroundScope.launch { layoutLock.withLock { writtenBeforeTheMove.complete(written()) } }
+                        withContext(Dispatchers.Default) { delay(SETTLE_MS) }
+                    }
+
+                    writtenBeforeTheMove.await() shouldBe 1
+                    writer.awaitQuiescent()
+                    written() shouldBe books.size
                 }
             }
         }

@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
@@ -61,6 +63,13 @@ class SidecarWriter(
     private val lock = SynchronizedObject()
     private val pendingJobs = mutableMapOf<String, Job>()
     private val pendingRetry = mutableSetOf<String>()
+
+    /**
+     * Held by the one write that may wait for [layoutLock], which serves first come, first served. After a
+     * first import every book has a write due; were they all in that line, a delete or a move would wait
+     * behind every one of them. Always taken before [layoutLock].
+     */
+    private val writeTurn = Mutex()
 
     /**
      * Signals that [bookId]'s curation changed. Schedules (or restarts) the book's debounce
@@ -120,12 +129,11 @@ class SidecarWriter(
     private suspend fun flush(bookId: String) {
         try {
             if (!writesEnabled()) return
-            val book = readBook(bookId) ?: return // deleted mid-window — nothing to write
-            val sidecar = assembler.assemble(book, tagNamesFor(bookId))
-            val bytes = SidecarJson.serialize(sidecar)
             // The edit that queued this write often moves the book too. Finding the folder and writing into it
             // under one lock keeps the move from landing in between, which would leave the file in the old folder.
-            layoutLock.withLock { writeIntoBookFolder(bookId, bytes) }
+            // The book is read under it as well: the wait can be long, and what was read before it could be old
+            // by the time it is written and recorded as current.
+            writeTurn.withLock { layoutLock.withLock { writeCurrent(bookId) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -134,10 +142,9 @@ class SidecarWriter(
         }
     }
 
-    private suspend fun writeIntoBookFolder(
-        bookId: String,
-        bytes: ByteArray,
-    ) {
+    private suspend fun writeCurrent(bookId: String) {
+        val book = readBook(bookId) ?: return // deleted mid-window — nothing to write
+        val bytes = SidecarJson.serialize(assembler.assemble(book, tagNamesFor(bookId)))
         val bookDir = resolveBookDir(bookId) ?: return
         val target = Path(bookDir, SIDECAR_FILENAME)
         if (isAlreadyOnDisk(bookId, bytes, target)) {
