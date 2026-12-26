@@ -192,7 +192,7 @@ private fun readyContent(
         }
 
         else -> {
-            booksContent(home = home, sources = sources, reel = newBooks(home, sources.fresh), recent = recent)
+            booksContent(home = home, sources = sources, reel = newBooks(home, sources), recent = recent)
         }
     }
 }
@@ -266,10 +266,16 @@ private fun FinishedCard.nextBook(isOffline: Boolean): TvReelBook? {
 /** Something to begin: first what follows the series they finished, then books that open a series or stand alone. */
 private fun newBooks(
     home: HomeUiState.Ready,
-    fresh: DiscoverBooksUiState,
+    sources: TvHomeSources,
 ): TvReel? {
     val candidate = (home.slot as? HomeSlot.NothingInProgress)?.candidate?.toReelBook(note = null)
-    val picks = (fresh as? DiscoverBooksUiState.Ready)?.books.orEmpty().map { it.toReelBook() }
+    // The books are drawn once and then stay put, so the one they have just had may still be among them.
+    val picks =
+        (sources.fresh as? DiscoverBooksUiState.Ready)
+            ?.books
+            .orEmpty()
+            .filterNot { sources.loaded.holds(it.id) }
+            .map { it.toReelBook() }
     val books = (listOfNotNull(candidate) + picks).distinctBy { it.book.id }.take(MOST_IN_REEL)
     return TvReel(TvReel.Kind.SomethingNew, books).takeIf { books.isNotEmpty() }
 }

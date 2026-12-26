@@ -99,6 +99,13 @@ class TvHomeContentTest :
             content.reelIds() shouldContainExactly ["wor", "x"]
         }
 
+        test("the book they just had is not offered as one they haven't started") {
+            val fresh = DiscoverBooksUiState.Ready([freshBook("x"), freshBook("y")])
+            val finished = loaded("x", isPlaying = false)
+            books(sources(homeReady(nothingSlot(null), []), fresh = fresh, loaded = finished))
+                .reelIds() shouldContainExactly ["y"]
+        }
+
         test("the large place holds ten books at most") {
             val many = (1..14).map { readyItem("$it") }
             books(sources(homeReady(HomeSlot.Absent, many))).reelIds().size shouldBe 10
