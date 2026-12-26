@@ -111,10 +111,10 @@ class SeriesDetailViewModel internal constructor(
      */
     private val serverAccess: Flow<Triple<Boolean, Boolean, FeatureAvailability>> =
         combine(
-            permissionsRepository.observeCan(Permission.EDIT_METADATA),
-            networkMonitor.onlineFlow,
-            availabilities.observe(ServerFeature.EDIT_READING_ORDER),
-            ::Triple,
+            flow = permissionsRepository.observeCan(Permission.EDIT_METADATA),
+            flow2 = networkMonitor.onlineFlow,
+            flow3 = availabilities.observe(ServerFeature.EDIT_READING_ORDER),
+            transform = ::Triple,
         )
 
     /**

@@ -134,7 +134,10 @@ class ProfileServerSupportTest :
             device.use(ben, bensServer.url, silent.bindings) {
                 koin.get<LocalPreferences>().initializeLocalPreferences()
                 comeBack()
-                koin.get<ServerAbilitiesStore>().serverAbilities.value?.version shouldBe OLD_VERSION
+                koin
+                    .get<ServerAbilitiesStore>()
+                    .serverAbilities.value
+                    ?.version shouldBe OLD_VERSION
 
                 // The real server behind it answers: it has no such book.
                 val error = refreshRatings()

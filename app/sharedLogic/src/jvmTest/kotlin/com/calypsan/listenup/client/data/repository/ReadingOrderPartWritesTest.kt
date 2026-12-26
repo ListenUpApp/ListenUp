@@ -411,7 +411,11 @@ class ReadingOrderPartWritesTest :
 
                 orders.create(SeriesId("saga"), "Mine").refusedByServer()
 
-                orders.observeReadingOrders().first().orders.map { it.name } shouldContainExactly ["Ultimate"]
+                orders
+                    .observeReadingOrders()
+                    .first()
+                    .orders
+                    .map { it.name } shouldContainExactly ["Ultimate"]
                 queuedKinds() shouldBe emptyList()
             }
         }

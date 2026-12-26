@@ -75,7 +75,7 @@ class DeviceCodeViewModel internal constructor(
      * Watched all along, so that nothing is asked again of a server that turns out to be too old. One that was never
      * reached may not be: asking it for a code finds out.
      */
-    private val isServerTooOld: Flow<Boolean> =
+    private val serverTooOld: Flow<Boolean> =
         availabilities
             .observe(ServerFeature.DEVICE_SIGN_IN)
             .map { it is FeatureAvailability.NeedsNewerServer }
@@ -83,7 +83,7 @@ class DeviceCodeViewModel internal constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<DeviceCodeUiState> =
-        combine(attempt, isServerTooOld) { _, isTooOld -> isTooOld }
+        combine(attempt, serverTooOld) { _, isTooOld -> isTooOld }
             .flatMapLatest { isTooOld -> flow { emit(if (isTooOld) DeviceCodeUiState.NotSupported else showCodes()) } }
             .distinctUntilChanged()
             .transformLatest { next ->

@@ -156,7 +156,11 @@ private fun NewOrderFooter(
                 enabled = state.makingOrders.isAvailable,
                 modifier = Modifier.padding(top = Spacing.md).fillMaxWidth().heightIn(min = MinTouchTarget),
             ) {
-                Icon(ListenUpIcons.AddFilled, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Icon(
+                    ListenUpIcons.AddFilled,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(state.newOrderLabel())
             }
