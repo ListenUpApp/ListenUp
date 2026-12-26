@@ -23,7 +23,7 @@ class AndroidNetworkMonitorCloseTest {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val graph = koinApplication { modules(module { single<Context> { context } }, platformStorageModule) }
         val _ = graph.koin.get<NetworkMonitor>()
-        shadowOf(connectivity).networkCallbacks.shouldHaveSize(1)
+        shadowOf(connectivity).networkCallbacks.shouldHaveSize(2)
 
         graph.close()
 

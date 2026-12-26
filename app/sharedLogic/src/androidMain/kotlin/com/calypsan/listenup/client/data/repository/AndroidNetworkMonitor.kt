@@ -11,9 +11,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The connectivity facts [AndroidNetworkMonitor] reads off one network: the system's **active**
- * network for [NetworkStatusPolicy.isOnline] and [NetworkStatusPolicy.isUnmetered], every connected
- * network for [NetworkStatusPolicy.isOnLocalNetwork].
+ * The connectivity facts [AndroidNetworkMonitor] reads off one network: the one the
+ * app's traffic goes over for [NetworkStatusPolicy.isOnline] and [NetworkStatusPolicy.isUnmetered],
+ * every connected network for [NetworkStatusPolicy.isOnLocalNetwork].
  *
  * [isValidated] is recorded but deliberately NOT used by [NetworkStatusPolicy] — see its KDoc.
  * Carrying it keeps the omission explicit rather than invisible.
@@ -26,7 +26,7 @@ internal data class NetworkFacts(
     val isLocalTransport: Boolean,
 ) {
     companion object {
-        /** No active network at all. */
+        /** No network at all. */
         val NONE =
             NetworkFacts(hasInternetRoute = false, isValidated = false, isUnmetered = false, isLocalTransport = false)
     }
@@ -34,8 +34,7 @@ internal data class NetworkFacts(
 
 /**
  * Turns [NetworkFacts] into the booleans [NetworkMonitor] exposes. Pure, so the decision is
- * testable without a `ConnectivityManager` (`:app:sharedLogic`'s androidHostTest lane has no
- * Robolectric).
+ * testable without a `ConnectivityManager`.
  *
  * **`NET_CAPABILITY_VALIDATED` is deliberately not required.** Android sets it only after its
  * captive-portal probe reaches the public internet. ListenUp servers are self-hosted, and the
@@ -51,8 +50,13 @@ internal data class NetworkFacts(
  * a route with nothing behind it costs one failed RPC, not a wedged client.
  */
 internal object NetworkStatusPolicy {
-    fun isOnline(facts: NetworkFacts): Boolean = facts.hasInternetRoute
+    /** [isBlocked]: Android keeps the app off the network, as it does soon after the app leaves the screen. */
+    fun isOnline(
+        facts: NetworkFacts,
+        isBlocked: Boolean,
+    ): Boolean = facts.hasInternetRoute && !isBlocked
 
+    /** Says nothing about [isOnline]'s block: a blocked app on Wi-Fi isn't waiting for Wi-Fi. */
     fun isUnmetered(facts: NetworkFacts): Boolean = facts.hasInternetRoute && facts.isUnmetered
 
     /**
@@ -60,20 +64,24 @@ internal object NetworkStatusPolicy {
      * with home Wi-Fi up but its internet down, Android routes over cellular, yet the server is
      * still on the Wi-Fi. Metering and validation are irrelevant to whether there is a LAN.
      */
-    fun isOnLocalNetwork(connected: List<NetworkFacts>): Boolean = connected.any { it.isLocalTransport }
+    fun isOnLocalNetwork(connected: Collection<NetworkFacts>): Boolean = connected.any { it.isLocalTransport }
 }
 
 /**
  * Android implementation of [NetworkMonitor] using ConnectivityManager.
  *
- * Registers a network callback and re-derives both flows from the system's **active** network on
- * every event. "Online" means the active network offers an internet ROUTE
- * (`NET_CAPABILITY_INTERNET`) — deliberately not that Android validated it; see
- * [NetworkStatusPolicy].
+ * "Online" means this app's own traffic has an internet ROUTE (`NET_CAPABILITY_INTERNET`) and Android lets the app use
+ * it now — deliberately not that Android validated the route; see [NetworkStatusPolicy]. Android cuts an app off its
+ * network a few seconds after it leaves the screen, and all it says on return is
+ * [ConnectivityManager.NetworkCallback.onBlockedStatusChanged].
+ *
+ * Everything comes from what the callbacks deliver, never from asking `ConnectivityManager` inside one: an answer read
+ * there may be out of date, and `getActiveNetwork` is null while the app is blocked, which says nothing about the
+ * network. See https://developer.android.com/reference/android/net/ConnectivityManager.NetworkCallback.
  *
  * Lifecycle: Should be created once and kept alive for the app's lifetime.
- * The network callback is registered in init and lives as long as the open profile: [stop] removes it. The system
- * allows an app only so many, so one left behind at every profile switch would end in a crash.
+ * The network callbacks are registered in init and live as long as the open profile: [stop] removes them. The system
+ * allows an app only so many, so ones left behind at every profile switch would end in a crash.
  *
  * @param context Application context for accessing ConnectivityManager
  */
@@ -85,69 +93,101 @@ class AndroidNetworkMonitor(
         context.getSystemService(Context.CONNECTIVITY_SERVICE)
             as ConnectivityManager
 
+    /** The network this app's traffic goes over: Wi-Fi, mobile data, or a VPN on top of either. */
+    private var route = currentRoute()
+
+    /** Whether Android keeps this app off [route]. */
+    private var isBlocked = false
+
+    /** Every connected network beneath a VPN, not only the one in use. */
+    private val connected = mutableMapOf<Network, NetworkFacts>()
+
     override val onlineFlow: StateFlow<Boolean>
-        field = MutableStateFlow(NetworkStatusPolicy.isOnline(activeNetworkFacts()))
+        field = MutableStateFlow(NetworkStatusPolicy.isOnline(route, isBlocked))
 
     override val onUnmeteredNetworkFlow: StateFlow<Boolean>
-        field = MutableStateFlow(NetworkStatusPolicy.isUnmetered(activeNetworkFacts()))
+        field = MutableStateFlow(NetworkStatusPolicy.isUnmetered(route))
 
     override val onLocalNetworkFlow: StateFlow<Boolean>
-        field = MutableStateFlow(NetworkStatusPolicy.isOnLocalNetwork(connectedNetworkFacts()))
+        field = MutableStateFlow(NetworkStatusPolicy.isOnLocalNetwork([route]))
 
-    private val networkCallback =
+    /**
+     * Follows the app's own route, VPNs included. A new route is always followed by its capabilities and then by
+     * whether it is blocked, so [isBlocked] stands until Android says otherwise.
+     */
+    private val routeCallback =
         object : ConnectivityManager.NetworkCallback() {
-            // All three callbacks re-derive from the ACTIVE network rather than from the
-            // network the callback happens to be about. On a device holding Wi-Fi plus
-            // cellular or a VPN, a capability change on the network the app is NOT using
-            // used to overwrite the process-wide answer.
-            override fun onAvailable(network: Network) = refresh()
-
-            override fun onLost(network: Network) = refresh()
-
             override fun onCapabilitiesChanged(
                 network: Network,
                 capabilities: NetworkCapabilities,
-            ) = refresh()
+            ) = routeChanged(factsOf(capabilities))
+
+            override fun onLost(network: Network) = routeChanged(NetworkFacts.NONE)
+
+            override fun onBlockedStatusChanged(
+                network: Network,
+                blocked: Boolean,
+            ) {
+                isBlocked = blocked
+                routeChanged(route)
+            }
+        }
+
+    /** Follows every network that could hold the server's LAN, whichever one the route goes over. */
+    private val connectedCallback =
+        object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities,
+            ) {
+                connected[network] = factsOf(capabilities)
+                connectedChanged()
+            }
+
+            override fun onLost(network: Network) {
+                connected -= network
+                connectedChanged()
+            }
         }
 
     init {
-        val request =
+        connectivityManager.registerDefaultNetworkCallback(routeCallback)
+        connectivityManager.registerNetworkCallback(
             NetworkRequest
                 .Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .build()
-
-        connectivityManager.registerNetworkCallback(request, networkCallback)
+                .build(),
+            connectedCallback,
+        )
     }
 
     override fun isOnline(): Boolean = onlineFlow.value
 
     /** Stops watching. The flows keep their last answer. Call it once. */
-    internal fun stop() = connectivityManager.unregisterNetworkCallback(networkCallback)
-
-    /** Re-derive the flows: online and unmetered from the active network, local from every network. */
-    private fun refresh() {
-        val facts = activeNetworkFacts()
-        onlineFlow.value = NetworkStatusPolicy.isOnline(facts)
-        onUnmeteredNetworkFlow.value = NetworkStatusPolicy.isUnmetered(facts)
-        onLocalNetworkFlow.value = NetworkStatusPolicy.isOnLocalNetwork(connectedNetworkFacts())
+    internal fun stop() {
+        connectivityManager.unregisterNetworkCallback(routeCallback)
+        connectivityManager.unregisterNetworkCallback(connectedCallback)
     }
 
-    /** The [NetworkFacts] of the system's active network, or [NetworkFacts.NONE] if there is none. */
-    private fun activeNetworkFacts(): NetworkFacts =
-        connectivityManager.activeNetwork?.let(::factsOf) ?: NetworkFacts.NONE
+    private fun routeChanged(facts: NetworkFacts) {
+        route = facts
+        onlineFlow.value = NetworkStatusPolicy.isOnline(route, isBlocked)
+        onUnmeteredNetworkFlow.value = NetworkStatusPolicy.isUnmetered(route)
+    }
 
-    /**
-     * The [NetworkFacts] of every connected network. `allNetworks` is deprecated from API 31 in
-     * favour of tracking callbacks, but it is still answered, and it is the one call that works the
-     * same on the API 30 floor and today.
-     */
-    @Suppress("DEPRECATION")
-    private fun connectedNetworkFacts(): List<NetworkFacts> = connectivityManager.allNetworks.mapNotNull(::factsOf)
+    private fun connectedChanged() {
+        onLocalNetworkFlow.value = NetworkStatusPolicy.isOnLocalNetwork(connected.values)
+    }
 
-    private fun factsOf(network: Network): NetworkFacts? {
-        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return null
-        return NetworkFacts(
+    /** The route before the first callback, so whoever asks right after start isn't told "offline". */
+    private fun currentRoute(): NetworkFacts =
+        connectivityManager
+            .getNetworkCapabilities(connectivityManager.activeNetwork)
+            ?.let(::factsOf)
+            ?: NetworkFacts.NONE
+
+    private fun factsOf(capabilities: NetworkCapabilities): NetworkFacts =
+        NetworkFacts(
             hasInternetRoute = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
             isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
             isUnmetered = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
@@ -155,5 +195,4 @@ class AndroidNetworkMonitor(
                 capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
         )
-    }
 }

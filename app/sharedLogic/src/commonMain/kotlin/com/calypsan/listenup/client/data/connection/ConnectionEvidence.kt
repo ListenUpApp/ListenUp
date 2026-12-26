@@ -72,6 +72,17 @@ internal class ConnectionEvidence {
     }
 
     /**
+     * Drop every failure so far, for when the device gets its network back: we try again rather than repeat an old
+     * verdict. That includes failures from while the device was online, so a server that really is down counts as
+     * reachable again until the next call to it fails.
+     */
+    fun forgetFailures() {
+        consecutiveFailures.value = 0
+        callsWhileOpen.value = 0
+        lastDownAt.value = null
+    }
+
+    /**
      * The timeout a call should actually run under, given what the transport has just proved.
      *
      * Evidence used to be write-only: the engine recorded that the socket was dead and then
