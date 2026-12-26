@@ -7,6 +7,7 @@ import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
 import com.calypsan.listenup.server.librarywrite.LibraryWriteBroker
 import com.calypsan.listenup.server.io.hashBytesSha256
 import com.calypsan.listenup.server.logging.loggerFor
+import com.calypsan.listenup.server.services.LibraryLayoutLock
 import com.calypsan.listenup.server.services.readBookPayloads
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
 import kotlin.time.Clock
@@ -52,6 +53,7 @@ class SidecarWriter(
     private val broker: LibraryWriteBroker,
     private val writeState: SidecarWriteStateRepository,
     private val settings: ServerSettingsRepository,
+    private val layoutLock: LibraryLayoutLock,
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
     private val debounceMs: Long = DEFAULT_DEBOUNCE_MS,
@@ -121,32 +123,41 @@ class SidecarWriter(
             val book = readBook(bookId) ?: return // deleted mid-window — nothing to write
             val sidecar = assembler.assemble(book, tagNamesFor(bookId))
             val bytes = SidecarJson.serialize(sidecar)
-            val bookDir = resolveBookDir(bookId) ?: return
-            val target = Path(bookDir, SIDECAR_FILENAME)
-            if (isAlreadyOnDisk(bookId, bytes, target)) {
-                synchronized(lock) { pendingRetry.remove(bookId) }
-                return
-            }
-            when (val written = broker.writeFile(target, bytes)) {
-                is AppResult.Success -> {
-                    writeState.save(
-                        bookId = bookId,
-                        contentHashHex = written.data.contentHashHex,
-                        writtenAtMs = clock.now().toEpochMilliseconds(),
-                    )
-                    synchronized(lock) { pendingRetry.remove(bookId) }
-                }
-
-                is AppResult.Failure -> {
-                    logger.warn { "sidecar write parked for retry book=$bookId err=${written.error.code}" }
-                    synchronized(lock) { pendingRetry.add(bookId) }
-                }
-            }
+            // The edit that queued this write often moves the book too. Finding the folder and writing into it
+            // under one lock keeps the move from landing in between, which would leave the file in the old folder.
+            layoutLock.withLock { writeIntoBookFolder(bookId, bytes) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "sidecar flush failed for book=$bookId — parked for retry" }
             synchronized(lock) { pendingRetry.add(bookId) }
+        }
+    }
+
+    private suspend fun writeIntoBookFolder(
+        bookId: String,
+        bytes: ByteArray,
+    ) {
+        val bookDir = resolveBookDir(bookId) ?: return
+        val target = Path(bookDir, SIDECAR_FILENAME)
+        if (isAlreadyOnDisk(bookId, bytes, target)) {
+            synchronized(lock) { pendingRetry.remove(bookId) }
+            return
+        }
+        when (val written = broker.writeFile(target, bytes)) {
+            is AppResult.Success -> {
+                writeState.save(
+                    bookId = bookId,
+                    contentHashHex = written.data.contentHashHex,
+                    writtenAtMs = clock.now().toEpochMilliseconds(),
+                )
+                synchronized(lock) { pendingRetry.remove(bookId) }
+            }
+
+            is AppResult.Failure -> {
+                logger.warn { "sidecar write parked for retry book=$bookId err=${written.error.code}" }
+                synchronized(lock) { pendingRetry.add(bookId) }
+            }
         }
     }
 

@@ -12,6 +12,7 @@ import com.calypsan.listenup.server.librarywrite.ancestorPruneOps
 import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.LibraryLayoutLock
+import com.calypsan.listenup.server.sidecar.SidecarWriter
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
@@ -59,9 +60,10 @@ class MoveManifestExecutor(
     private val bookRepository: BookRepository,
     private val layoutLock: LibraryLayoutLock,
 ) {
-    /** Moves [entry]'s files on disk, then rewrites the book's stored path. See the class KDoc for the ordering guarantee. */
-    suspend fun execute(entry: MovePlanEntry): AppResult<Unit> =
+    /** Moves [planned]'s files on disk, then rewrites the book's stored path. See the class KDoc for the ordering guarantee. */
+    suspend fun execute(planned: MovePlanEntry): AppResult<Unit> =
         layoutLock.withLock {
+            val entry = planned.withLateSidecar()
             refuseIfTheDatabaseDisagrees(entry)?.let { return@withLock it }
             refuseIfSomethingIsInTheWay(entry)?.let { return@withLock it }
             val moveResult = broker.executeManifest(manifestFor(entry))
@@ -157,6 +159,22 @@ class MoveManifestExecutor(
             // from what is on disk then; replaying this list later could find other files at its paths.
             resumeAfterReportedFailure = false,
         )
+}
+
+/**
+ * This entry, with the book's `listenup.json` added if it was written after the plan was made. A plan can
+ * wait its turn longer than that write does. Left out, the file would keep the old folder standing with
+ * nothing else in it, and the book would arrive without it.
+ */
+private fun MovePlanEntry.withLateSidecar(): MovePlanEntry {
+    val sidecar =
+        FileMove(from = Path(fromDir, SidecarWriter.SIDECAR_FILENAME), to = Path(toDir, SidecarWriter.SIDECAR_FILENAME))
+    val isLate =
+        isRelocation &&
+            files.none { it.from == sidecar.from } &&
+            SystemFileSystem.exists(sidecar.from) &&
+            !SystemFileSystem.exists(sidecar.to)
+    return if (isLate) copy(files = files + sidecar) else this
 }
 
 /** True when nothing is left at the source and the file is at its destination. */

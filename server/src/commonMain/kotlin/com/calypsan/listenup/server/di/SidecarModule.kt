@@ -26,6 +26,7 @@ fun sidecarModule(applicationScope: CoroutineScope): Module =
                 broker = get(),
                 writeState = get(),
                 settings = get(),
+                layoutLock = get(),
                 scope = applicationScope,
                 clock = get(),
             )
