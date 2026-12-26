@@ -91,6 +91,9 @@ class WhatClientsSendTest :
             ) {
                 (unnamed - NOT_CALLED_YET).shouldBeEmpty()
             }
+            withClue("Nothing joins NOT_CALLED_YET: an app that calls a service has to ask whether the server has it.") {
+                (NOT_CALLED_YET - setOf("EntityService", "WorldEventService")).shouldBeEmpty()
+            }
             withClue("These have a feature now, or are gone. Take them off NOT_CALLED_YET.") {
                 (NOT_CALLED_YET - unnamed.toSet()).shouldBeEmpty()
             }
@@ -174,7 +177,7 @@ private fun String.namesItsFeature(): Boolean = rpcNeeds(substringBefore('.'), s
 
 /**
  * The services of Story World, which no app offers, so nobody can set off a call to one. The first app that does needs
- * a `ServerFeature`, and then they leave this list. Nothing joins it.
+ * a `ServerFeature`, and then they leave this list: `StoryWorldIsNotOfferedYetRule` fails at its first screen.
  */
 private val NOT_CALLED_YET: Set<String> = ["EntityService", "WorldEventService"]
 
