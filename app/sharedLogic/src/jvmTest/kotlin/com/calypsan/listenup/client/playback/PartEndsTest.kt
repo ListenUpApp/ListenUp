@@ -209,6 +209,18 @@ class PartEndsTest :
             }
         }
 
+        test("a paused part that was made longer, picked again, plays to its new end") {
+            partSpec(serviceSaves = true) {
+                startService()
+                hears(firstStory, to = 50 * MIN)
+                pause()
+                story(firstStory, startMs = STORY_STARTS, endMs = 70 * MIN, name = "The Snow Queen")
+                session.session.partPlay.play(onRecord(firstStory))
+                testScope.runCurrent()
+                tracker.parts.soundingAs(tales)?.endMs shouldBe 70 * MIN
+            }
+        }
+
         test("paused in the end credits, it goes on from there, with no jump back to the place that was saved") {
             partSpec {
                 hears(lastStory, to = TALES_MS - 20_000)

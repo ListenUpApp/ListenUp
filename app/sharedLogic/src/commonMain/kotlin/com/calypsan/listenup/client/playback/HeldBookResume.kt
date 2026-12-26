@@ -109,6 +109,10 @@ internal class HeldBookResume(
         val part = parts.of(loaded.bookId)
         if (part != null && loaded.phase == PlayerPhase.Finished) return PlaybackStart.At(part.startMs)
         val isOver = newerPositionFromElsewhere(loaded.bookId)?.let(::isOver) == true || isAtItsEnd(loaded.bookId)
+        // Left for the finished book itself, which has not played since: a chapter picked from it is where that starts.
+        if (!isOver && loaded.phase == PlayerPhase.Finished && parts.isLeftUnplayed(loaded.bookId)) {
+            return if (loaded.isEngineBound) PlaybackStart.At(engine.positionMs.value) else pendingStart.value
+        }
         val pending = pendingStart.value.takeUnless { loaded.phase == PlayerPhase.Finished } ?: PlaybackStart.Resume
         return if (pending == PlaybackStart.Resume && !isOver && goesOn(loaded.bookId)) PlaybackStart.GoOn else pending
     }

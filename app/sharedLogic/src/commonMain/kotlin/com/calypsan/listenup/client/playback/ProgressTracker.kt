@@ -229,7 +229,7 @@ open class ProgressTracker(
         positionMs: Long,
         speed: Float,
     ): ReportedStart {
-        parts.started(bookId)
+        parts.started(bookId, positionMs)
         listen.begin(bookId, positionMs, speed)
         logger.info { "🎧 LISTENING SESSION STARTED: book=${bookId.value}, position=$positionMs, speed=$speed" }
         val savedPositionMs = rewoundStarts.placeToSave(bookId, positionMs, spendAtStart = true)
