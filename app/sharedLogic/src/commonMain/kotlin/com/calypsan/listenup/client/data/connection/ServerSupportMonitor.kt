@@ -46,10 +46,10 @@ private val LAST_JUDGED_BY_VERSION = Semver(major = 0, minor = 9, patch = 21)
  * noticed without restarting the app.
  *
  * While the app is connected and the server hasn't answered, it keeps asking, with a growing wait in between. A server
- * too old to list what it supports ([LAST_JUDGED_BY_VERSION]) is judged by the version its responses on this connection
- * carry ([sawVersion]) once it has left [QUESTIONS_BEFORE_VERSION_COUNTS] questions open, so that nothing waits for it forever; the questions go on, and
- * a real answer replaces that judgment. A newer one is never judged: it may well support what it was taken not to, and
- * an edit refused on such a guess is lost.
+ * too old to list what it supports ([LAST_JUDGED_BY_VERSION]) is judged by the version its responses on this
+ * connection carry ([sawVersion]) once it has left [QUESTIONS_BEFORE_VERSION_COUNTS] questions open, so that nothing
+ * waits for it forever; the questions go on, and a real answer replaces that judgment. A newer one is never judged: it
+ * may well support what it was taken not to, and an edit refused on such a guess is lost.
  *
  * It asks at the active address, which away from home is the remote one.
  */
@@ -89,8 +89,8 @@ internal class ServerSupportMonitor(
     }
 
     /**
-     * A response carried [version]. It counts for the connection that is open now and no other: before the next one opens
-     * the server may have been updated, and on an iPhone opening it tells no version.
+     * A response carried [version]. It counts for the connection that is open now and no other: before the next one
+     * opens the server may have been updated, and on an iPhone opening it tells no version.
      */
     fun sawVersion(version: String) {
         val engine = engineState.value
