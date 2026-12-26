@@ -9,11 +9,12 @@ import com.calypsan.listenup.server.io.listDirectory
 import com.calypsan.listenup.server.scanner.inference.FileTypeRules
 import com.calypsan.listenup.server.scanner.inference.MultiDiscPattern
 import com.calypsan.listenup.server.scanner.inference.SkipRules
+import com.calypsan.listenup.server.scanner.pipeline.WalkedEntry
+import com.calypsan.listenup.server.scanner.pipeline.walkedEntry
 import com.calypsan.listenup.server.sidecar.SidecarWriter
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
-import kotlinx.io.files.SystemFileSystem
 
 /** What the scanner may ask about the library's books, which are not its own to read. */
 fun interface RecordedBooks {
@@ -43,6 +44,7 @@ internal class ScanIssueRecheck private constructor(
         val path: Path,
     )
 
+    private val rootPaths = roots.map { it.path }
     private val listings = mutableMapOf<Path, List<Path>?>()
 
     /** False when the folder at [relPath] is gone, or was reported for having no audio and that is no longer a problem. */
@@ -63,12 +65,21 @@ internal class ScanIssueRecheck private constructor(
         // The mount point of a share that is not mounted is an empty folder: it says nothing about the library.
         if (children(root.path).isNullOrEmpty()) return true
         var place = root.path
+        val foldersAbove = mutableListOf<Path>()
         for (segment in relPath.split('/')) {
+            if (place != root.path) foldersAbove += place
             val inside = children(place) ?: return true
             place = inside.firstOrNull { it.name == segment } ?: return false
         }
-        return reason != ScanIssueReason.NO_RECOGNIZED_AUDIO || stillLacksAudio(root, place, relPath)
+        if (reason != ScanIssueReason.NO_RECOGNIZED_AUDIO) return true
+        // A folder without audio belongs to the book above it, if there is one: the grouper's rollup rule
+        // (see scanner/pipeline/Grouper.kt). Audio loose in the library folder adopts nothing.
+        return foldersAbove.none { hasAudio(it) } && stillLacksAudio(root, place, relPath)
     }
+
+    private suspend fun hasAudio(folder: Path): Boolean = ownFileNames(folder).orEmpty().any(::isAudio)
+
+    private fun isAudio(name: String): Boolean = FileTypeRules.classify(name) == FileType.AUDIO
 
     /**
      * True when the folder still holds files of its own and none is audio. A folder left with only the
@@ -82,7 +93,7 @@ internal class ScanIssueRecheck private constructor(
     ): Boolean {
         val names = ownFileNames(folder) ?: return true
         return when {
-            names.any { FileTypeRules.classify(it) == FileType.AUDIO } -> false
+            names.any(::isAudio) -> false
             names.any { it != SidecarWriter.SIDECAR_FILENAME } -> true
             else -> books.isRecordedAt(folderId = root.folderId, rootRelPath = relPath)
         }
@@ -90,19 +101,20 @@ internal class ScanIssueRecheck private constructor(
 
     /** The files a scan counts as [folder]'s own, disc folders' included, or null when one cannot be read. */
     private suspend fun ownFileNames(folder: Path): List<String>? {
-        val names = mutableListOf<String>()
-        for (child in children(folder) ?: return null) {
-            when {
-                SkipRules.shouldSkipByName(child) -> Unit
-                !isDirectory(child) -> names += child.name
-                MultiDiscPattern.matches(child.name) -> names += (children(child) ?: return null).map { it.name }
-            }
-        }
-        return names
+        val entries = walked(folder) ?: return null
+        val discs =
+            entries.filter { [path, entry] -> entry == WalkedEntry.Folder && MultiDiscPattern.matches(path.name) }
+        val files = entries + discs.flatMap { [disc, _] -> walked(disc) ?: return null }
+        if (files.any { [_, entry] -> entry == WalkedEntry.Unreadable }) return null
+        return files.filter { [_, entry] -> entry is WalkedEntry.File }.map { [path, _] -> path.name }
     }
 
-    private suspend fun isDirectory(path: Path): Boolean =
-        withContext(fileIoDispatcher) { SystemFileSystem.metadataOrNull(path)?.isDirectory == true }
+    /** What a scan makes of each entry of [folder], or null when it cannot be listed. */
+    private suspend fun walked(folder: Path): List<Pair<Path, WalkedEntry>>? =
+        withContext(fileIoDispatcher) {
+            if (SkipRules.hasIgnoreSentinel(folder)) return@withContext []
+            children(folder)?.map { it to walkedEntry(it, rootPaths) }
+        }
 
     private suspend fun children(directory: Path): List<Path>? =
         listings.getOrPut(directory) {

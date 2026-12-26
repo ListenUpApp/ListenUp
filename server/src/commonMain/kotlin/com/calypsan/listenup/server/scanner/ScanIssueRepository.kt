@@ -77,7 +77,7 @@ class ScanIssueRepository(
     /**
      * Records each of [sightings] that still holds once no move is under way. The walk behind them ran
      * without [layoutLock], so it can have caught a book halfway to its new folder and found the old one,
-     * or the new one, without audio.
+     * or the new one, without audio. The library's next scan waits here too, for as long as the lock is held.
      */
     internal suspend fun recordStanding(
         libraryId: LibraryId,
@@ -113,15 +113,18 @@ class ScanIssueRepository(
      * The open issues, less those that are over, which are forgotten here. A scan clears an issue only by
      * importing its folder, and a folder that is gone is never imported. Asking on every read also covers
      * issues recorded by earlier versions. It does not wait for a move under way: that could hold the inbox
-     * up for minutes.
+     * up for minutes. Each is forgotten as soon as it is known to be over, so a read cut short still helps the
+     * next one.
      */
     override suspend fun listOpen(libraryId: LibraryId): List<ScanIssue> {
         val open = readOpen(libraryId)
         if (open.isEmpty()) return open
         val recheck = ScanIssueRecheck.of(db, books)
-        val [standing, over] = open.partition { recheck.stillStands(it.rootRelPath, it.reason) }
-        over.forEach { clear(libraryId, it.rootRelPath) }
-        return standing
+        return open.filter { issue ->
+            val stands = recheck.stillStands(issue.rootRelPath, issue.reason)
+            if (!stands) clear(libraryId, issue.rootRelPath)
+            stands
+        }
     }
 
     private suspend fun readOpen(libraryId: LibraryId): List<ScanIssue> =
