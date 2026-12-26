@@ -21,6 +21,17 @@ struct ReadingOrderMakingTests {
         #expect(SeriesOrderPage(ready).editable?.pick == (canEdit ? Page.ultimatePick : nil))
     }
 
+    /// An order made there could never be filled, so New stays where it is and says why.
+    @Test func aServerTooOldToFillAnOrderGraysNew() {
+        let old = FeatureAvailabilityNeedsNewerServer(
+            neededVersion: "0.9.21", serverVersion: "0.9.10", isAdmin: false
+        )
+        let grayed = making(Page.ready(canMakeOrders: true, makingOrders: old))
+        #expect(grayed.isOffered)
+        #expect(grayed.availability.reason == "Needs ListenUp server 0.9.21 or newer")
+        #expect(making(Page.ready(canMakeOrders: true)).availability == .available)
+    }
+
     /// An order the reader may edit is in the menu, but it isn't the one showing.
     @Test func anEditableOrderThatIsNotShowingIsNotOffered() {
         var page = SeriesOrderPage(Page.ready(order: Page.following(canEdit: true)))

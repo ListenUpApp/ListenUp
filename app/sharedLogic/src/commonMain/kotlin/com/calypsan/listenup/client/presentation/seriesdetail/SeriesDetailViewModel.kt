@@ -1,6 +1,9 @@
 package com.calypsan.listenup.client.presentation.seriesdetail
 
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.dto.auth.Permission
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.domain.BookProgress
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -73,6 +76,7 @@ class SeriesDetailViewModel internal constructor(
     permissionsRepository: PermissionsRepository,
     userRepository: UserRepository,
     networkMonitor: NetworkMonitor,
+    availabilities: FeatureAvailabilities,
     seriesEditRepository: SeriesEditRepository,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
@@ -101,12 +105,17 @@ class SeriesDetailViewModel internal constructor(
     /** The "New reading order" dialog, while it is open. */
     private val newOrderDialog = MutableStateFlow<NewOrderUi?>(null)
 
-    /** Whether the reader may edit the series (Edit metadata), and whether the server can be reached to do it. */
-    private val hierarchyAccess: Flow<Pair<Boolean, Boolean>> =
+    /**
+     * Whether the reader may edit the series (Edit metadata), whether the server can be reached to do it, and whether
+     * it is up to making orders. An order can be made on a server that takes no books into it, so that is what is asked.
+     */
+    private val serverAccess: Flow<Triple<Boolean, Boolean, FeatureAvailability>> =
         combine(
             permissionsRepository.observeCan(Permission.EDIT_METADATA),
             networkMonitor.onlineFlow,
-        ) { canEdit, online -> canEdit to online }
+            availabilities.observe(ServerFeature.EDIT_READING_ORDER),
+            ::Triple,
+        )
 
     /**
      * Whether this screen has already asked for a missing series cover. Read and written only from
@@ -127,13 +136,14 @@ class SeriesDetailViewModel internal constructor(
                         flow = observePage(seriesRepository, id),
                         flow2 = playbackPositionRepository.observeAll(),
                         flow3 = folds,
-                        flow4 = hierarchyAccess,
+                        flow4 = serverAccess,
                         flow5 = newOrderDialog,
-                    ) { page, positions, folds, [canEdit, online], newOrder ->
+                    ) { page, positions, folds, [canEdit, online, makingOrders], newOrder ->
                         if (page != null) {
                             buildReadyState(page, positions, folds).copy(
                                 canEditMetadata = canEdit,
                                 isOnline = online,
+                                makingOrders = makingOrders,
                                 newOrder = newOrder?.takeIf { page.canMakeOrders },
                             )
                         } else {
@@ -568,6 +578,8 @@ sealed interface SeriesDetailUiState {
         val order: SeriesOrderUi = SeriesOrderUi(),
         /** Whether the reader may make reading orders. "New reading order" is there only then. */
         val canMakeOrders: Boolean = false,
+        /** Whether the server is up to it. While it isn't, "New reading order" is grayed and says why. */
+        val makingOrders: FeatureAvailability = FeatureAvailability.Available,
         /** The "New reading order" dialog, while it is open. */
         val newOrder: NewOrderUi? = null,
         /** The new books the maker of the order showing is told about; null when there are none to mention. */

@@ -37,11 +37,13 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.components.AdaptiveSheet
 import com.calypsan.listenup.client.design.components.ListenUpSearchField
+import com.calypsan.listenup.client.design.components.UnavailableControl
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.design.util.isSheetTooShortForFixedParts
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
 import listenup.composeapp.generated.resources.Res
@@ -145,16 +147,29 @@ private fun NewOrderFooter(
         if (state.order.groups.isEmpty()) {
             SheetNote(stringResource(Res.string.series_order_none_yet, state.seriesName))
         }
-        FilledTonalButton(
-            onClick = {
-                haptics.press()
-                onNewOrder()
-            },
-            modifier = Modifier.padding(top = Spacing.md).fillMaxWidth().heightIn(min = MinTouchTarget),
-        ) {
-            Icon(ListenUpIcons.AddFilled, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(state.newOrderLabel())
+        val button = @Composable {
+            FilledTonalButton(
+                onClick = {
+                    haptics.press()
+                    onNewOrder()
+                },
+                enabled = state.makingOrders.isAvailable,
+                modifier = Modifier.padding(top = Spacing.md).fillMaxWidth().heightIn(min = MinTouchTarget),
+            ) {
+                Icon(ListenUpIcons.AddFilled, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(state.newOrderLabel())
+            }
+        }
+        if (state.makingOrders.isAvailable) {
+            button()
+        } else {
+            UnavailableControl(
+                name = state.newOrderLabel(),
+                availability = state.makingOrders,
+                modifier = Modifier.fillMaxWidth(),
+                control = button,
+            )
         }
         if (state.order.groups.isNotEmpty()) {
             Row(

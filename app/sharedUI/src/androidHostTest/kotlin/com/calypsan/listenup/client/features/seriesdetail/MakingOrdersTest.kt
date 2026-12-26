@@ -25,12 +25,14 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.features.shell.components.GlobalErrorSnackbar
 import com.calypsan.listenup.client.presentation.seriesdetail.NewBooksNudgeUi
 import com.calypsan.listenup.client.presentation.seriesdetail.NewOrderUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 import com.calypsan.listenup.client.testing.AtFontScale
 import com.calypsan.listenup.client.testing.assertTouchTargetAtLeast
+import com.calypsan.listenup.client.testing.setOptionContent
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
 import io.kotest.matchers.comparables.shouldBeLessThan
@@ -41,6 +43,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private const val NEEDS_NEWER = "Needs ListenUp server 0.9.21 or newer"
 
 /** What the series page adds for someone who may make or change reading orders, and hides from everyone else. */
 @RunWith(RobolectricTestRunner::class)
@@ -212,6 +216,42 @@ class MakingOrdersTest {
 
         composeRule.onNode(hasSetTextAction()).assertTextContains("My way")
         calls.filterNot { it == "clearError" } shouldBe []
+    }
+
+    // ── A server that takes no books into an order ──────────────────────────────
+
+    @Test
+    fun `on a server too old to fill an order the + is grayed and explains`() {
+        renderOnOldServer(Cosmere.parentPage())
+
+        composeRule.onNodeWithText(NEEDS_NEWER).assertExists()
+        composeRule.onNodeWithContentDescription("New reading order").assertTouchTargetAtLeast().performClick()
+
+        composeRule.onNodeWithText("New reading order needs a newer server").assertExists()
+        calls shouldBe []
+    }
+
+    @Test
+    fun `on a server too old to fill an order the sheet's button is grayed and explains`() {
+        renderOnOldServer(CosmereOrders.offered)
+        openSheet()
+
+        composeRule.onNodeWithText(NEEDS_NEWER, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasClickAction() and hasText("New reading order")).performClick()
+
+        composeRule.onNodeWithText("New reading order needs a newer server").assertExists()
+        composeRule.onNodeWithText("Reading orders").assertExists()
+        calls shouldBe []
+    }
+
+    private fun renderOnOldServer(state: SeriesDetailUiState.Ready) {
+        val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", "0.9.10", isAdmin = false)
+        page = state.forMaker().copy(makingOrders = tooOld)
+        composeRule.setOptionContent {
+            ListenUpTheme(dynamicColor = false) {
+                SeriesDetailContent(page, {}, {}, {}, {}, {}, {}, hierarchy)
+            }
+        }
     }
 
     // ── Edit ────────────────────────────────────────────────────────────────────

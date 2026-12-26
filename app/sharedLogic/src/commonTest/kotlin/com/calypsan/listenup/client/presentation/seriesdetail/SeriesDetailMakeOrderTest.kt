@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrders
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
@@ -48,6 +49,16 @@ class SeriesDetailMakeOrderTest :
                 advanceUntilIdle()
                 page.ready.canMakeOrders shouldBe false
                 page.ready.newOrder.shouldBeNull()
+            }
+        }
+
+        test("on a server that takes no books into an order, making one stays on the page and says why") {
+            runTest {
+                val tooOld = FeatureAvailability.NeedsNewerServer("0.9.21", "0.9.10", isAdmin = false)
+                val page = openPage("cosmere", ReadingOrders(), access = mayMake(), makingOrders = tooOld)
+
+                page.ready.canMakeOrders shouldBe true
+                page.ready.makingOrders shouldBe tooOld
             }
         }
 

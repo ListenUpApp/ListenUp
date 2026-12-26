@@ -6,6 +6,10 @@ struct SeriesOrderActions {
     let showAll: () -> Void
     /// Ask for a new order's name.
     var makeNew: (() -> Void)?
+    /// Whether the connected server is up to new orders. While it isn't, the item is grayed over the reason.
+    var makingAvailability = OptionAvailability.available
+    /// Say more about that reason.
+    var explainMaking: () -> Void = {}
     /// Open the editor of the order with this id.
     var edit: (String) -> Void = { _ in }
 }
@@ -41,6 +45,10 @@ struct SeriesOrderMenu: View {
                 if let makeNew = actions.makeNew {
                     Button(
                         SeriesOrderText.makeNew(for: order.newOrderSeriesName), systemImage: "plus", action: makeNew
+                    )
+                    .disabled(!actions.makingAvailability.isAvailable)
+                    UnavailableReasonMenuItem(
+                        availability: actions.makingAvailability, explain: actions.explainMaking
                     )
                 }
                 if let editable = order.editable, case .userMade(let orderId) = editable.pick {
