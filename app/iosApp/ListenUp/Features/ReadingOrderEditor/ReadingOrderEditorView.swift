@@ -140,7 +140,7 @@ private struct ReadingOrderEditorList: View {
         // The question opens from the delete button, so the button stays put while the count is on its way.
         .scrollDisabled(observer.isCountingFollowers)
         .serverSupportSheet(
-            .label(String(localized: "server_support.option_order_editing")), observer.editing,
+            .label(String(localized: "server_support.option_order_editing")), observer.booksEditing,
             isPresented: $isExplainingEditing
         )
     }
@@ -165,7 +165,9 @@ private struct ReadingOrderEditorList: View {
 
     private var booksSection: some View {
         Section(ReadingOrderEditorText.booksHeading(observer.rows.count)) {
-            ExplainedOption(.label(String(localized: "series.order_add_books_ios")), observer.editing) { explain in
+            ExplainedOption(
+                .label(String(localized: "series.order_add_books_ios")), observer.booksEditing
+            ) { explain in
                 if let explain {
                     unavailableAddBooks(explain)
                 } else {
@@ -184,12 +186,12 @@ private struct ReadingOrderEditorList: View {
                 ReadingOrderEditorRow(row: row)
                     .id(ReadingOrderReveal.Place.row(row.id))
                     .contextMenu {
-                        Group { edits(of: row) }.disabled(!observer.editing.isAvailable)
+                        Group { edits(of: row) }.disabled(!observer.booksEditing.isAvailable)
                         whyNoEdits
                     }
                     // VoiceOver lists what a row can do, so it hears the reason instead of moves that do nothing.
                     .accessibilityActions {
-                        if observer.editing.isAvailable { edits(of: row) } else { whyNoEdits }
+                        if observer.booksEditing.isAvailable { edits(of: row) } else { whyNoEdits }
                     }
                     .accessibilityFocused($focus, equals: .row(row.id))
                     // `disabled` leaves the list's own handles and buttons working.
@@ -219,19 +221,19 @@ private struct ReadingOrderEditorList: View {
                 insertBadge.opacity(UnavailableStyle.opacity)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Color.primary)
-                    UnavailableReason(availability: observer.editing)
+                    UnavailableReason(availability: observer.booksEditing)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .speaksReason(title, availability: observer.editing)
+        .speaksReason(title, availability: observer.booksEditing)
     }
 
     /// Why the edits of a row are grayed; nothing while they work.
     private var whyNoEdits: some View {
-        UnavailableReasonMenuItem(availability: observer.editing) { isExplainingEditing = true }
+        UnavailableReasonMenuItem(availability: observer.booksEditing) { isExplainingEditing = true }
     }
 
     private var deleteSection: some View {

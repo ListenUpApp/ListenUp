@@ -62,7 +62,7 @@ struct ReadingOrderEditsTests {
         )
         let observer = observer(Fixture.ready(editing: old))
         #expect(!observer.canEditBooks)
-        #expect(observer.editing.reason == "Needs ListenUp server 0.9.21 or newer")
+        #expect(observer.booksEditing.reason == "Needs ListenUp server 0.9.21 or newer")
         observer.typeName("Publication order")
         observer.commitName()
         #expect(edits.calls == [.commitName("Publication order")])

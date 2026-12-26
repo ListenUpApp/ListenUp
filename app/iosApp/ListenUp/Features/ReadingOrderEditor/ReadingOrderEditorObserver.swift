@@ -16,7 +16,7 @@ final class ReadingOrderEditorObserver {
     private(set) var rows: [ReadingOrderRow] = []
     private(set) var isOnline = true
     /// Whether the connected server takes books added, moved and removed.
-    private(set) var editing = OptionAvailability.available
+    private(set) var booksEditing = OptionAvailability.available
     private(set) var deletion: ReadingOrderDeletion?
     /// The list of books to add is open.
     private(set) var isAddingBooks = false
@@ -53,7 +53,7 @@ final class ReadingOrderEditorObserver {
     /// Not while the followers are counted either: the list of books would cover the button the question opens from.
     var canAddBooks: Bool { !isCountingFollowers && !isDeleting }
     /// Whether the books can be moved and removed.
-    var canEditBooks: Bool { editing.isAvailable && !isDeleting }
+    var canEditBooks: Bool { booksEditing.isAvailable && !isDeleting }
 
     /// The reader's own delete, said once: whichever comes first of the order going and the event saying so. The sheet
     /// closes on the one and may never hear the other.
@@ -216,7 +216,7 @@ final class ReadingOrderEditorObserver {
         showLatestRows()
         showReturned(since: before)
         isOnline = ready.isOnline
-        editing = OptionAvailability(ready.editing)
+        booksEditing = OptionAvailability(ready.editing)
         let (wasDeleting, wasCounting) = (isDeleting, isCountingFollowers)
         deletion = ready.deletion.map { ReadingOrderDeletion($0, orderName: savedName) }
         if isCountingFollowers, !wasCounting { announce(String(localized: "common.accessibility_loading")) }
