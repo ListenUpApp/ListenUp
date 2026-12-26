@@ -26,6 +26,9 @@ internal class PartEnd(
         if (part.isAtEnd(transport.bookRelativePositionMs())) stopAtTheEndOf(part)
     }
 
+    /** Ends the part that plays, with nothing more of it to hear. Answers which it was, or null when the book itself plays. */
+    fun end(): PlayingPart? = transport.playingPart()?.also(::stopAtTheEndOf)
+
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         if (!isPlaying) return
         watchForTheEnd()

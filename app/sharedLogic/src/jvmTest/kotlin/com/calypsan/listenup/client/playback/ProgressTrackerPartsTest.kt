@@ -41,6 +41,7 @@ class ProgressTrackerPartsTest :
                 stored().readingOrderEntryId shouldBe "first"
 
                 tracker.parts.chooseBook(WINTER_TALES, atMs = 1)
+                tracker.parts.settle(WINTER_TALES, null)
                 starts(at = 25_000)
                 stored().readingOrderEntryId.shouldBeNull()
             }
@@ -102,6 +103,25 @@ class ProgressTrackerPartsTest :
                     stored().positionMs shouldBe HOUR
                     stored().readingOrderEntryId shouldBe "last"
                     tracker.isListeningTo(WINTER_TALES) shouldBe false
+                }
+            }
+
+            test("ending once a failure has paused it goes back to its start, and is told only once") {
+                partsSpec {
+                    plays(last, at = HOUR)
+                    pauses(at = BOOK_MS - 500)
+
+                    tracker.onPartEnded(last)
+                    advanceUntilIdle()
+                    stored().positionMs shouldBe HOUR
+                    stored().isFinished shouldBe false
+
+                    // Another device moves on; the player here is let go of, and says once more that the audio is over.
+                    val elsewhere = PlaybackUpdate.PeriodicUpdate(HOUR + 90_000, speed = 1f, readingOrderEntryId = "last")
+                    positions.savePlaybackState(WINTER_TALES, elsewhere) shouldBe AppResult.Success(Unit)
+                    tracker.onBookFinished(WINTER_TALES, positionMs = BOOK_MS - 1, durationMs = BOOK_MS)
+                    advanceUntilIdle()
+                    stored().positionMs shouldBe HOUR + 90_000
                 }
             }
 
@@ -173,6 +193,7 @@ class ProgressTrackerPartsTest :
                 stored().positionMs shouldBe 40_000
                 stored().readingOrderEntryId shouldBe "first"
 
+                tracker.parts.settle(WINTER_TALES, last)
                 starts(at = HOUR)
                 stored().readingOrderEntryId shouldBe "last"
             }
@@ -183,6 +204,7 @@ class ProgressTrackerPartsTest :
                 plays(first, at = 5_000)
                 pauses(at = 40_000)
                 tracker.parts.choose(last)
+                tracker.parts.settle(WINTER_TALES, last)
                 tracker.noteStartOffset(WINTER_TALES, startMs = HOUR, resumedFromMs = HOUR)
 
                 tracker.onSeek(WINTER_TALES, BOOK_MS - 5_000, speed = 1f, durationMs = BOOK_MS)

@@ -107,6 +107,20 @@ class PartEndsTest :
             }
         }
 
+        test("a stream that breaks in the last second ends the part: Play starts it over, clear of the broken audio") {
+            partSpec(serviceSaves = true) {
+                startService()
+                hears(lastStory, to = TALES_MS - 500)
+                streamBreaksAtTheEndOf(onRecord(lastStory))
+                restsUnfinishedAt(STORY_ENDS)
+
+                session.session.playPause()
+                testScope.runCurrent()
+                player.positionMs.value shouldBe STORY_ENDS
+                session.loaded.phase shouldBe PlayerPhase.Playing
+            }
+        }
+
         context("the listening history") {
             test("ends a part where it was heard to, not where the player was put back to") {
                 partSpec(keepsHistory = true) {

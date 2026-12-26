@@ -96,6 +96,31 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
+    fun `a part that has ended is kept ready as long as a book that has`() =
+        withRig {
+            playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
+            plays()
+            playerPositionMs = LATER_PLACE_MS
+            pauses()
+
+            test.advanceTimeBy(PlaybackBookkeeper.IDLE_TIMEOUT_LONG - 1.minutes)
+            idleStops shouldBe 0
+            test.advanceTimeBy(2.minutes)
+            idleStops shouldBe 1
+        }
+
+    @Test
+    fun `a part paused on the way is let go of like any pause`() =
+        withRig {
+            playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
+            plays()
+            pauses()
+
+            test.advanceTimeBy(PlaybackBookkeeper.IDLE_TIMEOUT_SHORT + 1.minutes)
+            idleStops shouldBe 1
+        }
+
+    @Test
     fun `a finished book playing before it was known is a re-listen from the first tick`() =
         withRig(isFinished = true) {
             playsBeforeTheBookIsKnown()
@@ -460,6 +485,13 @@ private class BookkeeperRig(
     /** The book whose listen a failure broke off, as the app's session tells it. */
     var brokenOffByFailure: BookId? = null
 
+    /** The part of the book that plays, if only that does. */
+    var playingPart: PlayingPart? = null
+
+    /** How often the service stopped itself for want of use. */
+    var idleStops = 0
+        private set
+
     /** How often the end of a part was looked for. */
     var partEndChecks = 0
         private set
@@ -507,13 +539,17 @@ private class BookkeeperRig(
 
                     override fun localPlayer(): ExoPlayer? = null
 
+                    override fun playingPart(): PlayingPart? = playingPart
+
                     override fun checkPartEnd() {
                         partEndChecks++
                     }
 
                     override fun announceIdleRelease() = Unit
 
-                    override fun stopService() = Unit
+                    override fun stopService() {
+                        idleStops++
+                    }
                 },
             serviceScope = serviceScope,
             transport = transport,
@@ -541,6 +577,7 @@ private class BookkeeperRig(
             errorHandler = errorHandler,
             progressTracker = progressTracker,
             playbackManager = playbackManager,
+            endPart = { playingPart },
             onSeek = { _, _ -> },
         )
     val cast: Player.Listener = CastPlaybackListener(bookkeeper)
@@ -601,6 +638,7 @@ private class BookkeeperRig(
             currentBookId = BOOK,
             bookPositionMs = playerPositionMs,
             bookDurationMs = DURATION_MS,
+            endPart = { null },
             onShowError = {},
         )
 

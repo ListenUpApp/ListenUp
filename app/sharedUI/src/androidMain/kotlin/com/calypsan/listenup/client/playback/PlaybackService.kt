@@ -317,6 +317,7 @@ class PlaybackService :
                 errorHandler = errorHandler,
                 progressTracker = progressTracker,
                 playbackManager = playbackManager,
+                endPart = { partEnd.end() },
                 onSeek = listeningEventRecorder::onSeek,
             )
         player =

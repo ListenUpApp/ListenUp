@@ -77,6 +77,26 @@ class PartEndTest :
             rig.positionMs shouldBe part.stopMs
         }
 
+        test("audio that breaks in its last moment leaves it at its end, and the app is told so") {
+            val rig = PartEndRig(part, positionMs = 149_500)
+            rig.plays()
+            rig.partEnd.end() shouldBe part
+            rig.playWhenReady shouldBe false
+            rig.positionMs shouldBe part.stopMs
+            rig.published shouldBe part.stopMs
+        }
+
+        test("at three times the speed, it stops at the first poll past the end") {
+            val rig = PartEndRig(part, positionMs = 148_500)
+            rig.plays()
+            repeat(3) {
+                rig.positionMs += 750
+                rig.partEnd.check()
+            }
+            rig.pausedAt shouldBe [150_000L]
+            rig.positionMs shouldBe part.stopMs
+        }
+
         test("the book itself is never stopped, nor once the listener has left the part") {
             val rig = PartEndRig(part, positionMs = 60_000)
             rig.plays()

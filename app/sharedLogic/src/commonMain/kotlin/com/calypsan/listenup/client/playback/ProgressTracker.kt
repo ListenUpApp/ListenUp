@@ -726,18 +726,41 @@ open class ProgressTracker(
             return false
         }
         val part = parts.partAt(bookId, positionMs)
-        if (part == null) {
-            markFinished(bookId, finalPositionMs = durationMs)
-        } else {
+        when {
+            part == null -> {
+                markFinished(bookId, finalPositionMs = durationMs)
+            }
+
             // The audio can run out a moment before the length the book is said to have.
-            onPlaybackPaused(
-                bookId = bookId,
-                positionMs = if (part.endsInCredits) part.stopMs else positionMs,
-                speed = getCurrentSpeed(),
-                durationMs = durationMs,
-            )
+            part.endsInCredits -> {
+                onPartEnded(part)
+            }
+
+            else -> {
+                onPlaybackPaused(
+                    bookId = bookId,
+                    positionMs = positionMs,
+                    speed = getCurrentSpeed(),
+                    durationMs = durationMs,
+                )
+            }
         }
         return true
+    }
+
+    /**
+     * [part] is over: there is nothing more to hear of it, whether it was heard to its end or its audio broke in the last
+     * moment. A player that failed there has reported a pause first, short of the end, so what that saved gives way.
+     */
+    fun onPartEnded(part: PlayingPart) {
+        val bookId = part.bookId
+        val resting = listen.paused(bookId)
+        // Told before: a player that is let go of reports its end once more, and another device may have moved on.
+        if (resting != null && part.isAtEnd(resting.positionMs)) return
+        val speed = getCurrentSpeed()
+        listen.rest(bookId, part.stopMs)
+        val place = KeptPlace(part.placeToSave(part.stopMs), part.entryId.value)
+        places.later(bookId) { savePosition(bookId, place.listenedTo(speed)) }
     }
 
     /**
