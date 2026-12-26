@@ -216,7 +216,10 @@ internal class JumpRig(
         )
     val server = HeldServer()
 
-    /** The tracker's clock, which only [heard] moves. */
+    /** When set, the player can't be given a book before this completes: Android's controller is still connecting. */
+    var playerIsReached: CompletableDeferred<Unit>? = null
+
+    /** The time, which only [heard] and [idle] move. */
     private var clockMs = 1_000_000L
     private val recorder =
         ListeningEventRecorder(
@@ -260,7 +263,7 @@ internal class JumpRig(
                     )
                 ManagedPlayerEngine(
                     playbackManager = manager,
-                    playbackController = AudioPlayerController(player, manager),
+                    playbackController = reachedLate(AudioPlayerController(player, manager)),
                     startGate = if (inBrowser) BrowserStartGate(player) else NoPlaybackStartGate,
                     progressTracker = tracker,
                     outputRoute = NoOutputRoute,
@@ -270,7 +273,7 @@ internal class JumpRig(
             positionRepository = positions,
             playingParts = { tracker.parts },
             partsOnRecord = realPartsOnRecord(db),
-        )
+        ).also { it.nowMs = clockMs }
     val jump =
         PlaceJump(
             session = session.session,
@@ -291,6 +294,14 @@ internal class JumpRig(
         session.auth.authState.value = AuthState.Authenticated(UserId("u2"), SessionId("s2"))
         testScope.runCurrent()
     }
+
+    private fun reachedLate(controller: PlaybackController): PlaybackController =
+        object : PlaybackController by controller {
+            override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) {
+                playerIsReached?.await()
+                controller.startPlayback(prepareResult)
+            }
+        }
 
     private var isServiceUp = false
     private var callsSettled = 0
@@ -321,7 +332,7 @@ internal class JumpRig(
 
     /** The loaded book plays on for [ms]. */
     fun heard(ms: Long) {
-        clockMs += ms
+        idle(ms)
         player.advancePosition(player.positionMs.value + ms)
         testScope.runCurrent()
         if (isServiceUp) tracker.onPositionUpdate(checkNotNull(session.session.currentBookId), playheadMs, speed = 1f)
@@ -387,9 +398,10 @@ internal class JumpRig(
         manager.playing.value shouldBe false
     }
 
-    /** [ms] go by with nothing playing. */
+    /** [ms] go by, with nothing playing unless [heard] says so. */
     fun idle(ms: Long) {
         clockMs += ms
+        session.nowMs = clockMs
     }
 
     /** What a screen that offers [undo] is told, once it is. */
