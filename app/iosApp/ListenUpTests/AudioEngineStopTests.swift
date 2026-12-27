@@ -158,18 +158,27 @@ struct AudioEngineStopTests {
         await engine.release()
     }
 
-    @Test("A move away just as it stopped plays on from the new place", arguments: [100, 2_100] as [Int64])
-    func movesAway(toMs: Int64) async throws {
+    @Test(
+        "A move away just as it stopped plays on from the new place",
+        arguments: [999, 1_999] as [Int64], [100, 2_100] as [Int64])
+    func movesAway(stopMs: Int64, toMs: Int64) async throws {
         let files = try Self.files(2)
         defer { Self.remove(files) }
         let engine = AudioEngine()
-        try #require(await engine.load(segments: files, startPositionMs: 500))
-        await engine.setStop(atMs: 999)
+        try #require(await engine.load(segments: files, startPositionMs: stopMs - 499))
+        await engine.setStop(atMs: stopMs)
         await engine.play()
         await awaitUntil(timeout: .seconds(10)) { await engine.hasStoppedItself }
 
         await engine.seek(toMs: toMs)
-        #expect(await engine.player.rate > 0)
+        // Past the place it moved to and short of the stop, so only audio that plays on gets there.
+        let playedOn = (toMs + 100)..<(toMs + 800)
+        var isPlayingOn = false
+        await awaitUntil(timeout: .seconds(10)) {
+            isPlayingOn = await playedOn.contains(engine.positionMs)
+            return isPlayingOn
+        }
+        #expect(isPlayingOn)
         await engine.release()
     }
 
@@ -225,6 +234,8 @@ private extension AudioEngine {
         let elapsed = player.currentTime()
         return elapsed.isNumeric ? elapsed.convertScale(1000, method: .roundHalfAwayFromZero).value : -1
     }
+
+    var positionMs: Int64 { currentSegmentIndex.map { segments[$0].offsetMs + elapsedMs } ?? -1 }
 
     /// The queue played through its last file and let go of it.
     var hasRunOut: Bool { player.currentItem == nil }
