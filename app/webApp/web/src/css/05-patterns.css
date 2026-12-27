@@ -115,6 +115,8 @@
 /* Grouped menus (Book Detail's More, spec §2.7): every group after the first is set off by a divider, and a
    destructive group — no heading of its own — reads as danger. The sort menu's Direction draws its own line. */
 .menu > [role=group]:not(:first-child):not([aria-label="Direction"]), .menu > .menu-i + [role=group]:not([aria-label="Direction"]) { margin-top:4px; padding-top:4px; border-top:1px solid var(--line); }
+/* What a menu's choices do, at its foot (PopupMenu's note). It wraps, so it never decides the menu's width. */
+.menu-note { max-width:248px; margin:4px 0 0; padding:8px 9px 6px; border-top:1px solid var(--line); font-size:var(--fs-small); color:var(--ink-2); }
 .menu-i.is-danger { color:var(--danger); }
 @media (hover: hover) { .menu-i.is-danger:hover { background:var(--danger-soft); } }
 .menu-i.is-danger:active { background:var(--danger-soft); }

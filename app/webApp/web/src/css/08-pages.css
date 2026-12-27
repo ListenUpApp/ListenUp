@@ -1091,8 +1091,13 @@ dialog.dlg.tz-panel .empty-line { padding: 2rem 0; text-align: center; }
    and it wraps on a phone, the name above its three actions. */
 .luw .chm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-12); min-height: 48px; margin-top: var(--sp-8); padding: var(--sp-4) var(--sp-12); border-radius: var(--r-md); background: var(--coral-soft); }
 .luw .chm.is-book { background: var(--surface-3); }
-.luw .chm-t { flex: 1 1 10rem; min-width: 0; font-size: var(--fs-ui); font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
-.luw .chm-acts { flex: none; display: flex; align-items: center; gap: 2px; }
+.luw .chm-main { flex: 1 1 14rem; min-width: 0; }
+.luw .chm-t { display: block; font-size: var(--fs-ui); font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+/* What became of the track below, and who decided it. */
+.luw .chm-d { display: block; font-size: var(--fs-small); color: var(--ink-2); }
+.luw .chm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+/* The check stands before the choice in force, so the others start where its words do. */
+.luw .chm .menu-i[aria-checked=false] { padding-left: 37px; }
 .luw .chm-remove { color: var(--danger); }
 
 /* The offer to mark chapters that look like parts. */

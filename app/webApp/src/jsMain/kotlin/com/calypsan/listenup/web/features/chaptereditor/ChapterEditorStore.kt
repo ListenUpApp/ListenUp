@@ -81,10 +81,14 @@ fun graphChapterEditor(koin: Koin): OpenChapterEditor =
             markers =
                 ChapterMarkerCalls(
                     onStart = viewModel::startMarker,
-                    onSave = viewModel::saveMarker,
+                    onSave = { id, tier, title, to ->
+                        viewModel.saveMarker(chapterId = id, tier = tier, title = title, toChapterId = to)
+                    },
                     onRemove = viewModel::removeMarker,
                     onAcceptSuggestion = viewModel::acceptPartSuggestion,
                     onDismissSuggestion = viewModel::dismissPartSuggestion,
+                    onChooseTrackBelow = viewModel::chooseTrackBelow,
+                    onTurnTrackBelow = viewModel::turnTrackBelow,
                 ),
             close = store::clear,
         )

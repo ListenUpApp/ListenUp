@@ -229,7 +229,7 @@ private fun EditingContent(
                             if (query.isBlank()) {
                                 ChapterMarkerRows(
                                     numbered.chapter,
-                                    markers.onRemove,
+                                    markers,
                                 ) { rowAction = it }
                             }
                             ChapterRow(
@@ -250,6 +250,7 @@ private fun EditingContent(
                                 onStartMarker = { tier ->
                                     rowAction = RowAction.NamingMarker(numbered.chapter.id, tier, isNew = true)
                                 },
+                                onTurnTrackBelow = { markers.onTurnTrackBelow(numbered.chapter.id) },
                             )
                         }
                     }
