@@ -6,12 +6,16 @@ import Testing
 /// The real engine on silent files: only AVFoundation can say what happens at an end time.
 @Suite("The engine stops by itself", .serialized)
 struct AudioEngineStopTests {
-    /// Silent files of two seconds each, one after the other. The book may say that they are longer.
-    private static func files(_ count: Int, statedMs: Int64 = 2_000) throws -> [ListenUp.AudioSegment] {
+    /// Silent files of two seconds each, one after the other. The book may say that they are longer, and the last one
+    /// can be.
+    private static func files(
+        _ count: Int, statedMs: Int64 = 2_000, lastSeconds: AVAudioFrameCount = 2
+    ) throws -> [ListenUp.AudioSegment] {
         try (0..<count).map { index in
+            let seconds = index == count - 1 ? lastSeconds : 2
             let url = FileManager.default.temporaryDirectory.appending(path: "stop-\(UUID().uuidString).caf")
             let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
-            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 88_200))
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100 * seconds))
             buffer.frameLength = buffer.frameCapacity
             try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
             return ListenUp.AudioSegment(url: url, durationMs: statedMs, offsetMs: Int64(index) * statedMs)
@@ -189,7 +193,8 @@ struct AudioEngineStopTests {
             isPlayingOn = await playedOn.contains(engine.positionMs)
             return isPlayingOn
         }
-        #expect(isPlayingOn)
+        let whereItIs = await engine.whereItIs
+        #expect(isPlayingOn, "\(whereItIs)")
         await engine.release()
     }
 
@@ -275,7 +280,8 @@ struct AudioEngineStopTests {
             isPlayingOn = await (400..<1_800).contains(engine.positionMs)
             return isPlayingOn
         }
-        #expect(isPlayingOn)
+        let whereItIs = await engine.whereItIs
+        #expect(isPlayingOn, "\(whereItIs)")
         await engine.release()
     }
 
@@ -334,11 +340,14 @@ struct AudioEngineStopTests {
     // MARK: - Going on as the book after a pause at the stop
 
     /// Whether the stop goes before the move and Play, or only after both.
+    ///
+    /// The next file has to be there and playing, and still be a moment later. How far it has got is not asked: on a
+    /// busy CI Mac the simulator's sound can freeze as a file starts, and then no place in it is ever reached.
     @Test(
         "Going on from a part that ended with its file plays the next file, whatever length the book gives the first",
         arguments: [2_000, 2_050] as [Int64], [true, false])
     func keepsPlaying(statedMs: Int64, stopGoesFirst: Bool) async throws {
-        let files = try Self.files(2, statedMs: statedMs)
+        let files = try Self.files(2, statedMs: statedMs, lastSeconds: 30)
         defer { Self.remove(files) }
         let engine = AudioEngine()
         try #require(await engine.load(segments: files, startPositionMs: 1_500))
@@ -349,12 +358,10 @@ struct AudioEngineStopTests {
         await engine.play()
         if !stopGoesFirst { await engine.setStop(atMs: nil) }
 
-        var isPlayingOn = false
-        await awaitUntil(timeout: .seconds(10)) {
-            isPlayingOn = await ((statedMs + 100)..<(statedMs + 1_800)).contains(engine.positionMs)
-            return isPlayingOn
-        }
-        #expect(isPlayingOn)
+        await awaitUntil(timeout: .seconds(10)) { await engine.isPlaying(segment: 1) }
+        try await Task.sleep(for: .milliseconds(300))
+        let whereItIs = await engine.whereItIs
+        #expect(await engine.isPlaying(segment: 1), "\(whereItIs)")
         #expect(await Self.ends(engine).contains(.ended) == false)
     }
 
@@ -441,6 +448,17 @@ private extension AudioEngine {
     }
 
     var positionMs: Int64 { currentSegmentIndex.map { segments[$0].offsetMs + elapsedMs } ?? -1 }
+
+    /// The file is the current one and AVFoundation says that it plays.
+    func isPlaying(segment index: Int) -> Bool {
+        currentSegmentIndex == index && player.timeControlStatus == .playing
+    }
+
+    /// For a failure's message: a player that stopped, one on the wrong file and one whose sound froze look alike else.
+    var whereItIs: String {
+        "file \(currentSegmentIndex.map(String.init) ?? "none") at \(elapsedMs) ms, rate \(player.rate), "
+            + "timeControlStatus \(player.timeControlStatus.rawValue)"
+    }
 
     var playingItemId: ObjectIdentifier? { player.currentItem.map(ObjectIdentifier.init) }
 

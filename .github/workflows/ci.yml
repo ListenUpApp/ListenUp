@@ -138,6 +138,9 @@ jobs:
           python3 .github/scripts/test_revoke_ci_dev_certs.py
           python3 .github/scripts/test_submit_testflight_beta.py
 
+      - name: Test the script that retries jobs GitHub had no machine for
+        run: python3 .github/scripts/test_retry_unassigned_jobs.py
+
       # SwiftLint runs on Linux against .swift source (no Xcode needed) via the official
       # container, pinned (0.65.1 — keep CLAUDE.md's local-commands row in sync when bumping).
       # Non-strict: error-severity violations gate; style is advisory. Config: app/iosApp/.swiftlint.yml.
