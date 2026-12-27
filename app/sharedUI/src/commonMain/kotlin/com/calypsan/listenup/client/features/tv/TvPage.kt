@@ -379,10 +379,11 @@ private val MessageTop = 190.dp
 internal fun TvMessageWords(
     message: TvMessage,
     places: TvPlaces,
+    top: Dp = MessageTop,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.padding(start = TvEdge, top = MessageTop).widthIn(max = 600.dp),
+        modifier = Modifier.padding(start = TvEdge, top = top).widthIn(max = 600.dp),
     ) {
         Text(
             text = message.title,

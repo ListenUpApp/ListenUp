@@ -91,7 +91,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param libraryContent Content composable for Library destination
  * @param discoverContent Content composable for Discover destination
  * @param searchRequests Asks from outside the shell (the `/` keyboard shortcut) to open search and
- *   put the cursor in its field.
+ *   put the cursor in its field, each with the words to search for at once, or none.
  * @param profileEntry The avatar menu's row about the people on this device, or null for none.
  */
 @Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod", "CognitiveComplexMethod")
@@ -118,8 +118,7 @@ fun AppShell(
     libraryContent: @Composable (PaddingValues, appHeader: AppHeaderSlot) -> Unit,
     nowPlayingContent: @Composable () -> Unit = {},
     discoverContent: @Composable (PaddingValues, appHeader: AppHeaderSlot) -> Unit,
-    searchRequests: Flow<Unit> = emptyFlow(),
-    onSearchClosed: () -> Unit = {},
+    searchRequests: Flow<String> = emptyFlow(),
     profileEntry: ProfileMenuEntry? = null,
 ) {
     // Inject dependencies
@@ -155,14 +154,14 @@ fun AppShell(
     val collapseSearch: () -> Unit = {
         isSearchExpanded = false
         searchViewModel.clearQuery()
-        onSearchClosed()
     }
 
     // Each request from outside (the `/` shortcut) opens search and moves the cursor into its field,
     // even when it is already open and focus has wandered. The field clears the request once focused.
     var isSearchFocusRequested by remember { mutableStateOf(false) }
     LaunchedEffect(searchRequests) {
-        searchRequests.collect {
+        searchRequests.collect { words ->
+            if (words.isNotBlank()) searchViewModel.onQueryChanged(words)
             isSearchExpanded = true
             isSearchFocusRequested = true
         }

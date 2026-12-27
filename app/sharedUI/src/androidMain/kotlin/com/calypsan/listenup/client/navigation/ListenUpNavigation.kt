@@ -108,6 +108,7 @@ import com.calypsan.listenup.client.navigation.entries.matchEntries
 import com.calypsan.listenup.client.navigation.entries.notificationEntries
 import com.calypsan.listenup.client.navigation.entries.profileEntries
 import com.calypsan.listenup.client.navigation.entries.seriesEntries
+import com.calypsan.listenup.client.navigation.entries.TvSearchEntry
 import com.calypsan.listenup.client.navigation.entries.settingsEntries
 import com.calypsan.listenup.client.navigation.entries.shelfEntries
 import com.calypsan.listenup.client.navigation.entries.discoverEntries
@@ -275,6 +276,42 @@ internal suspend fun signOut(
 }
 
 /**
+ * What opens search for the words it is given. A television has a page for it, opened over Home once [showHome] has put
+ * that in view; everywhere else it is a part of the shell, which hears of it through [requests].
+ */
+@Composable
+private fun searchOpener(
+    backStack: NavBackStack<NavKey>,
+    requests: ShellSearchRequests,
+    showHome: () -> Unit,
+): (words: String) -> Unit {
+    val hasSearchPage = LocalDeviceContext.current.isLeanback
+    return { words ->
+        if (hasSearchPage) {
+            showHome()
+            // Asked again, the new words take the place of the old ones.
+            backStack.removeAll { it is TvSearch }
+            backStack.add(TvSearch(words))
+        } else {
+            requests.request(words)
+        }
+    }
+}
+
+@Composable
+private fun OpenLibrarySetupWhenNeeded(
+    readiness: LibraryReadiness,
+    backStack: NavBackStack<NavKey>,
+) {
+    LaunchedEffect(readiness) {
+        if (readiness is LibraryReadiness.NeedsSetup && backStack.lastOrNull() != LibrarySetup) {
+            backStack.clear()
+            backStack.add(LibrarySetup)
+        }
+    }
+}
+
+/**
  * Navigation graph for authenticated users.
  *
  * Entry point: AppShell (contains bottom nav with Home, Library, Discover)
@@ -353,12 +390,7 @@ private fun AuthenticatedNavigation(
     }
 
     // Navigate to LibrarySetup the moment readiness resolves to "needs setup".
-    LaunchedEffect(readiness) {
-        if (readiness is LibraryReadiness.NeedsSetup && backStack.lastOrNull() != LibrarySetup) {
-            backStack.clear()
-            backStack.add(LibrarySetup)
-        }
-    }
+    OpenLibrarySetupWhenNeeded(readiness, backStack)
 
     // Track profile refresh - incremented when profile is updated to trigger refresh
     var profileRefreshKey by rememberSaveable { mutableIntStateOf(0) }
@@ -375,16 +407,18 @@ private fun AuthenticatedNavigation(
     // clear, token clear, user clear) — so this nav-level action can't drift from what Settings'
     // own sign-out does.
 
+    val openSearch = searchOpener(backStack, searchRequests) { currentShellDestination = ShellDestination.Home }
+
     val shell =
         ShellWiring(
             currentDestination = { currentShellDestination },
             onDestinationChange = { currentShellDestination = it },
             readiness = { readiness },
             onSignOut = { scope.launch { signOut(logoutUseCase, errorBus) } },
-            onOpenSearch = searchRequests::request,
+            onOpenSearch = openSearch,
             holdsUnsavedWork = { unsavedWork.isHeld },
         )
-    val tvRoutes = TvRoutes(backStack = backStack, shell = shell, player = nowPlayingViewModel, search = searchRequests)
+    val tvRoutes = TvRoutes(backStack = backStack, shell = shell, player = nowPlayingViewModel)
 
     ShareLinkEffect(
         serverConfig = serverConfig,
@@ -400,7 +434,7 @@ private fun AuthenticatedNavigation(
         nowPlayingViewModel = nowPlayingViewModel,
         backStack = backStack,
         onSelectShellDestination = { currentShellDestination = it },
-        onOpenSearch = searchRequests::request,
+        onOpenSearch = openSearch,
         holdsUnsavedWork = { unsavedWork.isHeld },
     )
 
@@ -551,7 +585,7 @@ internal data class ShellWiring(
     val onDestinationChange: (ShellDestination) -> Unit,
     val readiness: () -> LibraryReadiness,
     val onSignOut: () -> Unit,
-    val onOpenSearch: () -> Unit,
+    val onOpenSearch: (words: String) -> Unit,
     val holdsUnsavedWork: () -> Boolean,
 )
 
@@ -684,6 +718,7 @@ internal fun EntryProviderScope<NavKey>.destinationEntries(
     shelfEntries(backStack)
     discoverEntries(backStack)
     notificationEntries(backStack = backStack, onAction = onNotificationAction)
+    entry<TvSearch> { page -> tvRoutes()?.let { TvSearchEntry(routes = it, page = page) } }
     settingsEntries(
         backStack = backStack,
         scope = scope,

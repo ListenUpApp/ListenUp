@@ -178,18 +178,22 @@ private fun SleepChoices(
     onChoose: (SleepTimerMode) -> Unit,
 ) {
     val offersEnd = SleepTimerChoices.offersEndOfChapter(state.chapter.isWholeBook)
+    // Their usual length, set in the settings, is where the choice starts.
+    val usual = state.settings.defaultSleepMinutes?.takeIf { it in SleepTimerChoices.DURATION_MINUTES }
+    val startsAtEnd = offersEnd && usual == null
+    val startMinutes = usual ?: SleepTimerChoices.DURATION_MINUTES.first()
     if (offersEnd) {
         val left = progress().chapterRemainingMs / state.settings.speed.coerceAtLeast(MIN_SPEED)
         PadKey(
             text = stringResource(Res.string.tv_sleep_end_of_chapter, minutesLeftInChapter(left.toLong())),
             onClick = { onChoose(SleepTimerMode.EndOfChapter) },
-            modifier = Modifier.fillMaxWidth().focusRequester(first),
+            modifier = Modifier.fillMaxWidth().then(if (startsAtEnd) Modifier.focusRequester(first) else Modifier),
         )
     }
-    SleepTimerChoices.DURATION_MINUTES.chunked(SLEEP_COLUMNS).forEachIndexed { rowIndex, row ->
+    SleepTimerChoices.DURATION_MINUTES.chunked(SLEEP_COLUMNS).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(PadGap)) {
-            row.forEachIndexed { index, minutes ->
-                val isFirst = !offersEnd && rowIndex == 0 && index == 0
+            for (minutes in row) {
+                val isFirst = !startsAtEnd && minutes == startMinutes
                 PadKey(
                     text = sleepLabel(minutes),
                     onClick = { onChoose(SleepTimerMode.Duration(minutes)) },

@@ -236,6 +236,17 @@ object ListenUpIcons {
                     pathData = PATH_AUTO_STORIES_FILL,
                 ).also { autoStoriesFilled = it }
 
+    private var backspace: ImageVector? = null
+
+    val Backspace: ImageVector
+        get() =
+            backspace
+                ?: symbol(
+                    name = "Backspace",
+                    autoMirror = true,
+                    pathData = PATH_BACKSPACE,
+                ).also { backspace = it }
+
     private var backup: ImageVector? = null
 
     val Backup: ImageVector
@@ -257,17 +268,6 @@ object ListenUpIcons {
                     autoMirror = false,
                     pathData = PATH_BADGE,
                 ).also { badge = it }
-
-    private var backspace: ImageVector? = null
-
-    val Backspace: ImageVector
-        get() =
-            backspace
-                ?: symbol(
-                    name = "Backspace",
-                    autoMirror = true,
-                    pathData = PATH_BACKSPACE,
-                ).also { backspace = it }
 
     private var bedtimeFilled: ImageVector? = null
 
@@ -1754,6 +1754,28 @@ object ListenUpIcons {
                     pathData = PATH_MENU_BOOK_FILL,
                 ).also { menuBookFilled = it }
 
+    private var micFilled: ImageVector? = null
+
+    val MicFilled: ImageVector
+        get() =
+            micFilled
+                ?: symbol(
+                    name = "MicFilled",
+                    autoMirror = false,
+                    pathData = PATH_MIC_FILL,
+                ).also { micFilled = it }
+
+    private var micOffFilled: ImageVector? = null
+
+    val MicOffFilled: ImageVector
+        get() =
+            micOffFilled
+                ?: symbol(
+                    name = "MicOffFilled",
+                    autoMirror = false,
+                    pathData = PATH_MIC_OFF_FILL,
+                ).also { micOffFilled = it }
+
     private var mood: ImageVector? = null
 
     val Mood: ImageVector
@@ -1830,6 +1852,17 @@ object ListenUpIcons {
                     autoMirror = false,
                     pathData = PATH_NOTIFICATIONS,
                 ).also { notifications = it }
+
+    private var notificationsActiveFilled: ImageVector? = null
+
+    val NotificationsActiveFilled: ImageVector
+        get() =
+            notificationsActiveFilled
+                ?: symbol(
+                    name = "NotificationsActiveFilled",
+                    autoMirror = false,
+                    pathData = PATH_NOTIFICATIONS_ACTIVE_FILL,
+                ).also { notificationsActiveFilled = it }
 
     private var notificationsFilled: ImageVector? = null
 
@@ -2963,11 +2996,6 @@ private fun symbol(
         }.build()
 }
 
-private const val PATH_BACKSPACE =
-    "M360-200q-20 0-37.5-9T294-234L120-480l174-246q11-16 28.5-25t37.5-9h400q33 0 56.5 23.5T840-680v400q0 33-23.5 " +
-        "56.5T760-200H360Zm0-80h400v-400H360L218-480l142 200Zm96-40 104-104 104 104 56-56-104-104 104-104-56-56" +
-        "-104 104-104-104-56 56 104 104-104 104 56 56Z"
-
 private const val PATH_ACCOUNT_BALANCE_FILL =
     "M200-320v-200q0-17 11.5-28.5T240-560q17 0 28.5 11.5T280-520v200q0 17-11.5 28.5T240-280q-17 0-28.5-11" +
         ".5T200-320Zm240 0v-200q0-17 11.5-28.5T480-560q17 0 28.5 11.5T520-520v200q0 17-11.5 28.5T480-280q-17 " +
@@ -3108,6 +3136,13 @@ private const val PATH_AUTO_STORIES_FILL =
         " 18v-480q15 5 29.5 10.5T898-752q11 5 16.5 15t5.5 21v482q0 23-19.5 35t-40.5 1q-37-20-77.5-31T700-240" +
         "q-48 0-93 13t-86 38q-9 5-19.5 8t-21.5 3Zm113-212q-10 9-21.5 3.5T560-405v-327q0-4 1.5-7.5t4.5-6.5l16" +
         "0-160q10-10 22-5t12 19v343q0 5-2 8.5t-5 6.5L593-390Z"
+
+private const val PATH_BACKSPACE =
+    "M360-200q-20 0-37.5-9T294-234L153-434q-15-21-15-46t15-46l141-200q11-16 28.5-25t37.5-9h400q33 0 56.5 " +
+        "23.5T840-680v400q0 33-23.5 56.5T760-200H360Zm400-80v-400 400Zm-400 0h400v-400H360L218-480l142 200Zm2" +
+        "00-144 76 76q11 11 28 11t28-11q11-11 11-28t-11-28l-76-76 76-76q11-11 11-28t-11-28q-11-11-28-11t-28 1" +
+        "1l-76 76-76-76q-11-11-28-11t-28 11q-11 11-11 28t11 28l76 76-76 76q-11 11-11 28t11 28q11 11 28 11t28-" +
+        "11l76-76Z"
 
 private const val PATH_BACKUP =
     "m440-446-36 35q-11 11-27.5 11T348-412q-11-11-11-28t11-28l104-104q12-12 28-12t28 12l104 104q11 11 11." +
@@ -4010,6 +4045,20 @@ private const val PATH_MENU_BOOK_FILL =
         "58-15t61-5q20 0 39.5 2.5T778-541q9 2 15.5 10t6.5 18q0 17-11 25t-28 4q-14-3-29.5-4.5T700-490q-26 0-51" +
         " 5t-48 13q-18 7-29.5-1T560-499Z"
 
+private const val PATH_MIC_FILL =
+    "M480-400q-50 0-85-35t-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35Zm-40 240v-8" +
+        "3q-92-13-157.5-78T203-479q-2-17 9-29t28-12q17 0 28.5 11.5T284-480q14 70 69.5 115T480-320q72 0 127-45" +
+        ".5T676-480q4-17 15.5-28.5T720-520q17 0 28 12t9 29q-14 91-79 157t-158 79v83q0 17-11.5 28.5T480-120q-1" +
+        "7 0-28.5-11.5T440-160Z"
+
+private const val PATH_MIC_OFF_FILL =
+    "M672-377q-14-8-18-24.5t4-30.5q7-11 11.5-23.5T676-481q4-17 15.5-28t28.5-11q17 0 28 12t9 29q-3 23-10.5" +
+        " 45T727-392q-8 14-24.5 18.5T672-377ZM532-542 383-691q-11-11-17-25.5t-6-30.5v-13q0-50 35-85t85-35q50 " +
+        "0 85 35t35 85v189q0 27-24.5 37.5T532-542Zm-92 382v-84q-92-12-157.5-77T203-479q-2-17 9-29t28-12q17 0 " +
+        "28.5 11.5T284-480q14 70 69.5 115T480-320q34 0 64.5-10.5T600-360l57 57q-29 23-63.5 38.5T520-244v84q0 " +
+        "17-11.5 28.5T480-120q-17 0-28.5-11.5T440-160Zm324 76L84-764q-11-11-11-28t11-28q11-11 28-11t28 11l680" +
+        " 680q11 11 11 28t-11 28q-11 11-28 11t-28-11Z"
+
 private const val PATH_MOOD =
     "M620-520q25 0 42.5-17.5T680-580q0-25-17.5-42.5T620-640q-25 0-42.5 17.5T560-580q0 25 17.5 42.5T620-52" +
         "0Zm-280 0q25 0 42.5-17.5T400-580q0-25-17.5-42.5T340-640q-25 0-42.5 17.5T280-580q0 25 17.5 42.5T340-5" +
@@ -4055,6 +4104,14 @@ private const val PATH_NOTIFICATIONS =
         "42.5T480-880q25 0 42.5 17.5T540-820v28q80 20 130 84.5T720-560v280h40q17 0 28.5 11.5T800-240q0 17-11." +
         "5 28.5T760-200H200Zm280-300Zm0 420q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80ZM320-280h320v-2" +
         "80q0-66-47-113t-113-47q-66 0-113 47t-47 113v280Z"
+
+private const val PATH_NOTIFICATIONS_ACTIVE_FILL =
+    "M200-200q-17 0-28.5-11.5T160-240q0-17 11.5-28.5T200-280h40v-280q0-83 50-147.5T420-792v-28q0-25 17.5" +
+        "-42.5T480-880q25 0 42.5 17.5T540-820v28q80 20 130 84.5T720-560v280h40q17 0 28.5 11.5T800-240q0 17-1" +
+        "1.5 28.5T760-200H200ZM480-80q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80ZM120-560q-17 0-28.5-" +
+        "13T82-603q8-75 42-139.5T211-855q13-11 29.5-10t26.5 15q10 14 8 30t-15 28q-39 37-64 86t-33 106q-2 17-" +
+        "14 28.5T120-560Zm720 0q-17 0-29-11.5T797-600q-8-57-33-106t-64-86q-13-12-15-28t8-30q10-14 26.5-15t29" +
+        ".5 10q53 48 87 112.5T878-603q2 17-9.5 30T840-560Z"
 
 private const val PATH_NOTIFICATIONS_FILL =
     "M200-200q-17 0-28.5-11.5T160-240q0-17 11.5-28.5T200-280h40v-280q0-83 50-147.5T420-792v-28q0-25 17." +

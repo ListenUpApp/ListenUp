@@ -87,7 +87,7 @@ private fun TvRoutes.frame(
 }
 
 @Composable
-private fun TvRoutes.frame(
+internal fun TvRoutes.frame(
     page: NavKey,
     about: String? = null,
 ): TvPageFrame = frame(about = about, leave = { backStack.popFrom(page) })

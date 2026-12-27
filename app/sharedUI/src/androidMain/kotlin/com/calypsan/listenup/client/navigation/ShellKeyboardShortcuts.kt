@@ -119,24 +119,14 @@ internal fun ShellKeyboardShortcuts(
  * request waits in the buffer until the shell collects [requests], and repeats before then are one.
  */
 internal class ShellSearchRequests {
-    private val channel = Channel<Unit>(Channel.CONFLATED)
+    private val channel = Channel<String>(Channel.CONFLATED)
 
-    /** The requests, for the shell to collect. */
-    val requests: Flow<Unit> = channel.receiveAsFlow()
+    /** The requests, for the shell to collect: each is the words to search for at once, or empty for none. */
+    val requests: Flow<String> = channel.receiveAsFlow()
 
-    /** Whether search is wanted. A television shows the shell only then, since search lies over it. */
-    var isWanted by mutableStateOf(false)
-        private set
-
-    /** Asks for search to open and take focus. */
-    fun request() {
-        isWanted = true
-        channel.trySend(Unit)
-    }
-
-    /** Search was closed, or left for another page. */
-    fun closed() {
-        isWanted = false
+    /** Asks for search to open and take focus, with [words] already in it. */
+    fun request(words: String = "") {
+        channel.trySend(words)
     }
 }
 
@@ -144,4 +134,4 @@ internal class ShellSearchRequests {
  * The `/` shortcut's search requests, for the shell to collect: [ShellSearchRequests.requests] from
  * the app root, like the other app-wide plumbing it provides. Empty outside it.
  */
-internal val LocalShellSearchRequests = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+internal val LocalShellSearchRequests = staticCompositionLocalOf<Flow<String>> { emptyFlow() }

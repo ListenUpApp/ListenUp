@@ -431,6 +431,34 @@ class ListenUpSessionCallbackTest {
     }
 
     @Test
+    fun `when several books fit what was said, a screen that can show them does, and nothing plays`() {
+        val shown = mutableListOf<String>()
+        val prepared = mutableListOf<BookId>()
+        val callback =
+            startCallback(
+                hits = twoHobbits(),
+                answer = AppResult.Success(preparedBook()),
+                prepared = prepared,
+                showMatches = { shown.add(it) },
+            )
+        withControllers(callback) {
+            StartRequest.SET.isRefused([voiceQuery("hobbit")]) shouldBe true
+            asking.errors.shouldBeEmpty()
+        }
+        shown shouldBe ["hobbit"]
+        prepared.shouldBeEmpty()
+    }
+
+    @Test
+    fun `when several books fit what was said and nothing can show them, the best guess plays`() {
+        val prepared = mutableListOf<BookId>()
+        val callback =
+            startCallback(hits = twoHobbits(), answer = AppResult.Success(preparedBook()), prepared = prepared)
+        withControllers(callback) { val _ = set([voiceQuery("hobbit")]) }
+        prepared shouldBe [BookId("book1")]
+    }
+
+    @Test
     fun `a tapped book starts at its saved place and speed, and progress is filed under it`() {
         val transport = FakePlaybackTransport(null, 0L)
         val activated = mutableListOf<BookId>()
@@ -1543,6 +1571,7 @@ class ListenUpSessionCallbackTest {
         homeRepository: HomeRepository = mock<HomeRepository>(),
         failedStartReasons: FailedStartReasons = testFailedStartReasons(),
         serviceScope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+        showMatches: (String) -> Boolean = { false },
         onPrepare: suspend (BookId) -> Unit = {},
     ): ListenUpSessionCallback {
         val playbackManager = mock<PlaybackManager>()
@@ -1570,6 +1599,7 @@ class ListenUpSessionCallbackTest {
                     loadedBookRepository = FakeLoadedBookRepository(loadedBookId),
                     transport = transport,
                     failedStartReasons = failedStartReasons,
+                    showMatches = showMatches,
                 ),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             serviceScope = serviceScope,
@@ -1619,6 +1649,13 @@ class ListenUpSessionCallbackTest {
                     .setSearchQuery(query)
                     .build(),
             ).build()
+
+    /** Two hits "hobbit" fits equally well. */
+    private fun twoHobbits(): List<SearchHit> =
+        [
+            SearchHit(id = "book1", type = SearchHitType.BOOK, name = "The Hobbit", score = 1f),
+            SearchHit(id = "book2", type = SearchHitType.BOOK, name = "A Hobbit Walk", score = 1f),
+        ]
 
     /** A hit "the hobbit" matches outright. */
     private fun theHobbit(): SearchHit = SearchHit(id = "book1", type = SearchHitType.BOOK, name = "The Hobbit", score = 1f)

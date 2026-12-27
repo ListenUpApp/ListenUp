@@ -25,8 +25,12 @@ sealed interface ShortcutAction {
 
     /**
      * Open library search.
+     *
+     * @property words What to search for at once, or nothing to begin with an empty field
      */
-    data object Search : ShortcutAction
+    data class Search(
+        val words: String = "",
+    ) : ShortcutAction
 
     /**
      * Show or set sleep timer.
@@ -128,6 +132,16 @@ class ShortcutActionManager {
      */
     fun setPendingAction(action: ShortcutAction) {
         pendingAction.value = action
+    }
+
+    /**
+     * Hands [action] over only when the library is on the screen to act on it now, and says whether it was. One that
+     * waited would surprise whoever opens the app next, who may be somebody else.
+     */
+    fun offerToScreen(action: ShortcutAction): Boolean {
+        if (pendingAction.subscriptionCount.value == 0) return false
+        pendingAction.value = action
+        return true
     }
 
     /**

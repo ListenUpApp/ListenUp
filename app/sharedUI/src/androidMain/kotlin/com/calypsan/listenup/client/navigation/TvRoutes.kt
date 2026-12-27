@@ -12,37 +12,34 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.core.BookId
 
-/**
- * Where a television's pages lead, and what they have in common.
- *
- * @param search Knows whether search was asked for, which lies over the shell every other device has.
- */
+/** Where a television's pages lead, and what they have in common. */
 @Stable
 internal class TvRoutes(
     val backStack: NavBackStack<NavKey>,
     val shell: ShellWiring,
     val player: PlayerViewModel,
-    private val search: ShellSearchRequests,
 ) {
-    /** Whether search is what the shell shows. */
-    val isSearching: Boolean get() = search.isWanted
-
-    /** Whether the page that shows leads to the player itself, and so needs no bar for it. */
+    /**
+     * Whether the page that shows is made for a television. Those lead to the player themselves, or are left with one
+     * press of Back, and so need no bar for it.
+     */
     fun showsPlayerItself(): Boolean =
         when (backStack.lastOrNull()) {
-            Shell -> !isSearching
-            is BookDetail, is SeriesDetail, is ContributorDetail, is ContributorBooks, MyShelves, is ShelfDetail -> true
+            Shell, MyShelves, Settings, Licenses -> true
+
+            is TvSearch, is BookDetail, is SeriesDetail, is ContributorDetail, is ContributorBooks, is ShelfDetail,
+            is LicenseDetail,
+            -> true
+
             else -> false
         }
 
     fun openLibrary() {
-        search.closed()
         backStack.popBackTo(Shell)
         shell.onDestinationChange(ShellDestination.Library)
     }
 
     fun openHome() {
-        search.closed()
         backStack.popBackTo(Shell)
         shell.onDestinationChange(ShellDestination.Home)
     }

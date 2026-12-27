@@ -47,7 +47,7 @@ class ShortcutDestinationTest :
             [
                 ShortcutAction.Resume,
                 ShortcutAction.PlayBook(bookId = "b1"),
-                ShortcutAction.Search,
+                ShortcutAction.Search(),
                 ShortcutAction.SleepTimer(timerMinutes = 15),
                 ShortcutAction.OpenLibrary,
             ].forEach { it.screensAboveShell().shouldBeEmpty() }

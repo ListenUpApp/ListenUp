@@ -95,7 +95,7 @@ internal interface SearchDao {
     ): List<BookSearchResult>
 
     /**
-     * Search contributors using FTS5.
+     * Search contributors using FTS5. Leaves out deleted ones, which the index may still name.
      */
     @SkipQueryVerification
     @Query(
@@ -104,6 +104,7 @@ internal interface SearchDao {
         FROM contributors_fts fts
         INNER JOIN contributors c ON fts.contributorId = c.id
         WHERE contributors_fts MATCH :query
+          AND c.deletedAt IS NULL
         ORDER BY bm25(contributors_fts)
         LIMIT :limit
     """,
@@ -114,7 +115,7 @@ internal interface SearchDao {
     ): List<ContributorEntity>
 
     /**
-     * Search series using FTS5.
+     * Search series using FTS5. Leaves out deleted ones, which the index may still name.
      */
     @SkipQueryVerification
     @Query(
@@ -123,6 +124,7 @@ internal interface SearchDao {
         FROM series_fts fts
         INNER JOIN series s ON fts.seriesId = s.id
         WHERE series_fts MATCH :query
+          AND s.deletedAt IS NULL
         ORDER BY bm25(series_fts)
         LIMIT :limit
     """,

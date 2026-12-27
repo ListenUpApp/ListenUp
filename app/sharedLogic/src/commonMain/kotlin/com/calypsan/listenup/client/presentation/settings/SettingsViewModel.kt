@@ -106,6 +106,7 @@ data class SettingsUiState(
     val hideSingleBookSeries: Boolean = true,
     // Server info (read-only)
     val serverUrl: String? = null,
+    val serverName: String? = null,
     val serverVersion: String? = null,
     // This build (read-only). Known at construction, so never a placeholder.
     val appVersion: String = "",
@@ -275,7 +276,7 @@ class SettingsViewModel(
         when (val result = instanceRepository.getServerInfo()) {
             is AppResult.Success -> {
                 internalState.update {
-                    it.copy(serverVersion = result.data.version)
+                    it.copy(serverName = result.data.name, serverVersion = result.data.version)
                 }
             }
 

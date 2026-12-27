@@ -37434,6 +37434,28 @@
         }
       }
     },
+    "tv.listening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening"
+          }
+        }
+      }
+    },
+    "tv.listening_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say a title, a name or a series."
+          }
+        }
+      }
+    },
     "tv.loading_a11y": {
       "extractionState": "manual",
       "localizations": {
@@ -37452,6 +37474,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading"
+          }
+        }
+      }
+    },
+    "tv.look_not_play": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach your server. You can look, but not play."
           }
         }
       }
@@ -37489,6 +37522,28 @@
         }
       }
     },
+    "tv.no_microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can't use the microphone"
+          }
+        }
+      }
+    },
+    "tv.no_microphone_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can allow it in the TV's settings, under Apps. Typing always works."
+          }
+        }
+      }
+    },
     "tv.none_finished": {
       "extractionState": "manual",
       "localizations": {
@@ -37522,6 +37577,28 @@
         }
       }
     },
+    "tv.not_caught": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Didn't catch that"
+          }
+        }
+      }
+    },
+    "tv.not_caught_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again, or type it."
+          }
+        }
+      }
+    },
     "tv.nothing_here": {
       "extractionState": "manual",
       "localizations": {
@@ -37544,6 +37621,17 @@
         }
       }
     },
+    "tv.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
     "tv.offline": {
       "extractionState": "manual",
       "localizations": {
@@ -37551,6 +37639,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "This TV is offline"
+          }
+        }
+      }
+    },
+    "tv.on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        }
+      }
+    },
+    "tv.open_tv_settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open TV settings"
           }
         }
       }
@@ -37621,6 +37731,39 @@
         }
       }
     },
+    "tv.rewind_on_resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewind on resume"
+          }
+        }
+      }
+    },
+    "tv.search_before": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a title, a name or a series. Or press the microphone and say it."
+          }
+        }
+      }
+    },
+    "tv.search_before_no_mic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a title, a name or a series."
+          }
+        }
+      }
+    },
     "tv.search_hint": {
       "extractionState": "manual",
       "localizations": {
@@ -37643,6 +37786,17 @@
         }
       }
     },
+    "tv.server_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
     "tv.server_unreachable": {
       "extractionState": "manual",
       "localizations": {
@@ -37650,6 +37804,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't reach your server"
+          }
+        }
+      }
+    },
+    "tv.settings_elsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything else is on a phone or the web."
+          }
+        }
+      }
+    },
+    "tv.settings_listening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening"
           }
         }
       }
@@ -37694,6 +37870,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Make and name shelves on a phone or the web."
+          }
+        }
+      }
+    },
+    "tv.sign_out_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of this TV"
+          }
+        }
+      }
+    },
+    "tv.sign_out_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes your library from this TV. Your places are safe on the server."
+          }
+        }
+      }
+    },
+    "tv.sign_out_text_shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes your library from this TV. Your places are safe on the server. Other profiles stay."
+          }
+        }
+      }
+    },
+    "tv.skip_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip back"
           }
         }
       }
@@ -37786,6 +38006,17 @@
         }
       }
     },
+    "tv.speak_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search by voice"
+          }
+        }
+      }
+    },
     "tv.stars_hint_a11y": {
       "extractionState": "manual",
       "localizations": {
@@ -37793,6 +38024,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Left and Right change it by half a star. OK keeps it."
+          }
+        }
+      }
+    },
+    "tv.stop_listening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "tv.this_tv": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV"
+          }
+        }
+      }
+    },
+    "tv.type_it": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type it"
+          }
+        }
+      }
+    },
+    "tv.usual_sleep_timer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usual sleep timer"
+          }
+        }
+      }
+    },
+    "tv.usual_speed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usual speed"
           }
         }
       }

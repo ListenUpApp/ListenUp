@@ -39,6 +39,9 @@ internal sealed interface StartRefusal {
     /** Resumption was asked for and no book is loaded: nothing went wrong, so there is nothing to tell the listener. */
     data object NothingLoaded : StartRefusal
 
+    /** Several books fit what was asked for and the screen now shows them to choose from, which is answer enough. */
+    data object ShownToChoose : StartRefusal
+
     /** A reason the listener is waiting to hear: they asked for a book and it isn't coming. */
     sealed interface Tellable : StartRefusal
 
@@ -54,6 +57,9 @@ internal sealed interface StartRefusal {
 /**
  * Resolves browse/voice search queries, controller-requested [MediaItem]s, and system playback
  * resumption into playable [MediaItem] timelines for [ListenUpSessionCallback].
+ *
+ * @param showMatches Shows what fits a spoken request on the screen, and says whether it could. Nowhere to show them,
+ *   the best guess plays.
  */
 internal class SessionMediaResolver(
     private val playbackManager: PlaybackManager,
@@ -63,6 +69,7 @@ internal class SessionMediaResolver(
     private val loadedBookRepository: LoadedBookRepository,
     private val transport: PlaybackTransport,
     private val failedStartReasons: FailedStartReasons,
+    private val showMatches: (words: String) -> Boolean = { false },
 ) {
     /** Resolves a search [query] + optional MediaStore [extras] into browse items. */
     suspend fun search(
@@ -189,7 +196,7 @@ internal class SessionMediaResolver(
                 }
 
                 is PlaybackIntent.Ambiguous -> {
-                    // Auto-play best guess if available
+                    if (showMatches(searchQuery)) return StartResolution.Refused(StartRefusal.ShownToChoose)
                     intent.bestGuess?.bookId
                 }
 
