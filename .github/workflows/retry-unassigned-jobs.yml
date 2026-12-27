@@ -1,0 +1,37 @@
+name: Retry jobs that got no machine
+
+# GitHub cancels a job that waits too long for one of its machines, which the macOS jobs in CI run into. This reruns
+# those, and only those: see .github/scripts/retry_unassigned_jobs.py.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  # The end of a rerun that this workflow started may not start it again: GitHub starts few workflows for what its own
+  # token does (https://docs.github.com/en/actions/concepts/security/github_token). So it looks by itself too.
+  schedule:
+    - cron: '7,37 * * * *'
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: retry-unassigned-jobs
+
+jobs:
+  retry:
+    name: Rerun them
+    if: github.event_name == 'schedule' || contains(fromJSON('["cancelled", "failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Both events check out the default branch, never the code of a pull request.
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Rerun what got no machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/retry_unassigned_jobs.py
