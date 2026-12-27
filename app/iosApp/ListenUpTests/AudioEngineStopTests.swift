@@ -330,9 +330,11 @@ struct AudioEngineStopTests {
         await engine.handle(.itemEnded(ended, atStop: false))
         #expect(await Self.ends(engine) == [.ended])
     }
+}
 
-    // MARK: - Going on as the book after a pause at the stop
+// MARK: - Going on as the book after a pause at the stop
 
+extension AudioEngineStopTests {
     /// Whether the stop goes before the move and Play, or only after both.
     @Test(
         "Going on from a part that ended with its file plays the next file, whatever length the book gives the first",
@@ -383,6 +385,23 @@ struct AudioEngineStopTests {
         await engine.release()
     }
 
+    @Test("Another book started from there is whole: the player stays in the old file until the new queue is there")
+    func anotherBookStartsWhole() async throws {
+        let (old, new) = try (Self.files(2), Self.files(2))
+        defer { Self.remove(old + new) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: old, startPositionMs: 1_500))
+        try await Self.play(engine, toStopAtMs: 1_999)
+
+        await engine.dropStop()
+        #expect(await engine.pausesAtItemEnd)
+
+        try #require(await engine.load(segments: new, startPositionMs: 500))
+        #expect(await engine.pausesAtItemEnd == false)
+        #expect(await engine.currentSegmentIndex == 0)
+        await engine.release()
+    }
+
     @Test("Moved back into that file, the book plays through its end into the next")
     func movesBackAndPlaysThrough() async throws {
         let files = try Self.files(2)
@@ -392,9 +411,10 @@ struct AudioEngineStopTests {
         try await Self.play(engine, toStopAtMs: 1_999)
 
         await engine.setStop(atMs: nil)
-        await engine.seek(toMs: 1_500)
+        await engine.seek(toMs: 1_000)
         await awaitUntil(timeout: .seconds(10)) { await engine.hasMoveLanded }
         await engine.play()
+        #expect(await engine.pausesAtItemEnd == false)
         var isPlayingOn = false
         await awaitUntil(timeout: .seconds(10)) {
             isPlayingOn = await (2_100..<3_800).contains(engine.positionMs)

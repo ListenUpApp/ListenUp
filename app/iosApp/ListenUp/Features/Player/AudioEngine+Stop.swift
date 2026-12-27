@@ -34,12 +34,12 @@ extension AudioEngine {
         if goesOn || (isWhereStopWasLifted && isPlayRequested) { goOn() }
     }
 
-    /// Forget the stop along with the book it was in, whose audio must not go on.
+    /// Forget the stop along with the book it was in, whose audio must not go on. The queue stays held until the next
+    /// book's replaces it: a player let go here could still leave a finished file after that, and take out a fresh one.
     func dropStop() {
         stopMs = nil
         placeStop()
         liftedStop = nil
-        holdQueueAtEnd()
     }
 
     /// Put the stop on the item it is in, and take it off the one that had it. Items are made afresh with every queue.
@@ -116,6 +116,7 @@ extension AudioEngine {
     func forgetLiftedStop(playedTo positionMs: Int64) {
         guard let liftedStop, player.rate > 0, positionMs > liftedStop.stopMs + Self.clearlyPastMs else { return }
         self.liftedStop = nil
+        holdQueueAtEnd()
     }
 
     /// Play on from a stop that is gone.
