@@ -143,7 +143,14 @@ struct ChapterTimelineView: View {
         }
         .frame(height: Self.laneHeight)
         .accessibilityElement()
-        .accessibilityLabel(String(format: String(localized: "chapter_editor.lane_description"), Int32(chapterCount)))
+        .accessibilityLabel(laneDescription)
+    }
+
+    /// Without a count where there is none: a book of merged parts alone.
+    private var laneDescription: String {
+        chapterCount == 0
+            ? String(localized: "chapter_editor.lane_description_uncounted")
+            : String(format: String(localized: "chapter_editor.lane_description"), Int32(chapterCount))
     }
 
     private func markerView(_ marker: LaneMarker) -> some View {

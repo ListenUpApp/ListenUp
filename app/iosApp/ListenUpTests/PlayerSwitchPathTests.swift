@@ -1,6 +1,7 @@
 import Testing
 import AVFoundation
 @testable import ListenUp
+import ListenupContract
 import Shared
 
 /// Coverage for the engine's book-switch path (a `.load` while another book is loaded or loading):
@@ -10,7 +11,8 @@ import Shared
 @Suite("Player switch path")
 struct PlayerSwitchPathTests {
     private let chapters = [
-        Chapter(id: "c0", title: "c0", duration: 1000, startTime: 0, partTitle: nil, bookTitle: nil)
+        Chapter(id: "c0", title: "c0", duration: 1000, startTime: 0, partTitle: nil,
+                bookTitle: nil, partOpening: .automatic)
     ]
 
     private func book(cover: String? = "/covers/a.jpg") -> ListenUp.PreparedPlayback {

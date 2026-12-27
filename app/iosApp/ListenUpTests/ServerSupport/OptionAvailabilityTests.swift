@@ -66,6 +66,16 @@ struct OptionAvailabilityTests {
         #expect(words.paragraphs.last == "Update ListenUp on the server to mark books as narrated by AI.")
     }
 
+    @Test func mergingByHandIsSomethingToDo() throws {
+        let old = OptionAvailability.needsNewerServer(needed: nil, running: "0.9.21", isAdmin: true)
+        let words = try #require(ServerSupportExplanation(.mergingByHand, old))
+        #expect(words.title == "Merging by hand needs a newer server")
+        #expect(words.paragraphs == [
+            "This server runs ListenUp 0.9.21. Merging by hand needs a newer version.",
+            "Update ListenUp on the server to use merging by hand."
+        ])
+    }
+
     /// "Add Books needs a newer server" would read as a command gone wrong.
     @Test func theWaysToEditAReadingOrderShareAName() throws {
         let words = try #require(ServerSupportExplanation(.readingOrderEditing, old()))

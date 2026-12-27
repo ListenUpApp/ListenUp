@@ -1,4 +1,5 @@
 import Testing
+import ListenupContract
 import Shared
 @testable import ListenUp
 
@@ -9,7 +10,8 @@ import Shared
 @Suite("ChapterTimeline")
 struct ChapterTimelineModelTests {
     private func chapter(_ id: String, start: Int64) -> Chapter {
-        Chapter(id: id, title: id, duration: 0, startTime: start, partTitle: nil, bookTitle: nil)
+        Chapter(id: id, title: id, duration: 0, startTime: start, partTitle: nil,
+                bookTitle: nil, partOpening: .automatic)
     }
 
     /// Two chapters in a 100-second book, the lane 1000 points wide: 100 ms per point.

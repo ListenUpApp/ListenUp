@@ -202,7 +202,22 @@ struct PartFoldingSnapshotExportTests {
 
     // MARK: - The editor
 
-    private func editor(offers suggestion: PartSuggestion?) -> some View {
+    private func editor(
+        offers suggestion: PartSuggestion?, firstPart: PartOpening = .automatic,
+        partOpenings: any FeatureAvailability = FeatureAvailabilityAvailable.shared
+    ) -> some View {
+        let observer = editorObserver(offers: suggestion, firstPart: firstPart, partOpenings: partOpenings)
+        return NavigationStack {
+            ChapterEditorView(bookId: "orbit").editing(observer, playheadMs: nil)
+                .navigationTitle(String(localized: "chapter_editor.title"))
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func editorObserver(
+        offers suggestion: PartSuggestion? = nil, firstPart: PartOpening = .automatic,
+        partOpenings: any FeatureAvailability = FeatureAvailabilityAvailable.shared
+    ) -> ChapterEditorObserver {
         let observer = ChapterEditorObserver(
             viewModel: Dependencies.shared.createChapterEditorViewModel(bookId: "orbit")
         )
@@ -212,17 +227,36 @@ struct PartFoldingSnapshotExportTests {
                 Chapter(
                     id: "t\(index)", title: track.title, duration: track.seconds * 1_000,
                     startTime: Self.startMs(of: index, in: Self.longOrbit),
-                    partTitle: suggestion == nil ? track.part : nil, bookTitle: nil
+                    partTitle: suggestion == nil ? track.part : nil, bookTitle: nil,
+                    partOpening: suggestion == nil && index == 2 ? firstPart : .automatic
                 )
             },
             bookDurationMs: Self.startMs(of: Self.longOrbit.count, in: Self.longOrbit), selectedChapterId: nil,
             isDirty: false, canUndo: false, isSaving: false, changedElsewhere: false, lockedChapterIds: [], drift: nil,
-            fileBoundaries: [], partSuggestion: suggestion, headings: FeatureAvailabilityAvailable.shared
+            fileBoundaries: [], partSuggestion: suggestion, headings: FeatureAvailabilityAvailable.shared,
+            partOpenings: partOpenings
         ))
-        return NavigationStack {
-            ChapterEditorView(bookId: "orbit").editing(observer, playheadMs: nil)
-                .navigationTitle(String(localized: "chapter_editor.title"))
-                .navigationBarTitleDisplayMode(.inline)
+        return observer
+    }
+
+    /// "Edit Part" on Part One, with its "Track Below".
+    private func editPart(_ firstPart: PartOpening, _ partOpenings: any FeatureAvailability) -> some View {
+        let observer = editorObserver(firstPart: firstPart, partOpenings: partOpenings)
+        return ChapterMarkerSheet(
+            edit: MarkerEdit(chapterId: "t2", tier: .part, name: "Part One: The Harbour", isNew: false),
+            chapters: observer.chapters, headings: observer.headings, partOpenings: observer.partOpenings,
+            onSave: { _, _, _ in }, onRemove: {}
+        )
+    }
+
+    @Test func trackBelow() async throws {
+        let available = FeatureAvailabilityAvailable.shared
+        let old = FeatureAvailabilityNeedsNewerServer(neededVersion: nil, serverVersion: "0.9.21", isAdmin: true)
+        for look in Look.all {
+            try await export("11-editor-kept-apart", look: look, showing: editor(offers: nil, firstPart: .separate))
+            try await export("12-edit-part", look: look, showing: editPart(.automatic, available))
+            try await export("13-edit-part-by-hand", look: look, showing: editPart(.separate, available))
+            try await export("14-edit-part-older-server", look: look, showing: editPart(.automatic, old))
         }
     }
 

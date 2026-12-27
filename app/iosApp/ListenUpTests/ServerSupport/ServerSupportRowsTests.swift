@@ -243,7 +243,7 @@ struct ServerSupportRowsTests {
         var saves = 0
         let hosted = await hosted(ChapterMarkerSheet(
             edit: MarkerEdit(chapterId: "c1", tier: .part, name: "Part One", isNew: true), chapters: [chapter],
-            headings: Self.old, onSave: { _, _ in saves += 1 }, onRemove: {}
+            headings: Self.old, onSave: { _, _, _ in saves += 1 }, onRemove: {}
         ))
         defer { hosted.close() }
         #expect(hosted.activate(labelled: String(localized: "common.save")), "\(hosted.tree)")

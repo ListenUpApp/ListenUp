@@ -796,6 +796,7 @@ OutsideShare
 ParentPickerDisabledReason
 ParentPickerRow
 PartGroup
+PartOpening
 PartSuggestion
 PartialFailure
 PasswordChange
@@ -1202,6 +1203,7 @@ TimelinePoint
 TimelinePoint_SealedType
 Timestamp
 TitleSortUtils
+TrackBelow
 TranscodeError
 TranscodeError_SealedType
 TransportError

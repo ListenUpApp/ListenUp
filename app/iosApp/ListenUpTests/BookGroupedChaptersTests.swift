@@ -1,3 +1,4 @@
+import ListenupContract
 import Shared
 import Testing
 @testable import ListenUp
@@ -100,7 +101,8 @@ struct BookGroupedChaptersTests {
 
     /// ⛔ Through `init(_:)` and the real row mapping, every value distinct, so a swapped field fails.
     @Test func everySharedFieldLandsInItsNativeField() {
-        let chapter = Chapter(id: "c", title: "Dawn", duration: 1, startTime: 2, partTitle: nil, bookTitle: nil)
+        let chapter = Chapter(id: "c", title: "Dawn", duration: 1, startTime: 2, partTitle: nil,
+                              bookTitle: nil, partOpening: .automatic)
         let shared = GroupedChapters(
             rows: [
                 ChapterOutlineRowBookHeader(title: "Book One", chapterId: "b", startMs: 3),

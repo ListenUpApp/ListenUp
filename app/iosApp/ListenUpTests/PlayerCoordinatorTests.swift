@@ -1,6 +1,7 @@
 import Testing
 import AVFoundation
 @testable import ListenUp
+import ListenupContract
 import Shared
 
 @Suite("ChapterMath")
@@ -528,7 +529,8 @@ struct PlaybackLifecycleTests {
 @Suite("Remote track commands")
 struct RemoteTrackCommandTests {
     private static func chapter(_ id: String, start: Int64, duration: Int64) -> Chapter {
-        Chapter(id: id, title: id, duration: duration, startTime: start, partTitle: nil, bookTitle: nil)
+        Chapter(id: id, title: id, duration: duration, startTime: start, partTitle: nil,
+                bookTitle: nil, partOpening: .automatic)
     }
 
     /// Chapters at 0, 100 and 250 s of a 300 s book.

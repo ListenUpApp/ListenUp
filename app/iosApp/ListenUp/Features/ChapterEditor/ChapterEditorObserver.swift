@@ -1,4 +1,5 @@
 import Foundation
+import ListenupContract
 import Shared
 import SwiftUI
 
@@ -27,6 +28,8 @@ struct EditableChapterRow: Identifiable, Equatable {
     var partTitle: String?
     /// The Book this chapter opens, if any.
     var bookTitle: String?
+    /// What becomes of it as the track below the part it opens; nil when it opens none.
+    var trackBelow: TrackBelowState?
 
     /// Whether `positionMs` falls inside this chapter — which boundary the listener is inside.
     func holds(_ positionMs: Int64) -> Bool { positionMs >= startMs && positionMs < endMs }
@@ -72,6 +75,8 @@ final class ChapterEditorObserver {
     private(set) var partSuggestionTitles: [String]?
     /// Whether the server can keep part and book titles. While it can't, no marker can be started or changed.
     private(set) var headings = OptionAvailability.available
+    /// Whether the server can keep what is chosen for the track below a part. While it can't, that stays Automatic.
+    private(set) var partOpenings = OptionAvailability.available
     private(set) var selectedChapterId: String?
     private(set) var isDirty: Bool = false
     private(set) var canUndo: Bool = false
@@ -131,9 +136,16 @@ final class ChapterEditorObserver {
     func startMarker(_ chapterId: String, tier: MarkerTier, title: String) {
         viewModel.startMarker(chapterId: chapterId, tier: tier.shared, title: title)
     }
-    func saveMarker(_ chapterId: String, tier: MarkerTier, title: String, toChapterId: String) {
-        viewModel.saveMarker(chapterId: chapterId, tier: tier.shared, title: title, toChapterId: toChapterId)
+    /// `trackBelow` is what was chosen for the track below a part, nil to leave it as it is.
+    func saveMarker(
+        _ chapterId: String, tier: MarkerTier, title: String, toChapterId: String, trackBelow: TrackBelowChoice?
+    ) {
+        viewModel.saveMarker(
+            chapterId: chapterId, tier: tier.shared, title: title, toChapterId: toChapterId,
+            trackBelow: trackBelow?.shared
+        )
     }
+    func turnTrackBelow(_ chapterId: String) { viewModel.turnTrackBelow(chapterId: chapterId) }
     func removeMarker(_ chapterId: String, tier: MarkerTier) {
         viewModel.removeMarker(chapterId: chapterId, tier: tier.shared)
     }
@@ -181,6 +193,7 @@ final class ChapterEditorObserver {
             )
             partSuggestionTitles = editing.partSuggestion?.titles
             headings = OptionAvailability(editing.headings)
+            partOpenings = OptionAvailability(editing.partOpenings)
             drift = driftModel(editing)
             timeline.update(TimelineInput(
                 chapters: editing.chapters,
@@ -205,7 +218,9 @@ final class ChapterEditorObserver {
                 endMs: chapter.startTime + chapter.duration,
                 isLocked: locked.contains(chapter.id),
                 partTitle: chapter.partTitle,
-                bookTitle: chapter.bookTitle
+                bookTitle: chapter.bookTitle,
+                trackBelow: chapter.partTitle == nil
+                    ? nil : editing.trackBelow(chapterId: chapter.id).map { TrackBelowState($0) }
             )
         }
     }
@@ -300,6 +315,30 @@ private extension MarkerTier {
     }
 }
 
+private extension TrackBelowChoice {
+    init(_ opening: PartOpening) {
+        switch opening {
+        case .automatic: self = .automatic
+        case .merged: self = .merged
+        case .separate: self = .separate
+        }
+    }
+
+    var shared: PartOpening {
+        switch self {
+        case .automatic: .automatic
+        case .merged: .merged
+        case .separate: .separate
+        }
+    }
+}
+
+private extension TrackBelowState {
+    init(_ track: TrackBelow) {
+        self.init(choice: TrackBelowChoice(track.choice), isMerged: track.isMerged)
+    }
+}
+
 extension ChapterOutlineEntry {
     /// The shared outline as native values, every chapter a row: the editor also lists the one a part's heading stands
     /// for, since each track can be edited. Each chapter row's `index` is its place in the chapters `rows` was built
@@ -310,7 +349,11 @@ extension ChapterOutlineEntry {
             case .bookHeader(let type):
                 return [.marker(EditorMarker(chapterId: type.value.chapterId, tier: .book, title: type.value.title))]
             case .partHeader(let type):
-                let marker = EditorMarker(chapterId: type.value.chapterId, tier: .part, title: type.value.title)
+                let opener = rows.first { $0.id == type.value.chapterId }
+                let marker = EditorMarker(
+                    chapterId: type.value.chapterId, tier: .part, title: type.value.title,
+                    trackBelow: opener?.trackBelow
+                )
                 guard let merged = type.value.mergedTrack else { return [.marker(marker)] }
                 return [.marker(marker), .chapter(rows[Int(merged.index)])]
             case .chapterRow(let type):

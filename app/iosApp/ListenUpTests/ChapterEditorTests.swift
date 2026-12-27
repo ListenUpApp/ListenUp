@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import ListenupContract
 import Shared
 @testable import ListenUp
 
@@ -161,7 +162,7 @@ struct ChapterEditorTests {
         let rows = threeRows
         let chapter = { (index: Int) in
             Chapter(id: rows[index].id, title: rows[index].title, duration: 1, startTime: 0, partTitle: nil,
-                    bookTitle: nil)
+                    bookTitle: nil, partOpening: .automatic)
         }
         let entries = ChapterOutlineEntry.entries([
             ChapterOutlineRowBookHeader(title: "Book One", chapterId: "c1", startMs: 0),
@@ -180,14 +181,54 @@ struct ChapterEditorTests {
     @Test func aPartsOwnTrackIsStillARow() {
         let rows = [row(1, "Part One", isMerged: true), row(2, "Lamplight")]
         let track = Chapter(id: "c1", title: "Part One", duration: 1, startTime: 0, partTitle: "Part One",
-                            bookTitle: nil)
-        let next = Chapter(id: "c2", title: "Lamplight", duration: 1, startTime: 1, partTitle: nil, bookTitle: nil)
+                            bookTitle: nil, partOpening: .automatic)
+        let next = Chapter(id: "c2", title: "Lamplight", duration: 1, startTime: 1, partTitle: nil,
+                           bookTitle: nil, partOpening: .automatic)
         let entries = ChapterOutlineEntry.entries([
             ChapterOutlineRowPartHeader(title: "Part One", chapterId: "c1", chapterCount: 1, durationMs: 2,
                                         startMs: 0, mergedTrack: MergedTrack(chapter: track, index: 0)),
             ChapterOutlineRowChapterRow(chapter: next, index: 1, number: 1)
         ], rows: rows)
         #expect(entries == [marker("c1", .part, "Part One"), .chapter(rows[0]), .chapter(rows[1])])
+    }
+
+    @Test func aPartSaysWhatBecameOfItsTrackAndWhoDecided() {
+        let outcome = { (choice: TrackBelowChoice, isMerged: Bool) in
+            TrackBelowState(choice: choice, isMerged: isMerged).outcome
+        }
+        #expect(outcome(.automatic, true) == "Merged with track below · Automatic")
+        #expect(outcome(.merged, true) == "Merged with track below · Set by hand")
+        #expect(outcome(.separate, false) == "Track below kept separate · Set by hand")
+        #expect(outcome(.automatic, false) == nil)
+    }
+
+    /// The part's heading reads the state of the chapter it stands over.
+    @Test func aPartsHeadingCarriesTheStateOfItsTrack() {
+        var opener = row(1, "Part One", isMerged: true)
+        opener.trackBelow = TrackBelowState(choice: .merged, isMerged: true)
+        let track = Chapter(id: "c1", title: "Part One", duration: 1, startTime: 0, partTitle: "Part One",
+                            bookTitle: nil, partOpening: .merged)
+        let entries = ChapterOutlineEntry.entries([
+            ChapterOutlineRowPartHeader(title: "Part One", chapterId: "c1", chapterCount: 0, durationMs: 1,
+                                        startMs: 0, mergedTrack: MergedTrack(chapter: track, index: 0))
+        ], rows: [opener])
+        let expected = EditorMarker(
+            chapterId: "c1", tier: .part, title: "Part One", trackBelow: opener.trackBelow
+        )
+        #expect(entries.first == .marker(expected))
+    }
+
+    /// The long-press step turns the track round, and stays away where there is nothing to turn or nobody to keep it.
+    @Test func aTracksOwnStepTurnsItRound() {
+        let old = OptionAvailability.needsNewerServer(needed: nil, running: "0.9.21", isAdmin: false)
+        var track = row(1, "Part One")
+        #expect(track.turnTrackBelowLabel(.available) == nil)
+        track.trackBelow = TrackBelowState(choice: .automatic, isMerged: true)
+        #expect(track.turnTrackBelowLabel(.available) == "Keep as Its Own Chapter")
+        track.trackBelow = TrackBelowState(choice: .separate, isMerged: false)
+        #expect(track.turnTrackBelowLabel(.available) == "Merge into Part Header")
+        #expect(track.turnTrackBelowLabel(old) == nil)
+        #expect(track.turnTrackBelowLabel(.serverUnknown) == nil)
     }
 
     /// A track without a number is found by its title, and not by typing words that are no number.

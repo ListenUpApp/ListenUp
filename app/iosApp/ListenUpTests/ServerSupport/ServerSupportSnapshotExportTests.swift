@@ -340,12 +340,12 @@ struct ServerSupportSnapshotExportTests {
             chapters: titles.enumerated().map { index, title in
                 Chapter(
                     id: "c\(index)", title: title, duration: 720_000, startTime: Int64(index) * 720_000,
-                    partTitle: index == 0 ? "Part One" : nil, bookTitle: nil
+                    partTitle: index == 0 ? "Part One" : nil, bookTitle: nil, partOpening: .automatic
                 )
             },
             bookDurationMs: 4_320_000, selectedChapterId: nil, isDirty: false, canUndo: false, isSaving: false,
             changedElsewhere: false, lockedChapterIds: [], drift: nil, fileBoundaries: [], partSuggestion: nil,
-            headings: headings
+            headings: headings, partOpenings: headings
         )
     }
 
@@ -385,7 +385,7 @@ struct ServerSupportSnapshotExportTests {
         for look in [Look.phone, .dark, .largest] {
             let sheet = ChapterMarkerSheet(
                 edit: MarkerEdit(chapterId: "c1", tier: .part, name: "Part One", isNew: true), chapters: [first],
-                headings: OptionAvailability(Self.titles), onSave: { _, _ in }, onRemove: {}
+                headings: OptionAvailability(Self.titles), onSave: { _, _, _ in }, onRemove: {}
             )
             try await export("09-title-sheet-explained", look: look, showing: sheet) { hosted in
                 #expect(hosted.activate(labelled: String(localized: "common.save")), "\(hosted.tree)")
