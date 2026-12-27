@@ -466,7 +466,9 @@ internal class BookScanIngestor(
         readStoredGenreIds: () -> Set<String>,
     ): PreparedRescanDecision {
         val merge = existing?.let { mergeByProvenance(incoming = payload, existing = it) }
-        val effectivePayload = (merge?.payload ?: payload).withSidecarCuration(analyzed.sidecarCuration)
+        val effectivePayload =
+            (merge?.payload ?: payload)
+                .withSidecarCuration(analyzed.sidecarCuration, existing?.chapters.orEmpty())
         // Null when GENRES is user-protected: the curated set is neither written nor compared.
         val genreIds = if (merge?.preserveGenres == true) null else resolveGenres()
         val genresUnchanged = genreIds == null || genreIds.toSet() == readStoredGenreIds()

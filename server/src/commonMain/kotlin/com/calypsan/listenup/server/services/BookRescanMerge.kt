@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.services
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.scanner.SidecarCuration
 import com.calypsan.listenup.api.dto.scanner.SidecarCurationChapter
 import com.calypsan.listenup.api.metadata.BookField
@@ -135,8 +136,13 @@ private fun mergedCredits(
  * chapters). Running after the merge is load-bearing: the sidecar's fields must never count
  * as *incoming re-edits*, or a scan could clobber a stored protected value with a
  * scanner-derived one.
+ *
+ * [storedChapters] are the ones the book has now, empty for a new book.
  */
-internal fun BookSyncPayload.withSidecarCuration(curation: SidecarCuration?): BookSyncPayload {
+internal fun BookSyncPayload.withSidecarCuration(
+    curation: SidecarCuration?,
+    storedChapters: List<BookChapterPayload>,
+): BookSyncPayload {
     if (curation == null) return this
     val merged =
         buildMap {
@@ -149,7 +155,7 @@ internal fun BookSyncPayload.withSidecarCuration(curation: SidecarCuration?): Bo
     val withProvenance = copy(fieldProvenance = merged)
     val userChapters = curation.userChapters ?: return withProvenance
     return withProvenance.copy(
-        chapters = userChapters.toChapterPayloads(totalDuration),
+        chapters = userChapters.toChapterPayloads(totalDuration, storedChapters),
         chapterSource = ChapterSource.USER,
         // Restored only on the insert path (`books.insert` writes these columns; the rescan's
         // `updateContent` never does), which is exactly the shape wanted: after a wipe the row
@@ -208,18 +214,31 @@ internal fun BookSyncPayload.matchesStoredContent(stored: BookSyncPayload): Bool
 /**
  * Converts sidecar-curated chapters (title + startMs only) to persistable chapter rows:
  * each chapter's duration runs to the next chapter's start, the last to [totalDurationMs].
+ *
+ * A sidecar has no chapter ids, so a chapter that starts where one of [stored] does is taken for it. It keeps that id:
+ * an edit still waiting on a device names its chapters by it. And where the sidecar says nothing about a
+ * [PartOpening], because an older version wrote it, the one chosen since stays.
  */
-private fun List<SidecarCurationChapter>.toChapterPayloads(totalDurationMs: Long): List<BookChapterPayload> {
+private fun List<SidecarCurationChapter>.toChapterPayloads(
+    totalDurationMs: Long,
+    stored: List<BookChapterPayload>,
+): List<BookChapterPayload> {
     val sorted = sortedBy { it.startMs }
+    // Each is given out once: a file edited by hand can have two chapters with one start.
+    val storedByStart = stored.associateByTo(mutableMapOf()) { it.startTime }
     return sorted.mapIndexed { index, chapter ->
         val end = sorted.getOrNull(index + 1)?.startMs ?: totalDurationMs
+        val known = storedByStart.remove(chapter.startMs)
         BookChapterPayload(
-            id = "",
+            id = known?.id.orEmpty(),
             title = chapter.title,
             duration = (end - chapter.startMs).coerceAtLeast(0L),
             startTime = chapter.startMs,
             partTitle = chapter.partTitle,
             bookTitle = chapter.bookTitle,
+            partOpening =
+                (chapter.partOpening ?: known?.partOpening)?.takeIf { chapter.partTitle != null }
+                    ?: PartOpening.AUTOMATIC,
         )
     }
 }

@@ -6,6 +6,8 @@ import com.calypsan.listenup.api.dto.BookGenreInput
 import com.calypsan.listenup.api.dto.BookSeriesInput
 import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.api.dto.ChapterInput
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.api.dto.partOpeningOver
 import com.calypsan.listenup.api.dto.auth.Permission
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
@@ -297,20 +299,10 @@ internal class BookServiceImpl(
                 ),
             )
         }
-        val payloadChapters =
-            chapters.map { chapter ->
-                BookChapterPayload(
-                    id = chapter.id,
-                    title = chapter.title,
-                    duration = chapter.duration,
-                    startTime = chapter.startTime,
-                    partTitle = chapter.partTitle,
-                    bookTitle = chapter.bookTitle,
-                )
-            }
         return editBook(id) { book ->
             validateChapterSet(chapters, book.totalDuration)?.let { throw EditRefused(it) }
-            book.copy(chapters = payloadChapters, chapterSource = ChapterSource.USER)
+            val stored = book.chapters.associate { it.id to it.partOpening }
+            book.copy(chapters = chapters.map { it.toPayload(stored) }, chapterSource = ChapterSource.USER)
         }
     }
 
@@ -659,4 +651,16 @@ private fun BookSyncPayload.applyPatch(
                     },
                 by = editorId,
             ),
+    )
+
+/** This chapter as the book stores it, over the [PartOpening]s it has [stored] by chapter id. */
+private fun ChapterInput.toPayload(stored: Map<String, PartOpening>): BookChapterPayload =
+    BookChapterPayload(
+        id = id,
+        title = title,
+        duration = duration,
+        startTime = startTime,
+        partTitle = partTitle,
+        bookTitle = bookTitle,
+        partOpening = partOpeningOver(stored),
     )

@@ -2,6 +2,7 @@
 
 package com.calypsan.listenup.server.services
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.scanner.AnalyzedBook
 import com.calypsan.listenup.api.dto.scanner.CandidateBook
 import com.calypsan.listenup.api.dto.scanner.FileEntry
@@ -170,6 +171,64 @@ class SidecarCurationMergeTest :
             }
         }
 
+        test("a sidecar's choice for the track below a part comes back after a DB wipe") {
+            withSqlDatabase {
+                val [repo, registry] = curationRepository(sql, driver)
+                runTest {
+                    val scan = scanFor("Vale/The Long Orbit", curation = chapters(HARBOUR.copy(partOpening = PartOpening.SEPARATE)))
+                    val id = repo.resolveOrInsert(registry.currentLibrary(), TEST_FOLDER, scan).resolved()
+
+                    repo.findById(id)!!.chapters.map { it.partOpening } shouldBe [PartOpening.SEPARATE]
+                }
+            }
+        }
+
+        test("a sidecar that says nothing about the choice doesn't undo it, and its chapters keep their ids") {
+            withSqlDatabase {
+                val [repo, registry] = curationRepository(sql, driver)
+                runTest {
+                    val libId = registry.currentLibrary()
+                    val path = "Vale/The Long Orbit"
+                    val first = chapters(HARBOUR.copy(partOpening = PartOpening.MERGED), LAMPLIGHT)
+                    val id = repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, curation = first)).resolved()
+                    val before = repo.findById(id)!!.chapters
+
+                    // An older version, or somebody by hand, renamed the first chapter in the file and added one.
+                    val changed = chapters(HARBOUR.copy(title = "The Harbour"), LAMPLIGHT.copy(startMs = 3_000L), LAMPLIGHT)
+                    repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, curation = changed))
+
+                    val after = repo.findById(id)!!.chapters
+                    after.map { it.title } shouldBe ["The Harbour", "Lamplight", "Lamplight"]
+                    after.map { it.partOpening } shouldBe [PartOpening.MERGED, PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+                    [after[0].id, after[2].id] shouldBe before.map { it.id }
+                }
+            }
+        }
+
+        test("two chapters with one start in a sidecar don't get one id") {
+            withSqlDatabase {
+                val [repo, registry] = curationRepository(sql, driver)
+                runTest {
+                    val libId = registry.currentLibrary()
+                    val path = "Vale/The Long Orbit"
+                    val id = repo.resolveOrInsert(libId, TEST_FOLDER, scanFor(path, curation = chapters(HARBOUR))).resolved()
+
+                    repo.resolveOrInsert(
+                        libId,
+                        TEST_FOLDER,
+                        scanFor(path, curation = chapters(HARBOUR, HARBOUR.copy(title = "Again"))),
+                    )
+
+                    repo
+                        .findById(id)!!
+                        .chapters
+                        .map { it.id }
+                        .toSet()
+                        .size shouldBe 2
+                }
+            }
+        }
+
         test("no sidecar leaves the merged provenance exactly as the scan produced it") {
             withSqlDatabase {
                 val [repo, registry] = curationRepository(sql, driver)
@@ -191,6 +250,13 @@ private fun userAt(at: Long) = FieldProvenance(FieldSourceKind.USER, at = at)
 
 /** A [SidecarCuration] carrying just the given per-field provenance entries. */
 private fun curation(vararg entries: Pair<BookField, FieldProvenance>) = SidecarCuration(fieldProvenance = entries.toMap())
+
+private val HARBOUR = SidecarCurationChapter(title = "Harbour", startMs = 0L, partTitle = "Part One")
+
+private val LAMPLIGHT = SidecarCurationChapter(title = "Lamplight", startMs = 4_000L)
+
+/** A [SidecarCuration] carrying just these hand-edited chapters. */
+private fun chapters(vararg chapters: SidecarCurationChapter) = SidecarCuration(userChapters = chapters.toList())
 
 private fun AppResult<IngestOutcome>.resolved(): BookId =
     when (this) {

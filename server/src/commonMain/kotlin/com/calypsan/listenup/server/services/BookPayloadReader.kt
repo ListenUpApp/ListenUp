@@ -4,6 +4,8 @@ import com.calypsan.listenup.server.db.sqldelight.Match_receipts
 import com.calypsan.listenup.server.matching.undo.MatchReceiptCodec
 import com.calypsan.listenup.server.matching.undo.ReceiptEntity
 
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.api.dto.partOpeningNamed
 import com.calypsan.listenup.api.dto.match.ExternalRef
 import com.calypsan.listenup.api.sync.BookAudioFilePayload
 import com.calypsan.listenup.api.sync.BookChapterPayload
@@ -192,6 +194,7 @@ internal fun ListenUpDatabase.readBookPayloads(idStrs: List<String>): List<BookS
                         startTime = row.start_time,
                         partTitle = row.part_title,
                         bookTitle = row.book_title,
+                        partOpening = partOpeningNamed(row.part_opening) ?: PartOpening.AUTOMATIC,
                     ),
                 )
         }

@@ -177,6 +177,7 @@ private fun ListenUpDatabase.seedBookWithChapters(
                     start_time = 0L,
                     part_title = null,
                     book_title = null,
+                    part_opening = "AUTOMATIC",
                 )
         }
     }

@@ -17,6 +17,8 @@ CREATE TABLE book_chapters (
     -- by reading in ordinal order, so a chapter can move without renumbering its siblings.
     part_title TEXT,
     book_title TEXT,
+    -- AUTOMATIC, MERGED or SEPARATE: how the chapter is shown when it opens a part.
+    part_opening TEXT NOT NULL DEFAULT 'AUTOMATIC',
     PRIMARY KEY (book_id, ordinal)
 );
 
@@ -26,8 +28,10 @@ selectByBookIds:
 SELECT * FROM book_chapters WHERE book_id IN :ids ORDER BY ordinal;
 
 insert:
-INSERT INTO book_chapters (book_id, ordinal, id, title, duration, start_time, part_title, book_title)
-VALUES (:book_id, :ordinal, :id, :title, :duration, :start_time, :part_title, :book_title);
+INSERT INTO book_chapters (book_id, ordinal, id, title, duration, start_time, part_title, book_title,
+    part_opening)
+VALUES (:book_id, :ordinal, :id, :title, :duration, :start_time, :part_title, :book_title,
+    :part_opening);
 
 -- Wholesale-replace step.
 deleteByBookId:
