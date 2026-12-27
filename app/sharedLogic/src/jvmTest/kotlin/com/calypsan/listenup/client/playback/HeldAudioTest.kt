@@ -196,6 +196,44 @@ class HeldAudioTest :
             }
         }
 
+        test("the listener hears once that the player couldn't be reached, when a headset plays what it has") {
+            heldSpec {
+                val errors = errorsShown()
+                hears(firstStory, to = 50 * MIN)
+                pause()
+                isPlayerOutOfReach = true
+                session.session.playBook(tales, 0L)
+                testScope.runCurrent()
+                session.loaded.phase.shouldBeInstanceOf<PlayerPhase.Failed>()
+                errors.shouldBeEmpty()
+
+                headsetPlays()
+                session.loaded.phase shouldBe PlayerPhase.Playing
+                session.session.playingPart.value
+                    ?.entryId shouldBe firstStory
+                errors.map { it::class } shouldBe [PlaybackError.CouldNotStart::class]
+                headsetPauses()
+                headsetPlays()
+                errors.size shouldBe 1
+            }
+        }
+
+        test("a car that picks the book while a part of it is loaded gets that part, which starts over at its end") {
+            heldSpec {
+                hears(lastStory, to = 80 * MIN)
+                pause()
+                carPicks(tales)
+                soundsAs?.entryId shouldBe lastStory
+                player.positionMs.value shouldBe 80 * MIN
+
+                heard(TALES_MS - 80 * MIN)
+                carPicks(tales)
+                soundsAs?.entryId shouldBe lastStory
+                player.positionMs.value shouldBe STORY_ENDS
+                place(tales).isFinished shouldBe false
+            }
+        }
+
         test("a chapter outside a part that has ended starts there") {
             heldSpec {
                 chaptersOfTales()

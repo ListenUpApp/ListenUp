@@ -32,6 +32,7 @@ import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -260,6 +261,9 @@ internal class JumpRig(
     /** When set, the player can't be given a book before this completes: Android's controller is still connecting. */
     var playerIsReached: CompletableDeferred<Unit>? = null
 
+    /** Whether Android's controller gives up connecting: it says so, and the player is given nothing. */
+    var isPlayerOutOfReach = false
+
     /** The time, which only [heard] and [idle] move. */
     private var clockMs = 1_000_000L
     private val recorder =
@@ -278,6 +282,7 @@ internal class JumpRig(
         ).takeIf { keepsHistory }
     lateinit var tracker: ProgressTracker
     lateinit var manager: PlaybackManagerImpl
+    private lateinit var controller: PlaybackController
     val session =
         PlayerSessionRig(
             testScope = testScope,
@@ -303,19 +308,16 @@ internal class JumpRig(
                         recorder = recorder,
                         onReporter = { if (serviceSaves) rewindsPlayer(it) },
                     )
+                controller =
+                    if (serviceSaves) {
+                        ServicePlayerController(player, manager, ::sessionGives, ::sessionGets)
+                    } else {
+                        AudioPlayerController(player, manager)
+                    }
                 ManagedPlayerEngine(
                     playbackManager = manager,
                     playbackController =
-                        reachedLate(
-                            if (serviceSaves) {
-                                ServicePlayerController(player, manager, ::sessionGives, ::sessionGets)
-                            } else {
-                                AudioPlayerController(
-                                    player,
-                                    manager,
-                                )
-                            },
-                        ),
+                        reachedLate(controller),
                     startGate = if (inBrowser) BrowserStartGate(player) else NoPlaybackStartGate,
                     progressTracker = tracker,
                     outputRoute = NoOutputRoute,
@@ -359,6 +361,7 @@ internal class JumpRig(
         object : PlaybackController by controller {
             override suspend fun startPlayback(prepareResult: PlaybackManager.PrepareResult) {
                 playerIsReached?.await()
+                if (isPlayerOutOfReach) return manager.reportError(PlaybackError.CouldNotStart())
                 controller.startPlayback(prepareResult)
             }
         }
@@ -456,6 +459,18 @@ internal class JumpRig(
         testScope.runCurrent()
         // The service tells the app the place a moment later, and as it plays.
         manager.updatePosition(player.positionMs.value)
+        testScope.runCurrent()
+    }
+
+    /** A car or the Assistant picks [bookId], which the service prepares and starts past the app's own session. */
+    suspend fun carPicks(bookId: BookId) {
+        val prepared =
+            manager
+                .prepareForPlayback(bookId, PlaybackStart.Resume)
+                .shouldBeInstanceOf<AppResult.Success<PlaybackManager.PrepareResult>>()
+                .data
+        manager.activateBook(bookId)
+        controller.startPlayback(prepared)
         testScope.runCurrent()
     }
 

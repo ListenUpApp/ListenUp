@@ -24,6 +24,9 @@ internal class SoundOutsideTheApp(
     private val takeOver: () -> Unit,
     private val onNewBook: (BookId) -> Unit,
 ) {
+    /** What the engine said was wrong with what is loaded. Its first sound clears the engine's own word for it. */
+    private var engineFailure: AppError? = null
+
     /** What is loaded is the book the engine has. For the session's lifetime. */
     suspend fun followBook() {
         engine.loadedBookId.collect(::onEngineBook)
@@ -65,7 +68,8 @@ internal class SoundOutsideTheApp(
      * another name than the one that was chosen, so nothing here touches it. For the session's lifetime.
      */
     suspend fun followName() =
-        combine(engine.phase, stage, engine.positionMs) { phase, stage, _ ->
+        combine(engine.phase, stage, engine.error, engine.positionMs) { phase, stage, error, _ ->
+            if (stage !is SessionStage.Engine) engineFailure = null else if (error != null) engineFailure = error
             stage?.takeIf { phase.isSounding }
         }.collect { sounding ->
             when (sounding) {
@@ -82,6 +86,7 @@ internal class SoundOutsideTheApp(
         if (stage.value != sounding || engine.loadedBookId.value != bookId) return
         if (!isPlaceKnown(bookId)) return
         val lost = whyNotLoaded(sounding)
+        engineFailure = null
         if (!parts.giveWay(bookId)) return
         retries.takenBack()
         engine.clearError()
@@ -106,6 +111,8 @@ internal class SoundOutsideTheApp(
         when (sounding) {
             is SessionStage.Failed -> sounding.error
             is SessionStage.Idle -> (loadedNow()?.phase as? PlayerPhase.Unavailable)?.reason
-            is SessionStage.Engine, is SessionStage.Preparing, is SessionStage.Gone -> null
+            // The player couldn't be reached: the engine says so, though the load is over.
+            is SessionStage.Engine -> engineFailure
+            is SessionStage.Preparing, is SessionStage.Gone -> null
         }
 }
