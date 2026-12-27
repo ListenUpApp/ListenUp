@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.player
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.ContributorRole
@@ -100,8 +101,13 @@ class PlayerViewModel(
     // currentChapter ticks (its remainingMs moves), but playerChapterOf ignores remainingMs, so the pair is equal
     // across ticks and distinctUntilChanged drops them: uiState never re-emits on a position tick.
     private val chapterSlice: Flow<Pair<PlayerChapter, List<PlayerChapterRow>>> =
-        combine(session.chapters, session.currentChapter, session.durationMs) { marks, info, duration ->
-            playerChapterOf(info, duration) to chapterRowsOf(marks, info?.index)
+        combine(
+            // Numbered here, where a new book or an edit brings a list, and not below, where every tick does.
+            session.chapters.map { it to ChapterNumbers.of(it) },
+            session.currentChapter,
+            session.durationMs,
+        ) { [marks, numbers], info, duration ->
+            playerChapterOf(info, duration) to chapterRowsOf(marks, numbers, info?.index)
         }.distinctUntilChanged()
 
     private val settings: Flow<PlayerSettings> =
