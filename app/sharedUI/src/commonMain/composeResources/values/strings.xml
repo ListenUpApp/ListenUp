@@ -439,8 +439,6 @@ One beautiful library.</string>
     <string name="book_detail_added">Added</string>
     <string name="book_detail_all_chapters">All %1$d chapters</string>
     <string name="book_detail_all_chapters_ios">All %1$d Chapters</string>
-    <string name="book_detail_all_chapters_one">All chapters</string>
-    <string name="book_detail_all_chapters_one_ios">All Chapters</string>
     <string name="book_detail_all_credits">All credits</string>
     <string name="book_detail_all_credits_ios">All Credits</string>
     <string name="book_detail_asin">ASIN</string>

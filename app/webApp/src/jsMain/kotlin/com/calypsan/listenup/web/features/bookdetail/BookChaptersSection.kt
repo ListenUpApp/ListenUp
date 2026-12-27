@@ -229,15 +229,7 @@ private fun ShowAllChaptersButton(
         outside?.let { attr("aria-describedby", BEYOND_READERS_ID) }
         onClick { onToggle() }
     }) {
-        Span {
-            Text(
-                when {
-                    expanded -> "Show fewer chapters"
-                    total == 1 -> "Show all chapters"
-                    else -> "Show all $total chapters"
-                },
-            )
-        }
+        Span { Text(if (expanded) "Show fewer chapters" else "Show all $total chapters") }
         outside?.let { ChapterReadersStack(it) }
     }
     // Beside the button, not in it: inside, the sentence would become part of the button's name.

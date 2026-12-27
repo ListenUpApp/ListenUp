@@ -205,12 +205,6 @@ struct BookChapterRowsSection: View {
         return Text("\(Text(verbatim: name + "\u{00A0}"))\(mark)")
     }
 
-    private var allChaptersLabel: String {
-        if expanded { return String(localized: "book.detail_fewer_chapters_ios") }
-        if chapterCount == 1 { return String(localized: "book.detail_all_chapters_one_ios") }
-        return String(format: String(localized: "book.detail_all_chapters_ios"), chapterCount)
-    }
-
     /// Expands in place, and collapses again. Collapsed, it carries everyone on a chapter whose row it hides.
     @ViewBuilder
     private func allChaptersButton(shownChapterIds: [String], isAlone: Bool = false) -> some View {
@@ -221,7 +215,9 @@ struct BookChapterRowsSection: View {
                 withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
             } label: {
                 HStack(spacing: 12) {
-                    Text(allChaptersLabel)
+                    Text(expanded
+                         ? String(localized: "book.detail_fewer_chapters_ios")
+                         : String(format: String(localized: "book.detail_all_chapters_ios"), chapterCount))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let hidden {
                         ChapterReadersStackView(stack: hidden)
