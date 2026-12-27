@@ -22,6 +22,7 @@ import com.calypsan.listenup.client.playback.PlaybackStateProvider
 import com.calypsan.listenup.client.playback.PlayerEngine
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.core.IODispatcher
+import com.calypsan.listenup.core.PlatformUtils
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -118,12 +119,13 @@ internal val iosPlaybackModule: Module =
             // Detected once by DeviceContextProvider (UIDevice.userInterfaceIdiom) and bound in
             // platformDeviceModule, so an iPad is listed as a tablet rather than a phone.
             val deviceType = get<DeviceContext>().type.wireName
+            val system = PlatformUtils.getPlatformName()
             DeviceInfoProvider {
                 DeviceInfo(
                     deviceType = deviceType,
-                    platform = "iOS",
+                    platform = system,
                     platformVersion = platform.UIKit.UIDevice.currentDevice.systemVersion,
-                    clientName = "ListenUp iOS",
+                    clientName = "ListenUp $system",
                     clientVersion = clientVersion,
                     deviceName = platform.UIKit.UIDevice.currentDevice.name,
                     deviceModel = hardwareIdentifier(),

@@ -3,7 +3,6 @@ package com.calypsan.listenup.core
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDictionary
@@ -11,6 +10,7 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionKey
 import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSSearchPathDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
@@ -116,12 +116,15 @@ internal fun evidenceOf(path: String): Evidence {
     return Evidence.Present
 }
 
-/** Where this app keeps its records about the Keychain. Deleted with the app, and backed up with it. */
+/** The folder [keychainRecordsDirectory] is in. */
+internal expect val keychainRecordsSearchPath: NSSearchPathDirectory
+
+/** Where this app keeps its records about the Keychain. Deleted with the app, and on iOS backed up with it. */
 internal fun keychainRecordsDirectory(): String {
-    val applicationSupport =
-        NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, expandTilde = true)
+    val parent =
+        NSSearchPathForDirectoriesInDomains(keychainRecordsSearchPath, NSUserDomainMask, expandTilde = true)
             .first() as String
-    return "$applicationSupport/com.calypsan.listenup"
+    return "$parent/com.calypsan.listenup"
 }
 
 private fun preferencesFilePath(): String =

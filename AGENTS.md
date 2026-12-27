@@ -264,6 +264,7 @@ CI is organized into three stages — **Lint / Test / Build** — across a Linux
 | `Build & Test (server linuxX64)` | Linux | `./gradlew :server:compileKotlinLinuxX64 :server:compileKotlinLinuxArm64 :server:linuxX64Test :contract:linuxX64Test --no-daemon` — needs native link headers (CI: `apt-get install libargon2-dev libsqlite3-dev libcurl4-openssl-dev`; Arch: `argon2`, `sqlite`, `curl`). |
 | `Build (Android)` | Linux | `./gradlew :app:androidApp:assembleDebug :app:androidApp:assembleBenchmarkRelease --no-daemon`, then `bash tools/scripts/verify-r8-rpc-surface.sh app/androidApp/build/outputs/apk/benchmarkRelease/androidApp-benchmarkRelease.apk` — **must pass** (restored to green by W7 Phase A on 2026-04-25; previously red on `AudiobookNotificationProvider` Media3 drift since the 2026-04-21 dependency bump). |
 | `Build (iOS)` | macOS | `xcodebuild build -scheme ListenUp -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO` — from `app/iosApp/`. †iOS |
+| `Test (Apple TV)` | macOS | `xcodebuild test -scheme ListenUpTV -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'` — from `app/iosApp/`. Runs on `main`, and on a PR that touches the Apple TV app. †iOS |
 
 `./gradlew verifyLocal --no-daemon` runs the Linux-lane `Lint` + `Test (JVM)` gates above in a single invocation (the native and iOS lanes stay separate).
 
@@ -329,6 +330,8 @@ app/                           # Everything that ships to a user
 │       ├── androidMain/        # Android-specific implementations
 │       ├── appleMain/          # Apple-shared implementations
 │       ├── iosMain/            # iOS implementations
+│       ├── tvosMain/           # Apple TV implementations
+│       ├── coverThemeMain/     # Cover colours, on every platform but Apple TV
 │       ├── jsMain/             # Browser implementations
 │       └── jvmMain/            # JVM-shared implementations
 ├── sharedUI/                   # Compose Multiplatform UI (Android)
@@ -338,7 +341,7 @@ app/                           # Everything that ships to a user
 │       │   └── features/       # Per-screen composables
 │       └── androidMain/        # Android-specific UI
 ├── androidApp/                 # Android entry point (thin wrapper)
-├── iosApp/                     # Xcode project — SwiftUI shell over :app:sharedLogic
+├── iosApp/                     # Xcode project — SwiftUI shells (iPhone and iPad, Apple TV) over :app:sharedLogic
 ├── webApp/                     # Web client — Compose HTML (Kotlin/JS), served by the server at /
 │   ├── src/jsMain/             # Pages, design system, browser playback
 │   ├── web/                    # Vite + Playwright toolchain, CSS, test runner

@@ -1,0 +1,6 @@
+package com.calypsan.listenup.core
+
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSSearchPathDirectory
+
+internal actual val keychainRecordsSearchPath: NSSearchPathDirectory = NSApplicationSupportDirectory

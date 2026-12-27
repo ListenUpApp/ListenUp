@@ -45,7 +45,7 @@ private val reviewedSuppressions: Map<String, Int> =
         // a graph that never finished opening must still be stopped; ensureActive re-raises the switch's own cancellation
         "app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/di/KoinProfileGraphs.kt" to 1,
         // the scope that closes and opens the DI graphs, so none can provide its dispatcher
-        "app/sharedLogic/src/iosMain/kotlin/com/calypsan/listenup/client/di/IosProfiles.kt" to 1,
+        "app/sharedLogic/src/appleMain/kotlin/com/calypsan/listenup/client/di/IosProfiles.kt" to 1,
         // calls to the system, which can hold on to a cancelled caller; started here they never reach a profile's DI graph
         "app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/appfunctions/PlatformAssistantFunctionSwitch.kt" to
             1,

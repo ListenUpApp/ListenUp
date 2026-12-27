@@ -3609,6 +3609,8 @@
     "sign_out_of": "Sign out of this TV",
     "settings_elsewhere": "Everything else is on a phone or the web.",
     "sign_out_text": "This removes your library from this TV. Your places are safe on the server.",
-    "sign_out_text_shared": "This removes your library from this TV. Your places are safe on the server. Other profiles stay."
+    "sign_out_text_shared": "This removes your library from this TV. Your places are safe on the server. Other profiles stay.",
+    "not_set_up": "This server isn't set up yet",
+    "not_set_up_text": "Set it up in ListenUp on a phone or the web. Then come back here."
   }
 }

@@ -3454,6 +3454,8 @@ One beautiful library.</string>
     <string name="tv_none_not_started">You've started every book.</string>
     <string name="tv_not_caught">Didn't catch that</string>
     <string name="tv_not_caught_text">Try again, or type it.</string>
+    <string name="tv_not_set_up">This server isn't set up yet</string>
+    <string name="tv_not_set_up_text">Set it up in ListenUp on a phone or the web. Then come back here.</string>
     <string name="tv_nothing_here">Nothing here yet</string>
     <string name="tv_now_playing_a11y">Now playing: %1$s. Open the player</string>
     <string name="tv_off">Off</string>

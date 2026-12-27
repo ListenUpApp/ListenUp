@@ -42,8 +42,6 @@ import com.calypsan.listenup.client.domain.repository.DocumentRepository
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
 import com.calypsan.listenup.client.domain.repository.CoverThemeRepository
-import com.calypsan.listenup.client.data.repository.CoverThemeRepositoryImpl
-import com.calypsan.listenup.client.data.covertheme.AppleCoverPixelReader
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.core.BookId
@@ -76,6 +74,7 @@ import com.calypsan.listenup.client.presentation.admin.imports.ImportFlowViewMod
 import com.calypsan.listenup.client.presentation.admin.upload.UploadBooksViewModel
 import com.calypsan.listenup.client.presentation.visibility.RestrictedBooksViewModel
 import com.calypsan.listenup.client.presentation.auth.ApproveDeviceViewModel
+import com.calypsan.listenup.client.presentation.auth.DeviceCodeViewModel
 import com.calypsan.listenup.client.presentation.auth.ForgotPasswordViewModel
 import com.calypsan.listenup.client.presentation.auth.LoginViewModel
 import com.calypsan.listenup.client.presentation.auth.PendingApprovalViewModel
@@ -164,7 +163,7 @@ internal fun startProfileGraph(
 
 /** The iOS app's whole graph: the shared modules plus the iOS platform's own. `IosKoinGraphTest` resolves against it. */
 internal fun iosModules(home: ProfileHome): List<Module> =
-    sharedModules(home) + iosPlaybackModule + iosPushModule + iosCoverThemeModule + assistantIntentsModule
+    sharedModules(home) + iosPlaybackModule + iosPushModule + coverThemeModule + assistantIntentsModule
 
 /**
  * iOS push bindings — the mirror of the Android platform module's pair: this build IS the iOS
@@ -177,14 +176,8 @@ internal val iosPushModule: Module =
         single { ApnsTokenStore() } bind PushTokenProvider::class
     }
 
-/**
- * Cover colours (Book Detail spec §2.3): the shared rule over iOS's ImageIO reader. iOS and the browser bind it;
- * Android does not (its surfaces stay neutral under Material You).
- */
-internal val iosCoverThemeModule: Module =
-    module {
-        single<CoverThemeRepository> { CoverThemeRepositoryImpl(reader = AppleCoverPixelReader(imageStorage = get())) }
-    }
+/** Cover colours (Book Detail spec §2.3): the shared rule on iOS, always neutral on Apple TV. */
+internal expect val coverThemeModule: Module
 
 /**
  * iOS-specific discovery module.
@@ -271,6 +264,10 @@ object KoinHelper {
     fun getSetupViewModel(): SetupViewModel = resolve(SetupViewModel::class)
 
     fun getApproveDeviceViewModel(): ApproveDeviceViewModel = resolve(ApproveDeviceViewModel::class)
+
+    /** @param hasOthers Whether somebody already has a profile on this device. */
+    fun getDeviceCodeViewModel(hasOthers: Boolean): DeviceCodeViewModel =
+        resolveWithParams(DeviceCodeViewModel::class, [hasOthers])
 
     fun getPinSetupViewModel(): PinSetupViewModel = resolve(PinSetupViewModel::class)
 

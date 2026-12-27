@@ -37984,6 +37984,28 @@
         }
       }
     },
+    "tv.not_set_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server isn't set up yet"
+          }
+        }
+      }
+    },
+    "tv.not_set_up_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set it up in ListenUp on a phone or the web. Then come back here."
+          }
+        }
+      }
+    },
     "tv.nothing_here": {
       "extractionState": "manual",
       "localizations": {

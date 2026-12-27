@@ -1,6 +1,7 @@
 import com.calypsan.listenup.gradle.failBelowDiscoveredTestCount
 import com.calypsan.listenup.gradle.forwardKotestFilterProperties
 import com.calypsan.listenup.gradle.registerVersionConstantTask
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     id("listenup.kmp.library")
@@ -42,11 +43,23 @@ kotlin {
         }
     }
 
-    // iOS targets. Swift Export builds its own static library, so no Objective-C framework is declared.
+    // iOS and Apple TV targets. Swift Export builds its own static library, so no Objective-C framework is declared.
     iosArm64()
     iosSimulatorArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
 
-    applyDefaultHierarchyTemplate()
+    applyDefaultHierarchyTemplate {
+        common {
+            // The cover colour rule, on every platform but Apple TV: material-color-utilities publishes no tvOS build.
+            group("coverTheme") {
+                withJvm()
+                withJs()
+                withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
+                group("ios") { withIos() }
+            }
+        }
+    }
 
     // Native Swift Export — the shipping iOS interop surface. The Xcode build phase drives
     // `embedSwiftExportForXcode`, which `xcodeIntegration` registers; a post-generation patcher (further
@@ -78,7 +91,7 @@ kotlin {
     }
 
     sourceSets {
-        // Default hierarchy template provides: commonMain -> nativeMain -> appleMain -> {iosMain, macosMain}
+        // Default hierarchy template provides: commonMain -> nativeMain -> appleMain -> {iosMain, tvosMain}
         // We just get references to configure dependencies
         val appleMain = getByName("appleMain")
 
@@ -106,10 +119,6 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.io.core)
             implementation(libs.atomicfu)
-            // MCU's HCT, Blend.harmonize and Celebi quantizer for the cover colour rule (Book Detail spec §2.3).
-            // `implementation`, never `api`: no MaterialKolor type may reach the Swift Export surface.
-            implementation(libs.materialkolor.utilities)
-
             // `implementation`, not `api`: Koin's `Module` type must not reach the public
             // export surface. A public `Module` val drags `ParametersHolder.initialize(
             // MutableList<…>)` into the Swift Export bridge and double-emits the
@@ -129,6 +138,12 @@ kotlin {
             implementation(libs.androidx.sqlite)
         }
 
+        getByName("coverThemeMain").dependencies {
+            // MCU's HCT, Blend.harmonize and Celebi quantizer for the cover colour rule (Book Detail spec §2.3).
+            // `implementation`, never `api`: no MaterialKolor type may reach the Swift Export surface.
+            implementation(libs.materialkolor.utilities)
+        }
+
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.androidx.work.runtime.ktx)
@@ -138,7 +153,7 @@ kotlin {
             implementation(libs.androidx.sqlite.bundled)
         }
 
-        // Apple (iOS + macOS) shared dependencies
+        // Apple (iOS + tvOS) shared dependencies
         appleMain.dependencies {
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
@@ -429,9 +444,9 @@ tasks.matching { it.name.endsWith("GenerateSPMPackage") }.configureEach {
 // `ViewModel.addCloseable` the final two-argument one — and the link dies in codegen with
 // `is not found in vtable`. The only seam is between generation and `compileSwiftExportMain`,
 // which is this task's `doLast`; no Swift references the dropped pair.
-// Only the per-target generators (`iosArm64SwiftExport`, `iosSimulatorArm64SwiftExport`);
+// Only the per-target generators (`iosArm64SwiftExport`, `tvosSimulatorArm64SwiftExport`, …);
 // KGP also registers `check…ForEmbedSwiftExport`, which shares the suffix and has no glue dir.
-val swiftExportGenerator = Regex("""^(ios\w+?)SwiftExport$""")
+val swiftExportGenerator = Regex("""^((?:ios|tvos)\w+?)SwiftExport$""")
 tasks.matching { swiftExportGenerator.matches(it.name) }.configureEach {
     val (targetName) = swiftExportGenerator.matchEntire(name)!!.destructured
     val glueDir = project.layout.buildDirectory.dir("SwiftExport/$targetName/files")
@@ -479,6 +494,10 @@ dependencies {
     // iOS targets
     add("kspIosArm64", libs.androidx.room.compiler)
     add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+
+    // Apple TV targets
+    add("kspTvosArm64", libs.androidx.room.compiler)
+    add("kspTvosSimulatorArm64", libs.androidx.room.compiler)
 
     // JVM target (desktop)
     add("kspJvm", libs.androidx.room.compiler)

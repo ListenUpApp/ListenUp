@@ -5,9 +5,10 @@ package com.calypsan.listenup.core
 import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.native.HiddenFromObjC
 import platform.UIKit.UIDevice
+import platform.UIKit.UIUserInterfaceIdiomTV
 
 /**
- * iOS implementation of PlatformUtils.
+ * iOS and tvOS implementation of PlatformUtils.
  *
  * Simulator detection checks if device name contains "Simulator".
  * This is the standard approach for iOS and works reliably across
@@ -32,9 +33,10 @@ actual object PlatformUtils {
     actual fun getDeviceModel(): String = UIDevice.currentDevice.model
 
     /**
-     * Returns the platform name for iOS.
+     * Returns the platform name: iOS, or tvOS on an Apple TV.
      */
-    actual fun getPlatformName(): String = "iOS"
+    actual fun getPlatformName(): String =
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomTV) "tvOS" else "iOS"
 
     /**
      * Returns the iOS version string.

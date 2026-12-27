@@ -8,7 +8,9 @@
 
 included:
   - ListenUp
+  - ListenUpTV
   - ListenUpTests
+  - ListenUpTVTests
   - ListenUpScreenshots
   - ListenUpWidgets
   - ListenUpActivityKit
@@ -117,7 +119,7 @@ custom_rules:
     name: "Raw colour literal outside DesignSystem"
     regex: '\b(?:UI)?Color\(\s*(?:\.sRGB\s*,\s*)?(?:hex|red)\s*:'
     included: '/ListenUp/'
-    excluded: '/ListenUp/DesignSystem/|/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp/DesignSystem/|/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
       - comment.mark
@@ -259,7 +261,7 @@ custom_rules:
     name: "Kotlin ViewModel held without an owner"
     regex: '(?s)\A(?!.*(?:\.own\(|view-model-owner:)).*?\b(?:let|var) \w*[vV]iewModel\w*: \w+ViewModel\b'
     included: '/ListenUp/'
-    excluded: '/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     message: >-
       This file stores a Kotlin ViewModel that nothing clears. Pass it to the observer's FlowBridge
       with bridge.own(viewModel), or add `// view-model-owner: <reason>` if another type owns it.
@@ -330,7 +332,7 @@ custom_rules:
     name: "NSLog or print"
     regex: '\bNSLog\(|(?<![\w.])print\('
     included: '/ListenUp/'
-    excluded: '/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
       - comment.mark
@@ -345,7 +347,7 @@ custom_rules:
     name: "DispatchQueue.main.async"
     regex: '\bDispatchQueue\.main\.async\b'
     included: '/ListenUp/'
-    excluded: '/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
       - comment.mark
@@ -360,7 +362,7 @@ custom_rules:
     name: "DateFormatter or NumberFormatter"
     regex: '\b(?:Date|Number)Formatter\(\)'
     included: '/ListenUp/'
-    excluded: '/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
       - comment.mark
@@ -377,7 +379,7 @@ custom_rules:
     name: "Unsafe concurrency escape"
     regex: 'nonisolated\(unsafe\)|@unchecked\s+Sendable'
     included: '/ListenUp/'
-    excluded: '/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
       - comment.mark
@@ -398,7 +400,7 @@ custom_rules:
     name: "Second instance of a process-wide object"
     regex: '\b(?:DeepLinkRouter|ErrorAlertCenter|GlobalErrorObserver)\('
     included: '/ListenUp/'
-    excluded: '/ListenUp/Core/(?:DeepLinkRouter|ErrorAlertCenter|GlobalErrorObserver)\.swift|/ListenUpTests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
+    excluded: '/ListenUp/Core/(?:DeepLinkRouter|ErrorAlertCenter|GlobalErrorObserver)\.swift|/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
       - comment.mark

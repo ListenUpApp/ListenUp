@@ -40,12 +40,10 @@ app/iosApp/ListenUp/Features/ShelfList/MyShelvesObserver.swift 1
 app/iosApp/ListenUp/Features/ShelfList/MyShelvesView.swift 1
 app/iosApp/ListenUp/Navigation/Destinations.swift 2
 app/sharedLogic/src/androidMain/kotlin/com/calypsan/listenup/client/download/DownloadManager.kt 1
+app/sharedLogic/src/appleMain/kotlin/com/calypsan/listenup/client/di/Koin.apple.kt 1
 app/sharedLogic/src/appleMain/kotlin/com/calypsan/listenup/client/download/AppleDownloadService.kt 1
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/core/color/CoverSwatches.kt 2
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/core/color/CoverThemeRule.kt 7
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/core/error/ErrorMapper.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/auth/AuthFailureObserver.kt 1
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/covertheme/CoverPixelReader.kt 2
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/local/db/Daos.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/local/db/PlaybackPositionDao.kt 5
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/remote/ApiClientFactory.kt 4
@@ -55,7 +53,6 @@ app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/remote/R
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/remote/TransientAuthRefreshException.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/AuthRepositoryImpl.kt 2
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/AuthSessionStore.kt 4
-app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/CoverThemeRepositoryImpl.kt 2
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/HomeRepositoryImpl.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/PlaybackPositionRepositoryImpl.kt 5
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/data/repository/ShelfRepositoryImpl.kt 1
@@ -84,7 +81,9 @@ app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/connection/ConnectionHealthViewModel.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/imageframe/FrameEditorState.kt 1
 app/sharedLogic/src/commonMain/kotlin/com/calypsan/listenup/client/presentation/shelf/MyShelvesViewModel.kt 1
-app/sharedLogic/src/iosMain/kotlin/com/calypsan/listenup/client/di/Koin.ios.kt 1
+app/sharedLogic/src/coverThemeMain/kotlin/com/calypsan/listenup/client/core/color/CoverSwatches.kt 2
+app/sharedLogic/src/coverThemeMain/kotlin/com/calypsan/listenup/client/core/color/CoverThemeRule.kt 7
+app/sharedLogic/src/coverThemeMain/kotlin/com/calypsan/listenup/client/data/repository/CoverThemeRepositoryImpl.kt 2
 app/sharedLogic/src/jsMain/kotlin/com/calypsan/listenup/client/data/covertheme/BrowserCoverPixelReader.kt 1
 app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/ListenUp.kt 2
 app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/automotive/BrowseTreeProvider.kt 2

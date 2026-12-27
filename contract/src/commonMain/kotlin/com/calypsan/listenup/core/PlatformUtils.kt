@@ -14,7 +14,7 @@ import kotlin.native.HiddenFromObjC
  * Currently provides:
  * - isEmulator(): Detects if app is running on emulator/simulator
  * - getDeviceModel(): Gets the device model name for identification
- * - getPlatformName(): Gets the platform name ("Android" or "iOS")
+ * - getPlatformName(): Gets the platform name ("Android", "iOS" or "tvOS")
  * - getPlatformVersion(): Gets the OS version string
  */
 @HiddenFromObjC
@@ -44,7 +44,7 @@ expect object PlatformUtils {
      *
      * Used for device identification in authentication requests.
      *
-     * @return "Android" on Android devices, "iOS" on iOS devices
+     * @return "Android" on Android devices, "iOS" on iOS devices, "tvOS" on an Apple TV
      */
     fun getPlatformName(): String
 

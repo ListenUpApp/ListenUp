@@ -57,6 +57,7 @@ class DeviceNamingTest :
                 "iPad19,2" to "iPad mini (A20 Pro)",
                 "iPhone99,1" to "iPhone",
                 "iPad99,1" to "iPad",
+                "AppleTV14,1" to "Apple TV",
             ].forEach { [id, name] -> test("$id is $name") { appleModelName(id) shouldBe name } }
 
             test("anything else is not an identifier") {

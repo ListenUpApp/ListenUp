@@ -10,11 +10,11 @@ internal class CoverPixels(
     val height: Int,
     val argb: IntArray,
 ) {
-    /** The cover's swatches (spec §2.3 step 1), or `null` when no pixel is opaque enough to count. */
+    /** The cover's swatches, or `null` when no pixel is opaque enough to count. */
     fun swatches(): CoverSwatches? = extractSwatches(argb, width, height)
 }
 
-/** The platform's half of the cover colour rule (Book Detail spec §4.4): decoding a book's cover into pixels. */
+/** The platform's half of the cover colour rule: decoding a book's cover into pixels. */
 internal interface CoverPixelReader {
     /**
      * The cover of [bookId] at [coverHash], downsampled to [maxEdge], or `null` when there is no readable cover (not

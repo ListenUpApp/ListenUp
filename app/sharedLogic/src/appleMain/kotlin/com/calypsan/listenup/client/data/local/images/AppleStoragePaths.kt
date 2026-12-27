@@ -1,7 +1,7 @@
 package com.calypsan.listenup.client.data.local.images
 
+import com.calypsan.listenup.client.core.filesSearchPath
 import kotlinx.io.files.Path
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
@@ -11,7 +11,7 @@ import platform.Foundation.NSUserDomainMask
 class AppleStoragePaths : StoragePaths {
     override val filesDir: Path by lazy {
         val fileManager = NSFileManager.defaultManager
-        val urls = fileManager.URLsForDirectory(NSDocumentDirectory, NSUserDomainMask)
+        val urls = fileManager.URLsForDirectory(filesSearchPath, NSUserDomainMask)
         val documentUrl = urls.firstOrNull() ?: error("Could not find Documents directory")
 
         @Suppress("CAST_NEVER_SUCCEEDS")

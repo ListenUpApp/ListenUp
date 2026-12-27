@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.download
 
+import com.calypsan.listenup.client.core.filesSearchPath
 import com.calypsan.listenup.client.core.safePathSegment
 import com.calypsan.listenup.client.data.local.images.AppleStoragePaths
 import com.calypsan.listenup.client.data.local.images.StoragePaths
@@ -11,7 +12,6 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import kotlinx.io.files.Path
-import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSize
@@ -141,7 +141,7 @@ actual class DownloadFileManager(
         val documentsUrl =
             fileManager
                 .URLsForDirectory(
-                    NSDocumentDirectory,
+                    filesSearchPath,
                     NSUserDomainMask,
                 ).firstOrNull() as? NSURL ?: return 0L
 

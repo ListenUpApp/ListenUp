@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.data.profile.ProfileEraser
 import com.calypsan.listenup.client.data.profile.ProfileRegistry
 import com.calypsan.listenup.client.data.profile.ProfileUi
 import com.calypsan.listenup.client.data.profile.SharedDevice
+import com.calypsan.listenup.client.data.profile.keptProfileList
 import com.calypsan.listenup.client.data.repository.AppleNetworkMonitor
 import com.calypsan.listenup.client.presentation.profiles.DeviceScreens
 import com.calypsan.listenup.core.AppleSecureStorage
@@ -42,7 +43,7 @@ object IosProfiles {
         }
 
     private val deviceDir by lazy { AppleStoragePaths().filesDir }
-    private val registry by lazy { ProfileRegistry(deviceDir) }
+    private val registry by lazy { ProfileRegistry(deviceDir, keptProfileList(deviceDir)) }
 
     /** Not the open graph's: that one remembers what it read, and must not answer for anyone else. */
     private val storage by lazy { AppleSecureStorage() }

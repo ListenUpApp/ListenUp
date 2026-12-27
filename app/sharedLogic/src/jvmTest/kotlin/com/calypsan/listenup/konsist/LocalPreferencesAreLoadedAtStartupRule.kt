@@ -23,8 +23,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
  * fails if an entry point is renamed or moved, because a rule that quietly stops matching a file
  * stops guarding it — and this is a bug class that already recurred once by being unenforced.
  *
- * iOS's entry is the Kotlin surface Swift boots through, not a `main`: `KoinHelper` exposes the
- * suspend call and `ListenUpApp` awaits it. Konsist cannot read Swift, so this pins the half it
+ * The Apple apps' entry is the Kotlin surface Swift boots through, not a `main`: `KoinHelper` exposes the
+ * suspend call and `ListenUpApp` and `ListenUpTVApp` await it. Konsist cannot read Swift, so this pins the half it
  * can see — and the Swift side cannot silently regress past it, because deleting the call it
  * awaits is a compile error over there.
  */
@@ -36,7 +36,8 @@ class LocalPreferencesAreLoadedAtStartupRule :
             mapOf(
                 "app/sharedUI/src/androidMain/kotlin/com/calypsan/listenup/client/MainActivity.kt" to "Android",
                 "app/webApp/src/jsMain/kotlin/com/calypsan/listenup/web/Main.kt" to "web",
-                "app/sharedLogic/src/iosMain/kotlin/com/calypsan/listenup/client/di/Koin.ios.kt" to "iOS",
+                "app/sharedLogic/src/appleMain/kotlin/com/calypsan/listenup/client/di/Koin.apple.kt" to
+                    "iOS and Apple TV",
             )
 
         // No assertScopeNotEmpty guard in this file: both tests below are already collapse-proof,

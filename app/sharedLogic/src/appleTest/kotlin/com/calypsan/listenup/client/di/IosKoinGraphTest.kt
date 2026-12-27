@@ -24,7 +24,7 @@ import org.koin.mp.KoinPlatform
  * The JVM `*ModuleVerifyTest` specs check each module against a list of types other modules supply, and the
  * JVM graph binds a `PlaybackManager`; iOS binds none. So a factory asking for one passed every JVM check and
  * aborted the iOS app the first time Swift opened that screen (Downloads, and the chapter editor). Only the
- * Apple lane compiles `iosMain`, so only here can the real [iosModules] be resolved.
+ * Apple lane compiles `appleMain`, so only here can the real [iosModules] be resolved.
  */
 class IosKoinGraphTest :
     FunSpec({
@@ -100,6 +100,8 @@ private val swiftViewModelAccessors: List<Pair<String, () -> ViewModel>> =
             "Login" to ::getLoginViewModel,
             "Register" to ::getRegisterViewModel,
             "Setup" to ::getSetupViewModel,
+            "ApproveDevice" to ::getApproveDeviceViewModel,
+            "DeviceCode" to { getDeviceCodeViewModel(hasOthers = false) },
             "ClaimInvite" to ::getClaimInviteViewModel,
             "ForgotPassword" to ::getForgotPasswordViewModel,
             "PendingApproval" to { getPendingApprovalViewModel(userId = ID, email = "reader@example.com") },

@@ -40,6 +40,9 @@ Operational rules for building the native iOS client (`CLAUDE.md` is symlinked t
    or per-platform files, and prefer organizing reusable native code so it could move into a
    Swift package/framework target consumed by `iosApp`, a future `macApp`, and `watchApp`.
    Don't build macOS/watchOS UI yet — just don't bake in assumptions that block it.
+   **Apple TV is here now.** `ListenUpTV` is its own SwiftUI app. The Swift files it shares with the iPhone app are
+   listed in `project.pbxproj`, under `Exceptions for "ListenUp" folder in "ListenUpTV" target`; put a file there
+   instead of copying it, and keep it to what tvOS has too.
 5. **The local DB is the single source of truth (non-negotiable).** iOS reads
    the shared offline-first store, never the network directly. "Build it like an iOS app"
    governs presentation — it is never license to fork a parallel native networking/cache path.
@@ -52,7 +55,7 @@ Operational rules for building the native iOS client (`CLAUDE.md` is symlinked t
 7. **iOS 26 minimum. Built with the Swift 6.4 toolchain (Xcode 27.2) in the Swift 6 language
    mode, with strict concurrency. Use the newest platform APIs the floor unlocks.**
    Concurrency conventions:
-   - `ListenUp`, `ListenUpTests`, and `ListenUpScreenshots` compile with
+   - `ListenUp`, `ListenUpTV`, their test targets, and `ListenUpScreenshots` compile with
      `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: declarations default to `@MainActor`, so only
      genuine off-main boundaries (audio engine, locks, framework delegates, `@concurrent` helpers)
      carry `nonisolated`. The extensions (`ListenUpNotificationService`, `ListenUpWidgetsExtension`)
