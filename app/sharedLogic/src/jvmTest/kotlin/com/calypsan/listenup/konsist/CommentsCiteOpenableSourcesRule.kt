@@ -21,7 +21,7 @@ private val CITATION_LINE =
 private val STANDARD_CITATION =
     Regex("""(?:RFC \d+|ISO/IEC [\d-]+|ISO [\d-]+|WCAG [\d.]+)[^§\n]{0,3}§ ?\d[\d.]*(?:\(\w+\))*""")
 
-private val SWIFT_ROOTS = ["app/iosApp/ListenUp", "app/iosApp/ListenUpActivityKit"]
+private val SWIFT_ROOTS = ["app/iosApp/ListenUp", "app/iosApp/ListenUpTV", "app/iosApp/ListenUpActivityKit"]
 private val SKIPPED_DIRECTORIES = setOf("build", ".build", "DerivedData")
 
 /**

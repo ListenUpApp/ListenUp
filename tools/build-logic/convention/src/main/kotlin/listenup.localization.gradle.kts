@@ -111,7 +111,7 @@ tasks.register("verifyStrings") {
 // locally by scraping Swift and writing the missing key back into the generated catalog as an
 // empty entry. This gate is the missing half: every statically-resolvable
 // `String(localized: "…")` key must exist in en.json.
-val iosSwiftDir: File = rootProject.file("app/iosApp/ListenUp")
+val appleSwiftDirs: List<File> = listOf("app/iosApp/ListenUp", "app/iosApp/ListenUpTV").map(rootProject::file)
 
 tasks.register("verifySwiftStringKeys") {
     group = "localization"
@@ -119,18 +119,16 @@ tasks.register("verifySwiftStringKeys") {
 
     // Inputs only, no outputs — a gate that must always re-verify, never report UP-TO-DATE.
     // Track ONLY the .swift sources, not the whole `app/iosApp/ListenUp` tree: that tree also holds
-    // `Resources/Localizable.xcstrings`, which `generateStrings` writes — so `inputs.dir(iosSwiftDir)`
+    // `Resources/Localizable.xcstrings`, which `generateStrings` writes — so `inputs.dir` on it
     // made Gradle flag an undeclared dependency on `generateStrings` whenever both tasks were
     // scheduled together (e.g. the CI test-jvm lane, which also runs `:app:sharedUI:testAndroidHostTest`
     // → `generateStrings`). The gate reads en.json for the key set and Swift for the references; it
     // never touches the generated catalog, so a filtered file tree is both correct and overlap-free.
     inputs.dir(stringsDir)
-    inputs.files(
-        rootProject.fileTree(iosSwiftDir) { include("**/*.swift") },
-    )
+    inputs.files(appleSwiftDirs.map { dir -> rootProject.fileTree(dir) { include("**/*.swift") } })
 
     val enJson = File(stringsDir, "en.json")
-    val swiftDir = iosSwiftDir
+    val swiftDirs = appleSwiftDirs
     val projectRoot = rootDir
 
     doLast {
@@ -140,13 +138,14 @@ tasks.register("verifySwiftStringKeys") {
         }
 
         val swiftSources =
-            swiftDir
-                .walkTopDown()
-                .filter { it.isFile && it.extension == "swift" }
-                .associate { it.relativeTo(projectRoot).path to it.readText() }
-        check(swiftSources.isNotEmpty()) {
-            "No .swift files found under ${swiftDir.relativeTo(projectRoot)} — the gate would pass vacuously."
-        }
+            swiftDirs
+                .flatMap { swiftDir ->
+                    val files = swiftDir.walkTopDown().filter { it.isFile && it.extension == "swift" }.toList()
+                    check(files.isNotEmpty()) {
+                        "No .swift files found under ${swiftDir.relativeTo(projectRoot)} — the gate would pass vacuously."
+                    }
+                    files
+                }.associate { it.relativeTo(projectRoot).path to it.readText() }
 
         val missing = SwiftStringKeys.missingKeys(swiftSources, knownKeys)
         if (missing.isNotEmpty()) {
