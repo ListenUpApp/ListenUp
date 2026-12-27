@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -31,9 +32,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
+import com.calypsan.listenup.client.design.text.LayoutEnd
+import com.calypsan.listenup.client.design.text.LayoutStart
 import com.calypsan.listenup.client.design.theme.Spacing
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.isAvailable
@@ -243,6 +247,8 @@ private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): St
  * @param name What the option is called, as its own label says it.
  * @param control The control, drawn disabled; it is only a picture here, so its own semantics are left out.
  * @param value The option's value, when the control shows one.
+ * @param alignment The side of the screen the control sits at, which the reason under it, usually wider, keeps to.
+ * @param explainedAs What the explanation calls the option, when its label is a command and reads oddly in a sentence.
  */
 @Composable
 fun UnavailableControl(
@@ -250,10 +256,12 @@ fun UnavailableControl(
     availability: FeatureAvailability,
     modifier: Modifier = Modifier,
     value: String? = null,
+    alignment: Alignment.Horizontal = Alignment.Start,
+    explainedAs: String = name,
     control: @Composable () -> Unit,
 ) {
     val haptics = LocalHaptics.current
-    ExplainedOption(name = name, availability = availability) { explain ->
+    ExplainedOption(name = explainedAs, availability = availability) { explain ->
         Column(
             modifier =
                 modifier
@@ -267,6 +275,7 @@ fun UnavailableControl(
                         explain?.invoke()
                     },
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            horizontalAlignment = alignment,
         ) {
             Box(
                 Modifier.clearAndSetSemantics {
@@ -278,15 +287,28 @@ fun UnavailableControl(
                 // A disabled button swallows the tap it ignores, so nothing under the finger may be the control itself.
                 Box(Modifier.matchParentSize().pointerInput(Unit) {})
             }
-            availability.reason()?.let { reason ->
-                Text(
-                    text = reason,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            UnavailableReason(
+                availability = availability,
+                textAlign = if (alignment == Alignment.End) TextAlign.LayoutEnd else TextAlign.LayoutStart,
+            )
         }
     }
+}
+
+/** The one line that says why, under a grayed control. Draws nothing when the option works. */
+@Composable
+internal fun UnavailableReason(
+    availability: FeatureAvailability,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.LayoutStart,
+) {
+    Text(
+        text = availability.reason() ?: return,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = textAlign,
+        modifier = modifier,
+    )
 }
 
 /**

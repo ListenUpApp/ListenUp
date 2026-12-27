@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditor
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorViewModel
 import com.calypsan.listenup.client.presentation.seriesdetail.book
 import com.calypsan.listenup.client.presentation.seriesdetail.reader
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeUserRepository
@@ -104,6 +105,7 @@ private suspend fun ClientEngineScope.editorOf(id: ReadingOrderId): ReadingOrder
         userRepository = FakeUserRepository().apply { currentUser.value = reader("u1") },
         permissionsRepository = FakePermissionsRepository(Permission.MAKE_READING_ORDERS),
         networkMonitor = FakeNetworkMonitor(),
+        availabilities = FakeFeatureAvailabilities(),
         errorBus = ErrorBus(),
     )
 }

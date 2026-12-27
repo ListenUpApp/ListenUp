@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.presentation.seriesdetail.cosmereRepository
 import com.calypsan.listenup.client.presentation.seriesdetail.library
 import com.calypsan.listenup.client.presentation.seriesdetail.order
 import com.calypsan.listenup.client.presentation.seriesdetail.reader
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeNetworkMonitor
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
@@ -89,6 +90,7 @@ internal class OpenEditor(
     val writes: HeldUpOrders,
     val access: FakePermissionsRepository,
     val network: FakeNetworkMonitor,
+    val availabilities: FakeFeatureAvailabilities,
     val errorBus: ErrorBus,
     val books: MutableStateFlow<List<BookListItem>>,
 ) {
@@ -130,6 +132,7 @@ internal fun TestScope.openEditor(
     val writes = HeldUpOrders(orders)
     val access = FakePermissionsRepository(Permission.MAKE_READING_ORDERS)
     val network = FakeNetworkMonitor()
+    val availabilities = FakeFeatureAvailabilities()
     val errorBus = ErrorBus()
     val books = MutableStateFlow(cosmere)
     val viewModel =
@@ -140,6 +143,7 @@ internal fun TestScope.openEditor(
             userRepository = FakeUserRepository().apply { currentUser.value = reader(readerId, isAdmin) },
             permissionsRepository = access,
             networkMonitor = network,
+            availabilities = availabilities,
             errorBus = errorBus,
         )
     backgroundScope.launch { viewModel.state.collect { } }
@@ -152,6 +156,7 @@ internal fun TestScope.openEditor(
         writes = writes,
         access = access,
         network = network,
+        availabilities = availabilities,
         errorBus = errorBus,
         books = books,
     )

@@ -11,7 +11,11 @@ import com.calypsan.listenup.client.core.fileSourceOf
 import com.calypsan.listenup.client.data.remote.UploadApiContract
 import com.calypsan.listenup.client.domain.repository.UploadCandidate
 import com.calypsan.listenup.client.domain.repository.UploadStep
+import com.calypsan.listenup.client.test.fake.FakeServerSupport
+import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.core.FileSource
+import dev.mokkery.mock
+import dev.mokkery.verifyNoMoreCalls
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -107,7 +111,7 @@ class UploadRepositoryImplTest :
                     )
 
                 val steps =
-                    UploadRepositoryImpl(api)
+                    UploadRepositoryImpl(api, FakeServerSupport())
                         .upload([candidate("01.m4b", 10), candidate("02.m4b", 10)])
                         .toList()
 
@@ -128,7 +132,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi()
 
-                UploadRepositoryImpl(api)
+                UploadRepositoryImpl(api, FakeServerSupport())
                     .upload(
                         [
                             candidate("Chaos Seeds/Book 1/01.m4b", 4),
@@ -152,7 +156,7 @@ class UploadRepositoryImplTest :
                     )
 
                 val steps =
-                    UploadRepositoryImpl(api)
+                    UploadRepositoryImpl(api, FakeServerSupport())
                         .upload(
                             [candidate("01.m4b", 10), candidate("02.m4b", 10), candidate("03.m4b", 10)],
                         ).toList()
@@ -175,7 +179,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi(finalizeResult = AppResult.Failure(UploadError.SessionNotFound()))
 
-                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                val steps = UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 api.abandonCount shouldBe 1
                 steps.last().shouldBeInstanceOf<UploadStep.Failed>()
@@ -186,7 +190,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi(createResult = AppResult.Failure(TransportError.NetworkUnavailable()))
 
-                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                val steps = UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 withClue("there is no session to abandon if one was never minted") {
                     api.abandonCount shouldBe 0
@@ -202,7 +206,7 @@ class UploadRepositoryImplTest :
                 val api = RecordingApi(progressChunks = [5L, 10L])
 
                 val staging =
-                    UploadRepositoryImpl(api)
+                    UploadRepositoryImpl(api, FakeServerSupport())
                         .upload([candidate("01.m4b", 10), candidate("02.m4b", 10)])
                         .toList()
                         .filterIsInstance<UploadStep.Staging>()
@@ -218,7 +222,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi()
 
-                val steps = UploadRepositoryImpl(api).upload([]).toList()
+                val steps = UploadRepositoryImpl(api, FakeServerSupport()).upload([]).toList()
 
                 api.uploadedRelPaths.shouldContainExactly([])
                 api.abandonCount shouldBe 0
@@ -237,7 +241,7 @@ class UploadRepositoryImplTest :
                 val api = RecordingApi(transientFailures = mapOf("02.m4b" to 1))
 
                 val steps =
-                    UploadRepositoryImpl(api)
+                    UploadRepositoryImpl(api, FakeServerSupport())
                         .upload([candidate("01.m4b", 10), candidate("02.m4b", 10), candidate("03.m4b", 10)])
                         .toList()
 
@@ -254,7 +258,7 @@ class UploadRepositoryImplTest :
             runTest {
                 val api = RecordingApi(transientFailures = mapOf("01.m4b" to Int.MAX_VALUE))
 
-                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                val steps = UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 withClue("retrying forever is its own failure mode") {
                     api.attemptsPerPath["01.m4b"] shouldBe MAX_FILE_ATTEMPTS
@@ -286,7 +290,7 @@ class UploadRepositoryImplTest :
                         }
                     }
 
-                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                val steps = UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 steps.last().shouldBeInstanceOf<UploadStep.Failed>()
                 api.abandoned shouldBe 1
@@ -300,7 +304,7 @@ class UploadRepositoryImplTest :
                         uploadResults = mapOf("01.m4b" to AppResult.Failure(UploadError.SessionTooLarge())),
                     )
 
-                UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 withClue("re-sending a file that broke the quota just breaks it again") {
                     api.attemptsPerPath["01.m4b"] shouldBe 1
@@ -318,7 +322,7 @@ class UploadRepositoryImplTest :
                         uploadResults = mapOf("01.m4b" to AppResult.Failure(UploadError.FileUnreadable())),
                     )
 
-                val steps = UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                val steps = UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 api.attemptsPerPath["01.m4b"] shouldBe 1
                 api.abandonCount shouldBe 1
@@ -338,9 +342,27 @@ class UploadRepositoryImplTest :
                         uploadResults = mapOf("01.m4b" to AppResult.Failure(TransportError.NetworkUnavailable())),
                     )
 
-                UploadRepositoryImpl(api).upload([candidate("01.m4b", 10)]).toList()
+                UploadRepositoryImpl(api, FakeServerSupport()).upload([candidate("01.m4b", 10)]).toList()
 
                 api.attemptsPerPath["01.m4b"] shouldBe MAX_FILE_ATTEMPTS
+            }
+        }
+
+        test("a server too old for uploads is not asked for a session") {
+            runTest {
+                val api = mock<UploadApiContract>()
+
+                val steps =
+                    UploadRepositoryImpl(api, FakeServerSupport(serverRunning("0.9.1")))
+                        .upload([candidate("01.m4b", 10)])
+                        .toList()
+
+                steps
+                    .single()
+                    .shouldBeInstanceOf<UploadStep.Failed>()
+                    .error
+                    .shouldBeInstanceOf<TransportError.ServerTooOld>()
+                verifyNoMoreCalls(api)
             }
         }
     })

@@ -10,6 +10,7 @@ import com.calypsan.listenup.api.dto.profile.AvatarUploadResponse
 import com.calypsan.listenup.api.dto.profile.PasswordChange
 import com.calypsan.listenup.api.dto.profile.UpdateProfileRequest
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.refusalOf
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.IODispatcher
 import com.calypsan.listenup.core.appJson
@@ -351,7 +352,7 @@ internal class ProfileEditRepositoryImpl(
 
     override suspend fun setAvatarFrame(frame: ImageFrame): AppResult<Unit> {
         if (!serverSupport.supports(ServerFeature.IMAGE_FRAMING)) {
-            return unsupportedByServer(ServerFeature.IMAGE_FRAMING)
+            return serverSupport.refusalOf(ServerFeature.IMAGE_FRAMING)
         }
         val user =
             userDao.getCurrentUser() ?: run {

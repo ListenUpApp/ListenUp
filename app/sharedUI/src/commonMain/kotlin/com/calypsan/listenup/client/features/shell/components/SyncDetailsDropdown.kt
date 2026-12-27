@@ -117,6 +117,9 @@ fun SyncDetailsDropdown(
     }
 }
 
+/** About four failed operations; the rest scroll. A reason may take more than one line. */
+private val FAILED_LIST_MAX_HEIGHT = 256.dp
+
 /** When the library last synced, or "Couldn't sync" after a refresh that failed. */
 @Composable
 private fun SyncReadoutLine(state: SyncIndicatorUiState) {
@@ -289,9 +292,8 @@ private fun FailedOperationsSection(
     Spacer(Modifier.height(8.dp))
 
     // List of failed operations
-    @Suppress("MagicNumber") // Max 4 items visible, 64dp per item
     LazyColumn(
-        modifier = Modifier.height((failedOperations.size.coerceAtMost(4) * 64).dp),
+        modifier = Modifier.heightIn(max = FAILED_LIST_MAX_HEIGHT),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(
@@ -334,7 +336,6 @@ private fun FailedOperationItem(
                         text = error,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
                     )
                 }
             }

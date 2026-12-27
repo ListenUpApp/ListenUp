@@ -26,6 +26,7 @@ import com.calypsan.listenup.server.librarywrite.tempJournalDir
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.makeBookRepo
 import com.calypsan.listenup.server.services.makeBookServiceAndRepo
+import com.calypsan.listenup.server.services.LibraryLayoutLock
 import com.calypsan.listenup.server.settings.ServerSettingsRepository
 import com.calypsan.listenup.server.sidecar.SidecarAssembler
 import com.calypsan.listenup.server.sidecar.SidecarWriteStateRepository
@@ -348,5 +349,6 @@ private fun SqlTestDatabases.sidecarWriter(scope: CoroutineScope): SidecarWriter
         broker = LibraryWriteBroker(SelfWriteRegistry { 0L }, WriteJournal(tempJournalDir()), SqlLibraryRootProvider(sql)),
         writeState = SidecarWriteStateRepository(sql),
         settings = ServerSettingsRepository(sql, RegistrationPolicy.CLOSED),
+        layoutLock = LibraryLayoutLock(),
         scope = scope,
     )

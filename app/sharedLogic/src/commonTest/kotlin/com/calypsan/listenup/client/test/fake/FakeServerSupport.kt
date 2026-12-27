@@ -47,6 +47,8 @@ internal class FakeServerSupport(
         answersGiven.value++
     }
 
+    override val isKnown: Boolean get() = serverAbilities.value != null
+
     override fun supports(feature: ServerFeature): Boolean = serverAbilities.value?.contains(feature) == true
 
     override fun observe(feature: ServerFeature): Flow<Boolean> =

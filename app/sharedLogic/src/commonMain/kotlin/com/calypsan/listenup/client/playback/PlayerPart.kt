@@ -143,6 +143,13 @@ internal class PlayerPart(
         positionMs: Long,
     ): Boolean = of(bookId)?.isAtEnd(positionMs) == true
 
+    /** Calls [onAnother] once another book is loaded, or the same one as another part. For the session's lifetime. */
+    suspend fun followWhatIsLoaded(onAnother: () -> Unit) {
+        combine(readout.stageBookId, parts.loaded) { bookId, part -> bookId to part?.entryId }
+            .distinctUntilChanged()
+            .collect { onAnother() }
+    }
+
     /** Stops at the end of the part, however the player got there, and lets go of the sleep timer. For the session's lifetime. */
     suspend fun stopAtTheEnd() {
         var wasOver = false

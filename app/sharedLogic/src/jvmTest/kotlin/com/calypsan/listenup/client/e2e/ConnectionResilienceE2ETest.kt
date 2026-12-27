@@ -2,8 +2,13 @@ package com.calypsan.listenup.client.e2e
 
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore
+import com.calypsan.listenup.client.data.connection.ServerSupportMonitor
+import com.calypsan.listenup.client.data.sync.ConnectionState
+import com.calypsan.listenup.client.data.sync.SyncEngineState
 import com.calypsan.listenup.client.domain.repository.ServerSupport
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
@@ -85,6 +90,22 @@ class ConnectionResilienceE2ETest :
                 // response headers off and onPeerVersion persisted them into LocalPreferences.
                 localPreferences.peerServerVersion.value shouldBe appVersion
                 localPreferences.peerServerApi.value shouldBe EXPECTED_API_VERSION
+            }
+        }
+
+        test("while connected, any response tells the monitor which version the server runs") {
+            runBlocking {
+                val koin = autoClose(DiWiredClientFixture.start()).koin.koin
+                val engine = koin.get<SyncEngineState>()
+                val monitor = koin.get<ServerSupportMonitor>()
+
+                engine.setConnection(ConnectionState.Connected(lastEventId = null))
+                val _ = koin.get<ApiClientFactory>().getClient().get("/healthz")
+                withTimeout(10.seconds) { while (monitor.versionOnThisConnection() == null) delay(10.milliseconds) }
+                monitor.versionOnThisConnection() shouldBe DefaultClientIdentity.version
+
+                engine.setConnection(ConnectionState.Disconnected(reason = null))
+                monitor.versionOnThisConnection().shouldBeNull()
             }
         }
 

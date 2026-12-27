@@ -16,7 +16,7 @@ class NetworkStatusPolicyTest :
 
         test("an unvalidated LAN-only Wi-Fi is online") {
             val lanOnly = NetworkFacts(hasInternetRoute = true, isValidated = false, isUnmetered = true, isLocalTransport = true)
-            NetworkStatusPolicy.isOnline(lanOnly) shouldBe true
+            NetworkStatusPolicy.isOnline(lanOnly, isBlocked = false) shouldBe true
         }
 
         test("an unvalidated unmetered network is still unmetered") {
@@ -26,18 +26,24 @@ class NetworkStatusPolicyTest :
 
         test("a validated network is online, unchanged") {
             val validated = NetworkFacts(hasInternetRoute = true, isValidated = true, isUnmetered = false, isLocalTransport = true)
-            NetworkStatusPolicy.isOnline(validated) shouldBe true
+            NetworkStatusPolicy.isOnline(validated, isBlocked = false) shouldBe true
             NetworkStatusPolicy.isUnmetered(validated) shouldBe false
         }
 
         test("no route means offline and metered, whatever else is true") {
             val noRoute = NetworkFacts(hasInternetRoute = false, isValidated = true, isUnmetered = true, isLocalTransport = true)
-            NetworkStatusPolicy.isOnline(noRoute) shouldBe false
+            NetworkStatusPolicy.isOnline(noRoute, isBlocked = false) shouldBe false
             NetworkStatusPolicy.isUnmetered(noRoute) shouldBe false
         }
 
+        test("a blocked app is offline, and its Wi-Fi is still unmetered") {
+            val wifi = NetworkFacts(hasInternetRoute = true, isValidated = true, isUnmetered = true, isLocalTransport = true)
+            NetworkStatusPolicy.isOnline(wifi, isBlocked = true) shouldBe false
+            NetworkStatusPolicy.isUnmetered(wifi) shouldBe true
+        }
+
         test("no active network is offline") {
-            NetworkStatusPolicy.isOnline(NetworkFacts.NONE) shouldBe false
+            NetworkStatusPolicy.isOnline(NetworkFacts.NONE, isBlocked = false) shouldBe false
             NetworkStatusPolicy.isUnmetered(NetworkFacts.NONE) shouldBe false
         }
 

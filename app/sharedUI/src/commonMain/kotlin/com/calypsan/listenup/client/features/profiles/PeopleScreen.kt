@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.profiles
 
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import listenup.composeapp.generated.resources.profiles_again_text_streaming
+import listenup.composeapp.generated.resources.profiles_remove_text_streaming
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,13 +92,30 @@ internal data class PeopleActions(
     val noticeShown: () -> Unit,
 )
 
-/** "Who's listening?": everyone on this device, in the order they came, and a way to add one more. */
+/**
+ * "Who's listening?": everyone on this device, in the order they came, and a way to add one more.
+ *
+ * @param startId Whose face has a remote's focus first.
+ * @param onFocus Someone's face has it now.
+ */
 @Composable
 internal fun PeopleScreen(
     state: DeviceScreen.People,
     device: String,
     actions: PeopleActions,
+    startId: String? = state.lastId,
+    onFocus: (id: String) -> Unit = {},
 ) {
+    if (LocalDeviceContext.current.isLeanback) {
+        RoomPeople(
+            state = state,
+            device = device,
+            actions = actions,
+            startId = startId,
+            onFocus = onFocus,
+        )
+        return
+    }
     val snackbars = remember { SnackbarHostState() }
     val notice = state.notice?.let { noticeText(it, device) }
     LaunchedEffect(notice) {
@@ -191,8 +211,8 @@ private fun PersonTile(
         Box {
             NamedAvatar(face.userId, face.name, size = avatar)
             when {
-                isManaging -> Badge(ListenUpIcons.Close, Modifier.align(Alignment.TopEnd))
-                face.needsSignIn -> Badge(ListenUpIcons.ErrorOutline, Modifier.align(Alignment.BottomEnd))
+                isManaging -> PersonBadge(ListenUpIcons.Close, Modifier.align(Alignment.TopEnd))
+                face.needsSignIn -> PersonBadge(ListenUpIcons.ErrorOutline, Modifier.align(Alignment.BottomEnd))
             }
         }
         TileName(name)
@@ -283,8 +303,9 @@ private fun TileName(name: String) {
     )
 }
 
+/** Says at a glance what is up with somebody's face, or what choosing it does. */
 @Composable
-private fun Badge(
+internal fun PersonBadge(
     icon: ImageVector,
     modifier: Modifier,
 ) {
@@ -298,58 +319,63 @@ private fun Badge(
     }
 }
 
+/** What a [PeopleQuestion] says. */
+internal data class QuestionWords(
+    val title: String,
+    val text: String,
+    val yes: String,
+    val no: String,
+)
+
 @Composable
-private fun Question(
+internal fun questionWords(
     question: PeopleQuestion,
     device: String,
-    actions: PeopleActions,
-) {
+): QuestionWords {
     val face = question.face
     // Two people here with one first name need the whole of it.
     val name =
         (if (face.email == null) face.firstName else face.name)
             .ifBlank { stringResource(Res.string.profiles_list_unnamed) }
-    when (question) {
+    // Where nothing can be downloaded there are no downloads to speak of.
+    val keepsDownloads = LocalDeviceContext.current.supportsDownloads
+    return when (question) {
         is PeopleQuestion.SignInAgain -> {
-            ListenUpAlertDialog(
-                onDismissRequest = actions.no,
+            QuestionWords(
                 title = stringResource(Res.string.profiles_again_title, name),
-                text = stringResource(Res.string.profiles_again_text, name, device),
-                confirmText = stringResource(Res.string.auth_sign_in),
-                onConfirm = actions.yes,
-                dismissText = stringResource(Res.string.profiles_not_now),
-                onDismiss = actions.no,
+                text =
+                    stringResource(
+                        if (keepsDownloads) Res.string.profiles_again_text else Res.string.profiles_again_text_streaming,
+                        name,
+                        device,
+                    ),
+                yes = stringResource(Res.string.auth_sign_in),
+                no = stringResource(Res.string.profiles_not_now),
             )
         }
 
         is PeopleQuestion.Remove -> {
-            val loses = question.losesChanges
-            ListenUpAlertDialog(
-                onDismissRequest = actions.no,
-                title =
-                    if (loses) {
-                        stringResource(Res.string.profiles_remove_unsent_title, name)
-                    } else {
-                        stringResource(Res.string.profiles_remove_title, name, device)
-                    },
-                confirmText =
-                    stringResource(
-                        if (loses) Res.string.profiles_remove_anyway else Res.string.profiles_remove_confirm,
-                    ),
-                onConfirm = actions.yes,
-                confirmBusy = question.isRemoving,
-                confirmColor = MaterialTheme.colorScheme.error,
-                dismissText = stringResource(Res.string.common_cancel),
-                dismissEnabled = !question.isRemoving,
-                onDismiss = actions.no,
-                focusDismissFirst = true,
-            ) {
-                Text(
-                    if (loses) {
-                        stringResource(Res.string.profiles_remove_unsent_text, name)
-                    } else {
-                        stringResource(Res.string.profiles_remove_text, device)
-                    },
+            if (question.losesChanges) {
+                QuestionWords(
+                    title = stringResource(Res.string.profiles_remove_unsent_title, name),
+                    text = stringResource(Res.string.profiles_remove_unsent_text, name),
+                    yes = stringResource(Res.string.profiles_remove_anyway),
+                    no = stringResource(Res.string.common_cancel),
+                )
+            } else {
+                QuestionWords(
+                    title = stringResource(Res.string.profiles_remove_title, name, device),
+                    text =
+                        stringResource(
+                            if (keepsDownloads) {
+                                Res.string.profiles_remove_text
+                            } else {
+                                Res.string.profiles_remove_text_streaming
+                            },
+                            device,
+                        ),
+                    yes = stringResource(Res.string.profiles_remove_confirm),
+                    no = stringResource(Res.string.common_cancel),
                 )
             }
         }
@@ -357,7 +383,44 @@ private fun Question(
 }
 
 @Composable
-private fun noticeText(
+private fun Question(
+    question: PeopleQuestion,
+    device: String,
+    actions: PeopleActions,
+) {
+    val words = questionWords(question, device)
+    when (question) {
+        is PeopleQuestion.SignInAgain -> {
+            ListenUpAlertDialog(
+                onDismissRequest = actions.no,
+                title = words.title,
+                text = words.text,
+                confirmText = words.yes,
+                onConfirm = actions.yes,
+                dismissText = words.no,
+                onDismiss = actions.no,
+            )
+        }
+
+        is PeopleQuestion.Remove -> {
+            ListenUpAlertDialog(
+                onDismissRequest = actions.no,
+                title = words.title,
+                confirmText = words.yes,
+                onConfirm = actions.yes,
+                confirmBusy = question.isRemoving,
+                confirmColor = MaterialTheme.colorScheme.error,
+                dismissText = words.no,
+                dismissEnabled = !question.isRemoving,
+                onDismiss = actions.no,
+                focusDismissFirst = true,
+            ) { Text(words.text) }
+        }
+    }
+}
+
+@Composable
+internal fun noticeText(
     notice: PeopleNotice,
     device: String,
 ): String =

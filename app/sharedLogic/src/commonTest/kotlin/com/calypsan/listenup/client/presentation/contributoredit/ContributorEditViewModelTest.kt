@@ -1141,7 +1141,7 @@ class ContributorEditViewModelTest :
                     createContributor().copy(imagePath = "contributors/abc.jpg")
                 everySuspend { fixture.updateContributorUseCase.invoke(any()) } returns AppResult.Success(Unit)
                 everySuspend { fixture.contributorEditRepository.setImageFrame(any(), any()) } returns
-                    AppResult.Failure(TransportError.ContractMismatch(detail = "no framing"))
+                    AppResult.Failure(TransportError.ServerTooOld())
                 val viewModel = fixture.build()
                 viewModel.loadContributor("contributor-1")
                 advanceUntilIdle()

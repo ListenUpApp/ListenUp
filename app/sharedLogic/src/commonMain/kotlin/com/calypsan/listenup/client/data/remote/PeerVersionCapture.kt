@@ -18,11 +18,15 @@ import kotlinx.coroutines.sync.withLock
  * a redundant write for an unchanged server. The last-seen value is guarded by a [Mutex] rather
  * than a bare `var` so concurrent in-flight requests can't race the compare-and-set.
  *
+ * [onEveryVersion] gets the version off every response, changed or not: that a server still runs the same one is news
+ * after a reconnect.
+ *
  * Uses [ResponseObserver] rather than the client's `HttpSend` interceptor: it is the purpose-built
  * Ktor plugin for cheap per-response side effects and never blocks or reshapes the response the
  * caller ultimately receives.
  */
 internal fun HttpClientConfig<*>.installPeerVersionCapture(
+    onEveryVersion: (version: String) -> Unit = {},
     onPeerVersion: suspend (version: String, api: String) -> Unit,
 ) {
     val lastSeenMutex = Mutex()
@@ -30,6 +34,7 @@ internal fun HttpClientConfig<*>.installPeerVersionCapture(
 
     ResponseObserver { response: HttpResponse ->
         val version = response.headers[VersionHeaders.SERVER_VERSION] ?: return@ResponseObserver
+        onEveryVersion(version)
         val api = response.headers[VersionHeaders.SERVER_API] ?: return@ResponseObserver
         val current = version to api
 

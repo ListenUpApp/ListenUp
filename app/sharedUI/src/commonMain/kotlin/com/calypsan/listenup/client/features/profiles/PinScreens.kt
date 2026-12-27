@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.profiles
 
+import listenup.composeapp.generated.resources.profiles_checking
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.features.devicesignin.RemoteButton
 import listenup.composeapp.generated.resources.profiles_pin_is_new
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -147,6 +150,17 @@ internal fun ChoosePinScreen(
     onStopAdding: () -> Unit,
     onBack: () -> Unit,
 ) {
+    if (state.asksToStop && LocalDeviceContext.current.isLeanback) {
+        ProfileMessage(
+            title = stringResource(Res.string.profiles_stop_title, state.firstName),
+            texts = [stringResource(Res.string.profiles_stop_text, state.firstName, device)],
+            onBack = onKeepAdding,
+        ) {
+            MainButton(stringResource(Res.string.profiles_stop_keep), onKeepAdding)
+            QuietButton(stringResource(Res.string.profiles_stop_confirm), onStopAdding)
+        }
+        return
+    }
     PinScreen(
         step = state.isSecondTime,
         problem = state.problem,
@@ -182,7 +196,7 @@ internal fun ChoosePinScreen(
             }
         },
     )
-    if (state.asksToStop) {
+    if (state.asksToStop && !LocalDeviceContext.current.isLeanback) {
         ListenUpAlertDialog(
             onDismissRequest = onKeepAdding,
             title = stringResource(Res.string.profiles_stop_title, state.firstName),
@@ -217,9 +231,21 @@ internal fun PinScreen(
 ) {
     val shake = rememberShake()
     val entry = rememberPinEntry(step = step, problem = problem, isBusy = isBusy, shake = shake::run, onPin = onPin)
+    val isRoom = LocalDeviceContext.current.isLeanback
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(isRoom) { if (!isRoom) focus.requestFocus() }
     val words = problemText.takeIf { entry.showsProblem }
+    if (isRoom) {
+        RoomPin(
+            entry = entry,
+            shake = shake,
+            problemText = words,
+            isBusy = isBusy,
+            footer = footer,
+            header = { header(false) },
+        )
+        return
+    }
     Surface(
         modifier =
             modifier
@@ -343,7 +369,7 @@ private fun PinPane(
 
 /** A loader that keeps out of the way of an answer that comes at once. */
 @Composable
-private fun LateLoader() {
+internal fun LateLoader() {
     var isLate by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(LOADER_AFTER_MS)
@@ -369,6 +395,11 @@ internal fun QuietButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    if (LocalDeviceContext.current.isLeanback) {
+        // Beside the others in its row, so never the width it has on a phone.
+        RemoteButton(text, onClick, whyNot = stringResource(Res.string.profiles_checking).takeUnless { enabled })
+        return
+    }
     val haptics = LocalHaptics.current
     TextButton(
         onClick = {
@@ -380,12 +411,38 @@ internal fun QuietButton(
     ) { Text(text) }
 }
 
+/** What this screen is for. With a remote it has the focus first, unless something else [takesFocus]. */
+@Composable
+internal fun MainButton(
+    text: String,
+    onClick: () -> Unit,
+    isBusy: Boolean = false,
+    takesFocus: Boolean = true,
+) {
+    if (!LocalDeviceContext.current.isLeanback) {
+        ListenUpButton(text = text, onClick = onClick, enabled = !isBusy, isLoading = isBusy)
+        return
+    }
+    val focus = remember { FocusRequester() }
+    if (takesFocus) LaunchedEffect(Unit) { focus.requestFocus() }
+    RemoteButton(
+        text = text,
+        onClick = onClick,
+        modifier = Modifier.focusRequester(focus),
+        whyNot = text.takeIf { isBusy },
+    )
+}
+
 @Composable
 internal fun PinTitle(
     title: String,
     text: String,
     onColor: Boolean,
 ) {
+    if (LocalDeviceContext.current.isLeanback) {
+        RoomWords(title, text)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Text(
         text = title,
@@ -416,7 +473,7 @@ private fun CantCheckScreen(
         face = face,
         onBack = onBack,
         actions = {
-            ListenUpButton(stringResource(Res.string.profiles_try_again), onClick = onTryAgain)
+            MainButton(stringResource(Res.string.profiles_try_again), onClick = onTryAgain)
             QuietButton(stringResource(Res.string.profiles_back_to_list), onBack, Modifier.fillMaxWidth())
         },
         texts = [stringResource(Res.string.profiles_pin_cant_check_text, device)],
@@ -433,6 +490,16 @@ internal fun ProfileMessage(
     header: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit,
 ) {
+    if (LocalDeviceContext.current.isLeanback) {
+        RoomMessage(
+            title = title,
+            texts = texts,
+            face = face,
+            header = header,
+            actions = actions,
+        )
+        return
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Box(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
             Column(

@@ -60,6 +60,16 @@ struct OptionAvailabilityTests {
         ])
     }
 
+    /// "Add Books needs a newer server" would read as a command gone wrong.
+    @Test func theWaysToEditAReadingOrderShareAName() throws {
+        let words = try #require(ServerSupportExplanation(.readingOrderEditing, old()))
+        #expect(words.title == "Reading order editing needs a newer server")
+        #expect(words.paragraphs == [
+            "This server runs ListenUp 0.9.1. Reading order editing needs 0.9.21 or newer.",
+            "Update ListenUp on the server to use Reading order editing."
+        ])
+    }
+
     @Test func aServerNeverReachedIsNotCalledOld() throws {
         let words = try #require(ServerSupportExplanation(.label("Bedtime"), .serverUnknown))
         #expect(words.title == "Connect to your server")

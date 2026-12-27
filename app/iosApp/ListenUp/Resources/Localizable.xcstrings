@@ -16303,6 +16303,28 @@
         }
       }
     },
+    "error.transport_server_never_reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your server to change this."
+          }
+        }
+      }
+    },
+    "error.transport_server_too_old": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This needs a newer ListenUp server."
+          }
+        }
+      }
+    },
     "error.transport_timeout": {
       "extractionState": "manual",
       "localizations": {
@@ -29789,6 +29811,17 @@
         }
       }
     },
+    "profiles.again_text_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp can’t open %1$@’s library on this %2$@. Signing in brings it back from your server."
+          }
+        }
+      }
+    },
     "profiles.again_title": {
       "extractionState": "manual",
       "localizations": {
@@ -30438,6 +30471,17 @@
         }
       }
     },
+    "profiles.password_type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the password"
+          }
+        }
+      }
+    },
     "profiles.password_wrong": {
       "extractionState": "manual",
       "localizations": {
@@ -30680,6 +30724,17 @@
         }
       }
     },
+    "profiles.pin_number_keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also use the number keys on your remote."
+          }
+        }
+      }
+    },
     "profiles.pin_prompt": {
       "extractionState": "manual",
       "localizations": {
@@ -30801,6 +30856,17 @@
         }
       }
     },
+    "profiles.remove_text_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes their library from this %1$@. Their account and their place in every book stay on your server."
+          }
+        }
+      }
+    },
     "profiles.remove_title": {
       "extractionState": "manual",
       "localizations": {
@@ -30852,6 +30918,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "This removes your library and downloads from this %1$@. Other profiles stay."
+          }
+        }
+      }
+    },
+    "profiles.sign_out_text_streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes your library from this %1$@. Other profiles stay."
           }
         }
       }
@@ -34189,6 +34266,17 @@
         }
       }
     },
+    "server_support.option_order_editing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading order editing"
+          }
+        }
+      }
+    },
     "server_support.option_start_day": {
       "extractionState": "manual",
       "localizations": {
@@ -36814,6 +36902,391 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tag unavailable"
+          }
+        }
+      }
+    },
+    "tv.arriving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your library is arriving"
+          }
+        }
+      }
+    },
+    "tv.back_to_place": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to where I was"
+          }
+        }
+      }
+    },
+    "tv.cant_play": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't play this book."
+          }
+        }
+      }
+    },
+    "tv.cause_auth_session_expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've been signed out. Sign in again to keep listening."
+          }
+        }
+      }
+    },
+    "tv.cause_playback_no_longer_available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The book was removed, or your access changed."
+          }
+        }
+      }
+    },
+    "tv.cause_playback_offline_not_downloaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV is offline. Your book will play once it's connected again."
+          }
+        }
+      }
+    },
+    "tv.cause_playback_server_unreachable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your server isn't answering. Your place is saved."
+          }
+        }
+      }
+    },
+    "tv.cause_playback_unsupported_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV can't play the kind of file it is. It will still play on a phone or the web."
+          }
+        }
+      }
+    },
+    "tv.choose_another": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another book"
+          }
+        }
+      }
+    },
+    "tv.empty_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books you add to your server will appear here. You can add them on a phone or the web."
+          }
+        }
+      }
+    },
+    "tv.face_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Switch profile, My shelves and Settings"
+          }
+        }
+      }
+    },
+    "tv.failed_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your books and your places in them are safe."
+          }
+        }
+      }
+    },
+    "tv.faster": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0.05 faster"
+          }
+        }
+      }
+    },
+    "tv.finished_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You finished"
+          }
+        }
+      }
+    },
+    "tv.here_so_far": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here so far"
+          }
+        }
+      }
+    },
+    "tv.left_in_chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ left in chapter"
+          }
+        }
+      }
+    },
+    "tv.listener_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is listening to %2$@"
+          }
+        }
+      }
+    },
+    "tv.loading_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading Home"
+          }
+        }
+      }
+    },
+    "tv.new_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books you haven't started, first in their series"
+          }
+        }
+      }
+    },
+    "tv.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This TV is offline"
+          }
+        }
+      }
+    },
+    "tv.others_listening": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What others are listening to"
+          }
+        }
+      }
+    },
+    "tv.place_dropped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection to your server dropped. Your place is saved."
+          }
+        }
+      }
+    },
+    "tv.place_of_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d"
+          }
+        }
+      }
+    },
+    "tv.search_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search books, authors, series…"
+          }
+        }
+      }
+    },
+    "tv.server_unreachable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach your server"
+          }
+        }
+      }
+    },
+    "tv.skip_seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d sec"
+          }
+        }
+      }
+    },
+    "tv.skipped_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back %1$d seconds"
+          }
+        }
+      }
+    },
+    "tv.skipped_forward": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward %1$d seconds"
+          }
+        }
+      }
+    },
+    "tv.sleep_end_of_chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of chapter, %1$d min"
+          }
+        }
+      }
+    },
+    "tv.sleep_fades": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sound fades before it stops."
+          }
+        }
+      }
+    },
+    "tv.sleep_pauses_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pauses in %1$d min"
+          }
+        }
+      }
+    },
+    "tv.sleep_pausing_soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausing in 1 min"
+          }
+        }
+      }
+    },
+    "tv.slower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0.05 slower"
+          }
+        }
+      }
+    },
+    "tv.stars_hint_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left and Right change it by half a star. OK keeps it."
+          }
+        }
+      }
+    },
+    "tv.you_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You finished %1$@"
           }
         }
       }

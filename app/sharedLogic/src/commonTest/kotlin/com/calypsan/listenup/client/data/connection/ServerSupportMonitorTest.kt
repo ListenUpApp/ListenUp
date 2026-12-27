@@ -4,6 +4,7 @@ import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.client.data.profile.ProfileHome
 import com.calypsan.listenup.client.data.profile.ProfileId
 import com.calypsan.listenup.client.data.profile.ProfileSecureStorage
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.advanceTimeBy
@@ -282,9 +283,9 @@ class ServerSupportMonitorTest :
 
         test("a server that never says what it supports counts by its version, so nothing waits forever") {
             supportTest {
-                settings.setPeerServerVersion(version = "0.9.1", api = "v1")
                 server.isUp = false
                 connect()
+                respondAs("0.9.1")
                 support.abilities() shouldBe null
 
                 scope.advanceTimeBy(10.seconds)
@@ -295,16 +296,55 @@ class ServerSupportMonitorTest :
             }
         }
 
+        test("a version seen before the app reconnected doesn't count: the server may have been updated in between") {
+            supportTest {
+                server.version = "0.9.21"
+                connect()
+                respondAs("0.9.21")
+                disconnect()
+
+                // Updated to 0.9.22, but no answer says so, nor any response the app can read a version from.
+                server.isUp = false
+                connect()
+                scope.advanceTimeBy(1.hours)
+
+                support.abilities() shouldBe null
+            }
+        }
+
+        test("a server that lists what it supports is never judged by its version") {
+            supportTest {
+                server.version = "0.9.22"
+                server.features = ["bedtime"]
+                connect()
+                disconnect()
+
+                server.isUp = false
+                connect()
+                respondAs("0.9.23")
+                scope.advanceTimeBy(1.hours)
+                support.abilities() shouldBe null
+                support.supports(ServerFeature.BEDTIME) shouldBe true
+
+                server.isUp = true
+                server.version = "0.9.23"
+                server.features = ["bedtime", "readingOrderParts"]
+                scope.advanceTimeBy(5.minutes)
+                support.abilities()?.version shouldBe "0.9.23"
+            }
+        }
+
         test("counting by version keeps what the server said it can do at that same version") {
             supportTest {
                 server.version = "0.9.20"
                 server.features = ["bedtime"]
                 connect()
-                settings.setPeerServerVersion(version = "0.9.20", api = "v1")
+                respondAs("0.9.20")
                 disconnect()
 
                 server.isUp = false
                 connect()
+                respondAs("0.9.20")
                 scope.advanceTimeBy(10.seconds)
 
                 support.abilities()?.features shouldBe setOf("bedtime")
@@ -338,6 +378,13 @@ private class SupportRig(
     }
 
     fun connect() = become(ConnectionState.Connected(lastEventId = null))
+
+    /** Any response from the server, which carries its [version]. */
+    suspend fun respondAs(version: String) {
+        monitor.sawVersion(version)
+        settings.setPeerServerVersion(version = version, api = "v1")
+        scope.runCurrent()
+    }
 
     fun disconnect() = become(ConnectionState.Disconnected(reason = null))
 

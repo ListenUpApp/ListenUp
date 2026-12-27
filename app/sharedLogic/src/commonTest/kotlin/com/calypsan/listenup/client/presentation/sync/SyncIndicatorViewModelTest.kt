@@ -143,6 +143,22 @@ class SyncIndicatorViewModelTest :
             }
         }
 
+        test("an edit the server is too old for says so in words") {
+            runTest(testDispatcher) {
+                val repo = FakePendingOperationRepository()
+                repo.failed.value =
+                    [failedOp("op1", entityId = "book1234xyz", lastError = TransportError.ServerTooOld().code)]
+                val vm = buildViewModel(repo)
+
+                vm.state.test {
+                    var item = awaitItem()
+                    while (!item.hasErrors) item = awaitItem()
+                    item.failedOperations.single().error shouldBe "This needs a newer ListenUp server."
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
         test("RetryOperation and DismissOperation route to the repository") {
             runTest(testDispatcher) {
                 val repo = FakePendingOperationRepository()

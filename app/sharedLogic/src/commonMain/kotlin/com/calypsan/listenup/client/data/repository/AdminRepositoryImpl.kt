@@ -25,6 +25,7 @@ import com.calypsan.listenup.api.sync.ExternalRatingSource
 import com.calypsan.listenup.api.dto.AccessMode as ContractAccessMode
 import com.calypsan.listenup.api.dto.Library as ContractLibrary
 import com.calypsan.listenup.api.dto.invite.InviteId
+import com.calypsan.listenup.client.data.connection.refusalOf
 import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.client.data.local.db.AdminUserRosterDao
@@ -222,8 +223,8 @@ internal class AdminRepositoryImpl(
                 metadataRegion = metadataRegion.takeIf { serverSupport.supports(ServerFeature.METADATA_REGION) },
             )
         if (patch == AdminServerSettingsPatch()) {
-            if (holdNewBooksForReview != null) return unsupportedByServer(ServerFeature.HOLD_NEW_BOOKS)
-            if (metadataRegion != null) return unsupportedByServer(ServerFeature.METADATA_REGION)
+            if (holdNewBooksForReview != null) return serverSupport.refusalOf(ServerFeature.HOLD_NEW_BOOKS)
+            if (metadataRegion != null) return serverSupport.refusalOf(ServerFeature.METADATA_REGION)
         }
         return adminSettingsChannel.call { it.updateServerSettings(patch) }.map { it.toDomain() }
     }

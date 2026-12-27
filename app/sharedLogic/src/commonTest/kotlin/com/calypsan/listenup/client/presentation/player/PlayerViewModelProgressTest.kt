@@ -49,6 +49,29 @@ class PlayerViewModelProgressTest :
             }
         }
 
+        test("a long skip offers the place left, and going back takes it") {
+            runTest {
+                val rig = PlayerViewModelRig(this)
+                try {
+                    rig.s.withBook("b1")
+                    rig.vm.playBook(BookId("b1"), 10_000)
+                    runCurrent()
+                    rig.vm.placeLeftMs.test {
+                        awaitItem() shouldBe null
+                        rig.vm.seekTo(200_000)
+                        runCurrent()
+                        awaitItem() shouldBe 10_000
+                        rig.vm.returnToPlaceLeft()
+                        runCurrent()
+                        awaitItem() shouldBe null
+                    }
+                    rig.s.session.positionMs.value shouldBe 10_000
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
         test("for every position the chapter label and the one current row agree") {
             runTest {
                 val rig = PlayerViewModelRig(this)

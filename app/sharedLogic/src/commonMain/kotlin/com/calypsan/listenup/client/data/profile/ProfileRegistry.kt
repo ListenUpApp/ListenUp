@@ -48,13 +48,16 @@ internal class ProfileRegistry(
     /**
      * The profile a starting app opens by itself, or null when it shows the profile list instead: because several
      * people share the device, or because the app stopped while nobody's profile was open.
+     *
+     * @param alwaysAsks The device shows the list to one person too, once it knows who that is.
      */
-    fun atStart(): ProfileHome? =
+    fun atStart(alwaysAsks: Boolean = false): ProfileHome? =
         read().let { found ->
             found.profiles
                 .singleOrNull()
+                ?.takeIf { !found.nobodyOpen && found.joining == null }
+                ?.takeIf { !alwaysAsks || it.person == null }
                 ?.home
-                .takeIf { !found.nobodyOpen && found.joining == null }
         }
 
     /** The profile that was open last. The device's first when the file contradicts itself. */
@@ -99,7 +102,7 @@ internal class ProfileRegistry(
 
     fun describe(
         home: ProfileHome,
-        person: ProfilePerson,
+        person: ProfilePerson?,
     ) = update { all -> all.change(home) { it.copy(person = person) } }
 
     /** [home]'s library is on screen. Ends an add, too. */

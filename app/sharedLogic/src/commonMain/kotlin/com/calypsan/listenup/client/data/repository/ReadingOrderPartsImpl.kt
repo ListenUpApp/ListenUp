@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPart
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderPartChapter
 import com.calypsan.listenup.api.error.ReadingOrderError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.data.connection.refusalOf
 import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.HeardSpanRow
@@ -239,7 +240,7 @@ internal class ReadingOrderPartsImpl(
         change: suspend (StoredPart) -> PartMark,
     ): AppResult<PartMark> {
         if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) {
-            return unsupportedByServer(ServerFeature.READING_ORDER_PARTS)
+            return serverSupport.refusalOf(ServerFeature.READING_ORDER_PARTS)
         }
         return offlineEditor.editTogether {
             val part =
@@ -279,7 +280,7 @@ internal class ReadingOrderPartsImpl(
         edit: suspend OutboxBatch.(ReadingOrderEntity) -> AppResult<R>,
     ): AppResult<R> {
         if (!serverSupport.supports(ServerFeature.READING_ORDER_PARTS)) {
-            return unsupportedByServer(ServerFeature.READING_ORDER_PARTS)
+            return serverSupport.refusalOf(ServerFeature.READING_ORDER_PARTS)
         }
         return edits.editOrder(id, edit)
     }

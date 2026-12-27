@@ -20,6 +20,7 @@ internal class PlayerMoves(
     private val retries: PlayerRetry,
     private val part: PlayerPart,
     private val sleep: PlayerSleep,
+    private val placeKeeper: PlaceLeftKeeper,
     private val loadedNow: () -> PlayerSessionState.Loaded?,
     private val startLoad: (BookId, PlaybackStart) -> Unit,
     private val loadFor: (BookId, PlaybackStart) -> Unit,
@@ -106,6 +107,7 @@ internal class PlayerMoves(
         if (endsPart && loaded.phase is PlayerPhase.Finished) return
         val start = PlaybackStart.At(target, isGoingOn = retries.goesOn(loaded.bookId))
         retries.movedTo(loaded, start)
+        placeKeeper.moved(loaded.bookId, fromMs = this.positionMs, toMs = target)
         when {
             loaded.phase is PlayerPhase.Finished -> {
                 startLoad(loaded.bookId, start)

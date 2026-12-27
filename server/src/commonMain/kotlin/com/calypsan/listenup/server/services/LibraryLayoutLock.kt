@@ -15,6 +15,11 @@ import kotlinx.coroutines.sync.withLock
  * the disk before it creates or tombstones anything, and this lock is what makes that check hold:
  * while the persister has it, no move or delete can land between the check and the write.
  *
+ * Two more hold it so that they never meet a book halfway through a move:
+ * [com.calypsan.listenup.server.sidecar.SidecarWriter], which would otherwise write into the folder the
+ * book is leaving, and [com.calypsan.listenup.server.scanner.ScanIssueRepository] when it checks what a
+ * scan reported.
+ *
  * One instance per server, shared by every holder through dependency injection. Not reentrant: code
  * holding it must not call back into another holder.
  */

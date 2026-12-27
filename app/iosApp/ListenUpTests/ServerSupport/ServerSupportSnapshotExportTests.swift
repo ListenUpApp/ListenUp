@@ -417,7 +417,10 @@ struct ServerSupportSnapshotExportTests {
     @Test func savedAlerts() async throws {
         let errors: [(String, any AppError)] = [
             ("12-saved-without-titles", TransportErrorChapterTitlesNotKept(correlationId: nil, debugInfo: nil)),
-            ("12-saved-without-position", TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil))
+            ("12-saved-without-position", TransportErrorPhotoPositionNotKept(correlationId: nil, debugInfo: nil)),
+            ("12-saved-without-image", TransportErrorImageNotUploaded(correlationId: nil, debugInfo: nil)),
+            ("12-saved-image-later", TransportErrorImageUploadQueued(correlationId: nil, debugInfo: nil)),
+            ("12-server-too-old", TransportErrorServerTooOld(correlationId: nil, debugInfo: nil))
         ]
         for (name, error) in errors {
             for look in [Look.phone, .dark] {
@@ -431,6 +434,96 @@ struct ServerSupportSnapshotExportTests {
                     center.post(GlobalErrorObserver.alert(for: error))
                 }
                 center.dismissCurrent()
+            }
+        }
+    }
+}
+
+// MARK: - Reading orders
+
+extension ServerSupportSnapshotExportTests {
+    private static let oz = SeriesCrumb(id: "oz", name: "Oz")
+    private static let ozBooks = [
+        libraryBook("oz1", title: "The Wonderful Wizard of Oz"), libraryBook("oz2", title: "The Marvelous Land of Oz"),
+        libraryBook("oz3", title: "Ozma of Oz"), libraryBook("oz5", title: "The Road to Oz")
+    ]
+    private static let ozRows = zip(ozBooks, ["1", "2", "3", "5"]).enumerated().map { index, item in
+        SeriesOrderFixture.row(Int32(index + 1), item.0, series: "Oz", sequence: item.1)
+    }
+
+    /// Each server's answer, with what its pictures are called.
+    private static let servers: [(String, any FeatureAvailability)] = [
+        ("old", FeatureAvailabilityNeedsNewerServer(neededVersion: "0.9.21", serverVersion: "0.9.10", isAdmin: false)),
+        ("new", FeatureAvailabilityAvailable.shared)
+    ]
+
+    private func orderEditor(_ editing: any FeatureAvailability) -> some View {
+        let state = ReadingOrderEditorUiStateReady(
+            name: "The grand tour", nameError: nil, seriesName: "Oz", hasSubSeries: false, rows: Self.ozRows,
+            liftedEntryId: nil, isOnline: true, deletion: nil, editing: editing
+        )
+        return ReadingOrderEditorContent(observer: ReadingOrderEditorFixture.observer(state))
+    }
+
+    @Test func readingOrderEditor() async throws {
+        for (server, editing) in Self.servers {
+            for look in Look.all {
+                try await export("13-reading-order-\(server)", look: look, showing: orderEditor(editing)) { hosted in
+                    // At the default size the whole order is on screen.
+                    if look.text != .large || look.size.width > look.size.height {
+                        await scroll(hosted, to: String(localized: "series.order_add_books_button_ios"))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func readingOrderRowMenu() async throws {
+        for (server, editing) in Self.servers {
+            for look in [Look.phone, .dark] {
+                let page = orderEditor(editing)
+                try await export("13-reading-order-menu-\(server)", look: look, showing: page) { hosted in
+                    let row = hosted.stops(labelContaining: "Ozma of Oz").first?.label ?? ""
+                    #expect(hosted.openContextMenu(onStopLabelled: row), "\(hosted.tree)")
+                }
+            }
+        }
+    }
+
+    @Test func readingOrderExplanation() async throws {
+        let addBooks = String(localized: "series.order_add_books_button_ios")
+        for look in [Look.phone, .dark, .largest] {
+            try await export("13-reading-order-old-explained", look: look, showing: orderEditor(Self.servers[0].1)) {
+                #expect($0.activate(labelled: addBooks), "\($0.tree)")
+            }
+        }
+    }
+
+    /// The order menu of a series page, with and without an order that someone made.
+    @Test func seriesOrderMenu() async throws {
+        let made = SeriesOrderUi(
+            selected: SeriesOrderChoiceUiSeries.shared, inheritedFrom: nil,
+            groups: [SeriesOrderFixture.group(Self.oz, isOwn: true, [
+                SeriesOrderFixture.option("tour", "The grand tour", maker: "Ines", booksHere: 4, total: 4),
+                SeriesOrderFixture.option("ozma", "Ozma first", maker: "Tobias", booksHere: 3, total: 4)
+            ])],
+            list: SeriesOrderListSections.shared, justLooking: nil
+        )
+        for (server, making) in Self.servers {
+            for (name, order) in [("12-series-menu", SeriesOrderUi.builtIn()), ("12-series-menu-orders", made)] {
+                let observer = SeriesOrderFixture.observer(SeriesOrderFixture.ready(
+                    name: "Oz", books: Self.ozBooks, order: order, canMakeOrders: true, makingOrders: making
+                ))
+                let page = NavigationStack {
+                    List { SeriesBooksSections(observer: observer) }.listStyle(.insetGrouped)
+                        .navigationTitle("Oz").navigationBarTitleDisplayMode(.inline)
+                }
+                for look in [Look.phone, .dark] {
+                    try await export("\(name)-\(server)", look: look, showing: page) { hosted in
+                        let menu = String(localized: "series.order_switcher_label_ios")
+                        #expect(hosted.activate(labelled: menu), "\(hosted.tree)")
+                    }
+                }
             }
         }
     }

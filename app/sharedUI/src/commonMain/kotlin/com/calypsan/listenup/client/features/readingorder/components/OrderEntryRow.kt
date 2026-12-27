@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -41,12 +42,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.calypsan.listenup.client.design.MinTouchTarget
+import com.calypsan.listenup.client.design.components.DISABLED_CONTENT_ALPHA
+import com.calypsan.listenup.client.design.components.UnavailableReasonMenuItem
 import com.calypsan.listenup.client.design.components.segmentColor
 import com.calypsan.listenup.client.design.components.segmentShape
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.theme.HeroInk
 import com.calypsan.listenup.client.design.theme.Spacing
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.features.seriesdetail.components.placeLabel
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import kotlin.math.roundToInt
@@ -85,11 +90,23 @@ internal fun entryActions(
     }
 
 /**
+ * Whether the rows can be moved and removed on the connected server.
+ *
+ * @property onExplain says why not, once a row's menu has closed.
+ */
+internal data class RowEditing(
+    val availability: FeatureAvailability,
+    val onExplain: () -> Unit,
+)
+
+/**
  * One book of the order being edited: its handle, its place, what it is, and its menu. The handle drags it, as does
  * a long press on the book itself; the menu and the screen reader's actions do the same without dragging.
  *
  * @param index the row's place among [count], from 0.
  * @param focus moves focus to the row, a screen reader's with it.
+ * @param editing where the server can't change the order's books, the handle fades and nothing drags the row. Its menu
+ *   says why.
  */
 @Composable
 internal fun OrderEntryRow(
@@ -98,6 +115,7 @@ internal fun OrderEntryRow(
     count: Int,
     drag: OrderRowDrag,
     focus: FocusRequester,
+    editing: RowEditing,
     onAction: (OrderEntryAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -105,8 +123,9 @@ internal fun OrderEntryRow(
     val isLifted = drag.liftedId == row.entryId
     val shape = if (isLifted) MaterialTheme.shapes.medium else segmentShape(index, count)
     val offered = entryActions(index, count)
+    val canEdit = editing.availability.isAvailable
     val spokenActions =
-        offered.map { action ->
+        offered.filter { canEdit }.map { action ->
             CustomAccessibilityAction(stringResource(action.label)) {
                 onAction(action)
                 true
@@ -133,7 +152,8 @@ internal fun OrderEntryRow(
             modifier =
                 Modifier
                     .size(MinTouchTarget)
-                    .pointerInput(row.entryId, drag) { dragOrderRow(row.entryId, drag) },
+                    .alpha(if (canEdit) 1f else DISABLED_CONTENT_ALPHA)
+                    .pointerInput(row.entryId, drag, canEdit) { if (canEdit) dragOrderRow(row.entryId, drag) },
             contentAlignment = Alignment.Center,
         ) {
             // Nothing to say: a screen reader moves the row with its actions.
@@ -149,12 +169,14 @@ internal fun OrderEntryRow(
                 Modifier
                     .weight(1f)
                     .heightIn(min = ROW_HEIGHT)
-                    .pointerInput(row.entryId, drag) { dragOrderRowAfterLongPress(row.entryId, drag) },
+                    .pointerInput(row.entryId, drag, canEdit) {
+                        if (canEdit) dragOrderRowAfterLongPress(row.entryId, drag)
+                    },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EntryText(row = row, isLifted = isLifted)
         }
-        EntryMenu(title = row.book.title, actions = offered, onAction = onAction)
+        EntryMenu(title = row.book.title, actions = offered, editing = editing, onAction = onAction)
     }
 }
 
@@ -195,6 +217,7 @@ private fun RowScope.EntryText(
 private fun EntryMenu(
     title: String,
     actions: List<OrderEntryAction>,
+    editing: RowEditing,
     onAction: (OrderEntryAction) -> Unit,
 ) {
     val haptics = LocalHaptics.current
@@ -213,12 +236,17 @@ private fun EntryMenu(
                 if (action == OrderEntryAction.Remove && actions.size > 1) HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text(stringResource(action.label)) },
+                    enabled = editing.availability.isAvailable,
                     onClick = {
                         haptics.press()
                         isOpen = false
                         onAction(action)
                     },
                 )
+            }
+            UnavailableReasonMenuItem(editing.availability) {
+                isOpen = false
+                editing.onExplain()
             }
         }
     }

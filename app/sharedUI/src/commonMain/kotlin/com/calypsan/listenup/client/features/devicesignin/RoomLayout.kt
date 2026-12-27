@@ -55,9 +55,12 @@ private val ContentHeight = 423.dp
 
 /** Dark whatever the device's setting: these are looked at in a living room, and the code must be the light in it. */
 @Composable
-internal fun RoomTheme(content: @Composable () -> Unit) {
+internal fun RoomTheme(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     ListenUpTheme(darkTheme = true, dynamicColor = false) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content)
+        Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content)
     }
 }
 

@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Also used by DownloadManager to enforce WiFi-only download constraint.
  *
- * "Online" means the device's active network offers a usable route — NOT that the public
- * internet was reached. ListenUp servers are self-hosted and are routinely LAN-only. Whether the
+ * "Online" means this app has a usable route right now, one the system lets it use — NOT that the
+ * public internet was reached. ListenUp servers are self-hosted and are routinely LAN-only. Whether the
  * server responds is decided by `ConnectionHealthStore`, not here.
  *
  * Platform-specific implementations:
@@ -22,7 +22,7 @@ interface NetworkMonitor {
     /**
      * Current online status.
      *
-     * Returns true if the device's active network offers a usable route.
+     * Returns true if this app has a usable route.
      * This is a snapshot—use [onlineFlow] for reactive updates.
      */
     fun isOnline(): Boolean
@@ -30,7 +30,7 @@ interface NetworkMonitor {
     /**
      * Observable network state.
      *
-     * Emits true when a usable route is available on the active network, false when it is lost.
+     * Emits true when the app has a usable route, false when it is lost or the system keeps the app off it.
      * Use this for reactive UI updates (e.g., showing offline indicator).
      */
     val onlineFlow: StateFlow<Boolean>
@@ -39,7 +39,7 @@ interface NetworkMonitor {
      * Observable unmetered network state (WiFi, ethernet).
      *
      * Emits true when connected to an unmetered network (WiFi, ethernet),
-     * false when on metered (cellular) or offline.
+     * false when on metered (cellular) or no network.
      *
      * Used by download queue to show "Waiting for WiFi" state when
      * WiFi-only downloads is enabled but device is on cellular.

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.remote
 
+import com.calypsan.listenup.api.error.TransportError
+import com.calypsan.listenup.client.core.TypedAppErrorException
 import com.calypsan.listenup.client.domain.repository.ServerConfig
 import com.calypsan.listenup.core.ServerUrl
 import dev.mokkery.answering.calls
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -519,6 +522,20 @@ class RpcProxyCacheConnectionLifecycleTest :
 
                 inFlight.await() shouldBe "the-result"
                 closeAttempts shouldBe 1
+            }
+        }
+
+        test("a call or a stream refused on this side, before it was sent, keeps the connection") {
+            runTest {
+                val ledger = Ledger()
+                val refusal = TypedAppErrorException(TransportError.ServerTooOld())
+                val cache = ledgerCache(ledger, FakeProxy(onWork = { throw refusal }, onEvents = { flow { throw refusal } }))
+
+                shouldThrow<TypedAppErrorException> { cache.call { it.work() } }
+                shouldThrow<TypedAppErrorException> { cache.streaming { it.events() }.toList() }
+
+                ledger.opened shouldBe 1
+                ledger.stillOpen shouldContainExactly [0]
             }
         }
     })

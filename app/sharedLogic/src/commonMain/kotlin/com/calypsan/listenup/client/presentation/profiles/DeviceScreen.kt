@@ -32,6 +32,8 @@ sealed interface DeviceScreen {
         val offersNewAccount: Boolean = false,
         val notice: PeopleNotice? = null,
         val question: PeopleQuestion? = null,
+        /** The [ProfileFace.id] of whoever was listening last. */
+        val lastId: String? = null,
     ) : DeviceScreen
 
     /** The keypad for [face]. */

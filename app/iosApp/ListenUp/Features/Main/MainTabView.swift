@@ -501,6 +501,7 @@ struct ShellNavigationActions: ViewModifier {
             .environment(\.openActivitySubject, { shell.open(subject: $0) })
             .environment(\.openSettingPage, { shell.open($0, landingOn: $1) })
             .environment(\.presentShellSheet, { shell.present($0) })
+            .environment(\.isShellSheetPresented, shell.presentedSheet != nil)
             .environment(\.presentShellCover, { shell.present($0) })
             .environment(\.typeDeviceCode, { shell.signInDevice() })
             .environment(\.approvedDevices, shell.approvedDevices)

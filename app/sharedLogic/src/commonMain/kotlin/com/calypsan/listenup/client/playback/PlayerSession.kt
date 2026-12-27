@@ -111,6 +111,11 @@ class PlayerSession(
             nowMillis = nowMillis,
         )
     private val stageBookId: Flow<BookId?> get() = readout.stageBookId
+
+    private val placeKeeper = PlaceLeftKeeper(scope)
+
+    /** Where the listener was before a long skip, for a while after it; null when there is no way back to offer. */
+    internal val placeLeft: StateFlow<PlaceLeft?> get() = placeKeeper.place
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
 
     /** Where a not-prepared book shows it will start, or null for the saved position. */
@@ -195,6 +200,7 @@ class PlayerSession(
             retries = retries,
             part = part,
             sleep = sleep,
+            placeKeeper = placeKeeper,
             loadedNow = ::loadedOrNull,
             startLoad = ::startLoad,
             loadFor = ::loadFor,
@@ -230,6 +236,8 @@ class PlayerSession(
         scope.launch { heldBookResume.accountForOwnPositionWrites() }
         scope.launch { part.stopAtTheEnd() }
         scope.launch { soundOutsideTheApp.followName() }
+        // A place in one part of a book is none in another.
+        scope.launch { part.followWhatIsLoaded(placeKeeper::forget) }
         sleep.start(loadedBookId = stageBookId)
     }
 

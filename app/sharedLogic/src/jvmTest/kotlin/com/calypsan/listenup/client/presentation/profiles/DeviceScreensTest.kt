@@ -66,6 +66,35 @@ class DeviceScreensTest :
                 }
             }
 
+            test("it says who was listening last") {
+                onList {
+                    people().lastId shouldBe "original"
+                    screens.choose("ben")
+                    screens.enterPin(DEVICE_PIN)
+                    settle()
+                    screens.switchProfile()
+                    settle()
+                    people().lastId shouldBe "ben"
+                }
+            }
+
+            test("someone alone on a device that always asks goes straight from their face to their library") {
+                runTest {
+                    val before = FakeDevice(this, alwaysAsks = true)
+                    testScheduler.runCurrent()
+                    val alone = OnScreens(this, before.restarted())
+                    alone.settle()
+                    try {
+                        alone.people().faces.map { it.name } shouldContainExactly ["Anna"]
+                        alone.screens.choose("original")
+                        alone.settle()
+                        alone.screen shouldBe DeviceScreen.Library
+                    } finally {
+                        alone.scope.cancel()
+                    }
+                }
+            }
+
             test("Back leaves the app: nothing is behind the list") {
                 onList { screens.back() shouldBe false }
             }

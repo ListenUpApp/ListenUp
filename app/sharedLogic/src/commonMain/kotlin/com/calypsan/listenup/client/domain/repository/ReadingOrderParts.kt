@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.Flow
  *
  * As [ReadingOrderRepository] has it, every write takes effect at once and syncs later. A server that doesn't know parts,
  * or that was never reached, is asked for nothing: the write fails with
- * [com.calypsan.listenup.api.error.TransportError.ContractMismatch], and nothing has changed.
+ * [com.calypsan.listenup.api.error.TransportError.ServerTooOld] or
+ * [com.calypsan.listenup.api.error.TransportError.ServerNeverReached], and nothing has changed.
  *
  * A part names its chapters as this device has them. Fails with
  * [com.calypsan.listenup.api.error.ReadingOrderError.InvalidInput] when the book has no such chapters, or the name is

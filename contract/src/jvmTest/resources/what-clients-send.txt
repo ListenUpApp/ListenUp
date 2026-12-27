@@ -1,5 +1,6 @@
-# Everything a client can send over RPC: methods with their parameters, request fields, enum values and subtypes.
-# WhatClientsSendTest compares this with the contract, and says what to do when it fails.
+# Everything a client can send: methods with their parameters, request fields, both with their types on the wire, enum
+# values and subtypes, and the HTTP routes that carry files. WhatClientsSendTest compares this with the contract, and
+# NoRestSurfaceRegrowthRule the routes with the server's. Both say what to do when they fail.
 #
 #   [A_FEATURE] new #fingerprint   offered only while the server supports that ServerFeature; not released, may grow
 #   [A_FEATURE] #fingerprint       the same, closed: released servers have exactly this, so it can't change any more
@@ -15,27 +16,27 @@
 # MetadataLocale, BookFindRequest, BookMatchApply, ExternalRef, MatchingService.reviewBookMatch), the domains of
 # SyncStreamService, and DeviceInfo.deviceType and platform.
 
-[NOTIFICATIONS] #48ccb8e8bce1
-NotificationPreference.inApp
-NotificationPreference.push
+[NOTIFICATIONS] #4f55255153e9
+NotificationPreference.inApp: Boolean
+NotificationPreference.push: Boolean
 NotificationService.getPreferences()
-NotificationService.markRead(notificationId)
-NotificationService.updatePreference(type, preference)
+NotificationService.markRead(notificationId: String)
+NotificationService.updatePreference(type: String, preference: NotificationPreference)
 
-[HOLD_NEW_BOOKS] #751484d1b16c
-AdminServerSettingsPatch.holdNewBooksForReview
+[HOLD_NEW_BOOKS] #480d87bc1383
+AdminServerSettingsPatch.holdNewBooksForReview: Boolean?
 
-[CHAPTER_HEADINGS] #03a301d3d3c1
-ChapterInput.bookTitle
-ChapterInput.partTitle
+[CHAPTER_HEADINGS] #994bba6c0f04
+ChapterInput.bookTitle: String?
+ChapterInput.partTitle: String?
 
-[TIER_LABELS] #8330a606572f
-BookService.setBookTierLabels(id, bookTierLabel, partTierLabel)
+[TIER_LABELS] #bb02d492d69e
+BookService.setBookTierLabels(id: String, bookTierLabel: String?, partTierLabel: String?)
 
-[DELETE_BOOK] #4665b3423035
-BookService.deleteBook(id)
+[DELETE_BOOK] #48605a6f768d
+BookService.deleteBook(id: String)
 
-[ORGANIZE_FILES] #1be0247a8b80
+[ORGANIZE_FILES] #224663c1144c
 OrganizeAuthorForm.FIRST_LAST
 OrganizeAuthorForm.LAST_FIRST
 OrganizePreset.AUTHOR_SERIES_TITLE
@@ -46,67 +47,71 @@ OrganizeSeriesPrefix.BRACKET_N
 OrganizeSeriesPrefix.NONE
 OrganizeSeriesPrefix.N_DASH
 OrganizeService.getSettings()
-OrganizeService.observeRun(runId)
-OrganizeService.preview(settings)
+OrganizeService.observeRun(runId: String)
+OrganizeService.preview(settings: OrganizeSettingsDto)
 OrganizeService.resumeRun()
-OrganizeService.saveAndExecute(settings)
-OrganizeService.saveSettings(settings)
-OrganizeSettingsDto.authorForm
-OrganizeSettingsDto.preset
-OrganizeSettingsDto.seriesPrefix
+OrganizeService.saveAndExecute(settings: OrganizeSettingsDto)
+OrganizeService.saveSettings(settings: OrganizeSettingsDto)
+OrganizeSettingsDto.authorForm: OrganizeAuthorForm
+OrganizeSettingsDto.preset: OrganizePreset
+OrganizeSettingsDto.seriesPrefix: OrganizeSeriesPrefix
 
-[SCAN_ISSUES] #f4c29e958cfd
-ScannerService.dismissScanIssue(issueId)
+[SCAN_ISSUES] #20f33b8b00e2
+ScannerService.dismissScanIssue(issueId: String)
 ScannerService.listScanIssues()
 
-[UPLOAD_BOOKS] #96de0fbfe8c2
+[UPLOAD_BOOKS] #160cadde962b
+POST /api/v1/admin/uploads
+DELETE /api/v1/admin/uploads/{sessionId}
+POST /api/v1/admin/uploads/{sessionId}/file
+POST /api/v1/admin/uploads/{sessionId}/finalize
 
-[FINISH_DAY] #ba98e916a9c5
-RecordPositionRequest.finishedAt
+[FINISH_DAY] #4194638c844e
+RecordPositionRequest.finishedAt: Long?
 
-[BOOK_SPEED_AND_BOOST] #6c9a564d84fd
-RecordPositionRequest.hasCustomBoost
-RecordPositionRequest.hasCustomSpeed
+[BOOK_SPEED_AND_BOOST] #4598b8619227
+RecordPositionRequest.hasCustomBoost: Boolean
+RecordPositionRequest.hasCustomSpeed: Boolean
 
-[BOOK_RATINGS] #c3fad84035a7
-BookRatingService.clearRating(bookId)
-BookRatingService.rate(bookId, request)
-BookRatingService.refreshExternalRatings(bookId)
-RateBookRequest.candidateId
-RateBookRequest.halfStars
-RateBookRequest.note
+[BOOK_RATINGS] #bdf54c964293
+BookRatingService.clearRating(bookId: String)
+BookRatingService.rate(bookId: String, request: RateBookRequest)
+BookRatingService.refreshExternalRatings(bookId: String)
+RateBookRequest.candidateId: String
+RateBookRequest.halfStars: Int
+RateBookRequest.note: String?
 
-[HARDCOVER] #c0763e2ba8c3
+[HARDCOVER] #9a9b2f8e6ddd
 HardcoverMatchMethod.ASIN
 HardcoverMatchMethod.ISBN
 HardcoverMatchMethod.MANUAL
 HardcoverMatchMethod.SEARCH
-HardcoverService.bookMatch(bookId)
+HardcoverService.bookMatch(bookId: String)
 HardcoverService.booksNeedingMatch()
 HardcoverService.disconnect()
 HardcoverService.dismissHistory()
 HardcoverService.keptOffBooks()
-HardcoverService.linkBook(bookId, hcBookId, hcEditionId)
+HardcoverService.linkBook(bookId: String, hcBookId: Long, hcEditionId: Long?)
 HardcoverService.observeConnection()
-HardcoverService.restoreMatch(bookId, hcBookId, hcEditionId, method)
-HardcoverService.searchCatalog(query)
+HardcoverService.restoreMatch(bookId: String, hcBookId: Long, hcEditionId: Long?, method: HardcoverMatchMethod)
+HardcoverService.searchCatalog(query: String)
 HardcoverService.sendHistory()
-HardcoverService.setBookSynced(bookId, synced)
-HardcoverService.setShareMode(mode)
+HardcoverService.setBookSynced(bookId: String, synced: Boolean)
+HardcoverService.setShareMode(mode: HardcoverShareMode)
 HardcoverService.startLink()
 HardcoverService.syncIfStale()
 HardcoverService.syncNow()
-HardcoverService.unlinkBook(bookId)
+HardcoverService.unlinkBook(bookId: String)
 HardcoverShareMode.AS_I_LISTEN
 HardcoverShareMode.FINISHED_ONLY
 
-[RATING_SOURCES] #c6decfb0c478
+[RATING_SOURCES] #a2cb58ad49b4
 AdminSettingsService.clearHardcoverApiToken()
 AdminSettingsService.getHardcoverSource()
 AdminSettingsService.getRatingSources()
-AdminSettingsService.setHardcoverApiToken(token)
-AdminSettingsService.setHardcoverMetadataEnabled(enabled)
-AdminSettingsService.setRatingSourceEnabled(source, enabled)
+AdminSettingsService.setHardcoverApiToken(token: String)
+AdminSettingsService.setHardcoverMetadataEnabled(enabled: Boolean)
+AdminSettingsService.setRatingSourceEnabled(source: String, enabled: Boolean)
 ExternalRatingSource.AUDIBLE
 ExternalRatingSource.GOODREADS
 ExternalRatingSource.HARDCOVER
@@ -114,167 +119,167 @@ ExternalRatingSource.HARDCOVER
 [SIGN_OUT_OTHER_DEVICES] #07f9c3567021
 AuthServiceAuthed.revokeOtherSessions()
 
-[UNDO_MERGE] #8d3570ab9eab
-GenreService.listMergeReceipts(target)
-GenreService.undoGenreMerge(receiptId)
-SeriesService.listMergeReceipts(target)
-SeriesService.undoSeriesMerge(receiptId)
+[UNDO_MERGE] #fa32b197b0fe
+GenreService.listMergeReceipts(target: String)
+GenreService.undoGenreMerge(receiptId: String)
+SeriesService.listMergeReceipts(target: String)
+SeriesService.undoSeriesMerge(receiptId: String)
 
-[START_DAY] #de6ce67f9df5
-RecordPositionRequest.startedAt
+[START_DAY] #7dc79c2941dc
+RecordPositionRequest.startedAt: Long?
 
-[METADATA_REGION] #4cb6537f54f5
-AdminServerSettingsPatch.metadataRegion
+[METADATA_REGION] #73f99920ae8b
+AdminServerSettingsPatch.metadataRegion: String?
 
-[MATCHING] #8e75242dc6dd
-BookCandidateKey.refs
-BookFindRequest.query
-BookFindRequest.regionOverride
-BookFindRequest.strategy
-BookMatchApply.basedOnRevision
-BookMatchApply.candidate
-BookMatchApply.chapterOrdinals
-BookMatchApply.cover
-BookMatchApply.fields
-BookMatchApply.genres
-BookMatchApply.moods
-BookMatchApply.region
-ExternalRef.id
-ExternalRef.provider
-ExternalRef.region
-FieldChoice.Option.optionId
+[MATCHING] #9f4bbc59a1cc
+BookCandidateKey.refs: List<ExternalRef>
+BookFindRequest.query: String?
+BookFindRequest.regionOverride: MetadataLocale?
+BookFindRequest.strategy: FindStrategy
+BookMatchApply.basedOnRevision: Long
+BookMatchApply.candidate: BookCandidateKey
+BookMatchApply.chapterOrdinals: List<Int>
+BookMatchApply.cover: ImageChoice
+BookMatchApply.fields: List<FieldDecision>
+BookMatchApply.genres: LabelSetChange
+BookMatchApply.moods: LabelSetChange
+BookMatchApply.region: MetadataLocale?
+ExternalRef.id: String
+ExternalRef.provider: String
+ExternalRef.region: String?
+FieldChoice.Option.optionId: String
 FieldChoice:FieldChoice.KeepCurrent
 FieldChoice:FieldChoice.Option
-FieldDecision.choice
-FieldDecision.field
+FieldDecision.choice: FieldChoice
+FieldDecision.field: BookField
 FindStrategy.AUTOMATIC
 FindStrategy.TITLE_AUTHOR
-ImageChoice.Candidate.optionId
+ImageChoice.Candidate.optionId: String
 ImageChoice:ImageChoice.Candidate
 ImageChoice:ImageChoice.KeepCurrent
-LabelSetChange.add
-LabelSetChange.remove
-MatchingService.applyBookMatch(bookId, request)
-MatchingService.applyPersonMatch(contributorId, request)
-MatchingService.findBookMatches(bookId, request)
-MatchingService.findPeople(contributorId, request)
-MatchingService.reviewBookMatch(bookId, candidate, region)
-MatchingService.reviewPersonMatch(contributorId, candidate, role)
-MatchingService.undoMatch(receiptId)
-PersonCandidateKey.refs
-PersonFindRequest.query
-PersonFindRequest.role
-PersonMatchApply.basedOnRevision
-PersonMatchApply.biography
-PersonMatchApply.candidate
-PersonMatchApply.photo
-PersonMatchApply.role
+LabelSetChange.add: List<String>
+LabelSetChange.remove: List<String>
+MatchingService.applyBookMatch(bookId: String, request: BookMatchApply)
+MatchingService.applyPersonMatch(contributorId: String, request: PersonMatchApply)
+MatchingService.findBookMatches(bookId: String, request: BookFindRequest)
+MatchingService.findPeople(contributorId: String, request: PersonFindRequest)
+MatchingService.reviewBookMatch(bookId: String, candidate: BookCandidateKey, region: MetadataLocale?)
+MatchingService.reviewPersonMatch(contributorId: String, candidate: PersonCandidateKey, role: String?)
+MatchingService.undoMatch(receiptId: String)
+PersonCandidateKey.refs: List<ExternalRef>
+PersonFindRequest.query: String?
+PersonFindRequest.role: String?
+PersonMatchApply.basedOnRevision: Long
+PersonMatchApply.biography: FieldChoice
+PersonMatchApply.candidate: PersonCandidateKey
+PersonMatchApply.photo: ImageChoice
+PersonMatchApply.role: String?
 
-[READING_ORDERS] #cdfb760cb052
-ReadingOrderChoice.UserMade.readingOrderId
+[READING_ORDERS] #c2d5fd412c71
+ReadingOrderChoice.UserMade.readingOrderId: String
 ReadingOrderChoice:ReadingOrderChoice.PublicationOrder
 ReadingOrderChoice:ReadingOrderChoice.SeriesOrder
 ReadingOrderChoice:ReadingOrderChoice.UserMade
-ReadingOrderService.chooseReadingOrder(seriesId, choice)
-ReadingOrderService.clearReadingOrderChoice(seriesId)
-ReadingOrderService.createReadingOrder(id, seriesId, name)
-ReadingOrderService.deleteReadingOrder(id)
-ReadingOrderService.renameReadingOrder(id, name)
+ReadingOrderService.chooseReadingOrder(seriesId: String, choice: ReadingOrderChoice)
+ReadingOrderService.clearReadingOrderChoice(seriesId: String)
+ReadingOrderService.createReadingOrder(id: String, seriesId: String, name: String)
+ReadingOrderService.deleteReadingOrder(id: String)
+ReadingOrderService.renameReadingOrder(id: String, name: String)
 
-[SUB_SERIES] #382216690129
-SeriesService.createSeries(name, parentId)
-SeriesService.reorderChildSeries(parentId, orderedChildIds)
-SeriesService.setSeriesParent(id, parentId)
+[SUB_SERIES] #f9d7e2357c2e
+SeriesService.createSeries(name: String, parentId: String?)
+SeriesService.reorderChildSeries(parentId: String, orderedChildIds: List<String>)
+SeriesService.setSeriesParent(id: String, parentId: String?)
 
-[CHECK_OUTSIDE_RATINGS] #4f30ca6804fc
-BookRatingService.checkExternalRatings(bookId)
+[CHECK_OUTSIDE_RATINGS] #b2ee69e6af05
+BookRatingService.checkExternalRatings(bookId: String)
 
-[IMAGE_FRAMING] #6a56cad093fa
-ContributorUpdate.imageFrame
-ImageFrame.focusX
-ImageFrame.focusY
-ImageFrame.zoom
-ImageFraming.frame
-ImageFraming.imageVersion
-UpdateProfileRequest.avatarFrame
+[IMAGE_FRAMING] #f7d0a9ca98a1
+ContributorUpdate.imageFrame: ImageFraming?
+ImageFrame.focusX: Double
+ImageFrame.focusY: Double
+ImageFrame.zoom: Double
+ImageFraming.frame: ImageFrame
+ImageFraming.imageVersion: String
+UpdateProfileRequest.avatarFrame: ImageFraming?
 
-[DISMISS_FINISHED_CARD] #32d9c8ca3d7c
-RecordPositionRequest.finishedCardDismissedAt
+[DISMISS_FINISHED_CARD] #39670e1e9194
+RecordPositionRequest.finishedCardDismissedAt: Long?
 
-[BEDTIME] #bab36f1c981e
-BedtimePreferencesDto.enabled
-BedtimePreferencesDto.endMinute
-BedtimePreferencesDto.sleepMinutes
-BedtimePreferencesDto.startMinute
-UpdateUserPreferencesRequest.bedtime
+[BEDTIME] #a57364770c3e
+BedtimePreferencesDto.enabled: Boolean
+BedtimePreferencesDto.endMinute: Int
+BedtimePreferencesDto.sleepMinutes: Int?
+BedtimePreferencesDto.startMinute: Int
+UpdateUserPreferencesRequest.bedtime: BedtimePreferencesDto?
 
-[STATS_TIME_ZONE] #202e35611b22
+[STATS_TIME_ZONE] #9f4f8edb311e
 StatsTimeZone:automatic
 StatsTimeZone:manual
-UpdateUserPreferencesRequest.statsTimeZone
-manual.zoneId
+UpdateUserPreferencesRequest.statsTimeZone: StatsTimeZone?
+manual.zoneId: String
 
-[DEFAULT_SLEEP_TIMER_OFF] #1dc2b3380979
-UpdateUserPreferencesRequest.clearDefaultSleepTimer
+[DEFAULT_SLEEP_TIMER_OFF] #b7dfb85c132b
+UpdateUserPreferencesRequest.clearDefaultSleepTimer: Boolean?
 
-[EDIT_READING_ORDER] #8fbf212a4fc4
-ReadingOrderService.addBookToReadingOrder(id, bookId, entryId)
-ReadingOrderService.removeReadingOrderEntry(id, entryId)
-ReadingOrderService.reorderReadingOrder(id, orderedEntryIds)
+[EDIT_READING_ORDER] #0021e13360b6
+ReadingOrderService.addBookToReadingOrder(id: String, bookId: String, entryId: String)
+ReadingOrderService.removeReadingOrderEntry(id: String, entryId: String)
+ReadingOrderService.reorderReadingOrder(id: String, orderedEntryIds: List<String>)
 
-[UNDO_RELISTEN] new #5fb8db292563
-RecordPositionRequest.deviceLabel
-RecordPositionRequest.undoesRelisten
+[UNDO_RELISTEN] new #307e4e9f397e
+RecordPositionRequest.deviceLabel: String?
+RecordPositionRequest.undoesRelisten: Boolean
 
-[READING_ORDER_PARTS] new #0896bbbda12f
-ReadingOrderPart.bookId
-ReadingOrderPart.first
-ReadingOrderPart.last
-ReadingOrderPart.name
-ReadingOrderPartChapter.number
-ReadingOrderPartChapter.startMs
-ReadingOrderPartChapter.title
-ReadingOrderService.addReadingOrderPart(id, entryId, part)
-ReadingOrderService.changeReadingOrderPart(id, entryId, part)
-ReadingOrderService.markReadingOrderPart(entryId, finishedAt, countsFrom)
-ReadingOrderService.restoreReadingOrderPart(id, entryId)
-RecordPositionRequest.finishRecordedAt
-RecordPositionRequest.listeningCountsFrom
-RecordPositionRequest.partsQuestionAt
-RecordPositionRequest.readingOrderEntryId
+[READING_ORDER_PARTS] new #baa217ac82c8
+ReadingOrderPart.bookId: String
+ReadingOrderPart.first: ReadingOrderPartChapter
+ReadingOrderPart.last: ReadingOrderPartChapter
+ReadingOrderPart.name: String
+ReadingOrderPartChapter.number: Int
+ReadingOrderPartChapter.startMs: Long
+ReadingOrderPartChapter.title: String
+ReadingOrderService.addReadingOrderPart(id: String, entryId: String, part: ReadingOrderPart)
+ReadingOrderService.changeReadingOrderPart(id: String, entryId: String, part: ReadingOrderPart)
+ReadingOrderService.markReadingOrderPart(entryId: String, finishedAt: Long?, countsFrom: Long?)
+ReadingOrderService.restoreReadingOrderPart(id: String, entryId: String)
+RecordPositionRequest.finishRecordedAt: Long?
+RecordPositionRequest.listeningCountsFrom: Long?
+RecordPositionRequest.partsQuestionAt: Long?
+RecordPositionRequest.readingOrderEntryId: String?
 
 # A guest is added with ReadingOrderService.addBookToReadingOrder, which an older server has but refuses for one.
 [READING_ORDER_GUESTS] new #27a5f58e97a7
 
-[PROFILE_PIN] new #3a8d84eba5cd
-PinProof.AccountPassword.password
-PinProof.CurrentPin.key
+[PROFILE_PIN] new #25a086147f54
+PinProof.AccountPassword.password: String
+PinProof.CurrentPin.key: String
 PinProof:PinProof.AccountPassword
 PinProof:PinProof.CurrentPin
-PinRecord.iterations
-PinRecord.salt
-PinRecord.verifier
+PinRecord.iterations: Int
+PinRecord.salt: String
+PinRecord.verifier: String
 ProfileService.getMyPin()
-ProfileService.setMyPin(request)
-SetPinRequest.pin
-SetPinRequest.proof
+ProfileService.setMyPin(request: SetPinRequest)
+SetPinRequest.pin: PinRecord
+SetPinRequest.proof: PinProof
 
-[DEVICE_SIGN_IN] new #7b59f9285478
-AuthServiceAuthed.decideDeviceSignIn(userCode, approve)
-AuthServiceAuthed.findDeviceSignIn(userCode)
-AuthServicePublic.collectDeviceSignIn(deviceSecret)
-AuthServicePublic.observeDeviceSignIn(deviceSecret)
-AuthServicePublic.requestDeviceSignIn(device, hasOthers)
+[DEVICE_SIGN_IN] new #8fdf2774b692
+AuthServiceAuthed.decideDeviceSignIn(userCode: String, approve: Boolean)
+AuthServiceAuthed.findDeviceSignIn(userCode: String)
+AuthServicePublic.collectDeviceSignIn(deviceSecret: String)
+AuthServicePublic.observeDeviceSignIn(deviceSecret: String)
+AuthServicePublic.requestDeviceSignIn(device: DeviceInfo, hasOthers: Boolean)
 
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
-UserPermissionsPatch.canContributeStoryWorld
-UserPermissionsPatch.canCurateLibrary
-UserPermissionsPatch.canCurateStoryWorld
-UserPermissionsPatch.canEdit
-UserPermissionsPatch.canMakeReadingOrders
+UserPermissionsPatch.canContributeStoryWorld: Boolean?
+UserPermissionsPatch.canCurateLibrary: Boolean?
+UserPermissionsPatch.canCurateStoryWorld: Boolean?
+UserPermissionsPatch.canEdit: Boolean?
+UserPermissionsPatch.canMakeReadingOrders: Boolean?
 
 [harmless: an older server signs download addresses for a shorter time, as it always did]
-PlaybackService.prepare(bookId, capabilities, forceTranscode, purpose)
+PlaybackService.prepare(bookId: String, capabilities: List<CodecCapability>?, forceTranscode: Boolean, purpose: PreparePurpose?)
 PreparePurpose.download
 PreparePurpose.stream
 
@@ -287,25 +292,25 @@ EntityKind.ITEM
 EntityKind.LOCATION
 EntityKind.PEOPLE
 EntityKind.UNKNOWN
-EntityService.deleteEntity(id)
-EntityService.listHistory(entityId)
-EntityService.mergeEntities(source, target)
-EntityService.revert(changeId)
-EntityService.upsertEntity(upsert)
-EntityUpsert.descriptor
-EntityUpsert.homeBookId
-EntityUpsert.homeSeriesId
-EntityUpsert.id
-EntityUpsert.kind
-EntityUpsert.name
-EntityUpsert.parentId
-EventsBatch.ops
-WorldEventOp.Delete.id
-WorldEventOp.Upsert.upsert
+EntityService.deleteEntity(id: String)
+EntityService.listHistory(entityId: String)
+EntityService.mergeEntities(source: String, target: String)
+EntityService.revert(changeId: String)
+EntityService.upsertEntity(upsert: EntityUpsert)
+EntityUpsert.descriptor: String?
+EntityUpsert.homeBookId: String?
+EntityUpsert.homeSeriesId: String?
+EntityUpsert.id: String
+EntityUpsert.kind: String
+EntityUpsert.name: String
+EntityUpsert.parentId: String?
+EventsBatch.ops: List<WorldEventOp>
+WorldEventOp.Delete.id: String
+WorldEventOp.Upsert.upsert: WorldEventUpsert
 WorldEventOp:WorldEventOp.Upsert
-WorldEventService.applyBatch(batch)
-WorldEventService.listHistory(eventId)
-WorldEventService.revert(changeId)
+WorldEventService.applyBatch(batch: EventsBatch)
+WorldEventService.listHistory(eventId: String)
+WorldEventService.revert(changeId: String)
 WorldEventType.ALIAS
 WorldEventType.BELONGS_TO
 WorldEventType.BORN
@@ -320,75 +325,75 @@ WorldEventType.MOVES_TO
 WorldEventType.NOTE
 WorldEventType.RELATIONSHIP_CHANGE
 WorldEventType.UNKNOWN
-WorldEventUpsert.bookId
-WorldEventUpsert.detail
-WorldEventUpsert.homeBookId
-WorldEventUpsert.homeSeriesId
-WorldEventUpsert.id
-WorldEventUpsert.objectEntityId
-WorldEventUpsert.positionMs
-WorldEventUpsert.subjectEntityId
-WorldEventUpsert.text
-WorldEventUpsert.type
+WorldEventUpsert.bookId: String?
+WorldEventUpsert.detail: String?
+WorldEventUpsert.homeBookId: String?
+WorldEventUpsert.homeSeriesId: String?
+WorldEventUpsert.id: String
+WorldEventUpsert.objectEntityId: String?
+WorldEventUpsert.positionMs: Long?
+WorldEventUpsert.subjectEntityId: String?
+WorldEventUpsert.text: String
+WorldEventUpsert.type: String
 
 [harmless: no app offers this switch; one that does needs a ServerFeature first]
-AdminServerSettingsPatch.sidecarWritesEnabled
+AdminServerSettingsPatch.sidecarWritesEnabled: Boolean?
 
 [harmless: only labels the device in the list of signed-in devices]
-RefreshRequest.clientVersion
+RefreshRequest.clientVersion: String?
 
 [harmless: without an answer the delete dialog leaves out how many people follow the order]
-ReadingOrderService.followerCount(id)
+ReadingOrderService.followerCount(id: String)
 
 [harmless: what an app reads a value it does not know as; it never sends it]
 ContributorRole.UNKNOWN
 ExternalRatingSource.UNKNOWN
 
-[v0.9.0] #bb3443a6e88e
-AdminServerSettingsPatch.pushNotificationsEnabled
-AdminServerSettingsPatch.remoteUrl
-AdminServerSettingsPatch.serverName
+[v0.9.0] #03a853651986
+AdminServerSettingsPatch.pushNotificationsEnabled: Boolean?
+AdminServerSettingsPatch.remoteUrl: String?
+AdminServerSettingsPatch.serverName: String?
 AdminSettingsService.getServerSettings()
-AdminSettingsService.updateServerSettings(patch)
-AdminUserPatch.displayName
-AdminUserPatch.permissions
-AdminUserPatch.role
-AdminUserService.decidePasswordReset(requestId, approved)
-AdminUserService.decidePendingRegistration(request)
-AdminUserService.deleteUser(id)
+AdminSettingsService.updateServerSettings(patch: AdminServerSettingsPatch)
+AdminUserPatch.displayName: String?
+AdminUserPatch.permissions: UserPermissionsPatch?
+AdminUserPatch.role: UserRole?
+AdminUserService.decidePasswordReset(requestId: String, approved: Boolean)
+AdminUserService.decidePendingRegistration(request: PendingRegistrationDecision)
+AdminUserService.deleteUser(id: String)
 AdminUserService.getRegistrationPolicy()
-AdminUserService.getUser(id)
+AdminUserService.getUser(id: String)
 AdminUserService.listPasswordResetRequests()
 AdminUserService.listPendingUsers()
 AdminUserService.listUsers()
-AdminUserService.setRegistrationPolicy(policy)
-AdminUserService.updateUser(id, patch)
+AdminUserService.setRegistrationPolicy(policy: String)
+AdminUserService.updateUser(id: String, patch: AdminUserPatch)
 AuthServiceAuthed.currentUser()
 AuthServiceAuthed.listSessions()
 AuthServiceAuthed.logout()
-AuthServiceAuthed.revokeSession(sessionId)
-AuthServicePublic.completePasswordReset(ticketId, claimSecret, code, newPassword)
-AuthServicePublic.issueSocketTicket(accessToken)
-AuthServicePublic.login(request)
-AuthServicePublic.observePasswordResetStatus(ticketId)
+AuthServiceAuthed.revokeSession(sessionId: String)
+AuthServicePublic.completePasswordReset(ticketId: String, claimSecret: String, code: String, newPassword: String)
+AuthServicePublic.issueSocketTicket(accessToken: String)
+AuthServicePublic.login(request: LoginRequest)
+AuthServicePublic.observePasswordResetStatus(ticketId: String)
 AuthServicePublic.observeRegistrationPolicy()
-AuthServicePublic.observeRegistrationStatus(userId)
-AuthServicePublic.refreshSession(request)
-AuthServicePublic.register(request)
-AuthServicePublic.registerRegistrationWatchToken(userId, token, platform)
-AuthServicePublic.requestPasswordReset(email, deviceClaim)
-AuthServicePublic.resetRootPassword(token, newPassword)
-AuthServicePublic.setupRoot(request)
-BackupService.createBackup(includeImages)
-BackupService.deleteBackup(id)
+AuthServicePublic.observeRegistrationStatus(userId: String)
+AuthServicePublic.refreshSession(request: RefreshRequest)
+AuthServicePublic.register(request: RegisterRequest)
+AuthServicePublic.registerRegistrationWatchToken(userId: String, token: String, platform: PushPlatform)
+AuthServicePublic.requestPasswordReset(email: String, deviceClaim: String)
+AuthServicePublic.resetRootPassword(token: String, newPassword: String)
+AuthServicePublic.setupRoot(request: RegisterRequest)
+BackupService.createBackup(includeImages: Boolean)
+BackupService.deleteBackup(id: String)
 BackupService.listBackups()
 BackupService.observeProgress()
-BackupService.restoreBackup(id)
-BookContributorInput.creditedAs
-BookContributorInput.id
-BookContributorInput.name
-BookContributorInput.position
-BookContributorInput.role
+BackupService.restoreBackup(id: String)
+BookContributorInput.creditedAs: String?
+BookContributorInput.id: String?
+BookContributorInput.name: String
+BookContributorInput.position: Int
+BookContributorInput.role: String
 BookField.ABRIDGED
 BookField.ASIN
 BookField.AUTHORS
@@ -408,33 +413,33 @@ BookField.SORT_TITLE
 BookField.SUBTITLE
 BookField.TAGS
 BookField.TITLE
-BookGenreInput.genreId
-BookSeriesInput.id
-BookSeriesInput.isPrimary
-BookSeriesInput.name
-BookSeriesInput.position
-BookService.deleteBookCover(id)
-BookService.getBook(id)
-BookService.setBookChapters(id, chapters)
-BookService.setBookContributors(id, contributors)
-BookService.setBookGenres(id, genres)
-BookService.setBookSeries(id, series)
-BookService.updateBook(id, patch)
-BookUpdate.abridged
-BookUpdate.addedAt
-BookUpdate.asin
-BookUpdate.description
-BookUpdate.isbn
-BookUpdate.language
-BookUpdate.publishYear
-BookUpdate.publisher
-BookUpdate.sortTitle
-BookUpdate.subtitle
-BookUpdate.title
-ChapterInput.duration
-ChapterInput.id
-ChapterInput.startTime
-ChapterInput.title
+BookGenreInput.genreId: String
+BookSeriesInput.id: String?
+BookSeriesInput.isPrimary: Boolean
+BookSeriesInput.name: String
+BookSeriesInput.position: Double?
+BookService.deleteBookCover(id: String)
+BookService.getBook(id: String)
+BookService.setBookChapters(id: String, chapters: List<ChapterInput>)
+BookService.setBookContributors(id: String, contributors: List<BookContributorInput>)
+BookService.setBookGenres(id: String, genres: List<BookGenreInput>)
+BookService.setBookSeries(id: String, series: List<BookSeriesInput>)
+BookService.updateBook(id: String, patch: BookUpdate)
+BookUpdate.abridged: Boolean?
+BookUpdate.addedAt: Long?
+BookUpdate.asin: String?
+BookUpdate.description: String?
+BookUpdate.isbn: String?
+BookUpdate.language: String?
+BookUpdate.publishYear: Int?
+BookUpdate.publisher: String?
+BookUpdate.sortTitle: String?
+BookUpdate.subtitle: String?
+BookUpdate.title: String?
+ChapterInput.duration: Long
+ChapterInput.id: String
+ChapterInput.startTime: Long
+ChapterInput.title: String
 CodecCapability.aac_he
 CodecCapability.aac_he_v2
 CodecCapability.aac_lc
@@ -445,15 +450,15 @@ CodecCapability.flac
 CodecCapability.mp3
 CodecCapability.opus
 CodecCapability.vorbis
-CollectionService.addBookToCollection(id, bookId)
-CollectionService.createCollection(libraryId, name)
-CollectionService.deleteCollection(id)
-CollectionService.releaseBooks(libraryId, assignments)
-CollectionService.removeBookFromCollection(id, bookId)
-CollectionService.renameCollection(id, name)
-CollectionService.revokeShare(id, sharedWithUserId)
-CollectionService.setBookCollections(bookId, collectionIds)
-CollectionService.shareCollection(id, sharedWithUserId, permission)
+CollectionService.addBookToCollection(id: String, bookId: String)
+CollectionService.createCollection(libraryId: String, name: String)
+CollectionService.deleteCollection(id: String)
+CollectionService.releaseBooks(libraryId: String, assignments: Map<String, List<String>>)
+CollectionService.removeBookFromCollection(id: String, bookId: String)
+CollectionService.renameCollection(id: String, name: String)
+CollectionService.revokeShare(id: String, sharedWithUserId: String)
+CollectionService.setBookCollections(bookId: String, collectionIds: List<String>)
+CollectionService.shareCollection(id: String, sharedWithUserId: String, permission: SharePermission)
 ContributorRole.ADAPTER
 ContributorRole.AFTERWORD
 ContributorRole.AUTHOR
@@ -464,156 +469,175 @@ ContributorRole.INTRODUCTION
 ContributorRole.NARRATOR
 ContributorRole.PRODUCER
 ContributorRole.TRANSLATOR
-ContributorService.deleteContributor(id)
-ContributorService.getContributor(id)
-ContributorService.mergeContributors(source, target)
-ContributorService.unmergeContributor(contributorId, aliasName)
-ContributorService.updateContributor(id, patch)
-ContributorUpdate.asin
-ContributorUpdate.birthDate
-ContributorUpdate.deathDate
-ContributorUpdate.description
-ContributorUpdate.imagePath
-ContributorUpdate.name
-ContributorUpdate.sortName
-ContributorUpdate.website
-DeviceInfo.clientName
-DeviceInfo.clientVersion
-DeviceInfo.deviceModel
-DeviceInfo.deviceName
-DeviceInfo.deviceType
-DeviceInfo.platform
-DeviceInfo.platformVersion
-GenreService.browseBooks(genreId, includeDescendants, limit)
-GenreService.createGenre(parentId, name, sortOrder)
-GenreService.deleteGenre(id)
-GenreService.getGenreBySlug(slug)
-GenreService.getGenreStats(genreId, includeDescendants)
-GenreService.mergeGenres(source, target)
-GenreService.moveGenre(id, newParentId)
-GenreService.updateGenre(id, patch)
-GenreUpdate.color
-GenreUpdate.description
-GenreUpdate.name
-GenreUpdate.sortOrder
-ImportService.analyze(importId)
-ImportService.apply(importId)
-ImportService.confirmMapping(importId, userMappings, bookOverrides)
-ImportService.deleteImport(importId)
+ContributorService.deleteContributor(id: String)
+ContributorService.getContributor(id: String)
+ContributorService.mergeContributors(source: String, target: String)
+ContributorService.unmergeContributor(contributorId: String, aliasName: String)
+ContributorService.updateContributor(id: String, patch: ContributorUpdate)
+ContributorUpdate.asin: String?
+ContributorUpdate.birthDate: String?
+ContributorUpdate.deathDate: String?
+ContributorUpdate.description: String?
+ContributorUpdate.imagePath: String?
+ContributorUpdate.name: String?
+ContributorUpdate.sortName: String?
+ContributorUpdate.website: String?
+DeviceInfo.clientName: String?
+DeviceInfo.clientVersion: String?
+DeviceInfo.deviceModel: String?
+DeviceInfo.deviceName: String?
+DeviceInfo.deviceType: String?
+DeviceInfo.platform: String?
+DeviceInfo.platformVersion: String?
+GenreService.browseBooks(genreId: String, includeDescendants: Boolean, limit: Int)
+GenreService.createGenre(parentId: String?, name: String, sortOrder: Int)
+GenreService.deleteGenre(id: String)
+GenreService.getGenreBySlug(slug: String)
+GenreService.getGenreStats(genreId: String, includeDescendants: Boolean)
+GenreService.mergeGenres(source: String, target: String)
+GenreService.moveGenre(id: String, newParentId: String?)
+GenreService.updateGenre(id: String, patch: GenreUpdate)
+GenreUpdate.color: String?
+GenreUpdate.description: String?
+GenreUpdate.name: String?
+GenreUpdate.sortOrder: Int?
+ImportService.analyze(importId: String)
+ImportService.apply(importId: String)
+ImportService.confirmMapping(importId: String, userMappings: Map<String, String>, bookOverrides: Map<String, String?>)
+ImportService.deleteImport(importId: String)
 ImportService.listImports()
-ImportService.observeProgress(importId)
+ImportService.observeProgress(importId: String)
 InstanceService.getServerInfo()
-InviteService.createInvite(email, displayName, role, expiresInDays)
+InviteService.createInvite(email: String, displayName: String, role: UserRole, expiresInDays: Int?)
 InviteService.listInvites()
-InviteService.revokeInvite(id)
-InviteServicePublic.claimInvite(code, password, displayName, deviceInfo)
-InviteServicePublic.lookupInvite(code)
-LibraryAdminService.addFolder(path)
-LibraryAdminService.browseFilesystem(path)
+InviteService.revokeInvite(id: String)
+InviteServicePublic.claimInvite(code: String, password: String, displayName: String?, deviceInfo: DeviceInfo?)
+InviteServicePublic.lookupInvite(code: String)
+LibraryAdminService.addFolder(path: String)
+LibraryAdminService.browseFilesystem(path: String)
 LibraryAdminService.getLibrary()
 LibraryAdminService.getSetupStatus()
-LibraryAdminService.removeFolder(folderId)
-LibraryAdminService.scanFolder(folderId)
+LibraryAdminService.removeFolder(folderId: String)
+LibraryAdminService.scanFolder(folderId: String)
 LibraryAdminService.scanLibrary()
-LoginRequest.deviceInfo
-LoginRequest.email
-LoginRequest.password
-LoginRequest.sessionLabel
-LoginRequest.timezone
-MetadataLocale.language
-MetadataLocale.region
-MoodService.addMoodToBook(bookId, name)
-MoodService.getMoodStats(moodId)
-MoodService.removeMoodFromBook(bookId, moodId)
-PasswordChange.currentPassword
-PasswordChange.newPassword
-PendingRegistrationDecision.approved
-PendingRegistrationDecision.userId
-PlaybackService.getPosition(bookId)
-PlaybackService.recordListeningEvent(request)
-PlaybackService.recordPosition(request)
-ProfileService.updateMyProfile(request)
+LoginRequest.deviceInfo: DeviceInfo?
+LoginRequest.email: String
+LoginRequest.password: String
+LoginRequest.sessionLabel: String?
+LoginRequest.timezone: String
+MetadataLocale.language: String?
+MetadataLocale.region: String
+MoodService.addMoodToBook(bookId: String, name: String)
+MoodService.getMoodStats(moodId: String)
+MoodService.removeMoodFromBook(bookId: String, moodId: String)
+PasswordChange.currentPassword: String
+PasswordChange.newPassword: String
+PendingRegistrationDecision.approved: Boolean
+PendingRegistrationDecision.userId: String
+PlaybackService.getPosition(bookId: String)
+PlaybackService.recordListeningEvent(request: RecordListeningEventRequest)
+PlaybackService.recordPosition(request: RecordPositionRequest)
+ProfileService.updateMyProfile(request: UpdateProfileRequest)
 PushPlatform.android
 PushPlatform.ios
-PushService.registerToken(token, platform)
+PushService.registerToken(token: String, platform: PushPlatform)
 PushService.sendTestNotification()
-PushService.unregisterToken(token)
-RecordListeningEventRequest.bookId
-RecordListeningEventRequest.deviceLabel
-RecordListeningEventRequest.endPositionMs
-RecordListeningEventRequest.endedAt
-RecordListeningEventRequest.id
-RecordListeningEventRequest.playbackSpeed
-RecordListeningEventRequest.startPositionMs
-RecordListeningEventRequest.startedAt
-RecordListeningEventRequest.tz
-RecordPositionRequest.bookId
-RecordPositionRequest.currentChapterId
-RecordPositionRequest.finished
-RecordPositionRequest.lastPlayedAt
-RecordPositionRequest.measuredGainDb
-RecordPositionRequest.playbackSpeed
-RecordPositionRequest.positionMs
-RecordPositionRequest.volumeBoostDb
-RefreshRequest.refreshToken
-RegisterRequest.deviceInfo
-RegisterRequest.displayName
-RegisterRequest.email
-RegisterRequest.password
-RegisterRequest.sessionLabel
+PushService.unregisterToken(token: String)
+RecordListeningEventRequest.bookId: String
+RecordListeningEventRequest.deviceLabel: String?
+RecordListeningEventRequest.endPositionMs: Long
+RecordListeningEventRequest.endedAt: Long
+RecordListeningEventRequest.id: String
+RecordListeningEventRequest.playbackSpeed: Float
+RecordListeningEventRequest.startPositionMs: Long
+RecordListeningEventRequest.startedAt: Long
+RecordListeningEventRequest.tz: String
+RecordPositionRequest.bookId: String
+RecordPositionRequest.currentChapterId: String?
+RecordPositionRequest.finished: Boolean
+RecordPositionRequest.lastPlayedAt: Long
+RecordPositionRequest.measuredGainDb: Float?
+RecordPositionRequest.playbackSpeed: Float
+RecordPositionRequest.positionMs: Long
+RecordPositionRequest.volumeBoostDb: Float
+RefreshRequest.refreshToken: String
+RegisterRequest.deviceInfo: DeviceInfo?
+RegisterRequest.displayName: String
+RegisterRequest.email: String
+RegisterRequest.password: String
+RegisterRequest.sessionLabel: String?
 RegistrationPolicy.APPROVAL_QUEUE
 RegistrationPolicy.CLOSED
 RegistrationPolicy.OPEN
 ScannerService.lastScanResult()
 ScannerService.observeProgress()
-SeriesService.deleteSeries(id)
-SeriesService.getSeries(id)
-SeriesService.mergeSeries(source, target)
-SeriesService.updateSeries(id, patch)
-SeriesUpdate.asin
-SeriesUpdate.coverPath
-SeriesUpdate.description
-SeriesUpdate.name
-SeriesUpdate.sortName
+SeriesService.deleteSeries(id: String)
+SeriesService.getSeries(id: String)
+SeriesService.mergeSeries(source: String, target: String)
+SeriesService.updateSeries(id: String, patch: SeriesUpdate)
+SeriesUpdate.asin: String?
+SeriesUpdate.coverPath: String?
+SeriesUpdate.description: String?
+SeriesUpdate.name: String?
+SeriesUpdate.sortName: String?
 SharePermission.read
 SharePermission.write
-ShelfService.addBookToShelf(shelfId, bookId)
-ShelfService.createShelf(name, description, isPrivate)
-ShelfService.deleteShelf(shelfId)
-ShelfService.discoverShelves(limit)
-ShelfService.getShelf(shelfId)
-ShelfService.getUserShelves(userId)
-ShelfService.removeBookFromShelf(shelfId, bookId)
-ShelfService.reorderShelfBooks(shelfId, orderedBookIds)
-ShelfService.updateShelf(shelfId, name, description, isPrivate)
-SocialService.bookReadership(bookId)
+ShelfService.addBookToShelf(shelfId: String, bookId: String)
+ShelfService.createShelf(name: String, description: String, isPrivate: Boolean)
+ShelfService.deleteShelf(shelfId: String)
+ShelfService.discoverShelves(limit: Int)
+ShelfService.getShelf(shelfId: String)
+ShelfService.getUserShelves(userId: String)
+ShelfService.removeBookFromShelf(shelfId: String, bookId: String)
+ShelfService.reorderShelfBooks(shelfId: String, orderedBookIds: List<String>)
+ShelfService.updateShelf(shelfId: String, name: String, description: String, isPrivate: Boolean)
+SocialService.bookReadership(bookId: String)
 SocialService.currentlyListening()
-SyncStreamService.digest(domain, cursor)
+SyncStreamService.digest(domain: String, cursor: Long)
 SyncStreamService.listDomains()
-SyncStreamService.observeEvents(sinceRevision)
-SyncStreamService.pullByIds(domain, match, ids)
-SyncStreamService.pullDomain(domain, since, limit)
-TagService.addTagToBook(bookId, name)
-TagService.deleteTag(tagId)
-TagService.getTagStats(tagId)
-TagService.removeTagFromBook(bookId, tagId)
-TagService.renameTag(tagId, newName)
+SyncStreamService.observeEvents(sinceRevision: Long?)
+SyncStreamService.pullByIds(domain: String, match: TargetedMatch, ids: List<String>)
+SyncStreamService.pullDomain(domain: String, since: Long, limit: Int)
+TagService.addTagToBook(bookId: String, name: String)
+TagService.deleteTag(tagId: String)
+TagService.getTagStats(tagId: String)
+TagService.removeTagFromBook(bookId: String, tagId: String)
+TagService.renameTag(tagId: String, newName: String)
 TargetedMatch.book_id
 TargetedMatch.collection_id
 TargetedMatch.id
-UpdateProfileRequest.avatarType
-UpdateProfileRequest.displayName
-UpdateProfileRequest.password
-UpdateProfileRequest.tagline
-UpdateUserPreferencesRequest.defaultPlaybackSpeed
-UpdateUserPreferencesRequest.defaultSkipBackwardSec
-UpdateUserPreferencesRequest.defaultSkipForwardSec
-UpdateUserPreferencesRequest.defaultSleepTimerMin
-UpdateUserPreferencesRequest.defaultVolumeBoostDb
-UpdateUserPreferencesRequest.shakeToResetSleepTimer
+UpdateProfileRequest.avatarType: String?
+UpdateProfileRequest.displayName: String?
+UpdateProfileRequest.password: PasswordChange?
+UpdateProfileRequest.tagline: String?
+UpdateUserPreferencesRequest.defaultPlaybackSpeed: Float?
+UpdateUserPreferencesRequest.defaultSkipBackwardSec: Int?
+UpdateUserPreferencesRequest.defaultSkipForwardSec: Int?
+UpdateUserPreferencesRequest.defaultSleepTimerMin: Int?
+UpdateUserPreferencesRequest.defaultVolumeBoostDb: Float?
+UpdateUserPreferencesRequest.shakeToResetSleepTimer: Boolean?
 UserPreferencesService.getMyPreferences()
-UserPreferencesService.updateMyPreferences(request)
+UserPreferencesService.updateMyPreferences(request: UpdateUserPreferencesRequest)
 UserRole.ADMIN
 UserRole.MEMBER
 UserRole.ROOT
 WorldEventOp:WorldEventOp.Delete
+POST /api/v1/admin/backups/upload
+GET /api/v1/admin/backups/{id}/download
+POST /api/v1/admin/imports/abs/upload
+GET /api/v1/audio/{bookId}/{fileId}
+GET /api/v1/avatars/{userId}
+DELETE /api/v1/books/{id}/cover
+GET /api/v1/books/{id}/cover
+PUT /api/v1/books/{id}/cover
+GET /api/v1/books/{id}/documents/{docId}
+PUT /api/v1/contributors/{id}/image
+GET /api/v1/contributors/{id}/photo
+GET /api/v1/cover-cast/{bookId}
+GET /api/v1/covers/{id}
+GET /api/v1/hls/{bookId}/{fileId}/master.m3u8
+GET /api/v1/hls/{bookId}/{fileId}/media.m3u8
+GET /api/v1/hls/{bookId}/{fileId}/seg/{index}.aac
+POST /api/v1/profile/avatar
+GET /api/v1/series/{id}/cover
+PUT /api/v1/series/{id}/cover

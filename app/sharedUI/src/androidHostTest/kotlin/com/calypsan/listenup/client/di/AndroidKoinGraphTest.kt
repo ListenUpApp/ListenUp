@@ -60,6 +60,7 @@ class AndroidKoinGraphTest {
             },
             library = NoScreens,
             scope = processScope,
+            alwaysAsks = false,
         ).start()
     }
 

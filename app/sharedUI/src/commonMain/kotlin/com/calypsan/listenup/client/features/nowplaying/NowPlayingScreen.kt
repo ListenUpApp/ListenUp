@@ -15,8 +15,6 @@ import com.calypsan.listenup.client.features.nowplaying.morph.morphSheetLayer
 import com.calypsan.listenup.client.features.nowplaying.morph.morphSheet
 import com.calypsan.listenup.client.features.nowplaying.morph.LocalPlayerMorph
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -25,13 +23,11 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.calypsan.listenup.client.design.motion.PredictiveBackEdgeMargin
@@ -49,14 +45,11 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.player_now_playing
 import org.jetbrains.compose.resources.stringResource
 
-// TV ambient mode: fade controls out after this idle period.
-private const val TV_AMBIENT_DELAY_MS = 15_000L
-
 /**
  * Full screen Now Playing view.
  *
- * Hosts the screen-level chrome — predictive-back dismissal, drag-to-dismiss, and TV ambient
- * fade — then dispatches the body to an adaptive layout ([nowPlayingLayout]): [TabletopNowPlaying]
+ * Hosts the screen-level chrome — predictive-back dismissal and drag-to-dismiss — then dispatches
+ * the body to an adaptive layout ([nowPlayingLayout]): [TabletopNowPlaying]
  * split at the hinge on a foldable half open on a table, [WideNowPlaying] on wide or short windows
  * and in book posture, and [CompactNowPlaying] everywhere else.
  *
@@ -85,7 +78,6 @@ fun NowPlayingScreen(
     onMenuItem: (PlayerMenuItem) -> Unit,
     onCardAction: (PlayerCardAction) -> Unit,
     onRate: (Int) -> Unit,
-    isTv: Boolean = false,
     modifier: Modifier = Modifier,
     onChapterPanelShown: (Boolean) -> Unit = {},
 ) {
@@ -136,37 +128,6 @@ fun NowPlayingScreen(
         }
     }
 
-    // TV ambient mode: fade out controls after inactivity. Each interaction bumps a tick that
-    // re-keys the inactivity timer — a monotonically increasing counter is all the key needs.
-    var isAmbientMode by remember { mutableStateOf(false) }
-    var interactionTick by remember { mutableIntStateOf(0) }
-
-    fun resetAmbient() {
-        interactionTick++
-        isAmbientMode = false
-    }
-
-    // Track chapter changes to exit ambient mode
-    val currentChapterTitle = state.chapter.title
-    LaunchedEffect(currentChapterTitle) {
-        resetAmbient()
-    }
-
-    // Inactivity timer for TV
-    if (isTv) {
-        LaunchedEffect(interactionTick) {
-            kotlinx.coroutines.delay(TV_AMBIENT_DELAY_MS)
-            isAmbientMode = true
-        }
-    }
-
-    val ambientAlpha by animateFloatAsState(
-        targetValue = if (isTv && isAmbientMode) 0f else 1f,
-        // Bespoke: a deliberately slow, even dim into TV ambient mode, like a sleep fade.
-        animationSpec = tween(durationMillis = 1000),
-        label = "ambientAlpha",
-    )
-
     // The corners the sheet rounds toward as the back preview shrinks it off the window's edges.
     val backPreviewCorner = MaterialTheme.shapes.extraLarge.topStart
     val fold = LocalFold.current
@@ -186,10 +147,7 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .onSizeChanged { sheetWidthPx = it.width.toFloat() }
                 .semantics { paneTitle = nowPlaying }
-                .onKeyEvent {
-                    if (isTv) resetAmbient()
-                    false // don't consume
-                }.graphicsLayer {
+                .graphicsLayer {
                     val preview =
                         predictiveBackPreview(
                             progress = backProgress.value,
@@ -207,9 +165,8 @@ fun NowPlayingScreen(
                     scaleY = weight.scale
                     shape = RoundedCornerShape(backPreviewCorner.toPx(size, this) * weight.cornerFraction)
                     clip = weight.cornerFraction > 0f
-                    // Ambient fade (TV idle) only; the back preview stays opaque, so the page beneath
-                    // never shows through the player. With no TV ambient this is 1f.
-                    alpha = ambientAlpha * preview.alpha
+                    // The back preview stays opaque, so the page beneath never shows through the player.
+                    alpha = preview.alpha
                 }.morphSheetLayer(morph, barColour = barColour, surfaceColour = surfaceColour)
                 .morphSheet()
                 // The morph's drag-to-close where Now Playing morphs; wide windows fade through and do not drag. Switched

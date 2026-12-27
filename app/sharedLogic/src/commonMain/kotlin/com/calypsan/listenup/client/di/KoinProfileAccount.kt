@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.domain.model.User
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
@@ -28,14 +32,20 @@ private val logger = KotlinLogging.logger {}
 /** How long a profile about to be removed tries to send what it still holds. Someone is waiting for the answer. */
 private val LAST_SEND_TIMEOUT = 5.seconds
 
+private fun User.asPerson() = ProfilePerson(userId = idString, name = displayName, email = email)
+
 /** [ProfileAccount] over the open profile's [koin]. */
 internal class KoinProfileAccount(
     private val koin: Koin,
 ) : ProfileAccount {
-    override suspend fun person(): ProfilePerson? =
-        koin.get<UserRepository>().getCurrentUser()?.let {
-            ProfilePerson(userId = it.idString, name = it.displayName, email = it.email)
-        }
+    override suspend fun person(): ProfilePerson? = koin.get<UserRepository>().getCurrentUser()?.asPerson()
+
+    override fun observePerson(): Flow<ProfilePerson?> =
+        koin
+            .get<UserRepository>()
+            .observeCurrentUser()
+            .map { it?.asPerson() }
+            .distinctUntilChanged()
 
     override suspend fun server(): KnownServer? {
         val config = koin.get<ServerConfig>()

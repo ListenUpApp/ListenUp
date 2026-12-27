@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.profile
 
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.SecureStorage
@@ -99,6 +101,8 @@ internal sealed interface DeviceAnswer {
  * [scope] belongs to the process: a change of profile closes the screen that asked for it, and must not end with it. A
  * profile that won't open leaves the profile list showing. One that won't *close* leaves nothing safe to show, so that
  * failure is left uncaught: the app stops, and its next start begins from the registry.
+ *
+ * With [alwaysAsks] the device shows the list to one person too, so it has to know them before their library closes.
  */
 internal class SharedDevice(
     private val registry: ProfileRegistry,
@@ -108,6 +112,7 @@ internal class SharedDevice(
     private val eraser: ProfileEraser,
     private val scope: CoroutineScope,
     openAtStart: ProfileHome?,
+    alwaysAsks: Boolean = false,
 ) {
     val stage: StateFlow<DeviceStage>
         field = MutableStateFlow(openAtStart?.let(DeviceStage::Library) ?: DeviceStage.List)
@@ -123,7 +128,22 @@ internal class SharedDevice(
      */
     private var lookingAt: ProfileHome? = null
 
+    init {
+        if (alwaysAsks) scope.launch { stage.collectLatest { if (it is DeviceStage.Library) followPerson(it.home) } }
+    }
+
     fun profiles(): List<ListedProfile> = registry.profiles()
+
+    /** Whoever was listening last. */
+    fun last(): ProfileHome = registry.last()
+
+    /** Keeps the list in step with who is signed in to [home], whose library is open. */
+    private suspend fun followPerson(home: ProfileHome) =
+        graphs
+            .account()
+            .observePerson()
+            .catch { logger.warn(it) { "Lost sight of who is listening" } }
+            .collect { registry.describe(home, it) }
 
     /** Whoever's profile is open: in their library, or signed in on the way there. */
     suspend fun person(): ProfilePerson? =
@@ -194,6 +214,16 @@ internal class SharedDevice(
                 PinAnswer.CantTell -> DeviceAnswer.CantTell
             }
         }
+
+    /**
+     * Whether [home] opens without its PIN: its person is alone here and was the last to be let in, so that a start of
+     * a device that doesn't always ask would open it by itself. Alone because the others were just taken off isn't enough.
+     */
+    fun opensWithoutPin(home: ProfileHome): Boolean = registry.atStart() == home
+
+    /** Opens [home] if it [opensWithoutPin]. */
+    suspend fun openOnlyPerson(home: ProfileHome): DeviceAnswer =
+        alone { if (isOnTheList(home) && opensWithoutPin(home)) openLibrary(home) else DeviceAnswer.NotNow }
 
     /**
      * For a forgotten PIN, or one tried too often: signs [home]'s own person in with their account's [password]. Once
@@ -405,7 +435,8 @@ internal class SharedDevice(
         stage.value = DeviceStage.Moving
         val account = tryOpen(home)
         if (account == null) {
-            showTheList()
+            // Someone alone may have no PIN to be asked for, so a failure must not start asking.
+            if (opensWithoutPin(home)) show(DeviceStage.List) else showTheList()
             return DeviceAnswer.WontOpen
         }
         startOn?.let { account.startOn(it) }

@@ -244,7 +244,7 @@ fun scannerModule(
         // repository (it needs `record`/`clear`, which are not on the port), while ScannerService
         // takes the narrow read port. Binding only the port left the reconcile's `getOrNull` lookup
         // returning null, so it silently did nothing — no error, no issues ever recorded.
-        single { ScanIssueRepository(db = get()) }
+        single { ScanIssueRepository(db = get(), layoutLock = get(), books = get()) }
         single<ScanIssueStore> { get<ScanIssueRepository>() }
     }
 

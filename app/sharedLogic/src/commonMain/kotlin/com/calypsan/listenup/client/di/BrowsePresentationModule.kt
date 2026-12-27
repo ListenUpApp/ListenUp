@@ -44,6 +44,7 @@ internal val seriesPresentationModule =
                 permissionsRepository = get(),
                 userRepository = get(),
                 networkMonitor = get(),
+                availabilities = get(),
                 seriesEditRepository = get<SeriesEditRepository>(),
                 errorBus = get(),
             )
@@ -57,6 +58,7 @@ internal val seriesPresentationModule =
                 userRepository = get(),
                 permissionsRepository = get(),
                 networkMonitor = get(),
+                availabilities = get(),
                 errorBus = get(),
             )
         }
