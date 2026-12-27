@@ -37,6 +37,9 @@ class FakePlayerEngine : PlayerEngine {
     var loadResult: AppResult<EngineLoad> = AppResult.Success(EngineLoad(ServerConversion.COVERED))
     var loadSuspension: suspend () -> Unit = {}
 
+    /** Told the book the engine has just got, as a real one tells what its audio is. */
+    var onLoaded: (BookId) -> Unit = {}
+
     /** The phase a successful [load] leaves the engine in: playing at once, unless a spec wants a stalled start. */
     var phaseAfterLoad: EnginePhase = EnginePhase.PLAYING
 
@@ -67,7 +70,7 @@ class FakePlayerEngine : PlayerEngine {
             // preparedPositionMs stands for where the preparer's reconcile lands; moves replay from it.
             setPosition(
                 when (start) {
-                    PlaybackStart.Resume, PlaybackStart.GoOn -> {
+                    PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
                         preparedPositionMs
                     }
 
@@ -85,6 +88,7 @@ class FakePlayerEngine : PlayerEngine {
                     }
                 },
             )
+            onLoaded(bookId)
             loadedBookId.value = bookId
             phase.value = phaseAfterLoad
         }

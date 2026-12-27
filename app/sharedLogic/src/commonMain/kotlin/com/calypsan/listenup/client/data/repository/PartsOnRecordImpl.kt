@@ -1,0 +1,47 @@
+package com.calypsan.listenup.client.data.repository
+
+import com.calypsan.listenup.client.data.local.db.BookDao
+import com.calypsan.listenup.client.data.local.db.ListeningEventDao
+import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
+import com.calypsan.listenup.client.domain.readingorder.BookListening
+import com.calypsan.listenup.client.domain.readingorder.BookStretch
+import com.calypsan.listenup.client.domain.readingorder.SavedPlace
+import com.calypsan.listenup.client.domain.readingorder.placeToGoOnFrom
+import com.calypsan.listenup.client.playback.PartsOnRecord
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.playback.toPlayingPart
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
+
+/** [PartsOnRecord] from Room, so a part starts without the network. */
+internal class PartsOnRecordImpl(
+    private val partDao: ReadingOrderPartDao,
+    private val markDao: ReadingOrderPartMarkDao,
+    private val bookDao: BookDao,
+    private val playbackPositionDao: PlaybackPositionDao,
+    private val listeningEventDao: ListeningEventDao,
+) : PartsOnRecord {
+    override suspend fun find(entryId: ReadingOrderEntryId): PlayingPart? {
+        val stored = partDao.findById(entryId.value)?.takeIf { it.deletedAt == null } ?: return null
+        val bookDurationMs = bookDao.totalDurationOf(BookId(stored.bookId))
+        return stored.toEntry(bookDurationMs).takeUnless { it.isOutOfReach }?.toPlayingPart(bookDurationMs ?: 0L)
+    }
+
+    override suspend fun lastPlaceIn(
+        part: PlayingPart,
+        saved: SavedPlace?,
+    ): Long? {
+        val listening =
+            listeningByBook(
+                spans = listeningEventDao.heardSpans([part.bookId]),
+                places = playbackPositionDao.readingProgress([part.bookId]),
+            )[part.bookId] ?: BookListening()
+        return placeToGoOnFrom(
+            part = BookStretch(part.startMs, part.endMs),
+            book = listening.copy(place = saved),
+            mark = markDao.liveForEntry(part.entryId.value).toMark(),
+        )
+    }
+}

@@ -156,6 +156,7 @@ class PlaybackPreparerHlsTest :
                 chapterDao = db.chapterDao(),
                 imageStorage = imageStorage,
                 progressTracker = buildProgressTracker(),
+                partsOnRecord = NoPartsOnRecord,
                 tokenProvider = tokenProvider,
                 deviceContext = DeviceContext(type = DeviceType.Phone),
                 downloadService = downloadService,

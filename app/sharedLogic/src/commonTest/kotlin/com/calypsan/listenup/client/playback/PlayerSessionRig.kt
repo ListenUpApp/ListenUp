@@ -16,6 +16,7 @@ import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
 import com.calypsan.listenup.client.test.fake.FakePlaybackPreferences
 import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.client.test.fake.FakeServerReachability
+import com.calypsan.listenup.core.error.ErrorBus
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -39,6 +40,10 @@ internal class PlayerSessionRig(
     playerContext: CoroutineContext? = null,
     /** A real repository (over an in-memory database) in place of the fake [positions]. */
     positionRepository: PlaybackPositionRepository? = null,
+    /** The parts of a real tracker, asked for once [playerEngine] has made it. */
+    playingParts: () -> PlayingParts = ::PlayingParts,
+    partsOnRecord: PartsOnRecord = NoPartsOnRecord,
+    val errorBus: ErrorBus = ErrorBus(),
     /** A real engine (say a [ManagedPlayerEngine] over fakes) in place of [engine], built on the rig's scope. */
     playerEngine: ((CoroutineScope) -> PlayerEngine)? = null,
 ) {
@@ -54,6 +59,10 @@ internal class PlayerSessionRig(
         )
     val engine = FakePlayerEngine()
     private val activeEngine: PlayerEngine = playerEngine?.invoke(scope) ?: engine
+    val parts =
+        playingParts().also { parts ->
+            engine.onLoaded = { bookId -> parts.handOver(parts.prepared(bookId, parts.of(bookId))) }
+        }
     val store = FakeLoadedBookStore(storedBookId)
     val books = FakeBookRepository()
     val positions = FakePlaybackPositionRepository()
@@ -67,7 +76,8 @@ internal class PlayerSessionRig(
     val preferences = FakePlaybackPreferences()
     val sleep = SleepTimerManager(scope, nowMillis = { 0L }, elapsedMillis = { testScope.testScheduler.currentTime })
     val home = FakeHomeRepository()
-    val loadedBooks = LoadedBookRepositoryImpl(store, books, activePositions, home, activeEngine)
+    val loadedBooks =
+        LoadedBookRepositoryImpl(store, books, activePositions, home, activeEngine, parts, partsOnRecord)
     val session =
         PlayerSession(
             engine = activeEngine,
@@ -82,6 +92,8 @@ internal class PlayerSessionRig(
             authSession = auth,
             sleepTimer = sleep,
             playbackPreferences = preferences,
+            parts = parts,
+            errorBus = errorBus,
             offlineCopiesSupported = offlineCopiesSupported,
             scope = scope,
             nowMillis = { nowMs },

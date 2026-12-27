@@ -906,6 +906,8 @@ PlayerSheetState
 PlayerUiState
 PlayerUiState_SealedType
 PlayerViewModel
+PlayingPart
+PlayingParts
 PreparePurpose
 PreparedPlayback
 PrimaryAction
@@ -947,6 +949,7 @@ ReadingOrderEditorEvent_SealedType
 ReadingOrderEditorUiState
 ReadingOrderEditorUiState_SealedType
 ReadingOrderEditorViewModel
+ReadingOrderEntryId
 ReadingOrderError
 ReadingOrderError_SealedType
 ReadingStage

@@ -73,6 +73,7 @@ internal fun PlaybackUpdate.finishMadeAt(
         is PlaybackUpdate.DiscardProgress,
         is PlaybackUpdate.Restart,
         is PlaybackUpdate.DismissFinishedCard,
+        is PlaybackUpdate.SettlePartsQuestion,
         is PlaybackUpdate.PutBack,
         -> null
     }
@@ -109,6 +110,7 @@ private fun PlaybackUpdate.placeHeard(now: Long): SavedPlace? =
         is PlaybackUpdate.DiscardProgress,
         is PlaybackUpdate.Restart,
         is PlaybackUpdate.DismissFinishedCard,
+        is PlaybackUpdate.SettlePartsQuestion,
         is PlaybackUpdate.PutBack,
         -> null
     }

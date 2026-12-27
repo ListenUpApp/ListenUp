@@ -135,6 +135,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = null,
                     )
                 }
 
@@ -210,6 +211,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = update.readingOrderEntryId,
                     )
                 }
 
@@ -219,6 +221,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = null,
                     )
                 }
 
@@ -228,6 +231,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = update.readingOrderEntryId,
                     )
                 }
 
@@ -244,6 +248,7 @@ class FakePlaybackPositionRepository(
                                 updatedAtMs = now,
                                 lastPlayedAtMs = observedAt ?: now,
                                 syncedAtMs = null,
+                                readingOrderEntryId = update.readingOrderEntryId,
                             )
                         }
                     } else {
@@ -260,6 +265,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = null,
                     )
                 }
 
@@ -270,6 +276,7 @@ class FakePlaybackPositionRepository(
                         startedAtMs = update.startedAt ?: existing?.startedAtMs ?: now,
                         updatedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = null,
                     )
                 }
 
@@ -281,6 +288,8 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = null,
+                        listeningCountsFromMs = now,
                     )
                 }
 
@@ -293,6 +302,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = now,
                         syncedAtMs = null,
+                        readingOrderEntryId = null,
                     )
                 }
 
@@ -306,6 +316,14 @@ class FakePlaybackPositionRepository(
                     }
                 }
 
+                is PlaybackUpdate.SettlePartsQuestion -> {
+                    existing?.copy(
+                        partsQuestionAtMs = maxOf(update.atMs, existing.partsQuestionAtMs ?: update.atMs),
+                        updatedAtMs = now,
+                        syncedAtMs = null,
+                    )
+                }
+
                 is PlaybackUpdate.PutBack -> {
                     existing?.copy(
                         positionMs = update.place?.positionMs ?: 0L,
@@ -315,6 +333,7 @@ class FakePlaybackPositionRepository(
                         updatedAtMs = now,
                         lastPlayedAtMs = existing.effectiveLastPlayedAtMs + 1,
                         syncedAtMs = null,
+                        readingOrderEntryId = update.place?.readingOrderEntryId,
                     )
                 }
             }

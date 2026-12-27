@@ -105,6 +105,15 @@ class AutoRewindSeekTest :
             applied shouldBe 0L
         }
 
+        test("clamps at the start of the part that plays") {
+            val player = FakeExoPlayer()
+            val part = part(startMs = 60_000L, endMs = 120_000L)
+            val transport = FakeTransport(player = player, bookPositionMs = 62_000L, part = part)
+
+            AutoRewindSeeker(transport) { singleFileTimeline }.seekBack(30_000L) shouldBe 60_000L
+            player.seekCalls shouldBe [0 to 60_000L]
+        }
+
         test("falls back to a file-relative seek when no timeline is prepared") {
             val player = FakeExoPlayer(stubbedPosition = 40_000L)
             val transport = FakeTransport(player = player, bookPositionMs = 40_000L)
@@ -135,6 +144,7 @@ class AutoRewindSeekTest :
 private class FakeTransport(
     private val player: Player?,
     private val bookPositionMs: Long,
+    private val part: PlayingPart? = null,
 ) : PlaybackTransport {
     var activeTransportPlayerCalls = 0
         private set
@@ -145,6 +155,8 @@ private class FakeTransport(
     }
 
     override fun bookRelativePositionMs(): Long = bookPositionMs
+
+    override fun playingPart(): PlayingPart? = part
 
     override fun applyResumeSpeed(speed: Float) = Unit
 }

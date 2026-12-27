@@ -440,6 +440,7 @@ class CarBrowseRefreshTest {
             carSignIn = carSignIn,
             serviceScope = scope,
             transport = mock<PlaybackTransport>(),
+            parts = PlayingParts(),
             uriPermissionGranter = { _, _ -> },
             strings = SystemStringsHolder(),
             skipIntervals = SkipIntervalsHolder(preferences),

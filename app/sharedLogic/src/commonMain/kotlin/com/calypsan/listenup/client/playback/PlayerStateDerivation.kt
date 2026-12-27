@@ -35,6 +35,7 @@ internal class PlayerStateDerivation(
     stage: StateFlow<SessionStage?>,
     restoring: StateFlow<Boolean>,
     stageBookId: Flow<BookId?>,
+    private val partStanding: StateFlow<PartStanding>,
     positionRepository: PlaybackPositionRepository,
     unavailableReasons: UnavailableReasons,
     sleepTimer: SleepTimerManager,
@@ -53,7 +54,8 @@ internal class PlayerStateDerivation(
                     flow2 = positionRepository.observe(id).map { it?.isFinished == true },
                     flow3 = unavailableReasons.observe(id),
                     flow4 = sleepTimer.state.map { it is SleepTimerState.FadingOut },
-                ) { [phase, error, engineBook], finished, unavailable, fading ->
+                    flow5 = partStanding,
+                ) { [phase, error, engineBook], finished, unavailable, fading, part ->
                     PhaseInputs(
                         forBookId = id,
                         enginePhase = phase,
@@ -62,6 +64,7 @@ internal class PlayerStateDerivation(
                         isFading = fading,
                         isFinishedRow = finished,
                         unavailable = unavailable,
+                        part = part,
                     )
                 }.resubscribeOnFailure("derivation.phaseInputs")
             }
@@ -153,6 +156,7 @@ internal class PlayerStateDerivation(
             enginePhase = engine.phase.value,
             engineError = engine.error.value,
             engineBookId = engine.loadedBookId.value,
+            part = partStanding.value,
         )
 
     private fun neutralInputs(bookId: BookId) =
@@ -164,6 +168,7 @@ internal class PlayerStateDerivation(
             isFading = false,
             isFinishedRow = false,
             unavailable = null,
+            part = partStanding.value,
         )
 }
 

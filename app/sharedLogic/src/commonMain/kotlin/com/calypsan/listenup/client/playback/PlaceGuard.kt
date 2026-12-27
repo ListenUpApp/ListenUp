@@ -424,5 +424,6 @@ private fun PlaybackPosition?.isSameRowAs(other: PlaybackPosition?): Boolean =
     if (this == null || other == null) {
         this == other
     } else {
-        isSamePlaceAs(other) && finishedAtMs == other.finishedAtMs && startedAtMs == other.startedAtMs
+        isSamePlaceAs(other) && finishedAtMs == other.finishedAtMs && startedAtMs == other.startedAtMs &&
+            readingOrderEntryId == other.readingOrderEntryId
     }

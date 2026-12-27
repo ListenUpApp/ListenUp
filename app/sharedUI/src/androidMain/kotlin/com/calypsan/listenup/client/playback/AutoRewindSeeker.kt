@@ -47,7 +47,7 @@ internal class AutoRewindSeeker(
     fun seekBack(rewindMs: Long): Long? {
         val player = transport.activeTransportPlayer() ?: return null
         val timeline = timelineProvider()
-        val newPositionMs = (transport.bookRelativePositionMs() - rewindMs).coerceAtLeast(0L)
+        val newPositionMs = transport.withinPart((transport.bookRelativePositionMs() - rewindMs).coerceAtLeast(0L))
 
         if (timeline == null) {
             // No timeline yet, so book coordinates cannot be resolved. Fall back to a
