@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
  * `Test (JVM)` row must list every gating `test-jvm-*` task. This drift has shipped
  * twice (fixed in PR #984, reopened by PR #993 adding the compiler-flag canary to
  * CI only) — this test makes the manual "if ci.yml changes, verifyLocal changes"
- * convention self-enforcing. Steps marked `continue-on-error: true` (the Kover
- * coverage report) are non-gating and deliberately excluded.
+ * convention self-enforcing. Steps marked `continue-on-error: true` are non-gating and
+ * deliberately excluded.
  *
  * The mapping is a one-way superset check (verifyLocal ⊇ CI): extra local tasks
  * are harmless over-verification; a CI task missing locally is the bug.
@@ -62,9 +62,8 @@ class VerifyLocalParityTest {
     @Test
     fun `every gating ci-yml job has a Pushing-table row`() {
         // Non-gating / plumbing jobs: dependency-graph submits a graph to GitHub, dependency-review
-        // inspects PR diffs against GitHub's advisory data, changes computes PR path filters, and
-        // coverage runs non-gating Kover XML generation on main only.
-        val nonGating = setOf("dependency-graph", "dependency-review", "changes", "coverage")
+        // inspects PR diffs against GitHub's advisory data, and changes computes PR path filters.
+        val nonGating = setOf("dependency-graph", "dependency-review", "changes")
         val jobNames =
             topLevelJobKeys()
                 .filterNot { it in nonGating }
