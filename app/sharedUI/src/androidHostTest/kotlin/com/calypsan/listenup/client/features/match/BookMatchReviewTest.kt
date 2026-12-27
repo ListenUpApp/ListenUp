@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -104,6 +105,15 @@ class BookMatchReviewTest {
         scrollTo("Edited by you")
         composeRule.onNodeWithText("Edited by you. Kept unless you tick it.", substring = true).assertIsDisplayed()
         composeRule.onAllNodes(hasText("You edited this")).fetchSemanticsNodes().size shouldBe 2
+    }
+
+    @Test
+    fun `a chapter name row counts chapters from one`() {
+        setReview(MatchFixtures.ready)
+
+        scrollTo("Named 1")
+        composeRule.onNodeWithContentDescription("Chapter 1: Chapter 1 becomes Named 1").performClick()
+        actions.calls shouldContain "chapter:0"
     }
 
     @Test

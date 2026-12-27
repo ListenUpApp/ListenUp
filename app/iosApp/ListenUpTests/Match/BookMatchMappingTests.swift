@@ -212,7 +212,7 @@ struct BookMatchMappingTests {
     @Test func chapterNamesSayHowManyChangeAndHowManyAlreadyMatch() {
         let available = ChapterNamesUiAvailable(
             source: Fixture.storefront,
-            rows: (1...16).map { ChapterRowUi(ordinal: Int32($0), yours: "Track \($0)", theirs: "Chapter \($0)", selected: true) },
+            rows: (1...16).map { ChapterRowUi(ordinal: Int32($0 - 1), yours: "Track \($0)", theirs: "Chapter \($0)", selected: true) },
             unchangedCount: 20, included: true
         )
         guard case .available(let summary, let included, let rows) = BookMatchMapping.chapters(available) else {

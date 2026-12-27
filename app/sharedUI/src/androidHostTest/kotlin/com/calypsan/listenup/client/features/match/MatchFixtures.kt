@@ -174,7 +174,7 @@ internal object MatchFixtures {
             source = ATLAS,
             rows =
                 (1..16).map {
-                    ChapterRowUi(ordinal = it, yours = "Chapter $it", theirs = "Named $it", selected = true)
+                    ChapterRowUi(ordinal = it - 1, yours = "Chapter $it", theirs = "Named $it", selected = true)
                 },
             unchangedCount = 20,
             included = true,

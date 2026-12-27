@@ -376,7 +376,7 @@ enum BookMatchMapping {
                         theirs: row.theirs,
                         selected: row.selected,
                         accessibilityLabel: String(
-                            format: String(localized: "match.chapter_row_a11y"), Int(row.ordinal), row.yours, row.theirs
+                            format: String(localized: "match.chapter_row_a11y"), Int(row.place), row.yours, row.theirs
                         )
                     )
                 }
