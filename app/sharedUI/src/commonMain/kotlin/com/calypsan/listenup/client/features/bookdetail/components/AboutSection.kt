@@ -212,15 +212,16 @@ internal const val ABOUT_CLAMP_TAG = "aboutClamp"
  * whatever background the section sits on.
  */
 @Composable
-private fun ClampedMarkdownPreview(
+internal fun ClampedMarkdownPreview(
     markdown: String,
     maxLines: Int,
     style: TextStyle,
     color: Color,
-    onOverflowChange: (Boolean) -> Unit,
+    onOverflowChange: (Boolean) -> Unit = {},
 ) {
     val density = LocalDensity.current
-    val maxHeight = with(density) { (style.lineHeight * maxLines.toFloat()).toDp() } + MarkdownBlockSpacing
+    // Line by line: Android enlarges a large size less than a small one, so four lines are more than one of four times.
+    val maxHeight = with(density) { style.lineHeight.toDp() * maxLines } + MarkdownBlockSpacing
     val lineHeightPx = with(density) { style.lineHeight.roundToPx() }
     var isCut by remember(markdown, maxLines) { mutableStateOf(false) }
     val currentOnOverflowChange by rememberUpdatedState(onOverflowChange)
