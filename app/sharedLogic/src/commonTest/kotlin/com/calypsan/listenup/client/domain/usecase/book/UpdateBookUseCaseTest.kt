@@ -434,22 +434,26 @@ class UpdateBookUseCaseTest :
             }
         }
 
-        test("a new author saved while it is ticked goes without the narrators still on screen") {
+        test("a new author saved while it is ticked goes first, with the stored narrators, so a server without the mark keeps them") {
             runTest {
                 val fixture = createFixture()
-                val both = writer.copy(roles = [ContributorRole.AUTHOR, ContributorRole.NARRATOR])
+                val typed = createEditableContributor(id = "vale", name = "Nora Vale", roles = [ContributorRole.NARRATOR])
 
                 val _ =
                     fixture.build()(
-                        createUpdateRequest(contributors = [both, reader], narratedByAi = true),
+                        createUpdateRequest(contributors = [writer, reader, typed], narratedByAi = true),
                         createOriginalState(contributors = [reader]),
                     )
 
-                verifySuspend(VerifyMode.exactly(1)) {
+                verifySuspend(VerifyMode.exhaustiveOrder) {
                     fixture.bookEditRepository.setBookContributors(
                         BookId("book-1"),
-                        [BookContributorInput(ContributorId("stoker"), "Bram Stoker", role = "author", position = 0)],
+                        [
+                            BookContributorInput(ContributorId("stoker"), "Bram Stoker", role = "author", position = 0),
+                            BookContributorInput(ContributorId("harker"), "Mina Harker", role = "narrator", position = 1),
+                        ],
                     )
+                    fixture.bookEditRepository.updateBook(BookId("book-1"), BookUpdate(narratedByAi = true))
                 }
             }
         }

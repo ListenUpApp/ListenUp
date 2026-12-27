@@ -31,6 +31,7 @@ import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.core.currentEpochMilliseconds
+import com.calypsan.listenup.domain.AiNarration
 import kotlin.uuid.Uuid
 
 private val NARRATOR = ContributorRole.NARRATOR.apiValue
@@ -141,16 +142,18 @@ internal class BookMutationLocalApply(
      * Replace the book's contributor junctions — mirrors `BookMirrorApply.applyContributors`. Inputs
      * with a known [BookContributorInput.id] link immediately (a missing contributor row is
      * bootstrapped from the input so the FK holds); id-null inputs are auto-created server-side and
-     * surface via the echo. As on the server, only the credits that change count as edited by hand, and naming a
-     * narrator ends "Narrated by AI".
+     * surface via the echo. As on the server, only the credits that change count as edited by hand, naming a
+     * narrator ends "Narrated by AI", and Audible's AI voice names nobody on a book that has that mark.
      */
     private suspend fun applyContributors(
         bookId: BookId,
         contributors: List<BookContributorInput>,
     ) {
+        val existing = bookDao.getById(bookId) ?: return
+        val credits = if (existing.narratedByAi) contributors.filterNot { it.isVirtualVoiceNarrator() } else contributors
         val before = bookContributorDao.getForBook(bookId)
         bookContributorDao.deleteContributorsForBook(bookId)
-        contributors.forEachIndexed { ordinal, input ->
+        credits.forEachIndexed { ordinal, input ->
             // An id-null input is created server-side and arrives with the echo; its position is kept for it.
             val contributorId = input.id ?: return@forEachIndexed
             contributorEnsureExists(contributorId, input.name)
@@ -164,34 +167,37 @@ internal class BookMutationLocalApply(
                 ),
             )
         }
-        val existing = bookDao.getById(bookId) ?: return
-        val namesANarrator = contributors.any { it.role == NARRATOR }
         bookDao.upsert(
             existing.copy(
-                narratedByAi = existing.narratedByAi && !namesANarrator,
-                fieldProvenance = existing.fieldProvenance.stampUser(changedCredits(before, contributors)),
+                narratedByAi = existing.narratedByAi && credits.none { it.role == NARRATOR },
+                fieldProvenance = existing.fieldProvenance.stampUser(changedCredits(before, credits)),
             ),
         )
     }
 
-    /** Which of the narrators and the other credits [after] changes, their order included: `BookServiceImpl`'s rule. */
+    private suspend fun BookContributorInput.isVirtualVoiceNarrator(): Boolean =
+        role == NARRATOR &&
+            [name, creditedAs, id?.let { contributorDao.getById(it.value)?.name }]
+                .any { it != null && AiNarration.isVirtualVoice(it) }
+
+    /** Which of the narrators and the other credits [after] changes: the rule of `BookServiceImpl.changedCredits`. */
     private fun changedCredits(
         before: List<BookContributorCrossRef>,
         after: List<BookContributorInput>,
     ): Set<BookField> {
-        val [storedNarrators, storedOthers] =
-            before
-                .sortedBy { it.ordinal }
-                .map { Triple(it.contributorId, it.role, it.creditedAs) }
-                .partition { it.second == NARRATOR }
+        val stored = before.sortedBy { it.ordinal }.map { Triple(it.contributorId, it.role, it.creditedAs) }
+        val people = stored.map { it.first }.distinct()
+        val [storedNarrators, storedOthers] = stored.partition { it.second == NARRATOR }
+        val [regroupedNarrators, regroupedOthers] =
+            stored.sortedBy { people.indexOf(it.first) }.partition { it.second == NARRATOR }
         val [editedNarrators, editedOthers] =
             after
                 .distinctBy { it.id to it.role }
                 .map { Triple(it.id, it.role, it.creditedAs) }
                 .partition { it.second == NARRATOR }
         return buildSet {
-            if (editedOthers != storedOthers) add(BookField.AUTHORS)
-            if (editedNarrators != storedNarrators) add(BookField.NARRATORS)
+            if (editedOthers != storedOthers && editedOthers != regroupedOthers) add(BookField.AUTHORS)
+            if (editedNarrators != storedNarrators && editedNarrators != regroupedNarrators) add(BookField.NARRATORS)
         }
     }
 

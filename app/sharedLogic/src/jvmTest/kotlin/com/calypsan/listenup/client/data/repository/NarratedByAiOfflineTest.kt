@@ -82,6 +82,36 @@ class NarratedByAiOfflineTest :
             }
         }
 
+        test("an editor left open while the book was marked doesn't undo that") {
+            withBook { edits ->
+                bookDao().upsert(book().copy(narratedByAi = true))
+                bookContributorDao().deleteRole(BOOK, "narrator")
+                val voice = BookContributorInput(ContributorId("voice"), "Virtual Voice", role = "narrator", position = 1)
+
+                val _ = edits.setBookContributors(BOOK, [STOKER.copy(creditedAs = "B. Stoker"), voice])
+
+                book().narratedByAi shouldBe true
+                credits() shouldContainExactly ["stoker" to "author"]
+                editedByHand() shouldBe setOf(BookField.AUTHORS)
+            }
+        }
+
+        test("listing each person once doesn't count as an edit of the narrators") {
+            withBook { edits ->
+                bookContributorDao().insert(
+                    BookContributorCrossRef(BOOK, ContributorId("stoker"), role = "narrator", ordinal = 2),
+                )
+
+                val _ =
+                    edits.setBookContributors(
+                        BOOK,
+                        [STOKER.copy(creditedAs = "B. Stoker"), STOKER.copy(role = "narrator"), HARKER],
+                    )
+
+                editedByHand() shouldBe setOf(BookField.AUTHORS)
+            }
+        }
+
         test("an older server gets the rest of the edit, and the book isn't shown as marked") {
             withBook(FakeServerSupport(serverRunning("0.9.21"))) { edits ->
                 val _ = edits.updateBook(BOOK, BookUpdate(title = "Dracula, unabridged", narratedByAi = true))

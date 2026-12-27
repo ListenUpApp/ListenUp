@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookGenreInput
 import com.calypsan.listenup.api.dto.BookSeriesInput
 import com.calypsan.listenup.api.dto.BookUpdate
+import com.calypsan.listenup.api.result.flatMap
 import com.calypsan.listenup.core.GenreId
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.core.BookId
@@ -84,23 +85,11 @@ open class UpdateBookUseCase internal constructor(
             "Saving book changes: ${changes.summary()}"
         }
 
-        if (changes.metadataChanged || changes.marksAiNarration) {
-            when (val result = updateDetails(current, changes)) {
-                is AppResult.Success -> {}
+        when (val result = updateDetailsAndContributors(current, original, changes)) {
+            is AppResult.Success -> {}
 
-                is AppResult.Failure -> {
-                    return result
-                }
-            }
-        }
-
-        if (changes.contributorsChanged) {
-            when (val result = updateContributors(current)) {
-                is AppResult.Success -> {}
-
-                is AppResult.Failure -> {
-                    return result
-                }
+            is AppResult.Failure -> {
+                return result
             }
         }
 
@@ -157,6 +146,35 @@ open class UpdateBookUseCase internal constructor(
     /** Who is credited once this is saved. */
     private fun BookUpdateRequest.credits(): List<EditableContributor> = contributors.creditedWhen(narratedByAi)
 
+    /**
+     * Saves the details and the credits, whichever changed. When the book is being marked as narrated by AI, the
+     * credits go first and still name its narrators; the mark then takes them off. These are two edits that can wait
+     * for a server, and one put back to an older version by then keeps the credits but not the mark.
+     */
+    private suspend fun updateDetailsAndContributors(
+        current: BookUpdateRequest,
+        original: BookOriginalState,
+        changes: BookChanges,
+    ): AppResult<Unit> {
+        if (changes.contributorsChanged && changes.marksAiNarration && current.narratedByAi) {
+            return updateContributors(current, original.narrators()).flatMap { updateDetails(current, changes) }
+        }
+        val details =
+            if (changes.metadataChanged || changes.marksAiNarration) {
+                updateDetails(current, changes)
+            } else {
+                AppResult.Success(Unit)
+            }
+        return details.flatMap {
+            if (changes.contributorsChanged) updateContributors(current) else AppResult.Success(Unit)
+        }
+    }
+
+    private fun BookOriginalState.narrators(): List<EditableContributor> =
+        contributors
+            .filter { ContributorRole.NARRATOR in it.roles }
+            .map { it.copy(roles = [ContributorRole.NARRATOR]) }
+
     /** Saves the metadata and "Narrated by AI" in one patch, each only when it changed. */
     private suspend fun updateDetails(
         current: BookUpdateRequest,
@@ -184,14 +202,17 @@ open class UpdateBookUseCase internal constructor(
             addedAt = addedAt,
         )
 
-    private suspend fun updateContributors(current: BookUpdateRequest): AppResult<Unit> {
+    /** Saves who [current] credits, and [narratorsToTakeOff] after them. */
+    private suspend fun updateContributors(
+        current: BookUpdateRequest,
+        narratorsToTakeOff: List<EditableContributor> = [],
+    ): AppResult<Unit> {
         logger.debug { "Updating contributors for book ${current.bookId}" }
 
         // Wire DTO is one row per (contributor, role); editable model holds a Set<ContributorRole>.
         // Flatten, assigning sequential positions for stable ordering on the server.
         val contributorInputs =
-            current
-                .credits()
+            (current.credits() + narratorsToTakeOff)
                 .flatMap { editable ->
                     editable.roles.map { role -> editable to role }
                 }.mapIndexed { index, [editable, role] ->
