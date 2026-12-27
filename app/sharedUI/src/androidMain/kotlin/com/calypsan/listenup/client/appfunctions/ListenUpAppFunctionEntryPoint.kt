@@ -152,9 +152,9 @@ abstract class ListenUpAppFunctionEntryPoint : AppFunctionService() {
      * that audiobook is the most recent one in progress. Fails when no audiobook is loaded, when the audiobook is
      * finished (moving it would play it again), when it has no chapters, and when it has no chapter with that number.
      *
-     * @param chapterNumber The chapter's number, counting from 1 for the first chapter, up to the audiobook's chapter
-     *   count.
-     * @return The audiobook, the chapter playback moved to, and how many chapters the audiobook has.
+     * @param chapterNumber The number shown in ListenUp, counted within the current book: when one audiobook holds
+     *   several books, each starts again from 1.
+     * @return The audiobook, the chapter playback moved to, and how many chapters the current book has.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
     suspend fun goToChapter(chapterNumber: Int): ChapterPosition = player.goToChapter(chapterNumber)

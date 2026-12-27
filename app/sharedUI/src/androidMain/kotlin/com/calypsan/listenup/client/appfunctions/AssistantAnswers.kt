@@ -109,11 +109,11 @@ data class ChapterPosition(
     val bookId: String,
     /** The title of that audiobook, or null when ListenUp has none for it. */
     val bookTitle: String?,
-    /** The chapter's number, counting from 1. */
+    /** The number shown in ListenUp, counted within the current book. */
     val chapterNumber: Int,
     /** The chapter's title. */
     val chapterTitle: String,
-    /** How many chapters the audiobook has. */
+    /** How many numbered chapters the current book has. */
     val chapterCount: Int,
 )
 
