@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,7 @@ import listenup.composeapp.generated.resources.tv_listener_a11y
 import listenup.composeapp.generated.resources.tv_others_listening
 import org.jetbrains.compose.resources.stringResource
 
-private val CaptionGap = 14.dp
+internal val CaptionGap = 14.dp
 private val HeadingGap = 15.dp
 private val TileCorner = 12.dp
 private const val SEE_ALL = "see-all"
@@ -174,16 +175,17 @@ private fun Strip(
 
 /** Room kept for the words under a cover, so nothing jumps as they come and go. */
 @Composable
-private fun captionHeight(): Dp =
+internal fun captionHeight(): Dp =
     with(LocalDensity.current) {
-        CaptionGap + (TvText.label.lineHeight * TITLE_LINES).toDp() + TvText.small.lineHeight.toDp()
+        CaptionGap + TvText.label.lineHeight.toDp() * TITLE_LINES + TvText.small.lineHeight.toDp()
     }
 
 @Composable
-private fun RowItem(
+internal fun RowItem(
     spoken: String,
     onClick: () -> Unit,
     modifier: Modifier,
+    width: Dp = TvRowCover,
     picture: @Composable (isFocused: Boolean) -> Unit,
     caption: @Composable (isFocused: Boolean) -> Unit,
 ) {
@@ -193,7 +195,7 @@ private fun RowItem(
         verticalArrangement = Arrangement.spacedBy(CaptionGap),
         modifier =
             modifier
-                .width(TvRowCover)
+                .width(width)
                 .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = spoken },
     ) {
@@ -221,25 +223,22 @@ private fun BookItem(
 }
 
 @Composable
-private fun ShelfItem(
+internal fun ShelfItem(
     shelf: Shelf,
     onClick: () -> Unit,
     modifier: Modifier,
+    size: Dp = TvRowCover,
 ) {
-    val count =
-        if (shelf.bookCount == 1) {
-            stringResource(Res.string.home_shelf_one_book)
-        } else {
-            stringResource(Res.string.home_shelf_books_count, shelf.bookCount)
-        }
+    val count = bookCount(shelf.bookCount)
     RowItem(
         spoken = "${shelf.name}, $count",
         onClick = onClick,
         modifier = modifier,
+        width = size,
         picture = { isFocused ->
             ShelfCoverMosaic(
                 covers = shelf.covers,
-                modifier = Modifier.size(TvRowCover).focusLift(isFocused).focusRing(isFocused, MosaicCorner),
+                modifier = Modifier.size(size).focusLift(isFocused).focusRing(isFocused, MosaicCorner),
             )
         },
         // Four small covers don't say what a shelf is, so its name is always there.
@@ -248,7 +247,7 @@ private fun ShelfItem(
 }
 
 /** The corner [ShelfCoverMosaic] cuts itself to (`shapes.extraLarge`). */
-private val MosaicCorner = 28.dp
+internal val MosaicCorner = 28.dp
 
 /** What somebody else is listening to, with their face on it. */
 @Composable
@@ -292,16 +291,26 @@ private fun ListenerItem(
     )
 }
 
+/** "14 books", or "1 book". */
 @Composable
-private fun Caption(
+internal fun bookCount(count: Int): String =
+    if (count == 1) {
+        stringResource(Res.string.home_shelf_one_book)
+    } else {
+        stringResource(Res.string.home_shelf_books_count, count)
+    }
+
+@Composable
+internal fun Caption(
     title: String,
     under: String?,
     isQuiet: Boolean = false,
     titleLines: Int = TITLE_LINES,
+    titleStyle: TextStyle = TvText.label,
 ) {
     Text(
         text = title,
-        style = TvText.label,
+        style = titleStyle,
         color = if (isQuiet) quietColor() else MaterialTheme.colorScheme.onSurface,
         maxLines = titleLines,
         overflow = TextOverflow.Ellipsis,

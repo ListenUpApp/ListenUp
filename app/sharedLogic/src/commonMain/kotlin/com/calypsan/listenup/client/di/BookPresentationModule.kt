@@ -33,6 +33,7 @@ internal val bookPresentationModule =
                 shelfRepository = get(),
                 collectionRepository = get(),
                 addBooksToShelfUseCase = get(),
+                removeBookFromShelfUseCase = get(),
                 createShelfUseCase = get(),
                 errorBus = get(),
                 bookAvailability = get(),

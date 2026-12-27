@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.tvRoutes
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -13,6 +14,10 @@ import com.calypsan.listenup.client.navigation.ShelfEdit
 /** Shelf navigation entries. */
 internal fun EntryProviderScope<NavKey>.shelfEntries(backStack: NavBackStack<NavKey>) {
     entry<MyShelves> {
+        tvRoutes()?.let { routes ->
+            TvShelvesEntry(routes)
+            return@entry
+        }
         com.calypsan.listenup.client.features.shelf.MyShelvesScreen(
             onBack = { backStack.popFrom(MyShelves) },
             onOpenShelf = { shelfId -> backStack.add(ShelfDetail(shelfId)) },
@@ -20,6 +25,10 @@ internal fun EntryProviderScope<NavKey>.shelfEntries(backStack: NavBackStack<Nav
         )
     }
     entry<ShelfDetail> { args ->
+        tvRoutes()?.let { routes ->
+            TvShelfEntry(routes, page = args)
+            return@entry
+        }
         com.calypsan.listenup.client.features.shelf.ShelfDetailScreen(
             shelfId = args.shelfId,
             onBack = {

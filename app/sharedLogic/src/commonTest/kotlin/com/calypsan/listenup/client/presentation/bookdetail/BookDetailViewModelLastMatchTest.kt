@@ -121,6 +121,7 @@ class BookDetailViewModelLastMatchTest :
                     collectionRepository =
                         mock<CollectionRepository> { every { observeCollections() } returns flowOf([]) },
                     addBooksToShelfUseCase = mock(),
+                    removeBookFromShelfUseCase = mock(),
                     createShelfUseCase = mock(),
                     errorBus = errorBus,
                     bookAvailability =

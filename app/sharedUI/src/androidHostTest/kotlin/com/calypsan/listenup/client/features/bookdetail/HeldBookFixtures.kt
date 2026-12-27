@@ -141,6 +141,7 @@ internal fun heldBookViewModel(
             mock<AddBooksToShelfUseCase> {
                 everySuspend { invoke(any(), any()) } returns AppResult.Failure(addingRefusedWith)
             },
+        removeBookFromShelfUseCase = mock(),
         createShelfUseCase = mock(MockMode.autoUnit),
         errorBus = errorBus,
         bookAvailability =

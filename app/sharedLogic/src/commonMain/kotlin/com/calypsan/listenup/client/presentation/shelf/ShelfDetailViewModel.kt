@@ -45,7 +45,8 @@ class ShelfDetailViewModel(
         currentShelfId = id
 
         viewModelScope.launch {
-            state.value = ShelfDetailUiState.Loading
+            // Coming back to the shelf that is showing leaves it there until the fresh one is in.
+            if (shownShelfId() != id) state.value = ShelfDetailUiState.Loading
 
             state.value =
                 when (val result = loadShelfDetailUseCase(id)) {
@@ -65,6 +66,8 @@ class ShelfDetailViewModel(
                 }
         }
     }
+
+    private fun shownShelfId(): ShelfId? = (state.value as? ShelfDetailUiState.Ready)?.run { detail.id }
 
     /**
      * Reorder the shelf's books to [orderedBookIds] and reload on success.

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.shelf
 
+import app.cash.turbine.test
 import com.calypsan.listenup.api.error.ShelfError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ShelfDetail
@@ -96,6 +97,27 @@ class ShelfDetailViewModelTest :
                 advanceUntilIdle()
 
                 vm.state.value.shouldBeInstanceOf<ShelfDetailUiState.Error>()
+            }
+        }
+
+        test("coming back to the shelf that is showing never blanks it") {
+            runTest {
+                val load: LoadShelfDetailUseCase =
+                    mock { everySuspend { invoke(any()) } returns AppResult.Success(detail(isOwner = true)) }
+                val vm = viewModel(load = load)
+                vm.loadShelf("s1")
+                advanceUntilIdle()
+
+                vm.state.test {
+                    awaitItem().shouldBeInstanceOf<ShelfDetailUiState.Ready>()
+                    vm.loadShelf("s1")
+                    advanceUntilIdle()
+                    expectNoEvents()
+
+                    vm.loadShelf("s2")
+                    awaitItem() shouldBe ShelfDetailUiState.Loading
+                    cancelAndIgnoreRemainingEvents()
+                }
             }
         }
 

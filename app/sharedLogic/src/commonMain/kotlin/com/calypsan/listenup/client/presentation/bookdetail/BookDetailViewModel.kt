@@ -33,6 +33,7 @@ import com.calypsan.listenup.client.domain.repository.UserProfileRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.shelf.AddBooksToShelfUseCase
 import com.calypsan.listenup.client.domain.usecase.shelf.CreateShelfUseCase
+import com.calypsan.listenup.client.domain.usecase.shelf.RemoveBookFromShelfUseCase
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.client.presentation.match.UndoMatch
 import com.calypsan.listenup.core.BookId
@@ -81,6 +82,7 @@ class BookDetailViewModel(
     shelfRepository: ShelfRepository,
     private val collectionRepository: CollectionRepository,
     private val addBooksToShelfUseCase: AddBooksToShelfUseCase,
+    private val removeBookFromShelfUseCase: RemoveBookFromShelfUseCase,
     private val createShelfUseCase: CreateShelfUseCase,
     private val errorBus: ErrorBus,
     private val bookAvailability: BookAvailability,
@@ -494,6 +496,28 @@ class BookDetailViewModel(
                 is AppResult.Failure -> {
                     updateOverlay(visit) { it.copy(isAddingToShelf = false, shelfError = result.message) }
                     logger.error { "Failed to add book $bookId to shelf $shelfId: ${result.message}" }
+                }
+            }
+        }
+    }
+
+    /**
+     * Take the current book off a shelf that holds it.
+     */
+    fun removeBookFromShelf(shelfId: String) {
+        val visit = currentVisit() ?: return
+        val bookId = visit.bookId
+        viewModelScope.launch {
+            updateOverlay(visit) { it.copy(isAddingToShelf = true) }
+            when (val result = removeBookFromShelfUseCase(ShelfId(shelfId), BookId(bookId))) {
+                is AppResult.Success -> {
+                    updateOverlay(visit) { it.copy(isAddingToShelf = false) }
+                    logger.info { "Took book $bookId off shelf $shelfId" }
+                }
+
+                is AppResult.Failure -> {
+                    updateOverlay(visit) { it.copy(isAddingToShelf = false, shelfError = result.message) }
+                    logger.error { "Failed to take book $bookId off shelf $shelfId: ${result.message}" }
                 }
             }
         }

@@ -124,9 +124,19 @@ internal class ShellSearchRequests {
     /** The requests, for the shell to collect. */
     val requests: Flow<Unit> = channel.receiveAsFlow()
 
+    /** Whether search is wanted. A television shows the shell only then, since search lies over it. */
+    var isWanted by mutableStateOf(false)
+        private set
+
     /** Asks for search to open and take focus. */
     fun request() {
+        isWanted = true
         channel.trySend(Unit)
+    }
+
+    /** Search was closed, or left for another page. */
+    fun closed() {
+        isWanted = false
     }
 }
 

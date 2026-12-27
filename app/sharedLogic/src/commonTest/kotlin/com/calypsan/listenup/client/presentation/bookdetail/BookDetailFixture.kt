@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.core.ShelfId
+import com.calypsan.listenup.client.domain.usecase.shelf.RemoveBookFromShelfUseCase
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.model.LoadedBook
@@ -123,6 +125,10 @@ internal class BookDetailFixture {
     var markCompleteGate: CompletableDeferred<AppResult<Unit>>? = null
     var addToShelfGate: CompletableDeferred<AppResult<Int>>? = null
     var addToShelfResult: AppResult<Int> = AppResult.Success(1)
+    var takeOffShelfResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    /** Every shelf a book was taken off, with the book. */
+    val takenOffShelves = mutableListOf<Pair<String, String>>()
     var deleteResult: AppResult<Unit> = AppResult.Success(Unit)
 
     /** The Room row for [bookId]; a fresh book with that id until a spec sets it (null = the row is gone). */
@@ -190,6 +196,13 @@ internal class BookDetailFixture {
         mock<AddBooksToShelfUseCase> {
             everySuspend { invoke(any(), any()) } calls { addToShelfGate?.await() ?: addToShelfResult }
         }
+    private val removeBookFromShelfUseCase: RemoveBookFromShelfUseCase =
+        mock<RemoveBookFromShelfUseCase> {
+            everySuspend { invoke(any(), any()) } calls { [shelfId: ShelfId, bookId: BookId] ->
+                takenOffShelves += shelfId.value to bookId.value
+                takeOffShelfResult
+            }
+        }
     private val documentRepository: DocumentRepository =
         mock<DocumentRepository> { every { observeDocuments(any()) } returns flowOf([]) }
     private val seriesRepository: SeriesRepository =
@@ -207,6 +220,7 @@ internal class BookDetailFixture {
             shelfRepository = shelfRepository,
             collectionRepository = collectionRepository,
             addBooksToShelfUseCase = addBooksToShelfUseCase,
+            removeBookFromShelfUseCase = removeBookFromShelfUseCase,
             createShelfUseCase = mock(),
             errorBus = errorBus,
             bookAvailability =

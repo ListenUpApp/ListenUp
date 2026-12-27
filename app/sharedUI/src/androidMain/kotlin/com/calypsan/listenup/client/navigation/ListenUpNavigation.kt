@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation
 
+import androidx.navigation3.scene.SceneStrategy
 import com.calypsan.listenup.client.features.rest.RestOverPlayingBook
 import org.jetbrains.compose.resources.stringResource
 import listenup.composeapp.generated.resources.profiles_device_tablet
@@ -364,7 +365,6 @@ private fun AuthenticatedNavigation(
 
     // App-wide snackbar state - provided to all screens via CompositionLocal
     val snackbarHostState = remember { SnackbarHostState() }
-    val standingOffer = viewModel { StandingOffer() }
 
     // Outlives every entry, deliberately: the screen that owns the selection and the editor that
     // consumes it are never composed at the same time.
@@ -384,6 +384,7 @@ private fun AuthenticatedNavigation(
             onOpenSearch = searchRequests::request,
             holdsUnsavedWork = { unsavedWork.isHeld },
         )
+    val tvRoutes = TvRoutes(backStack = backStack, shell = shell, player = nowPlayingViewModel, search = searchRequests)
 
     ShareLinkEffect(
         serverConfig = serverConfig,
@@ -411,14 +412,14 @@ private fun AuthenticatedNavigation(
         // AuthenticatedNavOverlays and latches its footprint back up here).
         // One morph progress for the player host and the shell's bar and navigation bar, which live on either side of
         // NavDisplay; the host animates it toward the shared destination.
-        val playerMorph = rememberPlayerMorph(nowPlayingViewModel)
         ProvideNowPlayingInsets(barVisible = barVisible, latchedFootprint = latchedFootprint) {
             CompositionLocalProvider(
-                LocalPlayerMorph provides playerMorph,
+                LocalPlayerMorph provides rememberPlayerMorph(nowPlayingViewModel),
                 LocalSnackbarHostState provides snackbarHostState,
-                LocalStandingOffer provides standingOffer,
+                LocalStandingOffer provides viewModel { StandingOffer() },
                 LocalUnsavedWorkHolds provides unsavedWork,
                 LocalDeviceContext provides koinInject<DeviceContext>(),
+                LocalTvRoutes provides tvRoutes,
             ) {
                 LibrarySurface(nowPlayingViewModel, backStack, searchRequests) {
                     // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
@@ -437,9 +438,7 @@ private fun AuthenticatedNavigation(
                                             rememberSaveableStateHolderNavEntryDecorator(),
                                             rememberViewModelStoreNavEntryDecorator(),
                                         ],
-                                    // From the two-pane width a book opened from a series or contributor sits
-                                    // beside it; below that (and for every other stack) the single pane.
-                                    sceneStrategies = [rememberListDetailSceneStrategy()],
+                                    sceneStrategies = rememberSceneStrategies(),
                                     // Only handle back if we're not at root - at size 1 the system's back-to-home
                                     // animation takes over.
                                     onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
@@ -481,6 +480,14 @@ private fun AuthenticatedNavigation(
         }
     }
 }
+
+/**
+ * From the two-pane width a book opened from a series or contributor sits beside it; below that (and for every other
+ * stack) the single pane. A television shows one page at a time, whatever its width.
+ */
+@Composable
+private fun rememberSceneStrategies(): List<SceneStrategy<NavKey>> =
+    if (tvRoutes() == null) [rememberListDetailSceneStrategy()] else []
 
 /** What every screen of the library sits in: the keyboard's shortcuts, and the question about signing a device in. */
 @Composable
@@ -717,16 +724,14 @@ private fun BoxScope.AuthenticatedNavOverlays(
     // as NowPlayingBar in AppShell - prevents state divergence between screens
     val onNavigateToContributor: (String) -> Unit = { backStack.add(ContributorDetail(it)) }
     val navigation = remember(backStack) { backStack.playerNavigation() }
-    if (LocalDeviceContext.current.isLeanback) {
+    val tvRoutes = tvRoutes()
+    if (tvRoutes != null) {
         TvNowPlayingHost(
-            isHomeShowing = top == Shell && shell.currentDestination() == ShellDestination.Home,
+            showsPlayerItself = tvRoutes.showsPlayerItself(),
             isReaderShowing = top.coversPlayer,
             onNavigateToContributor = onNavigateToContributor,
             navigation = navigation,
-            onOpenHome = {
-                backStack.popBackTo(Shell)
-                shell.onDestinationChange(ShellDestination.Home)
-            },
+            onOpenHome = tvRoutes::openHome,
             viewModel = nowPlayingViewModel,
             onBarFootprintChanged = onBarFootprintChanged,
         )
