@@ -22,7 +22,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import kotlinx.coroutines.withTimeout
 
@@ -154,10 +158,12 @@ private fun session(
     progress: StateFlow<PlayerProgress> =
         MutableStateFlow(playerProgress(positionMs = POSITION_MS, durationMs = DURATION_MS)),
     calls: MutableList<String> = [],
+    playingPart: Flow<PlayingPart?> = flowOf(null),
 ): PlaybackSession =
     PlaybackSession(
         state = state,
         progress = progress,
+        playingPart = playingPart,
         loadedBook = flowOf(LoadedBook.NothingLoaded),
         overlay = MutableStateFlow(PlayerOverlay.None),
         preparingBookId = MutableStateFlow<String?>(null),
@@ -186,6 +192,18 @@ private fun session(
         onCardAction = {},
         onRate = {},
         close = {},
+    )
+
+private const val PART_NAME = "The Snow Queen"
+
+private fun partOf(bookId: String) =
+    PlayingPart(
+        entryId = ReadingOrderEntryId("part"),
+        bookId = BookId(bookId),
+        name = PART_NAME,
+        startMs = 0,
+        endMs = DURATION_MS,
+        bookDurationMs = DURATION_MS,
     )
 
 private suspend fun awaitTrue(condition: () -> Boolean) {
@@ -485,6 +503,85 @@ class MediaSessionBindingTest :
 
                 // 30 s into "The Desert", which starts 200 s into the book.
                 calls shouldBe ["seek 230000"]
+            } finally {
+                dispose()
+                scope.cancel()
+            }
+        }
+
+        test("a part of the book goes by its own name, until the player has the book itself") {
+            val bridge = RecordingMediaSession()
+            val playing = MutableStateFlow<PlayingPart?>(partOf(FIRST_BOOK_ID))
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+            val dispose =
+                bindMediaSession(
+                    session = session(state = MutableStateFlow(dune()), onPlayPause = {}, playingPart = playing),
+                    bridge = bridge,
+                    scope = scope,
+                )
+            try {
+                awaitTrue { bridge.metadata.isNotEmpty() }
+                bridge.metadata.last().title shouldBe PART_NAME
+                bridge.metadata.last().artist shouldBe "The Desert"
+
+                playing.value = null
+
+                awaitTrue { bridge.metadata.last().title == FIRST_TITLE }
+            } finally {
+                dispose()
+                scope.cancel()
+            }
+        }
+
+        test("a part of another book, which the player still has, doesn't name the one that is shown") {
+            val bridge = RecordingMediaSession()
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+            val dispose =
+                bindMediaSession(
+                    session =
+                        session(
+                            state = MutableStateFlow(dune()),
+                            onPlayPause = {},
+                            playingPart = MutableStateFlow(partOf(SECOND_BOOK_ID)),
+                        ),
+                    bridge = bridge,
+                    scope = scope,
+                )
+            try {
+                awaitTrue { bridge.metadata.isNotEmpty() }
+                bridge.metadata.map { it.title } shouldBe [FIRST_TITLE]
+            } finally {
+                dispose()
+                scope.cancel()
+            }
+        }
+
+        test("in the last chapter of a part next track goes to its end, and is gone once that is reached") {
+            val bridge = RecordingMediaSession()
+            val calls = mutableListOf<String>()
+            val state = MutableStateFlow(dune(chapter = 2))
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+            val dispose =
+                bindMediaSession(
+                    session =
+                        session(
+                            state = state,
+                            onPlayPause = {},
+                            calls = calls,
+                            playingPart = MutableStateFlow(partOf(FIRST_BOOK_ID)),
+                        ),
+                    bridge = bridge,
+                    scope = scope,
+                )
+            try {
+                awaitTrue { bridge.handlers["nexttrack"] != null }
+                bridge.handlers.getValue("nexttrack")!!.invoke()
+                calls shouldBe ["next chapter"]
+
+                state.value = dune(phase = PlayerPhase.Finished, chapter = 1)
+
+                awaitTrue { bridge.handlers["nexttrack"] == null }
+                bridge.handlers["play"] shouldNotBe null
             } finally {
                 dispose()
                 scope.cancel()

@@ -12,6 +12,7 @@ import com.calypsan.listenup.web.motions
 import com.calypsan.listenup.web.nav.Router
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.w3c.dom.DOMRect
 import org.w3c.dom.HTMLElement
@@ -82,6 +83,7 @@ internal fun switchablePlayback(state: MutableStateFlow<PlayerUiState>): OpenPla
         PlaybackSession(
             state = state,
             progress = MutableStateFlow(PlayerProgress.Zero),
+            playingPart = flowOf(null),
             loadedBook =
                 state.map { current ->
                     (current as? PlayerUiState.Loaded)?.let {

@@ -7,10 +7,14 @@ import com.calypsan.listenup.client.playback.AudioPlayer
 import com.calypsan.listenup.client.playback.AudioSegment
 import com.calypsan.listenup.client.playback.PLAYBACK_DROP_GRACE
 import com.calypsan.listenup.client.playback.PlaybackState
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.domain.FinishedPolicy
 import com.calypsan.listenup.web.dom.WebAudioContext
 import com.calypsan.listenup.web.dom.browserAudioContext
 import kotlinx.browser.document
+import kotlin.math.roundToLong
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -156,12 +160,16 @@ private const val MS_PER_SECOND = 1000.0
  * are unplugged. It is never added to the document: audio needs no layout box, and an element in the tree
  * invites CSS — and the next person's `querySelector` — to reach it. [fetchHlsLibrary] and [openAudioContext] are
  * parameters for the same reason: a spec cannot make this browser lose a download or suspend its audio.
+ *
+ * [playingPart] is the part of the book the audio is played as, asked for whenever it matters, or null for the book
+ * itself. The player stops at the end of it.
  */
 internal class HtmlAudioPlayer(
     stallScope: CoroutineScope = MainScope(),
     private val element: HTMLAudioElement = document.createElement("audio") as HTMLAudioElement,
     private val fetchHlsLibrary: suspend () -> HlsLibrary? = ::loadHlsLibrary,
     openAudioContext: () -> WebAudioContext? = ::browserAudioContext,
+    private val playingPart: () -> PlayingPart? = { null },
 ) : AudioPlayer {
     override val state: StateFlow<PlaybackState>
         field = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
@@ -250,11 +258,20 @@ internal class HtmlAudioPlayer(
 
     private val stallWatch = PlaybackStallWatch(stallScope) { onNoProgress() }
 
+    private val partEnd =
+        PartEndTimer(
+            scope = stallScope,
+            untilTheEnd = ::untilThePartEnds,
+            onEnd = { playingPart()?.let(::stopAtTheEndOf) },
+        )
+
     init {
         element.preload = "auto"
         element.addEventListener("loadedmetadata", { applyPendingOffset() })
         element.addEventListener("canplay", { onReady() })
         element.addEventListener("timeupdate", {
+            // First, so that no place past the end of a part is ever published.
+            partEnd.set()
             publishPosition()
             notePlayheadProgress()
         })
@@ -329,7 +346,10 @@ internal class HtmlAudioPlayer(
         // single file — the spec seeks to the start when the position is already the end. Without
         // this, a multi-segment book would restart at its LAST segment, because `currentIndex` is
         // still parked there.
-        if (state.value == PlaybackState.Ended) seekTo(0)
+        val hasEnded = state.value == PlaybackState.Ended
+        // A part starts over from its own end, which is seldom the end of the audio.
+        val startsOverAtMs = playingPart()?.startsOverAt(positionMs.value, hasEnded) ?: 0L.takeIf { hasEnded }
+        startsOverAtMs?.let(::seekTo)
         resumeOnReady = true
         startPlayback()
     }
@@ -358,6 +378,7 @@ internal class HtmlAudioPlayer(
     override fun setSpeed(speed: Float) {
         this.speed = speed
         element.playbackRate = speed.toDouble()
+        partEnd.set()
     }
 
     /**
@@ -500,6 +521,7 @@ internal class HtmlAudioPlayer(
         gainStage.reset()
         positionMs.value = 0L
         durationMs.value = 0L
+        partEnd.set()
     }
 
     /** Point the element at [index], to be positioned at [offsetInSegmentMs] once it is ready. */
@@ -624,7 +646,24 @@ internal class HtmlAudioPlayer(
     private fun publishPosition() {
         if (detached) return
         val segment = segments.getOrNull(currentIndex) ?: return
-        positionMs.value = segment.offsetMs + (element.currentTime * MS_PER_SECOND).toLong()
+        positionMs.value = playingPart()?.let { placeIn(it, segment) }
+            ?: (segment.offsetMs + (element.currentTime * MS_PER_SECOND).toLong())
+    }
+
+    /**
+     * Where the element is in [part]. At the end that has to be the end exactly: a hair short of it, or a file a moment
+     * shorter than the book says it is, would read as a part that still has something to play.
+     */
+    private fun placeIn(
+        part: PlayingPart,
+        segment: AudioSegment,
+    ): Long {
+        val isFilePlayed = element.currentTime >= element.duration
+        return if (isFilePlayed && part.isAtEnd(segment.offsetMs + segment.durationMs)) {
+            part.stopMs
+        } else {
+            segment.offsetMs + (element.currentTime * MS_PER_SECOND).roundToLong()
+        }
     }
 
     private fun onWaiting() {
@@ -642,6 +681,24 @@ internal class HtmlAudioPlayer(
         stallWatch.stop()
         listening = true
         state.value = PlaybackState.Playing
+        partEnd.set()
+    }
+
+    /** How long the audio plays until the part it is played as ends, or null when it is silent or the book itself. */
+    private fun untilThePartEnds(): Duration? {
+        // Asked last: a player that is let go of outlives whatever knows the part.
+        val segment = segments.getOrNull(currentIndex) ?: return null
+        if (state.value != PlaybackState.Playing) return null
+        val part = playingPart() ?: return null
+        val placeMs = segment.offsetMs + element.currentTime * MS_PER_SECOND
+        return ((part.stopMs - placeMs) / speed).milliseconds
+    }
+
+    /** The silence comes first, and the player rests at the end of [part], where Play finds it. */
+    private fun stopAtTheEndOf(part: PlayingPart) {
+        pause()
+        seekTo(part.stopMs)
+        state.value = PlaybackState.Paused
     }
 
     /** Start judging this stall, if it interrupts a listen the listener still wants. */
@@ -735,6 +792,10 @@ internal class HtmlAudioPlayer(
     }
 
     private fun onSegmentEnded() {
+        val endedAtMs = segments.getOrNull(currentIndex)?.let { it.offsetMs + it.durationMs }
+        val part = endedAtMs?.let { playingPart() }
+        // The next file would start before a part that ends with this one could be stopped.
+        if (part != null && part.isAtEnd(endedAtMs)) return stopAtTheEndOf(part)
         val next = currentIndex + 1
         if (next > segments.lastIndex) {
             resumeOnReady = false

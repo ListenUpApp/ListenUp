@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.client.domain.repository.LoadedBookRepository
 import com.calypsan.listenup.client.playback.PlaybackManager
+import com.calypsan.listenup.client.playback.PlayingPart
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SpeedStep
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
@@ -40,6 +42,8 @@ class PlaybackSession(
     val state: StateFlow<PlayerUiState>,
     /** The playhead (~4 Hz), split from [state] so a tick re-renders only what shows the time. */
     val progress: StateFlow<PlayerProgress>,
+    /** The part of its book the player has, or null for the book itself: what the OS media controls name. */
+    val playingPart: Flow<PlayingPart?>,
     /** Whether a book is loaded, `Restoring` until the local read is done: what `/playing` decides its redirect on. */
     val loadedBook: Flow<LoadedBook>,
     /** Which picker the view model would have open. Web keeps its pickers' open flags in composition. */
@@ -97,6 +101,7 @@ fun graphPlayback(koin: Koin): OpenPlayback =
             playbackManager = koin.get(),
             audioPlayer = koin.get(),
             loadedBooks = koin.get(),
+            playingPart = koin.get<ProgressTracker>().parts.heldPart,
         ).asSession()
     }
 
@@ -112,6 +117,7 @@ internal class LivePlayback(
     playbackManager: PlaybackManager,
     private val audioPlayer: HtmlAudioPlayer,
     private val loadedBooks: LoadedBookRepository,
+    private val playingPart: Flow<PlayingPart?>,
     private val scope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + appCoroutineExceptionHandler),
 ) {
@@ -150,6 +156,7 @@ internal class LivePlayback(
         PlaybackSession(
             state = viewModel.uiState,
             progress = viewModel.progress,
+            playingPart = playingPart,
             loadedBook = loadedBooks.observe(),
             overlay = viewModel.overlay,
             preparingBookId = viewModel.preparingBookId,

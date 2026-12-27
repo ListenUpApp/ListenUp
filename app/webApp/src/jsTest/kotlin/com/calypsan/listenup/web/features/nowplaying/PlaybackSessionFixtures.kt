@@ -30,6 +30,7 @@ fun fixedPlayback(
         PlaybackSession(
             state = MutableStateFlow(state),
             progress = MutableStateFlow(progress),
+            playingPart = flowOf(null),
             loadedBook = loadedBook,
             overlay = MutableStateFlow(PlayerOverlay.None),
             preparingBookId = MutableStateFlow(preparingBookId),
