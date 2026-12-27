@@ -235,6 +235,22 @@ struct PartRemoteTests {
         #expect(harness.progress.startedCalls.last?.1 == 60_000)
     }
 
+    @Test("So does a headset's Play when the part's file ran out short of the length the book gives it")
+    func playAtTheEndOfAShortFile() async {
+        let harness = PlayerHarness()
+        await harness.plays(part(), at: 237_500)
+        harness.engine.emit(.reachedStop(isAudioOver: true))
+        await harness.engine.waitUntilSeeked()
+        // Where the player really stands.
+        harness.engine.emit(.position(ms: 238_000, rate: 0))
+        harness.engine.emit(.volumeBoostAvailable(false))
+        await awaitObservation { !harness.coordinator.isVolumeBoostAvailable }
+
+        await harness.coordinator.perform(.togglePlayPause)
+        #expect(await harness.engine.lastSeekMs == 60_000)
+        #expect(harness.progress.startedCalls.last?.1 == 60_000)
+    }
+
     @Test("A skip past the end while the part loads leaves it there, paused")
     func skipWhileLoading() async {
         let harness = PlayerHarness()

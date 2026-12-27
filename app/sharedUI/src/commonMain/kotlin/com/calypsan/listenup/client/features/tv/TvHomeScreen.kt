@@ -91,10 +91,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val REEL = "reel"
 private const val NOTICE = "notice"
-private const val MESSAGE = "message"
-private const val ONLY = "only"
 
-private val PageTop = 29.dp
 private val RowTop = 36.dp
 private val SectionGap = 44.dp
 private val ReelCover = 234.dp
@@ -206,7 +203,7 @@ internal fun TvHomeScreen(
     }
 }
 
-private val Arrows = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+internal val Arrows = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 /** The rows a remote can go to, each with its items: the first after the top bar is the one to begin on. */
 private fun TvHomeContent.rows(): Map<String, List<String>> =
@@ -233,7 +230,7 @@ private fun TvHomeContent.rows(): Map<String, List<String>> =
 
 /** Brings the row with the focus up to the top; the first of them stand under the search bar. */
 @Composable
-private fun FollowFocus(
+internal fun FollowFocus(
     places: TvPlaces,
     scroll: ScrollState,
     tops: Map<String, Float>,
@@ -586,7 +583,7 @@ private fun Message(
 }
 
 @Composable
-private fun Arriving(scan: ScanProgressState?) {
+internal fun Arriving(scan: ScanProgressState?) {
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.padding(start = TvEdge, top = 64.dp).width(450.dp),

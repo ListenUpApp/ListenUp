@@ -7,6 +7,7 @@ import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.comparables.shouldBeBetween
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,9 @@ private const val EXACT_MS = 60L
 
 /** Longer than either file has left to play once a part has stopped. */
 private const val STAYS_STOPPED_MS = 800L
+
+/** Long enough for the element to make a move. */
+private const val LANDS_MS = 200L
 
 /** Decoders round. */
 private const val TOLERANCE_MS = 150L
@@ -121,6 +125,21 @@ class HtmlAudioPlayerPartEndTest :
             }
         }
 
+        test("Play at the end of a part starts it over too when its file is shorter than the book says") {
+            withPlayer(part = partTo(FILE_MS), missingMs = 40L) {
+                player.seekTo(INSIDE_THE_FILE_MS)
+                player.play()
+                player.awaitState(PlaybackState.Playing)
+                player.awaitState(PlaybackState.Paused)
+                delay(LANDS_MS)
+                player.positionMs.value shouldBe FILE_MS - 1
+
+                player.play()
+                player.positionMs.value shouldBe PART_START_MS
+                player.awaitState(PlaybackState.Playing)
+            }
+        }
+
         test("a part that goes on as the book plays past the end it had") {
             withPlayer(part = partTo(INSIDE_THE_FILE_MS)) {
                 player.seekTo(700L)
@@ -129,6 +148,43 @@ class HtmlAudioPlayerPartEndTest :
                 part = null
                 player.awaitState(PlaybackState.Ended)
                 player.positionMs.value.shouldBeBetween(BOOK_MS - TOLERANCE_MS, BOOK_MS + TOLERANCE_MS)
+            }
+        }
+
+        // A file is seldom exactly as long as the book says it is. Shorter, the player stands at its very end.
+        [0L, 40L].forEach { missingMs ->
+            test("a part that ended with its file, $missingMs ms short, goes on as the book with the next file") {
+                withPlayer(part = partTo(FILE_MS), missingMs = missingMs) {
+                    player.seekTo(INSIDE_THE_FILE_MS)
+                    player.play()
+                    player.awaitState(PlaybackState.Playing)
+                    player.awaitState(PlaybackState.Paused)
+
+                    part = null
+                    lowestMs = Long.MAX_VALUE
+                    player.seekTo(FILE_MS - 1)
+                    // The move has landed: an element that knows it stands at its end would start its file over.
+                    delay(LANDS_MS)
+                    player.play()
+                    player.awaitState(PlaybackState.Ended)
+                    lowestMs shouldBeGreaterThanOrEqual FILE_MS - TOLERANCE_MS
+                    furthestMs shouldBeGreaterThanOrEqual BOOK_MS - TOLERANCE_MS
+                }
+            }
+        }
+
+        test("a part that ended with its file plays from the place the listener moved back to in the book") {
+            withPlayer(part = partTo(FILE_MS), missingMs = 40L) {
+                player.seekTo(INSIDE_THE_FILE_MS)
+                player.play()
+                player.awaitState(PlaybackState.Playing)
+                player.awaitState(PlaybackState.Paused)
+
+                part = null
+                player.seekTo(500L)
+                player.play()
+                player.awaitState(PlaybackState.Playing)
+                player.positionMs.value.shouldBeBetween(500L - TOLERANCE_MS, 500L + TOLERANCE_MS)
             }
         }
 
@@ -169,26 +225,42 @@ class HtmlAudioPlayerPartEndTest :
 /** A player with a book of two silent files, played as [part] or as itself. */
 private class PlayerWithParts(
     var part: PlayingPart?,
+    missingMs: Long,
     scope: CoroutineScope,
 ) {
-    val files: List<AudioSegment> = [silentSegment(FILE_MS), silentSegment(FILE_MS, offsetMs = FILE_MS)]
+    /** The first file is [missingMs] shorter than the book says it is. */
+    val files: List<AudioSegment> =
+        [
+            silentSegment(FILE_MS - missingMs).copy(durationMs = FILE_MS),
+            silentSegment(FILE_MS, offsetMs = FILE_MS),
+        ]
     val player = HtmlAudioPlayer(playingPart = { part })
 
     /** The furthest place the player has reported. */
     var furthestMs = 0L
         private set
 
+    /** The earliest place the player has reported since a test last put this up. */
+    var lowestMs = Long.MAX_VALUE
+
     init {
-        val _ = scope.launch { player.positionMs.collect { furthestMs = maxOf(furthestMs, it) } }
+        val _ =
+            scope.launch {
+                player.positionMs.collect {
+                    furthestMs = maxOf(furthestMs, it)
+                    lowestMs = minOf(lowestMs, it)
+                }
+            }
     }
 }
 
 private suspend fun withPlayer(
     part: PlayingPart?,
+    missingMs: Long = 0L,
     block: suspend PlayerWithParts.() -> Unit,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val rig = PlayerWithParts(part, scope)
+    val rig = PlayerWithParts(part, missingMs, scope)
     try {
         rig.player.load(rig.files)
         rig.block()

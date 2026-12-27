@@ -156,6 +156,28 @@ class ContributorBooksViewModelTest :
 
         // ========== Load Books ==========
 
+        test("a finished book is told apart from one in progress") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.playbackPositionRepository.get(BookId("done")) } returns
+                    AppResult.Success(createPlaybackPosition("done", positionMs = 0L).copy(isFinished = true))
+                everySuspend { fixture.playbackPositionRepository.get(BookId("half")) } returns
+                    AppResult.Success(createPlaybackPosition("half", positionMs = 1_800_000L))
+                val viewModel = fixture.build()
+                backgroundScope.launch { viewModel.state.collect { } }
+
+                viewModel.loadBooks("contributor-1", ContributorRole.AUTHOR.apiValue)
+                fixture.contributorFlow.value = createContributor()
+                fixture.booksFlow.value =
+                    ["done", "half", "new"].map { createBookWithContributorRole(createBook(id = it)) }
+                advanceUntilIdle()
+
+                val state = viewModel.state.value as ContributorBooksUiState.Ready
+                state.finishedBookIds shouldBe setOf(BookId("done"))
+                state.bookProgress.keys shouldBe setOf(BookId("half"))
+            }
+        }
+
         test("loadBooks populates contributor name") {
             runTest {
                 val fixture = createFixture()

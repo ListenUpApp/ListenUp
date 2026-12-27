@@ -119,6 +119,7 @@ fun AppShell(
     nowPlayingContent: @Composable () -> Unit = {},
     discoverContent: @Composable (PaddingValues, appHeader: AppHeaderSlot) -> Unit,
     searchRequests: Flow<Unit> = emptyFlow(),
+    onSearchClosed: () -> Unit = {},
     profileEntry: ProfileMenuEntry? = null,
 ) {
     // Inject dependencies
@@ -154,6 +155,7 @@ fun AppShell(
     val collapseSearch: () -> Unit = {
         isSearchExpanded = false
         searchViewModel.clearQuery()
+        onSearchClosed()
     }
 
     // Each request from outside (the `/` shortcut) opens search and moves the cursor into its field,

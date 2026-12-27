@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.tvRoutes
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -20,6 +21,10 @@ internal fun EntryProviderScope<NavKey>.contributorEntries(backStack: NavBackSta
     // List panes: on a wide window the book they open sits beside them, so they navigate from
     // themselves.
     entry<ContributorDetail>(metadata = heroEntryTransitions + ListDetailScene.listPane()) { args ->
+        tvRoutes()?.let { routes ->
+            TvPersonEntry(routes = routes, page = args, contributorId = args.contributorId, role = null)
+            return@entry
+        }
         HeroEntry {
             com.calypsan.listenup.client.features.contributordetail.ContributorDetailScreen(
                 contributorId = args.contributorId,
@@ -63,6 +68,10 @@ internal fun EntryProviderScope<NavKey>.contributorEntries(backStack: NavBackSta
         )
     }
     entry<ContributorBooks>(metadata = ListDetailScene.listPane()) { args ->
+        tvRoutes()?.let { routes ->
+            TvPersonEntry(routes = routes, page = args, contributorId = args.contributorId, role = args.role)
+            return@entry
+        }
         com.calypsan.listenup.client.features.contributordetail.ContributorBooksScreen(
             contributorId = args.contributorId,
             role = args.role,

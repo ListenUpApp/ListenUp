@@ -44,11 +44,64 @@ internal class TvPlaces(
     /** What gives [row] the focus, on the item it remembers. */
     fun requester(row: String): FocusRequester = requesters.getOrPut(row) { FocusRequester() }
 
-    /** The item of [row] that has its focus, or gets it next: one that is gone is forgotten. */
+    /** Where [row] begins, when that isn't its first item. */
+    private val starts = mutableMapOf<String, String>()
+
+    /** How far into its row the item stood that had the focus last. */
+    private val positions = mutableMapOf<String, Int>()
+
+    /**
+     * The item of [row] that has its focus, or gets it next. One that is gone is forgotten, and where the row knows
+     * how far in it stood ([stoodAt]), what stands there now takes its place.
+     */
     fun itemOf(
         row: String,
         keys: List<String>,
-    ): String? = items[row]?.takeIf { it in keys } ?: keys.firstOrNull()
+    ): String? {
+        val kept = items[row]
+        if (kept != null && kept in keys) return kept
+        val nearest = kept?.let { positions[row] }?.let { keys.getOrNull(it.coerceAtMost(keys.lastIndex)) }
+        return nearest ?: starts[row]?.takeIf { it in keys } ?: keys.firstOrNull()
+    }
+
+    /** Says that [row] begins at [item], for somebody who hasn't been in it. */
+    fun startsAt(
+        row: String,
+        item: String?,
+    ) {
+        if (item == null) starts.remove(row) else starts[row] = item
+    }
+
+    /** Says how far into [row] its item stands, so that the nearest can follow it. */
+    fun stoodAt(
+        row: String,
+        position: Int,
+    ) {
+        positions[row] = position
+    }
+
+    /** Makes [item] the one [row] gives the focus to, without giving it. */
+    fun remember(
+        row: String,
+        item: String,
+    ) {
+        items[row] = item
+    }
+
+    /** Forgets where they were in [row]. */
+    fun forget(row: String) {
+        items.remove(row)
+        positions.remove(row)
+    }
+
+    /** Sends the focus to [item] in [row]: [KeepFocus] takes it there. */
+    fun goTo(
+        row: String,
+        item: String,
+    ) {
+        items[row] = item
+        this.row = row
+    }
 
     fun isFocused(
         row: String,
@@ -140,6 +193,7 @@ internal data class RowEnds(
  * @param start The row to stand on until whoever holds the remote goes somewhere themselves.
  * @param onRowGone The row they were in left the page. Where the focus goes now is not where they went themselves.
  * @param isCovered Whether something over the page has the focus meanwhile.
+ * @param focusOn Gives an item the focus, for a row whose items aren't all on the screen.
  */
 @Composable
 internal fun KeepFocus(
@@ -149,14 +203,17 @@ internal fun KeepFocus(
     hasMoved: () -> Boolean,
     onRowGone: () -> Unit,
     isCovered: Boolean,
+    focusOn: (row: String, item: String) -> Unit = { row, _ -> places.requester(row).requestFocus() },
 ) {
     val kept = places.row?.takeIf { it in rows && (it != TOP_BAR || hasMoved()) }
     val row = kept ?: start
-    val item = places.itemOf(row, rows[row].orEmpty())
+    val items = rows[row].orEmpty()
+    val item = places.itemOf(row, items)
     val isRowGone = places.row != null && places.row !in rows
-    LaunchedEffect(row, item, isCovered) {
+    val place = Triple(row, item, items.indexOf(item))
+    LaunchedEffect(place, isCovered) {
         if (isRowGone) onRowGone()
-        if (!isCovered && !places.isFocused(row, item)) places.requester(row).requestFocus()
+        if (item != null && !isCovered && !places.isFocused(row, item)) focusOn(row, item)
     }
 }
 
@@ -182,8 +239,13 @@ internal class ClearOfEdges(
     ): Float {
         val end = offset + size
         return when {
+            // Too large to be clear of both: it stays where whoever reads it left it.
+            size > containerSize -> 0f
+
             offset < margin -> offset - margin
+
             end > containerSize - margin -> end - (containerSize - margin)
+
             else -> 0f
         }
     }

@@ -37,6 +37,7 @@ import com.calypsan.listenup.client.domain.usecase.book.UpdateBookUseCase
 import com.calypsan.listenup.client.domain.usecase.readingorder.ObserveBookOrdersUseCase
 import com.calypsan.listenup.client.domain.usecase.shelf.AddBooksToShelfUseCase
 import com.calypsan.listenup.client.domain.usecase.shelf.CreateShelfUseCase
+import com.calypsan.listenup.client.domain.usecase.shelf.RemoveBookFromShelfUseCase
 import com.calypsan.listenup.core.error.ErrorBus
 import io.kotest.core.spec.style.FunSpec
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +56,7 @@ import org.koin.test.verify.verify
  *  - [ShelfRepository] — owned by `shelfModule`.
  *  - [CollectionRepository] — owned by `collectionModule`.
  *  - [AddBooksToShelfUseCase] — owned by `shelfModule`.
+ *  - [RemoveBookFromShelfUseCase] — owned by `shelfModule`.
  *  - [CreateShelfUseCase] — owned by `shelfModule`.
  *  - [ErrorBus] — owned by `appCoreModule`.
  *  - [BookAvailability] — owned by `clientSyncModule`.
@@ -105,6 +107,7 @@ class BookPresentationModuleVerifyTest :
                         ShelfRepository::class,
                         CollectionRepository::class,
                         AddBooksToShelfUseCase::class,
+                        RemoveBookFromShelfUseCase::class,
                         CreateShelfUseCase::class,
                         ErrorBus::class,
                         BookAvailability::class,

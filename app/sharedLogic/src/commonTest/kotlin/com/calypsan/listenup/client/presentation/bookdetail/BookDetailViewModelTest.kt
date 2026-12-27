@@ -126,6 +126,7 @@ class BookDetailViewModelTest :
                     shelfRepository = shelfRepository,
                     collectionRepository = collectionRepository,
                     addBooksToShelfUseCase = addBooksToShelfUseCase,
+                    removeBookFromShelfUseCase = mock(),
                     createShelfUseCase = createShelfUseCase,
                     errorBus = ErrorBus(),
                     bookAvailability = bookAvailability,
