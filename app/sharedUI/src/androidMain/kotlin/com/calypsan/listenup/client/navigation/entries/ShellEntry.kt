@@ -75,8 +75,10 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
     pendingSelectionExit: PendingSelectionExit,
 ) {
     entry<Shell> {
-        val tvRoutes = tvRoutes()
-        if (tvRoutes != null && showsTvPage(tvRoutes)) return@entry
+        tvRoutes()?.let { routes ->
+            TvShellEntry(routes)
+            return@entry
+        }
 
         // Read the hoisted state INSIDE the entry content (not as a captured parameter) so the
         // shell recomposes when the selected tab or readiness changes. NavDisplay does not
@@ -103,7 +105,6 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
         @Suppress("UNUSED_VARIABLE")
         val libraryViewModel: LibraryViewModel = koinViewModel()
 
-        val openAdmin: () -> Unit = { backStack.add(Admin()) }
         val selectionModels = rememberTabSelectionModels()
         val leaveTab = selectionModels.endingSelectionOnLeave(shell.currentDestination, shell.onDestinationChange)
 
@@ -113,8 +114,6 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 currentDestination = shell.currentDestination(),
                 onDestinationChange = leaveTab,
                 searchRequests = LocalShellSearchRequests.current,
-                // What lies under search here isn't a page of a television.
-                onSearchClosed = { tvRoutes?.openHome() },
                 nowPlayingContent = {
                     val playerState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
                     val playerExpanded by nowPlayingViewModel.expanded.collectAsStateWithLifecycle()
@@ -147,7 +146,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 onTagClick = { tagId, tagName ->
                     backStack.add(BrowseFacet(kind = FacetKind.Tag, facetId = tagId, facetName = tagName))
                 },
-                onAdminClick = openAdmin.takeIf { tvRoutes == null },
+                onAdminClick = { backStack.add(Admin()) },
                 onSettingsClick = {
                     backStack.add(Settings)
                 },

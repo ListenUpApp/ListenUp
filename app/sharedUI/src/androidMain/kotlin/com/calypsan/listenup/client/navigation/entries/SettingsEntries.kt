@@ -32,6 +32,7 @@ import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.Storage
 import com.calypsan.listenup.client.navigation.TimeZonePicker
 import com.calypsan.listenup.client.navigation.TimeZoneSettings
+import com.calypsan.listenup.client.navigation.tvRoutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -42,6 +43,10 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     snackbarHostState: SnackbarHostState,
 ) {
     entry<Settings> {
+        tvRoutes()?.let { routes ->
+            TvSettingsEntry(routes)
+            return@entry
+        }
         SettingsScreen(
             showDynamicColors = LocalContext.current.supportsDynamicColor(),
             showAssistantAccess = supportsAssistantFunctions(LocalContext.current),
@@ -121,18 +126,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
             },
         )
     }
-    entry<Licenses> {
-        com.calypsan.listenup.client.features.settings.LicensesScreen(
-            onNavigateBack = { backStack.popFrom(Licenses) },
-            onLicenseClick = { uniqueId -> backStack.add(LicenseDetail(uniqueId)) },
-        )
-    }
-    entry<LicenseDetail> { args ->
-        com.calypsan.listenup.client.features.settings.LicenseDetailScreen(
-            uniqueId = args.uniqueId,
-            onNavigateBack = { backStack.popFrom(args) },
-        )
-    }
+    licenseEntries(backStack)
     entry<Storage> {
         com.calypsan.listenup.client.features.settings.StorageScreen(
             onNavigateBack = {
@@ -159,6 +153,29 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
         TimeZonePickerScreen(
             onBack = { backStack.popFrom(TimeZonePicker) },
             onPicked = { backStack.popFrom(TimeZonePicker) },
+        )
+    }
+}
+
+private fun EntryProviderScope<NavKey>.licenseEntries(backStack: NavBackStack<NavKey>) {
+    entry<Licenses> {
+        tvRoutes()?.let { routes ->
+            TvLicensesEntry(routes)
+            return@entry
+        }
+        com.calypsan.listenup.client.features.settings.LicensesScreen(
+            onNavigateBack = { backStack.popFrom(Licenses) },
+            onLicenseClick = { uniqueId -> backStack.add(LicenseDetail(uniqueId)) },
+        )
+    }
+    entry<LicenseDetail> { args ->
+        tvRoutes()?.let { routes ->
+            TvLicenseEntry(routes = routes, page = args)
+            return@entry
+        }
+        com.calypsan.listenup.client.features.settings.LicenseDetailScreen(
+            uniqueId = args.uniqueId,
+            onNavigateBack = { backStack.popFrom(args) },
         )
     }
 }

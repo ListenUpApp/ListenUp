@@ -63,7 +63,7 @@ enum SettingsFixture {
             themeMode: .system,
             dynamicColorsEnabled: false, autoRewindEnabled: true, wifiOnlyDownloads: true, hapticFeedbackEnabled: true,
             ignoreTitleArticles: true, hideSingleBookSeries: false, serverUrl: "https://books.example",
-            serverVersion: "0.9.21", appVersion: "0.9.21"
+            serverName: nil, serverVersion: "0.9.21", appVersion: "0.9.21"
         )
     }
 

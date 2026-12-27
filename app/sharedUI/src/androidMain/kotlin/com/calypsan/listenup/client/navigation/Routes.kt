@@ -499,6 +499,16 @@ data class LicenseDetail(
 ) : Route
 
 /**
+ * Search on a television, which has a page of its own for it. Elsewhere search opens over the shell.
+ *
+ * @property words What to search for at once, or nothing to begin with an empty field.
+ */
+@Serializable
+data class TvSearch(
+    val words: String = "",
+) : Route
+
+/**
  * Storage screen - manage downloaded audiobook files.
  */
 @Serializable

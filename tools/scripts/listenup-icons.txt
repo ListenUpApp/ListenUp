@@ -20,6 +20,7 @@ AutoAwesome               | auto_awesome           | 0 | false
 AutoAwesomeFilled         | auto_awesome           | 1 | false
 AutoStories               | auto_stories           | 0 | false
 AutoStoriesFilled         | auto_stories           | 1 | false
+Backspace                 | backspace              | 0 | true
 Backup                    | backup                 | 0 | false
 Badge                     | badge                  | 0 | false
 BedtimeFilled             | bedtime                | 1 | false
@@ -157,6 +158,8 @@ MailOutline               | mail                   | 0 | false
 ManageSearch              | manage_search          | 0 | true
 MenuBook                  | menu_book              | 0 | true
 MenuBookFilled            | menu_book              | 1 | true
+MicFilled                 | mic                    | 1 | false
+MicOffFilled              | mic_off                | 1 | false
 Mood                      | mood                   | 0 | false
 MoodFilled                | mood                   | 1 | false
 MoreVert                  | more_vert              | 0 | false

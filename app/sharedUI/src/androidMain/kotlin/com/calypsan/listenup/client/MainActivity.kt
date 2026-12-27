@@ -395,7 +395,7 @@ class MainActivity : ComponentActivity() {
 
             ShortcutActions.SEARCH -> {
                 logger.debug { "Received SEARCH shortcut action" }
-                shortcutActionManager.setPendingAction(ShortcutAction.Search)
+                shortcutActionManager.setPendingAction(ShortcutAction.Search())
             }
 
             ShortcutActions.SLEEP_TIMER -> {

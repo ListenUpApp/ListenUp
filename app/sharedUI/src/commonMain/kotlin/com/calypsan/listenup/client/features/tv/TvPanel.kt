@@ -11,7 +11,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.border
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -152,6 +156,8 @@ internal fun TvPanel(
  *
  * @param under What choosing it does, where the name doesn't say.
  * @param end A few words at its far end.
+ * @param resting What it stands on without the focus: the colour of whatever is around it.
+ * @param isChosen Whether it is the one in use, which has a tick. Null where there is nothing to choose.
  */
 @Composable
 internal fun TvListRow(
@@ -161,6 +167,9 @@ internal fun TvListRow(
     under: String? = null,
     icon: ImageVector? = null,
     end: String? = null,
+    resting: Color = MaterialTheme.colorScheme.surfaceContainer,
+    maxLines: Int = Int.MAX_VALUE,
+    isChosen: Boolean? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
@@ -171,23 +180,41 @@ internal fun TvListRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer), RowShape)
+                .background(focusContainer(isFocused, resting = resting), RowShape)
                 .clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                .semantics { if (isChosen != null) selected = isChosen }
                 .heightIn(min = 48.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = RowInset, vertical = 8.dp),
     ) {
-        if (icon !=
-            null
-        ) {
+        if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(text, style = TvText.body, color = content)
+            Text(
+                text = text,
+                style = TvText.body,
+                color = content,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (under != null) Text(under, style = TvText.small, color = content.copy(alpha = UNDER_ALPHA))
         }
         if (end != null) Text(end, style = TvText.small, color = content)
+        if (isChosen == true) {
+            Icon(
+                imageVector = ListenUpIcons.Check,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
+
+private val RowInset = 14.dp
+
+/** Lets the words of the rows in here stand under the heading above them, rather than their edges. */
+internal fun Modifier.outdent(): Modifier = offset(x = -RowInset)
 
 private val RowShape = RoundedCornerShape(16.dp)
 private const val UNDER_ALPHA = 0.72f

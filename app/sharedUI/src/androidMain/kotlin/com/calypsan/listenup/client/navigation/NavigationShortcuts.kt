@@ -93,7 +93,7 @@ internal suspend fun handleShortcutAction(
     playback: ShortcutPlayback,
     backStack: NavBackStack<NavKey>,
     onSelectShellDestination: (ShellDestination) -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: (words: String) -> Unit,
     holdsUnsavedWork: () -> Boolean,
 ) {
     val showLibrary: () -> Unit = {
@@ -122,7 +122,9 @@ internal suspend fun handleShortcutAction(
 
         is ShortcutAction.Search -> {
             playback.collapse()
-            if (showLibraryUnlessWorkHeld(backStack, onSelectShellDestination, holdsUnsavedWork())) onOpenSearch()
+            if (showLibraryUnlessWorkHeld(backStack, onSelectShellDestination, holdsUnsavedWork())) {
+                onOpenSearch(action.words)
+            }
         }
 
         is ShortcutAction.NavigateToBook,
@@ -246,7 +248,7 @@ internal fun ShortcutAction.screensAboveShell(): List<Route> =
 
         ShortcutAction.Resume,
         is ShortcutAction.PlayBook,
-        ShortcutAction.Search,
+        is ShortcutAction.Search,
         is ShortcutAction.SleepTimer,
         ShortcutAction.OpenLibrary,
         -> []
@@ -367,7 +369,7 @@ internal fun shortcutActionDispatcher(
     nowPlayingViewModel: PlayerViewModel,
     backStack: NavBackStack<NavKey>,
     onSelectShellDestination: (ShellDestination) -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: (words: String) -> Unit,
     holdsUnsavedWork: () -> Boolean,
 ): (ShortcutAction) -> Unit =
     { action ->
@@ -397,7 +399,7 @@ internal fun ShortcutActionEffect(
     nowPlayingViewModel: PlayerViewModel,
     backStack: NavBackStack<NavKey>,
     onSelectShellDestination: (ShellDestination) -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: (words: String) -> Unit,
     holdsUnsavedWork: () -> Boolean,
 ) {
     val pendingAction by shortcutActionManager.pendingAction.collectAsStateWithLifecycle()

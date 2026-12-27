@@ -38,10 +38,20 @@ class ShortcutActionHandlingTest :
             runTest {
                 val harness = Harness(recentBooks = [])
 
-                harness.handle(ShortcutAction.Search)
+                harness.handle(ShortcutAction.Search())
 
                 harness.searchRequests shouldBe 1
                 harness.selectedDestinations shouldBe [ShellDestination.Library]
+            }
+        }
+
+        test("Search opens with the words it was given") {
+            runTest {
+                val harness = Harness(recentBooks = [])
+
+                harness.handle(ShortcutAction.Search(words = "holmes"))
+
+                harness.searches shouldBe ["holmes"]
             }
         }
 
@@ -112,7 +122,7 @@ class ShortcutActionHandlingTest :
             runTest {
                 val harness = Harness(recentBooks = [], stack = [Shell, BookEdit("a")], holdsUnsavedWork = true)
 
-                harness.handle(ShortcutAction.Search)
+                harness.handle(ShortcutAction.Search())
 
                 harness.stack shouldBe [Shell, BookEdit("a")]
                 harness.selectedDestinations shouldBe []
@@ -143,7 +153,7 @@ class ShortcutActionHandlingTest :
             runTest {
                 val harness = Harness(recentBooks = [])
 
-                harness.handle(ShortcutAction.Search)
+                harness.handle(ShortcutAction.Search())
 
                 harness.playback.events shouldBe ["collapse"]
                 harness.searchRequests shouldBe 1
@@ -229,7 +239,8 @@ private class Harness(
 ) {
     val playback = RecordingPlayback(activeBookId)
     val selectedDestinations = mutableListOf<ShellDestination>()
-    var searchRequests = 0
+    val searches = mutableListOf<String>()
+    val searchRequests: Int get() = searches.size
     private val backStack = NavBackStack<NavKey>(*stack.toTypedArray())
     val stack: List<NavKey> get() = backStack.toList()
     private val home = FakeHome(recentBooks)
@@ -241,7 +252,7 @@ private class Harness(
             playback = playback,
             backStack = backStack,
             onSelectShellDestination = { selectedDestinations += it },
-            onOpenSearch = { searchRequests++ },
+            onOpenSearch = { searches += it },
             holdsUnsavedWork = { holdsUnsavedWork },
         )
     }

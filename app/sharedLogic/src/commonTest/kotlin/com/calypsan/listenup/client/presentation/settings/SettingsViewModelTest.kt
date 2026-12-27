@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import io.kotest.matchers.types.shouldBeInstanceOf
 import com.calypsan.listenup.core.error.ErrorBus
 import com.calypsan.listenup.core.SecureStorageUnavailableException
+import com.calypsan.listenup.api.dto.ServerInfo
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ThemeMode
 import com.calypsan.listenup.client.domain.repository.InstanceRepository
@@ -396,6 +397,28 @@ class SettingsViewModelTest :
             val viewModel = createFixture().build()
 
             viewModel.state.value.appVersion shouldBe BUILD_VERSION
+        }
+
+        test("the state names the server and its version once it answers") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.instanceRepository.getServerInfo() } returns
+                    AppResult.Success(
+                        ServerInfo(
+                            name = "Home",
+                            version = "0.21.4",
+                            apiVersion = "v1",
+                            setupRequired = false,
+                            instanceId = "instance-1",
+                        ),
+                    )
+
+                val viewModel = fixture.build()
+                advanceUntilIdle()
+
+                viewModel.state.value.serverName shouldBe "Home"
+                viewModel.state.value.serverVersion shouldBe "0.21.4"
+            }
         }
 
         // ========== Init / Loading Tests ==========

@@ -123,6 +123,8 @@ internal data class TvHomeActions(
 /**
  * Home on a television: what was being listened to, large and already in focus, and a few rows of books under it.
  * No menu stands at the side, for there are only three other places to go and they are at the top.
+ *
+ * @param hasMicrophone Whether search can be spoken to, which the search bar then shows.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -132,6 +134,7 @@ internal fun TvHomeScreen(
     isPlaying: Boolean,
     actions: TvHomeActions,
     isCovered: Boolean = false,
+    hasMicrophone: Boolean = false,
 ) {
     val places = rememberTvPlaces()
     val scroll = rememberScrollState()
@@ -182,6 +185,7 @@ internal fun TvHomeScreen(
                     person = person,
                     actions = actions,
                     openFace = { isFaceOpen = true },
+                    hasMicrophone = hasMicrophone,
                 )
                 Page(
                     content = content,
@@ -376,6 +380,7 @@ private fun TopBar(
     person: TvPerson?,
     actions: TvHomeActions,
     openFace: () -> Unit,
+    hasMicrophone: Boolean,
 ) {
     val place = places.itemOf(TOP_BAR, [SEARCH, LIBRARY, FACE])
 
@@ -391,6 +396,7 @@ private fun TopBar(
     ) {
         SearchBar(
             onClick = actions.search,
+            hasMicrophone = hasMicrophone,
             modifier = Modifier.weight(1f).inBar(SEARCH, RowEnds(isFirst = true, isLast = false)),
         )
         RemoteButton(
@@ -413,6 +419,7 @@ private fun TopBar(
 @Composable
 private fun SearchBar(
     onClick: () -> Unit,
+    hasMicrophone: Boolean,
     modifier: Modifier,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -441,7 +448,16 @@ private fun SearchBar(
             color = content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (hasMicrophone) {
+            Icon(
+                imageVector = ListenUpIcons.MicFilled,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 

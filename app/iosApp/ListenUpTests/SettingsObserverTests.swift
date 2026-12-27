@@ -87,6 +87,7 @@ struct SettingsObserverTests {
             ignoreTitleArticles: false,
             hideSingleBookSeries: false,
             serverUrl: "https://books.example",
+            serverName: nil,
             serverVersion: "0.9.8",
             appVersion: "0.9.9"
         )
@@ -120,6 +121,7 @@ struct SettingsObserverTests {
             ignoreTitleArticles: index == 3,
             hideSingleBookSeries: index == 4,
             serverUrl: nil,
+            serverName: nil,
             serverVersion: nil,
             appVersion: "1.0.0"
         )
@@ -214,6 +216,7 @@ struct SettingsObserverTests {
             ignoreTitleArticles: true,
             hideSingleBookSeries: true,
             serverUrl: nil,
+            serverName: nil,
             serverVersion: nil,
             appVersion: "1.0.0"
         ))

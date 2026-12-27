@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.navigation.TvRoutes
+import com.calypsan.listenup.client.navigation.TvSearch
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,7 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.components.UserAvatar
-import com.calypsan.listenup.client.design.util.PlatformBackHandler
+import com.calypsan.listenup.client.features.tv.canHear
+import androidx.compose.ui.platform.LocalContext
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
@@ -38,18 +40,11 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-/**
- * Shows a television's Home or Library and returns true. While search is wanted it returns false, and Back leads Home
- * from the shell that is shown instead.
- */
+/** A television's Home or Library, whichever they are on. */
 @Composable
-internal fun showsTvPage(routes: TvRoutes): Boolean {
+internal fun TvShellEntry(routes: TvRoutes) {
     // Outside the condition, so that coming back lands on the book they left from.
     val places = rememberSaveableStateHolder()
-    if (routes.isSearching) {
-        PlatformBackHandler(enabled = true, onBack = routes::openHome)
-        return false
-    }
     val destination = routes.shell.currentDestination()
     places.SaveableStateProvider(destination.route) {
         when (destination) {
@@ -59,24 +54,16 @@ internal fun showsTvPage(routes: TvRoutes): Boolean {
 
             // Discover has no page here: what others listen to is on Home.
             ShellDestination.Home, ShellDestination.Discover -> {
-                TvHomeEntry(
-                    routes = routes,
-                    openSearch = {
-                        routes.shell.onDestinationChange(ShellDestination.Library)
-                        routes.shell.onOpenSearch()
-                    },
-                )
+                TvHomeEntry(routes)
             }
         }
     }
-    return true
 }
 
 /** Home on a television, over the same view models as every other Home. */
 @Composable
 private fun TvHomeEntry(
     routes: TvRoutes,
-    openSearch: () -> Unit,
     home: HomeViewModel = koinViewModel(),
     discover: DiscoverViewModel = koinViewModel(),
     users: UserRepository = koinInject(),
@@ -97,6 +84,8 @@ private fun TvHomeEntry(
     val name = profiles?.run { firstName.ifBlank { null } }
     val profileEntry = profileMenuEntry(backStack, player)
     val activity = LocalActivity.current
+    val context = LocalContext.current
+    val hasMicrophone = remember(context) { context.canHear() }
 
     val content =
         remember(homeState, fresh, recent, others, loaded) {
@@ -124,9 +113,10 @@ private fun TvHomeEntry(
                 },
             isPlaying = isPlaying,
             isCovered = isPlayerOpen && book != null,
+            hasMicrophone = hasMicrophone,
             actions =
                 TvHomeActions(
-                    search = openSearch,
+                    search = { backStack.add(TvSearch()) },
                     library = routes::openLibrary,
                     settings = { backStack.add(Settings) },
                     tryAgain = {

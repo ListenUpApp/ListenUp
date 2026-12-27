@@ -45,6 +45,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import com.calypsan.listenup.client.data.repository.ShortcutAction
+import com.calypsan.listenup.client.data.repository.ShortcutActionManager
+import com.calypsan.listenup.client.device.DeviceContext
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
 import org.koin.core.context.GlobalContext
@@ -435,6 +438,11 @@ class PlaybackService :
                             loadedBookRepository = loadedBookRepository,
                             transport = this,
                             failedStartReasons = failedStartReasons,
+                            // A television is looked at while it is spoken to; a car and a phone in a pocket aren't.
+                            showMatches = { words ->
+                                get<DeviceContext>().isLeanback &&
+                                    get<ShortcutActionManager>().offerToScreen(ShortcutAction.Search(words))
+                            },
                         ),
                     carSignIn = carSignIn,
                     serviceScope = serviceScope,

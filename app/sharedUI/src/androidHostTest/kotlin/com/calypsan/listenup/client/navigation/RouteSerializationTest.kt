@@ -121,6 +121,7 @@ internal fun sampleRoutes(): List<Route> =
         add(NotificationSettings())
         add(Licenses)
         add(LicenseDetail(uniqueId = "test-license-id"))
+        add(TvSearch(words = "holmes"))
         add(Storage)
         add(HardcoverSettings())
         add(HardcoverMatch(bookId = "test-book-id"))
