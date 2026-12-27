@@ -3378,6 +3378,7 @@ One beautiful library.</string>
     <string name="tag_no_books">No books with this tag.</string>
     <string name="tag_title_fallback">Tag</string>
     <string name="tag_unavailable_title">Tag unavailable</string>
+    <string name="tv_ai_narrated_and_length">Narrated by AI · %1$s</string>
     <string name="tv_arriving">Your library is arriving</string>
     <string name="tv_back_to_place">Back to where I was</string>
     <string name="tv_book_and_series">Book %1$s · %2$s</string>

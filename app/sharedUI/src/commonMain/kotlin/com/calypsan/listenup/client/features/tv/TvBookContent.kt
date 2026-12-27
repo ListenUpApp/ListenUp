@@ -5,10 +5,15 @@ import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
 
-/** What a book's page says. */
+/**
+ * What a book's page says.
+ *
+ * @property narratedByAi Whether an AI voice reads it; the book then names no narrator.
+ */
 internal data class TvBookContent(
     val book: TvBook,
     val narrators: String?,
+    val narratedByAi: Boolean,
     val durationMs: Long,
     val series: TvBookSeries?,
     val description: String?,
@@ -54,6 +59,7 @@ internal fun BookDetailUiState.Ready.onTelevision(series: SeriesDetailUiState): 
                 coverHash = book.coverHash,
             ),
         narrators = narrators.ifBlank { null },
+        narratedByAi = book.narratedByAi,
         durationMs = book.duration,
         series =
             seriesPaths.firstOrNull()?.let { path ->

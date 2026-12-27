@@ -3541,6 +3541,7 @@
     "in_series_unnumbered": "Part of %1$s",
     "series_and_finished": "%1$s · Finished",
     "narrated_and_length": "Narrated by %1$s · %2$s",
+    "ai_narrated_and_length": "Narrated by AI · %1$s",
     "resume_left": "Resume · %1$s left",
     "published": "Published %1$s",
     "more": "More",

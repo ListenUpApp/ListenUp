@@ -37148,6 +37148,17 @@
         }
       }
     },
+    "tv.ai_narrated_and_length": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrated by AI · %1$@"
+          }
+        }
+      }
+    },
     "tv.arriving": {
       "extractionState": "manual",
       "localizations": {
