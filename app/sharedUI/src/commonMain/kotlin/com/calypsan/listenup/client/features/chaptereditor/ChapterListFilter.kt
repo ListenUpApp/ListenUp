@@ -20,6 +20,8 @@ internal fun List<NumberedChapter>.matching(query: String): List<NumberedChapter
 
     val asNumber = trimmed.toIntOrNull()
     return filter { numbered ->
-        numbered.chapter.title.contains(trimmed, ignoreCase = true) || numbered.number == asNumber
+        // A chapter shown as its part's header has no number, so a query that isn't one must not match it.
+        numbered.chapter.title.contains(trimmed, ignoreCase = true) ||
+            (asNumber != null && numbered.number == asNumber)
     }
 }
