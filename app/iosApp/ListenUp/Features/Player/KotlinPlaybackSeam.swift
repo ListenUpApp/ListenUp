@@ -69,7 +69,7 @@ final class KotlinHeldParts: HeldPartProviding {
     }
 }
 
-/// Bridges `PlaybackPreferences' reactive skip-interval `Flow<Int>`s into native
+/// Bridges `PlaybackPreferences`' reactive skip-interval `Flow<Int>`s into native
 /// `AsyncStream<Int>`s. The shared store emits the current value on first collect and
 /// re-emits on every write (from any surface), so the player tracks the setting live.
 final class KotlinSkipIntervalProviding: SkipIntervalProviding {

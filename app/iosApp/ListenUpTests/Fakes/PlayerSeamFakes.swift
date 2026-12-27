@@ -1,4 +1,5 @@
 import Foundation
+import ListenupContract
 @testable import ListenUp
 @preconcurrency import Shared
 
