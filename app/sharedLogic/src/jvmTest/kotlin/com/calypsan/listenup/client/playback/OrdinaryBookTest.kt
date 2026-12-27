@@ -15,6 +15,12 @@ import kotlinx.coroutines.test.runCurrent
 class OrdinaryBookTest :
     FunSpec({
         [false, true].forEach { serviceSaves ->
+            val playsFromTheStart =
+                if (serviceSaves) {
+                    "load, speed, seek 0, play, restarted 0, started 0, shows Playing"
+                } else {
+                    "load, speed, play, restarted 0, started 0, shows Playing"
+                }
             context(if (serviceSaves) "where a service saves, as on Android," else "where the manager saves,") {
                 test("played in the app, paused and played again") {
                     ordinarySpec(serviceSaves) {
@@ -113,6 +119,37 @@ class OrdinaryBookTest :
                     }
                 }
 
+                test("heard to its end, and played again") {
+                    ordinarySpec(serviceSaves) {
+                        isPlaying()
+                        reachesTheEnd()
+                        happens() shouldBe if (serviceSaves) "finished, finished, shows Finished" else "finished, shows Finished"
+                        app.playPause()
+                        happens() shouldBe playsFromTheStart
+                    }
+                }
+
+                test("paused in its end credits, and played again") {
+                    ordinarySpec(serviceSaves) {
+                        isPlaying()
+                        rig.player.advancePosition(TALES_MS - 30_000)
+                        val _ = happens()
+                        app.playPause()
+                        happens() shouldBe "pause, finished, shows Finished"
+                        app.playPause()
+                        happens() shouldBe playsFromTheStart
+                    }
+                }
+
+                test("opened again long after it was finished") {
+                    ordinarySpec(serviceSaves) {
+                        rig.finishTales()
+                        happens() shouldBe "finished, shows nothing"
+                        app.playBook(tales, null)
+                        happens() shouldBe playsFromTheStart
+                    }
+                }
+
                 test("closed while it plays, and closed while it is paused") {
                     ordinarySpec(serviceSaves) {
                         isPlaying()
@@ -162,6 +199,13 @@ private class OrdinaryBook(
         isPlaying()
         app.playPause()
         val _ = happens()
+    }
+
+    /** The player runs out of audio where the book ends. */
+    fun reachesTheEnd() {
+        rig.player.advancePosition(TALES_MS)
+        val _ = happens()
+        rig.player.emitState(PlaybackState.Ended)
     }
 
     /** What has happened since this was last asked: the player's commands, the saves, the errors, and what is shown. */

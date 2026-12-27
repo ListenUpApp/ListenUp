@@ -27,6 +27,7 @@ internal class SilentPlayer(
     private var queues = 0
     private var isWanted = false
     private var isReady = false
+    private var isOver = false
     private var speed = 1f
     private var failure: PlaybackException? = null
 
@@ -51,7 +52,13 @@ internal class SilentPlayer(
             .setContentPositionMs { placeMs }
             .setPlaybackParameters(PlaybackParameters(speed))
             .setPlayWhenReady(isWanted, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setPlaybackState(if (isReady && queue.isNotEmpty()) Player.STATE_READY else Player.STATE_IDLE)
+            .setPlaybackState(
+                when {
+                    !isReady || queue.isEmpty() -> Player.STATE_IDLE
+                    isOver -> Player.STATE_ENDED
+                    else -> Player.STATE_READY
+                },
+            )
             .setPlayerError(failure)
             .build()
 
@@ -62,6 +69,13 @@ internal class SilentPlayer(
         invalidateState()
     }
 
+    /** The audio has run out. */
+    fun ends() {
+        placeMs = fileMs
+        isOver = true
+        invalidateState()
+    }
+
     override fun handleSetMediaItems(
         mediaItems: List<MediaItem>,
         startIndex: Int,
@@ -69,6 +83,7 @@ internal class SilentPlayer(
     ): ListenableFuture<*> {
         queue = mediaItems
         queues++
+        isOver = false
         placeMs = startPositionMs.coerceAtLeast(0L)
         return told("queue ${mediaItems.joinToString { it.mediaId }} at $placeMs")
     }
@@ -99,6 +114,7 @@ internal class SilentPlayer(
         seekCommand: Int,
     ): ListenableFuture<*> {
         placeMs = positionMs.coerceAtLeast(0L)
+        isOver = false
         return told("seek $placeMs")
     }
 

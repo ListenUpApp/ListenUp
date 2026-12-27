@@ -94,6 +94,39 @@ class OrdinaryBookInServiceTest {
         }
 
     @Test
+    fun `heard to its end, and played again by a headset`() =
+        serviceSpec {
+            appPlays(TALES)
+            heard(5_000)
+            val _ = happened()
+            player.ends()
+            settle()
+            happened() shouldBe "tales finished, tales finished"
+            headsetPlays()
+            happened() shouldBe "seek 0, tales restarted 0, tales started 0, play"
+        }
+
+    @Test
+    fun `paused in its end credits, and played again`() =
+        serviceSpec {
+            appPlays(TALES)
+            heard(TALES_LENGTH_MS - 630_000)
+            val _ = happened()
+            headsetPauses()
+            happened() shouldBe "pause, tales finished"
+            headsetPlays()
+            happened() shouldBe "play, tales started 7170000"
+        }
+
+    @Test
+    fun `finished, and started again by the app`() =
+        serviceSpec {
+            rows.getValue(TALES).markFinished()
+            appPlays(TALES, PlaybackStart.At(0))
+            happened() shouldBe "queue af-tales at 0, prepare, play, tales restarted 0, tales started 0"
+        }
+
+    @Test
     fun `closed while it plays`() =
         serviceSpec {
             appPlays(TALES)
