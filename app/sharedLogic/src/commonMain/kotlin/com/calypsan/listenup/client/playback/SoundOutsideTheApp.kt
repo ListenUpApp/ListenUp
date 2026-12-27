@@ -68,8 +68,17 @@ internal class SoundOutsideTheApp(
      * another name than the one that was chosen, so nothing here touches it. For the session's lifetime.
      */
     suspend fun followName() =
-        combine(engine.phase, stage, engine.error, engine.positionMs) { phase, stage, error, _ ->
-            if (stage !is SessionStage.Engine) engineFailure = null else if (error != null) engineFailure = error
+        combine(
+            flow = engine.phase,
+            flow2 = stage,
+            flow3 = engine.error,
+            flow4 = engine.positionMs,
+        ) { phase, stage, error, _ ->
+            if (stage !is SessionStage.Engine) {
+                engineFailure = null
+            } else if (error != null) {
+                engineFailure = error
+            }
             stage?.takeIf { phase.isSounding }
         }.collect { sounding ->
             when (sounding) {
@@ -110,9 +119,12 @@ internal class SoundOutsideTheApp(
     private fun whyNotLoaded(sounding: SessionStage): AppError? =
         when (sounding) {
             is SessionStage.Failed -> sounding.error
+
             is SessionStage.Idle -> (loadedNow()?.phase as? PlayerPhase.Unavailable)?.reason
+
             // The player couldn't be reached: the engine says so, though the load is over.
             is SessionStage.Engine -> engineFailure
+
             is SessionStage.Preparing, is SessionStage.Gone -> null
         }
 }

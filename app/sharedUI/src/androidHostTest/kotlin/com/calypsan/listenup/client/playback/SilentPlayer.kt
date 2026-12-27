@@ -58,8 +58,7 @@ internal class SilentPlayer(
                     isOver -> Player.STATE_ENDED
                     else -> Player.STATE_READY
                 },
-            )
-            .setPlayerError(failure)
+            ).setPlayerError(failure)
             .build()
 
     /** The network goes, and takes the sound with it. */
