@@ -302,7 +302,9 @@ class ChapterEditorViewModel(
         editHeadings { chapters, _ ->
             val placed =
                 chapters.withRenamedMarker(chapterId, tier, title).withMovedMarker(chapterId, tier, toChapterId)
-            trackBelow?.takeIf { isKept }?.let { placed.withPartOpening(toChapterId, it) } ?: placed
+            // A move onto a chapter that already opens a part is refused, and the choice was for the track it would have had.
+            val isRefused = toChapterId != chapterId && placed.any { it.id == chapterId && it.partTitle != null }
+            trackBelow?.takeIf { isKept && !isRefused }?.let { placed.withPartOpening(toChapterId, it) } ?: placed
         }
     }
 

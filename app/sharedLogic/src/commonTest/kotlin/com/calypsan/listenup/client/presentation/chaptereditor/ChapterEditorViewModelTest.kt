@@ -1056,6 +1056,23 @@ class ChapterEditorViewModelTest :
             }
         }
 
+        test("a marker that can't move onto another part's track leaves that part's choice alone") {
+            val [vm, _, _] = rig(initial = chapters(0L, 300_000L).map { it.copy(partTitle = "Part ${it.id}") })
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    awaitEditing()
+
+                    vm.saveMarker("c0", ChapterMarkerTier.Part, "Part 1", toChapterId = "c1", trackBelow = PartOpening.MERGED)
+
+                    val after = awaitEditing().chapters
+                    after.map { it.partTitle } shouldBe ["Part 1", "Part c1"]
+                    after.map { it.partOpening } shouldBe [PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
         test("on a server that can't keep a choice nothing can be chosen, and the part can still be edited") {
             val old = FakeFeatureAvailabilities()
             val needsNewer = FeatureAvailability.NeedsNewerServer(null, serverVersion = "0.9.21", isAdmin = true)
