@@ -22,9 +22,46 @@ import org.robolectric.shadows.ShadowSystemClock
 
 private const val STATED_MS = 2_000L
 
-/** What comes after a part that ended with its file, on the player Android really uses. */
+/** The end of a part at the end of a file, and what comes after it, on the player Android really uses. Nothing polls it. */
 @RunWith(RobolectricTestRunner::class)
 class PartGoesOnTest {
+    @Test
+    fun `it stops at its end`() = stopsAfterAFileOf(STATED_MS)
+
+    @Test
+    fun `it stops at its end when its file is shorter than the book says`() = stopsAfterAFileOf(STATED_MS - 50)
+
+    @Test
+    fun `a part of several files plays past the end of the first, and stops at its own`() {
+        val rig = TwoFilesRig(STATED_MS - 50)
+        try {
+            val both = part(startMs = 0, endMs = STATED_MS + STATED_MS / 2)
+            rig.playing = both
+            rig.player.seekTo(0, STATED_MS - 500)
+            rig.player.play()
+            rig.runUntil { rig.player.currentMediaItemIndex == 1 && rig.player.currentPosition > 200 }
+            rig.player.playWhenReady shouldBe true
+            rig.runUntil { !rig.player.playWhenReady }
+            rig.bookRelativePositionMs() shouldBe both.stopMs
+        } finally {
+            rig.player.release()
+        }
+    }
+
+    @Test
+    fun `the book itself plays past the end of a file`() {
+        val rig = TwoFilesRig(STATED_MS - 50)
+        try {
+            rig.playing = null
+            rig.player.seekTo(0, STATED_MS - 500)
+            rig.player.play()
+            rig.runUntil { rig.player.currentMediaItemIndex == 1 && rig.player.currentPosition > 200 }
+            rig.player.playWhenReady shouldBe true
+        } finally {
+            rig.player.release()
+        }
+    }
+
     @Test
     fun `it plays the next file`() = goesOnAfterAFileOf(STATED_MS)
 
@@ -62,6 +99,23 @@ class PartGoesOnTest {
                     override fun getCurrentPosition(): Long = 1_400
                 }
             pausedPastItsGuess.placeIn(rig.timeline, rig.playing) shouldBe 1_400
+        } finally {
+            rig.player.release()
+        }
+    }
+
+    private fun stopsAfterAFileOf(fileMs: Long) {
+        val rig = TwoFilesRig(fileMs)
+        try {
+            rig.player.seekTo(0, STATED_MS - 500)
+            rig.player.play()
+            rig.runUntil { !rig.player.playWhenReady }
+            // Where the player put the seek to the end is known a moment later.
+            rig.runUntil { rig.player.playbackState == Player.STATE_READY && !rig.player.isLoading }
+            rig.player.currentMediaItemIndex shouldBe 0
+            rig.bookRelativePositionMs() shouldBe STATED_MS - 1
+            // Left alone, the player goes on to the end of the next file, which is as long as this one.
+            rig.heardOfTheNextFileMs shouldBeLessThan STATED_MS / 4
         } finally {
             rig.player.release()
         }
@@ -117,6 +171,9 @@ private class TwoFilesRig(
                 ],
         )
 
+    var heardOfTheNextFileMs = 0L
+        private set
+
     /** What a headset, the lock screen and a car see of the player. */
     val session =
         ChapterWindowPlayer(
@@ -126,7 +183,7 @@ private class TwoFilesRig(
             strings = { SystemStrings.ENGLISH_FALLBACK },
             playingPart = { playing },
         )
-    private val partEnd = PartEnd(this, timeline = { timeline }, wakeAt = { _, _, _ -> {} }, publish = {})
+    private val partEnd = PartEnd(this, timeline = { timeline }, wakeAt = player::wakeAt, publish = {})
 
     init {
         player.addListener(partEnd)
@@ -136,11 +193,11 @@ private class TwoFilesRig(
         player.prepare()
     }
 
-    /** Lets time pass, with the position polled as the service does, until [isReached]. */
+    /** Lets time pass until [isReached]. */
     fun runUntil(isReached: () -> Boolean) {
         repeat(3_000) {
             shadowOf(Looper.getMainLooper()).idle()
-            partEnd.check()
+            if (player.currentMediaItemIndex == 1) heardOfTheNextFileMs = maxOf(heardOfTheNextFileMs, player.currentPosition)
             if (isReached()) return
             ShadowSystemClock.advanceBy(Duration.ofMillis(10))
             // The player works on a thread of its own.

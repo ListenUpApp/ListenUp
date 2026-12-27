@@ -113,6 +113,20 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
+    fun `a part whose file ran out short of the length the book gives it is kept at its end`() =
+        withRig {
+            val first = part(startMs = 0, endMs = LATER_PLACE_MS).copy(bookId = BOOK)
+            playingPart = first
+            timeline.value = twoFiles(firstMs = LATER_PLACE_MS)
+            plays()
+            fileMs = LATER_PLACE_MS - 50
+            playerPositionMs = fileMs - 1
+            pauses()
+
+            positions.row.positionMs shouldBe first.stopMs
+        }
+
+    @Test
     fun `a part paused on the way is let go of like any pause`() =
         withRig {
             playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
@@ -490,6 +504,16 @@ private fun withRig(
     }
 }
 
+private fun twoFiles(firstMs: Long) =
+    PlaybackTimeline.build(
+        bookId = BOOK,
+        files =
+            [
+                TimelineFileInput("af-1", "1.mp3", "mp3", firstMs, 1L, null, "https://s/1"),
+                TimelineFileInput("af-2", "2.mp3", "mp3", DURATION_MS - firstMs, 1L, null, "https://s/2"),
+            ],
+    )
+
 /** The bookkeeper as the service wires it, over a player and an active book the test moves. */
 private class BookkeeperRig(
     val test: TestScope,
@@ -501,6 +525,10 @@ private class BookkeeperRig(
     var isPlayWanted = true
     private var playerState = Player.STATE_READY
     var playerPositionMs = SAVED_PLACE_MS
+
+    /** How long the player finds the playing file to be. */
+    var fileMs = DURATION_MS
+    val timeline = MutableStateFlow<PlaybackTimeline?>(null)
     val positions = OneBookPositions(isFinished)
 
     /** The book whose listen a failure broke off, as the app's session tells it. */
@@ -531,7 +559,7 @@ private class BookkeeperRig(
             every { playWhenReady } calls { isPlayWanted }
             every { playbackState } calls { playerState }
             every { currentPosition } calls { playerPositionMs }
-            every { duration } returns DURATION_MS
+            every { duration } calls { fileMs }
             every { playbackParameters } returns PlaybackParameters(1.0f)
             every { seekTo(any<Int>(), any<Long>()) } calls { seekedTo(it.arg(1)) }
             every { seekTo(any<Long>()) } calls { seekedTo(it.arg(0)) }
@@ -554,7 +582,7 @@ private class BookkeeperRig(
     private val playbackManager =
         mock<PlaybackManager> {
             every { currentBookId } returns knownBook
-            every { currentTimeline } returns MutableStateFlow(null)
+            every { currentTimeline } returns timeline
         }
 
     val bookkeeper =

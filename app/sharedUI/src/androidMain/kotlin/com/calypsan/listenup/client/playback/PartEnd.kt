@@ -1,7 +1,9 @@
 package com.calypsan.listenup.client.playback
 
+import android.os.Looper
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.ExoPlayer
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 
 /**
@@ -53,12 +55,16 @@ internal class PartEnd(
         reason: Int,
     ) = watchForTheEnd()
 
-    /** A seek that would leave the part goes to its nearest end instead. */
+    /**
+     * A seek that would leave the part goes to its nearest end instead. A file shorter than the book says is over before
+     * the player gets to where it is woken, so the change to the next file is looked at too.
+     */
     override fun onPositionDiscontinuity(
         oldPosition: Player.PositionInfo,
         newPosition: Player.PositionInfo,
         reason: Int,
     ) {
+        if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) check()
         if (reason != Player.DISCONTINUITY_REASON_SEEK) return
         val part = transport.playingPart() ?: return
         val positionMs = transport.bookRelativePositionMs()
@@ -95,4 +101,20 @@ internal class PartEnd(
         val target = timeline()?.resolve(bookPositionMs) ?: return
         transport.activeTransportPlayer()?.seekTo(target.mediaItemIndex, target.positionInFileMs)
     }
+}
+
+/** Asks the player to call [onReached] as it plays past that place, and answers how to call that off. */
+internal fun ExoPlayer.wakeAt(
+    mediaItemIndex: Int,
+    positionInFileMs: Long,
+    onReached: () -> Unit,
+): () -> Unit {
+    if (mediaItemIndex >= mediaItemCount) return {}
+    val message =
+        createMessage { _, _ -> onReached() }
+            .setLooper(Looper.getMainLooper())
+            .setPosition(mediaItemIndex, positionInFileMs)
+            .setDeleteAfterDelivery(false)
+            .send()
+    return { message.cancel() }
 }
