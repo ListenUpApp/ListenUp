@@ -25,8 +25,8 @@ class PartEndingUseCaseTest :
                 follow("cosmere", "mixed")
                 ending("a").next?.part?.id shouldBe ReadingOrderEntryId("b")
                 finishPart("a")
-                val afterLast = ending("b").next.shouldNotBeNull()
-                afterLast.bookId shouldBe BookId("alloy")
+                // The followed orders are shared: their first value may still be from before a was finished.
+                val afterLast = ending("b") { it.next?.bookId == BookId("alloy") }.next.shouldNotBeNull()
                 afterLast.part.shouldBeNull()
             }
         }
@@ -123,6 +123,7 @@ private suspend fun UpNextRoomRig.ending(
     id: String,
     fromMin: Int = if (id == "a") 0 else 30,
     toMin: Int = if (id == "a") 30 else 60,
+    awaited: (PartEnding) -> Boolean = { true },
 ): PartEnding =
     useCase()
         .observe(
@@ -134,7 +135,7 @@ private suspend fun UpNextRoomRig.ending(
                 endMs = toMin * MINUTE,
                 bookDurationMs = HOUR,
             ),
-        ).first()
+        ).first { awaited(it) }
 
 private suspend fun UpNextRoomRig.finishPart(id: String) {
     readingOrders.markPartFinished(ReadingOrderEntryId(id)).shouldBeInstanceOf<AppResult.Success<*>>()

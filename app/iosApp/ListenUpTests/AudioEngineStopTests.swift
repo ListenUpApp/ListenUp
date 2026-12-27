@@ -336,9 +336,11 @@ struct AudioEngineStopTests {
         await engine.handle(.itemEnded(ended, atStop: false))
         #expect(await Self.ends(engine) == [.ended])
     }
+}
 
-    // MARK: - Going on as the book after a pause at the stop
+// MARK: - Going on as the book after a pause at the stop
 
+extension AudioEngineStopTests {
     /// Whether the stop goes before the move and Play, or only after both.
     ///
     /// The next file has to be there and playing, and still be a moment later. How far it has got is not asked: on a
@@ -362,6 +364,70 @@ struct AudioEngineStopTests {
         try await Task.sleep(for: .milliseconds(300))
         let whereItIs = await engine.whereItIs
         #expect(await engine.isPlaying(segment: 1), "\(whereItIs)")
+        #expect(await Self.ends(engine).contains(.ended) == false)
+    }
+
+    /// A player that leaves the file by itself does so on a thread of its own, and can take the next file out of a queue
+    /// that Play has just rebuilt: nothing is left to play.
+    @Test("Paused where a part's file ran out, the player stays in it until Play", arguments: [2_000, 2_050] as [Int64])
+    func staysInTheFileUntilPlay(statedMs: Int64) async throws {
+        let files = try Self.files(2, statedMs: statedMs)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 1_500))
+        try await Self.play(engine, toStopAtMs: statedMs - 1)
+
+        await engine.setStop(atMs: nil)
+        #expect(await engine.pausesAtItemEnd)
+        await engine.seek(toMs: statedMs - 1)
+        var hasLeft = false
+        await awaitUntil(timeout: .seconds(1)) {
+            hasLeft = await engine.currentSegmentIndex != 0
+            return hasLeft
+        }
+        #expect(!hasLeft)
+
+        await engine.play()
+        #expect(await engine.pausesAtItemEnd == false)
+        await engine.release()
+    }
+
+    @Test("Another book started from there is whole: the player stays in the old file until the new queue is there")
+    func anotherBookStartsWhole() async throws {
+        let (old, new) = try (Self.files(2), Self.files(2))
+        defer { Self.remove(old + new) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: old, startPositionMs: 1_500))
+        try await Self.play(engine, toStopAtMs: 1_999)
+
+        await engine.dropStop()
+        #expect(await engine.pausesAtItemEnd)
+
+        try #require(await engine.load(segments: new, startPositionMs: 500))
+        #expect(await engine.pausesAtItemEnd == false)
+        #expect(await engine.currentSegmentIndex == 0)
+        await engine.release()
+    }
+
+    @Test("Moved back into that file, the book plays through its end into the next")
+    func movesBackAndPlaysThrough() async throws {
+        let files = try Self.files(2)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 1_500))
+        try await Self.play(engine, toStopAtMs: 1_999)
+
+        await engine.setStop(atMs: nil)
+        await engine.seek(toMs: 1_000)
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasMoveLanded }
+        await engine.play()
+        #expect(await engine.pausesAtItemEnd == false)
+        var isPlayingOn = false
+        await awaitUntil(timeout: .seconds(10)) {
+            isPlayingOn = await (2_100..<3_800).contains(engine.positionMs)
+            return isPlayingOn
+        }
+        #expect(isPlayingOn)
         #expect(await Self.ends(engine).contains(.ended) == false)
     }
 
@@ -469,6 +535,8 @@ private extension AudioEngine {
 
     /// What `seek` notes of a move before AVFoundation has made it.
     func askForMove(toMs positionMs: Int64) { decodeRecovery.begin(atMs: positionMs) }
+
+    var hasMoveLanded: Bool { decodeRecovery.hasLanded }
 
     /// The queue played through its last file and let go of it.
     var hasRunOut: Bool { player.currentItem == nil }
