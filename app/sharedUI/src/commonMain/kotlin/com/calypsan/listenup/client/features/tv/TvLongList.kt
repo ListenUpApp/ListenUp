@@ -119,8 +119,8 @@ internal fun LongList(
                 Column(Modifier.fillMaxWidth().bringIntoViewRequester(whole)) {
                     row(
                         index,
-                        Modifier.focusRequester(requester).onFocusChanged {
-                            if (it.isFocused) {
+                        Modifier.focusRequester(requester).onFocusChanged { state ->
+                            if (state.isFocused) {
                                 focused = index
                                 scope.launch { whole.bringIntoView() }
                             }

@@ -38,6 +38,19 @@ class TvPartFoldingSnapshotExportTest(
 
     private val dir = System.getenv("LU_SNAPSHOT_DIR")
 
+    private val tracks =
+        listOf(
+            track("t0", "Opening Credits", durationMs = 42_000L),
+            track("t1", "Prologue", durationMs = 668_000L),
+            track("t2", "Part One: The Harbour", partTitle = "Part One: The Harbour", durationMs = 942_000L),
+            track("t3", "A Borrowed Boat", durationMs = 3_850_000L),
+            track("t4", "Lamplight", durationMs = 3_500_000L),
+            track("t5", "Part Two: The Crossing", partTitle = "Part Two: The Crossing", durationMs = 98_000L),
+            track("t6", "Salt and Iron", durationMs = 3_731_000L),
+            track("t7", "What the Tide Kept", durationMs = 3_400_000L),
+            track("t8", "Slack Water", durationMs = 2_940_000L),
+        )
+
     @Before
     fun onlyWhenAsked() {
         assumeTrue("Set LU_SNAPSHOT_DIR to export part folding on a television", !dir.isNullOrBlank())
@@ -67,19 +80,6 @@ class TvPartFoldingSnapshotExportTest(
 
     @Test
     fun playerOnAChapter() = playerPanel("06-player-on-a-chapter", currentIndex = 3)
-
-    private val tracks =
-        listOf(
-            track("t0", "Opening Credits", durationMs = 42_000L),
-            track("t1", "Prologue", durationMs = 668_000L),
-            track("t2", "Part One: The Harbour", partTitle = "Part One: The Harbour", durationMs = 942_000L),
-            track("t3", "A Borrowed Boat", durationMs = 3_850_000L),
-            track("t4", "Lamplight", durationMs = 3_500_000L),
-            track("t5", "Part Two: The Crossing", partTitle = "Part Two: The Crossing", durationMs = 98_000L),
-            track("t6", "Salt and Iron", durationMs = 3_731_000L),
-            track("t7", "What the Tide Kept", durationMs = 3_400_000L),
-            track("t8", "Slack Water", durationMs = 2_940_000L),
-        )
 
     private fun bookPanel(
         name: String,

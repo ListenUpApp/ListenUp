@@ -232,8 +232,8 @@ class TvPagesTest {
     @Test
     fun `going up to the first chapter brings what stands over it back`() {
         val omnibus =
-            List(24) { track("t$it", "Chapter $it.") }.mapIndexed { i, it ->
-                if (i == 0) it.copy(bookTitle = "Book One", partTitle = "Winter") else it
+            List(24) { track("t$it", "Chapter $it.") }.mapIndexed { i, each ->
+                if (i == 0) each.copy(bookTitle = "Book One", partTitle = "Winter") else each
             }
         showBook(book().copy(chapters = televisionChapters(omnibus, currentIndex = 9)))
         press("Right", "OK")
@@ -246,7 +246,7 @@ class TvPagesTest {
     @Test
     fun `held Down goes by ten chapters, not counting headings`() {
         val marked =
-            List(60) { track("t$it", "Chapter $it.") }.mapIndexed { i, it -> if (i % 5 == 0) it.copy(partTitle = "Part $i") else it }
+            List(60) { track("t$it", "Chapter $it.") }.mapIndexed { i, each -> if (i % 5 == 0) each.copy(partTitle = "Part $i") else each }
         showBook(book().copy(chapters = televisionChapters(marked, currentIndex = 1)))
         press("Right", "OK")
         assertOn("Chapter 1.")
