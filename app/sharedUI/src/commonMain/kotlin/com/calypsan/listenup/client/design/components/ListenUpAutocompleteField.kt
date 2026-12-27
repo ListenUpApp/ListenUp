@@ -61,6 +61,7 @@ fun <T> ListenUpAutocompleteField(
     resultContent: @Composable (T) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     isLoading: Boolean = false,
     emptyResultsContent: (@Composable () -> Unit)? = null,
 ) {
@@ -72,6 +73,7 @@ fun <T> ListenUpAutocompleteField(
             state = state,
             onSubmit = { onSubmit(state.text.toString()) },
             placeholder = placeholder,
+            enabled = enabled,
             isLoading = isLoading,
             clearable = true,
         )

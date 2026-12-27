@@ -9,6 +9,7 @@ import org.jetbrains.compose.web.dom.Label
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.jetbrains.compose.web.attributes.InputType
+import org.jetbrains.compose.web.attributes.disabled
 
 /**
  * One attached relation, reduced to what a chip needs.
@@ -50,6 +51,9 @@ data class RelationChip(
  * [trailing] renders inside each chip, before its remove button — the seam series uses for its
  * sequence number.
  *
+ * [options] stands between the label and the chips, for a choice that decides whether they count. While the field is
+ * not [enabled], the chips are gray and can't be removed, and nothing can be searched for.
+ *
  * ⛔ **Creating is a deliberate, separate affordance — never a side effect of pressing Enter.**
  * These records are global: a mistyped tag invented here shows up in everybody's library, not just
  * on this book. Making it a distinct "Create" button costs one click and makes accidental
@@ -69,6 +73,8 @@ fun RelationField(
     offline: Boolean = false,
     placeholder: String = "Search…",
     id: String? = null,
+    enabled: Boolean = true,
+    options: (@Composable () -> Unit)? = null,
     trailing: (@Composable (RelationChip) -> Unit)? = null,
 ) {
     val fieldId = rememberFieldId(id)
@@ -78,33 +84,25 @@ fun RelationField(
             attr("for", fieldId)
         }) { Text(label) }
 
+        options?.invoke()
+
         if (attached.isNotEmpty()) {
             Div(attrs = { classes("rel-chips") }) {
                 attached.forEach { chip ->
                     key(chip.id) {
-                        Div(attrs = { classes("rel-chip") }) {
-                            Text(chip.label)
-                            // A slot rather than a second component: series is this same chip plus a
-                            // sequence box, and forking the control over one input would leave two
-                            // search fields to keep in step.
-                            trailing?.invoke(chip)
-                            Button(attrs = {
-                                classes("rel-x")
-                                attr("type", "button")
-                                // Named for the thing it removes: a row of identical "Remove" buttons
-                                // is unusable by anyone who cannot see which chip they sit on.
-                                attr("aria-label", "Remove ${chip.label}")
-                                onClick { onRemove(chip) }
-                            }) { Icon(WebIcon.X, size = CHIP_REMOVE_ICON_SIZE) }
-                        }
+                        Chip(chip = chip, enabled = enabled, onRemove = onRemove, trailing = trailing)
                     }
                 }
             }
         }
 
-        Div(attrs = { classes("f-box") }) {
+        Div(attrs = {
+            classes("f-box")
+            if (!enabled) classes("off")
+        }) {
             Input(type = InputType.Text) {
                 classes("f-input")
+                if (!enabled) disabled()
                 value(query)
                 attr("placeholder", placeholder)
                 attr("id", fieldId)
@@ -117,53 +115,103 @@ fun RelationField(
             }
         }
 
-        if (query.isNotBlank()) {
-            Div(attrs = { classes("rel-results") }) {
-                when {
-                    loading -> {
-                        Div(attrs = { classes("rel-hint") }) { Text("Searching…") }
-                    }
+        if (enabled && query.isNotBlank()) {
+            Results(
+                query = query,
+                results = results,
+                onSelect = onSelect,
+                onCreate = onCreate,
+                loading = loading,
+                offline = offline,
+            )
+        }
+    }
+}
 
-                    results.isNotEmpty() -> {
-                        results.forEach { result ->
-                            key(result.id) {
-                                Button(attrs = {
-                                    classes("rel-result")
-                                    attr("type", "button")
-                                    onClick { onSelect(result) }
-                                }) {
-                                    Span(attrs = { classes("rel-result-n") }) { Text(result.label) }
-                                    // ⛔ Inside the same control, not beside it: the whole row is one
-                                    // choice, and a subtitle that were its own element would be a second
-                                    // tab stop offering nothing.
-                                    result.subtitle?.let { detail ->
-                                        Span(attrs = { classes("rel-result-s") }) { Text(detail) }
-                                    }
-                                }
+/** One attached relation. While the field is not [enabled] it is gray and has no remove button. */
+@Composable
+private fun Chip(
+    chip: RelationChip,
+    enabled: Boolean,
+    onRemove: (RelationChip) -> Unit,
+    trailing: (@Composable (RelationChip) -> Unit)?,
+) {
+    Div(attrs = {
+        classes("rel-chip")
+        if (!enabled) classes("gone")
+    }) {
+        Text(chip.label)
+        // A slot rather than a second component: series is this same chip plus a
+        // sequence box, and forking the control over one input would leave two
+        // search fields to keep in step.
+        trailing?.invoke(chip)
+        if (enabled) {
+            Button(attrs = {
+                classes("rel-x")
+                attr("type", "button")
+                // Named for the thing it removes: a row of identical "Remove" buttons
+                // is unusable by anyone who cannot see which chip they sit on.
+                attr("aria-label", "Remove ${chip.label}")
+                onClick { onRemove(chip) }
+            }) { Icon(WebIcon.X, size = CHIP_REMOVE_ICON_SIZE) }
+        }
+    }
+}
+
+/** What the search found, or what else can be done with [query]. */
+@Composable
+private fun Results(
+    query: String,
+    results: List<RelationChip>,
+    onSelect: (RelationChip) -> Unit,
+    onCreate: ((String) -> Unit)?,
+    loading: Boolean,
+    offline: Boolean,
+) {
+    Div(attrs = { classes("rel-results") }) {
+        when {
+            loading -> {
+                Div(attrs = { classes("rel-hint") }) { Text("Searching…") }
+            }
+
+            results.isNotEmpty() -> {
+                results.forEach { result ->
+                    key(result.id) {
+                        Button(attrs = {
+                            classes("rel-result")
+                            attr("type", "button")
+                            onClick { onSelect(result) }
+                        }) {
+                            Span(attrs = { classes("rel-result-n") }) { Text(result.label) }
+                            // ⛔ Inside the same control, not beside it: the whole row is one
+                            // choice, and a subtitle that were its own element would be a second
+                            // tab stop offering nothing.
+                            result.subtitle?.let { detail ->
+                                Span(attrs = { classes("rel-result-s") }) { Text(detail) }
                             }
                         }
                     }
-
-                    onCreate != null -> {
-                        Button(attrs = {
-                            classes("rel-result", "rel-create")
-                            attr("type", "button")
-                            onClick { onCreate(query) }
-                        }) { Text("Create \"$query\"") }
-                    }
-
-                    // Nothing found and nothing may be invented — say so, rather than showing an
-                    // empty box that looks like it is still loading.
-                    else -> {
-                        Div(attrs = { classes("rel-hint") }) { Text("No matches.") }
-                    }
-                }
-                if (offline) {
-                    // Never stranded: the search fell back to what this device already holds, and
-                    // saying so is the difference between "no such series" and "could not ask".
-                    Div(attrs = { classes("rel-hint") }) { Text("Offline — showing matches held on this device.") }
                 }
             }
+
+            onCreate != null -> {
+                Button(attrs = {
+                    classes("rel-result", "rel-create")
+                    attr("type", "button")
+                    onClick { onCreate(query) }
+                }) { Text("Create \"$query\"") }
+            }
+
+            // Nothing found and nothing may be invented — say so, rather than showing an
+            // empty box that looks like it is still loading.
+            else -> {
+                Div(attrs = { classes("rel-hint") }) { Text("No matches.") }
+            }
+        }
+        if (offline) {
+            // Never stranded: the search fell back to what this device already holds, and
+            // saying so is the difference between "no such series" and "could not ask".
+            Div(attrs = { classes("rel-hint") }) { Text("Offline — showing matches held on this device.") }
         }
     }
 }

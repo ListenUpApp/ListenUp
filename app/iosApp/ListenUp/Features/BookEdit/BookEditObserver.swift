@@ -16,7 +16,8 @@ struct BookEditRoleSection: Identifiable {
     let query: String
     let results: [RelationSearchResult]
     let searching: Bool
-    /// Author is always present and can't be removed; every other role's section can be dismissed.
+    /// Whether the section offers to take everyone off. Author and Narrator stay on the form, so for them it depends
+    /// on whether there is anyone to take off.
     let canRemove: Bool
 }
 
@@ -62,6 +63,8 @@ final class BookEditObserver {
     private(set) var isbn: String = ""
     private(set) var asin: String = ""
     private(set) var abridged: Bool = false
+    /// "Narrated by AI", at the top of the narrators' section.
+    private(set) var aiNarration = AiNarrationChoice(isOn: false, note: nil, availability: .available)
     /// "Added to library" timestamp; `nil` = use the detected value. Kotlin `Long?` epoch millis
     /// bridges to Swift `Int64?`, mapped to/from `Date` here.
     private(set) var addedAt: Date?
@@ -155,11 +158,6 @@ final class BookEditObserver {
 
     func loadBook(bookId: String) {
         viewModel.loadBook(bookId: bookId)
-        // Ensure the NARRATOR search flow exists even when the book has no narrators yet. The
-        // shared VM only sets up per-role search for roles visible at load (AUTHOR always, plus
-        // any role with existing contributors), so without this a narrator add-field would be
-        // inert. `AddRoleSection` is idempotent (guarded by `containsKey` in the delegate).
-        viewModel.onEvent(event: BookEditUiEventAddRoleSection(role: .narrator))
     }
 
     // MARK: - Field intents
@@ -185,6 +183,9 @@ final class BookEditObserver {
     func setIsbn(_ value: String) { viewModel.onEvent(event: BookEditUiEventIsbnChanged(isbn: value)) }
     func setAsin(_ value: String) { viewModel.onEvent(event: BookEditUiEventAsinChanged(asin: value)) }
     func setAbridged(_ value: Bool) { viewModel.onEvent(event: BookEditUiEventAbridgedChanged(abridged: value)) }
+    func setNarratedByAi(_ value: Bool) {
+        viewModel.onEvent(event: BookEditUiEventNarratedByAiChanged(narratedByAi: value))
+    }
     /// `nil` clears the timestamp back to "use detected value".
     func setAddedAt(_ date: Date?) {
         viewModel.onEvent(event: BookEditUiEventAddedAtChanged(
@@ -354,6 +355,11 @@ final class BookEditObserver {
         isbn = state.isbn
         asin = state.asin
         abridged = state.abridged
+        aiNarration = AiNarrationChoice(
+            isOn: state.narratedByAi,
+            note: AiNarrationChoice.words(for: state.aiNarrationNote),
+            availability: OptionAvailability(state.aiNarrationSupport)
+        )
         addedAt = state.addedAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
         displayCoverPath = state.displayCoverPath
         coverHash = state.coverHash
@@ -431,7 +437,7 @@ final class BookEditObserver {
                     query: state.searchQueryForRole(role: role),
                     results: results.map(Self.contributorResult),
                     searching: state.searchLoadingForRole(role: role),
-                    canRemove: apiValue != "author"
+                    canRemove: state.canClearRole(role: role)
                 )
             )
         }

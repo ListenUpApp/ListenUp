@@ -139,7 +139,7 @@ struct ReadingOrderSnapshotExportTests {
     @Test func nextInOrder() async throws {
         let next = NextBookItem(from: NextInSeries(
             bookId: "alloy", title: "The Alloy of Law", coverPath: nil, coverHash: nil, narratorNames: "Michael Kramer",
-            seriesName: "Mistborn Era 2", sequenceLabel: "1", durationMs: 39_000_000,
+            narratedByAi: false, seriesName: "Mistborn Era 2", sequenceLabel: "1", durationMs: 39_000_000,
             order: NextInOrder(name: "Ultimate Read Order", number: 8)
         ))
         for look in Look.all {

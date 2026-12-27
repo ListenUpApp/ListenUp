@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A Home card: square art with a white progress line on it (the ring retired), the title, the author,
-/// "Read by …" on wide layouts, and the time left in the action colour. One accessibility element with one label.
+/// who reads it on wide layouts, and the time left in the action colour. One accessibility element with one label.
 /// A loading item is a same-size shimmer. While selecting, a tap toggles selection. Out of reach and not
 /// downloaded, the art and title dim to half and the last line reads "Needs a connection"; it stays a link.
 struct ContinueCard: View {
@@ -23,7 +23,7 @@ struct ContinueCard: View {
                         HomeCardText.label(
                             title: item.title,
                             author: item.author,
-                            narrators: showsNarrator ? item.narrators : nil,
+                            narratorLine: showsNarrator ? item.narratorLine : nil,
                             percent: item.progressPercent,
                             remainingMs: item.remainingMs,
                             needsConnection: item.needsConnection
@@ -55,8 +55,8 @@ struct ContinueCard: View {
                     if !item.author.isEmpty {
                         Text(item.author).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    if showsNarrator, let narrators = item.narrators, !narrators.isEmpty {
-                        Text(String(localized: .libraryCardReadBy(narrators)))
+                    if showsNarrator, let narratorLine = item.narratorLine {
+                        Text(narratorLine)
                             .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }

@@ -86,6 +86,8 @@ fun ContributorDetailPage(
     onAdjustPhoto: (ImageFrame) -> Unit,
     /** Say the frame was saved; the route raises the toast. */
     onPhotoAdjusted: () -> Unit,
+    /** Mark all of an AI voice's books as narrated by AI. No default, for the same reason. */
+    onMarkAiVoice: () -> Unit,
 ) {
     Div(attrs = { classes("cd") }) {
         // The breadcrumb renders in every state, including the ones with no contributor: a page
@@ -107,6 +109,7 @@ fun ContributorDetailPage(
                     onConfirmDelete,
                     onDismissDeleteError,
                     PhotoAdjust(onAdjustPhoto, onPhotoAdjusted),
+                    onMarkAiVoice,
                 )
             }
 
@@ -169,6 +172,7 @@ private fun ReadyContent(
     onConfirmDelete: () -> Unit,
     onDismissDeleteError: () -> Unit,
     photoAdjust: PhotoAdjust,
+    onMarkAiVoice: () -> Unit,
 ) {
     // Local, like every picker's visibility on every platform: asking is the page's business and
     // the ViewModel has no step for it. Android's `showDeleteConfirmation` is the same variable.
@@ -238,6 +242,8 @@ private fun ReadyContent(
             }
         }
     }
+
+    state.aiVoice?.let { AiVoicePanel(it, onMarkAiVoice) }
 
     state.roleSections.forEach { section ->
         key(section.role) {

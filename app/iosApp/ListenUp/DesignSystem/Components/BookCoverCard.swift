@@ -53,7 +53,10 @@ struct BookCoverCard: View {
     }
 
     private var accessibilityText: String {
-        let base = CoverAccessibility.label(title: book.title, author: book.authorNames) ?? book.title
+        let names = CoverAccessibility.label(title: book.title, author: book.authorNames) ?? book.title
+        // Whoever reads it is spoken where it is shown.
+        let narratorLine = showsNarrator && isWideEnoughForNarrator ? book.narratorLine : nil
+        let base = narratorLine.map { "\(names), \($0)" } ?? names
         let withDownload = downloadBadge.map { "\(base), \($0.accessibilityPhrase)" } ?? base
         guard let libraryState else { return withDownload }
         return "\(withDownload), \(libraryState.lastLine)"
@@ -197,8 +200,8 @@ struct BookCoverCard: View {
                 .truncationMode(.tail)
                 .foregroundStyle(.secondary)
 
-            if showsNarrator, isWideEnoughForNarrator, !book.narratorNames.isEmpty {
-                Text(String(localized: .libraryCardReadBy(book.narratorNames)))
+            if showsNarrator, isWideEnoughForNarrator, let narratorLine = book.narratorLine {
+                Text(narratorLine)
                     .font(.caption)
                     .lineLimit(1)
                     .truncationMode(.tail)

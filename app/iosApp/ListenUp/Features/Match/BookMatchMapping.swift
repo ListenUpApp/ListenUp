@@ -52,7 +52,7 @@ enum BookMatchMapping {
             stepsLine: MatchCopy.stepsLine(steps),
             compare: MatchCompareValues(
                 length: MatchCopy.length(ms: copy.durationMs),
-                narrator: MatchCopy.narrators(copy.narrators, format: nil),
+                narrator: MatchCopy.narrators(copy.narrators, format: nil, narratedByAi: copy.narratedByAi),
                 chapters: copy.chapterCount.flatMap { $0 > 0 ? String($0) : nil },
                 year: copy.year.map { String($0) },
                 format: MatchCopy.format(copy.isAbridged ? .abridged : .unabridged),
@@ -104,7 +104,9 @@ enum BookMatchMapping {
             foundInList: MatchCopy.list(sources),
             compare: MatchCompareValues(
                 length: MatchCopy.length(ms: candidate.durationMs),
-                narrator: MatchCopy.narrators(candidate.narrators, format: candidate.format),
+                narrator: MatchCopy.narrators(
+                    candidate.narrators, format: candidate.format, narratedByAi: candidate.narratedByAi
+                ),
                 chapters: candidate.chapterCount.flatMap { $0 > 0 ? String($0) : nil },
                 year: candidate.year.map { String($0) },
                 format: candidate.format.map(MatchCopy.format),
@@ -255,6 +257,7 @@ enum BookMatchMapping {
             isLongText: max(proposed.count, yours?.count ?? 0) > longTextThreshold,
             isTicked: field.isTicked,
             isEdited: isEdited,
+            sourceNote: field.saysAudibleNamesAiVoice ? String(localized: "match.ai_narration_from_audible") : nil,
             editedNote: isEdited ? MatchCopy.editedNote(field.handEdit, viewerId: viewerId) : nil,
             segments: segments,
             selectedSegment: selectedSegment(field),

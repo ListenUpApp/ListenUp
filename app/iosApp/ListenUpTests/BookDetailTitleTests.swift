@@ -5,6 +5,22 @@ import Testing
 
 @Suite("Book Detail hero and title")
 struct BookDetailTitleTests {
+    @Test func theSpokenSummarySaysWhoOrWhatReadsTheBook() {
+        #expect(BookDetailHero.narratedBy("Kate Reading", narratedByAi: false) == "Narrated by Kate Reading")
+        #expect(BookDetailHero.narratedBy("", narratedByAi: true) == "Narrated by AI")
+        #expect(BookDetailHero.narratedBy("", narratedByAi: false) == nil)
+    }
+
+    @Test func aLibraryCardSaysNarratedByAi() {
+        let ai = BookRow(
+            id: "a", title: "Emma", authorNames: "Jane Austen", narratedByAi: true,
+            hasDocuments: false, coverPath: nil
+        )
+        #expect(ai.narratorLine == "Narrated by AI")
+        let unknown = BookRow(id: "b", title: "Emma", authorNames: "Jane Austen", hasDocuments: false, coverPath: nil)
+        #expect(unknown.narratorLine == nil)
+    }
+
     @Test func statsLineIsLengthYearAndAbridgement() {
         let line = BookDetailHero.statsLine(duration: "45 hr 30 min", year: 2010, isAbridged: false)
         #expect(line == "45 hr 30 min · 2010 · \(String(localized: "book.detail_unabridged"))")

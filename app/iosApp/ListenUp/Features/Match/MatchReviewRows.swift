@@ -36,6 +36,9 @@ struct MatchFieldRowView: View {
                 MatchFieldHeading(name: row.name, proposedFrom: row.proposedFrom)
                 if row.isEdited { MatchEditedFlag() }
                 MatchValuesView(values: row.values)
+                if let note = row.sourceNote {
+                    Text(note).font(.footnote).foregroundStyle(.secondary)
+                }
                 MatchSourceSwitch(
                     label: String(localized: .matchSourceSwitchA11Y(row.name)),
                     segments: row.segments,

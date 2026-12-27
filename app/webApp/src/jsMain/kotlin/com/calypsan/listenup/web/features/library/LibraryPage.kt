@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.library
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import com.calypsan.listenup.web.design.RestrictedMarker
 import com.calypsan.listenup.web.features.admin.InboxBadgeState
 import com.calypsan.listenup.web.design.Cover
@@ -313,7 +314,7 @@ private fun CardBody(
         // A no-break space when there is no narrator, for the same reason. Hidden per grid (by a
         // container query) below 160px, where the tooltip carries it instead.
         Div(attrs = { classes("lib-narrator") }) {
-            Text(if (book.narratorNames.isBlank()) NO_BREAK_SPACE else "Read by ${book.narratorNames}")
+            Text(AiNarrationWords.narratorLine(book.narratorNames, book.narratedByAi) ?: NO_BREAK_SPACE)
         }
         Div(attrs = {
             classes("lib-meta")

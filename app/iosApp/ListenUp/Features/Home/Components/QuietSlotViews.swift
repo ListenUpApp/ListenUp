@@ -53,8 +53,8 @@ struct NothingInProgressView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Text(next.title).font(.title3.bold())
-                if let narrators = next.narrators, !narrators.isEmpty {
-                    Text(String(localized: .libraryCardReadBy(narrators)))
+                if let narratorLine = next.narratorLine {
+                    Text(narratorLine)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

@@ -1,3 +1,4 @@
+import Shared
 import Testing
 @testable import ListenUp
 
@@ -94,5 +95,15 @@ struct BookEditObserverTests {
 
     @Test func genreParentPathHandlesNoLeadingSlash() {
         #expect(BookEditFormatting.genreParentPath("fiction/fantasy") == "Fiction")
+    }
+
+    // MARK: - Narrated by AI
+
+    @Test func theNoteSpeaksOfASwitch() {
+        #expect(AiNarrationChoice.words(for: nil) == nil)
+        #expect(AiNarrationChoice.words(for: .UntickToAddNarrators) == "Turn this off to add narrators.")
+        let namesOff = AiNarrationChoice.words(for: .TakesNarratorsOff)
+        #expect(namesOff == "Saving takes the narrators below off this book. Turn this off to keep them.")
+        #expect(AiNarrationChoice.words(for: .TickedFromDetails)?.hasPrefix("Turned on for you") == true)
     }
 }

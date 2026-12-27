@@ -4,13 +4,13 @@ import Foundation
 enum HomeCardText {
     static func timeLeft(remainingMs: Int64) -> String { DurationFormatting.timeLeft(ms: remainingMs) }
 
-    /// "Babel, by R. F. Kuang, 11 percent listened, 18 hr, 40 min left"; wide cards add "Read by …". The time left is
+    /// "Babel, by R. F. Kuang, 11 percent listened, 18 hr, 40 min left"; wide cards add who reads it. The time left is
     /// one wording whatever its length (no "Almost done").
     /// A card that needs a connection it does not have ends "not downloaded, needs a connection" instead.
     static func label(
         title: String,
         author: String,
-        narrators: String?,
+        narratorLine: String?,
         percent: Int,
         remainingMs: Int64,
         needsConnection: Bool = false
@@ -18,7 +18,7 @@ enum HomeCardText {
         [
             title,
             author.isEmpty ? nil : String(localized: .homeCardByAuthor(author)),
-            narrators.flatMap { $0.isEmpty ? nil : String(localized: .libraryCardReadBy($0)) },
+            narratorLine,
             String(format: String(localized: "library.card_progress_a11y"), percent),
             needsConnection ? String(localized: "home.needs_connection_a11y") : timeLeft(remainingMs: remainingMs)
         ]

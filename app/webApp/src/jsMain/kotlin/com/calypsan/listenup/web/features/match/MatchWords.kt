@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.match
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import com.calypsan.listenup.api.dto.match.EditionFormat
 import com.calypsan.listenup.api.dto.match.FieldValue
 import com.calypsan.listenup.api.dto.match.FoundIn
@@ -56,12 +57,14 @@ internal fun formatText(format: EditionFormat): String =
 /** "36 chapters", "1 chapter". */
 internal fun chaptersText(count: Int): String = if (count == 1) "1 chapter" else "$count chapters"
 
-/** Narrators as a row shows them, by the one shared rule: names, "Full cast", or null. */
+/** Narrators as a row shows them, by the one shared rule: names, "Full cast", "Narrated by AI", or null. */
 internal fun narratorsText(
     names: List<String>,
     format: EditionFormat?,
+    narratedByAi: Boolean,
 ): String? =
-    when (narratorCredit(names, format)) {
+    when (narratorCredit(names, format, narratedByAi)) {
+        NarratorCredit.Ai -> AiNarrationWords.NARRATED_BY_AI
         NarratorCredit.Names -> names.joinToString(", ")
         NarratorCredit.FullCast -> "Full cast"
         NarratorCredit.None -> null
@@ -91,10 +94,12 @@ internal fun lengthDeltaText(deltaMinutes: Int): String {
 /** A candidate's metadata line: "Ray Porter · 16h 10m · 2021 · Unabridged". */
 internal fun candidateMetaText(candidate: CandidateUi): String =
     listOfNotNull(
-        narratorsText(candidate.narrators, candidate.format),
+        narratorsText(candidate.narrators, candidate.format, candidate.narratedByAi),
         candidate.durationMs?.let(::lengthText),
         candidate.year?.toString(),
-        candidate.format?.takeIf { showsEditionFormat(candidate.narrators, it) }?.let(::formatText),
+        candidate.format
+            ?.takeIf { showsEditionFormat(candidate.narrators, it, candidate.narratedByAi) }
+            ?.let(::formatText),
     ).joinToString(" · ")
 
 /** "Found in Audible, Hardcover and iTunes". */
@@ -104,7 +109,7 @@ internal fun foundInText(foundIn: List<FoundIn>): String = "Found in " + sources
 internal fun yourCopyMetaText(copy: YourCopyUi): String =
     listOfNotNull(
         copy.durationMs?.let(::lengthText),
-        narratorsText(copy.narrators, null),
+        narratorsText(copy.narrators, null, copy.narratedByAi),
         copy.chapterCount?.let(::chaptersText),
     ).joinToString(" · ")
 
@@ -159,7 +164,7 @@ internal fun valueText(value: FieldValue?): String =
         }
 
         is FieldValue.People -> {
-            value.names.joinToString(", ").ifBlank { "—" }
+            if (value.narratedByAi) AiNarrationWords.NARRATED_BY_AI else value.names.joinToString(", ").ifBlank { "—" }
         }
 
         is FieldValue.SeriesEntries -> {

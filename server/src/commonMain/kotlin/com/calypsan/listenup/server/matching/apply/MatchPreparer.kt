@@ -88,6 +88,7 @@ internal class MatchPreparer(
                 .withYear(draft)
                 .copy(
                     contributors = roles(book.contributors, draft),
+                    narratedByAi = draft.narratedByAi ?: book.narratedByAi,
                     series = draft.series?.let { series(it) } ?: book.series,
                     externalRefs =
                         book.externalRefs.filter { ref ->

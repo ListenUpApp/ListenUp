@@ -106,4 +106,16 @@ interface ContributorService {
         contributorId: ContributorId,
         aliasName: String,
     ): AppResult<ContributorId>
+
+    /**
+     * Turns the contributor [id], made of Audible's AI voice by an older server, into what it is: its narrator
+     * credit comes off every book, and each book left without a narrator is narrated by AI. Both count as the
+     * caller's own edits, so no scan undoes them. The contributor is deleted when it has no credit left; as an
+     * author somewhere, it stays.
+     *
+     * The books change together or not at all, those the caller can't see included, and nothing in the answer says so.
+     * Fails with [com.calypsan.listenup.api.error.ContributorError.NotFound] when [id] doesn't exist or isn't Audible's AI
+     * voice.
+     */
+    suspend fun markVirtualVoiceBooks(id: ContributorId): AppResult<Unit>
 }

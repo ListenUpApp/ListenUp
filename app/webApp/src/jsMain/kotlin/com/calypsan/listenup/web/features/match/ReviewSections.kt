@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.match
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -202,6 +203,7 @@ private fun FieldRow(
             Value("Yours", valueText(field.current), long = false)
             Value("Proposed · from $from", valueText(field.proposed.value), long = field.field == BookField.DESCRIPTION)
         }
+        if (field.saysAudibleNamesAiVoice) P(attrs = { classes(NOTE) }) { Text(AiNarrationWords.FROM_AUDIBLE) }
         if (edited) P(attrs = { classes("bmx-edited-note") }) { Text(editedByText(field.handEdit, viewerId)) }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,7 @@ class BookDetailHeroTest {
         subtitle: String? = null,
         abridged: Boolean = false,
         narrators: List<BookContributor> = [BookContributor(id = "n1", name = "Michael Kramer")],
+        narratedByAi: Boolean = false,
         onShowCast: (CastRole) -> Unit = {},
     ) = composeRule.setContent {
         MaterialTheme {
@@ -37,6 +39,7 @@ class BookDetailHeroTest {
                 seriesPaths = [],
                 authors = [BookContributor(id = "a1", name = "Brandon Sanderson")],
                 narrators = narrators,
+                narratedByAi = narratedByAi,
                 durationMs = (45 * 60 + 30) * 60_000L,
                 year = 2010,
                 abridged = abridged,
@@ -90,5 +93,13 @@ class BookDetailHeroTest {
         setHero(narrators = [])
         composeRule.onNodeWithText("Read by", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("All credits").assertExists()
+    }
+
+    @Test
+    fun `a book narrated by AI says so in words, with nobody to open`() {
+        setHero(narrators = [], narratedByAi = true)
+        composeRule.onNodeWithText("Narrated by AI", substring = true).assertExists()
+        composeRule.onNodeWithText("Read by", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Narrated by AI").assertHasNoClickAction()
     }
 }

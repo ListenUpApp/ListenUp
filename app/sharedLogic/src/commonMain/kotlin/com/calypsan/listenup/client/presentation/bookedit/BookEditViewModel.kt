@@ -2,15 +2,19 @@
 package com.calypsan.listenup.client.presentation.bookedit
 
 import androidx.lifecycle.ViewModel
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.domain.model.BookEditData
 import com.calypsan.listenup.client.domain.model.BookMetadata
 import com.calypsan.listenup.client.domain.model.BookUpdateRequest
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PendingCover
+import com.calypsan.listenup.client.domain.model.creditedWhen
 import com.calypsan.listenup.client.domain.repository.BookEditRepository
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
+import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.repository.ImageStagingRepository
 import com.calypsan.listenup.client.domain.repository.InboxRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
@@ -68,6 +72,7 @@ class BookEditViewModel(
     userRepository: UserRepository,
     private val inboxRepository: InboxRepository,
     imageStagingRepository: ImageStagingRepository,
+    availabilities: FeatureAvailabilities,
     private val errorBus: ErrorBus,
 ) : ViewModel() {
     // Use explicit backing field for mutable state shared with delegates
@@ -93,6 +98,12 @@ class BookEditViewModel(
     /** Admin status gates the Collections field; held live so a form built later starts with it. */
     private val adminStatus: StateFlow<Boolean> =
         userRepository.observeIsAdmin().stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Whether the server can keep "Narrated by AI"; held live so a form built later starts with it. */
+    private val aiNarrationSupport: StateFlow<FeatureAvailability> =
+        availabilities
+            .observe(ServerFeature.NARRATED_BY_AI)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, FeatureAvailability.Available)
 
     // The held-for-review observation for the loaded book; replaced when another book loads.
     private var heldObservation: Job? = null
@@ -148,6 +159,9 @@ class BookEditViewModel(
         viewModelScope.launch {
             adminStatus.collect { admin -> form.update { it.copy(isAdmin = admin) } }
         }
+        viewModelScope.launch {
+            aiNarrationSupport.collect { support -> form.update { it.copy(aiNarrationSupport = support) } }
+        }
     }
 
     /**
@@ -173,13 +187,16 @@ class BookEditViewModel(
                     is AppResult.Success -> {
                         val editData = result.data
 
-                        // Always show Author section, plus any roles that have contributors
+                        // Authors and narrators always show, plus any roles that have contributors
                         val initialVisibleRoles =
-                            editData.contributors.flatMap { it.roles }.toSet() + ContributorRole.AUTHOR
+                            ALWAYS_VISIBLE_ROLES + editData.contributors.flatMap { it.roles }
 
                         state.value =
                             BookEditUiState.Editing(
-                                form = editData.toForm(bookId, initialVisibleRoles, adminStatus.value),
+                                form =
+                                    editData
+                                        .toForm(bookId, initialVisibleRoles, adminStatus.value)
+                                        .copy(aiNarrationSupport = aiNarrationSupport.value),
                                 original = editData,
                             )
 
@@ -233,6 +250,9 @@ class BookEditViewModel(
             abridged = metadata.abridged,
             addedAt = metadata.addedAt,
             contributors = contributors,
+            narratedByAi = narratedByAi,
+            hasStoredNarrators = contributors.any { ContributorRole.NARRATOR in it.roles },
+            aiNarrationFromDetails = narratedByAi && !narratorsEditedByHand,
             series = series,
             visibleRoles = visibleRoles,
             genres = genres,
@@ -303,6 +323,10 @@ class BookEditViewModel(
             is BookEditUiEvent.AbridgedChanged -> {
                 form.update { it.copy(abridged = event.abridged) }
                 updateHasChanges()
+            }
+
+            is BookEditUiEvent.NarratedByAiChanged -> {
+                contributorDelegate.setNarratedByAi(event.narratedByAi)
             }
 
             is BookEditUiEvent.AddedAtChanged -> {
@@ -466,7 +490,8 @@ class BookEditViewModel(
             val original = editing.original
             val hasChanges =
                 current.toMetadata() != original.metadata ||
-                    current.contributors != original.contributors ||
+                    current.narratedByAi != original.narratedByAi ||
+                    current.contributors.creditedWhen(current.narratedByAi) != original.contributors ||
                     current.series != original.series ||
                     current.genres != original.genres ||
                     current.tags != original.tags ||
@@ -578,6 +603,7 @@ class BookEditViewModel(
             bookId = bookId,
             metadata = toMetadata(),
             contributors = contributors,
+            narratedByAi = narratedByAi,
             series = series,
             genres = genres,
             tags = tags,

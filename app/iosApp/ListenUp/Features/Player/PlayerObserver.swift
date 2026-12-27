@@ -107,6 +107,8 @@ struct PlayerSnapshot: Equatable {
     var seriesId: String?
     var authors: [ContributorNavRef] = []
     var narrators: [ContributorNavRef] = []
+    /// An AI voice reads the book. It has no narrators then.
+    var narratedByAi = false
     var coverPath: String?
     var coverHash: String?
     var firstPdfDocId: String?
@@ -252,6 +254,7 @@ struct PlayerSnapshot: Equatable {
         bookTitle = book.title
         authors = book.authors.map { ContributorNavRef(id: $0.id, name: $0.name, bookCount: Int($0.bookCount)) }
         narrators = book.narrators.map { ContributorNavRef(id: $0.id, name: $0.name, bookCount: Int($0.bookCount)) }
+        narratedByAi = book.narratedByAi
         authorName = authors.map(\.name).joined(separator: ", ")
         narratorName = narrators.map(\.name).joined(separator: ", ")
         seriesId = book.series.first?.id
@@ -422,6 +425,7 @@ final class PlayerObserver {
     var seriesId: String? { snapshot.seriesId }
     var authors: [ContributorNavRef] { snapshot.authors }
     var narrators: [ContributorNavRef] { snapshot.narrators }
+    var narratedByAi: Bool { snapshot.narratedByAi }
     var coverPath: String? { snapshot.coverPath }
     var coverHash: String? { snapshot.coverHash }
     var firstPdfDocId: String? { snapshot.firstPdfDocId }

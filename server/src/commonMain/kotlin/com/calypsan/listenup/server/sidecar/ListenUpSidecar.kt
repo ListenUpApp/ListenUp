@@ -1,6 +1,8 @@
 package com.calypsan.listenup.server.sidecar
 
 import com.calypsan.listenup.api.metadata.FieldProvenance
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -64,6 +66,7 @@ data class SidecarIdentity(
  * The user-curated metadata fields — the resolved values, not provenance (provenance lives
  * in [ListenUpSidecar.fieldProvenance]).
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SidecarCuratedMetadata(
     @SerialName("title") val title: String? = null,
@@ -73,6 +76,13 @@ data class SidecarCuratedMetadata(
     @SerialName("series") val series: List<SidecarSeriesEntry> = [],
     @SerialName("genres") val genres: List<String> = [],
     @SerialName("tags") val tags: List<String> = [],
+    /**
+     * Whether AI reads the book. False only where somebody said so by hand and named no narrator; left out where the
+     * narrators say it all, so the files of books that never met this field stay as they are.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("narratedByAi")
+    val narratedByAi: Boolean? = null,
 )
 
 /** One contributor credit — mirrors [com.calypsan.listenup.api.sync.BookContributorPayload]'s name+role. */

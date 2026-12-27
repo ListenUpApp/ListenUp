@@ -18,6 +18,7 @@ struct HomeWrapperTests {
             title: "The Way of Kings",
             authorNames: "Brandon Sanderson",
             narratorNames: "Michael Kramer, Kate Reading",
+            narratedByAi: false,
             coverPath: "/covers/wok.jpg",
             coverHash: nil,
             // 42% through: the progress and percent both come from the position, by the shared rule.
@@ -44,6 +45,14 @@ struct HomeWrapperTests {
         #expect(item.lastPlayedAt == Date(timeIntervalSince1970: 1_760_000_000))
         #expect(item.remainingMs == 5_800)
         #expect(item.totalMs == 10_000)
+    }
+
+    @Test func aBookNarratedByAiSaysSoWhereANarratorWouldBe() {
+        let ai = ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: clBook("a", narratedByAi: true)))
+        #expect(ai.narratorLine == "Narrated by AI")
+        #expect(ContinueItem(from: ContinueListeningItemReady(bookId: "a", book: clBook("a"))).narratorLine == nil)
+        #expect(NextBookItem(from: next("b", narratedByAi: true)).narratorLine == "Narrated by AI")
+        #expect(NextBookItem(from: next("b")).narratorLine == "Read by Kate Reading")
     }
 
     // MARK: - ContinueItem (Loading skeleton)
@@ -211,16 +220,18 @@ struct HomeWrapperTests {
 
     // MARK: - Slot
 
-    private func clBook(_ id: String) -> ContinueListeningBook {
+    private func clBook(_ id: String, narratedByAi: Bool = false) -> ContinueListeningBook {
         ContinueListeningBook(
-            bookId: id, title: "Book \(id)", authorNames: "A. Writer", narratorNames: nil, coverPath: nil, coverHash: nil,
-            currentPositionMs: 1_000, totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: nil
+            bookId: id, title: "Book \(id)", authorNames: "A. Writer", narratorNames: nil,
+            narratedByAi: narratedByAi, coverPath: nil, coverHash: nil, currentPositionMs: 1_000,
+            totalDurationMs: 2_000, lastPlayedAtMs: 0, isDownloaded: false, part: nil
         )
     }
 
-    private func next(_ id: String, order: NextInOrder? = nil) -> NextInSeries {
+    private func next(_ id: String, order: NextInOrder? = nil, narratedByAi: Bool = false) -> NextInSeries {
         NextInSeries(
-            bookId: id, title: "Words of Radiance", coverPath: nil, coverHash: nil, narratorNames: "Kate Reading",
+            bookId: id, title: "Words of Radiance", coverPath: nil, coverHash: nil,
+            narratorNames: narratedByAi ? nil : "Kate Reading", narratedByAi: narratedByAi,
             seriesName: "The Stormlight Archive", sequenceLabel: "2", durationMs: 173_700_000, order: order
         )
     }

@@ -35,6 +35,7 @@ internal fun testContributorDetailPage(
     onDismissDeleteError: () -> Unit = {},
     onAdjustPhoto: (ImageFrame) -> Unit = {},
     onPhotoAdjusted: () -> Unit = {},
+    onMarkAiVoice: () -> Unit = {},
 ) {
     ContributorDetailPage(
         state = state,
@@ -49,6 +50,7 @@ internal fun testContributorDetailPage(
         onDismissDeleteError = onDismissDeleteError,
         onAdjustPhoto = onAdjustPhoto,
         onPhotoAdjusted = onPhotoAdjusted,
+        onMarkAiVoice = onMarkAiVoice,
     )
 }
 

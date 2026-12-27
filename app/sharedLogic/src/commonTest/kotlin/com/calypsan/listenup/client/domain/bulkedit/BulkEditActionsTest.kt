@@ -44,6 +44,7 @@ class BulkEditActionsTest :
             moods: List<Mood> = [],
             series: List<BookSeries> = [],
             contributors: List<BookContributor> = [],
+            narratedByAi: Boolean = false,
         ) = BookDetail(
             id = BookId("b1"),
             libraryId = LibraryId("lib"),
@@ -63,7 +64,13 @@ class BulkEditActionsTest :
             moods = moods,
             series = series,
             allContributors = contributors,
+            narratedByAi = narratedByAi,
         )
+
+        fun credit(
+            name: String,
+            role: String,
+        ) = BookContributorInput(id = null, name = name, role = role, position = 0)
 
         fun genre(id: String) = Genre(id = id, name = id, slug = id, path = "/$id")
 
@@ -262,6 +269,27 @@ class BulkEditActionsTest :
             withClue("positions must be contiguous from zero or the server's ordering is wrong") {
                 contributors.map { it.position } shouldContainExactly [0, 1]
             }
+        }
+
+        test("a narrator is not added to a book narrated by AI") {
+            val edit = BulkEdit.AddContributors([credit("Kate Reading", " Narrator ")])
+
+            [edit].actionsFor(book(narratedByAi = true)).shouldBeEmpty()
+            edit.withholdsNarratorFrom(book(narratedByAi = true)) shouldBe true
+            edit.withholdsNarratorFrom(book()) shouldBe false
+        }
+
+        test("an author still reaches a book narrated by AI when a narrator is added with them") {
+            val edit = BulkEdit.AddContributors([credit("Jane Austen", "author"), credit("Kate Reading", "narrator")])
+
+            [edit]
+                .actionsFor(book(narratedByAi = true))
+                .single()
+                .shouldBeInstanceOf<BulkAction.Mutate>()
+                .mutation
+                .shouldBeInstanceOf<BookMutation.SetContributors>()
+                .contributors
+                .map { it.name } shouldContainExactly ["Jane Austen"]
         }
 
         test("a contributor already credited in that role produces no action") {

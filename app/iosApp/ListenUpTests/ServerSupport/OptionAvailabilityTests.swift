@@ -60,6 +60,12 @@ struct OptionAvailabilityTests {
         ])
     }
 
+    @Test func markingABookAsNarratedByAiIsSomethingToDo() throws {
+        let words = try #require(ServerSupportExplanation(.markingAiNarration, old()))
+        #expect(words.title == "Marking a book as narrated by AI needs a newer server")
+        #expect(words.paragraphs.last == "Update ListenUp on the server to mark books as narrated by AI.")
+    }
+
     /// "Add Books needs a newer server" would read as a command gone wrong.
     @Test func theWaysToEditAReadingOrderShareAName() throws {
         let words = try #require(ServerSupportExplanation(.readingOrderEditing, old()))

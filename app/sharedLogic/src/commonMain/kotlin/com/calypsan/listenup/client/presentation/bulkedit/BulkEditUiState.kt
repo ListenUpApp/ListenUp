@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.bulkedit
 import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookGenreInput
 import com.calypsan.listenup.api.dto.BookSeriesInput
+import com.calypsan.listenup.api.dto.ContributorRole
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.bulkedit.BulkEdit
 import com.calypsan.listenup.client.domain.model.BookListItem
@@ -150,11 +151,25 @@ sealed interface BulkEditUiState {
  *
  * @property edit the instruction being described.
  * @property affectedCount how many of the selected books it would actually change.
+ * @property aiNarratedCount how many of them are narrated by AI and so do not get the narrator this
+ *   instruction adds. Zero for every other instruction.
  */
 data class BulkEditPreviewRow(
     val edit: BulkEdit,
     val affectedCount: Int,
-)
+    val aiNarratedCount: Int = 0,
+) {
+    /**
+     * True when those AI-narrated books are left entirely alone, false when the instruction also
+     * adds someone else, such as an author, whom they do get.
+     */
+    val leavesAiNarratedAlone: Boolean
+        get() =
+            (edit as? BulkEdit.AddContributors)
+                ?.contributors
+                .orEmpty()
+                .all { it.role.trim().equals(ContributorRole.NARRATOR.apiValue, ignoreCase = true) }
+}
 
 /** One-shot outcomes of applying, reacted to once rather than rendered from state. */
 sealed interface BulkEditEvent {

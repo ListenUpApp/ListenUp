@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.library
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.domain.model.BookListItem
@@ -54,7 +55,7 @@ internal fun cardTooltip(book: BookListItem): String =
     buildList {
         add(book.title)
         book.authorNames.takeIf { it.isNotBlank() }?.let(::add)
-        book.narratorNames.takeIf { it.isNotBlank() }?.let { add("read by $it") }
+        AiNarrationWords.narratorPart(book.narratorNames, book.narratedByAi)?.let(::add)
         add(DurationFormatter.hoursMinutes(book.duration.milliseconds))
     }.joinToString(" · ")
 

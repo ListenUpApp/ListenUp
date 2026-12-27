@@ -33,6 +33,12 @@ data class BookUpdate(
      * the added date so the book re-sorts.
      */
     @SerialName("addedAt") val addedAt: Long? = null,
+    /**
+     * Whether AI reads the book instead of people. `true` also takes every narrator off it, in the same write;
+     * `false` leaves it without a narrator until one is named. A server without
+     * [ServerFeature.NARRATED_BY_AI] ignores it.
+     */
+    @SerialName("narratedByAi") val narratedByAi: Boolean? = null,
 ) {
     init {
         title?.let { require(it.isNotBlank() && it.length <= MAX_TITLE) { "title must be 1..$MAX_TITLE chars" } }

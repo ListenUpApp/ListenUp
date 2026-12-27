@@ -335,4 +335,11 @@ class BookEntityMapperTest :
             domain.channels shouldBe 2
             domain.codecProfile shouldBe null
         }
+
+        test("Narrated by AI comes from the server, whatever this device had") {
+            val marked = mapper.toBookEntity(bookPayload().copy(narratedByAi = true), existing = null)
+
+            marked.narratedByAi shouldBe true
+            mapper.toBookEntity(bookPayload(), existing = marked).narratedByAi shouldBe false
+        }
     })

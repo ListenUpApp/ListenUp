@@ -2,9 +2,11 @@ package com.calypsan.listenup.server.sidecar
 
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
+import com.calypsan.listenup.api.metadata.FieldSourceKind
 import com.calypsan.listenup.api.sync.BookChapterPayload
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.api.sync.ChapterSource
+import com.calypsan.listenup.server.services.isNarrator
 
 /**
  * Pure projection from a [BookSyncPayload] aggregate to a [ListenUpSidecar] — no filesystem,
@@ -42,6 +44,7 @@ class SidecarAssembler {
                         },
                     genres = book.genres.map { it.name },
                     tags = tagNames.sorted(),
+                    narratedByAi = narratedByAi(book),
                 ),
             fieldProvenance = curatedProvenance(book),
             chapters = userChaptersOrNull(book),
@@ -75,6 +78,15 @@ class SidecarAssembler {
                         provenance.copy(by = null)
                 }
             }.toMap()
+
+    private fun narratedByAi(book: BookSyncPayload): Boolean? {
+        val isSetByHand = book.fieldProvenance[BookField.NARRATORS]?.kind == FieldSourceKind.USER
+        return when {
+            book.narratedByAi -> true
+            isSetByHand && book.contributors.none { it.isNarrator } -> false
+            else -> null
+        }
+    }
 
     private fun userChaptersOrNull(book: BookSyncPayload): SidecarChapters? {
         if (book.chapterSource != ChapterSource.USER) return null

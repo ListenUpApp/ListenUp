@@ -240,4 +240,14 @@ class BookMatchReviewTest {
                     hasText("Apply chapter names", substring = true),
             ).assertIsDisplayed()
     }
+
+    @Test
+    fun `an AI voice is offered in the narrators' place, and says who says so`() {
+        setReview(MatchFixtures.ready.copy(changes = [MatchFixtures.aiNarration]))
+
+        scrollToTag(fieldTag(BookField.NARRATORS))
+        composeRule.onNodeWithTag(fieldTag(BookField.NARRATORS)).assertIsOn()
+        composeRule.onNodeWithText("Narrated by AI", substring = true, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Audible names Virtual Voice", substring = true, useUnmergedTree = true).assertExists()
+    }
 }

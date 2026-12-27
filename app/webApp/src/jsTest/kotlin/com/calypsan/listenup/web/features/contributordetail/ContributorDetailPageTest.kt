@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.contributordetail
 
+import com.calypsan.listenup.client.presentation.contributordetail.AiVoiceOffer
 import com.calypsan.listenup.web.inProgressAt
 import com.calypsan.listenup.client.domain.model.ContributorRole
 import com.calypsan.listenup.client.presentation.contributordetail.ContributorDetailUiState
@@ -12,6 +13,7 @@ import com.calypsan.listenup.web.design.buttonLabelled
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.nulls.shouldNotBeNull
 import org.w3c.dom.asList
+import org.w3c.dom.Element
 import org.w3c.dom.HTMLDialogElement
 import io.kotest.matchers.string.shouldContain
 import org.w3c.dom.HTMLElement
@@ -40,6 +42,7 @@ class ContributorDetailPageTest :
             onConfirmDelete: () -> Unit = {},
             onDismissDeleteError: () -> Unit = {},
             onEdit: () -> Unit = {},
+            onMarkAiVoice: () -> Unit = {},
         ): HTMLElement =
             mounts.mount {
                 testContributorDetailPage(
@@ -52,6 +55,7 @@ class ContributorDetailPageTest :
                     onEdit = onEdit,
                     onConfirmDelete = onConfirmDelete,
                     onDismissDeleteError = onDismissDeleteError,
+                    onMarkAiVoice = onMarkAiVoice,
                 )
             }
 
@@ -65,6 +69,27 @@ class ContributorDetailPageTest :
             editor.querySelector(".cd-edit").shouldNotBeNull()
             editor.querySelector(".cd-match").shouldNotBeNull()
             editor.querySelector(".cd-delete") shouldBe null
+        }
+
+        test("an AI voice offers to mark its books, and asks first") {
+            var marked = 0
+            val voice = readyContributor(name = "Virtual Voice").copy(aiVoice = AiVoiceOffer(isMarking = false))
+            val root = contributorDetailPage(voice, onMarkAiVoice = { marked++ })
+
+            val card = root.querySelector(".cd-ai-voice").shouldNotBeNull()
+            card.textContent!! shouldContain "Its books can say “Narrated by AI” instead."
+            card.buttonNamed("Mark all as narrated by AI").click()
+            marked shouldBe 0
+
+            awaitFrame()
+            val dialog = root.querySelectorAll("dialog").asList().first { (it as HTMLDialogElement).open } as HTMLElement
+            dialog.textContent!! shouldContain "Mark all as narrated by AI?"
+            dialog.buttonNamed("Mark all as narrated by AI").click()
+            marked shouldBe 1
+        }
+
+        test("a person has no such offer") {
+            contributorDetailPage(readyContributor()).querySelector(".cd-ai-voice") shouldBe null
         }
 
         test("Delete asks before it does anything") {
@@ -493,3 +518,6 @@ class ContributorDetailPageTest :
             host.querySelector("dialog.fed") shouldBe null
         }
     })
+
+private fun Element.buttonNamed(label: String): HTMLElement =
+    querySelectorAll("button").asList().filterIsInstance<HTMLElement>().first { it.textContent?.trim() == label }

@@ -24,6 +24,7 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.SaveOutcome
 import com.calypsan.listenup.client.domain.usecase.book.LoadBookForEditUseCase
 import com.calypsan.listenup.client.domain.usecase.book.UpdateBookUseCase
+import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakeInboxRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.error.ErrorBus
@@ -107,6 +108,7 @@ class BookEditViewModelTest :
                     userRepository = userRepository,
                     imageStagingRepository = imageStagingRepository,
                     inboxRepository = inbox,
+                    availabilities = FakeFeatureAvailabilities(),
                     errorBus = errorBus,
                 )
         }

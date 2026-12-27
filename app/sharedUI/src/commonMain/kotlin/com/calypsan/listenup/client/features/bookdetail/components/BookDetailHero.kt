@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import listenup.composeapp.generated.resources.book_narrated_by_ai
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,6 +69,7 @@ internal fun BookDetailHeroBand(
     seriesPaths: List<BookSeriesPath>,
     authors: List<BookContributor>,
     narrators: List<BookContributor>,
+    narratedByAi: Boolean,
     durationMs: Long,
     year: Int?,
     abridged: Boolean,
@@ -95,6 +98,7 @@ internal fun BookDetailHeroBand(
             seriesPaths = seriesPaths,
             authors = authors,
             narrators = narrators,
+            narratedByAi = narratedByAi,
             centered = true,
             titleStyleSize = TitleSize.Phone,
             onContributorClick = onContributorClick,
@@ -123,6 +127,7 @@ internal fun WideHeroBand(
     seriesPaths: List<BookSeriesPath>,
     authors: List<BookContributor>,
     narrators: List<BookContributor>,
+    narratedByAi: Boolean,
     durationMs: Long,
     year: Int?,
     abridged: Boolean,
@@ -155,6 +160,7 @@ internal fun WideHeroBand(
                 seriesPaths = seriesPaths,
                 authors = authors,
                 narrators = narrators,
+                narratedByAi = narratedByAi,
                 centered = false,
                 titleStyleSize = TitleSize.Wide,
                 onContributorClick = onContributorClick,
@@ -210,6 +216,7 @@ private fun ColumnScope.HeroIdentity(
     seriesPaths: List<BookSeriesPath>,
     authors: List<BookContributor>,
     narrators: List<BookContributor>,
+    narratedByAi: Boolean,
     centered: Boolean,
     titleStyleSize: TitleSize,
     onContributorClick: (String) -> Unit,
@@ -277,17 +284,22 @@ private fun ColumnScope.HeroIdentity(
 
     NarratorsAndCredits(
         narrators = narrators,
+        narratedByAi = narratedByAi,
         centered = centered,
         onContributorClick = onContributorClick,
         onShowCast = onShowCast,
     )
 }
 
-/** "Read by Michael Kramer & Kate Reading · All credits": narrator links, then one link to the whole cast. */
+/**
+ * "Read by Michael Kramer & Kate Reading · All credits": narrator links, then one link to the whole cast. An AI voice is
+ * plain words, "Narrated by AI": there is nobody to go to.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NarratorsAndCredits(
     narrators: List<BookContributor>,
+    narratedByAi: Boolean,
     centered: Boolean,
     onContributorClick: (String) -> Unit,
     onShowCast: (CastRole) -> Unit,
@@ -304,7 +316,14 @@ private fun NarratorsAndCredits(
             ),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        if (narrators.isNotEmpty()) {
+        if (narratedByAi) {
+            Text(
+                text = stringResource(Res.string.book_narrated_by_ai),
+                style = style,
+                color = muted,
+                modifier = Modifier.minimumInteractiveComponentSize().wrapContentHeight(),
+            )
+        } else if (narrators.isNotEmpty()) {
             ClickableContributorLine(
                 contributors = narrators,
                 onContributorClick = onContributorClick,
@@ -319,7 +338,7 @@ private fun NarratorsAndCredits(
         }
         // One item: the separator travels with its link, so a wrap never leaves a dangling "·".
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (narrators.isNotEmpty()) Text(text = " · ", style = style, color = muted)
+            if (narratedByAi || narrators.isNotEmpty()) Text(text = " · ", style = style, color = muted)
             Text(
                 text = stringResource(Res.string.book_detail_all_credits),
                 style = style.copy(fontWeight = FontWeight.SemiBold),

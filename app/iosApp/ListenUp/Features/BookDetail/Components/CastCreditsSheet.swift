@@ -8,6 +8,8 @@ struct CastCreditsSheet: View {
     let authors: [CastMember]
     let narrators: [CastMember]
     let all: [CastMember]
+    /// An AI voice reads the book. The credits end by saying so; it is nobody, so it isn't counted or tappable.
+    let narratedByAi: Bool
     let onClose: () -> Void
 
     /// Pushes a contributor's full page onto the main tab stack (provided by `MainTabView`). We
@@ -43,6 +45,15 @@ struct CastCreditsSheet: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .textCase(.uppercase)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, Spacing.m)
+                        }
+                    }
+                    if narratedByAi {
+                        Section {} footer: {
+                            Text(String(localized: "book.narrated_by_ai"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, Spacing.m)
                         }

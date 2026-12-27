@@ -38,18 +38,42 @@ internal inline fun <reified T : BulkEdit> BulkEditUiState.Editing.consequenceOf
  */
 internal inline fun <reified T : BulkEdit> BulkEditUiState.Editing.armedConsequenceOf(): FieldConsequence? {
     if (edits.filterIsInstance<T>().lastOrNull() == null) return null
-    val affected = preview.firstOrNull { it.edit is T }?.affectedCount ?: 0
+    val row = preview.firstOrNull { it.edit is T }
+    val affected = row?.affectedCount ?: 0
+    val aiNote = row?.let(::aiNarratedNote)
     return when {
+        affected == 0 && aiNote != null -> FieldConsequence(aiNote, writes = false)
+
         // ⛔ Not "written to 0 books". A field that changes nothing is armed but harmless, and
         // saying so plainly is what stops a reader clearing it in a panic.
         affected == 0 -> FieldConsequence("Written to no books — they already say this.", writes = false)
 
-        bookCount == 1 -> FieldConsequence("Written to this book.", writes = true)
+        bookCount == 1 -> FieldConsequence(sentences("Written to this book.", aiNote), writes = true)
 
         // ⛔ No separate `affected == 1` arm. Android needs one because its plural lives in two
         // string resources; here the interpolation already reads "Written to 1 of 40 books.", and
         // sabotage proved the extra branch was dead — deleting it identical was a no-op.
-        else -> FieldConsequence("Written to $affected of $bookCount books.", writes = true)
+        else -> FieldConsequence(sentences("Written to $affected of $bookCount books.", aiNote), writes = true)
+    }
+}
+
+internal fun sentences(
+    first: String,
+    second: String?,
+): String = listOfNotNull(first, second).joinToString(" ")
+
+/**
+ * Why some books don't get the narrator [row] adds, or null when none is narrated by AI. "Left alone"
+ * only when it is true: the same instruction may add an author, whom those books do get.
+ */
+internal fun aiNarratedNote(row: BulkEditPreviewRow): String? {
+    val count = row.aiNarratedCount
+    return when {
+        count == 0 -> null
+        row.leavesAiNarratedAlone && count == 1 -> "1 is narrated by AI, so it is left alone."
+        row.leavesAiNarratedAlone -> "$count are narrated by AI, so they are left alone."
+        count == 1 -> "1 is narrated by AI, so it gets no narrator."
+        else -> "$count are narrated by AI, so they get no narrator."
     }
 }
 

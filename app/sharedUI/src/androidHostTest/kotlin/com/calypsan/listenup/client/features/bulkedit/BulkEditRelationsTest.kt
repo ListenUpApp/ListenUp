@@ -191,4 +191,26 @@ class BulkEditRelationsTest {
 
         chosen.orEmpty().shouldBeEmpty()
     }
+
+    @Test
+    fun `adding a narrator says how many books are narrated by AI and left alone`() {
+        val edit =
+            BulkEdit.AddContributors(
+                [BookContributorInput(id = null, name = "Kate Reading", role = "narrator", position = 0)],
+            )
+        renderCredits(
+            BulkEditUiState.Editing(
+                bookCount = 12,
+                edits = [edit],
+                preview = [BulkEditPreviewRow(edit = edit, affectedCount = 9, aiNarratedCount = 3)],
+                changedBookCount = 9,
+            ),
+        )
+
+        composeRule
+            .onNodeWithText(
+                "Written to 9 of 12 books. 3 are narrated by AI, so they are left alone.",
+                useUnmergedTree = true,
+            ).assertExists()
+    }
 }

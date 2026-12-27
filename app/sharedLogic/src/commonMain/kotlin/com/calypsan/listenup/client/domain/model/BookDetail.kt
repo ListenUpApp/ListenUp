@@ -41,6 +41,9 @@ data class BookDetail(
     val isbn: String? = null,
     val asin: String? = null,
     val abridged: Boolean = false,
+    override val narratedByAi: Boolean = false,
+    /** Whether someone chose who reads this book, rather than its files or a catalogue. */
+    val narratorsEditedByHand: Boolean = false,
     val allContributors: List<BookContributor> = [],
     val genres: List<Genre> = [],
     val tags: List<Tag> = [],
@@ -81,6 +84,7 @@ data class BookDetail(
             isbn = isbn,
             asin = asin,
             abridged = abridged,
+            narratedByAi = narratedByAi,
         )
 }
 

@@ -21,6 +21,8 @@ struct BookRow: Identifiable, Equatable, Hashable {
     let authorNames: String
     /// "Kate Reading, Michael Kramer" — the Library card's "Read by …" line. Empty when unknown.
     let narratorNames: String
+    /// An AI voice reads the book.
+    let narratedByAi: Bool
     let hasDocuments: Bool
     let coverPath: String?
     /// Content hash of the cover, threaded into `BookCoverImage` so a cover change busts the stale
@@ -32,11 +34,15 @@ struct BookRow: Identifiable, Equatable, Hashable {
     /// Nil in non-series contexts (Library grid, search), so it doesn't bloat those projections.
     let sequence: String?
 
+    /// "Read by …" or "Narrated by AI", on cards wide enough to say it.
+    var narratorLine: String? { NarratorLine.text(names: narratorNames, narratedByAi: narratedByAi) }
+
     init(
         id: String,
         title: String,
         authorNames: String,
         narratorNames: String = "",
+        narratedByAi: Bool = false,
         hasDocuments: Bool,
         coverPath: String?,
         coverHash: String? = nil,
@@ -47,6 +53,7 @@ struct BookRow: Identifiable, Equatable, Hashable {
         self.title = title
         self.authorNames = authorNames
         self.narratorNames = narratorNames
+        self.narratedByAi = narratedByAi
         self.hasDocuments = hasDocuments
         self.coverPath = coverPath
         self.coverHash = coverHash
@@ -62,6 +69,7 @@ struct BookRow: Identifiable, Equatable, Hashable {
         self.title = item.title
         self.authorNames = item.authorNames
         self.narratorNames = item.narratorNames
+        self.narratedByAi = item.narratedByAi
         self.hasDocuments = item.hasDocuments
         self.coverPath = item.coverPath
         self.coverHash = item.coverHash

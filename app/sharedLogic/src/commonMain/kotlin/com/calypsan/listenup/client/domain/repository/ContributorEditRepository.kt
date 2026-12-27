@@ -88,4 +88,10 @@ interface ContributorEditRepository {
         contributorId: ContributorId,
         aliasName: String,
     ): AppResult<ContributorId>
+
+    /**
+     * Marks every book [contributorId] narrates as narrated by AI and takes the credit off, all or none. The contributor
+     * goes too, unless it has other credits. The changed books arrive through sync.
+     */
+    suspend fun markVirtualVoiceBooks(contributorId: ContributorId): AppResult<Unit>
 }

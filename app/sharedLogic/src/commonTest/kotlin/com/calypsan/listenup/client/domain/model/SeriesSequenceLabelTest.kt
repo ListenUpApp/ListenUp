@@ -78,5 +78,6 @@ private data class TestSummary(
     override val coverPath: String? = null,
     override val authors: List<BookContributor> = [],
     override val narrators: List<BookContributor> = [],
+    override val narratedByAi: Boolean = false,
     override val duration: Long = 0L,
 ) : BookSummaryFields

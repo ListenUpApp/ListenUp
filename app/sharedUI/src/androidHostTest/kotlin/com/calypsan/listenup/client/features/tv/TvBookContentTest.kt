@@ -103,6 +103,14 @@ class TvBookContentTest :
                 mapOf("lamp" to 1)
         }
 
+        test("an AI voice is on the page, and nobody is credited for it") {
+            val ready = book("b1", isComplete = false)
+            val content =
+                ready.copy(book = ready.book.copy(narratedByAi = true)).onTelevision(page(numbered("1", "2")))
+            content.narratedByAi shouldBe true
+            content.people.none { it.isNarrator } shouldBe true
+        }
+
         test("the page of another series is not mistaken for this one's") {
             seriesOf(page(numbered("1", "2")).copy(seriesId = "elsewhere")).others.shouldBeEmpty()
         }

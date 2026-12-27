@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.dto.image.contentVersionOf
 import com.calypsan.listenup.api.dto.image.isFor
 import com.calypsan.listenup.api.dto.image.validate
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.ContributorField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldSourceKind
@@ -16,6 +17,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.sync.ContributorSyncPayload
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.currentEpochMilliseconds
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.server.auth.OpenRead
 import com.calypsan.listenup.server.media.isManagedImagePath
 import com.calypsan.listenup.server.auth.PrincipalProvider
@@ -26,6 +28,8 @@ import com.calypsan.listenup.server.db.sqldelight.suspendTransaction as sqlTrans
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.ContributorRepository
 import com.calypsan.listenup.server.auth.requirePermission
+import com.calypsan.listenup.server.services.isNarrator
+import com.calypsan.listenup.server.sidecar.SidecarWriter
 
 private val log = loggerFor<ContributorServiceImpl>()
 
@@ -80,9 +84,9 @@ private val log = loggerFor<ContributorServiceImpl>()
  * failure reuses the existing row instead of colliding on `normalized_name`.
  *
  * [getContributor] (contributor metadata) is open to any authenticated user.
- * Edits ([updateContributor]) are gated on [Permission.EDIT_METADATA]; merge, unmerge and
- * delete ([mergeContributors], [unmergeContributor], [deleteContributor]) on
- * [Permission.CURATE_LIBRARY] — both via [permissionPolicy]: ROOT/ADMIN pass implicitly, a MEMBER
+ * Edits ([updateContributor]) are gated on [Permission.EDIT_METADATA]; merge, unmerge, delete and what an
+ * AI voice's contributor offers ([mergeContributors], [unmergeContributor], [deleteContributor],
+ * [markVirtualVoiceBooks]) on [Permission.CURATE_LIBRARY] — both via [permissionPolicy]: ROOT/ADMIN pass implicitly, a MEMBER
  * passes iff their flag is set (fresh DB lookup per call). The authenticated caller is
  * resolved from [principal] — route handlers call [copyWith] to bind it per-request; the
  * Koin singleton carries an unscoped placeholder that yields no principal, so an absent
@@ -94,6 +98,7 @@ internal class ContributorServiceImpl(
     private val sqlDb: ListenUpDatabase,
     private val permissionPolicy: PermissionPolicy = PermissionPolicy(sqlDb),
     private val principal: PrincipalProvider = PrincipalProvider.None,
+    private val sidecarWriter: SidecarWriter? = null,
 ) : ContributorService {
     /**
      * Returns the [AppError] denial when the caller lacks the edit-metadata permission, or null when
@@ -111,6 +116,7 @@ internal class ContributorServiceImpl(
             sqlDb = sqlDb,
             permissionPolicy = permissionPolicy,
             principal = principal,
+            sidecarWriter = sidecarWriter,
         )
 
     @OpenRead(reason = "every member already receives every contributor row through sync")
@@ -355,6 +361,29 @@ internal class ContributorServiceImpl(
             is AppResult.Success -> AppResult.Success(Unit)
             is AppResult.Failure -> AppResult.Failure(softDeleteResult.error)
         }
+    }
+
+    override suspend fun markVirtualVoiceBooks(id: ContributorId): AppResult<Unit> {
+        principal.requirePermission(permissionPolicy, Permission.CURATE_LIBRARY)?.let { return AppResult.Failure(it) }
+        // The contributor's books are about to lose a narrator nobody could tell from a person: only that voice may.
+        if (!isVirtualVoice(id)) return contributorNotFound(id)
+        val editorId = principal.current()?.run { userId.value }
+        val marked =
+            bookRepo.patchBooksNarratedBy(id) { book ->
+                val credits = book.contributors.filterNot { it.id == id.value && it.isNarrator }
+                book.copy(
+                    contributors = credits,
+                    narratedByAi = credits.none { it.isNarrator },
+                    fieldProvenance = book.fieldProvenance.stampUser(setOf(BookField.NARRATORS), editorId),
+                )
+            }
+        marked.forEach { sidecarWriter?.markDirty(it.value) }
+        return AppResult.Success(Unit)
+    }
+
+    private suspend fun isVirtualVoice(id: ContributorId): Boolean {
+        val contributor = contributorRepo.findById(id.value) ?: return false
+        return contributor.deletedAt == null && AiNarration.isVirtualVoice(contributor.name)
     }
 }
 

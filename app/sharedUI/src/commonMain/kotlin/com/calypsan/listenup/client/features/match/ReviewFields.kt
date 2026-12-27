@@ -57,6 +57,7 @@ import listenup.composeapp.generated.resources.match_proposed
 import listenup.composeapp.generated.resources.match_proposed_from
 import listenup.composeapp.generated.resources.match_read_all
 import listenup.composeapp.generated.resources.match_section_changes
+import listenup.composeapp.generated.resources.match_ai_narration_from_audible
 import listenup.composeapp.generated.resources.match_section_fills_gap
 import listenup.composeapp.generated.resources.match_section_you_edited
 import listenup.composeapp.generated.resources.match_show_less
@@ -177,14 +178,19 @@ private fun FieldRow(
                 },
             ticked = field.isTicked,
         )
-        field.handEdit?.let { edit ->
-            Text(
-                text = editedNote(edit, viewerId),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        if (field.saysAudibleNamesAiVoice) FieldNote(stringResource(Res.string.match_ai_narration_from_audible))
+        field.handEdit?.let { edit -> FieldNote(editedNote(edit, viewerId)) }
     }
+}
+
+/** A quiet line under a field's values: where a proposal comes from, or whose edit it would replace. */
+@Composable
+private fun FieldNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** "Source A | Source B | Keep yours" as one connected group; the choice and the checkbox are one value. */

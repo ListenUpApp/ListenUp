@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.local.db
 
+import com.calypsan.listenup.api.metadata.BookField
+import com.calypsan.listenup.api.metadata.FieldSourceKind
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
@@ -83,6 +85,8 @@ internal class BookEntityMapper {
             lastMatch = payload.lastMatch,
             // Wire-authoritative: null when no catalogue supplied a full date.
             releaseDate = payload.releaseDate,
+            // Wire-authoritative: a server that doesn't know the flag sends none, which reads as false.
+            narratedByAi = payload.narratedByAi,
             // Timestamps: payload carries epoch-ms Longs; BookEntity uses the Timestamp value class.
             createdAt = Timestamp(payload.createdAt),
             updatedAt = Timestamp(payload.updatedAt),
@@ -207,6 +211,7 @@ internal fun BookWithContributors.toListItem(
         isbn = book.isbn,
         asin = book.asin,
         abridged = book.abridged,
+        narratedByAi = book.narratedByAi,
         hasDocuments = hasDocuments,
     )
 }
@@ -282,6 +287,8 @@ internal fun BookWithContributors.toDetail(
         isbn = book.isbn,
         asin = book.asin,
         abridged = book.abridged,
+        narratedByAi = book.narratedByAi,
+        narratorsEditedByHand = book.fieldProvenance[BookField.NARRATORS]?.kind == FieldSourceKind.USER,
         allContributors = allContributors,
         genres = genres,
         tags = tags,

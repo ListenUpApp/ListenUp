@@ -30,14 +30,8 @@ internal object ReviewKeys {
             }
 
             is FieldValue.People -> {
-                "p:" +
-                    value.names
-                        .asSequence()
-                        .map(::text)
-                        .filter { it.isNotEmpty() }
-                        .distinct()
-                        .sorted()
-                        .joinToString("|")
+                // Not by its name: a contributor called that may stand on a book nobody has marked yet.
+                if (value.narratedByAi) "ai" else "p:" + people(value.names)
             }
 
             is FieldValue.SeriesEntries -> {
@@ -53,6 +47,15 @@ internal object ReviewKeys {
                 "y:${value.year}"
             }
         }
+
+    private fun people(names: List<String>): String =
+        names
+            .asSequence()
+            .map(::text)
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+            .joinToString("|")
 
     /** `"<provider>:<sha256(key)[0..12]>"` — stable across derivations of the same option. */
     fun optionId(

@@ -569,6 +569,7 @@ private fun playerBookOf(
             },
         durationMs = detail.duration,
         firstPdfDocId = firstPdfDocId,
+        narratedByAi = detail.narratedByAi,
     )
 
 /** The slow-moving inputs beside the book and chapter, grouped so [PlayerViewModel.uiState] stays a five-way combine. */

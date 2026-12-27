@@ -79,7 +79,7 @@ struct BookEditView: View {
         }
 
         ForEach(observer.roleSections) { section in
-            roleSection(section, observer: observer)
+            roleSection(section, aiNarration: observer.aiNarration, observer: observer)
         }
         addRoleMenu(observer)
 

@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlin.time.Duration.Companion.seconds
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
@@ -71,6 +76,7 @@ class ContributorDetailViewModel(
 ) : ViewModel() {
     private val contributorIdFlow = MutableStateFlow<String?>(null)
     private val deleteOverlay = MutableStateFlow<DeleteOverlay>(DeleteOverlay.None)
+    private val markingAiVoice = MutableStateFlow(false)
 
     private sealed interface DeleteOverlay {
         data object None : DeleteOverlay
@@ -192,6 +198,12 @@ class ContributorDetailViewModel(
             } else {
                 data
             }
+        }.combine(
+            combine(availabilities.observe(ServerFeature.NARRATED_BY_AI), markingAiVoice) { support, isMarking ->
+                if (support.isAvailable) AiVoiceOffer(isMarking) else null
+            },
+        ) { data, offer ->
+            if (data is ContributorDetailUiState.Ready && data.hasAiVoiceBooks()) data.copy(aiVoice = offer) else data
         }.stateIn(
             scope = viewModelScope,
             started = WhileSubscribedForUi,
@@ -235,6 +247,39 @@ class ContributorDetailViewModel(
                 is AppResult.Failure -> {
                     deleteOverlay.value = DeleteOverlay.Failed(result.message)
                 }
+            }
+        }
+    }
+
+    /**
+     * Marks all of this AI voice's books as narrated by AI. Asking first is the screen's job. When nothing credits the
+     * voice any more its page is gone, so the screen goes back, as after a delete.
+     */
+    fun markAiVoiceBooks() {
+        val id = contributorIdFlow.value ?: return
+        if ((state.value as? ContributorDetailUiState.Ready)?.aiVoice == null) return
+        if (!markingAiVoice.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                when (val result = contributorEditRepository.markVirtualVoiceBooks(ContributorId(id))) {
+                    is AppResult.Success -> {
+                        val isGone =
+                            withTimeoutOrNull(MARKED_SYNC_WAIT) {
+                                contributorRepository
+                                    .observeById(id)
+                                    .filter { it == null }
+                                    .map { true }
+                                    .first()
+                            }
+                        if (isGone == true) navActionsChannel.trySend(ContributorDetailNavAction.Deleted)
+                    }
+
+                    is AppResult.Failure -> {
+                        errorBus.emit(result.error)
+                    }
+                }
+            } finally {
+                markingAiVoice.value = false
             }
         }
     }
@@ -304,6 +349,9 @@ class ContributorDetailViewModel(
          */
         internal val NOT_FOUND_SETTLE_WINDOW = 1500.milliseconds
 
+        /** How long the changed books and the removed voice may take to arrive before the page stops waiting. */
+        private val MARKED_SYNC_WAIT = 10.seconds
+
         /** Threshold for showing "View All" button. */
         const val VIEW_ALL_THRESHOLD = 6
 
@@ -352,6 +400,8 @@ sealed interface ContributorDetailUiState {
         val canCurateLibrary: Boolean = false,
         /** Whether the server can keep how the photo is framed ("Adjust photo"). */
         val photoFraming: FeatureAvailability = FeatureAvailability.Available,
+        /** The offer to mark this AI voice's books as narrated by AI; null for a person, or without the permission. */
+        val aiVoice: AiVoiceOffer? = null,
     ) : ContributorDetailUiState {
         /** Formats the total duration as "${hours}h ${minutes}m" or "${minutes}m". */
         fun formatTotalDuration(): String = DurationFormatter.hoursMinutes(totalDuration)
@@ -371,9 +421,26 @@ sealed interface ContributorDetailUiState {
     data object NotFound : ContributorDetailUiState
 }
 
+/**
+ * Whether this is an AI voice whose books the viewer may mark. It takes a book here that it narrates: with none there
+ * is nothing on this page to change, as after marking them when the voice is an author too.
+ */
+private fun ContributorDetailUiState.Ready.hasAiVoiceBooks(): Boolean =
+    canCurateLibrary &&
+        AiNarration.isVirtualVoice(contributor.name) &&
+        roleSections.any { it.role == ContributorRole.NARRATOR.apiValue }
+
+/**
+ * The offer to mark every book of an AI voice stored as a contributor. It gives no number: the books this person can't
+ * see change too. [isMarking] while that happens.
+ */
+data class AiVoiceOffer(
+    val isMarking: Boolean,
+)
+
 /** Navigation events emitted by [ContributorDetailViewModel]. */
 sealed interface ContributorDetailNavAction {
-    /** Contributor was deleted — the screen should pop back. */
+    /** The contributor is gone, deleted or marked as an AI voice — the screen should pop back. */
     data object Deleted : ContributorDetailNavAction
 }
 

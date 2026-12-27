@@ -5,6 +5,7 @@ package com.calypsan.listenup.client.domain.model
  *
  * @property seriesId the series page to open for the order.
  * @property narratorNames the narrators joined with ", ", or null when the book names none.
+ * @property narratedByAi whether an AI voice reads it; the book then names no narrator.
  * @property isDownloaded every file is on this device, so it plays with no server.
  * @property part the part of the book that is next, or null for the whole book.
  */
@@ -18,6 +19,7 @@ data class UpNextCard(
     val title: String,
     val authorNames: String,
     val narratorNames: String?,
+    val narratedByAi: Boolean = false,
     val coverPath: String?,
     val coverHash: String?,
     val isDownloaded: Boolean,

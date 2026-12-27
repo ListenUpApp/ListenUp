@@ -86,6 +86,11 @@ data class YourCopy(
     @SerialName("chapterCount") val chapterCount: Int?,
     @SerialName("year") val year: Int?,
     @SerialName("format") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val format: EditionFormat? = null,
+    /**
+     * Whether AI reads your copy. [narrators] then holds the name Audible gives its AI voice, for an app that
+     * doesn't know this field.
+     */
+    @SerialName("narratedByAi") val narratedByAi: Boolean = false,
 )
 
 /**

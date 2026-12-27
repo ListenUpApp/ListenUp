@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.presentation.bookedit.BookEditUiState
 import com.calypsan.listenup.web.features.edit.EditInlineError
 import com.calypsan.listenup.web.features.edit.EditLoadFailed
 import com.calypsan.listenup.web.design.Breadcrumb
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import com.calypsan.listenup.web.nav.rememberUnsavedWorkGuard
 import com.calypsan.listenup.web.design.CheckboxField
 import com.calypsan.listenup.web.design.DateField
@@ -296,7 +297,7 @@ private fun ClassificationFields(
  * [com.calypsan.listenup.client.domain.model.EditableContributor]'s `id` is nullable for exactly
  * that reason, and keying on it would make a just-added author unremovable.
  *
- * Only roles already in use are shown, plus whatever the reader opens: a book with an author and a
+ * Only authors, narrators and roles already in use are shown, plus whatever the reader opens: a book with an author and a
  * narrator should not present eight empty boxes for adapters and illustrators.
  */
 @Composable
@@ -307,6 +308,7 @@ private fun ContributorFields(
     state.visibleRoles.sortedBy { it.ordinal }.forEach { role ->
         key(role) {
             val attached = state.contributorsForRole(role)
+            val isNarrators = role == ContributorRole.NARRATOR
             Div(attrs = { classes("rel-section") }) {
                 RelationField(
                     label = "${role.displayName}s",
@@ -333,12 +335,16 @@ private fun ContributorFields(
                     onCreate = { name -> onEvent(BookEditUiEvent.RoleContributorEntered(role, name)) },
                     placeholder = "Add ${indefiniteArticle(role.displayName)} ${role.displayName.lowercase()}…",
                     id = "edit-role-${role.name.lowercase()}",
+                    enabled = !(isNarrators && state.narratedByAi),
+                    options = ifOrNull(isNarrators) { { NarratedByAiField(state, onEvent) } },
                 )
-                Button(attrs = {
-                    classes("rel-drop")
-                    attr("type", "button")
-                    onClick { onEvent(BookEditUiEvent.RemoveRoleSection(role)) }
-                }) { Text("Remove all ${role.displayName.lowercase()}s") }
+                if (state.canClearRole(role)) {
+                    Button(attrs = {
+                        classes("rel-drop")
+                        attr("type", "button")
+                        onClick { onEvent(BookEditUiEvent.RemoveRoleSection(role)) }
+                    }) { Text("Remove all ${role.displayName.lowercase()}s") }
+                }
             }
         }
     }
@@ -356,6 +362,34 @@ private fun ContributorFields(
         }
     }
 }
+
+/**
+ * "Narrated by AI", and under it who ticked it or what saving does. Read out when that sentence changes, because the
+ * change happens away from the box that made it.
+ */
+@Composable
+private fun NarratedByAiField(
+    state: BookEditForm,
+    onEvent: (BookEditUiEvent) -> Unit,
+) {
+    val sentence = state.aiNarrationNote?.let(AiNarrationWords::underCheckbox)
+    Div(attrs = { classes("bke-ai") }) {
+        CheckboxField(
+            label = AiNarrationWords.NARRATED_BY_AI,
+            checked = state.narratedByAi,
+            onChange = { onEvent(BookEditUiEvent.NarratedByAiChanged(it)) },
+            id = "edit-narrated-by-ai",
+            describedBy = AI_NARRATION_NOTE_ID.takeIf { sentence != null },
+        )
+        // Always here, even empty: a live region that arrives together with its words is not read out.
+        P(attrs = {
+            id(AI_NARRATION_NOTE_ID)
+            attr("aria-live", "polite")
+        }) { sentence?.let { Text(it) } }
+    }
+}
+
+private const val AI_NARRATION_NOTE_ID = "edit-narrated-by-ai-note"
 
 /**
  * "a" or "an" for [word].

@@ -377,4 +377,5 @@ private fun BookDetail.toYourCopy(chapterCount: Int): YourCopyUi =
         chapterCount = chapterCount.takeIf { it > 0 },
         year = publishYear,
         isAbridged = abridged,
+        narratedByAi = narratedByAi,
     )

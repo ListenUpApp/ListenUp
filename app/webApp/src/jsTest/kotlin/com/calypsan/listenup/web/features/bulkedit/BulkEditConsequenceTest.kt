@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.bulkedit
 
+import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.client.domain.bulkedit.BulkEdit
 import com.calypsan.listenup.client.presentation.bulkedit.BulkEditPreviewRow
 import com.calypsan.listenup.client.presentation.bulkedit.BulkEditUiState
@@ -117,6 +118,32 @@ class BulkEditConsequenceTest :
             val consequence = state.consequenceOf<BulkEdit.SetPublisher>("Tor")
             consequence.text shouldBe "Written to no books — they already say this."
             consequence.writes shouldBe false
+        }
+
+        test("a new narrator says how many books are narrated by AI, and only calls them left alone when they are") {
+            fun add(vararg roles: String) =
+                BulkEdit.AddContributors(
+                    roles.map { BookContributorInput(id = null, name = "Kate Reading", role = it, position = 0) },
+                )
+
+            fun textFor(
+                edit: BulkEdit,
+                affected: Int,
+                ai: Int,
+            ) = editing(
+                bookCount = 12,
+                edits = [edit],
+                preview = [BulkEditPreviewRow(edit, affectedCount = affected, aiNarratedCount = ai)],
+            ).armedConsequenceOf<BulkEdit.AddContributors>()?.text
+
+            textFor(add("narrator"), affected = 9, ai = 3) shouldBe
+                "Written to 9 of 12 books. 3 are narrated by AI, so they are left alone."
+            textFor(add("narrator"), affected = 11, ai = 1) shouldBe
+                "Written to 11 of 12 books. 1 is narrated by AI, so it is left alone."
+            textFor(add("narrator"), affected = 0, ai = 12) shouldBe
+                "12 are narrated by AI, so they are left alone."
+            textFor(add("narrator", "author"), affected = 12, ai = 3) shouldBe
+                "Written to 12 of 12 books. 3 are narrated by AI, so they get no narrator."
         }
 
         // ⛔ The armed sentence must beat the agreed one. A field the reader has typed into is an

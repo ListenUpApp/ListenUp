@@ -13,6 +13,9 @@ enum class NarratorCredit {
     /** "Full cast". */
     FullCast,
 
+    /** "Narrated by AI": an AI voice reads this edition. */
+    Ai,
+
     /** Nothing: no narrator is known. */
     None,
 }
@@ -26,8 +29,10 @@ enum class NarratorCredit {
 fun narratorCredit(
     narrators: List<String>,
     format: EditionFormat?,
+    narratedByAi: Boolean,
 ): NarratorCredit =
     when {
+        narratedByAi -> NarratorCredit.Ai
         narrators.size > FULL_CAST_ABOVE -> NarratorCredit.FullCast
         narrators.isNotEmpty() -> NarratorCredit.Names
         format == EditionFormat.DRAMATIZED -> NarratorCredit.FullCast
@@ -41,4 +46,17 @@ fun narratorCredit(
 fun showsEditionFormat(
     narrators: List<String>,
     format: EditionFormat?,
-): Boolean = format != null && !(narrators.isEmpty() && format == EditionFormat.DRAMATIZED)
+    narratedByAi: Boolean,
+): Boolean = format != null && (narratedByAi || !(narrators.isEmpty() && format == EditionFormat.DRAMATIZED))
+
+/** Whether your copy and a match name the same readers. An AI voice is the same as another, and never a person. */
+fun sameNarrators(
+    yours: YourCopyUi?,
+    theirs: CandidateUi,
+): Boolean =
+    when {
+        yours == null -> false
+        yours.narratedByAi || theirs.narratedByAi -> yours.narratedByAi == theirs.narratedByAi
+        yours.narrators.isEmpty() -> false
+        else -> yours.narrators.map(String::lowercase) == theirs.narrators.map(String::lowercase)
+    }

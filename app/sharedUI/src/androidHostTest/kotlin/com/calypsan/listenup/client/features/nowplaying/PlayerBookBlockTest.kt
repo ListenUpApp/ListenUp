@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.features.nowplaying
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -74,5 +75,12 @@ class PlayerBookBlockTest {
         )
         composeRule.onNodeWithText("Narrator 1 & 4 more", substring = true).performClick()
         narratorPickers shouldBe 1
+    }
+
+    @Test
+    fun `a book narrated by AI says so, and the line opens nothing`() {
+        val loaded = loadedPlayerState(coverPath = NO_COVER, narrators = [])
+        block(loaded.copy(book = loaded.book.copy(narratedByAi = true)))
+        composeRule.onNodeWithText("Narrated by AI", useUnmergedTree = true).assertExists().assertHasNoClickAction()
     }
 }

@@ -149,6 +149,9 @@ internal data class BookEntity(
     // The full release date (ISO yyyy-mm-dd) from BookSyncPayload.releaseDate, for Publication order (#962).
     // Rows synced before v19 stay null until the book's next revision; ordering falls back to publishYear.
     val releaseDate: String? = null,
+    // Read by an AI voice, mirrored from BookSyncPayload.narratedByAi. Such a book has no narrators.
+    @ColumnInfo(defaultValue = "0")
+    val narratedByAi: Boolean = false,
     // Timestamps from the server
     val createdAt: Timestamp,
     val updatedAt: Timestamp,

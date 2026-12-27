@@ -306,7 +306,12 @@ final class BulkEditObserver {
                 bookCount: Int(editing.bookCount),
                 sharedPublisher: editing.sharedPublisher,
                 sharedYear: editing.sharedPublishYear.map { String(Int($0)) },
-                sharedLanguage: editing.sharedLanguage
+                sharedLanguage: editing.sharedLanguage,
+                aiNarratedNote: rows.first { $0.aiNarratedCount > 0 }.flatMap {
+                    BulkEditFormatting.aiNarratedNote(
+                        count: Int($0.aiNarratedCount), leftAlone: $0.leavesAiNarratedAlone
+                    )
+                }
             )
             selectionCovers = Array(editing.selectionSample).map(CoverArt.init(book:))
 

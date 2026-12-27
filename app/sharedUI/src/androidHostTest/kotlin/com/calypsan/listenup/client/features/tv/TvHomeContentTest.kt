@@ -46,6 +46,11 @@ class TvHomeContentTest :
             content.firstNote() shouldBe TvNote.NarratedBy("N. Reader")
         }
 
+        test("a book an AI voice reads says so") {
+            val item = readyItem("a").run { copy(book = book.copy(narratorNames = null, narratedByAi = true)) }
+            books(sources(homeReady(HomeSlot.Absent, [item]))).firstNote() shouldBe TvNote.NarratedByAi
+        }
+
         test("a book still on its way has no place") {
             val items = inProgress + ContinueListeningItem.Loading("c")
             books(sources(homeReady(HomeSlot.Absent, items))).reelIds() shouldContainExactly ["a", "b"]

@@ -80,7 +80,6 @@ import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_time_left
 import listenup.composeapp.generated.resources.library_card_finished_length
 import listenup.composeapp.generated.resources.library_card_progress_a11y
-import listenup.composeapp.generated.resources.library_card_read_by
 import listenup.composeapp.generated.resources.common_completed
 import listenup.composeapp.generated.resources.common_selected
 import listenup.composeapp.generated.resources.library_has_documents_badge
@@ -131,7 +130,7 @@ private const val UNAVAILABLE_ALPHA = 0.5f
  * @param longPressLabel What TalkBack calls the long press ("Book actions" in the Library); "Select" when null
  * @param coverOverlay Drawn last inside the cover's box, so a menu placed there hangs from the cover
  * @param cardWidth Fixed width for horizontal rows, or null to fill parent (library grid)
- * @param narrators "Read by …" line. Library grids pass it; their `Adaptive(160.dp)` cells always meet
+ * @param narratorLine Who reads the book, from [com.calypsan.listenup.client.design.components.narratorLine]. Library grids pass it; their `Adaptive(160.dp)` cells always meet
  *   the 160 dp floor.
  * @param libraryStatus When non-null, this card is a Library card: the status drives the progress mark,
  *   finished badge and last line, and overrides [duration], [progress], [timeRemaining] and [isFinished].
@@ -164,7 +163,7 @@ fun BookCard(
     longPressLabel: String? = null,
     coverOverlay: (@Composable BoxScope.() -> Unit)? = null,
     cardWidth: Dp? = null,
-    narrators: String? = null,
+    narratorLine: String? = null,
     libraryStatus: BookCardStatus? = null,
     progressUnderTitle: Boolean = false,
     accessibilityLabel: String? = null,
@@ -406,9 +405,9 @@ fun BookCard(
                 )
             }
 
-            narrators?.let { names ->
+            narratorLine?.let { line ->
                 Text(
-                    text = stringResource(Res.string.library_card_read_by, names),
+                    text = line,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

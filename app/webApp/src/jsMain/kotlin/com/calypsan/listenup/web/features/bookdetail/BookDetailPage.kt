@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.bookdetail
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.domain.model.BookOrderRow
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
@@ -855,6 +856,7 @@ private fun DetailsRows(
                 state.book.allContributors.ifEmpty {
                     (state.book.authors + state.book.narrators).distinctBy { it.id }
                 },
+            narratedByAi = state.book.narratedByAi,
             onOpenContributor = panes.onOpenContributor,
             onDismiss = { showingCredits = false },
         )
@@ -977,7 +979,7 @@ private fun BookDetailRow.isMachine(): Boolean =
     this is BookDetailRow.Released || this is BookDetailRow.Isbn || this is BookDetailRow.Asin
 
 /**
- * "Author · read by Narrator", dropping either half when the book doesn't name it — same sentence
+ * "Author · read by Narrator", or "Author · Narrated by AI", dropping either half when the book doesn't name it — same sentence
  * [byline] used to render as a flat string, but every person in it is now their own activatable
  * control carrying [BookContributor.id], not a name a caller would have to look back up.
  *
@@ -991,7 +993,8 @@ private fun Byline(
 ) {
     val authors = state.book.authors
     val narrators = state.book.narrators
-    if (authors.isEmpty() && narrators.isEmpty()) return
+    val narratedByAi = state.book.narratedByAi
+    if (authors.isEmpty() && narrators.isEmpty() && !narratedByAi) return
     var showingCredits by remember { mutableStateOf(false) }
 
     Div(attrs = { classes("bd-by-row") }) {
@@ -999,7 +1002,10 @@ private fun Byline(
             if (authors.isNotEmpty()) {
                 ContributorNames(authors, onOpenContributor)
             }
-            if (authors.isNotEmpty() && narrators.isNotEmpty()) {
+            if (narratedByAi) {
+                if (authors.isNotEmpty()) Text(" $BYLINE_SEPARATOR ")
+                Text(AiNarrationWords.NARRATED_BY_AI)
+            } else if (authors.isNotEmpty() && narrators.isNotEmpty()) {
                 Text(" $BYLINE_SEPARATOR read by ")
             } else if (narrators.isNotEmpty()) {
                 Text("read by ")
@@ -1022,6 +1028,7 @@ private fun Byline(
         CreditsDialog(
             // Older books may carry no full credit list; the byline's people are then everyone known.
             credits = state.book.allContributors.ifEmpty { (authors + narrators).distinctBy { it.id } },
+            narratedByAi = narratedByAi,
             onOpenContributor = onOpenContributor,
             onDismiss = { showingCredits = false },
         )

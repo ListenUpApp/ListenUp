@@ -56,6 +56,8 @@ data class PlayerBook(
     val durationMs: Long,
     /** The first PDF document's id, for Open PDF, or null. */
     val firstPdfDocId: String?,
+    /** An AI voice reads the book: the byline says so, and [narrators] is empty. */
+    val narratedByAi: Boolean = false,
 )
 
 /** A person on the byline, with how many books they have in that role (the picker's counts, verify c6). */

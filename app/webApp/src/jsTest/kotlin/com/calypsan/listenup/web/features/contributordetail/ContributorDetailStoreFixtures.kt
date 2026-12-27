@@ -13,6 +13,7 @@ fun fixedContributorDetail(
     onConfirmDelete: () -> Unit = {},
     onDismissDeleteError: () -> Unit = {},
     onAdjustPhoto: (ImageFrame) -> Unit = {},
+    onMarkAiVoice: () -> Unit = {},
     navActions: Flow<ContributorDetailNavAction> = emptyFlow(),
 ): OpenContributorDetail =
     {
@@ -21,6 +22,7 @@ fun fixedContributorDetail(
             onConfirmDelete = onConfirmDelete,
             onDismissDeleteError = onDismissDeleteError,
             onAdjustPhoto = onAdjustPhoto,
+            onMarkAiVoice = onMarkAiVoice,
             navActions = navActions,
             close = {},
         )

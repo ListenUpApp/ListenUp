@@ -74,6 +74,7 @@ class TvPagesTest {
     ) = TvBookContent(
         book = tvBook("this"),
         narrators = "A Narrator",
+        narratedByAi = false,
         durationMs = 3_600_000L,
         series =
             TvBookSeries(
@@ -151,6 +152,12 @@ class TvPagesTest {
         assertOnText("Play")
         press("OK")
         calls shouldContainExactly ["play"]
+    }
+
+    @Test
+    fun `a book read by an AI voice says so where a narrator's name would stand`() {
+        showBook(book().copy(narrators = null, narratedByAi = true, durationMs = 5_400_000L))
+        composeRule.onNodeWithText("Narrated by AI · 1h 30m").assertExists()
     }
 
     @Test
