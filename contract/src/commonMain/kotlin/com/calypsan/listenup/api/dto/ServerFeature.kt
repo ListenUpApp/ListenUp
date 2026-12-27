@@ -131,4 +131,7 @@ enum class ServerFeature(
 
     /** Marking a book as narrated by AI, and turning a "Virtual Voice" contributor's books into such books. */
     NARRATED_BY_AI("narratedByAi"),
+
+    /** Choosing by hand whether the chapter that opens a part is shown as the part's header ([PartOpening]). */
+    PART_OPENING("partOpening"),
 }

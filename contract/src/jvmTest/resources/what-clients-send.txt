@@ -275,6 +275,12 @@ AuthServicePublic.requestDeviceSignIn(device: DeviceInfo, hasOthers: Boolean)
 BookUpdate.narratedByAi: Boolean?
 ContributorService.markVirtualVoiceBooks(id: String)
 
+[PART_OPENING] new #90237adad2a8
+ChapterInput.partOpening: PartOpening?
+PartOpening.AUTOMATIC
+PartOpening.MERGED
+PartOpening.SEPARATE
+
 [harmless: a permission is offered only when ServerInfo.permissionFlags lists it]
 UserPermissionsPatch.canContributeStoryWorld: Boolean?
 UserPermissionsPatch.canCurateLibrary: Boolean?
