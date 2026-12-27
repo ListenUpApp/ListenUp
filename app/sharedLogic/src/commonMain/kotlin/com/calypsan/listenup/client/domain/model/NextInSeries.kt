@@ -6,6 +6,7 @@ package com.calypsan.listenup.client.domain.model
  * so the two can never disagree.
  *
  * @property narratorNames narrators joined with ", ", or null when the book names none.
+ * @property narratedByAi whether an AI voice reads it; the book then names no narrator.
  * @property sequenceLabel this book's place in the series as a person writes it ("2", "2.5"), or null.
  * @property order the reading order it comes from, or null when it is simply the next in the series. With an order the
  * label reads "Next in Ultimate Read Order" rather than "Next in the series".
@@ -16,6 +17,7 @@ data class NextInSeries(
     val coverPath: String?,
     val coverHash: String?,
     val narratorNames: String?,
+    val narratedByAi: Boolean = false,
     val seriesName: String,
     val sequenceLabel: String?,
     val durationMs: Long,

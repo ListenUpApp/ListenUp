@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.match
 
+import com.calypsan.listenup.api.dto.match.ExternalRef
 import com.calypsan.listenup.api.dto.match.AppliedChange
 import com.calypsan.listenup.api.dto.match.BookCandidate
 import com.calypsan.listenup.api.dto.match.BookCandidateKey
@@ -39,6 +40,7 @@ data class YourCopyUi(
     val chapterCount: Int?,
     val year: Int?,
     val isAbridged: Boolean,
+    val narratedByAi: Boolean = false,
 )
 
 /** One Find candidate as every platform renders it. [id] is a stable key for lists and test tags. */
@@ -60,6 +62,7 @@ data class CandidateUi(
     val isCurrentLink: Boolean,
     /** At most [REASONS_SHOWN], in the server's order. */
     val reasons: List<MatchReason>,
+    val narratedByAi: Boolean = false,
 )
 
 /** The store Find searched in, the source that has stores, and the stores a person can switch to. */
@@ -174,6 +177,12 @@ data class FieldUi(
 
     /** Whether a "Keep yours" segment belongs in the source switch: only when there is something to keep. */
     val canKeepYours: Boolean get() = current != null
+
+    /** Whether to say where a proposed "Narrated by AI" comes from: Audible, which credits its AI voice by name. */
+    val saysAudibleNamesAiVoice: Boolean
+        get() =
+            (proposed.value as? FieldValue.People)?.narratedByAi == true &&
+                proposed.sources.any { it.id == ExternalRef.AUDIBLE }
 }
 
 /** The cover decision: Keep current (your actual cover) or one candidate. */
@@ -362,6 +371,7 @@ internal fun BookCandidate.toUi(): CandidateUi =
         isBest = isBest,
         isCurrentLink = isCurrentLink,
         reasons = reasons.take(REASONS_SHOWN),
+        narratedByAi = narratedByAi,
     )
 
 /** A key's refs as one stable string, so the same candidate has the same id on every Find. */

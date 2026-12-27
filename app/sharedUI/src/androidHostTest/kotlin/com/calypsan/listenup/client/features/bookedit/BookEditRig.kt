@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.features.bookedit
 
+import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.BookEditData
 import com.calypsan.listenup.client.domain.model.BookMetadata
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.domain.usecase.book.LoadBookForEditUseCase
@@ -15,9 +17,15 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
 
-/** Edit Book's view model with one book loaded, for a test that draws the real screen. */
-internal fun bookEditViewModel(): BookEditViewModel {
-    val load: LoadBookForEditUseCase = mock { everySuspend { invoke(any()) } returns AppResult.Success(longOrbit) }
+/**
+ * Edit Book's view model with [book] loaded, for a test that draws the real screen. [aiNarration] is whether the server
+ * can keep "Narrated by AI".
+ */
+internal fun bookEditViewModel(
+    book: BookEditData = longOrbit,
+    aiNarration: FeatureAvailability = FeatureAvailability.Available,
+): BookEditViewModel {
+    val load: LoadBookForEditUseCase = mock { everySuspend { invoke(any()) } returns AppResult.Success(book) }
     val collections: CollectionRepository =
         mock {
             every { observeCollections() } returns flowOf([])
@@ -34,11 +42,14 @@ internal fun bookEditViewModel(): BookEditViewModel {
         userRepository = users,
         inboxRepository = mock { every { observeHeldBookIds() } returns flowOf([]) },
         imageStagingRepository = mock(),
+        availabilities = { feature ->
+            flowOf(if (feature == ServerFeature.NARRATED_BY_AI) aiNarration else FeatureAvailability.Available)
+        },
         errorBus = ErrorBus(),
     )
 }
 
-private val longOrbit =
+internal val longOrbit =
     BookEditData(
         bookId = "b1",
         metadata =

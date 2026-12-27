@@ -58,6 +58,8 @@ AdminUiState_SealedType
 AdminUserInfo
 AdminViewModel
 AdoptServerUseCase
+AiNarrationNote
+AiVoiceOffer
 AlsoFinished
 AppError
 AppError_SealedType

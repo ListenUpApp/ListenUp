@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.api.dto.ChapterInput
 import com.calypsan.listenup.api.dto.ContributorUpdate
 import com.calypsan.listenup.api.dto.RecordPositionRequest
@@ -30,6 +31,10 @@ internal fun UpdateUserPreferencesRequest.supportedBy(server: ServerAbilities?):
 /** These chapters without the part and book titles, if [server] can't keep them. */
 internal fun List<ChapterInput>.supportedBy(server: ServerAbilities?): List<ChapterInput> =
     if (server.lacks(ServerFeature.CHAPTER_HEADINGS)) map { it.copy(partTitle = null, bookTitle = null) } else this
+
+/** This patch without "Narrated by AI", if [server] can't keep it. */
+internal fun BookUpdate.supportedBy(server: ServerAbilities?): BookUpdate =
+    copy(narratedByAi = narratedByAi.takeUnless { server.lacks(ServerFeature.NARRATED_BY_AI) })
 
 /** This patch without the photo's frame, if [server] can't keep one. */
 internal fun ContributorUpdate.supportedBy(server: ServerAbilities?): ContributorUpdate =

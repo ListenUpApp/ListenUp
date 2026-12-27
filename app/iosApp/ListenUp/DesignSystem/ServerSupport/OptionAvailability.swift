@@ -52,6 +52,8 @@ enum ExplainedName: Equatable {
     case partAndBookTitles
     /// Signing another device in, which is something to do rather than something to have.
     case signingInDevices
+    /// Marking a book as narrated by AI: again something to do.
+    case markingAiNarration
 
     /// New Reading Order, Add Books and the edits of a book in an order: commands, which read oddly in a sentence.
     static var readingOrderEditing: ExplainedName { .label(String(localized: "server_support.option_order_editing")) }
@@ -77,6 +79,7 @@ struct ServerSupportExplanation: Equatable {
     }
 
     private static var signingIn: String { String(localized: "device_sign_in.row_option") }
+    private static var markingAi: String { String(localized: "server_support.ai_narration_option") }
 
     /// "Bedtime needs a newer server"
     private static func title(_ name: ExplainedName) -> String {
@@ -84,6 +87,7 @@ struct ServerSupportExplanation: Equatable {
         case .label(let label): String(format: String(localized: "server_support.explain_title"), label)
         case .partAndBookTitles: String(localized: "server_support.titles_title")
         case .signingInDevices: title(.label(signingIn))
+        case .markingAiNarration: title(.label(markingAi))
         }
     }
 
@@ -93,6 +97,7 @@ struct ServerSupportExplanation: Equatable {
         case .label(let label): String(format: String(localized: "server_support.explain_connect"), label)
         case .partAndBookTitles: String(localized: "server_support.titles_connect")
         case .signingInDevices: String(localized: "device_sign_in.row_connect")
+        case .markingAiNarration: String(localized: "server_support.ai_narration_connect")
         }
     }
 
@@ -109,6 +114,8 @@ struct ServerSupportExplanation: Equatable {
             String(format: String(localized: "server_support.titles_newer"), running)
         case (.signingInDevices, _):
             fact(.label(signingIn), needed: needed, running: running)
+        case (.markingAiNarration, _):
+            fact(.label(markingAi), needed: needed, running: running)
         }
     }
 
@@ -119,6 +126,7 @@ struct ServerSupportExplanation: Equatable {
         case (true, .label(let label)): String(format: String(localized: "server_support.explain_admin"), label)
         case (true, .partAndBookTitles): String(localized: "server_support.titles_admin")
         case (true, .signingInDevices): String(localized: "device_sign_in.row_admin")
+        case (true, .markingAiNarration): String(localized: "server_support.ai_narration_admin")
         }
     }
 }

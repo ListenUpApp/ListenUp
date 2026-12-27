@@ -1,10 +1,12 @@
 package com.calypsan.listenup.client.features.contributors
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import com.calypsan.listenup.client.domain.model.BookContributor
 import com.calypsan.listenup.client.testing.Windows
 import io.kotest.matchers.shouldBe
@@ -31,7 +33,7 @@ class FullCastByRoleTest {
             BookContributor(id = "t1", name = "Tess Both", roles = ["translator", "narrator"]),
         ]
 
-    private fun show() {
+    private fun show(narratedByAi: Boolean = false) {
         composeRule.setContent {
             MaterialTheme {
                 FullCastSheetFor(
@@ -40,7 +42,8 @@ class FullCastByRoleTest {
                     narrators = [],
                     onContributorClick = {},
                     onDismiss = {},
-                    everyone = everyone,
+                    everyone = if (narratedByAi) everyone.take(1) else everyone,
+                    narratedByAi = narratedByAi,
                 )
             }
         }
@@ -66,5 +69,26 @@ class FullCastByRoleTest {
     fun `on a tablet the dialog does the same`() {
         show()
         assertGroupedByRole()
+    }
+
+    @Test
+    @Config(qualifiers = Windows.PHONE)
+    fun `on a phone, a book narrated by AI ends its credits with that line, which is nobody to open`() {
+        show(narratedByAi = true)
+        assertEndsWithAiLine()
+    }
+
+    @Test
+    @Config(qualifiers = Windows.TABLET)
+    fun `on a tablet the dialog ends the same way`() {
+        show(narratedByAi = true)
+        assertEndsWithAiLine()
+    }
+
+    private fun assertEndsWithAiLine() {
+        val line = composeRule.onNodeWithText("Narrated by AI").assertHasNoClickAction().fetchSemanticsNode()
+        val author = composeRule.onNodeWithText("Ann Author", useUnmergedTree = true).fetchSemanticsNode()
+        (line.boundsInRoot.top > author.boundsInRoot.top) shouldBe true
+        composeRule.onNode(isHeading() and hasText("Narrators")).assertDoesNotExist()
     }
 }

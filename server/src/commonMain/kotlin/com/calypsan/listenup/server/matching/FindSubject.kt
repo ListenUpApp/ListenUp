@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.match.EditionFormat
 import com.calypsan.listenup.api.dto.match.ExternalRef
 import com.calypsan.listenup.api.dto.match.YourCopy
 import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.server.metadata.spi.BookIdentity
 import com.calypsan.listenup.server.metadata.spi.FindKey
 import com.calypsan.listenup.server.metadata.spi.FindLookup
@@ -24,6 +25,7 @@ internal data class FindSubject(
     val isbn: String?,
     val language: String?,
     val refs: List<ExternalRef>,
+    val narratedByAi: Boolean = false,
 ) {
     /** Title and primary author — the query when the person typed none. */
     fun searchText(): String = listOfNotNull(title, primaryAuthor).joinToString(" ")
@@ -40,6 +42,7 @@ internal data class FindSubject(
             chapterCount = chapterCount,
             year = year,
             format = format,
+            narratedByAi = narratedByAi,
         )
 
     /** What [provider] is asked: its own refs (unless [identify] is off), the book's identifiers, and [text]. */
@@ -65,7 +68,10 @@ internal data class FindSubject(
         )
 }
 
-/** A book as Find sees it. Your copy's format is abridged when the book says so, otherwise unabridged. */
+/**
+ * A book as Find sees it. Your copy's format is abridged when the book says so, otherwise unabridged. A copy that AI
+ * reads carries the name Audible gives its AI voice, so it compares with a candidate like any other narrator.
+ */
 internal fun BookSyncPayload.toFindSubject(): FindSubject {
     fun named(role: ContributorRole) =
         contributors.filter { ContributorRole.fromApiValue(it.role) == role }.map { it.name }
@@ -73,7 +79,7 @@ internal fun BookSyncPayload.toFindSubject(): FindSubject {
         bookId = id,
         title = title,
         primaryAuthor = named(ContributorRole.AUTHOR).firstOrNull(),
-        narrators = named(ContributorRole.NARRATOR),
+        narrators = if (narratedByAi) [AiNarration.VIRTUAL_VOICE] else named(ContributorRole.NARRATOR),
         durationMs = totalDuration.takeIf { it > 0 },
         chapterCount = chapters.size.takeIf { it > 0 },
         year = publishYear,
@@ -82,5 +88,6 @@ internal fun BookSyncPayload.toFindSubject(): FindSubject {
         isbn = isbn?.takeIf { it.isNotBlank() },
         language = language,
         refs = externalRefs,
+        narratedByAi = narratedByAi,
     )
 }

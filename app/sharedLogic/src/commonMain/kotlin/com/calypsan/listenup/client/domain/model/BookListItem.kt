@@ -40,6 +40,7 @@ data class BookListItem(
     val isbn: String? = null,
     val asin: String? = null,
     val abridged: Boolean = false,
+    override val narratedByAi: Boolean = false,
     val hasDocuments: Boolean = false,
 ) : BookSummaryFields {
     /** The book id as a plain String for Swift, where the value class crosses as a wrapper object. */

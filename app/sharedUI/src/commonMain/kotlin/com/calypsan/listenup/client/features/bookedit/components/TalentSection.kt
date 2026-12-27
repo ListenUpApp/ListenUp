@@ -30,6 +30,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.AutocompleteEmptyResultsHint
@@ -57,6 +64,10 @@ import com.calypsan.listenup.client.design.components.ChipRemoveButton
 
 /**
  * Talent section for managing contributors by role.
+ *
+ * @param canClearRole Whether a role's section offers to remove everyone in it.
+ * @param narratedByAi Whether an AI voice reads the book: its narrators are then gray, and none can be added.
+ * @param narratorOptions What stands first under "Narrators", above the names it decides about.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -74,6 +85,9 @@ fun TalentSection(
     onRemoveContributor: (EditableContributor, ContributorRole) -> Unit,
     onAddRoleSection: (ContributorRole) -> Unit,
     onRemoveRoleSection: (ContributorRole) -> Unit,
+    canClearRole: (ContributorRole) -> Boolean,
+    narratedByAi: Boolean,
+    narratorOptions: @Composable () -> Unit,
 ) {
     var roleToRemove by remember { mutableStateOf<ContributorRole?>(null) }
     var contributorsToRemoveCount by remember { mutableIntStateOf(0) }
@@ -85,6 +99,9 @@ fun TalentSection(
             RoleContributorSection(
                 role = role,
                 contributors = contributors,
+                enabled = role != ContributorRole.NARRATOR || !narratedByAi,
+                canClear = canClearRole(role),
+                options = narratorOptions.takeIf { role == ContributorRole.NARRATOR },
                 searchQuery = roleSearchQueries[role].orEmpty(),
                 searchResults = roleSearchResults[role].orEmpty(),
                 isSearching = roleSearchLoading[role] == true,
@@ -140,6 +157,9 @@ fun TalentSection(
 private fun RoleContributorSection(
     role: ContributorRole,
     contributors: List<EditableContributor>,
+    enabled: Boolean,
+    canClear: Boolean,
+    options: (@Composable () -> Unit)?,
     searchQuery: String,
     searchResults: List<ContributorSearchResult>,
     isSearching: Boolean,
@@ -172,21 +192,25 @@ private fun RoleContributorSection(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
             )
-            IconButton(
-                onClick = {
-                    haptics.press()
-                    onRemoveSection()
-                },
-                modifier = Modifier.compactTouchTarget(footprint = 32.dp),
-            ) {
-                Icon(
-                    imageVector = ListenUpIcons.CloseFilled,
-                    contentDescription = stringResource(Res.string.book_edit_remove_role_section, role.displayName),
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (canClear) {
+                IconButton(
+                    onClick = {
+                        haptics.press()
+                        onRemoveSection()
+                    },
+                    modifier = Modifier.compactTouchTarget(footprint = 32.dp),
+                ) {
+                    Icon(
+                        imageVector = ListenUpIcons.CloseFilled,
+                        contentDescription = stringResource(Res.string.book_edit_remove_role_section, role.displayName),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
+
+        options?.invoke()
 
         // Contributor chips
         if (contributors.isNotEmpty()) {
@@ -197,6 +221,7 @@ private fun RoleContributorSection(
                 contributors.forEach { contributor ->
                     ContributorChip(
                         contributor = contributor,
+                        enabled = enabled,
                         onRemove = { onRemoveContributor(contributor) },
                     )
                 }
@@ -215,6 +240,7 @@ private fun RoleContributorSection(
         // Search field
         ListenUpAutocompleteField(
             state = queryState,
+            enabled = enabled,
             results = searchResults,
             onResultSelected = pickResult,
             onSubmit = { query ->
@@ -247,7 +273,7 @@ private fun RoleContributorSection(
         // Add new chip
         val trimmedQuery = searchQuery.trim()
         val hasExactMatch = searchResults.any { it.name.equals(trimmedQuery, ignoreCase = true) }
-        if (trimmedQuery.length >= MIN_SEARCH_QUERY_LENGTH && !isSearching && !hasExactMatch) {
+        if (enabled && trimmedQuery.length >= MIN_SEARCH_QUERY_LENGTH && !isSearching && !hasExactMatch) {
             AssistChip(
                 onClick = {
                     haptics.press()
@@ -262,15 +288,25 @@ private fun RoleContributorSection(
     }
 }
 
+/** One credited person. One that isn't [enabled] is gray, dashed and has no ×: Save takes them off the book. */
 @Composable
 private fun ContributorChip(
     contributor: EditableContributor,
+    enabled: Boolean,
     onRemove: () -> Unit,
 ) {
     InputChip(
         selected = false,
+        enabled = enabled,
         onClick = { },
         label = { Text(contributor.name) },
+        modifier = if (enabled) Modifier else Modifier.dashedOutline(MaterialTheme.colorScheme.outline),
+        border = InputChipDefaults.inputChipBorder(enabled = true, selected = false).takeIf { enabled },
+        colors =
+            InputChipDefaults.inputChipColors(
+                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                disabledLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
         leadingIcon = {
             Icon(
                 imageVector = ListenUpIcons.PersonFilled,
@@ -278,14 +314,35 @@ private fun ContributorChip(
                 modifier = Modifier.size(InputChipDefaults.AvatarSize),
             )
         },
-        trailingIcon = {
-            ChipRemoveButton(
-                contentDescription = stringResource(Res.string.common_remove_name, contributor.name),
-                onRemove = onRemove,
-            )
-        },
+        trailingIcon =
+            ifOrNull(enabled) {
+                {
+                    ChipRemoveButton(
+                        contentDescription = stringResource(Res.string.common_remove_name, contributor.name),
+                        onRemove = onRemove,
+                    )
+                }
+            },
     )
 }
+
+/** A dashed line in [color] around a chip, at Material's 8dp chip corner. */
+private fun Modifier.dashedOutline(color: Color): Modifier =
+    drawBehind {
+        // The chip is laid out inside a 48dp touch target; the line belongs around what is drawn.
+        val height = InputChipDefaults.Height.toPx()
+        val stroke = 1.dp.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(stroke / 2, (size.height - height + stroke) / 2),
+            size = Size(size.width - stroke, height - stroke),
+            cornerRadius = CornerRadius(8.dp.toPx()),
+            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH * stroke, GAP * stroke))),
+        )
+    }
+
+private const val DASH = 4f
+private const val GAP = 3f
 
 @Composable
 private fun AddRoleButton(

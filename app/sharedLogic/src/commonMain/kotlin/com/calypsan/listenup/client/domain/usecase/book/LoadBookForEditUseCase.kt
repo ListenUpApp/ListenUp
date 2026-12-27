@@ -87,6 +87,8 @@ open class LoadBookForEditUseCase(
                     allMoods = allMoods,
                     coverPath = book.coverPath,
                     coverHash = book.coverHash,
+                    narratedByAi = book.narratedByAi,
+                    narratorsEditedByHand = book.narratorsEditedByHand,
                 )
 
             logger.debug {

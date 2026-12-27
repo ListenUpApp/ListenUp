@@ -169,6 +169,16 @@ internal object MatchFixtures {
             handEdit = HandEdit(byUserId = VIEWER_ID, byName = "Simon", at = null),
         )
 
+    val aiNarration =
+        field(
+            BookField.NARRATORS,
+            FieldState.CHANGES,
+            current = FieldValue.People(["Ray Porter"]),
+            proposed = FieldValue.People([], narratedByAi = true),
+            ticked = true,
+            sources = [MetadataSource(id = ExternalRef.AUDIBLE, label = "Audible")],
+        )
+
     val chapterNames =
         ChapterNamesUi.Available(
             source = ATLAS,

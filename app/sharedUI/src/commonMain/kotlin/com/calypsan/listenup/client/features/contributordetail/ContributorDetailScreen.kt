@@ -152,6 +152,7 @@ fun ContributorDetailScreen(
                         onDeleteClick = { showDeleteConfirmation = true },
                         onBookClick = onBookClick,
                         onViewAllClick = { role -> onViewAllClick(contributorId, role) },
+                        onMarkAiVoice = viewModel::markAiVoiceBooks,
                     )
                 } else {
                     NarrowContributorPortfolio(
@@ -164,6 +165,7 @@ fun ContributorDetailScreen(
                         onDeleteClick = { showDeleteConfirmation = true },
                         onBookClick = onBookClick,
                         onViewAllClick = { role -> onViewAllClick(contributorId, role) },
+                        onMarkAiVoice = viewModel::markAiVoiceBooks,
                     )
                 }
 

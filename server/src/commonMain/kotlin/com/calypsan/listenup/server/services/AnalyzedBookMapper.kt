@@ -116,6 +116,8 @@ class AnalyzedBookMapper(
             updatedAt = 0L,
             createdAt = 0L,
             deletedAt = null,
+            narratedByAi =
+                analyzed.narratedByAi ?: (namesVirtualVoice(analyzed) && resolvedContributors.none { it.isNarrator }),
         )
     }
 
@@ -132,8 +134,17 @@ class AnalyzedBookMapper(
      * per-person count matches the parsed author count; otherwise [SortKeys.sortName]
      * derives `"Surname, Given"` from the display name. Narrators always use derivation
      * (there is no narrator-sort tag in common audio formats).
+     *
+     * An AI voice among the narrators is left out: it is nobody, so it never becomes a contributor.
      */
-    fun buildContributors(analyzed: AnalyzedBook): List<BookContributorPayload> {
+    fun buildContributors(analyzed: AnalyzedBook): List<BookContributorPayload> =
+        namedContributors(analyzed).filterNot { it.isVirtualVoiceNarrator }
+
+    /** Whether the files of [analyzed] name an AI voice among the narrators. */
+    fun namesVirtualVoice(analyzed: AnalyzedBook): Boolean =
+        namedContributors(analyzed).any { it.isVirtualVoiceNarrator }
+
+    private fun namedContributors(analyzed: AnalyzedBook): List<BookContributorPayload> {
         val authors = analyzed.authors.flatMap { ContributorParser.parse(it, ContributorRole.AUTHOR) }
         val narrators = analyzed.narrators.flatMap { ContributorParser.parse(it, ContributorRole.NARRATOR) }
 

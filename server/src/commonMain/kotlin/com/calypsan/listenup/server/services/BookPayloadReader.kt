@@ -127,6 +127,7 @@ internal fun assembleBookPayload(
         deletedAt = bookRow.deleted_at,
         externalRefs = externalRefs,
         releaseDate = bookRow.release_date,
+        narratedByAi = bookRow.narrated_by_ai == 1L,
     )
 }
 

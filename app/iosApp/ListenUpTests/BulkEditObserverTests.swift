@@ -230,8 +230,8 @@ struct BulkEditObserverTests {
             requestedCount: 42,
             edits: edits,
             preview: [
-                BulkEditPreviewRow(edit: publisherEdit, affectedCount: 12),
-                BulkEditPreviewRow(edit: tagsEdit, affectedCount: 33)
+                BulkEditPreviewRow(edit: publisherEdit, affectedCount: 12, aiNarratedCount: 0),
+                BulkEditPreviewRow(edit: tagsEdit, affectedCount: 33, aiNarratedCount: 0)
             ],
             changedBookCount: 35,
             isApplying: true,
@@ -337,6 +337,23 @@ struct BulkEditObserverTests {
         #expect(observer.genreChips.isEmpty)
         #expect(observer.tagChips.isEmpty)
         #expect(observer.moodChips.isEmpty)
+    }
+
+    @Test func booksNarratedByAiAreSaidToBePassedOver() {
+        let alone = BulkEditFormatting.aiNarratedNote(count: 3, leftAlone: true)
+        #expect(alone == "3 are narrated by AI, so they are left alone.")
+        #expect(BulkEditFormatting.aiNarratedNote(count: 1, leftAlone: true)
+            == "1 is narrated by AI, so it is left alone.")
+        #expect(BulkEditFormatting.aiNarratedNote(count: 3, leftAlone: false)
+            == "3 are narrated by AI, so they get no narrator.")
+        #expect(BulkEditFormatting.aiNarratedNote(count: 0, leftAlone: true) == nil)
+
+        let some = BulkEditFormatting.armedConsequence(affected: 9, bookCount: 12, note: alone)
+        #expect(some.text == "Written to 9 of 12 books. 3 are narrated by AI, so they are left alone.")
+        #expect(some.writes)
+        let none = BulkEditFormatting.armedConsequence(affected: 0, bookCount: 3, note: alone)
+        #expect(none.text == alone)
+        #expect(!none.writes)
     }
 
     @Test func loadingPutsTheObserverBackIntoLoading() {

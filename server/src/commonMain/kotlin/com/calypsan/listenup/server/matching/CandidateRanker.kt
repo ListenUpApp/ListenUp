@@ -7,10 +7,12 @@ import com.calypsan.listenup.api.dto.match.FoundIn
 import com.calypsan.listenup.api.dto.match.MatchReason
 import com.calypsan.listenup.api.dto.match.MatchTier
 import com.calypsan.listenup.api.metadata.MetadataLocale
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.server.metadata.spi.BookMatch
 import com.calypsan.listenup.server.metadata.spi.MatchScorer
 import com.calypsan.listenup.server.metadata.spi.presentedAs
 import com.calypsan.listenup.server.metadata.spi.toMetadataSource
+import com.calypsan.listenup.server.services.Narration
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -52,7 +54,11 @@ internal object CandidateRanker {
         val everyone = members + attached
         val title = books.first().title
         val authors = books.firstNotNullOfOrNull { book -> book.authors.takeIf { it.isNotEmpty() } }.orEmpty()
-        val narrators = books.firstNotNullOfOrNull { book -> book.narrators.takeIf { it.isNotEmpty() } }.orEmpty()
+        val narration =
+            Narration.of(
+                books.firstNotNullOfOrNull { book -> book.narrators.takeIf { it.isNotEmpty() } }.orEmpty(),
+            )
+        val narrators = if (narration.byAi) [AiNarration.VIRTUAL_VOICE] else narration.people
         val durationMs = books.firstNotNullOfOrNull { it.durationMs }
         // Without a length on both sides, title and author alone renormalise to a full score; such a
         // candidate can never be Strong (Simon, 2026-10-05).
@@ -86,6 +92,7 @@ internal object CandidateRanker {
                 isBest = false,
                 isCurrentLink = books.any { it.viaLink },
                 reasons = [],
+                narratedByAi = narration.byAi,
             )
         return candidate.copy(
             reasons = reasons(subject, candidate, otherStore(books.mapNotNull { it.region }, searchRegion)),

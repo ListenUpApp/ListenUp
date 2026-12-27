@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.dto.scanner.SidecarCuration
 import com.calypsan.listenup.api.dto.scanner.SidecarCurationChapter
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.sync.BookChapterPayload
+import com.calypsan.listenup.api.sync.BookContributorPayload
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.api.sync.ChapterSource
 
@@ -74,6 +75,14 @@ internal fun mergeByProvenance(
             asin = kept(BookField.ASIN, existing.asin, incoming.asin),
             abridged = kept(BookField.ABRIDGED, existing.abridged, incoming.abridged),
             explicit = kept(BookField.EXPLICIT, existing.explicit, incoming.explicit),
+            contributors =
+                mergedCredits(
+                    incoming = incoming.contributors,
+                    existing = existing.contributors,
+                    isAuthorsKept = isProtected(BookField.AUTHORS),
+                    isNarratorsKept = isProtected(BookField.NARRATORS),
+                ),
+            narratedByAi = kept(BookField.NARRATORS, existing.narratedByAi, incoming.narratedByAi),
             // The scanner never derives a release date or a catalogue link: both carry forward, and
             // writePayload then reconciles them against the year and the ASIN this scan settled on.
             releaseDate = existing.releaseDate,
@@ -82,13 +91,32 @@ internal fun mergeByProvenance(
         )
     return ProvenanceMerge(
         payload = merged,
-        // Contributors are a single whole-list replace covering both roles, so either author or
-        // narrator provenance out-ranking a scan pins the list (behaviour-identical to the old
-        // coarse CONTRIBUTORS flag).
-        preserveContributors = isProtected(BookField.AUTHORS) || isProtected(BookField.NARRATORS),
+        // With one of the two kept, the payload carries it and the scan still writes the other.
+        preserveContributors = isProtected(BookField.AUTHORS) && isProtected(BookField.NARRATORS),
         preserveSeries = isProtected(BookField.SERIES),
         preserveGenres = isProtected(BookField.GENRES),
     )
+}
+
+/**
+ * The credits a scan leaves a book with: its narrators and its other credits each come from [incoming], or from
+ * [existing] when a hand edit or a match set them. [existing] itself when that changes no credit, so a rescan
+ * that finds nothing new writes nothing.
+ */
+private fun mergedCredits(
+    incoming: List<BookContributorPayload>,
+    existing: List<BookContributorPayload>,
+    isAuthorsKept: Boolean,
+    isNarratorsKept: Boolean,
+): List<BookContributorPayload> {
+    if (!isAuthorsKept && !isNarratorsKept) return incoming
+    val others = (if (isAuthorsKept) existing else incoming).filterNot { it.isNarrator }
+    val narrators = (if (isNarratorsKept) existing else incoming).filter { it.isNarrator }
+    val merged = (others + narrators).distinctBy { it.id to it.role }
+    val [storedNarrators, storedOthers] = existing.partition { it.isNarrator }
+    val isUnchanged =
+        merged.map { it.id to it.role } == (storedOthers + storedNarrators).map { it.id to it.role }
+    return if (isUnchanged) existing else merged
 }
 
 /**

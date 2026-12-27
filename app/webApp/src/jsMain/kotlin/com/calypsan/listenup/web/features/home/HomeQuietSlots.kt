@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.home
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import com.calypsan.listenup.client.core.DurationFormatter
@@ -86,8 +87,8 @@ private fun CandidateIdentity(
         Span(attrs = { classes("home-hero-text") }) {
             Span(attrs = { classes("home-hero-eyebrow") }) { Text(nextBookLabel(next, HomeWords.NEXT_IN_A_SERIES)) }
             Span(attrs = { classes("home-hero-t") }) { Text(next.title) }
-            next.narratorNames?.takeIf { it.isNotBlank() }?.let { names ->
-                Span(attrs = { classes("home-hero-n") }) { Text(HomeWords.readBy(names)) }
+            AiNarrationWords.narratorLine(next.narratorNames, next.narratedByAi)?.let { line ->
+                Span(attrs = { classes("home-hero-n") }) { Text(line) }
             }
             Span(attrs = { classes("home-hero-n") }) {
                 Text(

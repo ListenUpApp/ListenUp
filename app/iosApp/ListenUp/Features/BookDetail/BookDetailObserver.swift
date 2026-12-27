@@ -22,6 +22,8 @@ final class BookDetailObserver {
     private(set) var otherOrders: [OtherOrderItem] = []
     private(set) var bookDescription: String = ""
     private(set) var narrators: String = ""
+    /// An AI voice reads the book.
+    private(set) var narratedByAi = false
     private(set) var year: Int?
     private(set) var progress: Float?
     private(set) var timeRemaining: String?
@@ -486,6 +488,7 @@ final class BookDetailObserver {
         audioFiles = book.audioFiles.map { FilesAndAudioFile($0) }
         heroAuthors = book.authors.map { CastMember($0) }
         heroNarrators = book.narrators.map { CastMember($0) }
+        narratedByAi = book.narratedByAi
         castMembers = book.allContributors.map { CastMember($0) }
         if observingDownloadForBookId != book.idString {
             observingDownloadForBookId = book.idString

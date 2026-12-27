@@ -63,6 +63,7 @@ import listenup.composeapp.generated.resources.book_detail_listen_again
 import listenup.composeapp.generated.resources.book_detail_play
 import listenup.composeapp.generated.resources.book_detail_resume
 import listenup.composeapp.generated.resources.home_needs_connection
+import listenup.composeapp.generated.resources.tv_ai_narrated_and_length
 import listenup.composeapp.generated.resources.tv_book_and_series
 import listenup.composeapp.generated.resources.tv_in_series
 import listenup.composeapp.generated.resources.tv_in_series_unnumbered
@@ -257,17 +258,7 @@ private fun About(content: TvBookContent) {
             content.book.authors?.let {
                 Text(text = it, style = TvText.lead, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Quiet(
-                if (content.narrators == null) {
-                    shortDuration(content.durationMs)
-                } else {
-                    stringResource(
-                        Res.string.tv_narrated_and_length,
-                        content.narrators,
-                        shortDuration(content.durationMs),
-                    )
-                },
-            )
+            Quiet(content.voiceAndLength())
             content.seriesLine()?.let { Quiet(it) }
             if (content.progress != null) {
                 TvLine(progress = { content.progress }, modifier = Modifier.padding(top = 8.dp).width(260.dp))
@@ -279,6 +270,17 @@ private fun About(content: TvBookContent) {
 @Composable
 private fun Quiet(text: String) {
     Text(text = text, style = TvText.body, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** "Narrated by Stephen Fry · 12h 4m", "Narrated by AI · 12h 4m", or the length alone when the book names nobody. */
+@Composable
+private fun TvBookContent.voiceAndLength(): String {
+    val length = shortDuration(durationMs)
+    return when {
+        narratedByAi -> stringResource(Res.string.tv_ai_narrated_and_length, length)
+        narrators == null -> length
+        else -> stringResource(Res.string.tv_narrated_and_length, narrators, length)
+    }
 }
 
 /** "Book 2 of 9 in Sherlock Holmes · Finished", or as much of it as is true. */

@@ -36,6 +36,8 @@ class ContributorDetailSession(
     val onDismissDeleteError: () -> Unit,
     /** Frame this contributor's photo, committed at once (the detail page's "Adjust photo"; the editor is drawn later). */
     val onAdjustPhoto: (ImageFrame) -> Unit,
+    /** Mark all of this AI voice's books as narrated by AI. Like the delete, this is the answer: ask first. */
+    val onMarkAiVoice: () -> Unit,
     /**
      * Where the ViewModel says to go once the contributor is gone.
      *
@@ -72,6 +74,7 @@ fun graphContributorDetail(koin: Koin): OpenContributorDetail =
             onConfirmDelete = viewModel::confirmDelete,
             onDismissDeleteError = viewModel::dismissDeleteError,
             onAdjustPhoto = viewModel::adjustPhoto,
+            onMarkAiVoice = viewModel::markAiVoiceBooks,
             navActions = viewModel.navActions,
             close = store::clear,
         )

@@ -95,6 +95,12 @@ data class AnalyzedBook(
      */
     @SerialName("sidecarCuration")
     val sidecarCuration: SidecarCuration? = null,
+    /**
+     * Whether AI reads the book, as its `listenup.json` says; null when it says nothing. Then [narrators] decide,
+     * by [com.calypsan.listenup.domain.AiNarration].
+     */
+    @SerialName("narratedByAi")
+    val narratedByAi: Boolean? = null,
 )
 
 /**

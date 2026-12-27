@@ -36,6 +36,7 @@ import dev.mokkery.mock
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import com.calypsan.listenup.client.domain.bulkedit.BulkEdit
+import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookUpdate
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -70,6 +71,7 @@ class BulkEditViewModelTest :
         fun book(
             id: String,
             publisher: String? = null,
+            narratedByAi: Boolean = false,
         ) = BookDetail(
             id = BookId(id),
             libraryId = LibraryId("lib"),
@@ -82,6 +84,7 @@ class BulkEditViewModelTest :
             addedAt = Timestamp(0L),
             updatedAt = Timestamp(0L),
             publisher = publisher,
+            narratedByAi = narratedByAi,
         )
 
         // A REAL applier over mocked repositories. BulkEditApplier is a final class, so Mokkery
@@ -160,6 +163,38 @@ class BulkEditViewModelTest :
 
                     val editing = vm.state.value.shouldBeInstanceOf<BulkEditUiState.Editing>()
                     editing.preview.single().affectedCount shouldBe 1
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("the preview counts the books narrated by AI that a new narrator passes over") {
+            val vm = rig([book("b1"), book("b2", narratedByAi = true), book("b3", narratedByAi = true)])
+            val narrator = BookContributorInput(id = null, name = "Kate Reading", role = "narrator", position = 0)
+            runTest {
+                vm.state.test {
+                    advanceUntilIdle()
+                    vm.setContributors([narrator])
+                    advanceUntilIdle()
+
+                    val narratorOnly = vm.state.value.shouldBeInstanceOf<BulkEditUiState.Editing>()
+                    narratorOnly.changedBookCount shouldBe 1
+                    val row = narratorOnly.preview.single()
+                    row.affectedCount shouldBe 1
+                    row.aiNarratedCount shouldBe 2
+                    row.leavesAiNarratedAlone shouldBe true
+
+                    vm.setContributors([narrator, narrator.copy(name = "Jane Austen", role = "author")])
+                    advanceUntilIdle()
+
+                    val mixed =
+                        vm.state.value
+                            .shouldBeInstanceOf<BulkEditUiState.Editing>()
+                            .preview
+                            .single()
+                    mixed.affectedCount shouldBe 3
+                    mixed.aiNarratedCount shouldBe 2
+                    mixed.leavesAiNarratedAlone shouldBe false
                     cancelAndIgnoreRemainingEvents()
                 }
             }

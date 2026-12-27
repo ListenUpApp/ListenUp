@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.sync.ContributorSyncPayload
 import com.calypsan.listenup.api.sync.SyncDomains
 import com.calypsan.listenup.api.sync.SyncEvent
 import com.calypsan.listenup.core.ContributorId
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.server.db.sqldelight.Contributors
 import com.calypsan.listenup.server.db.sqldelight.ListenUpDatabase
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction
@@ -365,6 +366,21 @@ class ContributorRepository(
     }
 
     /**
+     * The live contributor a scan would credit for [name], found in the order [resolveOrCreate] uses, or null when
+     * it would revive or create one. Reads only.
+     */
+    suspend fun findCredited(name: String): ContributorId? {
+        val normalized = contributorDedupKey(name, SortKeys.sortName(name, null))
+        val hit =
+            suspendTransaction(db) {
+                db.contributorsQueries.selectByNormalizedName(normalized).executeAsOneOrNull()
+            }
+        if (hit != null && hit.deleted_at == null) return ContributorId(hit.id)
+        return liveAliasOwnersByNameKey()[normalizeForDedup(name)]?.let(::ContributorId)
+            ?: hit?.merged_into?.let { liveRedirectTarget(it) }
+    }
+
+    /**
      * The shared scan-time resolution order over a dedup-lookup outcome — steps 1-4 of
      * [resolveOrCreate]'s contract (live hit, curated alias claim, merge redirect, revive).
      * Returns null when nothing claims the name and the caller must create a fresh row.
@@ -557,6 +573,26 @@ class ContributorRepository(
 
     /** Reads a contributor by raw id outside substrate orchestration — test/diagnostic use. */
     suspend fun findById(idStr: String): ContributorSyncPayload? = suspendTransaction(db) { readPayload(idStr) }
+
+    /** Which of [ids] stand for Audible's AI voice, deleted contributors included. */
+    internal suspend fun virtualVoicesAmong(ids: List<String>): Set<String> =
+        suspendTransaction(db) {
+            readPayloads(ids).filter { AiNarration.isVirtualVoice(it.name) }.mapTo(mutableSetOf()) { it.id }
+        }
+
+    /** Deletes [id] inside the caller's open transaction [tx], unless a live book still credits them. */
+    internal fun deleteUncreditedInTransaction(
+        tx: TransactionWithReturn<*>,
+        id: ContributorId,
+        suppressed: Boolean,
+        capture: FrameCapture?,
+    ) {
+        if (db.bookContributorsQueries.liveBookCountForContributor(id.value).executeAsOne() > 0L) return
+        with(tx) {
+            val event = softDeleteInOpenTransaction(id, suppressed) ?: return
+            captureAfterCommit(capture, event)
+        }
+    }
 
     /**
      * Returns the raw id strings of all non-tombstoned contributors. Tombstoned rows

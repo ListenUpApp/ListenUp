@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import com.calypsan.listenup.web.design.PanelPlacement
 import com.calypsan.listenup.web.design.panelPlacementFor
 import com.calypsan.listenup.client.playback.PlaybackPresets
@@ -386,6 +387,13 @@ private fun BookIdentity(
         Text(if (chapter.isWholeBook) NowPlayingWords.WHOLE_BOOK else NowPlayingWords.chapterTitle(chapter))
     }
     People(NowPlayingWords.BY, "np-by", book.authors, actions.onOpenContributor, widthClass = DESK)
+    if (book.narratedByAi) {
+        P(attrs = { classes("np-read-by", DESK) }) { AiVoice() }
+        P(attrs = { classes("np-narrated", MOB) }) {
+            Span(attrs = { classes("np-by-i") }) { Icon(WebIcon.Mic, size = NARRATED_ICON_SIZE) }
+            AiVoice()
+        }
+    }
     People(NowPlayingWords.READ_BY, "np-read-by", book.narrators, actions.onOpenContributor, widthClass = DESK)
     People(
         NowPlayingWords.NARRATED_BY,
@@ -395,6 +403,12 @@ private fun BookIdentity(
         widthClass = MOB,
         icon = WebIcon.Mic,
     )
+}
+
+/** "Narrated by AI" in the byline's quiet ink. Not a link: there is nobody to go to. */
+@Composable
+private fun AiVoice() {
+    Span(attrs = { classes("np-by-k") }) { Text(AiNarrationWords.NARRATED_BY_AI) }
 }
 
 /** Every series the book is in, in the book's order, each with its place in that one. Absent for a standalone book. */

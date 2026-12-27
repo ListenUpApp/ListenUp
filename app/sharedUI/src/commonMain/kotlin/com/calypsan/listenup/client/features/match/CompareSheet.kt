@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.match
 
+import com.calypsan.listenup.client.presentation.match.sameNarrators
+import listenup.composeapp.generated.resources.book_narrated_by_ai
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -115,14 +117,11 @@ private fun CompareTable(
             theirs = candidate.durationMs?.let(::lengthText) ?: notListed,
             note = lengthNote(yourCopy?.durationMs, candidate.durationMs),
         )
-        val sameNarrator =
-            yourCopy != null && yourCopy.narrators.isNotEmpty() &&
-                yourCopy.narrators.map { it.lowercase() } == candidate.narrators.map { it.lowercase() }
         CompareRow(
             label = stringResource(Res.string.match_row_narrator),
-            yours = yourCopy?.narrators?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: notListed,
-            theirs = candidate.narrators.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: notListed,
-            note = if (sameNarrator) stringResource(Res.string.match_same) else null,
+            yours = yourCopy?.let { listedNarrators(it.narrators, it.narratedByAi) } ?: notListed,
+            theirs = listedNarrators(candidate.narrators, candidate.narratedByAi) ?: notListed,
+            note = if (sameNarrators(yourCopy, candidate)) stringResource(Res.string.match_same) else null,
         )
         CompareRow(
             label = stringResource(Res.string.match_row_chapters),
@@ -223,3 +222,15 @@ private fun CompareRow(
     }
     if (!header) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
+
+/** Every narrator by name, or "Narrated by AI"; null when nobody is listed. */
+@Composable
+private fun listedNarrators(
+    names: List<String>,
+    narratedByAi: Boolean,
+): String? =
+    if (narratedByAi) {
+        stringResource(Res.string.book_narrated_by_ai)
+    } else {
+        names.takeIf { it.isNotEmpty() }?.joinToString(", ")
+    }

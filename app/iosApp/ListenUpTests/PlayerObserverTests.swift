@@ -242,6 +242,7 @@ extension PlayerUiStateLoaded {
         speed: Float = 1.5,
         defaultSpeed: Float = 1.0,
         numberOffset: Int = 0,
+        narratedByAi: Bool = false,
         title: String = "The Way of Kings",
         authors: [PlayerContributor] = [PlayerContributor(id: "a1", name: "Brandon Sanderson", bookCount: 3)],
         defaultSleepMinutes: Int? = nil,
@@ -262,7 +263,7 @@ extension PlayerUiStateLoaded {
                 narrators: narrators,
                 coverPath: nil, coverHash: nil,
                 series: [PlayerSeriesRef(id: "series-1", name: "The Stormlight Archive", sequenceLabel: "1")],
-                durationMs: bookMs, firstPdfDocId: firstPdfDocId),
+                durationMs: bookMs, firstPdfDocId: firstPdfDocId, narratedByAi: narratedByAi),
             phase: phase,
             chapter: PlayerChapter(
                 index: Int32(wholeBook ? 0 : currentIndex), number: Int32(wholeBook ? 1 : currentIndex + 1 + numberOffset),

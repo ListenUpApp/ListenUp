@@ -17,6 +17,7 @@ extension BookDetailView {
             author: observer.authors,
             narrators: observer.heroNarrators,
             narratorsText: observer.narrators,
+            narratedByAi: observer.narratedByAi,
             duration: BookDetailHero.durationText(ms: observer.durationMs),
             year: observer.year,
             isAbridged: observer.isAbridged,

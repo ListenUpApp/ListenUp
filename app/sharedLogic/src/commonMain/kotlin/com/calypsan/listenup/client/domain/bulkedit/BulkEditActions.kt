@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.dto.BookGenreInput
 import com.calypsan.listenup.api.dto.BookMutation
 import com.calypsan.listenup.api.dto.BookSeriesInput
 import com.calypsan.listenup.api.dto.BookUpdate
+import com.calypsan.listenup.api.dto.ContributorRole
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.GenreId
@@ -123,9 +124,15 @@ private fun List<BulkEdit>.seriesMutation(book: BookDetail): BookMutation.SetSer
  * re-emitted exactly as the book already holds them: this planner's job is to add, and rewriting a
  * role the library already stores — including one no [com.calypsan.listenup.api.dto.ContributorRole]
  * recognises — would be a removal wearing an addition's clothes.
+ *
+ * A narrator is not added to a book narrated by AI. Naming one would replace that answer, and adding
+ * never removes; [withholdsNarratorFrom] is how the screen says so.
  */
 private fun List<BulkEdit>.contributorMutation(book: BookDetail): BookMutation.SetContributors? {
-    val additions = filterIsInstance<BulkEdit.AddContributors>().flatMap { it.contributors }
+    val additions =
+        filterIsInstance<BulkEdit.AddContributors>()
+            .flatMap { it.contributors }
+            .filterNot { book.narratedByAi && it.isNarrator() }
     if (additions.isEmpty()) return null
 
     val existingKeys =
@@ -153,6 +160,12 @@ private fun List<BulkEdit>.contributorMutation(book: BookDetail): BookMutation.S
         (existing + new).mapIndexed { index, input -> input.copy(position = index) },
     )
 }
+
+private fun BookContributorInput.isNarrator() = role.dedupKey() == ContributorRole.NARRATOR.apiValue
+
+/** Whether this instruction names a narrator that [book] will not get, because AI narrates it. */
+internal fun BulkEdit.withholdsNarratorFrom(book: BookDetail): Boolean =
+    book.narratedByAi && this is BulkEdit.AddContributors && contributors.any { it.isNarrator() }
 
 /** The book's existing genres plus any new ones. `SetGenres` replaces, so the union is built here. */
 private fun List<BulkEdit>.genreMutation(book: BookDetail): BookMutation.SetGenres? {

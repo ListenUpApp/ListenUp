@@ -60,7 +60,7 @@ struct BookMatchMappingTests {
     @Test func yourCopyComposesItsLineAndHowFindStarted() {
         let copy = YourCopyUi(
             title: "Project Hail Mary", authors: ["Andy Weir"], coverPath: nil, coverHash: nil, durationMs: 58_200_000,
-            narrators: ["Ray Porter"], chapterCount: 36, year: 2021, isAbridged: false
+            narrators: ["Ray Porter"], chapterCount: 36, year: 2021, isAbridged: false, narratedByAi: false
         )
         let mapped = BookMatchMapping.yourCopy(copy, steps: [SearchStepExistingLink(source: Fixture.storefront)])
         #expect(mapped.detailLine == "16h 10m · Ray Porter · 36 chapters")

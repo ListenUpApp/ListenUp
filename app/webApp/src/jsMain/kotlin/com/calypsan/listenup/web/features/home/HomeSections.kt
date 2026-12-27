@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.home
 
+import com.calypsan.listenup.web.features.narration.AiNarrationWords
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import com.calypsan.listenup.client.core.DurationFormatter
@@ -167,8 +168,8 @@ private fun ReadyCard(
         Span(attrs = { classes("home-card-t") }) { Text(book.title) }
         if (book.authorNames.isNotBlank()) Span(attrs = { classes("home-card-a") }) { Text(book.authorNames) }
         if (isWide) {
-            book.narratorNames?.takeIf { it.isNotBlank() }?.let { names ->
-                Span(attrs = { classes("home-card-n") }) { Text("Read by $names") }
+            AiNarrationWords.narratorLine(book.narratorNames, book.narratedByAi)?.let { line ->
+                Span(attrs = { classes("home-card-n") }) { Text(line) }
             }
         }
         if (needsConnection) {
@@ -281,7 +282,7 @@ internal fun homeCardLabel(
     listOfNotNull(
         book.title,
         book.authorNames.takeIf { it.isNotBlank() }?.let { "by $it" },
-        book.narratorNames?.takeIf { withNarrator && it.isNotBlank() }?.let { "read by $it" },
+        if (withNarrator) AiNarrationWords.narratorPart(book.narratorNames, book.narratedByAi) else null,
         "${book.progressPercent}% listened",
         if (needsConnection) HomeWords.NEEDS_CONNECTION_A11Y else timeLeftText(book.timeRemainingMs),
     ).joinToString(", ")

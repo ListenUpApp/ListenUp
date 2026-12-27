@@ -5,14 +5,24 @@ import SwiftUI
 extension BookEditView {
     /// One dynamic contributor-role section (Author, Narrator, Editor, …), driven entirely by the
     /// shared VM's visible roles via `observer.roleSections`. Any role but Author can be removed.
-    func roleSection(_ section: BookEditRoleSection, observer: BookEditObserver) -> some View {
-        EditSection(title: section.title) {
-            RelationChipGroup(
-                items: section.contributors,
-                emptyText: String(localized: "book.edit_no_contributors"),
-                roleKind: Self.roleChipKind(section.id),
-                onRemove: { observer.removeContributor($0, roleApiValue: section.id) }
-            )
+    func roleSection(
+        _ section: BookEditRoleSection, aiNarration: AiNarrationChoice, observer: BookEditObserver
+    ) -> some View {
+        let isNarrators = section.id == "narrator"
+        // Whoever is listed below stays in sight, gray, until Save takes them off.
+        let isTakenByAi = isNarrators && aiNarration.isOn
+        return EditSection(title: section.title) {
+            if isNarrators {
+                AiNarrationRow(choice: aiNarration, onChange: observer.setNarratedByAi)
+            }
+            if !(isTakenByAi && section.contributors.isEmpty) {
+                RelationChipGroup(
+                    items: section.contributors,
+                    emptyText: String(localized: "book.edit_no_contributors"),
+                    roleKind: Self.roleChipKind(section.id),
+                    onRemove: isTakenByAi ? nil : { observer.removeContributor($0, roleApiValue: section.id) }
+                )
+            }
             RelationSearchField(
                 placeholder: String(localized: "book.edit_add_contributor"),
                 query: section.query,
@@ -23,6 +33,7 @@ extension BookEditView {
                 onSelect: { observer.selectContributorResult($0, roleApiValue: section.id) },
                 onCreate: { observer.enterContributor($0, roleApiValue: section.id) }
             )
+            .disabled(isTakenByAi)
             if section.canRemove {
                 Button {
                     observer.removeRole(roleApiValue: section.id)

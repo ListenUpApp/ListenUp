@@ -171,6 +171,7 @@ internal class MatchDraftBuilder {
     var year: OptionWrite.Year? = null
     var authors: List<String>? = null
     var narrators: List<String>? = null
+    var narratedByAi: Boolean? = null
     var series: List<SeriesMeta>? = null
     var refs: List<ExternalRef> = []
     var asin: String? = null
@@ -189,13 +190,36 @@ internal class MatchDraftBuilder {
         provider: MetadataProviderId,
     ) {
         when (write) {
-            is OptionWrite.Text -> texts[field] = write.text
-            is OptionWrite.Year -> year = write
-            is OptionWrite.People -> if (field == BookField.AUTHORS) authors = write.names else narrators = write.names
-            is OptionWrite.Series -> series = write.entries
+            is OptionWrite.Text -> {
+                texts[field] = write.text
+            }
+
+            is OptionWrite.Year -> {
+                year = write
+            }
+
+            is OptionWrite.People -> {
+                if (field == BookField.AUTHORS) authors = write.names else readBy(write.names, byAi = false)
+            }
+
+            is OptionWrite.NarratedByAi -> {
+                readBy([], byAi = true)
+            }
+
+            is OptionWrite.Series -> {
+                series = write.entries
+            }
         }
         provenance[field] = provider
         changes += AppliedChange.Field(field, provider.toMetadataSource())
+    }
+
+    private fun readBy(
+        people: List<String>,
+        byAi: Boolean,
+    ) {
+        narrators = people
+        narratedByAi = byAi
     }
 
     fun build(): MatchDraft =
@@ -204,6 +228,7 @@ internal class MatchDraftBuilder {
             year = year,
             authors = authors,
             narrators = narrators,
+            narratedByAi = narratedByAi,
             series = series,
             refs = refs,
             asin = asin,

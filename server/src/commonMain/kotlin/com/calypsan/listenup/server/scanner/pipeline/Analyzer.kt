@@ -543,15 +543,8 @@ internal class Analyzer(
                 FieldSourceKind.SIDECAR to sidecar?.publishYear,
                 FieldSourceKind.FILENAME to parsed.publishedYear,
             )
-        val rawDescription =
-            listenUpSourced(listenUp, BookField.DESCRIPTION) { it.metadata.description }
-                ?: firstSourced(
-                    FieldSourceKind.ABS_METADATA to metadata?.description,
-                    FieldSourceKind.EMBEDDED to embeddedTags?.description,
-                    FieldSourceKind.EMBEDDED to embeddedTags?.let { tags -> tags.custom[AudioTags.COMMENT_KEY] },
-                    FieldSourceKind.SIDECAR to sidecar?.description,
-                )
-        val description = rawDescription?.let { Sourced(HtmlToMarkdown.convert(it.value), it.provenance) }
+        val description =
+            pickDescription(embedded = embedded, metadata = metadata, sidecar = sidecar, listenUp = listenUp)
         val publisher =
             firstSourced(
                 FieldSourceKind.ABS_METADATA to metadata?.publisher,
@@ -598,7 +591,7 @@ internal class Analyzer(
             title = resolved.title,
             subtitle = resolved.subtitle,
             authors = authors?.value.orEmpty(),
-            narrators = narrators?.value.orEmpty(),
+            narrators = narrators?.run { value.names }.orEmpty(),
             series = seriesEntries?.value.orEmpty(),
             publishedYear = publishedYear?.value,
             asin = metadata?.asin ?: embeddedTags?.asin ?: sidecar?.asin ?: parsed.asin,
@@ -637,6 +630,7 @@ internal class Analyzer(
                     ),
             documents = documentCollector.collect(rootPath, Path(rootPath, candidate.rootRelPath), candidate.files),
             sidecarCuration = listenUp?.toCuration(),
+            narratedByAi = narrators?.run { value.byAi },
         )
     }
 
@@ -717,35 +711,51 @@ internal class Analyzer(
             }?.let { Sourced(it, source.provenanceFor(BookField.AUTHORS, listenUp)) }
         }
 
+    /** The description as Markdown, from the source that wins it. */
+    private fun pickDescription(
+        embedded: EmbeddedAudioMetadata?,
+        metadata: AbsMetadata?,
+        sidecar: SidecarMetadata?,
+        listenUp: ListenUpSidecar?,
+    ): Sourced<String>? {
+        val raw =
+            listenUpSourced(listenUp, BookField.DESCRIPTION) { it.metadata.description }
+                ?: firstSourced(
+                    FieldSourceKind.ABS_METADATA to metadata?.description,
+                    FieldSourceKind.EMBEDDED to embedded?.run { tags.description },
+                    FieldSourceKind.EMBEDDED to embedded?.run { tags.custom[AudioTags.COMMENT_KEY] },
+                    FieldSourceKind.SIDECAR to sidecar?.description,
+                )
+        return raw?.let { Sourced(HtmlToMarkdown.convert(it.value), it.provenance) }
+    }
+
     private fun pickNarrators(
         parsed: ParsedTitle,
         embedded: EmbeddedAudioMetadata?,
         metadata: AbsMetadata?,
         sidecar: SidecarMetadata?,
         listenUp: ListenUpSidecar?,
-    ): Sourced<List<String>>? =
+    ): Sourced<NamedNarration>? =
         precedence.order.firstNotNullOfOrNull { source ->
             when (source) {
                 MetadataPrecedenceSource.LISTENUP -> {
-                    listenUp.contributorNames(role = "narrator").takeIf { it.isNotEmpty() }
+                    listenUp?.namedNarration()
                 }
 
                 MetadataPrecedenceSource.ABS_METADATA -> {
-                    metadata?.run { this.narrators.takeIf { it.isNotEmpty() } }
+                    metadata?.run { this.narrators.asNarration() }
                 }
 
                 MetadataPrecedenceSource.EMBEDDED -> {
-                    embedded?.run { this.tags.narrators.takeIf { it.isNotEmpty() } }
+                    embedded?.run { this.tags.narrators.asNarration() }
                 }
 
                 MetadataPrecedenceSource.SIDECAR -> {
-                    sidecar
-                        .contributorNames(role = "narrator")
-                        .takeIf { it.isNotEmpty() }
+                    sidecar.contributorNames(role = "narrator").asNarration()
                 }
 
                 MetadataPrecedenceSource.FILENAME -> {
-                    parsed.narrators.takeIf { it.isNotEmpty() }
+                    parsed.narrators.asNarration()
                 }
 
                 MetadataPrecedenceSource.FOLDER -> {
@@ -902,6 +912,18 @@ private fun ListenUpSidecar.toCuration(): SidecarCuration =
  */
 private fun ListenUpSidecar?.recordedProvenance(field: BookField): FieldProvenance =
     this?.fieldProvenance.orEmpty()[field.name] ?: FieldProvenance(FieldSourceKind.USER)
+
+/**
+ * What this file says about who reads the book, or null when it says nothing. "Not AI" without a narrator is an
+ * answer too: somebody took the mark off and named nobody, and the tags must not put it back.
+ */
+private fun ListenUpSidecar.namedNarration(): NamedNarration? {
+    val byAi = metadata.narratedByAi
+    val names = if (byAi == true) [] else contributorNames(role = "narrator")
+    return ifOrNull(names.isNotEmpty() || byAi != null) { NamedNarration(names, byAi) }
+}
+
+private fun List<String>.asNarration(): NamedNarration? = ifOrNull(isNotEmpty()) { NamedNarration(this) }
 
 /** Names of ListenUp-sidecar contributors with the given [role] (case-insensitive). */
 private fun ListenUpSidecar?.contributorNames(role: String): List<String> {
@@ -1188,6 +1210,12 @@ private fun shouldSynthesizeChapters(
     if (embedded != null && embedded.chapters.isNotEmpty()) return false
     return tracks.size >= 2
 }
+
+/** The narrators one source names, and whether AI reads the book when the source says so outright. */
+private data class NamedNarration(
+    val names: List<String>,
+    val byAi: Boolean? = null,
+)
 
 /** A resolved scan value paired with the [FieldProvenance] of the source that won it. */
 private data class Sourced<out T>(

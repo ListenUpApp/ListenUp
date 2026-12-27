@@ -151,7 +151,8 @@ struct BookDetailView: View {
                     title: observer.title,
                     authors: observer.heroAuthors,
                     narrators: observer.heroNarrators,
-                    all: observer.castMembers
+                    all: observer.castMembers,
+                    narratedByAi: observer.narratedByAi
                 ) { showCast = false }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)

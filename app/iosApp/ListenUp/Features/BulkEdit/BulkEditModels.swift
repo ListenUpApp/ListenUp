@@ -190,7 +190,8 @@ enum BulkEditMapping {
         bookCount: Int,
         sharedPublisher: String?,
         sharedYear: String?,
-        sharedLanguage: String?
+        sharedLanguage: String?,
+        aiNarratedNote: String? = nil
     ) -> [BulkEditField: FieldConsequence] {
         var lines: [BulkEditField: FieldConsequence] = [:]
         let shared: [BulkEditField: String?] = [
@@ -207,7 +208,9 @@ enum BulkEditMapping {
         }
         for field in [BulkEditField.series, .contributors, .genres, .tags, .moods] {
             if let affected = affectedByField[field] {
-                lines[field] = BulkEditFormatting.armedConsequence(affected: affected, bookCount: bookCount)
+                lines[field] = BulkEditFormatting.armedConsequence(
+                    affected: affected, bookCount: bookCount, note: field == .contributors ? aiNarratedNote : nil
+                )
             }
         }
         return lines
@@ -310,7 +313,30 @@ enum BulkEditFormatting {
     /// What an **armed** field promises. Shared with the relation fields, which arm and disarm as
     /// the text fields do but have no "the books already agree" state to fall back to — a genre is
     /// not a value a selection can share, it is a thing each book either carries or does not.
-    static func armedConsequence(affected: Int, bookCount: Int) -> FieldConsequence {
+    ///
+    /// `note` is a second sentence for the books the field passes over. With nothing written it stands alone, because
+    /// "they already say this" would not be true of those books.
+    static func armedConsequence(affected: Int, bookCount: Int, note: String? = nil) -> FieldConsequence {
+        let promise = armedPromise(affected: affected, bookCount: bookCount)
+        guard let note else { return promise }
+        return FieldConsequence(
+            text: promise.writes ? "\(promise.text) \(note)" : note, symbol: promise.symbol, writes: promise.writes
+        )
+    }
+
+    /// Why some books don't get the narrator an instruction adds, or nil when none is narrated by AI. "Left alone" only
+    /// when it is true: the same instruction may add an author, whom those books do get.
+    static func aiNarratedNote(count: Int, leftAlone: Bool) -> String? {
+        switch (count, leftAlone) {
+        case (...0, _): nil
+        case (1, true): String(localized: "bulk_edit.consequence_ai_left_alone_one")
+        case (_, true): String(format: String(localized: "bulk_edit.consequence_ai_left_alone"), count)
+        case (1, false): String(localized: "bulk_edit.consequence_ai_no_narrator_one")
+        case (_, false): String(format: String(localized: "bulk_edit.consequence_ai_no_narrator"), count)
+        }
+    }
+
+    private static func armedPromise(affected: Int, bookCount: Int) -> FieldConsequence {
         switch (affected, bookCount) {
         case (0, _):
             FieldConsequence(

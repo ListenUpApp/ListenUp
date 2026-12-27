@@ -227,6 +227,7 @@ internal fun ContributorRouteContent(
                 onConfirmDelete = session.onConfirmDelete,
                 onDismissDeleteError = session.onDismissDeleteError,
                 onAdjustPhoto = session.onAdjustPhoto,
+                onMarkAiVoice = session.onMarkAiVoice,
                 onPhotoAdjusted = { onToast("Photo adjusted.") },
                 onEdit = { router.navigate(Routes.Contributor.edit(contributorId)) },
                 onMatchMetadata = { router.navigate(Routes.Contributor.match(contributorId)) },

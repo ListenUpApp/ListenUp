@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.contributors
 
+import androidx.compose.material3.HorizontalDivider
+import listenup.composeapp.generated.resources.book_narrated_by_ai
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,8 @@ enum class CastRole { Authors, Narrators, All }
  *
  * @param authors      The book's authors (shown when [role] is [CastRole.Authors]).
  * @param narrators    The book's narrators (shown when [role] is [CastRole.Narrators]).
+ * @param narratedByAi Whether an AI voice reads the book. All credits then ends with that line; it is nobody, so it is
+ *   not in the count.
  * @param everyone     Every credited contributor, each once (shown when [role] is [CastRole.All], Book Detail's
  *   "All credits"); empty falls back to the authors and narrators.
  */
@@ -66,6 +70,7 @@ fun FullCastSheetFor(
     narrators: List<BookContributor>,
     onContributorClick: (String) -> Unit,
     onDismiss: () -> Unit,
+    narratedByAi: Boolean = false,
     everyone: List<BookContributor> = [],
 ) {
     val contributors =
@@ -98,6 +103,7 @@ fun FullCastSheetFor(
         onContributorClick = onContributorClick,
         onDismiss = onDismiss,
         byRole = role == CastRole.All,
+        closingLine = ifOrNull(narratedByAi && role == CastRole.All) { stringResource(Res.string.book_narrated_by_ai) },
     )
 }
 
@@ -136,6 +142,7 @@ private fun castSections(
  *   person in two roles is listed under both.
  * @param supporting    An optional line under a person's name — the player's "14 books in your library" (spec
  *   §5.5.5, PK1); null shows no line. Book Detail shows none.
+ * @param closingLine   Plain words after the last person, such as "Narrated by AI"; not a row, so nothing to tap.
  */
 @Composable
 fun FullCastSheet(
@@ -146,6 +153,7 @@ fun FullCastSheet(
     onDismiss: () -> Unit,
     byRole: Boolean = false,
     supporting: (BookContributor) -> String? = { null },
+    closingLine: String? = null,
 ) {
     val sections = castSections(contributors, byRole)
     val onSelect: (String) -> Unit = { id ->
@@ -162,8 +170,13 @@ fun FullCastSheet(
         scrollable = false,
     ) { presentation ->
         when (presentation) {
-            SheetPresentation.BottomSheet -> CastList(sections, supporting, onSelect)
-            SheetPresentation.Dialog -> CastGrid(sections, supporting, onSelect)
+            SheetPresentation.BottomSheet -> {
+                CastList(sections = sections, supporting = supporting, closingLine = closingLine, onSelect = onSelect)
+            }
+
+            SheetPresentation.Dialog -> {
+                CastGrid(sections = sections, supporting = supporting, closingLine = closingLine, onSelect = onSelect)
+            }
         }
     }
 }
@@ -173,6 +186,7 @@ fun FullCastSheet(
 private fun CastList(
     sections: List<CastSection>,
     supporting: (BookContributor) -> String?,
+    closingLine: String?,
     onSelect: (String) -> Unit,
 ) {
     LazyColumn(
@@ -198,6 +212,9 @@ private fun CastList(
                 )
             }
         }
+        closingLine?.let { line ->
+            item(key = "closing", contentType = "closing") { Column { ClosingLine(line) } }
+        }
     }
 }
 
@@ -206,6 +223,7 @@ private fun CastList(
 private fun ColumnScope.CastGrid(
     sections: List<CastSection>,
     supporting: (BookContributor) -> String?,
+    closingLine: String?,
     onSelect: (String) -> Unit,
 ) {
     Column(
@@ -219,7 +237,20 @@ private fun ColumnScope.CastGrid(
             section.heading?.let { RoleHeading(it, Modifier.padding(horizontal = 8.dp)) }
             CastPairs(section.contributors, supporting, onSelect)
         }
+        closingLine?.let { ClosingLine(it) }
     }
+}
+
+/** The words after the last person, in the names' type and without a picture or a tap. */
+@Composable
+private fun ClosingLine(text: String) {
+    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.md),
+    )
 }
 
 /** The dialog's two-column roster for one section. */

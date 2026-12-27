@@ -109,6 +109,11 @@ data class BookSyncPayload(
      * Clients show "Undo last match" only while [LastMatch.revision] equals [revision].
      */
     @SerialName("lastMatch") val lastMatch: LastMatch? = null,
+    /**
+     * Whether AI reads this book. Then [contributors] holds no narrator: a book is read by people or by AI, never
+     * both. Its provenance is [BookField.NARRATORS]'s. False from a server that predates it.
+     */
+    @SerialName("narratedByAi") val narratedByAi: Boolean = false,
 ) : SyncPayload
 
 /**

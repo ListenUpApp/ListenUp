@@ -142,4 +142,9 @@ data class BookCandidate(
     @SerialName("isBest") val isBest: Boolean,
     @SerialName("isCurrentLink") val isCurrentLink: Boolean,
     @SerialName("reasons") val reasons: List<MatchReason>,
+    /**
+     * Whether AI reads it. [narrators] still holds the name the catalogue gives its AI voice, for an app that
+     * doesn't know this field.
+     */
+    @SerialName("narratedByAi") val narratedByAi: Boolean = false,
 )

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.nowplaying.components
 
+import listenup.composeapp.generated.resources.book_narrated_by_ai
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.presentation.player.MorphElement
 import com.calypsan.listenup.client.features.nowplaying.morph.morphReveal
@@ -9,6 +10,7 @@ import com.calypsan.listenup.client.features.nowplaying.morph.MorphPart
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -200,21 +202,48 @@ internal fun PlayerTitleBlock(
             overflow = TextOverflow.Ellipsis,
             modifier = lineWidth.morphReveal(MorphElement.Chapter),
         )
-        if (showsBylines && state.book.narrators.isNotEmpty()) {
+        val lineArrangement =
+            if (centred) Arrangement.spacedBy(0.dp, Alignment.CenterHorizontally) else Arrangement.Start
+        if (showsBylines && state.book.narratedByAi) {
+            Spacer(Modifier.height(PhoneLineGap))
+            NarratedByAi(lineArrangement)
+        } else if (showsBylines && state.book.narrators.isNotEmpty()) {
             Spacer(Modifier.height(PhoneLineGap))
             NarratedBy(
                 narrators = state.book.narrators,
                 onContributor = onContributor,
                 onShowNarrators = onShowNarrators,
-                arrangement =
-                    if (centred) {
-                        Arrangement.spacedBy(0.dp, Alignment.CenterHorizontally)
-                    } else {
-                        Arrangement.Start
-                    },
+                arrangement = lineArrangement,
             )
         }
     }
+}
+
+/** The mic and "Narrated by AI": the narrators' line for a book an AI voice reads, with nothing to tap. */
+@Composable
+private fun NarratedByAi(arrangement: Arrangement.Horizontal) {
+    Row(
+        horizontalArrangement = arrangement,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().testTag(NARRATOR_LINE_TAG).morphReveal(MorphElement.Narrator),
+    ) {
+        NarratorIcon()
+        Text(
+            text = stringResource(Res.string.book_narrated_by_ai),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun NarratorIcon() {
+    Icon(
+        imageVector = ListenUpIcons.RecordVoiceOverFilled,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(NarratorIconSize).testTag(NARRATOR_ICON_TAG),
+    )
 }
 
 /** The mic, "Narrated by", and every narrator a link; more than three fold to the narrator picker. */
@@ -234,14 +263,7 @@ private fun NarratedBy(
         separatorColor = ink,
         modifier = Modifier.fillMaxWidth().testTag(NARRATOR_LINE_TAG).morphReveal(MorphElement.Narrator),
         horizontalArrangement = arrangement,
-        leadingIcon = {
-            Icon(
-                imageVector = ListenUpIcons.RecordVoiceOverFilled,
-                contentDescription = null,
-                tint = ink,
-                modifier = Modifier.size(NarratorIconSize).testTag(NARRATOR_ICON_TAG),
-            )
-        },
+        leadingIcon = { NarratorIcon() },
         prefix = "${stringResource(Res.string.book_detail_narrated_by)} ",
         foldLimit = BYLINE_FOLD_LIMIT,
         overflowTextRes = Res.string.player_np_byline_fold,
@@ -344,13 +366,21 @@ private fun Bylines(
         onShowAll = onShowAuthors,
         arrangement = arrangement,
     )
-    Byline(
-        people = state.book.narrators,
-        lead = stringResource(Res.string.player_np_read_by),
-        onContributor = onContributor,
-        onShowAll = onShowNarrators,
-        arrangement = arrangement,
-    )
+    if (state.book.narratedByAi) {
+        Text(
+            text = stringResource(Res.string.book_narrated_by_ai),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        Byline(
+            people = state.book.narrators,
+            lead = stringResource(Res.string.player_np_read_by),
+            onContributor = onContributor,
+            onShowAll = onShowNarrators,
+            arrangement = arrangement,
+        )
+    }
 }
 
 /** "by Brandon Sanderson" / "Read by Michael Kramer & Kate Reading"; more than three fold to the full-cast sheet. */

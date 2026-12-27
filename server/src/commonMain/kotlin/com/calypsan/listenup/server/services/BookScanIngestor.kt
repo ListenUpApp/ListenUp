@@ -10,6 +10,7 @@ import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.SeriesId
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.server.cover.ManagedCoverFiles
 import com.calypsan.listenup.server.cover.PendingCover
 import com.calypsan.listenup.server.cover.StoredCoverInfo
@@ -253,6 +254,9 @@ internal class BookScanIngestor(
         contributorIds: Map<String, ContributorId>? = null,
         seriesIds: Map<String, SeriesId>? = null,
     ): AppResult<BookSyncPayload> {
+        // Read the existing aggregate ONCE — drives the idempotency check, the cover-source
+        // sticky-UPLOADED skip, and the only-on-create system-collection membership gate.
+        val existing = sync.findById(bookId)
         val payload =
             buildPayloadFromAnalyzed(
                 bookId = bookId,
@@ -261,10 +265,7 @@ internal class BookScanIngestor(
                 analyzed = analyzed,
                 contributorIds = contributorIds,
                 seriesIds = seriesIds,
-            )
-        // Read the existing aggregate ONCE — drives the idempotency check, the cover-source
-        // sticky-UPLOADED skip, and the only-on-create system-collection membership gate.
-        val existing = sync.findById(bookId)
+            ).keepingItsVirtualVoice(analyzed, existing, findVirtualVoice([analyzed]))
         val isNew = existing == null
         val decision =
             evaluateRescan(
@@ -401,10 +402,12 @@ internal class BookScanIngestor(
         val existingIds = resolved.filterNot { it.isNew }.map { it.bookId.value }
         val existingById = sync.findAllByIds(existingIds).associateBy { it.id }
         val storedGenreIdsById = storedGenreIds(existingIds)
+        val virtualVoice = findVirtualVoice(valid)
 
         val prepared =
             resolved.map { (analyzed, bookId, isNew) ->
                 val pendingCover = coversByBook[analyzed.candidate.rootRelPath]
+                val existing = existingById[bookId.value]
                 val payload =
                     buildPayloadFromAnalyzed(
                         bookId = bookId,
@@ -413,8 +416,7 @@ internal class BookScanIngestor(
                         analyzed = analyzed,
                         contributorIds = identityMaps.contributors,
                         seriesIds = identityMaps.series,
-                    )
-                val existing = existingById[bookId.value]
+                    ).keepingItsVirtualVoice(analyzed, existing, virtualVoice)
                 val decision =
                     evaluateRescan(
                         payload = payload,
@@ -546,6 +548,19 @@ internal class BookScanIngestor(
             resolvedSeries = resolvedSeries,
         )
     }
+
+    /** The contributor the files of [books] mean by an AI voice's name, looked up only when one of them names it. */
+    private suspend fun findVirtualVoice(books: List<AnalyzedBook>): ContributorId? =
+        ifOrNull(books.any(analyzedBookMapper::namesVirtualVoice)) {
+            contributorRepository.findCredited(AiNarration.VIRTUAL_VOICE)
+        }
+
+    private fun BookSyncPayload.keepingItsVirtualVoice(
+        analyzed: AnalyzedBook,
+        existing: BookSyncPayload?,
+        voiceId: ContributorId?,
+    ): BookSyncPayload =
+        if (analyzedBookMapper.namesVirtualVoice(analyzed)) keepingStoredVirtualVoice(existing, voiceId) else this
 
     private suspend fun resolveScanGenres(books: Collection<AnalyzedBook>): Map<String, List<String>> {
         val distinctRaw =

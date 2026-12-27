@@ -5,6 +5,9 @@ import listenup.composeapp.generated.resources.server_support_titles_admin
 import listenup.composeapp.generated.resources.server_support_titles_newer
 import listenup.composeapp.generated.resources.server_support_titles_version
 import listenup.composeapp.generated.resources.server_support_titles_title
+import listenup.composeapp.generated.resources.server_support_ai_narration_admin
+import listenup.composeapp.generated.resources.server_support_ai_narration_connect
+import listenup.composeapp.generated.resources.server_support_ai_narration_option
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -95,6 +98,9 @@ sealed interface ExplainedName {
 
     /** Signing another device in with a code. Something to do, rather than something to use. */
     data object SigningInDevice : ExplainedName
+
+    /** Marking a book as narrated by AI. Something to do, too. */
+    data object MarkingAiNarration : ExplainedName
 }
 
 /**
@@ -185,6 +191,11 @@ internal fun ServerSupportDialog(
 @Composable
 private fun signingInDeviceLabel() = ExplainedName.Label(stringResource(Res.string.device_sign_in_row_option))
 
+/** The same, for marking a book as narrated by AI. */
+@Composable
+private fun markingAiNarrationLabel() =
+    ExplainedName.Label(stringResource(Res.string.server_support_ai_narration_option))
+
 /** "Bedtime needs a newer server" */
 @Composable
 private fun ExplainedName.title(): String =
@@ -192,6 +203,7 @@ private fun ExplainedName.title(): String =
         is ExplainedName.Label -> stringResource(Res.string.server_support_explain_title, label)
         ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_title)
         ExplainedName.SigningInDevice -> signingInDeviceLabel().title()
+        ExplainedName.MarkingAiNarration -> markingAiNarrationLabel().title()
     }
 
 /** That the app can't tell yet whether the option works. */
@@ -201,6 +213,7 @@ private fun ExplainedName.unknown(): String =
         is ExplainedName.Label -> stringResource(Res.string.server_support_explain_connect, label)
         ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_connect)
         ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_connect)
+        ExplainedName.MarkingAiNarration -> stringResource(Res.string.server_support_ai_narration_connect)
     }
 
 /** "This server runs ListenUp 0.9.1. Bedtime needs 0.9.21 or newer." */
@@ -227,6 +240,10 @@ private fun FeatureAvailability.NeedsNewerServer.fact(name: ExplainedName): Stri
         ExplainedName.SigningInDevice -> {
             fact(signingInDeviceLabel())
         }
+
+        ExplainedName.MarkingAiNarration -> {
+            fact(markingAiNarrationLabel())
+        }
     }
 }
 
@@ -237,6 +254,7 @@ private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): St
         !isAdmin -> stringResource(Res.string.server_support_explain_member)
         name is ExplainedName.Label -> stringResource(Res.string.server_support_explain_admin, name.label)
         name == ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_admin)
+        name == ExplainedName.MarkingAiNarration -> stringResource(Res.string.server_support_ai_narration_admin)
         else -> stringResource(Res.string.server_support_titles_admin)
     }
 

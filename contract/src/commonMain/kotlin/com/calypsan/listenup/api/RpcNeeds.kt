@@ -31,6 +31,7 @@ private val METHODS: Map<String, ServerFeature> =
         "BookRatingService.checkExternalRatings" to ServerFeature.CHECK_OUTSIDE_RATINGS,
         "BookService.deleteBook" to ServerFeature.DELETE_BOOK,
         "BookService.setBookTierLabels" to ServerFeature.TIER_LABELS,
+        "ContributorService.markVirtualVoiceBooks" to ServerFeature.NARRATED_BY_AI,
         "GenreService.listMergeReceipts" to ServerFeature.UNDO_MERGE,
         "GenreService.undoGenreMerge" to ServerFeature.UNDO_MERGE,
         "ProfileService.getMyPin" to ServerFeature.PROFILE_PIN,

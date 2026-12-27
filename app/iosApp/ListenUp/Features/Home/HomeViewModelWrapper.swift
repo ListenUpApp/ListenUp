@@ -224,6 +224,8 @@ struct ContinueItem: Identifiable, Equatable {
     let totalMs: Int64
     /// The narrators joined with ", ", or nil when the book names none.
     let narrators: String?
+    /// An AI voice reads it.
+    let narratedByAi: Bool
     /// When the reader last played it; nil for a skeleton.
     let lastPlayedAt: Date?
     /// Every file is on this device, so it plays with no server.
@@ -231,6 +233,9 @@ struct ContinueItem: Identifiable, Equatable {
     let isLoading: Bool
     /// Out of reach and not downloaded: the card dims and reads "Needs a connection" (the shared rule).
     var needsConnection = false
+
+    /// "Read by …" or "Narrated by AI".
+    var narratorLine: String? { NarratorLine.text(names: narrators, narratedByAi: narratedByAi) }
 
     /// A card online, as CarPlay and every other caller without a connectivity reads it.
     init(from item: ContinueListeningItem) {
@@ -272,6 +277,7 @@ struct ContinueItem: Identifiable, Equatable {
         remainingMs: Int64 = 0,
         totalMs: Int64 = 0,
         narrators: String? = nil,
+        narratedByAi: Bool = false,
         lastPlayedAt: Date? = nil,
         isDownloaded: Bool = false,
         isLoading: Bool
@@ -287,6 +293,7 @@ struct ContinueItem: Identifiable, Equatable {
         self.remainingMs = remainingMs
         self.totalMs = totalMs
         self.narrators = narrators
+        self.narratedByAi = narratedByAi
         self.lastPlayedAt = lastPlayedAt
         self.isDownloaded = isDownloaded
         self.isLoading = isLoading
@@ -305,6 +312,7 @@ struct ContinueItem: Identifiable, Equatable {
             remainingMs: book.timeRemainingMs,
             totalMs: book.totalDurationMs,
             narrators: book.narratorNames,
+            narratedByAi: book.narratedByAi,
             lastPlayedAt: Date(timeIntervalSince1970: TimeInterval(book.lastPlayedAtMs) / 1000),
             isDownloaded: book.isDownloaded,
             isLoading: false
@@ -433,6 +441,8 @@ struct NextBookItem: Equatable {
     let coverPath: String?
     let coverHash: String?
     let narrators: String?
+    /// An AI voice reads it.
+    let narratedByAi: Bool
     let seriesName: String
     let sequenceLabel: String?
     let durationMs: Int64
@@ -445,11 +455,15 @@ struct NextBookItem: Equatable {
         self.coverPath = next.coverPath
         self.coverHash = next.coverHash
         self.narrators = next.narratorNames
+        self.narratedByAi = next.narratedByAi
         self.seriesName = next.seriesName
         self.sequenceLabel = next.sequenceLabel
         self.durationMs = next.durationMs
         self.orderName = next.order?.name
     }
+
+    /// "Read by …" or "Narrated by AI".
+    var narratorLine: String? { NarratorLine.text(names: narrators, narratedByAi: narratedByAi) }
 }
 
 /// The greeting's part of the day; the view words it from the string catalog.

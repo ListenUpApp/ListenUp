@@ -197,6 +197,7 @@ fun booksModule(
                 sqlDb = get<ListenUpDatabase>(),
                 permissionPolicy = get<PermissionPolicy>(),
                 principal = unscopedPlaceholder("ContributorService"),
+                sidecarWriter = getOrNull<SidecarWriter>(),
             )
         }
         seriesServiceBinding()

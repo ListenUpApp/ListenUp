@@ -3,6 +3,7 @@ package com.calypsan.listenup.server.sidecar
 import com.calypsan.listenup.api.sync.BookChapterPayload
 import com.calypsan.listenup.api.sync.BookContributorPayload
 import com.calypsan.listenup.api.sync.BookSeriesPayload
+import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldSourceKind
@@ -13,6 +14,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 
 /**
  * Tests for [SidecarAssembler] — the pure DB-aggregate → [ListenUpSidecar] projection.
@@ -217,5 +219,25 @@ class SidecarAssemblerTest :
             val sidecar = assembler.assemble(book)
 
             sidecar.fieldProvenance shouldBe mapOf("TITLE" to FieldProvenance(FieldSourceKind.USER, at = 3L))
+        }
+
+        test("who reads the book is written when the narrators alone can't say it") {
+            val byHand = mapOf(BookField.NARRATORS to FieldProvenance(FieldSourceKind.USER, at = 7L))
+            val book = bookPayloadFixture(id = "book1", title = "Dracula")
+            val narrator =
+                BookContributorPayload(id = "c1", name = "Nora Vale", sortName = null, role = "narrator", creditedAs = null)
+
+            fun narratedByAi(book: BookSyncPayload) = assembler.assemble(book).metadata.narratedByAi
+
+            narratedByAi(book.copy(narratedByAi = true)) shouldBe true
+            // Somebody took the mark off and named nobody: the tags would put it back after a rebuild.
+            narratedByAi(book.copy(fieldProvenance = byHand)) shouldBe false
+            narratedByAi(book.copy(fieldProvenance = byHand, contributors = [narrator])).shouldBeNull()
+            narratedByAi(book).shouldBeNull()
+        }
+
+        test("a book that says nothing about AI has the same file as before") {
+            val json = SidecarJson.serialize(assembler.assemble(bookPayloadFixture(id = "book1", title = "Dracula")))
+            json.decodeToString() shouldNotContain "narratedByAi"
         }
     })

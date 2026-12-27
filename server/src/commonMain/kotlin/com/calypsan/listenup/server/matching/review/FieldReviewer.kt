@@ -12,6 +12,7 @@ import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldSourceKind
 import com.calypsan.listenup.api.sync.BookSyncPayload
+import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.server.metadata.ComposedOptions
 import com.calypsan.listenup.server.metadata.spi.BookContributorMeta
 import com.calypsan.listenup.server.metadata.spi.BookCoreMeta
@@ -21,6 +22,7 @@ import com.calypsan.listenup.server.metadata.spi.SeriesMeta
 import com.calypsan.listenup.server.metadata.spi.presentedAs
 import com.calypsan.listenup.server.metadata.spi.toMetadataSource
 import com.calypsan.listenup.server.services.BookIdentityColumns
+import com.calypsan.listenup.server.services.Narration
 
 /** What Apply writes when an option is chosen — the provider's own value, before display shaping. */
 internal sealed interface OptionWrite {
@@ -39,6 +41,9 @@ internal sealed interface OptionWrite {
     data class People(
         val names: List<String>,
     ) : OptionWrite
+
+    /** AI reads the book: no narrators, and the book marked as such. */
+    data object NarratedByAi : OptionWrite
 
     /** The book's series placements. */
     data class Series(
@@ -87,6 +92,8 @@ internal object FieldReviewer {
             BookField.NARRATORS,
             BookField.SERIES,
         ]
+
+    private val AI_NARRATION = FieldValue.People([AiNarration.VIRTUAL_VOICE], narratedByAi = true)
 
     fun review(
         book: BookSyncPayload,
@@ -188,7 +195,7 @@ internal object FieldReviewer {
         return when (field) {
             BookField.AUTHORS -> people(core.authors)
 
-            BookField.NARRATORS -> people(core.narrators)
+            BookField.NARRATORS -> narrators(core.narrators)
 
             BookField.PUBLISH_YEAR -> year(core.releaseDate)
 
@@ -215,6 +222,16 @@ internal object FieldReviewer {
     private fun people(credits: List<BookContributorMeta>): Pair<FieldValue, OptionWrite>? {
         val names = credits.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct()
         return names.takeIf { it.isNotEmpty() }?.let { FieldValue.People(it) to OptionWrite.People(it) }
+    }
+
+    /** Like [people], with a name that stands for an AI voice told apart from people. */
+    private fun narrators(credits: List<BookContributorMeta>): Pair<FieldValue, OptionWrite>? {
+        val narration = Narration.of(credits.map { it.name.trim() }.filter { it.isNotEmpty() })
+        return if (narration.byAi) {
+            AI_NARRATION to OptionWrite.NarratedByAi
+        } else {
+            people(credits.filter { it.name.trim() in narration.people })
+        }
     }
 
     private fun year(releaseDate: String?): Pair<FieldValue, OptionWrite>? {
@@ -292,7 +309,7 @@ internal object FieldReviewer {
             }
 
             BookField.NARRATORS -> {
-                book.credited(ContributorRole.NARRATOR)
+                if (book.narratedByAi) AI_NARRATION else book.credited(ContributorRole.NARRATOR)
             }
 
             BookField.SERIES -> {

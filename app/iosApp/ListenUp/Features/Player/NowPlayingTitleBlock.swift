@@ -32,7 +32,7 @@ struct NowPlayingTitleBlock: View {
         /// iPad's wide player: the series, title, bylines and chapter line, leading.
         case full
         /// The iPhone's three lines, centred on the cover (Simon, 2026-10-27): the bold title, the chapter's own title,
-        /// and the mic with "Narrated by …". The authors are in More.
+        /// and the mic with "Narrated by …", or "Narrated by AI". The authors are in More.
         case phone
         /// One line each of title and chapter, centred, no bylines: read at a distance on a tabletop fold's standing
         /// half, as Android's tabletop player does.
@@ -109,7 +109,15 @@ struct NowPlayingTitleBlock: View {
             .foregroundStyle(Color.luOnWashSecondary)
             .multilineTextAlignment(.center)
             .lineLimit(1)
-            narratedBy(observer.narrators)
+            if observer.narratedByAi {
+                Label(String(localized: "book.narrated_by_ai"), systemImage: "music.mic")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.luOnWashSecondary)
+                    .labelStyle(.titleAndIcon)
+                    .multilineTextAlignment(.center)
+            } else {
+                narratedBy(observer.narrators)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .fixedSize(horizontal: false, vertical: true)
@@ -169,7 +177,13 @@ struct NowPlayingTitleBlock: View {
 
             if !isOneLine {
                 byline(lead: nil, observer.authors)
-                byline(lead: String(localized: "player.np_read_by"), observer.narrators)
+                if observer.narratedByAi {
+                    Text(String(localized: "book.narrated_by_ai"))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.luOnWashSecondary)
+                } else {
+                    byline(lead: String(localized: "player.np_read_by"), observer.narrators)
+                }
             }
 
             Text(Self.chapterLine(

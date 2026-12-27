@@ -100,6 +100,36 @@ class PeopleAndSeriesTest :
             events shouldContain BookEditUiEvent.RemoveContributor(fresh, ContributorRole.AUTHOR)
         }
 
+        test("ticking Narrated by AI is reported, and the narrators' section leads with it") {
+            val events = mutableListOf<BookEditUiEvent>()
+            val root = page(ready().copy(visibleRoles = setOf(ContributorRole.NARRATOR))) { events += it }
+
+            (root.querySelector("#edit-narrated-by-ai") as HTMLInputElement).click()
+
+            events shouldContain BookEditUiEvent.NarratedByAiChanged(true)
+        }
+
+        test("while an AI voice reads the book, its narrators are gray and can't be touched, and Save is explained") {
+            val reader = EditableContributor(id = "c1", name = "Mina Harker", roles = setOf(ContributorRole.NARRATOR))
+            val root =
+                page(
+                    ready().copy(
+                        visibleRoles = setOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR),
+                        contributors = [reader],
+                        hasStoredNarrators = true,
+                        narratedByAi = true,
+                    ),
+                )
+
+            (root.querySelector("#edit-role-narrator") as HTMLInputElement).disabled shouldBe true
+            (root.querySelector("#edit-role-author") as HTMLInputElement).disabled shouldBe false
+            root.querySelector(".rel-chip.gone")!!.textContent shouldBe "Mina Harker"
+            root.querySelectorAll(".rel-x, .rel-drop").length shouldBe 0
+            val box = root.querySelector("#edit-narrated-by-ai") as HTMLInputElement
+            val note = root.querySelector("#" + box.getAttribute("aria-describedby"))!!
+            note.textContent shouldBe "Saving takes the narrators below off this book. Untick to keep them."
+        }
+
         test("searching in one role's box does not search another's") {
             val events = mutableListOf<BookEditUiEvent>()
             val root =

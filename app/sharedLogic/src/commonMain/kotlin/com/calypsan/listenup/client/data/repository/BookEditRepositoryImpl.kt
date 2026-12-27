@@ -48,7 +48,7 @@ internal class BookEditRepositoryImpl(
     override suspend fun updateBook(
         id: BookId,
         patch: BookUpdate,
-    ): AppResult<Unit> = edit(id, BookMutation.Update(patch))
+    ): AppResult<Unit> = edit(id, BookMutation.Update(patch.supportedBy(server.serverAbilities.value)))
 
     override suspend fun setBookContributors(
         id: BookId,

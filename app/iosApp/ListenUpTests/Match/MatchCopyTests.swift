@@ -81,7 +81,9 @@ struct MatchCopyTests {
 
     @Test func valuesReadAsPlainText() {
         #expect(MatchCopy.value(FieldValueYear(year: 2021)) == "2021")
-        #expect(MatchCopy.value(FieldValuePeople(names: ["Ray Porter", "Andy Weir"])) == "Ray Porter, Andy Weir")
+        let people = FieldValuePeople(names: ["Ray Porter", "Andy Weir"], narratedByAi: false)
+        #expect(MatchCopy.value(people) == "Ray Porter, Andy Weir")
+        #expect(MatchCopy.value(FieldValuePeople(names: [], narratedByAi: true)) == "Narrated by AI")
         #expect(MatchCopy.value(Fixture.text("<p>Ryland Grace is the <b>sole</b> survivor.</p>")) == "Ryland Grace is the sole survivor.")
     }
 

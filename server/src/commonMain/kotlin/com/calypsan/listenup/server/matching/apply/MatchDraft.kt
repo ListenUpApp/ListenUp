@@ -30,7 +30,8 @@ internal data class DraftCover(
  * Pure output of [MatchPlanner] (Match details); [MatchPreparer] resolves it into a [MatchWritePlan].
  *
  * [texts] maps a text field to its new value (null clears it). [authors] and [narrators]
- * replace that role's whole credit list. [refs] replace those providers' refs; [asin] is the Audible key the
+ * replace that role's whole credit list; [narratedByAi] goes with [narrators], which are empty when AI reads the
+ * book. [refs] replace those providers' refs; [asin] is the Audible key the
  * book's column mirrors. [provenance] names the provider each written field is stamped `ENRICHMENT` with.
  * [chapterTitles] are new names by ordinal in start-time order. [changes] is the receipt.
  */
@@ -39,6 +40,7 @@ internal data class MatchDraft(
     val year: OptionWrite.Year? = null,
     val authors: List<String>? = null,
     val narrators: List<String>? = null,
+    val narratedByAi: Boolean? = null,
     val series: List<SeriesMeta>? = null,
     val refs: List<ExternalRef> = [],
     val asin: String? = null,

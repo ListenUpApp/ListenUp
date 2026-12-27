@@ -2,6 +2,7 @@ package com.calypsan.listenup.server.services
 
 import app.cash.sqldelight.TransactionWithReturn
 import app.cash.sqldelight.db.SqlDriver
+import com.calypsan.listenup.api.dto.ContributorRole
 import com.calypsan.listenup.api.dto.scanner.AnalyzedBook
 import com.calypsan.listenup.api.error.SyncError
 import com.calypsan.listenup.api.metadata.FieldProvenance
@@ -62,7 +63,7 @@ class BookRepository(
     bus: ChangeBus,
     registry: SyncRegistry,
     override val driver: SqlDriver,
-    contributorRepository: ContributorRepository,
+    private val contributorRepository: ContributorRepository,
     seriesRepository: SeriesRepository,
     genreRepository: GenreRepository,
     analyzedBookMapper: AnalyzedBookMapper = AnalyzedBookMapper(),
@@ -294,6 +295,7 @@ class BookRepository(
             externalRefs = [],
             releaseDate = null,
             lastMatch = null,
+            narratedByAi = false,
         )
 
     /**
@@ -496,6 +498,34 @@ class BookRepository(
         tx.captureAfterCommit(capture, event)
     }
 
+    /**
+     * Applies [patch] to every live book crediting [narrator] as a narrator, and deletes [narrator] if no book
+     * credits them any more. One transaction: all of it happens or none does. Returns the books it changed. [patch]
+     * must not suspend or have side effects.
+     */
+    internal suspend fun patchBooksNarratedBy(
+        narrator: ContributorId,
+        patch: (BookSyncPayload) -> BookSyncPayload,
+    ): List<BookId> {
+        val suppressed = isFirehoseSuppressed()
+        val capture = currentCoroutineContext()[FrameCapture.Key]
+        return suspendTransaction(db) {
+            // Taken before the read, unused: it makes this transaction a writer, so no other edit can come between.
+            val _ = nextRevision()
+            val ids = db.liveBooksNarratedBy(narrator)
+            readPayloads(ids.map { it.value }).forEach { book ->
+                captureAfterCommit(capture, upsertEventInOpenTransaction(patch(book), suppressed).second)
+            }
+            contributorRepository.deleteUncreditedInTransaction(
+                tx = this,
+                id = narrator,
+                suppressed = suppressed,
+                capture = capture,
+            )
+            ids
+        }
+    }
+
     /** Reads the full book aggregate for [id], or null when absent. */
     suspend fun findById(id: BookId): BookSyncPayload? = suspendTransaction(db) { readPayload(id.value) }
 
@@ -686,3 +716,12 @@ class BookRepository(
     internal suspend fun readPayloadsForTest(idStrs: List<String>): List<BookSyncPayload> =
         suspendTransaction(db) { readPayloads(idStrs) }
 }
+
+/** The live books crediting [id] as a narrator, in title order. Call it inside a transaction. */
+internal fun ListenUpDatabase.liveBooksNarratedBy(id: ContributorId): List<BookId> =
+    bookContributorsQueries
+        .creditedBooksForContributor(id.value)
+        .executeAsList()
+        .filter { ContributorRole.fromApiValue(it.role) == ContributorRole.NARRATOR }
+        .map { BookId(it.id) }
+        .distinct()
