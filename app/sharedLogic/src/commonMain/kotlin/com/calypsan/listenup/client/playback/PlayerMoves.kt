@@ -129,8 +129,8 @@ internal class PlayerMoves(
      * end-of-chapter timer counts from there instead of taking the move for a chapter that ended.
      */
     fun seekEngineTo(positionMs: Long) {
-        chapterInfoAt(positionMs, chapters, readout.durationMs.value)?.let { landed ->
-            sleep.onUserMovedTo(landed.index)
+        if (chapters.isNotEmpty()) {
+            sleep.onUserMovedTo(chapterWindowAt(positionMs, chapters, readout.durationMs.value).index)
         }
         engine.seekTo(positionMs)
     }

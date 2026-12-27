@@ -124,6 +124,9 @@ class PlayerSession(
     /** Book-relative playhead: the engine's while it holds the book, else the pending start or the saved position. Ticks. */
     val positionMs: StateFlow<Long> get() = readout.positionMs
 
+    /** [positionMs], or null while a restored book's saved position has yet to be read. */
+    internal val knownPositionMs: Flow<Long?> get() = readout.knownPositionMs
+
     override val playhead: StateFlow<BookPlayhead?> get() = readout.playhead
 
     /** The loaded book's chapters: the engine's prepared list, or Room's before a prepare. */

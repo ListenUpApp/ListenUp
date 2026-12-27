@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
 import com.calypsan.listenup.client.domain.model.Chapter
 
 /**
@@ -8,21 +9,26 @@ import com.calypsan.listenup.client.domain.model.Chapter
  * A [ChapterInfo] view of [chapterWindowAt], the single derivation of "which chapter is playing": `PlaybackManagerImpl`,
  * `NativePlayerEngine` and the session's not-yet-prepared state all call it, so the Android notification, the lock
  * screen, the highlighted row and the chapter label can never disagree.
+ *
+ * [numbers] is the numbering of [chapters]. It is asked for, not worked out here, because this runs on every tick of the
+ * position: a caller that ticks builds it once for each chapter list.
  */
 internal fun chapterInfoAt(
     positionMs: Long,
     chapters: List<Chapter>,
+    numbers: ChapterNumbering,
     totalDurationMs: Long?,
 ): ChapterInfo? {
     val window = chapterWindowAt(positionMs, chapters, totalDurationMs)
     val chapter = chapters.getOrNull(window.index) ?: return null
     return ChapterInfo(
         index = window.index,
+        number = numbers.numberAt(window.index),
         title = chapter.title,
         startMs = window.startMs,
         endMs = window.endMs,
         remainingMs = (window.endMs - positionMs).coerceAtLeast(0),
-        totalChapters = chapters.size,
+        totalChapters = numbers.countAt(window.index),
         isGenericTitle = isGenericChapterTitle(chapter.title),
     )
 }

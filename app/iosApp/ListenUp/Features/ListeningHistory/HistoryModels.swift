@@ -4,7 +4,8 @@ import Shared
 /// A place in a book, as the history shows it and plays from it.
 struct HistorySpot: Hashable {
     let bookId: String
-    /// Counted from 1; nil where the book has no chapter.
+    /// The number the chapter is shown with; nil where the book has no chapter, or has one shown as its part's
+    /// heading, which goes by `chapterTitle`.
     let chapterNumber: Int?
     let chapterTitle: String?
     /// How far into the chapter, or into the book when there is none.

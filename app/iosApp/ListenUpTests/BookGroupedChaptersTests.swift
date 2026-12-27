@@ -57,13 +57,39 @@ struct BookGroupedChaptersTests {
         #expect(sections.first?.chapters == [BookOutlineChapter(index: 7, number: 1)])
     }
 
+    /// A part that is only its merged track is a heading with nothing under it, and the parts around it keep theirs.
+    @Test func aPartThatIsOnlyItsMergedTrackHasNoChapters() {
+        let afterword = BookPartHeader(title: "Part Four", chapterId: "d", chapterCount: 0, durationMs: 1_000,
+                                       mergedIndex: 2)
+        let grouped = BookGroupedChapters(
+            rows: [.part(part("a")), .chapter(index: 0, number: 1), .chapter(index: 1, number: 2), .part(afterword)],
+            previewRows: [.chapter(index: 0, number: 1), .part(afterword)]
+        )
+        let sections = BookGroupedChapters.sections(grouped.rows)
+        #expect(sections.map(\.part?.chapterId) == ["a", "d"])
+        #expect(chapters(sections) == [[0, 1], []])
+        #expect(grouped.chapterCount == 2)
+        #expect(grouped.previewIndexes == [0, 2])
+        #expect(grouped.hasMore)
+    }
+
     // MARK: - The heading
 
+    @Test func aMergedHeadingSaysWhatItPlays() {
+        let harbour = BookPartHeader(title: "Part One", chapterId: "c", chapterCount: 3, durationMs: 3_600_000,
+                                     mergedIndex: 2)
+        #expect(harbour.spokenName == "Play from Part One, 3 chapters, 1 hour")
+        let alone = BookPartHeader(title: "Part Four", chapterId: "d", chapterCount: 0, durationMs: 1_320_000,
+                                   mergedIndex: 9)
+        #expect(alone.spokenName == "Play from Part Four, 22 minutes")
+        #expect(alone.summary == DurationFormatting.abbreviated(ms: 1_320_000))
+    }
+
     @Test func aPartsHeadingSaysItsCountAndLength() {
-        let reaper = BookPartHeader(title: "Part IV: Reaper", chapterId: "c", chapterCount: 13,
+        let landfall = BookPartHeader(title: "Part IV: Landfall", chapterId: "c", chapterCount: 13,
                                     durationMs: (5 * 60 + 16) * 60_000)
-        #expect(reaper.summary.hasPrefix("13 chapters · "))
-        #expect(reaper.spokenName == "Part IV: Reaper, 13 chapters, 5 hours, 16 minutes")
+        #expect(landfall.summary.hasPrefix("13 chapters · "))
+        #expect(landfall.spokenName == "Part IV: Landfall, 13 chapters, 5 hours, 16 minutes")
     }
 
     @Test func aPartOfOneChapterSaysSo() {
@@ -79,7 +105,9 @@ struct BookGroupedChaptersTests {
             rows: [
                 ChapterOutlineRowBookHeader(title: "Book One", chapterId: "b", startMs: 3),
                 ChapterOutlineRowPartHeader(title: "Part I", chapterId: "p", chapterCount: 4, durationMs: 5,
-                                            startMs: 6),
+                                            startMs: 6, mergedTrack: nil),
+                ChapterOutlineRowPartHeader(title: "Part II", chapterId: "q", chapterCount: 0, durationMs: 5,
+                                            startMs: 6, mergedTrack: MergedTrack(chapter: chapter, index: 8)),
                 ChapterOutlineRowChapterRow(chapter: chapter, index: 7, number: 8)
             ],
             previewRows: [ChapterOutlineRowChapterRow(chapter: chapter, index: 9, number: 10)]
@@ -88,8 +116,9 @@ struct BookGroupedChaptersTests {
         let projected = BookGroupedChapters(shared)
 
         let header = BookPartHeader(title: "Part I", chapterId: "p", chapterCount: 4, durationMs: 5)
+        let merged = BookPartHeader(title: "Part II", chapterId: "q", chapterCount: 0, durationMs: 5, mergedIndex: 8)
         #expect(projected.rows == [
-            .book(title: "Book One", chapterId: "b"), .part(header), .chapter(index: 7, number: 8)
+            .book(title: "Book One", chapterId: "b"), .part(header), .part(merged), .chapter(index: 7, number: 8)
         ])
         #expect(projected.previewRows == [.chapter(index: 9, number: 10)])
     }
@@ -98,6 +127,12 @@ struct BookGroupedChaptersTests {
         let chapter = BookCurrentChapter(index: 6, number: 7, title: "5", startMs: 0, elapsedInChapterMs: 0,
                                          partTitle: "Part I")
         #expect(ResumeUnit.chapterText(chapter) == "Part I · Ch. 7 · 5")
+    }
+
+    @Test func inAPartsOwnTrackTheResumeLineIsItsName() {
+        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Part One", startMs: 0, elapsedInChapterMs: 0,
+                                         partTitle: "Part One")
+        #expect(ResumeUnit.chapterText(chapter) == "Part One")
     }
 
     @Test func aChapterOutsideAnyPartReadsAsItAlwaysHas() {

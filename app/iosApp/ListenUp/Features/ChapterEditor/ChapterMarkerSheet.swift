@@ -121,16 +121,21 @@ struct ChapterMarkerSheet: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(String(localized: "chapter_editor.marker_starts_at_ios"))
             if let chapter = chapters.first(where: { $0.id == startsAt }) {
-                Text(String(
-                    format: String(localized: "chapter_editor.marker_starts_at_value"),
-                    chapter.number,
-                    chapter.title,
-                    ChapterTimeFormat.shared.clock(ms: chapter.startMs)
-                ))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                Text(Self.startsAtText(chapter))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// "Chapter 2, Dawn · 0:01:00", or "Part One, 0:11:50" for a chapter without a number.
+    static func startsAtText(_ chapter: EditableChapterRow) -> String {
+        let time = ChapterTimeFormat.shared.clock(ms: chapter.startMs)
+        guard let number = chapter.number else {
+            return String(
+                format: String(localized: "chapter_editor.marker_starts_at_value_named"), chapter.title, time)
+        }
+        return String(format: String(localized: "chapter_editor.marker_starts_at_value"), number, chapter.title, time)
     }
 }
 
@@ -149,10 +154,7 @@ private struct ChapterMarkerStartPicker: View {
                 dismiss()
             } label: {
                 HStack(spacing: 12) {
-                    Text("\(chapter.number)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: 32, alignment: .trailing)
+                    ChapterNumberLabel(number: chapter.number)
                     Text(chapter.title)
                         .lineLimit(1)
                     Spacer(minLength: 0)

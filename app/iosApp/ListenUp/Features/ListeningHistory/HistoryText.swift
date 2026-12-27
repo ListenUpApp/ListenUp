@@ -38,11 +38,14 @@ enum HistoryText {
         book.library?.title ?? String(localized: "history.book_removed")
     }
 
-    /// "Ch 12 · 4:02", or "2:14:05" in a book without chapters there.
+    /// "Ch 12 · 4:02", "Part One · 4:02" in a chapter without a number, or "2:14:05" in a book without chapters there.
     static func place(_ spot: HistorySpot) -> String {
         let position = DurationFormatting.clock(ms: spot.inChapterMs)
-        guard let chapter = spot.chapterNumber else { return position }
-        return String(format: String(localized: "history.place"), chapter, position)
+        if let chapter = spot.chapterNumber {
+            return String(format: String(localized: "history.place"), chapter, position)
+        }
+        guard let title = spot.chapterTitle else { return position }
+        return String(format: String(localized: "history.place_named"), title, position)
     }
 
     /// "Ch 12 · 4:02 → Ch 14 · 0:31".
@@ -133,9 +136,19 @@ enum SpokenHistory {
         switch (spot.chapterNumber, seconds) {
         case (let chapter?, 0): return String(format: String(localized: "history.play_chapter_start_a11y"), chapter)
         case (let chapter?, _): return String(format: String(localized: "history.play_place_a11y"), chapter, position)
+        case (nil, _) where spot.chapterTitle != nil:
+            return playFrom(named: spot.chapterTitle ?? "", position: seconds == 0 ? nil : position)
         case (nil, 0): return String(localized: "history.play_book_start_a11y")
         case (nil, _): return String(localized: .historyPlayBookPlaceA11Y(position))
         }
+    }
+
+    /// "Play from Part One, 4 minutes 2 seconds", or "Play from the beginning of Part One" with no `position`.
+    private static func playFrom(named title: String, position: String?) -> String {
+        guard let position else {
+            return String(format: String(localized: "history.play_named_start_a11y"), title)
+        }
+        return String(format: String(localized: "history.play_named_place_a11y"), title, position)
     }
 
     /// "The Salt Road, 8:05–8:44 AM, 39 minutes listened. Open details".

@@ -93,7 +93,7 @@ fun bookDetailRows(
         ready.year?.takeIf { it > 0 }?.let { add(BookDetailRow.Released(it)) }
         book.mostSpecificGenre()?.let { add(BookDetailRow.GenreLine(it.name, book.abridged)) }
         book.language.trimmedOrNull()?.let { add(BookDetailRow.Language(languageDisplayName(it))) }
-        if (book.duration > 0) add(BookDetailRow.Length(book.duration, ready.chapters.size))
+        if (book.duration > 0) add(BookDetailRow.Length(book.duration, ready.chapterCount))
         ready.addedAt?.let { add(BookDetailRow.Added(it)) }
         book.isbn.trimmedOrNull()?.let { add(BookDetailRow.Isbn(it)) }
         book.asin.trimmedOrNull()?.let { add(BookDetailRow.Asin(it)) }

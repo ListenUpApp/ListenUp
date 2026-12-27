@@ -893,7 +893,7 @@ class ChapterEditorViewModelTest :
             }
         }
 
-        test("the outline keeps every chapter for the editor, folded or not") {
+        test("the outline has a chapter named for its part on the part's header, and the chapters still have it") {
             val [vm, _, _] = rig(initial = titled("Part I", "One"))
             runTest {
                 vm.state.test {
@@ -901,11 +901,15 @@ class ChapterEditorViewModelTest :
                     awaitItem()
                     vm.startMarker("c0", ChapterMarkerTier.Part, "Part I")
 
-                    awaitItem()
-                        .shouldBeInstanceOf<ChapterEditorUiState.Editing>()
-                        .outline
+                    val editing = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
+                    editing.outline
+                        .filterIsInstance<ChapterOutlineRow.PartHeader>()
+                        .mapNotNull { it.mergedTrack }
+                        .map { it.chapter.id } shouldBe ["c0"]
+                    editing.outline
                         .filterIsInstance<ChapterOutlineRow.ChapterRow>()
-                        .map { it.chapter.id } shouldBe ["c0", "c1"]
+                        .map { it.chapter.id } shouldBe ["c1"]
+                    editing.chapters.map { it.id } shouldBe ["c0", "c1"]
                     cancelAndIgnoreRemainingEvents()
                 }
             }

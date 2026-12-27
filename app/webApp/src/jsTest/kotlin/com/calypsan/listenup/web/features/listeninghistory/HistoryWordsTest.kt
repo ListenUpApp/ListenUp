@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.listeninghistory
 
+import com.calypsan.listenup.client.domain.history.HistoryPlace
 import com.calypsan.listenup.client.domain.history.HistoryBook
 import com.calypsan.listenup.client.domain.history.ListeningTotals
 import com.calypsan.listenup.client.domain.history.TimelinePoint
@@ -61,6 +62,13 @@ class HistoryWordsTest :
             HistoryWords.place(place(12, "4:02")) shouldBe "Ch 12 · 4:02"
             HistoryWords.place(place(null, "2:14:05")) shouldBe "2:14:05"
             HistoryWords.playingFrom(place(13, "0:00")) shouldBe "Playing from Ch 13 · 0:00"
+        }
+
+        test("a place in a chapter shown as its part's header goes by the part's name") {
+            val part = HistoryPlace("orbit", null, "Part One: The Harbour", inChapterMs = 246_000, bookMs = 956_000)
+            HistoryWords.place(part) shouldBe "Part One: The Harbour · 4:06"
+            SpokenHistory.playFrom(part) shouldBe "Play from Part One: The Harbour, 4 minutes 6 seconds"
+            SpokenHistory.playFrom(part.copy(inChapterMs = 0)) shouldBe "Play from the beginning of Part One: The Harbour"
         }
 
         test("a play button says its place in words") {

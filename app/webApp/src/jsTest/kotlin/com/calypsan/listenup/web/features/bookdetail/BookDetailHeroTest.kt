@@ -75,6 +75,13 @@ class BookDetailHeroTest :
             root.querySelector(".bd-unit-ch")!!.textContent shouldBe "Part I · Ch. 6 · Bridge Four"
         }
 
+        test("in a chapter shown as its part's header the unit is its name alone") {
+            val name = "Part One: The Harbour"
+            val chapter = checkNotNull(inProgress.currentChapter)
+            val root = rendered(inProgress.copy(currentChapter = chapter.copy(number = null, title = name)))
+            root.querySelector(".bd-unit-ch")!!.textContent shouldBe name
+        }
+
         test("Resume is a button with no disabled attribute at all (N8)") {
             val root = rendered(inProgress)
             primary(root).textContent!! shouldContain "Resume"

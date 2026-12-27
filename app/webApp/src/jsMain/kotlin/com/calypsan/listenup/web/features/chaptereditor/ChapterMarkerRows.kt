@@ -86,7 +86,7 @@ internal fun PartSuggestionStrip(
         Div(attrs = { classes("ched-suggest-tx") }) {
             P(attrs = { classes("ched-suggest-t") }) { Text("${suggestion.titles.size} chapters look like parts") }
             P(attrs = { classes("ched-suggest-b") }) {
-                Text("${spokenList(suggestion.titles)}. They stay as chapters and open each part.")
+                Text("${spokenList(suggestion.titles)}. Each becomes its part’s header and plays from there.")
             }
         }
         Button(kind = ButtonKind.Ghost, onClick = markers.onDismissSuggestion) { Text("Not now") }

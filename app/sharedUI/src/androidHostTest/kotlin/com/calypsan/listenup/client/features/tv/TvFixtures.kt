@@ -1,5 +1,15 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.client.domain.model.BookDetail
+import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiSession
 import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiState
 import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
@@ -56,3 +66,63 @@ internal fun sources(
     others: CurrentlyListeningUiState = others(),
     loaded: TvLoadedBook? = null,
 ) = TvHomeSources(home = home, fresh = fresh, recent = recent, others = others, loaded = loaded)
+
+private const val TRACK_MS = 1_200_000L
+
+internal fun track(
+    id: String,
+    title: String,
+    partTitle: String? = null,
+    durationMs: Long = TRACK_MS,
+) = Chapter(id = id, title = title, duration = durationMs, startTime = 0L, partTitle = partTitle)
+
+/** [tracks] one after another as the book's page on a television lists them, by way of the shared outline. */
+internal fun televisionChapters(
+    tracks: List<Chapter>,
+    currentIndex: Int?,
+): List<TvBookChapter> {
+    var startMs = 0L
+    val chapters = tracks.map { each -> each.copy(startTime = startMs).also { startMs += it.duration } }
+    return BookDetailUiState
+        .Ready(
+            book =
+                BookDetail(
+                    id = BookId("orbit"),
+                    libraryId = LibraryId("lib"),
+                    folderId = FolderId("folder"),
+                    title = "The Long Orbit",
+                    authors = [],
+                    narrators = [],
+                    duration = startMs,
+                    coverPath = null,
+                    addedAt = Timestamp(0L),
+                    updatedAt = Timestamp(0L),
+                ),
+            chapters =
+                chapters.mapIndexed { index, chapter ->
+                    ChapterUiModel(
+                        id = chapter.id,
+                        title = chapter.title,
+                        duration = "",
+                        imageUrl = null,
+                        isCurrent = index == currentIndex,
+                        startMs = chapter.startTime,
+                        durationMs = chapter.duration,
+                    )
+                },
+            groupedChapters = chapters.groupedChapters(currentIndex),
+        ).onTelevision(SeriesDetailUiState.Loading)
+        .chapters
+}
+
+/** A part whose opening track is its heading, and one whose first chapter has a name of its own. */
+internal val foldedTracks =
+    [
+        track("credits", "Opening Credits", durationMs = 60_000L),
+        track("one", "Part One: The Harbour", partTitle = "Part One: The Harbour", durationMs = 60_000L),
+        track("boat", "A Borrowed Boat"),
+        track("lamp", "Lamplight", partTitle = "Part Two: The Crossing"),
+        track("salt", "Salt and Iron"),
+    ]
+
+internal fun foldedChapters(currentIndex: Int?): List<TvBookChapter> = televisionChapters(foldedTracks, currentIndex)

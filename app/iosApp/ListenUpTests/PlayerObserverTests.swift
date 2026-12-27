@@ -169,6 +169,24 @@ struct PlayerObserverTests {
         #expect(!PlayerSnapshot.from(PlayerUiStateLoaded.fixture(wholeBook: true)).showsChapterCounter)
     }
 
+    @Test("a part's own track has no number, and is left out of the count")
+    func partsOwnTrack() {
+        let tracks: [(title: String, number: Int32?)] = [("Prologue", 1), ("Part One", nil), ("Lamplight", 2)]
+        let rows = tracks.enumerated().map { index, track in
+            PlayerChapterRow(
+                index: Int32(index), number: track.number, title: track.title,
+                startMs: Int64(index) * 60_000, durationMs: 60_000,
+                isCurrent: index == 1)
+        }
+        let snapshot = PlayerSnapshot.from(PlayerUiStateLoaded.fixture(currentIndex: 1, chapterCount: 3, chapters: rows))
+        #expect(snapshot.chapterRows.map(\.number) == [1, nil, 2])
+        #expect(snapshot.chapterNumber == nil)
+        #expect(snapshot.totalChapters == 2)
+        #expect(ChapterRowModel.summary(of: snapshot.chapterRows, durationMs: 180_000)
+            == String(format: String(localized: "player.chapters_count_summary"), 2,
+                      DurationFormatting.abbreviated(ms: 180_000)))
+    }
+
     @Test("Downloaded, Streaming and downloaded-offline have no status; Offline says Offline")
     func quietSources() {
         let quiet: [any AudioSource] = [
@@ -246,16 +264,22 @@ extension PlayerUiStateLoaded {
         title: String = "The Way of Kings",
         authors: [PlayerContributor] = [PlayerContributor(id: "a1", name: "Brandon Sanderson", bookCount: 3)],
         defaultSleepMinutes: Int? = nil,
-        bedtimeStartMinute: Int? = nil
+        bedtimeStartMinute: Int? = nil,
+        chapters: [PlayerChapterRow]? = nil
     ) -> PlayerUiStateLoaded {
         let total = wholeBook ? 1 : chapterCount
         let bookMs = Int64(chapterCount) * chapterDurationMs
-        let rows = wholeBook ? [] : (0..<total).map { index in
+        let counted = wholeBook ? [] : (0..<total).map { index in
             PlayerChapterRow(
                 index: Int32(index), number: Int32(index + 1 + numberOffset), title: "Chapter \(index + 1)",
                 startMs: Int64(index) * chapterDurationMs, durationMs: chapterDurationMs,
                 isCurrent: index == currentIndex)
         }
+        let rows = chapters ?? counted
+        let current = chapters?[currentIndex]
+        let numbered = chapters.map { $0.count { $0.number != nil } } ?? total
+        let countedNumber = Int32(wholeBook ? 1 : currentIndex + 1 + numberOffset)
+        let currentTitle = wholeBook ? "" : (current?.title ?? chapterTitle ?? "Chapter \(currentIndex + 1)")
         return PlayerUiStateLoaded(
             book: PlayerBook(
                 id: "book-1", title: title,
@@ -266,8 +290,8 @@ extension PlayerUiStateLoaded {
                 durationMs: bookMs, firstPdfDocId: firstPdfDocId, narratedByAi: narratedByAi),
             phase: phase,
             chapter: PlayerChapter(
-                index: Int32(wholeBook ? 0 : currentIndex), number: Int32(wholeBook ? 1 : currentIndex + 1 + numberOffset),
-                total: Int32(total), title: wholeBook ? "" : (chapterTitle ?? "Chapter \(currentIndex + 1)"),
+                index: Int32(wholeBook ? 0 : currentIndex), number: current == nil ? countedNumber : current?.number,
+                total: Int32(numbered), title: currentTitle,
                 isGenericTitle: wholeBook || isGenericTitle, isWholeBook: wholeBook,
                 startMs: wholeBook ? 0 : Int64(currentIndex) * chapterDurationMs,
                 durationMs: wholeBook ? bookMs : chapterDurationMs),

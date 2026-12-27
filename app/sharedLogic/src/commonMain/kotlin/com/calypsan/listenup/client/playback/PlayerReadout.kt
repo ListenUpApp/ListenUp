@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.core.resubscribeOnFailure
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -58,26 +59,35 @@ internal class PlayerReadout(
         combine(stage, engine.loadedBookId) { s, held -> s is SessionStage.Engine && held == s.bookId }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
-    /** The stage's book's Room position row: this device's saves and whatever sync applied from other devices. */
-    val savedPosition: StateFlow<PlaybackPosition?> =
+    /** The stage's book's saved position once it has been read, and null until then: no row is an answer too. */
+    private val savedRead: StateFlow<SavedRead?> =
         stageBookId
             .flatMapLatest { id ->
                 id?.let { bookId ->
                     positionRepository
                         .observe(bookId)
+                        .map<PlaybackPosition?, SavedRead?> { SavedRead(it) }
                         .resubscribeOnFailure("readout.savedPosition")
                         .onStart { emit(null) }
                 } ?: flowOf(null)
             }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** The stage's book's Room position row: this device's saves and whatever sync applied from other devices. */
+    val savedPosition: StateFlow<PlaybackPosition?> =
+        savedRead.map { it?.position }.stateIn(scope, SharingStarted.Eagerly, null)
+
     /** The part the stage's book is played as, or null for the book itself. */
     private val part: Flow<PlayingPart?> =
         combine(stageBookId, parts.loaded) { id, part -> part?.takeIf { it.bookId == id } }.distinctUntilChanged()
 
-    /** Where the stage's book was left, or, played as a part, where it was left in that part. */
-    private val savedStartMs: StateFlow<Long> =
-        combine(savedPosition, part) { saved, part -> part?.startsFrom(saved) ?: saved?.positionMs ?: 0L }
-            .stateIn(scope, SharingStarted.Eagerly, 0L)
+    /**
+     * Where the stage's book was left, or, played as a part, where it was left in that part: its beginning when it has
+     * no saved position, and null until that has been read.
+     */
+    private val savedStartMs: StateFlow<Long?> =
+        combine(savedRead, part) { read, part ->
+            read?.let { [saved] -> part?.startsFrom(saved) ?: saved?.positionMs ?: 0L }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val roomChapters: StateFlow<List<Chapter>> =
         stageBookId
@@ -125,7 +135,7 @@ internal class PlayerReadout(
 
                 is PlaybackStart.Moved -> {
                     landingMs(
-                        fromMs = savedMs,
+                        fromMs = savedMs ?: 0L,
                         moves = start.moves,
                         chapters = chapters,
                         durationMs = duration,
@@ -135,12 +145,8 @@ internal class PlayerReadout(
             }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /**
-     * Book-relative playhead: the engine's while it holds the book, else the pending start or the saved position.
-     * Ticks. A pending start wins over the engine too: an engine-bound book has one only when a seek was made while
-     * a failure stopped the engine (see `PlayerSession.seekTo`), or briefly while a prepare's queued seek lands.
-     */
-    val positionMs: StateFlow<Long> =
+    /** [positionMs], or null while the engine doesn't hold the book and its saved position has yet to be read. */
+    val knownPositionMs: Flow<Long?> =
         combine(
             flow = engineBound,
             flow2 = engine.positionMs,
@@ -148,7 +154,15 @@ internal class PlayerReadout(
             flow4 = savedStartMs,
         ) { bound, enginePosition, pending, savedMs ->
             pending ?: if (bound) enginePosition else savedMs
-        }.stateIn(scope, SharingStarted.Eagerly, 0L)
+        }
+
+    /**
+     * Book-relative playhead: the engine's while it holds the book, else the pending start or the saved position.
+     * Ticks. A pending start wins over the engine too: an engine-bound book has one only when a seek was made while
+     * a failure stopped the engine (see `PlayerSession.seekTo`), or briefly while a prepare's queued seek lands.
+     */
+    val positionMs: StateFlow<Long> =
+        knownPositionMs.map { it ?: 0L }.stateIn(scope, SharingStarted.Eagerly, 0L)
 
     /**
      * The engine's playhead, attributed to a book only from a position it reports after it took that book: an engine
@@ -203,10 +217,19 @@ internal class PlayerReadout(
             flow = engineBound,
             flow2 = engine.currentChapter,
             flow3 = positionMs,
-            flow4 = roomChapters,
+            flow4 = roomChapters.map { it to ChapterNumbers.of(it) },
             flow5 = roomDurationMs,
-        ) { bound, engineChapter, position, room, duration ->
-            if (bound) engineChapter else chapterInfoAt(position, room, duration)
+        ) { bound, engineChapter, position, [room, numbers], duration ->
+            if (bound) {
+                engineChapter
+            } else {
+                chapterInfoAt(
+                    positionMs = position,
+                    chapters = room,
+                    numbers = numbers,
+                    totalDurationMs = duration,
+                )
+            }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** The rate: the engine's, else this book's saved rate, else the default. */
@@ -214,10 +237,10 @@ internal class PlayerReadout(
         combine(
             flow = engineBound,
             flow2 = engine.speed,
-            flow3 = savedPosition,
+            flow3 = savedRead,
             flow4 = playbackPreferences.observeDefaultPlaybackSpeed().resubscribeOnFailure("readout.defaultSpeed"),
-        ) { bound, engineSpeed, saved, default ->
-            if (bound) engineSpeed else saved?.playbackSpeed ?: default
+        ) { bound, engineSpeed, read, default ->
+            if (bound) engineSpeed else read?.position?.playbackSpeed ?: default
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_PLAYBACK_SPEED)
 
     /** The boost in dB: the engine's, else this book's saved boost, else the default. */
@@ -225,10 +248,10 @@ internal class PlayerReadout(
         combine(
             flow = engineBound,
             flow2 = engine.boostDb,
-            flow3 = savedPosition,
+            flow3 = savedRead,
             flow4 = playbackPreferences.observeDefaultVolumeBoostDb().resubscribeOnFailure("readout.defaultBoostDb"),
-        ) { bound, engineBoost, saved, default ->
-            if (bound) engineBoost else saved?.volumeBoostDb ?: default
+        ) { bound, engineBoost, read, default ->
+            if (bound) engineBoost else read?.position?.volumeBoostDb ?: default
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackPreferences.DEFAULT_VOLUME_BOOST_DB)
 
     /** The finish and start instants on [bookId]'s position row (the finished state's "6 Sep – 10 Oct"). */
@@ -267,6 +290,11 @@ internal class PlayerReadout(
                 verdicts.map { verdict -> id to verdict }
             }.distinctUntilChanged()
 }
+
+/** What reading a book's saved position answered: the [position], or null when it has none. */
+private data class SavedRead(
+    val position: PlaybackPosition?,
+)
 
 /** One report from the engine, in the order it made them. */
 private sealed interface EngineReport {

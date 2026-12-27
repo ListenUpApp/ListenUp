@@ -15,11 +15,13 @@ enum HistoryFixture {
 
     // MARK: - Shared types
 
-    static func place(_ chapter: Int32?, _ inChapterMs: Int64, bookId: String = "orbit") -> HistoryPlace {
+    static func place(
+        _ chapter: Int32?, _ inChapterMs: Int64, title: String? = nil, bookId: String = "orbit"
+    ) -> HistoryPlace {
         HistoryPlace(
             bookId: bookId,
             chapterNumber: chapter,
-            chapterTitle: nil,
+            chapterTitle: title,
             inChapterMs: inChapterMs,
             bookMs: Int64(chapter ?? 0) * 3_600_000 + inChapterMs
         )

@@ -1,11 +1,13 @@
 package com.calypsan.listenup.web.features.bookdetail
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
+import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
 import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
@@ -24,11 +26,13 @@ import org.w3c.dom.asList
 private const val SPAN_MS = 600_000L
 
 /**
- * A marked book on the web: every chapter is a row, and a part is a divider above its chapters. The fixtures
+ * A marked book on the web: a part is a heading above its chapters, and plays its opening chapter when that chapter
+ * goes by its name. The fixtures
  * run the real outline here, in the browser: sharedLogic has no JS lane, and Kotlin/JS has already disagreed
  * with the JVM once about this feature.
  *
- * Credits, then Part I with its own "Part I" chapter and 1 to 6, then Part II with "Part II" and 7 to 9.
+ * Credits, then Part I with its own "Part I" chapter and 1 to 6, then Part II with "Part II" and 7 to 9. The two named
+ * chapters are their parts' headings, not rows.
  */
 class BookChaptersGroupedTest :
     FunSpec({
@@ -68,10 +72,10 @@ class BookChaptersGroupedTest :
             chapters: List<Chapter> = book,
             onPlay: (Long) -> Unit = {},
             you: ChapterReaderFace? = null,
+            grouped: GroupedChapters? = chapters.groupedChapters(currentIndex),
         ): HTMLElement =
             mounts.mount {
                 val rows = rowsOf(chapters, currentIndex)
-                val grouped = chapters.groupedChapters(currentIndex)
                 // The page's preview is the same five chapters the outline's window holds.
                 val windowIds =
                     grouped
@@ -94,7 +98,7 @@ class BookChaptersGroupedTest :
                                 currentIndex?.let { i ->
                                     CurrentChapter(
                                         index = i,
-                                        number = i + 1,
+                                        number = ChapterNumbers.of(chapters).numberAt(i),
                                         title = chapters[i].title,
                                         startMs = chapters[i].startTime,
                                         elapsedInChapterMs = 0L,
@@ -121,7 +125,7 @@ class BookChaptersGroupedTest :
         fun divider(
             root: HTMLElement,
             title: String,
-        ) = dividers(root).firstOrNull { it.querySelector(".bd-part-t")?.textContent == title }
+        ) = dividers(root).firstOrNull { it.querySelector(".bd-part-t")?.textContent?.trim() == title }
 
         suspend fun showAll(root: HTMLElement) {
             (root.querySelector(".bd-ch-all") as HTMLButtonElement).click()
@@ -132,66 +136,112 @@ class BookChaptersGroupedTest :
             book.map { it.copy(partTitle = null) }.groupedChapters(currentIndex = 2).shouldBeNull()
         }
 
-        test("every chapter the audiobook has is a row, numbered in audio order, the part's own chapter too") {
+        test("a chapter named for its part is the heading, not a row, and the rows are numbered without it") {
             val root = mount(currentIndex = 6)
+            root.querySelector(".bd-ch-count")?.textContent shouldBe "10"
+            root.querySelector(".bd-ch-all")?.textContent shouldBe "Show all 10 chapters"
             showAll(root)
 
             chapterRows(root) shouldContainExactly
-                [
-                    "1: Credits",
-                    "2: Part I",
-                    "3: 1",
-                    "4: 2",
-                    "5: 3",
-                    "6: 4",
-                    "7: 5",
-                    "8: 6",
-                    "9: Part II",
-                    "10: 7",
-                    "11: 8",
-                    "12: 9",
-                ]
+                ["1: Credits", "2: 1", "3: 2", "4: 3", "5: 4", "6: 5", "7: 6", "8: 7", "9: 8", "10: 9"]
         }
 
-        test("a part is a heading above its chapters, not a button, and nothing opens or closes") {
-            val root = mount(currentIndex = 6)
+        test("a merged part is a heading with one button in it, which plays its own track") {
+            for (wide in [false, true]) {
+                var started: Long? = null
+                val root = mount(currentIndex = 6, wide = wide, onPlay = { started = it })
+                showAll(root)
+
+                val part = divider(root, "Part II").shouldNotBeNull()
+                part.tagName shouldBe "H3"
+                val button = part.children.asList().single() as HTMLButtonElement
+                button.getAttribute("aria-label") shouldBe "Play from Part II, 3 chapters, 40 minutes"
+                (button.getBoundingClientRect().height >= 44.0) shouldBe true
+                button.click()
+
+                started shouldBe 8 * SPAN_MS
+                mounts.disposeAll()
+            }
+        }
+
+        test("a part whose first chapter has a name of its own is a heading and no control") {
+            val plain = book.map { if (it.title == "Part II") it.copy(title = "Landfall") else it }
+            val root = mount(currentIndex = 9, chapters = plain)
             showAll(root)
 
             val part = divider(root, "Part II").shouldNotBeNull()
-            part.tagName shouldBe "H3"
             part.querySelector("button").shouldBeNull()
-            part.hasAttribute("tabindex") shouldBe false
-            // The only control in the list that expands anything is "Show all".
-            root.querySelectorAll("[aria-expanded]").length shouldBe 1
-            // The part's opening chapter is the row straight after its divider.
-            part.nextElementSibling?.getAttribute("aria-label") shouldBe "Play from chapter 9: Part II"
+            part.getAttribute("aria-label") shouldBe "Part II, 4 chapters, 40 minutes"
+            part.nextElementSibling?.getAttribute("aria-label") shouldBe "Play from chapter 8: Landfall"
         }
 
-        test("a divider says how many chapters the part has and how long it runs, spelled out for a screen reader") {
+        test("the play mark stays on the line of the name's last word, however long the name") {
+            val name = "Part II: Being a True and Particular Account of the Crossing, and of What Was Lost"
+            val long = book.map { if (it.title == "Part II") it.copy(title = name, partTitle = name) else it }
+            val root = mount(currentIndex = 6, chapters = long)
+            root.style.width = "300px"
+
+            val part = divider(root, name).shouldNotBeNull()
+            val end = part.querySelector(".bd-part-end") as HTMLElement
+            end.textContent shouldBe "Lost\u00A0"
+            end.querySelectorAll("svg").length shouldBe 1
+            end
+                .asDynamic()
+                .getClientRects()
+                .length
+                .unsafeCast<Int>() shouldBe 1
+            val title = part.querySelector(".bd-part-t") as HTMLElement
+            (title.scrollWidth <= title.clientWidth || title.clientWidth == 0) shouldBe true
+        }
+
+        test("a heading says how many chapters the part has and how long it runs, spelled out for a screen reader") {
             val root = mount(currentIndex = 6)
             showAll(root)
 
             val partOne = divider(root, "Part I").shouldNotBeNull()
-            partOne.querySelector(".bd-part-sub")?.textContent shouldBe "7 chapters · 1h 10m"
-            partOne.getAttribute("aria-label") shouldBe "Part I, 7 chapters, 1 hour 10 minutes"
-            divider(root, "Part II").shouldNotBeNull().getAttribute("aria-label") shouldBe
-                "Part II, 4 chapters, 40 minutes"
+            partOne.querySelector(".bd-part-sub")?.textContent shouldBe "6 chapters · 1h 10m"
+            partOne.querySelector("button")?.getAttribute("aria-label") shouldBe
+                "Play from Part I, 6 chapters, 1 hour 10 minutes"
         }
 
-        test("your avatar sits on the part's own chapter row: the divider above it never carries it") {
-            val root = mount(currentIndex = 8, you = ChapterReaderFace("me", "Simon Hull", isLive = false, isYou = true))
+        test("a part that is only its merged track shows its length, never 0 chapters") {
+            val last = book.map { if (it.title == "9") it.copy(title = "Afterword", partTitle = "Afterword") else it }
+            val root = mount(currentIndex = 9, chapters = last)
             showAll(root)
 
-            chapterRow(root, "9: Part II").shouldNotBeNull().querySelectorAll(".bd-chr").length shouldBe 1
-            root.querySelectorAll(".bd-chr").length shouldBe 1
-            divider(root, "Part II").shouldNotBeNull().querySelector(".bd-chr") shouldBe null
+            val part = divider(root, "Afterword").shouldNotBeNull()
+            part.querySelector(".bd-part-sub")?.textContent shouldBe "10m"
+            part.querySelector("button")?.getAttribute("aria-label") shouldBe "Play from Afterword, 10 minutes"
         }
 
-        test("the collapsed window shows five rows, with a divider wherever it crosses into a part") {
+        test("a closed list with one numbered chapter offers all chapters, without a count") {
+            val short = book.filter { it.title in ["Credits", "Part I", "Part II"] }
+            val rows = short.groupedChapters(currentIndex = null).shouldNotBeNull().rows
+            val root =
+                mount(currentIndex = null, chapters = short, grouped = GroupedChapters(rows, previewRows = rows.take(2)))
+
+            root.querySelector(".bd-ch-all")?.textContent shouldBe "Show all chapters"
+        }
+
+        test("in a merged track your avatar sits on the heading, in the closed list too") {
+            val me = ChapterReaderFace("me", "Mara Quill", isLive = false, isYou = true)
+            for (wide in [false, true]) {
+                val root = mount(currentIndex = 8, wide = wide, you = me)
+
+                val button = divider(root, "Part II").shouldNotBeNull().querySelector("button").shouldNotBeNull()
+                button.querySelectorAll(".bd-chr").length shouldBe 1
+                root.querySelectorAll(".bd-chr").length shouldBe 1
+                val sentence = root.querySelector("#${button.getAttribute("aria-describedby")}").shouldNotBeNull()
+                sentence.closest(".bd-part").shouldBeNull()
+                mounts.disposeAll()
+            }
+        }
+
+        test("the collapsed window shows five numbered rows, with a heading wherever it crosses into a part") {
             val root = mount(currentIndex = 7)
 
-            chapterRows(root) shouldContainExactly ["6: 4", "7: 5", "8: 6", "9: Part II", "10: 7"]
-            dividers(root).map { it.querySelector(".bd-part-t")?.textContent } shouldContainExactly
+            chapterRows(root) shouldContainExactly ["5: 4", "6: 5", "7: 6", "8: 7", "9: 8"]
+            dividers(root).map { it.querySelector(".bd-part-t")?.textContent?.trim() } shouldContainExactly
                 ["Part I", "Part II"]
         }
 
@@ -215,7 +265,7 @@ class BookChaptersGroupedTest :
             var started: Long? = null
             val root = mount(currentIndex = 6, onPlay = { started = it })
 
-            chapterRow(root, "7: 5").shouldNotBeNull().click()
+            chapterRow(root, "6: 5").shouldNotBeNull().click()
 
             started shouldBe 6 * SPAN_MS
         }
@@ -224,7 +274,9 @@ class BookChaptersGroupedTest :
             val root = mount(currentIndex = null, canPlay = false)
             showAll(root)
 
-            chapterRow(root, "10: 7").shouldNotBeNull().hasAttribute("disabled") shouldBe true
+            chapterRow(root, "8: 7").shouldNotBeNull().hasAttribute("disabled") shouldBe true
+            val part = divider(root, "Part II").shouldNotBeNull()
+            part.querySelector("button").shouldNotBeNull().hasAttribute("disabled") shouldBe true
         }
 
         test("an omnibus heads its parts with the book, a level above them, and numbers each book from 1") {
@@ -239,8 +291,7 @@ class BookChaptersGroupedTest :
             header.querySelector("button").shouldBeNull()
             divider(root, "Part I").shouldNotBeNull().tagName shouldBe "H4"
             // Numbering starts again at the book; the row still plays its own chapter, not the number's.
-            chapterRow(root, "1: Part I").shouldNotBeNull()
-            chapterRow(root, "2: 1").shouldNotBeNull().click()
+            chapterRow(root, "1: 1").shouldNotBeNull().click()
             started shouldBe 2 * SPAN_MS
         }
 
@@ -251,7 +302,7 @@ class BookChaptersGroupedTest :
             root.querySelectorAll(".bd-ch-table").length shouldBe 1
             val cell = divider(root, "Part II").shouldNotBeNull().closest("td") as HTMLTableCellElement
             cell.colSpan shouldBe 4
-            chapterRow(root, "9: Part II").shouldNotBeNull().closest("tr") shouldBe
+            chapterRow(root, "8: 7").shouldNotBeNull().closest("tr") shouldBe
                 cell.closest("tr")?.nextElementSibling
         }
 
@@ -264,7 +315,26 @@ class BookChaptersGroupedTest :
                     .querySelectorAll(".bd-ch-table tbody tr:not(.bd-part-tr) td:nth-child(3)")
                     .asList()
                     .map { (it as HTMLElement).getBoundingClientRect().left }
-            starts.size shouldBe book.size
+            starts.size shouldBe book.size - 2
             starts.distinct().size shouldBe 1
+        }
+
+        test("the chapter map counts as the list does: a merged track has no number, and is still its own place") {
+            val picked = mutableListOf<Set<Int>>()
+            val root =
+                mounts.mount {
+                    ChaptersPane(
+                        chapters = rowsOf(book, currentIndex = null).toWebChapters(book.groupedChapters(currentIndex = null)),
+                        selection = [],
+                        onSelectionChange = { picked += it },
+                    )
+                }
+
+            val segments = root.querySelectorAll(".chmap button").asList().map { it as HTMLButtonElement }
+            segments.take(3).map { it.getAttribute("aria-label") } shouldContainExactly
+                ["Chapter 1: Credits · 10:00", "Part I · 10:00", "Chapter 2: 1 · 10:00"]
+            segments[1].click()
+            picked shouldContainExactly [setOf(2)]
+            root.querySelectorAll("input[aria-label='Select Part I']").length shouldBe 1
         }
     })

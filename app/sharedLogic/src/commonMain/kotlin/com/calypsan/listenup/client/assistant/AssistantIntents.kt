@@ -162,7 +162,7 @@ class AssistantIntents(
             is AppResult.Success -> change.data.book.changed()
         }
 
-    /** Move the book in ListenUp's player to the start of chapter [chapterNumber], counted from 1. */
+    /** Move the book in ListenUp's player to the start of the chapter the app shows as [chapterNumber]. */
     suspend fun goToChapter(chapterNumber: Int): AssistantChapterMove =
         when (val move = commands.goToChapter(chapterNumber)) {
             is AppResult.Failure -> {

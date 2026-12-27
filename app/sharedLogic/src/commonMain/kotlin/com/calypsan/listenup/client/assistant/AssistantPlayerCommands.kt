@@ -81,13 +81,17 @@ class AssistantPlayerCommands(
         return AppResult.Success(SpeedSet(CommandedBook(change.bookId, restored.loadedTitle), change.speed))
     }
 
-    /** Move to the start of chapter [chapterNumber], counted from 1, of the loaded book. */
+    /** Move to the start of the chapter the app shows as [chapterNumber] in the loaded book. */
     suspend fun goToChapter(chapterNumber: Int): AppResult<ChapterMoved> {
         val restored = player.restored()
         val move =
             AssistantRequests
-                .chapter(chapterNumber, restored.loadedBook, restored.chapters)
-                .getOrElse { return AppResult.Failure(it) }
+                .chapter(
+                    chapterNumber = chapterNumber,
+                    loaded = restored.loadedBook,
+                    chapters = restored.chapters,
+                    positionMs = restored.positionMs,
+                ).getOrElse { return AppResult.Failure(it) }
         // The chapter's own start, not its index: a restored book's chapters come from the library, not the player.
         player.seekTo(move.chapter.startTime)
         return AppResult.Success(ChapterMoved(CommandedBook(move.bookId, restored.loadedTitle), move))

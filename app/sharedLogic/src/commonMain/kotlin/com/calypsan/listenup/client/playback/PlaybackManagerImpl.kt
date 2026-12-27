@@ -1,6 +1,8 @@
 
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Chapter
@@ -91,6 +93,9 @@ internal class PlaybackManagerImpl(
     // Chapter state for notification and UI
     override val chapters: StateFlow<List<Chapter>>
         field = MutableStateFlow<List<Chapter>>([])
+
+    /** The numbers [chapters] are shown with, built when they are set: the position ticks far more often. */
+    private var chapterNumbers: ChapterNumbering = ChapterNumbers.of([])
 
     override val currentChapter: StateFlow<ChapterInfo?>
         field = MutableStateFlow<ChapterInfo?>(null)
@@ -184,7 +189,7 @@ internal class PlaybackManagerImpl(
             )
         // Note: currentBookId is set by caller after reachability checks pass
         totalDurationMs.value = prepared.timeline.totalDurationMs
-        chapters.value = prepared.chapters
+        setChapters(prepared.chapters)
 
         // Seed the gain inputs and recompute effectiveGainDb once, here, at prepare time — never
         // live off a mid-book measurement (the manager doesn't observe those; see the field KDoc).
@@ -596,7 +601,7 @@ internal class PlaybackManagerImpl(
         playerObservationJob = null
         currentBookId.value = null
         currentTimeline.value = null
-        chapters.value = []
+        setChapters([])
         currentChapter.value = null
         playing.value = false
         currentPositionMs.value = 0L
@@ -634,12 +639,23 @@ internal class PlaybackManagerImpl(
         playbackError.value = null
     }
 
+    private fun setChapters(loaded: List<Chapter>) {
+        chapterNumbers = ChapterNumbers.of(loaded)
+        chapters.value = loaded
+    }
+
     /**
      * Update current chapter based on position.
      * Called from updatePosition() to track chapter changes.
      */
     internal fun updateCurrentChapter(positionMs: Long) {
-        val newChapter = chapterInfoAt(positionMs, chapters.value, currentTimeline.value?.totalDurationMs)
+        val newChapter =
+            chapterInfoAt(
+                positionMs = positionMs,
+                chapters = chapters.value,
+                numbers = chapterNumbers,
+                totalDurationMs = currentTimeline.value?.totalDurationMs,
+            )
         val chapterChanged = newChapter?.index != currentChapter.value?.index
         currentChapter.value = newChapter
         // Only a change of chapter re-stamps the notification.

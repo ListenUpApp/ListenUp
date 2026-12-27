@@ -211,7 +211,7 @@ class PlayerViewModel(
                         sleepTimer = around.sleepTimer,
                         primary = primaryControlFor(loaded.phase, around.isAdmin),
                         showsSkipBack = showsSkipBackFor(loaded.phase),
-                        canSkipToNextChapter = !chapter.isWholeBook && chapter.number < chapter.total,
+                        canSkipToNextChapter = !chapter.isWholeBook && chapter.index < rows.lastIndex,
                         finished = finishedInfo.takeIf { loaded.phase == PlayerPhase.Finished },
                     )
                 }

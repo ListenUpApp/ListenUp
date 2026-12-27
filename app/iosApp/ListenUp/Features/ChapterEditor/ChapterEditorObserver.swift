@@ -13,11 +13,12 @@ import SwiftUI
 /// the Kotlin boundary, and this list is routinely three hundred rows long — the same re-bridging
 /// that froze the library grid. The observer maps once, in `apply`, and the view never sees Kotlin.
 ///
-/// `number` is the chapter's 1-based position in the **full** set, captured before any filtering.
-/// Numbering the visible rows would relabel chapter 213 as chapter 1 the moment someone searched.
+/// `number` is the one the chapter is shown with everywhere, nil for one shown as its part's heading. It comes from the
+/// **full** set, before any filtering: numbering the visible rows would relabel chapter 213 as chapter 1 the moment
+/// someone searched.
 struct EditableChapterRow: Identifiable, Equatable {
     let id: String
-    let number: Int
+    let number: Int?
     let title: String
     let startMs: Int64
     let endMs: Int64
@@ -85,6 +86,9 @@ final class ChapterEditorObserver {
 
     /// The timeline over the shared lane; a released drag lands back here as one `retime`.
     let timeline = ChapterTimelineModel()
+
+    /// How many chapters the book is said to have: those with a number.
+    var chapterCount: Int { chapters.count { $0.number != nil } }
 
     /// True when the book has chapters to interpolate between — the drift flow's precondition.
     var canFixDrift: Bool { chapters.count > 1 && drift == nil }
@@ -191,10 +195,11 @@ final class ChapterEditorObserver {
 
     private func rowModels(_ editing: ChapterEditorUiStateEditing) -> [EditableChapterRow] {
         let locked = editing.lockedChapterIds
+        let numbers = ChapterNumbers.shared.of(chapters: editing.chapters)
         return editing.chapters.enumerated().map { index, chapter in
             EditableChapterRow(
                 id: chapter.id,
-                number: index + 1,
+                number: numbers.numberAt(index: Int32(index)).map { Int($0) },
                 title: chapter.title,
                 startMs: chapter.startTime,
                 endMs: chapter.startTime + chapter.duration,
@@ -210,7 +215,6 @@ final class ChapterEditorObserver {
     /// from app code at all — reading it off `editing` lets inference supply what cannot be written.
     private func driftModel(_ editing: ChapterEditorUiStateEditing) -> DriftModel? {
         guard let drift = editing.drift else { return nil }
-        let chapters = editing.chapters
         var model = DriftModel(
             firstAnchor: nil,
             secondAnchor: nil,
@@ -219,8 +223,8 @@ final class ChapterEditorObserver {
             canApply: false
         )
         if let proposal = drift.proposal {
-            model.firstAnchor = anchorLabel(proposal.first, in: chapters)
-            model.secondAnchor = proposal.second.map { anchorLabel($0, in: chapters) }
+            model.firstAnchor = anchorLabel(proposal.first)
+            model.secondAnchor = proposal.second.map(anchorLabel)
         }
         guard let preview = drift.preview else { return model }
         switch preview.sealedType() {
@@ -260,14 +264,14 @@ final class ChapterEditorObserver {
         }
     }
 
-    /// Names an anchor by the number the reader can see, and the time they pinned it at.
-    private func anchorLabel(_ anchor: ChapterAnchor, in chapters: [Chapter]) -> String {
-        let position = chapters.firstIndex { $0.id == anchor.chapterId }
-        return String(
-            format: String(localized: "chapter_editor.drift_anchor_at"),
-            position.map { $0 + 1 } ?? 0,
-            ChapterTimeFormat.shared.precise(ms: anchor.trueStartMs)
-        )
+    /// Names an anchor by the number the reader can see, or its title when it has none, and the time they pinned it at.
+    private func anchorLabel(_ anchor: ChapterAnchor) -> String {
+        let row = chapters.first { $0.id == anchor.chapterId }
+        let time = ChapterTimeFormat.shared.precise(ms: anchor.trueStartMs)
+        if let row, row.number == nil {
+            return String(format: String(localized: "chapter_editor.drift_anchor_at_named"), row.title, time)
+        }
+        return String(format: String(localized: "chapter_editor.drift_anchor_at"), row?.number ?? 0, time)
     }
 
     private func applyEvent(_ event: ChapterEditorEvent) {
@@ -297,17 +301,20 @@ private extension MarkerTier {
 }
 
 extension ChapterOutlineEntry {
-    /// The shared outline as native values. Each chapter row's `index` is its place in the chapters `rows` was built
+    /// The shared outline as native values, every chapter a row: the editor also lists the one a part's heading stands
+    /// for, since each track can be edited. Each chapter row's `index` is its place in the chapters `rows` was built
     /// from, so it indexes `rows` directly. Its `number` would not: it starts again at each book of an omnibus.
     static func entries(_ outline: [ChapterOutlineRow], rows: [EditableChapterRow]) -> [ChapterOutlineEntry] {
-        outline.map { row in
+        outline.flatMap { row -> [ChapterOutlineEntry] in
             switch row.sealedType() {
             case .bookHeader(let type):
-                .marker(EditorMarker(chapterId: type.value.chapterId, tier: .book, title: type.value.title))
+                return [.marker(EditorMarker(chapterId: type.value.chapterId, tier: .book, title: type.value.title))]
             case .partHeader(let type):
-                .marker(EditorMarker(chapterId: type.value.chapterId, tier: .part, title: type.value.title))
+                let marker = EditorMarker(chapterId: type.value.chapterId, tier: .part, title: type.value.title)
+                guard let merged = type.value.mergedTrack else { return [.marker(marker)] }
+                return [.marker(marker), .chapter(rows[Int(merged.index)])]
             case .chapterRow(let type):
-                .chapter(rows[Int(type.value.index)])
+                return [.chapter(rows[Int(type.value.index)])]
             }
         }
     }

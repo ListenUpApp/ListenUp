@@ -104,24 +104,27 @@ class BookDetailStateTest :
 
                 val ready = snapshot(chapters = chapters, position = position(1_000_000L)).toReady(BookDetailAmbient())
 
-                ready.currentChapter.shouldNotBeNull().partTitle shouldBe null
+                ready.currentChapter.shouldNotBeNull().run {
+                    partTitle shouldBe null
+                    title shouldBe "Part I"
+                    number shouldBe null
+                }
             }
 
-            test("a chapter named for its part is a row of its own in the Book Detail outline") {
+            test("a chapter named for its part is that part's header, and is not in the count") {
                 val chapters =
                     TestData.chapters(count = 4, chapterDuration = 900_000L).mapIndexed { i, c ->
                         if (i == 1) c.copy(title = "Part I", partTitle = "Part I") else c
                     }
 
-                val grouped =
-                    snapshot(chapters = chapters, position = position(1_000_000L))
-                        .toReady(BookDetailAmbient())
-                        .groupedChapters
-                        .shouldNotBeNull()
+                val ready = snapshot(chapters = chapters, position = position(1_000_000L)).toReady(BookDetailAmbient())
+                val rows = ready.groupedChapters.shouldNotBeNull().rows
 
-                grouped.rows
+                rows
                     .filterIsInstance<ChapterOutlineRow.ChapterRow>()
-                    .map { it.chapter.id } shouldBe chapters.map { it.id }
+                    .map { it.chapter.id } shouldBe (chapters - chapters[1]).map { it.id }
+                rows[1].shouldBeInstanceOf<ChapterOutlineRow.PartHeader>().mergedTrack?.index shouldBe 1
+                ready.chapterCount shouldBe 3
             }
 
             test("a held book keeps its parts, and cannot play them") {

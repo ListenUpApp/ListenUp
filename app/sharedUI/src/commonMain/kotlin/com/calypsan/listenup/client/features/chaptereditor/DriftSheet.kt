@@ -40,6 +40,7 @@ import listenup.composeapp.generated.resources.chapter_editor_drift_summary_sing
 import listenup.composeapp.generated.resources.chapter_editor_drift_title
 import listenup.composeapp.generated.resources.common_cancel
 import org.jetbrains.compose.resources.stringResource
+import listenup.composeapp.generated.resources.chapter_editor_drift_anchor_at_named
 
 /**
  * The guided drift flow.
@@ -210,7 +211,7 @@ private fun DriftMessage(
     }
 }
 
-/** One anchor, named by the number the user can see rather than by its id. */
+/** One anchor, named by the number the user can see, or by its title when it has none, rather than by its id. */
 @Composable
 private fun AnchorLine(
     label: String,
@@ -218,22 +219,26 @@ private fun AnchorLine(
     chapters: List<Chapter>,
 ) {
     val colors = MaterialTheme.colorScheme
-    val position = anchor?.let { a -> chapters.indexOfFirst { it.id == a.chapterId } } ?: -1
+    val pinned = anchor?.let { a -> chapters.numbered().find { it.chapter.id == a.chapterId } }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         Text(
-            if (anchor == null || position < 0) {
+            if (anchor == null || pinned == null) {
                 stringResource(Res.string.chapter_editor_drift_anchor_none)
             } else {
-                stringResource(
-                    Res.string.chapter_editor_drift_anchor_at,
-                    position + 1,
-                    ChapterTimeFormat.precise(anchor.trueStartMs),
-                )
+                pinned.anchoredAt(ChapterTimeFormat.precise(anchor.trueStartMs))
             },
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurface,
         )
     }
 }
+
+@Composable
+private fun NumberedChapter.anchoredAt(time: String): String =
+    if (number == null) {
+        stringResource(Res.string.chapter_editor_drift_anchor_at_named, chapter.title, time)
+    } else {
+        stringResource(Res.string.chapter_editor_drift_anchor_at, number, time)
+    }

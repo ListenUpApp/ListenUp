@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.nowlistening
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.model.AuthState
@@ -99,15 +101,21 @@ class ObserveNowListening internal constructor(
     private fun place(bookId: String): Flow<Place?> =
         combine(
             flow = bookRepository.observeBookListItems([bookId]),
-            flow2 = bookRepository.observeChapters(bookId),
+            flow2 = bookRepository.observeChapters(bookId).map { it to ChapterNumbers.of(it) },
             flow3 = positionRepository.observe(BookId(bookId)),
             flow4 =
                 playhead.playhead
                     .map { live -> live?.takeIf { it.bookId.value == bookId }?.positionMs }
                     .distinctUntilChanged(),
-        ) { books, chapters, saved, livePositionMs ->
-            books.firstOrNull()?.let {
-                Place(book = it, chapters = chapters, saved = saved, livePositionMs = livePositionMs)
+        ) { books, [chapters, numbers], saved, livePositionMs ->
+            books.firstOrNull()?.let { book ->
+                Place(
+                    book = book,
+                    chapters = chapters,
+                    numbers = numbers,
+                    saved = saved,
+                    livePositionMs = livePositionMs,
+                )
             }
         }
 }
@@ -151,6 +159,7 @@ private fun PlayerPhase.isPlaying(wasPlaying: Boolean): Boolean? =
 private class Place(
     private val book: BookListItem,
     private val chapters: List<Chapter>,
+    private val numbers: ChapterNumbering,
     private val saved: PlaybackPosition?,
     livePositionMs: Long?,
 ) {
@@ -194,7 +203,12 @@ private class Place(
     }
 
     private fun chapterName(): ChapterName? =
-        chapterInfoAt(positionMs, chapters, book.duration)?.let { info ->
-            ChapterNaming.of(info.title, number = info.index + 1, isWholeBook = false)
+        chapterInfoAt(
+            positionMs = positionMs,
+            chapters = chapters,
+            numbers = numbers,
+            totalDurationMs = book.duration,
+        )?.let { info ->
+            ChapterNaming.of(info.title, number = info.number, isWholeBook = false)
         }
 }

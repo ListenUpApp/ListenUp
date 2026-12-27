@@ -19,6 +19,13 @@ struct NowPlayingTitleBlockTests {
             == String(localized: "player.np_whole_book"))
     }
 
+    @Test("a part's own track has no number, so no counter")
+    func partsOwnTrack() {
+        #expect(NowPlayingTitleBlock.chapterLine(
+            number: nil, total: 11, title: "Part One", showsCounter: true, isWholeBook: false) == "Part One")
+        #expect(NowPlayingTitleBlock.phoneChapterLine(number: nil, title: "Part One", isWholeBook: false) == "Part One")
+    }
+
     @Test("the phone's chapter line is the chapter's own title, with no counter")
     func phoneChapterLine() {
         #expect(

@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.assistant
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MAX
 import com.calypsan.listenup.client.playback.PLAYBACK_SPEED_MIN
@@ -11,6 +12,7 @@ import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.playback.chapterWindowAt
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ShelfId
 
@@ -99,30 +101,39 @@ object AssistantRequests {
     }
 
     /**
-     * Chapter [chapterNumber], counted from 1, of the [loaded] book's [chapters]. A finished book is refused: moving its
-     * playhead plays it again from there, as the app's Listen again does, and an assistant asked to move it was not
-     * asked to start it.
+     * The chapter the app shows as [chapterNumber] in the [loaded] book's [chapters]. Numbers start again at each book
+     * of several in one, so it is the one in the book around [positionMs], the playhead. A finished book is refused:
+     * moving its playhead plays it again from there, as the app's Listen again does, and an assistant asked to move it
+     * was not asked to start it.
      */
     fun chapter(
         chapterNumber: Int,
         loaded: PlayerSessionState.Loaded?,
         chapters: List<Chapter>,
+        positionMs: Long,
     ): AppResult<ValidatedChapter> {
         if (loaded == null) return AppResult.Failure(PlaybackError.NothingLoaded())
         if (loaded.phase is PlayerPhase.Finished) {
             return AppResult
                 .Failure(PlaybackError.BookFinished(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
         }
-        if (chapters.isEmpty()) {
+        val numbers = ChapterNumbers.of(chapters)
+        val here = chapterWindowAt(positionMs, chapters, totalDurationMs = null).index
+        val count = numbers.countAt(here)
+        if (count == 0) {
             return AppResult
                 .Failure(PlaybackError.NoChapters(debugInfo = "go to chapter, bookId=${loaded.bookId.value}"))
         }
-        val index = chapterNumber - 1
-        val chapter =
-            chapters.getOrNull(index)
-                ?: return invalid("The chapter number must be from 1 to ${chapters.size}.", field = "chapterNumber")
+        val index =
+            numbers.indexOf(chapterNumber, index = here)
+                ?: return invalid("The chapter number must be from 1 to $count.", field = "chapterNumber")
         return AppResult.Success(
-            ValidatedChapter(bookId = loaded.bookId, index = index, chapter = chapter, chapterCount = chapters.size),
+            ValidatedChapter(
+                bookId = loaded.bookId,
+                number = chapterNumber,
+                chapter = chapters[index],
+                chapterCount = count,
+            ),
         )
     }
 
@@ -168,20 +179,17 @@ data class ValidatedSpeed(
     val speed: Float,
 )
 
-/** A chapter [AssistantRequests.chapter] accepted: the [chapter] at [index] of [bookId]'s [chapterCount]. */
+/** A chapter [AssistantRequests.chapter] accepted: the [chapter] shown as [number] of [bookId]'s [chapterCount]. */
 data class ValidatedChapter(
     /** The loaded book. */
     val bookId: BookId,
-    /** The chapter's place in the book, counted from 0. */
-    val index: Int,
+    /** The number the app shows for the chapter, as a person says it. */
+    val number: Int,
     /** The chapter itself. */
     val chapter: Chapter,
-    /** How many chapters the book has. */
+    /** How many chapters are numbered in that book, or in the one the playhead is in when there are several. */
     val chapterCount: Int,
-) {
-    /** The chapter's number, counted from 1, as a person says it. */
-    val number: Int get() = index + 1
-}
+)
 
 /**
  * The refusal of a speed outside [min] to [max], with each bound written as every surface writes a speed

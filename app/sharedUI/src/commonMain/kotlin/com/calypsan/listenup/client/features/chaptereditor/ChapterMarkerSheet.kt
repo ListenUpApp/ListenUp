@@ -51,6 +51,7 @@ import listenup.composeapp.generated.resources.chapter_editor_marker_starts_at
 import listenup.composeapp.generated.resources.chapter_editor_marker_starts_at_value
 import listenup.composeapp.generated.resources.common_save
 import org.jetbrains.compose.resources.stringResource
+import listenup.composeapp.generated.resources.chapter_editor_marker_starts_at_value_named
 
 private val PICKER_ROW_MIN_HEIGHT = 56.dp
 
@@ -202,13 +203,7 @@ private fun MarkerStartRow(
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                text =
-                    stringResource(
-                        Res.string.chapter_editor_marker_starts_at_value,
-                        startsAt.number,
-                        startsAt.chapter.title,
-                        ChapterTimeFormat.clock(startsAt.chapter.startTime),
-                    ),
+                text = startsAt.startsAtLine(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -218,6 +213,17 @@ private fun MarkerStartRow(
         if (onMove != null) {
             TextButton(onClick = onMove) { Text(stringResource(Res.string.chapter_editor_marker_move)) }
         }
+    }
+}
+
+/** "Chapter 3, Harbour · 0:27:32", or "Part One, 0:11:50" for a chapter shown as its part's header. */
+@Composable
+private fun NumberedChapter.startsAtLine(): String {
+    val clock = ChapterTimeFormat.clock(chapter.startTime)
+    return if (number == null) {
+        stringResource(Res.string.chapter_editor_marker_starts_at_value_named, chapter.title, clock)
+    } else {
+        stringResource(Res.string.chapter_editor_marker_starts_at_value, number, chapter.title, clock)
     }
 }
 
@@ -246,11 +252,7 @@ private fun MarkerStartPicker(
                         .clickable { onPick(chapter.id) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "${numbers[chapter.id]}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    ChapterNumberOrMerge(numbers[chapter.id], color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = chapter.title,

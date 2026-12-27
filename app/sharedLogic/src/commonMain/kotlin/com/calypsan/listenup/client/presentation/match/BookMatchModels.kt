@@ -231,13 +231,16 @@ data class LabelSetUi(
     val changes: Boolean get() = added.isNotEmpty() || removedLabels.isNotEmpty()
 }
 
-/** One chapter whose name differs. */
+/** One chapter whose name differs: the one at [ordinal] in start-time order, counting from 0. */
 data class ChapterRowUi(
     val ordinal: Int,
     val yours: String,
     val theirs: String,
     val selected: Boolean,
-)
+) {
+    /** [ordinal] as a person counts, from 1: what the row is read out as. */
+    val place: Int get() = ordinal + 1
+}
 
 /** The chapter-names section. */
 sealed interface ChapterNamesUi {

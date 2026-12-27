@@ -48,6 +48,31 @@ class ResumeUnitTest {
     }
 
     @Test
+    fun `a chapter shown as its part's header is named, without a number`() {
+        composeRule.setContent {
+            MaterialTheme {
+                ResumeUnit(
+                    readingStage = ReadingStage.InProgress,
+                    currentChapter =
+                        CurrentChapter(
+                            index = 2,
+                            number = null,
+                            title = "Part One: The Harbour",
+                            startMs = 0,
+                            elapsedInChapterMs = 0,
+                            chapterId = "cx",
+                        ),
+                    timeRemainingMs = 60_000L,
+                    progress = 0.09f,
+                    percent = 9,
+                    finishedSpan = null,
+                )
+            }
+        }
+        composeRule.onNodeWithText("Part One: The Harbour").assertExists()
+    }
+
+    @Test
     fun `in progress shows the current chapter, the time left and an 11 percent bar`() {
         composeRule.setContent {
             MaterialTheme {

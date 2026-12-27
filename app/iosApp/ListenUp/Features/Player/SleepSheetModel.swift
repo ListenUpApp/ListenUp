@@ -76,7 +76,8 @@ struct SleepSheetModel: Equatable {
     /// chapter rows name it.
     private static func chapterName(_ snapshot: PlayerSnapshot) -> String {
         if let title = snapshot.chapterTitle, !title.isEmpty { return title }
-        return String(format: String(localized: "player.chapter_number"), Int32(snapshot.chapterNumber))
+        guard let number = snapshot.chapterNumber else { return "" }
+        return String(format: String(localized: "player.chapter_number"), Int32(number))
     }
 
     /// The share of the timer still to run: the shared `SleepCountdowns.meterFraction`, so the ring agrees with

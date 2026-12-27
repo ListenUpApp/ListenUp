@@ -1,8 +1,10 @@
 package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.client.core.comparableName
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.chapter.WRITTEN_NUMBER
 import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.domain.model.Chapter
 
 /** What an entry's row says about where it is from. */
 internal sealed interface EntryNote {
@@ -39,11 +41,24 @@ internal fun partNote(
 internal fun guestNote(series: List<BookSeries>): EntryNote =
     series.firstOrNull()?.let { EntryNote.OtherSeries(it.seriesName, it.sequenceLabel) } ?: EntryNote.OutsideThisSeries
 
-/** The chapters of a part as its row shows them after "Ch": "73–89", or "62" for a single one. */
-internal fun chapterNumbers(
+/**
+ * The chapters from the [first] to the [last] place, from 0, as a part's row shows them after "Ch": "73–89", or "62" for a
+ * single one. These are the numbers the book page shows, so a part that starts with a merged track counts from the
+ * chapter after it. Null when no chapter there has a number, or when they are in different books of one audiobook, each
+ * with its own numbers.
+ */
+internal fun List<Chapter>.shownChapterNumbers(
     first: Int,
     last: Int,
-): String = if (first == last) "$first" else "$first–$last"
+): String? {
+    val numbers = ChapterNumbers.of(this)
+    val shown = (first..last).mapNotNull(numbers::numberAt)
+    return when {
+        shown.isEmpty() || shown.zipWithNext().any { [one, next] -> next <= one } -> null
+        shown.size == 1 -> "${shown.single()}"
+        else -> "${shown.first()}–${shown.last()}"
+    }
+}
 
 /**
  * The name to suggest for a part that starts with the chapter [firstChapterTitle]: that chapter's name, without the

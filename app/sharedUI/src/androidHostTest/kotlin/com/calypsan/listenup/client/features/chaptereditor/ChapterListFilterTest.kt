@@ -67,6 +67,19 @@ class ChapterListFilterTest {
     }
 
     @Test
+    fun `a search for a word leaves out a part's own track unless its title matches`() {
+        val chapters =
+            [
+                Chapter(id = "a", title = "Part One: The Harbour", duration = 1L, startTime = 0L, partTitle = "Part One: The Harbour"),
+                Chapter(id = "b", title = "Lamplight", duration = 1L, startTime = 1L),
+                Chapter(id = "c", title = "Part Two: The Crossing", duration = 1L, startTime = 2L, partTitle = "Part Two: The Crossing"),
+            ].numbered()
+
+        assertEquals(["a"], chapters.matching("harbour").map { it.chapter.id })
+        assertEquals(emptyList<NumberedChapter>(), chapters.matching("lighthouse"))
+    }
+
+    @Test
     fun `surrounding whitespace does not change what matches`() {
         assertEquals(book(50).matching("Chapter 12"), book(50).matching("  Chapter 12  "))
     }

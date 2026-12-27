@@ -199,7 +199,7 @@ class ChapterReadershipTest :
             readership.beyond(chapters.map { it.id }).shouldBeNull()
         }
 
-        test("a reader on the chapter that opens a part is on that chapter's row, like anyone else") {
+        test("a reader on the chapter shown as its part's header is found by that chapter, like anyone else") {
             val marked =
                 [
                     Chapter(id = "p1", title = "Part One", duration = 1_000L, startTime = 0L, partTitle = "Part One"),

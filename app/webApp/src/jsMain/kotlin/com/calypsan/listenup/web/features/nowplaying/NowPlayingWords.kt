@@ -46,23 +46,20 @@ internal object NowPlayingWords {
         }
 
     /** The chapter's own title, or "Chapter 6 of 75" when it has none: the phone's chapter line and the sleep picker's. */
-    fun chapterTitle(chapter: PlayerChapter): String = chapter.title.ifBlank { counter(chapter.number, chapter.total) }
+    fun chapterTitle(chapter: PlayerChapter): String = chapter.title.ifBlank { counter(chapter).orEmpty() }
 
-    /** "Chapter 6 of 75". */
-    fun counter(
-        number: Int,
-        total: Int,
-    ): String = "Chapter $number of $total"
+    /** "Chapter 6 of 75", or null for a chapter without a number, which is shown as its part's header. */
+    private fun counter(chapter: PlayerChapter): String? = chapter.number?.let { "Chapter $it of ${chapter.total}" }
 
     /**
-     * The chapter line: "Chapter 6 of 75 · Bridge Four" when the chapter has a real title; the book's own generic
+     * The chapter line: "Chapter 6 of 75 · Bridge Four" when the chapter has a real title and a number; the book's own generic
      * title alone ("Chapter 14"), with no counter that could disagree with it; "Whole book" for a chapterless book.
      */
     fun chapterLine(chapter: PlayerChapter): String =
         when {
             chapter.isWholeBook -> WHOLE_BOOK
-            showsCounter(chapter) -> "${counter(chapter.number, chapter.total)} · ${chapter.title}"
-            else -> chapter.title.ifBlank { counter(chapter.number, chapter.total) }
+            showsCounter(chapter) -> listOfNotNull(counter(chapter), chapter.title).joinToString(" · ")
+            else -> chapterTitle(chapter)
         }
 
     /** The current chapter row's visible line: "Playing · 8m left", the bar's own minute wording. */

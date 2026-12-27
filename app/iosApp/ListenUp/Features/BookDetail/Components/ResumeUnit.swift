@@ -75,15 +75,17 @@ struct ResumeUnit: View {
         }
     }
 
-    /// "Ch. 6 · Bridge Four", led by the part in a book that has them: "Part I · Ch. 7 · 5".
+    /// "Ch. 6 · Bridge Four", led by the part in a book that has them: "Part I · Ch. 7 · 5". A chapter shown as its
+    /// part's heading has no number and is its name alone.
     static func chapterText(_ chapter: BookCurrentChapter) -> String {
+        guard let number = chapter.number else { return chapter.title }
         guard let part = chapter.partTitle else {
-            return String(format: String(localized: "book.detail_chapter_label"), chapter.number, chapter.title)
+            return String(format: String(localized: "book.detail_chapter_label"), number, chapter.title)
         }
         return String(
             format: String(localized: "book.detail_chapter_label_in_part"),
             part,
-            chapter.number,
+            number,
             chapter.title
         )
     }

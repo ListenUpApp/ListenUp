@@ -183,6 +183,24 @@ class PlayerSessionSleepTest :
             }
         }
 
+        test("end of chapter fires at the end of a chapter shown as its part's header, as of any other") {
+            runTest {
+                val rig = PlayerSessionRig(this)
+                try {
+                    rig.withBook("b1", threeChapters.mapIndexed { i, c -> if (i == 0) c.copy(partTitle = c.title) else c })
+                    runCurrent()
+                    rig.session.playBook(BookId("b1"), 10_000)
+                    runCurrent()
+                    rig.session.setSleepTimer(SleepTimerMode.EndOfChapter)
+                    rig.engine.setPosition(100_500)
+                    runCurrent()
+                    rig.sleep.state.value shouldBe SleepTimerState.FadingOut
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
         test("end of chapter fires at the next boundary after Close and reopening the book in the same chapter") {
             runTest {
                 val rig = PlayerSessionRig(this)

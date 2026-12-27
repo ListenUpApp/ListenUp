@@ -142,7 +142,7 @@ internal fun MarkerMoveDialog(
                         attr("type", "button")
                         onClick { onPick(numbered.chapter.id) }
                     }) {
-                        Span(attrs = { classes("chr-n") }) { Text(numbered.number.toString()) }
+                        ChapterNumberOrMerge(numbered.number)
                         Span(attrs = { classes("ched-pick-t") }) { Text(numbered.chapter.title) }
                         Span(attrs = { classes("ched-pick-at") }) {
                             Text(ChapterTimeFormat.clock(numbered.chapter.startTime))

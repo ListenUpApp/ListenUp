@@ -65,6 +65,14 @@ class ChapterNumberingTest {
     }
 
     @Test
+    fun `a chapter shown as its part's header has no number, and the next ones count past it`() {
+        val numbered = book(3).mapIndexed { i, c -> if (i == 1) c.copy(partTitle = c.title) else c }.numbered()
+
+        assertEquals(["c0", "c1", "c2"], numbered.map { it.chapter.id })
+        assertEquals([1, null, 2], numbered.map { it.number })
+    }
+
+    @Test
     fun `an empty book numbers to nothing rather than failing`() {
         assertEquals(emptyList<NumberedChapter>(), emptyList<Chapter>().numbered())
     }

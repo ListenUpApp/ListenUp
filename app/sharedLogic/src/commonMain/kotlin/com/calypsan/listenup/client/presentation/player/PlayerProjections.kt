@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.TranscodeError
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.ChapterInfo
 import com.calypsan.listenup.client.playback.PlayerPhase
@@ -83,7 +84,7 @@ internal fun playerChapterOf(
     info?.let { chapter ->
         PlayerChapter(
             index = chapter.index,
-            number = chapter.index + 1,
+            number = chapter.number,
             total = chapter.totalChapters,
             title = chapter.title,
             isGenericTitle = chapter.isGenericTitle,
@@ -106,17 +107,19 @@ internal fun playerChapterOf(
 internal fun chapterRowsOf(
     chapters: List<Chapter>,
     currentIndex: Int?,
-): List<PlayerChapterRow> =
-    chapters.mapIndexed { index, chapter ->
+): List<PlayerChapterRow> {
+    val numbers = ChapterNumbers.of(chapters)
+    return chapters.mapIndexed { index, chapter ->
         PlayerChapterRow(
             index = index,
-            number = index + 1,
+            number = numbers.numberAt(index),
             title = chapter.title,
             startMs = chapter.startTime,
             durationMs = chapter.duration,
             isCurrent = index == currentIndex,
         )
     }
+}
 
 /** A failure the reader must act on; a refusal or a lapsed session is not one (the `States-*` boards). */
 internal fun AppError.isFailureToFix(): Boolean =

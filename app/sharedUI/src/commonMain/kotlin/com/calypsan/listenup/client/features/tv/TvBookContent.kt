@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
@@ -23,7 +24,21 @@ internal data class TvBookContent(
     val leftMs: Long?,
     val isFinished: Boolean,
     val action: PrimaryAction,
-    val chapters: List<ChapterUiModel>,
+    val chapters: List<TvBookChapter>,
+)
+
+/**
+ * One stop in a book's list of chapters.
+ *
+ * @property number The number it is shown with, or null when it is shown as the heading of [part].
+ * @property part The part it is the heading of, or null for an ordinary row.
+ * @property headings The books and parts that begin here, which stand over it and can't be chosen.
+ */
+internal data class TvBookChapter(
+    val chapter: ChapterUiModel,
+    val number: Int?,
+    val part: ChapterOutlineRow.PartHeader? = null,
+    val headings: List<ChapterOutlineRow> = [],
 )
 
 /** Somebody who wrote or read it. */
@@ -78,8 +93,37 @@ internal fun BookDetailUiState.Ready.onTelevision(series: SeriesDetailUiState): 
         leftMs = timeRemainingMs,
         isFinished = isComplete,
         action = primaryAction,
-        chapters = chapters,
+        chapters = chapterStops(),
     )
+
+/** The chapters as the book's page lists them everywhere: by the shared outline when the book has parts. */
+private fun BookDetailUiState.Ready.chapterStops(): List<TvBookChapter> {
+    val rows =
+        groupedChapters?.rows
+            ?: return chapters.mapIndexed { index, chapter -> TvBookChapter(chapter, number = index + 1) }
+    var headings: List<ChapterOutlineRow> = []
+    return rows.mapNotNull { row ->
+        val stop =
+            when (row) {
+                is ChapterOutlineRow.BookHeader -> {
+                    null
+                }
+
+                is ChapterOutlineRow.PartHeader -> {
+                    row.mergedTrack?.let {
+                        TvBookChapter(chapters[it.index], number = null, part = row)
+                    }
+                }
+
+                is ChapterOutlineRow.ChapterRow -> {
+                    TvBookChapter(chapters[row.index], number = row.number)
+                }
+            }
+        val over = headings
+        headings = if (stop == null) over + row else []
+        stop?.copy(headings = over)
+    }
+}
 
 private fun BookDetailUiState.Ready.bookSeries(
     name: String,

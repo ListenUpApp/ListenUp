@@ -12,10 +12,13 @@ internal object SpokenHistory {
 
     /** "Play from chapter 12, 4 minutes 2 seconds": a timeline button, which draws only the play symbol. */
     fun playFrom(place: HistoryPlace): String {
-        val chapter = place.chapterNumber
+        val number = place.chapterNumber
+        val title = place.chapterTitle
         return when {
-            chapter != null && isBeginning(place) -> "Play from chapter $chapter, the beginning"
-            chapter != null -> "Play from chapter $chapter, ${spokenPosition(place.inChapterMs)}"
+            number != null && isBeginning(place) -> "Play from chapter $number, the beginning"
+            number != null -> "Play from chapter $number, ${spokenPosition(place.inChapterMs)}"
+            title != null && isBeginning(place) -> "Play from the beginning of $title"
+            title != null -> "Play from $title, ${spokenPosition(place.inChapterMs)}"
             isBeginning(place) -> "Play from the beginning"
             else -> "Play from ${spokenPosition(place.inChapterMs)}"
         }

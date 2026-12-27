@@ -17,6 +17,11 @@ class ChapterNamingTest :
             ChapterNaming.of(title = null, number = 2, isWholeBook = false) shouldBe ChapterName.Untitled(2)
         }
 
+        test("a chapter shown as its part's header has no number to fall back to, only its title") {
+            ChapterNaming.of(title = "Part Two: The Crossing", number = null, isWholeBook = false) shouldBe
+                ChapterName.Titled("Part Two: The Crossing")
+        }
+
         test("a chapterless book is the whole book") {
             ChapterNaming.of(title = "The Way of Kings", number = 1, isWholeBook = true) shouldBe ChapterName.WholeBook
         }

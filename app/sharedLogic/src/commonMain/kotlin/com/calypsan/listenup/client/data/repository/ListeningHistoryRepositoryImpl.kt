@@ -99,7 +99,15 @@ internal class ListeningHistoryRepositoryImpl(
         bookId: String,
         bookMs: Long,
     ): HistoryPlace {
-        val chapters = chapterDao.getChaptersForBook(BookId(bookId)).map { chapterAt(it.title, it.startTime) }
+        val chapters =
+            chapterDao.getChaptersForBook(BookId(bookId)).map { chapter ->
+                chapterAt(
+                    title = chapter.title,
+                    startTime = chapter.startTime,
+                    partTitle = chapter.partTitle,
+                    bookTitle = chapter.bookTitle,
+                )
+            }
         return BookPlaces(mapOf(bookId to chapters)).placeIn(bookId, bookMs)
     }
 
@@ -116,7 +124,7 @@ internal class ListeningHistoryRepositoryImpl(
         buildListeningHistory(
             spans = rows.spans.map { it.toSpan(rows.userId) },
             books = rows.books.associate { it.id.value to it.toHistoryBook() },
-            places = BookPlaces(rows.chapters.groupBy({ it.bookId.value }, { chapterAt(it.title, it.startTime) })),
+            places = BookPlaces(rows.chapters.groupBy({ it.bookId.value }, { it.toChapter() })),
             thisDevice = deviceInfo.current(),
             zone = today.zone,
             today = today.date,
@@ -155,8 +163,20 @@ private fun ListeningSpanRow.toSpan(userId: String) =
         deviceLabel = deviceLabel,
     )
 
-/** Only where a chapter starts and what it is called matter here. */
+private fun ListenedChapterRow.toChapter() =
+    chapterAt(title = title, startTime = startTime, partTitle = partTitle, bookTitle = bookTitle)
+
+/** Only where a chapter starts, what it is called and what it opens matter here: enough to say which chapter it is. */
 private fun chapterAt(
     title: String,
     startTime: Long,
-) = Chapter(id = "", title = title, duration = 0L, startTime = startTime)
+    partTitle: String?,
+    bookTitle: String?,
+) = Chapter(
+    id = "",
+    title = title,
+    duration = 0L,
+    startTime = startTime,
+    partTitle = partTitle,
+    bookTitle = bookTitle,
+)

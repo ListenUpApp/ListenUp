@@ -19,7 +19,7 @@ enum ChapterListFilter {
 
         let asNumber = Int(trimmed)
         return rows.filter { row in
-            row.title.localizedCaseInsensitiveContains(trimmed) || row.number == asNumber
+            row.title.localizedCaseInsensitiveContains(trimmed) || (asNumber != nil && row.number == asNumber)
         }
     }
 }

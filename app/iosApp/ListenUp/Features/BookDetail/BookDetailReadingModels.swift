@@ -47,7 +47,8 @@ enum BookDetailSectionKind: Equatable, Hashable {
 /// The chapter the saved position is in.
 struct BookCurrentChapter: Equatable {
     let index: Int
-    let number: Int
+    /// The number it is shown with; nil for one shown as its part's heading.
+    let number: Int?
     let title: String
     let startMs: Int64
     let elapsedInChapterMs: Int64
@@ -60,7 +61,7 @@ struct BookCurrentChapter: Equatable {
 
     init(
         index: Int,
-        number: Int,
+        number: Int?,
         title: String,
         startMs: Int64,
         elapsedInChapterMs: Int64,
@@ -79,7 +80,7 @@ struct BookCurrentChapter: Equatable {
     }
 
     init(_ chapter: CurrentChapter) {
-        self.init(index: Int(chapter.index), number: Int(chapter.number), title: chapter.title,
+        self.init(index: Int(chapter.index), number: chapter.number.map { Int($0) }, title: chapter.title,
                   startMs: chapter.startMs, elapsedInChapterMs: chapter.elapsedInChapterMs,
                   partTitle: chapter.partTitle, chapterId: chapter.chapterId,
                   you: chapter.you.map(ChapterReaderFaceRow.init))
@@ -87,7 +88,7 @@ struct BookCurrentChapter: Equatable {
 
     /// Back to the shared value, so the shared `ChapterReadership.withYou` places you: the rule is decided once.
     var shared: CurrentChapter {
-        CurrentChapter(index: Int32(index), number: Int32(number), title: title, startMs: startMs,
+        CurrentChapter(index: Int32(index), number: number.map { Int32($0) }, title: title, startMs: startMs,
                        elapsedInChapterMs: elapsedInChapterMs, partTitle: partTitle, chapterId: chapterId,
                        you: you.map { ChapterReaderFace(userId: $0.id, displayName: $0.displayName,
                                                         isLive: $0.isLive, isYou: $0.isYou) })

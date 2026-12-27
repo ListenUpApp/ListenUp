@@ -86,6 +86,23 @@ class TvBookContentTest :
                 ]
         }
 
+        test("a book without parts is numbered from one") {
+            televisionChapters(List(3) { track("t$it", "Chapter $it.") }, currentIndex = null)
+                .map { it.number to it.headings } shouldContainExactly [1 to [], 2 to [], 3 to []]
+        }
+
+        test("a part's own track is its heading, and the numbers go on without it") {
+            val stops = foldedChapters(currentIndex = null)
+            stops.map { it.chapter.id to it.number } shouldContainExactly
+                ["credits" to 1, "one" to null, "boat" to 2, "lamp" to 3, "salt" to 4]
+            stops.map { it.part?.title } shouldContainExactly [null, "Part One: The Harbour", null, null, null]
+        }
+
+        test("a part without a track of its own stands over its first chapter") {
+            foldedChapters(currentIndex = null).associate { it.chapter.id to it.headings.size }.filterValues { it > 0 } shouldBe
+                mapOf("lamp" to 1)
+        }
+
         test("an AI voice is on the page, and nobody is credited for it") {
             val ready = book("b1", isComplete = false)
             val content =

@@ -67,10 +67,11 @@ internal fun String.looksLikePartTitle(): Boolean = PART_TITLE.matches(trim())
  * True when this chapter opens a part: a bare `Part <n>` at any length, or a named part ("Part I:
  * Wind") short enough to be its title card.
  */
-internal fun Chapter.looksLikePartCard(): Boolean {
-    val title = title.trim()
-    return title.looksLikePartTitle() || (duration < PART_CARD_MAX_MS && NAMED_PART.matches(title))
-}
+internal fun Chapter.looksLikePartCard(): Boolean =
+    title.looksLikePartTitle() || (duration < PART_CARD_MAX_MS && title.namesAPart())
+
+/** True when this title is a part's, with or without a name of its own: "Part I", "Part I: Wind". */
+private fun String.namesAPart(): Boolean = looksLikePartTitle() || NAMED_PART.matches(trim())
 
 /**
  * The offer this set earns, or null.
@@ -95,7 +96,8 @@ internal fun List<Chapter>.withSuggestedParts(): List<Chapter> {
 /**
  * What a new marker on [chapterId] is called until the reader says otherwise.
  *
- * A new part takes the chapter's own title when the chapter is a part card. Otherwise it is
+ * A new part takes the chapter's own title when that is a part's, however long the chapter is: the two then have one
+ * name, and the chapter becomes the part's header. Otherwise it is
  * [tierWord] and the next number after the tier's existing markers, skipping any already in use.
  * A book never borrows the title: a chapter called "Part III" is no name for a book.
  *
@@ -107,7 +109,7 @@ internal fun List<Chapter>.defaultMarkerTitle(
     tierWord: String,
 ): String {
     val chapter = firstOrNull { it.id == chapterId }
-    if (tier == ChapterMarkerTier.Part && chapter?.looksLikePartCard() == true) return chapter.title.trim()
+    if (tier == ChapterMarkerTier.Part && chapter != null && chapter.title.namesAPart()) return chapter.title.trim()
 
     val taken = mapNotNullTo(mutableSetOf()) { tier.titleOn(it)?.lowercase() }
     val number = generateSequence(taken.size + 1) { it + 1 }.first { "$tierWord $it".lowercase() !in taken }

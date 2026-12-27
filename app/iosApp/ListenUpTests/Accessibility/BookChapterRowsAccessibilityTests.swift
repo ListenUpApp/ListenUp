@@ -115,6 +115,88 @@ struct BookChapterRowsAccessibilityTests {
         #expect(part.value.isEmpty, "\(part)")
     }
 
+    /// Part I opens with a track of its own name, so that track is its heading; Part II is only its track.
+    private func hostMerged(canPlay: Bool = true, current: BookCurrentChapter? = nil,
+                            onPlay: @escaping (Int64) -> Void = { _ in }) async -> HostedView {
+        let one = BookPartHeader(title: "Part I", chapterId: "c1", chapterCount: 2, durationMs: 1_800_000,
+                                 mergedIndex: 1)
+        let two = BookPartHeader(title: "Part II", chapterId: "c4", chapterCount: 0, durationMs: 600_000,
+                                 mergedIndex: 4)
+        let rows: [BookOutlineRow] = [.chapter(index: 0, number: 1), .part(one), .chapter(index: 2, number: 2),
+                                      .chapter(index: 3, number: 3), .part(two)]
+        return await HostedView(NavigationStack {
+            ScrollView {
+                BookChapterRowsSection(chapters: Array(all[0..<5]), preview: [],
+                                       grouped: BookGroupedChapters(rows: rows, previewRows: rows), canPlay: canPlay,
+                                       currentChapter: current, onPlayFromChapter: onPlay)
+                    .padding()
+            }
+        })
+    }
+
+    /// One numbered chapter among parts that are only their tracks: a count would read "All 1 Chapters".
+    @Test func aClosedListWithOneNumberedChapterOffersAllChapters() async {
+        let two = BookPartHeader(title: "Part II", chapterId: "c1", chapterCount: 0, durationMs: 600_000,
+                                 mergedIndex: 1)
+        let rows: [BookOutlineRow] = [.chapter(index: 0, number: 1), .part(two)]
+        let hosted = await HostedView(NavigationStack {
+            ScrollView {
+                BookChapterRowsSection(chapters: Array(all[0..<2]), preview: [],
+                                       grouped: BookGroupedChapters(rows: rows, previewRows: [rows[0]]), canPlay: true,
+                                       currentChapter: nil, onPlayFromChapter: { _ in })
+                    .padding()
+            }
+        })
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "All Chapters") != nil, "\(hosted.tree)")
+    }
+
+    /// ⛔ A heading for the rotor and a button to play from, in one stop.
+    @Test func aPartNamedByItsOwnTrackIsAHeadingYouCanPlay() async throws {
+        var played: [Int64] = []
+        let hosted = await hostMerged { played.append($0) }
+        defer { hosted.close() }
+        let label = "Play from Part I, 2 chapters, 30 minutes"
+        let heading = try #require(hosted.stop(labelled: label), "\(hosted.tree)")
+        #expect(heading.isHeader, "\(heading)")
+        #expect(heading.isButton, "\(heading)")
+        #expect(heading.frame.height >= 44, "\(heading)")
+        #expect(hosted.activate(labelled: label), "\(hosted.tree)")
+        #expect(played == [600_000])
+        #expect(hosted.stops(labelContaining: ": Chapter 2").isEmpty, "\(hosted.tree)")
+        #expect(hosted.stop(labelled: "Play from chapter 2: Chapter 3") != nil, "\(hosted.tree)")
+    }
+
+    /// ⛔ Every way in presses the row's own button, so Switch Control and Voice Control play a chapter as a tap does.
+    @Test func aChapterRowPlaysWhenItIsActivated() async {
+        var played: [Int64] = []
+        let hosted = await hostMerged { played.append($0) }
+        defer { hosted.close() }
+        let label = "Play from chapter 2: Chapter 3"
+        #expect(hosted.stop(labelled: label)?.isButton == true, "\(hosted.tree)")
+        #expect(hosted.activate(labelled: label), "\(hosted.tree)")
+        #expect(played == [1_200_000])
+    }
+
+    @Test func aPartThatIsOnlyItsTrackSaysItsLengthAlone() async throws {
+        let hosted = await hostMerged()
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "Play from Part II, 10 minutes") != nil, "\(hosted.tree)")
+    }
+
+    /// In the part's own track, you are on its heading.
+    @Test func inAPartsOwnTrackYouAreOnItsHeading() async throws {
+        let current = BookCurrentChapter(index: 1, number: nil, title: "Part I", startMs: 600_000,
+                                         elapsedInChapterMs: 0, chapterId: "c1",
+                                         you: ChapterReaderFaceRow(id: "me", displayName: "Mara Quill", isLive: false,
+                                                                   isYou: true))
+        let hosted = await hostMerged(current: current)
+        defer { hosted.close() }
+        let heading = try #require(
+            hosted.stop(labelled: "Play from Part I, 2 chapters, 30 minutes"), "\(hosted.tree)")
+        #expect(heading.value == "You're here.", "\(heading)")
+    }
+
     /// The window is headed by the part it starts in, and shows the next part's heading where it crosses into it.
     @Test func theWindowShowsAHeadingWhereverItCrossesIntoAPart() async {
         let hosted = await hostGrouped(expanded: false)

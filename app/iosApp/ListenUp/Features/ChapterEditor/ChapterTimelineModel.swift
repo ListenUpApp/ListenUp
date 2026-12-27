@@ -5,7 +5,9 @@ import Shared
 /// One boundary on the detail lane, as the view draws it: where it sits across the lane's width.
 struct LaneMarker: Identifiable, Equatable {
     let id: String
-    let number: Int
+    /// The number the chapter is shown with; nil for one shown as its part's heading, which is labelled by `title`.
+    let number: Int?
+    let title: String
     /// 0…1 across the visible window; outside that range the marker is off the lane.
     let fraction: Double
     let isSelected: Bool
@@ -168,10 +170,11 @@ final class ChapterTimelineModel {
     }
 
     private func timelineMarkers() -> [TimelineChapter] {
-        chapters.enumerated().map { index, chapter in
+        let numbers = ChapterNumbers.shared.of(chapters: chapters)
+        return chapters.enumerated().map { index, chapter in
             TimelineChapter(
                 id: chapter.id,
-                number: Int32(index + 1),
+                number: numbers.numberAt(index: Int32(index)),
                 startMs: chapter.startTime,
                 locked: lockedIds.contains(chapter.id),
                 selected: chapter.id == selectedId
@@ -187,10 +190,12 @@ final class ChapterTimelineModel {
         viewportStart = Double(windowStartMs) / total
         viewportEnd = Double(windowEndMs) / total
         let previewed = lane.preview(chapters: chapters, bookDurationMs: bookDurationMs)
+        let numbers = ChapterNumbers.shared.of(chapters: previewed)
         markers = previewed.enumerated().map { index, chapter in
             LaneMarker(
                 id: chapter.id,
-                number: index + 1,
+                number: numbers.numberAt(index: Int32(index)).map { Int($0) },
+                title: chapter.title,
                 fraction: fraction(of: chapter.startTime),
                 isSelected: chapter.id == selectedId,
                 isLocked: lockedIds.contains(chapter.id)

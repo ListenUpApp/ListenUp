@@ -1119,7 +1119,7 @@ internal fun primaryLabel(
 
 /** The hero's quick stats: "45h 30m · 2010 · Unabridged · 75 chapters", skipping a missing year. */
 internal fun statsLine(ready: BookDetailUiState.Ready): String {
-    val chapters = ready.chapters.size
+    val chapters = ready.chapterCount
     return listOfNotNull(
         DurationFormatter.hoursMinutesAlways(ready.book.duration.milliseconds),
         ready.year?.takeIf { it > 0 }?.toString(),

@@ -23,6 +23,10 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import listenup.composeapp.generated.resources.player_chapters_count_summary
+import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
+import com.calypsan.listenup.client.presentation.player.ChapterName
+import com.calypsan.listenup.client.presentation.player.ChapterNaming
 
 /** Audio is advancing: the wave moves and the scrubber animates. */
 internal val PlayerUiState.Loaded.isAudible: Boolean
@@ -37,24 +41,38 @@ internal val PlayerBook.authorLine: String
     get() = authors.joinToString(", ") { it.name }
 
 /**
- * "Chapter 6 of 75" (P7), or null where it must not show: a chapterless book, or a generic title, which our counter
+ * "Chapter 6 of 75" (P7), or null where it must not show: a chapterless book, a chapter without a number, which is
+ * shown as its part's header, or a generic title, which our counter
  * could contradict ("Chapter 16 of 75 · Chapter 14"; Simon, 2026-10-14). Open question 1's default.
  */
 @Composable
-internal fun PlayerUiState.Loaded.chapterCounter(): String? =
-    if (chapter.isWholeBook || chapter.isGenericTitle) {
+internal fun PlayerUiState.Loaded.chapterCounter(): String? {
+    val number = chapter.number
+    return if (number == null || chapter.isWholeBook || chapter.isGenericTitle) {
         null
     } else {
-        stringResource(Res.string.player_chapter_of, chapter.number.toString(), chapter.total.toString())
+        stringResource(Res.string.player_chapter_of, number.toString(), chapter.total.toString())
     }
+}
+
+/** "75 chapters · 45h 30m" above the chapter list, counting the [rows] that have a number; the length alone when none has. */
+@Composable
+internal fun chaptersSummary(
+    rows: List<PlayerChapterRow>,
+    length: Duration,
+): String {
+    val count = rows.count { it.number != null }
+    val clock = DurationFormatter.hoursMinutes(length)
+    return if (count == 0) clock else stringResource(Res.string.player_chapters_count_summary, count, clock)
+}
 
 /** The chapter's own title; "Whole book" for a chapterless book, "Chapter N" for an untitled one. */
 @Composable
 internal fun PlayerUiState.Loaded.chapterTitleLine(): String =
-    when {
-        chapter.isWholeBook -> stringResource(Res.string.player_np_whole_book)
-        chapter.title.isBlank() -> stringResource(Res.string.player_chapter_number, chapter.number)
-        else -> chapter.title
+    when (val name = ChapterNaming.of(chapter.title, chapter.number, chapter.isWholeBook)) {
+        ChapterName.WholeBook -> stringResource(Res.string.player_np_whole_book)
+        is ChapterName.Untitled -> stringResource(Res.string.player_chapter_number, name.number)
+        is ChapterName.Titled -> name.title
     }
 
 /** The shared contributor rows and full-cast sheet take [BookContributor]s. */

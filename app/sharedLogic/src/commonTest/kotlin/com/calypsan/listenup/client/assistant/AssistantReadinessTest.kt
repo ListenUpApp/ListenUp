@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.data.auth.SignInDecision
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionRig
@@ -198,6 +199,37 @@ class AssistantReadinessTest :
             }
         }
 
+        test("right after a restart, a chapter is counted in the book the listener was in, once their place is read") {
+            runTest {
+                withReadiness(storedBookId = "b1") { rig, readiness ->
+                    rig.withBook("b1", chapters = twoBooksInOne)
+                    rig.positions.setPosition(savedAt("b1", positionMs = 250_000))
+                    val placeRead = CompletableDeferred<Unit>()
+                    rig.positions.observeSuspension = { placeRead.await() }
+                    val commands = AssistantPlayerCommands(SessionAssistantPlayer(rig.session, readiness))
+
+                    val answer = async(start = CoroutineStart.UNDISPATCHED) { commands.goToChapter(1) }
+                    runCurrent()
+                    answer.isCompleted shouldBe false
+
+                    placeRead.complete(Unit)
+                    val moved = answer.await().shouldBeInstanceOf<AppResult.Success<ChapterMoved>>().data
+                    moved.chapter.chapter.id shouldBe "c3"
+                }
+            }
+        }
+
+        test("a restored book with no saved place answers from its start, without waiting") {
+            runTest {
+                withReadiness(storedBookId = "b1") { rig, readiness ->
+                    rig.withBook("b1")
+
+                    readiness.restoredPlayer().positionMs shouldBe 0L
+                    testScheduler.currentTime shouldBe 0L
+                }
+            }
+        }
+
         test("with nothing loaded the player answers no book and no chapters") {
             runTest {
                 withReadiness { _, readiness ->
@@ -211,6 +243,32 @@ class AssistantReadinessTest :
     })
 
 private val BOUND = 10.seconds
+
+/** One file of two books: "One" and "Two" in the first, "Three" the first chapter of the second. */
+private val twoBooksInOne =
+    threeChapters.map { chapter ->
+        when (chapter.id) {
+            "c1" -> chapter.copy(bookTitle = "The First Book")
+            "c3" -> chapter.copy(bookTitle = "The Second Book")
+            else -> chapter
+        }
+    }
+
+private fun savedAt(
+    bookId: String,
+    positionMs: Long,
+) = PlaybackPosition(
+    bookId = bookId,
+    positionMs = positionMs,
+    playbackSpeed = 1.0f,
+    hasCustomSpeed = false,
+    volumeBoostDb = 0f,
+    hasCustomBoost = false,
+    measuredGainDb = null,
+    updatedAtMs = 0L,
+    syncedAtMs = null,
+    lastPlayedAtMs = 0L,
+)
 
 private fun <T> AppResult<T>.failure() = (this as AppResult.Failure).error
 

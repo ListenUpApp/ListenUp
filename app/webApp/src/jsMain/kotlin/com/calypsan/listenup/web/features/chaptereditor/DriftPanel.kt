@@ -163,13 +163,12 @@ private fun AnchorSlot(
     }
 }
 
-/** Names an anchor by the number the reader can see, and the time they pinned it at. */
+/** Names an anchor by the number the reader can see, or its title when it has none, and the time they pinned it at. */
 private fun anchorLabel(
     chapterId: String,
     trueStartMs: Long,
     chapters: List<Chapter>,
 ): String {
-    val position = chapters.indexOfFirst { it.id == chapterId }
-    val number = if (position < 0) "?" else (position + 1).toString()
-    return "Chapter $number · ${ChapterTimeFormat.precise(trueStartMs)}"
+    val name = chapters.numbered().find { it.chapter.id == chapterId }?.name ?: "Chapter ?"
+    return "$name · ${ChapterTimeFormat.precise(trueStartMs)}"
 }

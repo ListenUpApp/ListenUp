@@ -35,10 +35,7 @@ struct ChapterEditRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("\(row.number)")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 32, alignment: .trailing)
+            ChapterNumberLabel(number: row.number)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
@@ -177,5 +174,24 @@ struct ChapterEditRow: View {
         // boundary and nudging it become the same gesture.
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(label)
+    }
+}
+
+/// A chapter's number, or the merge mark of one shown as its part's heading, which has none.
+struct ChapterNumberLabel: View {
+    let number: Int?
+
+    var body: some View {
+        Group {
+            if let number {
+                Text(verbatim: String(number))
+            } else {
+                Image(systemName: "arrow.triangle.merge")
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(.caption.weight(.semibold).monospacedDigit())
+        .foregroundStyle(.secondary)
+        .frame(minWidth: 32, alignment: .trailing)
     }
 }

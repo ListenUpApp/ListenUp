@@ -54,7 +54,7 @@ internal fun ChapterPicker(
         onDismiss = onDismiss,
     ) {
         val current = remember { RowNode() }
-        P(attrs = { classes("chap-sum") }) { Text(PlayerSheetWords.chaptersSummary(chapters.size, bookDurationMs)) }
+        P(attrs = { classes("chap-sum") }) { Text(PlayerSheetWords.chaptersSummary(chapters, bookDurationMs)) }
         Div(attrs = { classes("chap-list") }) {
             chapters.forEach { chapter ->
                 key(chapter.startMs) {
@@ -105,7 +105,7 @@ private fun ChapterRow(
             }
         }
     }) {
-        Span(attrs = { classes("chap-n") }) { Text("${chapter.number}") }
+        Span(attrs = { classes("chap-n") }) { Text(chapter.number?.toString().orEmpty()) }
         Span(attrs = { classes("chap-tx") }) {
             Span(attrs = { classes("chap-t") }) { Text(chapter.title) }
             if (isCurrent) {

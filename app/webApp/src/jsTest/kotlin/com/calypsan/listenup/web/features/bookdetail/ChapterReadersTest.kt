@@ -19,6 +19,7 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldStartWith
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.delay
@@ -284,14 +285,13 @@ class ChapterReadersTest :
                     )
                 }
 
-            test("a reader on a part's opening chapter sits on that row, never on the divider above it") {
+            test("a reader on a part's own chapter sits on the part's heading, which plays it") {
                 val root = mountMarked(PlacedReaders(byChapter = mapOf("c1" to [face("Priya")])))
 
-                val row = root.querySelector("button[aria-label='Play from chapter 2: Part I']") as HTMLButtonElement
-                row.querySelector(".bd-chr").shouldNotBeNull()
-                describedBy(root, row) shouldBe "Priya is on this chapter."
-                root.querySelector(".bd-part .bd-chr").shouldBeNull()
-                root.querySelector(".bd-part")!!.hasAttribute("aria-describedby") shouldBe false
+                val heading = root.querySelector(".bd-part button") as HTMLButtonElement
+                heading.getAttribute("aria-label").orEmpty() shouldStartWith "Play from Part I"
+                root.querySelector(".bd-part .bd-chr").shouldNotBeNull()
+                describedBy(root, heading) shouldBe "Priya is on this chapter."
             }
 
             test("a reader in a part the collapsed list leaves out is carried by Show all") {

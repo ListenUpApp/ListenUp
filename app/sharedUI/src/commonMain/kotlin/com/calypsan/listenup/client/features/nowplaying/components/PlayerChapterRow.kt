@@ -40,6 +40,8 @@ import listenup.composeapp.generated.resources.player_sheet_chapter_play_from
 import listenup.composeapp.generated.resources.player_sheet_playing_left
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
+import listenup.composeapp.generated.resources.player_sheet_chapter_current_named
+import listenup.composeapp.generated.resources.player_sheet_chapter_play_from_named
 
 /**
  * One row of the chapter list: number · title · duration. The current chapter is filled
@@ -48,7 +50,8 @@ import kotlin.time.Duration
  * the current row, "Chapter 6, Bridge Four, now playing, 8 minutes left": the screen's "8m" in words, so it is
  * never heard as "8 metres". The current row is selected.
  *
- * @param number The chapter's own number.
+ * @param number The number it is shown with; null for a chapter shown as its part's header elsewhere, which leaves the
+ *   number's place empty and is spoken by its name alone.
  * @param title The chapter's title, ellipsised when too long.
  * @param durationLabel The chapter's length ("33:18").
  * @param isCurrent Whether this is the chapter playing now.
@@ -61,7 +64,7 @@ import kotlin.time.Duration
  */
 @Composable
 fun PlayerChapterRow(
-    number: Int,
+    number: Int?,
     title: String,
     durationLabel: String,
     isCurrent: Boolean,
@@ -79,9 +82,9 @@ fun PlayerChapterRow(
     val left = leftDuration?.let { shortDuration(it.inWholeMilliseconds) }
     val label =
         if (leftDuration != null) {
-            stringResource(Res.string.player_sheet_chapter_current, number, title, spokenDuration(leftDuration))
+            currentChapterLabel(number, title, spokenDuration(leftDuration))
         } else {
-            stringResource(Res.string.player_sheet_chapter_play_from, number, title, durationLabel)
+            playFromChapterLabel(number, title, durationLabel)
         }
 
     Row(
@@ -102,7 +105,7 @@ fun PlayerChapterRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = number.toString(),
+            text = number?.toString().orEmpty(),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = quietInk,
             modifier = Modifier.widthIn(min = 22.dp),
@@ -135,6 +138,32 @@ fun PlayerChapterRow(
         Text(text = durationLabel, style = MaterialTheme.typography.bodyMedium, color = quietInk)
     }
 }
+
+/** "Chapter 6, Bridge Four, now playing, 8 minutes left"; without the number for a chapter that has none. */
+@Composable
+internal fun currentChapterLabel(
+    number: Int?,
+    title: String,
+    left: String,
+): String =
+    if (number == null) {
+        stringResource(Res.string.player_sheet_chapter_current_named, title, left)
+    } else {
+        stringResource(Res.string.player_sheet_chapter_current, number, title, left)
+    }
+
+/** "Play from chapter 7: Anything Reasonable, 33:18"; "Play from Part Two, 0:38" for a chapter without a number. */
+@Composable
+internal fun playFromChapterLabel(
+    number: Int?,
+    title: String,
+    length: String,
+): String =
+    if (number == null) {
+        stringResource(Res.string.player_sheet_chapter_play_from_named, title, length)
+    } else {
+        stringResource(Res.string.player_sheet_chapter_play_from, number, title, length)
+    }
 
 /** The board's row height; it clears the 48dp target with room for the "Playing · …" line. */
 private val ROW_MIN_HEIGHT = 56.dp

@@ -17,6 +17,9 @@ import com.calypsan.listenup.client.presentation.chaptereditor.timeline.Timeline
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineLane
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -109,6 +112,15 @@ class ChapterMarkerListTest {
     }
 
     @Test
+    fun `a chapter shown as its part's header still has a row, with no number and every tool`() {
+        render(chapters = marked.map { if (it.id == "c2") it.copy(title = "The First Part") else it })
+
+        composeRule.onAllNodesWithText("The First Part").assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription("Nudge back").assertCountEquals(3)
+        composeRule.onNodeWithText("3", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `search is a flat result set, so headers step aside`() {
         render(query = "Daw")
 
@@ -124,7 +136,7 @@ class ChapterMarkerListTest {
         )
 
         text("3 chapters look like parts").assertIsDisplayed()
-        text("Part I, Part II and Part III. They stay as chapters and open each part.").assertIsDisplayed()
+        text("Part I, Part II and Part III. Each becomes its part’s header and plays from there.").assertIsDisplayed()
     }
 
     @Test

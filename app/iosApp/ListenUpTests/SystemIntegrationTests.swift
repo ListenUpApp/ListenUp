@@ -169,6 +169,29 @@ struct SystemIntegrationTests {
             == String(format: String(localized: "player.mini_chapter"), Int32(6)))
         #expect(NowPlayingInfo.chapterName(title: nil, number: 1, isWholeBook: true)
             == String(localized: "player.mini_whole_book"))
+        #expect(NowPlayingInfo.chapterName(title: "Part One", number: nil, isWholeBook: false) == "Part One")
+    }
+
+    private func chapter(_ index: Int, _ title: String, part: String? = nil) -> Chapter {
+        Chapter(id: "c\(index)", title: title, duration: 60_000, startTime: Int64(index) * 60_000, partTitle: part,
+                bookTitle: nil)
+    }
+
+    /// The system counts the chapters every screen counts; a part's own track has no number, so it is given none.
+    @Test func theSystemsChapterNumbersAreTheOnesShown() {
+        func info(atChapter index: Int64) -> NowPlayingInfo {
+            NowPlayingInfo.chapterScoped(
+                title: "The Long Orbit", artist: "", bookPositionMs: index * 60_000 + 5_000,
+                chapters: [chapter(0, "Prologue"), chapter(1, "Part One", part: "Part One"), chapter(2, "Lamplight")],
+                bookDurationMs: 180_000, rate: 1.0, artworkPath: nil
+            )
+        }
+        #expect(info(atChapter: 0).chapterNumber == 1)
+        #expect(info(atChapter: 0).chapterCount == 2)
+        #expect(info(atChapter: 1).chapterNumber == nil)
+        #expect(info(atChapter: 1).chapterCount == nil)
+        #expect(info(atChapter: 2).chapterNumber == 2)
+        #expect(info(atChapter: 1).hasNextChapter)
     }
 
     @Test func convertsMillisecondsToSeconds() {
@@ -193,9 +216,10 @@ struct SystemIntegrationTests {
 
     /// The system renders "3 of 92" from these; a CarPlay now-playing template reads the same
     /// keys, which is why they land here rather than being folded into the title string.
+    /// ⛔ The system counts chapters from zero: 0 is shown as "Chapter 1".
     @Test func carriesChapterNumberAndCount() {
         let dict = SystemIntegration.dictionary(from: info)
-        #expect(dict[MPNowPlayingInfoPropertyChapterNumber] as? Int == 3)
+        #expect(dict[MPNowPlayingInfoPropertyChapterNumber] as? Int == 2)
         #expect(dict[MPNowPlayingInfoPropertyChapterCount] as? Int == 92)
     }
 

@@ -422,7 +422,7 @@ private fun AvailableChapterNames(
                 Li(attrs = { classes("bmx-chapter") }) {
                     Label(attrs = { classes("f-check") }) {
                         CheckboxInput(checked = row.selected && names.included) {
-                            attr(ATTR_ARIA_LABEL, "Chapter ${row.ordinal + 1}: ${row.yours} becomes ${row.theirs}")
+                            attr(ATTR_ARIA_LABEL, "Chapter ${row.place}: ${row.yours} becomes ${row.theirs}")
                             if (!names.included) attr("disabled", "")
                             onChange { session.toggleChapter(row.ordinal) }
                         }

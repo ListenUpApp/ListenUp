@@ -1,27 +1,35 @@
 import Foundation
 import Shared
 
-/// A part's divider, as a native value. Mirrors the shared `ChapterOutlineRow.PartHeader`. It is a heading, never
-/// current and never a control: only a chapter row is either.
+/// A part's heading, as a native value. Mirrors the shared `ChapterOutlineRow.PartHeader`. When the part's opening
+/// chapter goes by the part's name, that chapter has no row: the heading is a button that plays it.
 struct BookPartHeader: Equatable {
     let title: String
     /// The chapter carrying the marker: this part's identity.
     let chapterId: String
     let chapterCount: Int
     let durationMs: Int64
+    /// Where the chapter this heading stands for sits in the whole chapter list; nil when it stands for none.
+    var mergedIndex: Int?
 
-    /// "13 chapters · 5 hr, 16 min", the quiet line under the title.
+    /// "13 chapters · 5 hr, 16 min", the quiet line under the title; the length alone in a part that is only its
+    /// merged track.
     var summary: String {
         let length = DurationFormatting.abbreviated(ms: durationMs)
+        guard chapterCount > 0 else { return length }
         return String(format: String(localized: "book.detail_part_summary"), count, length)
     }
 
-    /// "Part IV: Reaper, 13 chapters, 5 hours, 16 minutes": what VoiceOver reads for the heading, the length spelled
-    /// out because "hr" and "min" are abbreviations for the eye, not words for the ear.
+    /// "Part IV: Landfall, 13 chapters, 5 hours, 16 minutes": what VoiceOver reads for the heading, the length spelled
+    /// out because "hr" and "min" are abbreviations for the eye, not words for the ear. A heading that plays says so:
+    /// "Play from Part IV: Landfall, …".
     var spokenName: String {
         let length = Duration.milliseconds(max(0, durationMs))
             .formatted(.units(allowed: [.hours, .minutes], width: .wide))
-        return [title, count, length].joined(separator: ", ")
+        let name = mergedIndex == nil
+            ? title
+            : String(format: String(localized: "book.detail_part_play_a11y"), title)
+        return [name, chapterCount > 0 ? count : nil, length].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var count: String {
@@ -70,6 +78,27 @@ struct BookGroupedChapters: Equatable {
     let rows: [BookOutlineRow]
     let previewRows: [BookOutlineRow]
 
+    /// How many chapters the book is said to have: those with a row of their own.
+    var chapterCount: Int {
+        rows.count { row in
+            if case .chapter = row { true } else { false }
+        }
+    }
+
+    /// Whether the collapsed list leaves anything out.
+    var hasMore: Bool { previewRows.count < rows.count }
+
+    /// Where the chapters the collapsed list shows sit in the whole list, the ones shown as a heading among them.
+    var previewIndexes: [Int] {
+        previewRows.compactMap { row in
+            switch row {
+            case .book: nil
+            case .part(let part): part.mergedIndex
+            case .chapter(let index, _): index
+            }
+        }
+    }
+
     init(rows: [BookOutlineRow], previewRows: [BookOutlineRow]) {
         self.rows = rows
         self.previewRows = previewRows
@@ -80,7 +109,7 @@ struct BookGroupedChapters: Equatable {
     }
 
     /// `rows` as cards: a new one at every book and part, a book's heading riding on the card of the part that opens
-    /// it. Every chapter lands in exactly one card, in order.
+    /// it. A part that is only its merged track is a heading with no chapters.
     static func sections(_ rows: [BookOutlineRow]) -> [BookOutlineSection] {
         rows.reduce(into: []) { sections, row in
             switch row {
@@ -108,7 +137,8 @@ struct BookGroupedChapters: Equatable {
                 title: type.value.title,
                 chapterId: type.value.chapterId,
                 chapterCount: Int(type.value.chapterCount),
-                durationMs: type.value.durationMs
+                durationMs: type.value.durationMs,
+                mergedIndex: type.value.mergedTrack.map { Int($0.index) }
             ))
         case .chapterRow(let type):
             .chapter(index: Int(type.value.index), number: Int(type.value.number))

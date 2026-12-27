@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.calypsan.listenup.client.core.DurationFormatter
+import com.calypsan.listenup.client.domain.chapter.chapterCount
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaders
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
@@ -34,8 +35,8 @@ import org.jetbrains.compose.web.dom.Tr
  * you included ([readers]), sits on its row as an avatar, so your own chapter is marked exactly as anyone else's is.
  * Rows are disabled whenever the book can't play. The header links to the chapter map.
  *
- * A marked book ([grouped]) draws the same rows, every chapter it has, with its book headings and part dividers
- * between them: the desktop's one table keeps its columns lined up from part to part.
+ * A marked book ([grouped]) draws the same rows with its book headings and part dividers between them, and says how
+ * many chapters are counted: the desktop's one table keeps its columns lined up from part to part.
  */
 @Composable
 internal fun BookChaptersSection(
@@ -53,6 +54,7 @@ internal fun BookChaptersSection(
     val shown = if (expanded) chapters else preview
     // A chapter's number is its place in the whole book, not in the window.
     val numberById = remember(chapters) { chapters.withIndex().associate { [i, chapter] -> chapter.id to i + 1 } }
+    val chapterCount = grouped?.rows?.chapterCount ?: chapters.size
     Section(attrs = {
         id(CHAPTERS_SECTION_ID)
         classes("bd-ch")
@@ -60,7 +62,7 @@ internal fun BookChaptersSection(
         Div(attrs = { classes("bd-ch-head") }) {
             H2(attrs = { classes("bd-sec-title") }) {
                 Text("Chapters ")
-                Span(attrs = { classes("bd-ch-count") }) { Text(chapters.size.toString()) }
+                if (chapterCount > 0) Span(attrs = { classes("bd-ch-count") }) { Text(chapterCount.toString()) }
             }
             // The href is for a middle-click or a copied link; a plain click goes through the router.
             AppLink(href = "/book/$bookId/map", onOpen = onOpenChapterMap, attrs = { classes("bd-chmap-link") }) {
@@ -74,40 +76,57 @@ internal fun BookChaptersSection(
             if (wide) {
                 ChapterTable(lines, canPlay, onPlayFromChapter, readers)
             } else {
-                Div(attrs = { classes("bd-ch-list") }) {
-                    lines.forEach { line ->
-                        key(line.key) {
-                            when (line) {
-                                is ChapterLine.Row -> {
-                                    ChapterButton(
-                                        line.chapter,
-                                        line.number,
-                                        canPlay,
-                                        onPlayFromChapter,
-                                        withMeta = true,
-                                        readers = readers.onChapter(line.chapter.id),
-                                    )
-                                }
-
-                                is ChapterLine.Book -> {
-                                    BookHeading(line)
-                                }
-
-                                is ChapterLine.Part -> {
-                                    PartDivider(line)
-                                }
-                            }
-                        }
-                    }
-                }
+                ChapterList(lines, canPlay, onPlayFromChapter, readers)
             }
-            if (chapters.size > preview.size) {
+            if (grouped?.hasMore ?: (chapters.size > preview.size)) {
                 ShowAllChaptersButton(
-                    total = chapters.size,
+                    total = chapterCount,
                     expanded = expanded,
-                    outside = if (expanded) null else readers.beyond(preview.map { it.id }),
+                    outside =
+                        if (expanded) null else readers.beyond(grouped?.previewChapterIds ?: preview.map { it.id }),
                     onToggle = { expanded = !expanded },
                 )
+            }
+        }
+    }
+}
+
+/** The phone's chapters: a button for each, with the headings between them. */
+@Composable
+private fun ChapterList(
+    lines: List<ChapterLine>,
+    canPlay: Boolean,
+    onPlayFromChapter: (Long) -> Unit,
+    readers: ChapterReadersLookup,
+) {
+    Div(attrs = { classes("bd-ch-list") }) {
+        lines.forEach { line ->
+            key(line.key) {
+                when (line) {
+                    is ChapterLine.Row -> {
+                        ChapterButton(
+                            line.chapter,
+                            line.number,
+                            canPlay,
+                            onPlayFromChapter,
+                            withMeta = true,
+                            readers = readers.onChapter(line.chapter.id),
+                        )
+                    }
+
+                    is ChapterLine.Book -> {
+                        BookHeading(line)
+                    }
+
+                    is ChapterLine.Part -> {
+                        PartDivider(
+                            line,
+                            canPlay,
+                            onPlayFromChapter,
+                            readers = line.mergedReaders(readers),
+                        )
+                    }
+                }
             }
         }
     }
@@ -130,15 +149,29 @@ private fun ChapterTable(
             lines.forEach { line ->
                 key(line.key) {
                     when (line) {
-                        is ChapterLine.Row -> ChapterTableRow(line, canPlay, onPlayFromChapter, readers)
-                        is ChapterLine.Book -> HeadingTableRow { BookHeading(line) }
-                        is ChapterLine.Part -> HeadingTableRow { PartDivider(line) }
+                        is ChapterLine.Row -> {
+                            ChapterTableRow(line, canPlay, onPlayFromChapter, readers)
+                        }
+
+                        is ChapterLine.Book -> {
+                            HeadingTableRow { BookHeading(line) }
+                        }
+
+                        is ChapterLine.Part -> {
+                            HeadingTableRow {
+                                PartDivider(line, canPlay, onPlayFromChapter, readers = line.mergedReaders(readers))
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/** Everyone on the chapter this part's heading stands for, if it stands for one. */
+private fun ChapterLine.Part.mergedReaders(readers: ChapterReadersLookup): ChapterReaders? =
+    header.mergedTrack?.let { readers.onChapter(it.chapter.id) }
 
 @Composable
 private fun ChapterTableRow(
@@ -196,7 +229,15 @@ private fun ShowAllChaptersButton(
         outside?.let { attr("aria-describedby", BEYOND_READERS_ID) }
         onClick { onToggle() }
     }) {
-        Span { Text(if (expanded) "Show fewer chapters" else "Show all $total chapters") }
+        Span {
+            Text(
+                when {
+                    expanded -> "Show fewer chapters"
+                    total == 1 -> "Show all chapters"
+                    else -> "Show all $total chapters"
+                },
+            )
+        }
         outside?.let { ChapterReadersStack(it) }
     }
     // Beside the button, not in it: inside, the sentence would become part of the button's name.

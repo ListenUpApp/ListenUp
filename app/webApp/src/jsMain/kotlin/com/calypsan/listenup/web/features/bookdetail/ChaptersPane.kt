@@ -61,8 +61,8 @@ internal fun ChaptersPane(
             // Absent for a reader who may not edit metadata — the editor's save would be refused.
             onEditChapters?.let { EditChaptersButton(it) }
 
-            ChapterMap(chapters, selection) { number ->
-                onSelectionChange(selection.toggled(number))
+            ChapterMap(chapters, selection) { position ->
+                onSelectionChange(selection.toggled(position))
             }
 
             if (selection.isNotEmpty()) {
@@ -78,17 +78,17 @@ internal fun ChaptersPane(
                     columns = CHAPTER_COLUMNS,
                     rows = chapters,
                     selectable = true,
-                    isSelected = { it.number in selection },
+                    isSelected = { it.position in selection },
                     allState =
                         when {
                             selection.isEmpty() -> SelectAllState.None
                             selection.size == chapters.size -> SelectAllState.All
                             else -> SelectAllState.Some
                         },
-                    selectionLabel = SelectionLabel(all = "Select all chapters") { "Select chapter ${it.number}" },
-                    onToggleRow = { onSelectionChange(selection.toggled(it.number)) },
+                    selectionLabel = SelectionLabel(all = "Select all chapters") { "Select ${it.spokenName}" },
+                    onToggleRow = { onSelectionChange(selection.toggled(it.position)) },
                     onToggleAll = {
-                        val all = chapters.map { it.number }.toSet()
+                        val all = chapters.map { it.position }.toSet()
                         onSelectionChange(if (selection == all) emptySet() else all)
                     },
                 )
@@ -107,7 +107,7 @@ private fun Inspector(
     chapters: List<WebChapter>,
 ) {
     Panel(title = "Chapter") {
-        val single = selection.singleOrNull()?.let { number -> chapters.firstOrNull { it.number == number } }
+        val single = selection.singleOrNull()?.let { position -> chapters.firstOrNull { it.position == position } }
         when {
             single != null -> {
                 MetaList(
@@ -173,11 +173,11 @@ private fun ChapterMap(
         chapters.forEachIndexed { index, chapter ->
             val summary = "${chapter.title} · ${DurationFormatter.playbackClock(chapter.durationSec.seconds)}"
             Button(attrs = {
-                if (chapter.number in selection) classes("on")
+                if (chapter.position in selection) classes("on")
                 attr("type", "button")
                 attr("title", summary)
-                attr("aria-label", "Chapter ${chapter.number}: $summary")
-                attr("aria-pressed", (chapter.number in selection).toString())
+                attr("aria-label", chapter.number?.let { "Chapter $it: $summary" } ?: summary)
+                attr("aria-pressed", (chapter.position in selection).toString())
                 tabIndex(if (index == focused.coerceAtMost(chapters.lastIndex)) 0 else -1)
                 style { property("flex-grow", chapter.durationSec.toString()) }
                 onFocus { focused = index }
@@ -188,17 +188,20 @@ private fun ChapterMap(
                         event.currentTarget.focusSibling(":scope > button", next)
                     }
                 }
-                onClick { onToggle(chapter.number) }
+                onClick { onToggle(chapter.position) }
             }) {}
         }
     }
 }
 
-private fun Set<Int>.toggled(number: Int): Set<Int> = if (number in this) this - number else this + number
+private fun Set<Int>.toggled(position: Int): Set<Int> = if (position in this) this - position else this + position
+
+/** "chapter 3", or the title of a chapter that has no number. */
+private val WebChapter.spokenName: String get() = number?.let { "chapter $it" } ?: title
 
 private val CHAPTER_COLUMNS =
     [
-        TableColumn<WebChapter>("n", "#", width = 46, mono = true) { Text(it.number.toString()) },
+        TableColumn<WebChapter>("n", "#", width = 46, mono = true) { Text(it.number?.toString().orEmpty()) },
         TableColumn("title", "Title") { Text(it.title) },
         TableColumn("start", "Start", width = 96, align = ColumnAlign.End, mono = true) {
             Text(DurationFormatter.playbackClock(it.startSec.seconds))

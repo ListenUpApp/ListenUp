@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.playback
 
+import kotlinx.coroutines.flow.map
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
@@ -81,10 +83,16 @@ class NativePlayerEngine internal constructor(
     override val currentChapter: StateFlow<ChapterInfo?> =
         combine(
             positionMs,
-            chapters,
+            chapters.map { it to ChapterNumbers.of(it) },
             durationMs,
-        ) { position, marks, duration -> chapterInfoAt(position, marks, duration) }
-            .stateIn(scope, SharingStarted.Eagerly, null)
+        ) { position, [marks, numbers], duration ->
+            chapterInfoAt(
+                positionMs = position,
+                chapters = marks,
+                numbers = numbers,
+                totalDurationMs = duration,
+            )
+        }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /**
      * The current load's tag, carried by its [EngineCommand.Load] and by every fact Swift reports about it. Moved on by

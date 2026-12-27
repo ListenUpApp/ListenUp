@@ -59,6 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.calypsan.listenup.client.domain.chapter.chapterCount
 
 /**
  * The chapter editor, bound to its ViewModel.
@@ -154,8 +155,12 @@ fun ChapterEditorScreen(
             ListenUpTopAppBar(
                 title = stringResource(Res.string.chapter_editor_title),
                 subtitle =
-                    editing?.let {
-                        stringResource(Res.string.chapter_editor_subtitle, it.bookTitle, it.chapters.size)
+                    editing?.let { book ->
+                        // The count every other surface shows; nothing to count in a book of merged parts alone.
+                        when (val count = book.outline.chapterCount) {
+                            0 -> book.bookTitle
+                            else -> stringResource(Res.string.chapter_editor_subtitle, book.bookTitle, count)
+                        }
                     },
                 onBack = leave,
                 actions = {
@@ -563,13 +568,13 @@ private fun ChapterEditorBody(
 /**
  * The previewed positions as lane markers, or nothing when there is no proposal to show.
  *
- * Numbered by position in the corrected set, so a ghost carries the number the chapter *would*
+ * Numbered over the corrected set, so a ghost carries the number the chapter *would*
  * have — which is the whole question when a correction re-sorts boundaries.
  */
 private fun driftGhosts(state: ChapterEditorUiState.Editing): List<TimelineChapter> {
     val ready = state.drift?.preview as? DriftPreview.Ready ?: return []
-    return ready.corrected.mapIndexed { index, chapter ->
-        TimelineChapter(id = chapter.id, number = index + 1, startMs = chapter.startTime)
+    return ready.corrected.numbered().map { [chapter, number] ->
+        TimelineChapter(id = chapter.id, number = number, startMs = chapter.startTime)
     }
 }
 

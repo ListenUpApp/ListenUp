@@ -77,6 +77,26 @@ class NowPlayingChapterListTest :
             frame.row(2).getAttribute("aria-label") shouldBe "Play from chapter 3: Chapter 3, 10:00"
         }
 
+        test("a chapter without a number keeps its row and its place, with the number's place empty") {
+            val picked = mutableListOf<Int>()
+            val rows =
+                chapterRows(3, 600_000).map {
+                    when (it.index) {
+                        1 -> it.copy(number = null, title = "Part One: The Harbour")
+                        2 -> it.copy(number = 2)
+                        else -> it
+                    }
+                }
+            val frame = list(rows, current = 0, onPick = { picked += it })
+
+            frame.findAll(".np-row-n").map { it.textContent } shouldBe ["1", "", "2"]
+            frame.row(1).getAttribute("aria-label") shouldBe "Play from Part One: The Harbour, 10:00"
+            val lefts = frame.findAll(".np-row-t").map { it.getBoundingClientRect().left }
+            lefts.distinct().size shouldBe 1
+            (frame.row(1) as HTMLButtonElement).click()
+            picked shouldBe [1]
+        }
+
         test("the list is headed Chapters, with how many and how long, and the heading is not a tab stop") {
             val frame = list(chapterRows(75, 60_000), current = 5)
             val heading = frame.find(".np-listhead h2")

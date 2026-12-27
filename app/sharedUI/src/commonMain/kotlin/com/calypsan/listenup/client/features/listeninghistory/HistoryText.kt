@@ -31,6 +31,9 @@ import listenup.composeapp.generated.resources.player_spoken_hours_minutes
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
+import listenup.composeapp.generated.resources.history_place_named
+import listenup.composeapp.generated.resources.history_play_named_start_a11y
+import listenup.composeapp.generated.resources.history_play_named_place_a11y
 
 /** What sits between facts on one line. */
 internal const val FACT_SEPARATOR = " · "
@@ -115,17 +118,23 @@ private fun HistorySitting.deviceNames(): String {
     return names
 }
 
-/** "Ch 12 · 4:02", or "1:30:30" in a book without chapters. */
+/** "Ch 12 · 4:02", "Part Two · 4:02" for a chapter shown as its part's header, or "1:30:30" in a book without chapters. */
 @Composable
 internal fun placeText(place: HistoryPlace): String {
-    val number = place.chapterNumber ?: return place.clock()
-    return stringResource(Res.string.history_place, number, place.clock())
+    val name = place.chapterTitle ?: return place.clock()
+    return when (val number = place.chapterNumber) {
+        null -> stringResource(Res.string.history_place_named, name, place.clock())
+        else -> stringResource(Res.string.history_place, number, place.clock())
+    }
 }
 
 /** [placeText] outside composition, for a message. */
 internal suspend fun placeMessage(place: HistoryPlace): String {
-    val number = place.chapterNumber ?: return place.clock()
-    return getString(Res.string.history_place, number, place.clock())
+    val name = place.chapterTitle ?: return place.clock()
+    return when (val number = place.chapterNumber) {
+        null -> getString(Res.string.history_place_named, name, place.clock())
+        else -> getString(Res.string.history_place, number, place.clock())
+    }
 }
 
 private fun HistoryPlace.clock(): String = DurationFormatter.playbackClock(inChapterMs.milliseconds)
@@ -144,10 +153,13 @@ internal fun String.onOneLine(): String = replace(' ', NO_BREAK_SPACE)
 @Composable
 internal fun playFromLabel(place: HistoryPlace): String {
     val number = place.chapterNumber
+    val name = place.chapterTitle
     val isAtStart = place.inChapterMs < SECOND_MS
     return when {
-        number == null && isAtStart -> stringResource(Res.string.history_play_book_start_a11y)
-        number == null -> stringResource(Res.string.history_play_book_place_a11y, spokenPlace(place.inChapterMs))
+        name == null && isAtStart -> stringResource(Res.string.history_play_book_start_a11y)
+        name == null -> stringResource(Res.string.history_play_book_place_a11y, spokenPlace(place.inChapterMs))
+        number == null && isAtStart -> stringResource(Res.string.history_play_named_start_a11y, name)
+        number == null -> stringResource(Res.string.history_play_named_place_a11y, name, spokenPlace(place.inChapterMs))
         isAtStart -> stringResource(Res.string.history_play_chapter_start_a11y, number)
         else -> stringResource(Res.string.history_play_place_a11y, number, spokenPlace(place.inChapterMs))
     }

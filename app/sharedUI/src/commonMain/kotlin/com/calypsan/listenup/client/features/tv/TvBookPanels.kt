@@ -42,14 +42,19 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.components.MarkdownText
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
-import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
+import com.calypsan.listenup.client.features.bookdetail.components.spoken
+import com.calypsan.listenup.client.features.bookdetail.components.summary
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_add_to_shelf
@@ -67,27 +72,94 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun BookChaptersPanel(
     isOpen: Boolean,
-    chapters: List<ChapterUiModel>,
+    chapters: List<TvBookChapter>,
     onPlay: (startMs: Long) -> Unit,
     onClose: () -> Unit,
 ) {
     TvPanel(isOpen = isOpen, title = stringResource(Res.string.book_detail_chapters), onClose = onClose) {
-        val start = remember { chapters.indexOfFirst { it.isCurrent }.coerceAtLeast(0) }
+        val start = remember { chapters.indexOfFirst { it.chapter.isCurrent }.coerceAtLeast(0) }
         LongList(count = chapters.size, start = start) { index, modifier ->
-            val chapter = chapters[index]
-            ChapterRow(
-                number = index + 1,
-                title = chapter.title,
-                durationMs = chapter.durationMs,
-                left = null,
-                isPlaying = false,
-                onClick = {
-                    onClose()
-                    onPlay(chapter.startMs)
-                },
-                modifier = modifier,
+            val stop = chapters[index]
+            val chapter = stop.chapter
+            val play = {
+                onClose()
+                onPlay(chapter.startMs)
+            }
+            stop.headings.forEach { ChapterHeading(it) }
+            if (stop.part == null) {
+                ChapterRow(
+                    number = stop.number,
+                    title = chapter.title,
+                    durationMs = chapter.durationMs,
+                    left = null,
+                    isPlaying = false,
+                    onClick = play,
+                    modifier = modifier,
+                )
+            } else {
+                PartRow(part = stop.part, onClick = play, modifier = modifier)
+            }
+        }
+    }
+}
+
+/** A book or a part that begins here, over its first chapter. The focus passes over it. */
+@Composable
+private fun ChapterHeading(row: ChapterOutlineRow) {
+    when (row) {
+        is ChapterOutlineRow.BookHeader -> {
+            TvHeading(row.title, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+        }
+
+        is ChapterOutlineRow.PartHeader -> {
+            val spoken = row.spoken()
+            PartWords(
+                part = row,
+                color = MaterialTheme.colorScheme.onSurface,
+                under = quietColor(),
+                modifier =
+                    Modifier
+                        .clearAndSetSemantics {
+                            heading()
+                            contentDescription = spoken
+                        }.padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
+
+        is ChapterOutlineRow.ChapterRow -> {}
+    }
+}
+
+/** A part whose own track plays from its heading. */
+@Composable
+private fun PartRow(
+    part: ChapterOutlineRow.PartHeader,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    ListStop(spoken = part.spoken(), onClick = onClick, modifier = modifier.semantics { heading() }) { isFocused ->
+        val content = focusedContent(isFocused)
+        PartWords(part = part, color = content, under = if (isFocused) content else quietColor())
+    }
+}
+
+/** A part's name, and how much is in it. */
+@Composable
+private fun PartWords(
+    part: ChapterOutlineRow.PartHeader,
+    color: Color,
+    under: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(
+            text = part.title,
+            style = TvText.body.copy(fontWeight = FontWeight.SemiBold),
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(text = part.summary(), style = TvText.small, color = under)
     }
 }
 

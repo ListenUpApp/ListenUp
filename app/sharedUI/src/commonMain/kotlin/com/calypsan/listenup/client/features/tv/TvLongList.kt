@@ -7,12 +7,17 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +47,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.features.nowplaying.components.currentChapterLabel
+import com.calypsan.listenup.client.features.nowplaying.components.playFromChapterLabel
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import kotlin.time.Duration
@@ -52,8 +59,6 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_time_left
-import listenup.composeapp.generated.resources.player_sheet_chapter_current
-import listenup.composeapp.generated.resources.player_sheet_chapter_play_from
 import org.jetbrains.compose.resources.stringResource
 
 /** How many rows stand above the one a list opens on. */
@@ -65,14 +70,15 @@ private val LeapEvery = 200.milliseconds
 /**
  * A list that may be hundreds long, open on [start]. Held, Up and Down go through it ten at a time.
  *
- * @param row Draws one. The modifier it is given holds the focus.
+ * @param row Draws one, with any headings that stand over it. The modifier it is given holds the focus; the headings
+ *   can't have it, and are scrolled into sight together with the row.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LongList(
     count: Int,
     start: Int,
-    row: @Composable (index: Int, modifier: Modifier) -> Unit,
+    row: @Composable ColumnScope.(index: Int, modifier: Modifier) -> Unit,
 ) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (start - BEFORE_START).coerceAtLeast(0))
     val scope = rememberCoroutineScope()
@@ -109,7 +115,18 @@ internal fun LongList(
                         wanted = null
                     }
                 }
-                row(index, Modifier.focusRequester(requester).onFocusChanged { if (it.isFocused) focused = index })
+                val whole = remember { BringIntoViewRequester() }
+                Column(Modifier.fillMaxWidth().bringIntoViewRequester(whole)) {
+                    row(
+                        index,
+                        Modifier.focusRequester(requester).onFocusChanged { state ->
+                            if (state.isFocused) {
+                                focused = index
+                                scope.launch { whole.bringIntoView() }
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -150,12 +167,14 @@ private val RowHeight = 48.dp
 /**
  * One chapter.
  *
+ * @param number The number it is shown with, or null for one that is its part's heading: its name stands where the
+ *   numbers do, and stands out.
  * @param left What is left of the one they are in, which is said instead of how long it is.
  * @param isPlaying Whether it is being heard now.
  */
 @Composable
 internal fun ChapterRow(
-    number: Int,
+    number: Int?,
     title: String,
     durationMs: Long,
     left: Duration?,
@@ -163,36 +182,19 @@ internal fun ChapterRow(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    val interactions = remember { MutableInteractionSource() }
-    val isFocused by interactions.collectIsFocusedAsState()
-    val content = focusedContent(isFocused)
-    val weight = if (isFocused || left != null || isPlaying) FontWeight.SemiBold else FontWeight.Normal
     val spoken =
         if (left != null) {
-            stringResource(Res.string.player_sheet_chapter_current, number, title, spokenDuration(left))
+            currentChapterLabel(number, title, spokenDuration(left))
         } else {
-            stringResource(
-                Res.string.player_sheet_chapter_play_from,
-                number,
-                title,
-                spokenDuration(durationMs.milliseconds),
-            )
+            playFromChapterLabel(number, title, spokenDuration(durationMs.milliseconds))
         }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(
-                    focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer),
-                    RoundedCornerShape(16.dp),
-                ).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = spoken }
-                .heightIn(min = RowHeight)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Text(number.toString(), style = TvText.body.copy(fontWeight = weight), color = content)
+    ListStop(spoken = spoken, onClick = onClick, modifier = modifier) { isFocused ->
+        val content = focusedContent(isFocused)
+        val isMarked = isFocused || isPlaying || left != null || number == null
+        val weight = if (isMarked) FontWeight.SemiBold else FontWeight.Normal
+        if (number != null) {
+            Text(number.toString(), style = TvText.body.copy(fontWeight = weight), color = content)
+        }
         Text(
             text = title,
             style = TvText.body.copy(fontWeight = weight),
@@ -210,4 +212,34 @@ internal fun ChapterRow(
             color = if (left != null || isFocused) content else quietColor(),
         )
     }
+}
+
+/**
+ * Something in a long list that can be chosen: the whole line is one button.
+ *
+ * @param spoken What it is called instead of the words in it.
+ */
+@Composable
+internal fun ListStop(
+    spoken: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    content: @Composable RowScope.(isFocused: Boolean) -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val isFocused by interactions.collectIsFocusedAsState()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(
+                    focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer),
+                    RoundedCornerShape(16.dp),
+                ).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = spoken }
+                .heightIn(min = RowHeight)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) { content(isFocused) }
 }

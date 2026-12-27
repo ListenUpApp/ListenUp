@@ -48,8 +48,12 @@ class FakePlaybackPositionRepository(
     /** When set, the next collection of an [observe] flow throws it (a busy database), once; later ones behave. */
     var failNextObserve: Throwable? = null
 
+    /** Runs before each [observe] flow's first answer, so a test can hold it back (a slow cold-start read). */
+    var observeSuspension: suspend () -> Unit = {}
+
     override fun observe(bookId: BookId): Flow<PlaybackPosition?> =
         flow {
+            observeSuspension()
             failNextObserve?.let { failure ->
                 failNextObserve = null
                 throw failure

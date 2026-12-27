@@ -460,7 +460,7 @@ private fun ChapterRow(
     onToggle: () -> Unit,
 ) {
     val haptics = LocalHaptics.current
-    val accessibleName = stringResource(Res.string.match_chapter_row_a11y, row.ordinal, row.yours, row.theirs)
+    val accessibleName = stringResource(Res.string.match_chapter_row_a11y, row.place, row.yours, row.theirs)
     Row(
         modifier =
             Modifier

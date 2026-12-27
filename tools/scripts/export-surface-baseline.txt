@@ -254,6 +254,8 @@ ChapterNamesUi
 ChapterNamesUi_SealedType
 ChapterNaming
 ChapterNavigation
+ChapterNumbering
+ChapterNumbers
 ChapterOutlineRow
 ChapterOutlineRow_SealedType
 ChapterReaderFace
@@ -714,6 +716,7 @@ MergeHistoryState_SealedType
 MergeReceipt
 MergeReceiptId
 MergeUndoOutcome
+MergedTrack
 MetadataDomain
 MetadataError
 MetadataError_SealedType

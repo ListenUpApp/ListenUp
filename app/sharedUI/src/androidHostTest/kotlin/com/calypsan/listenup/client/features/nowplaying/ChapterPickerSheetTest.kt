@@ -22,6 +22,7 @@ import org.junit.Rule
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.milliseconds
 import org.junit.Test
+import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -39,11 +40,12 @@ class ChapterPickerSheetTest {
         current: Int,
         chapterRemainingMs: Long = 480_000,
         rtl: Boolean = false,
+        chapters: List<PlayerChapterRow> = bookChapterRows(current),
     ) {
         composeRule.setContent {
             ThemedFor(rtl) {
                 ChapterPickerSheet(
-                    chapters = bookChapterRows(current),
+                    chapters = chapters,
                     playingLeft = { chapterRemainingMs.milliseconds.inWholeMinutes.minutes },
                     onChapterSelected = { selected += it },
                     onDismiss = {},
@@ -103,6 +105,38 @@ class ChapterPickerSheetTest {
         composeRule
             .onNodeWithTag(chapterRowTag(5))
             .assert(hasContentDescription("Chapter 6, Bridge Four, now playing, less than a minute left"))
+    }
+
+    @Test
+    fun `a chapter without a number has a row, is spoken by its name and is not in the count`() {
+        fun rows(current: Int) =
+            bookChapterRows(current).mapIndexed { i, row ->
+                if (i == 1) row.copy(number = null, title = "Part One: The Harbour") else row
+            }
+        val total = bookChapterRows(0).size
+
+        sheet(current = 0, chapters = rows(current = 0))
+
+        composeRule.onNodeWithText("${total - 1} chapters · ", substring = true).assertExists()
+        composeRule
+            .onNodeWithTag(chapterRowTag(1))
+            .assert(hasContentDescription("Play from Part One: The Harbour, ", substring = true))
+    }
+
+    @Test
+    fun `playing a chapter without a number, its row says so by name`() {
+        sheet(
+            current = 1,
+            chapters =
+                bookChapterRows(1).mapIndexed { i, row ->
+                    if (i == 1) row.copy(number = null, title = "Part One: The Harbour") else row
+                },
+        )
+
+        composeRule
+            .onNodeWithTag(chapterRowTag(1))
+            .assertIsSelected()
+            .assert(hasContentDescription("Part One: The Harbour, now playing, 8 minutes left"))
     }
 
     @Test

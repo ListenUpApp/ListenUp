@@ -84,6 +84,8 @@ struct HistoryTextTests {
     @Test func aPlaceNamesItsChapterWhenThereIsOne() {
         #expect(HistoryText.places(sitting(speed: nil, devices: [])) == "Ch 12 · 4:02 → Ch 14 · 0:31")
         #expect(HistoryText.place(HistorySpot(from: Fixture.place(nil, 8_045_000))) == "2:14:05")
+        let spot = HistorySpot(from: Fixture.place(nil, 724_000, title: "Part One"))
+        #expect(HistoryText.place(spot) == "Part One · 12:04")
     }
 
     @Test func circumstancesSayOnlyWhatIsWorthSaying() {
@@ -126,6 +128,15 @@ struct HistoryTextTests {
         #expect(spoken(13, 0) == "Play from chapter 13, the beginning")
         #expect(spoken(nil, 3_605_000) == "Play from 1 hour 5 seconds")
         #expect(spoken(nil, 0) == "Play from the beginning")
+    }
+
+    /// A chapter shown as its part's heading has no number, so it goes by its name.
+    @Test func aPlayButtonNamesAPartsOwnTrack() {
+        func spoken(_ inChapterMs: Int64) -> String {
+            SpokenHistory.playFrom(HistorySpot(from: Fixture.place(nil, inChapterMs, title: "Part One")))
+        }
+        #expect(spoken(242_000) == "Play from Part One, 4 minutes 2 seconds")
+        #expect(spoken(0) == "Play from the beginning of Part One")
     }
 
     @Test func aRowSaysItsBookTimeAndLength() {

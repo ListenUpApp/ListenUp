@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.playback.PLAYBACK_DROP_GRACE
 import com.calypsan.listenup.client.playback.PREPARING_UI_DELAY
 import com.calypsan.listenup.client.playback.PlaybackStart
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.threeChapters
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
@@ -148,6 +149,36 @@ class PlayerViewModelTest :
                         loaded.phase shouldBe PlayerPhase.Preparing
                         loaded.primary shouldBe PrimaryControl.Busy
                         loaded.showsSkipBack shouldBe false
+                    }
+                } finally {
+                    rig.close()
+                }
+            }
+        }
+
+        test("a chapter shown as its part's header has no number, and Next goes by place, not by number") {
+            runTest {
+                val rig = PlayerViewModelRig(this)
+                try {
+                    rig.s.withBook("b1", threeChapters.mapIndexed { i, c -> if (i == 2) c.copy(partTitle = c.title) else c })
+                    rig.vm.uiState.test {
+                        rig.vm.playBook(BookId("b1"), 150_000)
+                        runCurrent()
+                        expectMostRecentLoaded().run {
+                            chapters.map { it.number } shouldBe [1, 2, null]
+                            chapterCount shouldBe 2
+                            chapter.number shouldBe 2
+                            chapter.total shouldBe 2
+                            canSkipToNextChapter shouldBe true
+                        }
+
+                        rig.vm.playBook(BookId("b1"), 250_000)
+                        runCurrent()
+                        expectMostRecentLoaded().run {
+                            chapter.number shouldBe null
+                            chapter.index shouldBe 2
+                            canSkipToNextChapter shouldBe false
+                        }
                     }
                 } finally {
                     rig.close()

@@ -20,6 +20,7 @@ import com.calypsan.listenup.api.sync.ListeningEventSyncPayload
 import com.calypsan.listenup.api.sync.PlaybackPositionSyncPayload
 import com.calypsan.listenup.client.data.local.db.AudioFileEntity
 import com.calypsan.listenup.client.data.local.db.BookEntity
+import com.calypsan.listenup.client.data.local.db.ChapterEntity
 import com.calypsan.listenup.client.data.local.db.CollectionBookEntity
 import com.calypsan.listenup.client.data.local.db.CollectionEntity
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
@@ -48,6 +49,7 @@ import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakePlaybackPositionRepository
 import com.calypsan.listenup.client.test.fake.FakeServerSupport
 import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.ChapterId
 import com.calypsan.listenup.core.FolderId
 import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.ServerUrl
@@ -325,6 +327,27 @@ class PlaybackPreparerTest :
                 createdAt = baseTime,
                 deletedAt = null,
             )
+
+        test("the player gets each chapter with the part and the book it opens, so it numbers them as the book page does") {
+            runTest {
+                db.chapterDao().upsertAll(
+                    [
+                        ChapterEntity(ChapterId("c1"), bookId, "Part One", 1_000L, 0L, partTitle = "Part One", bookTitle = "Tides"),
+                        ChapterEntity(ChapterId("c2"), bookId, "Harbour", 2_000L, 1_000L),
+                    ],
+                )
+
+                val prepared =
+                    buildPreparer(streamingDownloadService(), preparedWith(null))
+                        .prepare(bookId, start = PlaybackStart.Resume)
+                        .getOrNull()
+                        .shouldNotBeNull()
+
+                prepared.chapters.map { Triple(it.title, it.partTitle, it.bookTitle) } shouldBe
+                    [Triple("Part One", "Part One", "Tides"), Triple("Harbour", null, null)]
+                db.chapterDao().deleteChaptersForBook(bookId)
+            }
+        }
 
         test("server position is newer — prepared resume resolves to the server position, not the stale local row") {
             runTest {

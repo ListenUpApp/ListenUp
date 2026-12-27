@@ -54,7 +54,7 @@ internal fun ChapterRow(
         // Not from the row's menu, whose items live inside the row: choosing one is not selecting it.
         onClick { event -> if ((event.target as? Element)?.closest(".menu-anchor") == null) onSelect() }
     }) {
-        Span(attrs = { classes("chr-n") }) { Text(numbered.number.toString()) }
+        ChapterNumberOrMerge(numbered.number)
         Div(attrs = { classes("chr-main") }) {
             Button(attrs = {
                 classes("chr-t")
@@ -102,6 +102,14 @@ internal fun ChapterRow(
             )
             ChapterRowMenu(chapter, onRename, onStartMarker, onInsertBelow, onDelete)
         }
+    }
+}
+
+/** A row's number, or the merge mark of a chapter shown as its part's header, whose title is its name. */
+@Composable
+internal fun ChapterNumberOrMerge(number: Int?) {
+    Span(attrs = { classes("chr-n") }) {
+        if (number == null) Icon(WebIcon.Merge, size = MERGE_MARK_SIZE) else Text(number.toString())
     }
 }
 
@@ -169,3 +177,5 @@ private fun RowAction(
 internal const val NUDGE_MS = 1_000L
 
 private const val ACTION_ICON = 16
+
+private const val MERGE_MARK_SIZE = 16

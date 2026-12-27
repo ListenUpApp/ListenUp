@@ -36,7 +36,7 @@ internal class AssistantPlayerControls(
         return PlaybackSpeed(bookId = change.book.bookId.value, bookTitle = change.book.title, speed = change.speed)
     }
 
-    /** Move to the start of chapter [chapterNumber], counted from 1, of the loaded book. */
+    /** Move to the start of chapter [chapterNumber]: the number shown in ListenUp, counted within the current book. */
     suspend fun goToChapter(chapterNumber: Int): ChapterPosition {
         val _ = signIn.signedIn().valueForAssistant()
         val moved = commands.goToChapter(chapterNumber).valueForAssistant()

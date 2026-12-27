@@ -253,6 +253,13 @@ class ChapterEditorPageTest :
             host.querySelector(".ched-sub")?.textContent shouldContain "Mistborn · 3 chapters"
         }
 
+        test("the header leaves out a count of nothing, when every chapter is shown as a part's header") {
+            val chapters = threeChapters().map { it.copy(partTitle = it.title) }
+            val host = page(editingChapters(chapters = chapters, bookTitle = "The Long Orbit"))
+
+            host.querySelector(".ched-sub")?.textContent shouldBe "The Long Orbit"
+        }
+
         test("every chapter is a row, in order, with its start time") {
             val host = page(editingChapters())
 
@@ -260,6 +267,16 @@ class ChapterEditorPageTest :
                 ["The Boy Who Lived", "The Vanishing Glass", "The Letters from No One"]
             rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1", "2", "3"]
             rows(host)[1].querySelector(".chr-at")?.textContent shouldBe "0:01:00.0"
+        }
+
+        test("a chapter shown as its part's header keeps its row and its tools, with a merge mark for its number") {
+            val chapters = markedChapters().map { if (it.id == "c2") it.copy(title = "The First Part") else it }
+            val host = page(editingChapters(chapters = chapters))
+
+            host.querySelector(".ched-sub")?.textContent shouldContain "2 chapters"
+            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1", "", "1"]
+            rows(host).map { it.querySelectorAll(".chr-n svg").length } shouldContainExactly [0, 1, 0]
+            rows(host).map { it.querySelectorAll(".chr-acts button").length }.distinct().size shouldBe 1
         }
 
         // ⛔ Numbering travels with the chapter, not with its position in whatever list is on
@@ -965,7 +982,7 @@ class ChapterEditorPageTest :
                     .textContent
                     .orEmpty()
             strip shouldContain "3 chapters look like parts"
-            strip shouldContain "Part I, Part II and Part III. They stay as chapters and open each part."
+            strip shouldContain "Part I, Part II and Part III. Each becomes its part’s header and plays from there."
 
             button(host, "Use as parts").shouldNotBeNull().click()
             button(host, "Not now").shouldNotBeNull().click()

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.nowplaying
 
+import com.calypsan.listenup.client.presentation.player.PlayerChapter
 import com.calypsan.listenup.client.presentation.player.SourceStatus
 import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
@@ -17,8 +18,12 @@ class NowPlayingWordsTest :
             NowPlayingWords.status(SourceStatus.NotPlayable) shouldBe "Not playable"
         }
 
-        test("the counter and the chapter row's current line") {
-            NowPlayingWords.counter(number = 6, total = 75) shouldBe "Chapter 6 of 75"
+        test("the chapter line counts, or names a chapter without a number, and the current row says it is playing") {
+            val chapter = PlayerChapter(5, 6, 75, "Bridge Four", isGenericTitle = false, isWholeBook = false, 0, 1_235_000)
+            NowPlayingWords.chapterLine(chapter) shouldBe "Chapter 6 of 75 · Bridge Four"
+            NowPlayingWords.chapterLine(chapter.copy(title = "", isGenericTitle = true)) shouldBe "Chapter 6 of 75"
+            NowPlayingWords.chapterLine(chapter.copy(number = null, title = "Part One: The Harbour")) shouldBe
+                "Part One: The Harbour"
             NowPlayingWords.playingLeft(remainingMs = 511_000) shouldBe "Playing · 8m left"
         }
 
@@ -60,10 +65,17 @@ class NowPlayingWordsTest :
             val current = PlayerChapterRow(5, 6, "Bridge Four", 0, 1_235_000, isCurrent = true)
             PlayerSheetWords.chapterRowLabel(current, isCurrent = true, remainingMs = 480_000) shouldBe
                 "Chapter 6, Bridge Four, now playing, 8 minutes left"
+            val part = PlayerChapterRow(2, null, "Part One: The Harbour", 0, 942_000, isCurrent = false)
+            PlayerSheetWords.chapterRowLabel(part, isCurrent = false) shouldBe "Play from Part One: The Harbour, 15:42"
+            PlayerSheetWords.chapterRowLabel(part, isCurrent = true, remainingMs = 480_000) shouldBe
+                "Part One: The Harbour, now playing, 8 minutes left"
         }
 
         test("the chapter list's header sums the book") {
-            PlayerSheetWords.chaptersSummary(75, 163_800_000) shouldBe "75 chapters · 45h 30m"
+            val rows = chapterRows(75)
+            PlayerSheetWords.chaptersSummary(rows, 163_800_000) shouldBe "75 chapters · 45h 30m"
+            val merged = rows.map { if (it.index == 0) it.copy(number = null) else it }
+            PlayerSheetWords.chaptersSummary(merged, 163_800_000) shouldBe "74 chapters · 45h 30m"
         }
 
         test("Keep listening is the fade card's one action") {

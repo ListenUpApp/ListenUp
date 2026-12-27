@@ -63,7 +63,7 @@ sealed interface BookDetailSection {
  * The chapter the saved position sits in, while the book is in progress.
  *
  * @property index Zero-based index into [BookDetailUiState.Ready.chapters].
- * @property number One-based, as a person counts ("Ch. 6").
+ * @property number The number its row shows ("Ch. 6"), or null when it is shown as its part's header.
  * @property title The chapter's own title.
  * @property startMs Where the chapter starts in the book, in milliseconds.
  * @property elapsedInChapterMs How far into the chapter the position is.
@@ -75,7 +75,7 @@ sealed interface BookDetailSection {
  */
 data class CurrentChapter(
     val index: Int,
-    val number: Int,
+    val number: Int?,
     val title: String,
     val startMs: Long,
     val elapsedInChapterMs: Long,

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.assistant
 
+import kotlinx.coroutines.flow.filterNotNull
 import com.calypsan.listenup.api.dto.auth.UserId
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.result.AppResult
@@ -71,19 +72,25 @@ class AssistantReadiness(
     /**
      * The player as an assistant may act on it: the loaded book once this device's is restored (or whatever the
      * player holds after [within]), its title, and its chapters: the prepared ones while the player holds the book,
-     * and the library's before it is prepared or while the player has yet to publish what it prepared. After a
+     * and the library's before it is prepared or while the player has yet to publish what it prepared. Its position is
+     * the playhead, which for a book the player doesn't hold is the saved one once that is read, or the start. After a
      * restart the restored book is the latest one in progress, which the listener may not have opened on this device.
      */
     suspend fun restoredPlayer(): RestoredPlayer {
-        val state = withTimeoutOrNull(within) { session.state.first { it !is PlayerSessionState.Restoring } }
-        val loaded =
-            (state ?: session.state.value) as? PlayerSessionState.Loaded ?: return RestoredPlayer(null, [], null)
+        // The saved position arrives a moment after the book does, and until then the playhead reads as the start.
+        val positionMs =
+            withTimeoutOrNull(within) {
+                val restored = session.state.first { it !is PlayerSessionState.Restoring }
+                if (restored is PlayerSessionState.Loaded) session.knownPositionMs.filterNotNull().first() else null
+            }
+        val loaded = session.state.value as? PlayerSessionState.Loaded ?: return RestoredPlayer(null, [], null)
         // The player publishes the chapters it prepared a moment after it takes the book up; until then, the library's.
         val prepared = if (loaded.isEngineBound) session.chapters.value else []
         return RestoredPlayer(
             loadedBook = loaded,
             chapters = prepared.ifEmpty { books.getChapters(loaded.bookId.value) },
             loadedTitle = books.getBookListItem(loaded.bookId.value)?.title,
+            positionMs = positionMs ?: session.positionMs.value,
         )
     }
 }
@@ -93,10 +100,11 @@ internal val READINESS_BOUND: Duration = 10.seconds
 
 /**
  * The player as [AssistantReadiness.restoredPlayer] found it: the [loadedBook], if any, its [chapters], and its
- * [loadedTitle], null when nothing is loaded or this device has no title for the book.
+ * [loadedTitle], null when nothing is loaded or this device has no title for the book. [positionMs] is its playhead.
  */
 data class RestoredPlayer(
     val loadedBook: PlayerSessionState.Loaded?,
     val chapters: List<Chapter>,
     val loadedTitle: String?,
+    val positionMs: Long = 0L,
 )

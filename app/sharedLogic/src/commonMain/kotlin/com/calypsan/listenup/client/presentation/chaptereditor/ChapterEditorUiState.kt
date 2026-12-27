@@ -62,7 +62,10 @@ sealed interface ChapterEditorUiState {
         /** True when the book has no chapters at all — the "never stranded" empty state. */
         val isEmpty: Boolean get() = chapters.isEmpty()
 
-        /** [chapters] with their markers, every chapter a row. */
+        /**
+         * [chapters] with their markers. The editor lists every chapter, so one that is shown as its part's header
+         * elsewhere has a row here too, under that header.
+         */
         val outline: List<ChapterOutlineRow>
             get() = chapters.toChapterOutline()
 

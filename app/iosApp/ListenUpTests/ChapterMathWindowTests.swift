@@ -28,7 +28,6 @@ struct ChapterMathWindowTests {
         #expect(window.index == 1)
         #expect(window.startMs == 1000)
         #expect(window.durationMs == 2000)
-        #expect(window.chapterCount == 3)
     }
 
     /// A window ends where the NEXT chapter starts, not at `start + duration`. Chapters carry no
@@ -59,7 +58,6 @@ struct ChapterMathWindowTests {
         #expect(window.index == -1)
         #expect(window.startMs == 0)
         #expect(window.durationMs == 9000)
-        #expect(window.chapterCount == 0)
     }
 
     // MARK: - Seek back-translation (window-relative -> book-relative)

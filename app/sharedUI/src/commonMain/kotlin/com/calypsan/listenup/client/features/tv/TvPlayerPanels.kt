@@ -227,7 +227,11 @@ internal fun ChaptersPanel(
         isOpen = isOpen,
         title = stringResource(Res.string.player_chapters),
         onClose = onClose,
-        under = { stringResource(Res.string.tv_place_of_all, state.chapter.number, state.chapters.size) },
+        // Left out in a chapter without a number, as the player leaves out "Chapter 3 of 11".
+        under =
+            state.chapter.number?.let { number ->
+                { stringResource(Res.string.tv_place_of_all, number, state.chapter.total) }
+            },
     ) {
         LongList(count = state.chapters.size, start = state.chapter.index) { index, modifier ->
             val chapter = state.chapters[index]

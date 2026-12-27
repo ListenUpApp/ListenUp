@@ -8,7 +8,8 @@ package com.calypsan.listenup.client.presentation.chaptereditor.timeline
  * in a preview or a test without standing up a book.
  *
  * @property id stable identity, so a marker survives re-timing and re-sorting.
- * @property number the chapter's position for the flag label ("Ch 213").
+ * @property number the number the chapter is shown with, for the flag label ("Ch 213"), or null when it is shown as its
+ *   part's header: its flag then has a merge icon.
  * @property startMs absolute start from the beginning of the book.
  * @property locked drawn with a padlock, and exempt from drift correction.
  * @property selected the one boundary the list and the lane are both focused on; drawn heavier and
@@ -16,7 +17,7 @@ package com.calypsan.listenup.client.presentation.chaptereditor.timeline
  */
 data class TimelineChapter(
     val id: String,
-    val number: Int,
+    val number: Int?,
     val startMs: Long,
     val locked: Boolean = false,
     val selected: Boolean = false,

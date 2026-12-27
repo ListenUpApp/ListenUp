@@ -228,6 +228,14 @@ class ListeningHistoryBuilderTest :
                 sitting.to shouldBe HistoryPlace(ORBIT, chapterNumber = 3, chapterTitle = "Three", inChapterMs = 0L, bookMs = 20 * MIN)
             }
 
+            test("a chapter shown as its part's header is told by its name alone, and is not counted") {
+                val marked = CHAPTERS.mapIndexed { i, chapter -> if (i == 1) chapter.copy(partTitle = "TWO") else chapter }
+                val places = BookPlaces(mapOf(ORBIT to marked))
+
+                places.placeIn(ORBIT, 11 * MIN) shouldBe HistoryPlace(ORBIT, null, "Two", MIN, 11 * MIN)
+                places.placeIn(ORBIT, 21 * MIN) shouldBe HistoryPlace(ORBIT, 2, "Three", MIN, 21 * MIN)
+            }
+
             test("a book without chapters, and a place before the first one, are told by the book's own time") {
                 val places = BookPlaces(mapOf(ROAD to [Chapter(id = "", title = "One", duration = 0L, startTime = 5 * MIN)]))
 
