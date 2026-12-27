@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.tvRoutes
 import com.calypsan.listenup.client.navigation.PinSetup
 import com.calypsan.listenup.client.design.components.ProfileMenuEntry
 import com.calypsan.listenup.client.design.LocalDeviceProfiles
@@ -21,7 +22,6 @@ import androidx.navigation3.runtime.EntryProviderScope
 import com.calypsan.listenup.client.features.bulkedit.PendingSelectionExit
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.transitions.HeroEntry
 import com.calypsan.listenup.client.domain.model.FacetKind
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,8 +75,8 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
     pendingSelectionExit: PendingSelectionExit,
 ) {
     entry<Shell> {
-        val isTelevision = LocalDeviceContext.current.isLeanback
-        if (isTelevision && showsTvHome(backStack, shell, nowPlayingViewModel)) return@entry
+        val tvRoutes = tvRoutes()
+        if (tvRoutes != null && showsTvPage(tvRoutes)) return@entry
 
         // Read the hoisted state INSIDE the entry content (not as a captured parameter) so the
         // shell recomposes when the selected tab or readiness changes. NavDisplay does not
@@ -113,6 +113,8 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 currentDestination = shell.currentDestination(),
                 onDestinationChange = leaveTab,
                 searchRequests = LocalShellSearchRequests.current,
+                // What lies under search here isn't a page of a television.
+                onSearchClosed = { tvRoutes?.openHome() },
                 nowPlayingContent = {
                     val playerState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
                     val playerExpanded by nowPlayingViewModel.expanded.collectAsStateWithLifecycle()
@@ -145,7 +147,7 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 onTagClick = { tagId, tagName ->
                     backStack.add(BrowseFacet(kind = FacetKind.Tag, facetId = tagId, facetName = tagName))
                 },
-                onAdminClick = openAdmin.takeUnless { isTelevision },
+                onAdminClick = openAdmin.takeIf { tvRoutes == null },
                 onSettingsClick = {
                     backStack.add(Settings)
                 },

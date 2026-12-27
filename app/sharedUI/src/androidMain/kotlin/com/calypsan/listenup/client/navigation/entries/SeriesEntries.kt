@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.tvRoutes
 import androidx.compose.material3.SnackbarHostState
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
@@ -33,6 +34,10 @@ internal fun EntryProviderScope<NavKey>.seriesEntries(
 ) {
     // A list pane: on a wide window the book it opens sits beside it, so it navigates from itself.
     entry<SeriesDetail>(metadata = ListDetailScene.listPane()) { args ->
+        tvRoutes()?.let { routes ->
+            TvSeriesEntry(routes, page = args)
+            return@entry
+        }
         HeroEntry {
             com.calypsan.listenup.client.features.seriesdetail.SeriesDetailScreen(
                 seriesId = args.seriesId,

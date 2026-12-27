@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.TvRoutes
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -7,8 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavKey
 import com.calypsan.listenup.client.design.components.UserAvatar
 import com.calypsan.listenup.client.design.util.PlatformBackHandler
 import com.calypsan.listenup.client.domain.repository.UserRepository
@@ -27,50 +26,48 @@ import com.calypsan.listenup.client.features.tv.TvHomeSources
 import com.calypsan.listenup.client.features.tv.TvLoadedBook
 import com.calypsan.listenup.client.features.tv.TvPerson
 import com.calypsan.listenup.client.features.tv.TvRow
-import com.calypsan.listenup.client.features.tv.holds
 import com.calypsan.listenup.client.features.tv.onTelevision
 import com.calypsan.listenup.client.features.tv.tvHomeContent
-import com.calypsan.listenup.client.navigation.BookDetail
 import com.calypsan.listenup.client.navigation.MyShelves
 import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.ShelfDetail
-import com.calypsan.listenup.client.navigation.ShellWiring
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.discover.DiscoverViewModel
 import com.calypsan.listenup.client.presentation.home.HomeViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
-import com.calypsan.listenup.client.presentation.player.PlayerViewModel
-import com.calypsan.listenup.core.BookId
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Shows a television's Home and returns true while Home is where the [shell] stands. Otherwise Back leads there from
- * the page that is shown instead.
+ * Shows a television's Home or Library and returns true. While search is wanted it returns false, and Back leads Home
+ * from the shell that is shown instead.
  */
 @Composable
-internal fun showsTvHome(
-    backStack: NavBackStack<NavKey>,
-    shell: ShellWiring,
-    player: PlayerViewModel,
-): Boolean {
+internal fun showsTvPage(routes: TvRoutes): Boolean {
     // Outside the condition, so that coming back lands on the book they left from.
     val places = rememberSaveableStateHolder()
-    if (shell.currentDestination() != ShellDestination.Home) {
-        PlatformBackHandler(enabled = true) { shell.onDestinationChange(ShellDestination.Home) }
+    if (routes.isSearching) {
+        PlatformBackHandler(enabled = true, onBack = routes::openHome)
         return false
     }
-    places.SaveableStateProvider(ShellDestination.Home.route) {
-        TvHomeEntry(
-            backStack = backStack,
-            player = player,
-            openLibrary = { shell.onDestinationChange(ShellDestination.Library) },
-            openSearch = {
-                // Search lies over the Library here, which Back then leads out of.
-                shell.onDestinationChange(ShellDestination.Library)
-                shell.onOpenSearch()
-            },
-        )
+    val destination = routes.shell.currentDestination()
+    places.SaveableStateProvider(destination.route) {
+        when (destination) {
+            ShellDestination.Library -> {
+                TvLibraryEntry(routes)
+            }
+
+            // Discover has no page here: what others listen to is on Home.
+            ShellDestination.Home, ShellDestination.Discover -> {
+                TvHomeEntry(
+                    routes = routes,
+                    openSearch = {
+                        routes.shell.onDestinationChange(ShellDestination.Library)
+                        routes.shell.onOpenSearch()
+                    },
+                )
+            }
+        }
     }
     return true
 }
@@ -78,14 +75,14 @@ internal fun showsTvHome(
 /** Home on a television, over the same view models as every other Home. */
 @Composable
 private fun TvHomeEntry(
-    backStack: NavBackStack<NavKey>,
-    player: PlayerViewModel,
-    openLibrary: () -> Unit,
+    routes: TvRoutes,
     openSearch: () -> Unit,
     home: HomeViewModel = koinViewModel(),
     discover: DiscoverViewModel = koinViewModel(),
     users: UserRepository = koinInject(),
 ) {
+    val backStack = routes.backStack
+    val player = routes.player
     val homeState by home.state.collectAsStateWithLifecycle()
     val fresh by discover.discoverBooksState.collectAsStateWithLifecycle()
     val recent by discover.recentlyAddedState.collectAsStateWithLifecycle()
@@ -130,7 +127,7 @@ private fun TvHomeEntry(
             actions =
                 TvHomeActions(
                     search = openSearch,
-                    library = openLibrary,
+                    library = routes::openLibrary,
                     settings = { backStack.add(Settings) },
                     tryAgain = {
                         home.retryConnection()
@@ -145,17 +142,14 @@ private fun TvHomeEntry(
                     },
                     reel =
                         ReelActions(
-                            play = { bookId ->
-                                if (!loaded.holds(bookId) || !isPlaying) player.playBook(BookId(bookId))
-                                player.expand()
-                            },
-                            open = { bookId -> backStack.add(BookDetail(bookId)) },
+                            play = routes::play,
+                            open = routes::openBook,
                         ),
                     rows =
                         RowActions(
-                            openBook = { bookId -> backStack.add(BookDetail(bookId)) },
+                            openBook = routes::openBook,
                             openShelf = { shelfId -> backStack.add(ShelfDetail(shelfId)) },
-                            seeAllBooks = openLibrary,
+                            seeAllBooks = routes::openLibrary,
                             seeAllShelves = { backStack.add(MyShelves) },
                             avatar = { userId, name, size -> UserAvatar(userId, size, fallbackName = name) },
                         ),

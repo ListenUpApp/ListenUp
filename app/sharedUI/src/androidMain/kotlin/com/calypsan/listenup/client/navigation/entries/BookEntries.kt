@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.navigation.entries
 
+import com.calypsan.listenup.client.navigation.tvRoutes
 import androidx.compose.material3.SnackbarHostState
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
@@ -56,6 +57,10 @@ internal fun EntryProviderScope<NavKey>.bookEntries(
 ) {
     // The detail pane: opened from a list pane on a wide window, it sits beside that list.
     entry<BookDetail>(metadata = heroEntryTransitions + ListDetailScene.detailPane()) { args ->
+        tvRoutes()?.let { routes ->
+            TvBookEntry(routes, page = args, bookId = args.bookId)
+            return@entry
+        }
         HeroEntry {
             com.calypsan.listenup.client.features.bookdetail.BookDetailScreen(
                 bookId = args.bookId,
