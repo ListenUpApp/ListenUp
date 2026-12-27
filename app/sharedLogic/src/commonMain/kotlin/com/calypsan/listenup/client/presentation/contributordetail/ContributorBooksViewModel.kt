@@ -7,7 +7,8 @@ import com.calypsan.listenup.domain.BookProgress
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
-import com.calypsan.listenup.client.util.calculateProgressMap
+import com.calypsan.listenup.client.util.inProgress
+import com.calypsan.listenup.client.util.progressOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,7 +78,7 @@ class ContributorBooksViewModel(
         booksWithRole: List<BookWithContributorRole>,
     ): ContributorBooksUiState.Ready {
         val books = booksWithRole.map { it.book }
-        val bookProgress = playbackPositionRepository.calculateProgressMap(books)
+        val progress = playbackPositionRepository.progressOf(books)
 
         val bookCreditedAs =
             booksWithRole
@@ -112,7 +113,8 @@ class ContributorBooksViewModel(
             roleDisplayName = ContributorDetailViewModel.roleToDisplayName(role),
             seriesGroups = seriesGroups,
             standaloneBooks = standaloneBooks,
-            bookProgress = bookProgress,
+            bookProgress = progress.inProgress(),
+            finishedBookIds = progress.filterValues { it is BookProgress.Finished }.keys,
             bookCreditedAs = bookCreditedAs,
         )
     }
@@ -135,6 +137,8 @@ sealed interface ContributorBooksUiState {
         val seriesGroups: List<SeriesGroup>,
         val standaloneBooks: List<BookListItem>,
         val bookProgress: Map<BookId, BookProgress.InProgress>,
+        /** The books the listener has finished. */
+        val finishedBookIds: Set<BookId> = [],
         /** Maps bookId to creditedAs name when different from contributor's name. */
         val bookCreditedAs: Map<String, String>,
     ) : ContributorBooksUiState {
