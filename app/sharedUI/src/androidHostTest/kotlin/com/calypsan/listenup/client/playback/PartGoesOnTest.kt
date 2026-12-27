@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import android.os.Looper
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
@@ -8,7 +9,9 @@ import androidx.media3.exoplayer.source.SilenceMediaSource
 import androidx.test.core.app.ApplicationProvider
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.domain.playback.TimelineFileInput
+import com.calypsan.listenup.client.localization.SystemStrings
 import com.calypsan.listenup.core.BookId
+import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import java.time.Duration
 import org.junit.Test
@@ -19,7 +22,7 @@ import org.robolectric.shadows.ShadowSystemClock
 
 private const val STATED_MS = 2_000L
 
-/** A part that ended with its file goes on as the book, on the player Android really uses. */
+/** What comes after a part that ended with its file, on the player Android really uses. */
 @RunWith(RobolectricTestRunner::class)
 class PartGoesOnTest {
     @Test
@@ -27,6 +30,58 @@ class PartGoesOnTest {
 
     @Test
     fun `it plays the next file when the first is shorter than the book says`() = goesOnAfterAFileOf(STATED_MS - 50)
+
+    @Test
+    fun `a headset's Play starts the part over`() = startsOverAfterAFileOf(STATED_MS)
+
+    @Test
+    fun `a headset's Play starts the part over when its file is shorter than the book says`() = startsOverAfterAFileOf(STATED_MS - 50)
+
+    @Test
+    fun `a headset's Play goes on with the book itself from the end of such a file`() {
+        val rig = TwoFilesRig(STATED_MS - 50)
+        try {
+            rig.playing = null
+            rig.player.seekTo(0, STATED_MS - 1)
+            rig.runUntil { rig.player.playbackState == Player.STATE_READY }
+            rig.session.play()
+            rig.runUntil { rig.player.currentMediaItemIndex == 1 && rig.player.currentPosition > 200 }
+        } finally {
+            rig.player.release()
+        }
+    }
+
+    @Test
+    fun `a pause further on than the player guessed the file to be long is no end`() {
+        val rig = TwoFilesRig(STATED_MS)
+        try {
+            val pausedPastItsGuess =
+                object : ForwardingPlayer(rig.player) {
+                    override fun getDuration(): Long = 1_000
+
+                    override fun getCurrentPosition(): Long = 1_400
+                }
+            pausedPastItsGuess.placeIn(rig.timeline, rig.playing) shouldBe 1_400
+        } finally {
+            rig.player.release()
+        }
+    }
+
+    private fun startsOverAfterAFileOf(fileMs: Long) {
+        val rig = TwoFilesRig(fileMs)
+        try {
+            rig.player.seekTo(0, STATED_MS - 500)
+            rig.player.play()
+            rig.runUntil { !rig.player.playWhenReady }
+
+            rig.session.play()
+            rig.runUntil { rig.player.isPlaying }
+            rig.player.currentMediaItemIndex shouldBe 0
+            rig.player.currentPosition shouldBeLessThan STATED_MS / 2
+        } finally {
+            rig.player.release()
+        }
+    }
 
     private fun goesOnAfterAFileOf(fileMs: Long) {
         val rig = TwoFilesRig(fileMs)
@@ -52,7 +107,7 @@ private class TwoFilesRig(
 ) : PlaybackTransport {
     var playing: PlayingPart? = part(startMs = 0, endMs = STATED_MS)
     val player: ExoPlayer = ExoPlayer.Builder(ApplicationProvider.getApplicationContext()).build()
-    private val timeline =
+    val timeline =
         PlaybackTimeline.build(
             bookId = BookId("winter-tales"),
             files =
@@ -60,6 +115,16 @@ private class TwoFilesRig(
                     TimelineFileInput("af-1", "1.mp3", "mp3", STATED_MS, 1L, null, "https://s/1"),
                     TimelineFileInput("af-2", "2.mp3", "mp3", STATED_MS, 1L, null, "https://s/2"),
                 ],
+        )
+
+    /** What a headset, the lock screen and a car see of the player. */
+    val session =
+        ChapterWindowPlayer(
+            player = player,
+            chaptersProvider = { [] },
+            timelineProvider = { timeline },
+            strings = { SystemStrings.ENGLISH_FALLBACK },
+            playingPart = { playing },
         )
     private val partEnd = PartEnd(this, timeline = { timeline }, wakeAt = { _, _, _ -> {} }, publish = {})
 
@@ -86,7 +151,7 @@ private class TwoFilesRig(
 
     override fun activeTransportPlayer(): Player = player
 
-    override fun bookRelativePositionMs(): Long = timeline.toBookPosition(player.currentMediaItemIndex, player.currentPosition)
+    override fun bookRelativePositionMs(): Long = player.placeIn(timeline, playing)
 
     override fun playingPart(): PlayingPart? = playing
 

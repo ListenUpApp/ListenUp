@@ -158,7 +158,7 @@ class ChapterWindowPlayer(
                 // this window was computed rather than crashing or returning a stale zero.
                 window.positionInWindowMs
             } else {
-                val liveBookPositionMs = timeline.toBookPosition(player.currentMediaItemIndex, player.currentPosition)
+                val liveBookPositionMs = player.placeIn(timeline, playingPart())
                 (liveBookPositionMs - window.startMs).coerceIn(0L, window.durationMs)
             }
         }
@@ -246,7 +246,7 @@ class ChapterWindowPlayer(
     private fun currentChapterContext(): ChapterSeekContext? {
         val timeline = timelineProvider() ?: return null
         val chapters = chaptersProvider()
-        val bookPositionMs = timeline.toBookPosition(player.currentMediaItemIndex, player.currentPosition)
+        val bookPositionMs = player.placeIn(timeline, playingPart())
         val window = chapterWindowAt(bookPositionMs, chapters, timeline.totalDurationMs)
         return ChapterSeekContext(
             chapters = chapters,

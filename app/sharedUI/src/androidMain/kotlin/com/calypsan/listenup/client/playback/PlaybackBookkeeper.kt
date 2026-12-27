@@ -149,7 +149,7 @@ internal class PlaybackBookkeeper(
     fun bookRelativePositionMs(): Long {
         val player = host.activeTransportPlayer() ?: return 0L
         val timeline = playbackManager.currentTimeline.value ?: return player.currentPosition
-        return timeline.toBookPosition(player.currentMediaItemIndex, player.currentPosition)
+        return player.placeIn(timeline, host.playingPart())
     }
 
     /**
