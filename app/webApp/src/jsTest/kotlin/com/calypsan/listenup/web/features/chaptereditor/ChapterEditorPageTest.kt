@@ -253,6 +253,13 @@ class ChapterEditorPageTest :
             host.querySelector(".ched-sub")?.textContent shouldContain "Mistborn · 3 chapters"
         }
 
+        test("the header leaves out a count of nothing, when every chapter is shown as a part's header") {
+            val chapters = threeChapters().map { it.copy(partTitle = it.title) }
+            val host = page(editingChapters(chapters = chapters, bookTitle = "The Long Orbit"))
+
+            host.querySelector(".ched-sub")?.textContent shouldBe "The Long Orbit"
+        }
+
         test("every chapter is a row, in order, with its start time") {
             val host = page(editingChapters())
 

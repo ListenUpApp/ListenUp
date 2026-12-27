@@ -244,11 +244,7 @@ struct ChapterEditorView: View {
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func bookSubtitle(_ observer: ChapterEditorObserver) -> some View {
-        Text(String(
-            format: String(localized: "chapter_editor.subtitle"),
-            observer.bookTitle,
-            observer.chapterCount
-        ))
+        Text(ChapterEditorSubtitle.text(bookTitle: observer.bookTitle, chapterCount: observer.chapterCount))
     }
 
     /// The book's subtitle above chapters no marker opens, which is every chapter of a flat book;

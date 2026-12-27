@@ -398,6 +398,13 @@ private fun MarkerNaming(
     )
 }
 
+/** The book and how many chapters it is said to have; nothing to count in a book of merged parts alone. */
+private fun headerSubtitle(state: ChapterEditorUiState.Editing): String =
+    when (val count = ChapterNumbers.of(state.chapters).count) {
+        0 -> state.bookTitle
+        else -> "${state.bookTitle} · $count chapters"
+    }
+
 /** The book, what state the draft is in, and the four things that act on the whole set. */
 @Composable
 private fun EditorHeader(
@@ -411,7 +418,7 @@ private fun EditorHeader(
         title = EDIT_CHAPTERS,
         details = {
             Div(attrs = { classes("ched-sub") }) {
-                Text("${state.bookTitle} · ${ChapterNumbers.of(state.chapters).count} chapters")
+                Text(headerSubtitle(state))
                 // Unsaved and Saving are the same slot: they are the same fact at two moments, and
                 // showing both at once would say the draft is unsaved and being saved.
                 if (state.isSaving) {

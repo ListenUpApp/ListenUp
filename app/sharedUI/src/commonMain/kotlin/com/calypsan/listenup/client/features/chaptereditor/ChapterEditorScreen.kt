@@ -568,13 +568,13 @@ private fun ChapterEditorBody(
 /**
  * The previewed positions as lane markers, or nothing when there is no proposal to show.
  *
- * Numbered by position in the corrected set, so a ghost carries the number the chapter *would*
+ * Numbered over the corrected set, so a ghost carries the number the chapter *would*
  * have — which is the whole question when a correction re-sorts boundaries.
  */
 private fun driftGhosts(state: ChapterEditorUiState.Editing): List<TimelineChapter> {
     val ready = state.drift?.preview as? DriftPreview.Ready ?: return []
-    return ready.corrected.mapIndexed { index, chapter ->
-        TimelineChapter(id = chapter.id, number = index + 1, startMs = chapter.startTime)
+    return ready.corrected.numbered().map { [chapter, number] ->
+        TimelineChapter(id = chapter.id, number = number, startMs = chapter.startTime)
     }
 }
 

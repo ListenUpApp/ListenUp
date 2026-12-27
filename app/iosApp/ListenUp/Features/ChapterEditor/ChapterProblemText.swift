@@ -1,6 +1,15 @@
 import Foundation
 import Shared
 
+/// The editor's header line: the book and how many chapters it is said to have.
+enum ChapterEditorSubtitle {
+    /// The count every other surface shows, left out when there is nothing to count: a book of merged parts alone.
+    static func text(bookTitle: String, chapterCount: Int) -> String {
+        guard chapterCount > 0 else { return bookTitle }
+        return String(format: String(localized: "chapter_editor.subtitle"), bookTitle, chapterCount)
+    }
+}
+
 /// Turns a refused chapter set into a sentence that points at a row.
 enum ChapterProblemText {
     /// Says which chapter is wrong, in the number the reader can actually see, or by its title when it has none.

@@ -239,6 +239,14 @@ struct ChapterEditorTests {
         #expect(!MarkerEdit.accepts(String(repeating: "🙂", count: MarkerEdit.maxNameLength / 2 + 1)))
     }
 
+    // MARK: - The header
+
+    @Test func theHeaderLeavesOutACountOfNothing() {
+        #expect(ChapterEditorSubtitle.text(bookTitle: "The Long Orbit", chapterCount: 11)
+            == "The Long Orbit · 11 chapters")
+        #expect(ChapterEditorSubtitle.text(bookTitle: "The Long Orbit", chapterCount: 0) == "The Long Orbit")
+    }
+
     // MARK: - A refused save
 
     /// ⛔ The row's own number, not its index in the problem list. A refused save is only useful if
