@@ -125,6 +125,21 @@ class HtmlAudioPlayerPartEndTest :
             }
         }
 
+        test("Play at the end of a part starts it over too when its file is shorter than the book says") {
+            withPlayer(part = partTo(FILE_MS), missingMs = 40L) {
+                player.seekTo(INSIDE_THE_FILE_MS)
+                player.play()
+                player.awaitState(PlaybackState.Playing)
+                player.awaitState(PlaybackState.Paused)
+                delay(LANDS_MS)
+                player.positionMs.value shouldBe FILE_MS - 1
+
+                player.play()
+                player.positionMs.value shouldBe PART_START_MS
+                player.awaitState(PlaybackState.Playing)
+            }
+        }
+
         test("a part that goes on as the book plays past the end it had") {
             withPlayer(part = partTo(INSIDE_THE_FILE_MS)) {
                 player.seekTo(700L)
