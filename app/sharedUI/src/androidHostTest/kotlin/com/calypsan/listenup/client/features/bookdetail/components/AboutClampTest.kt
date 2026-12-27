@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,7 +12,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,28 +35,35 @@ class AboutClampTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    /** One line of `bodyMedium` at the text size shown. */
+    private var line = 0.dp
     private val long = List(40) { "A sentence that keeps the synopsis going." }.joinToString(" ")
 
     private fun set(
         description: String,
         collapsedLines: Int?,
+        fontScale: Float = 1f,
     ) {
         composeRule.setContent {
             MaterialTheme {
-                AboutSection(
-                    description = description,
-                    genres = [],
-                    tags = [],
-                    moods = [],
-                    isLoadingTags = false,
-                    isCard = true,
-                    collapsedLines = collapsedLines,
-                    isDescriptionExpanded = false,
-                    onToggleDescriptionExpanded = {},
-                    onGenreClick = null,
-                    onTagClick = {},
-                    onMoodClick = {},
-                )
+                val density = Density(LocalDensity.current.density, fontScale)
+                line = with(density) { 20.sp.toDp() }
+                CompositionLocalProvider(LocalDensity provides density) {
+                    AboutSection(
+                        description = description,
+                        genres = [],
+                        tags = [],
+                        moods = [],
+                        isLoadingTags = false,
+                        isCard = true,
+                        collapsedLines = collapsedLines,
+                        isDescriptionExpanded = false,
+                        onToggleDescriptionExpanded = {},
+                        onGenreClick = null,
+                        onTagClick = {},
+                        onMoodClick = {},
+                    )
+                }
             }
         }
         // The Markdown renderer parses off the main thread: wait until the text itself is drawn.
@@ -74,6 +85,15 @@ class AboutClampTest {
         val clamp = composeRule.onNodeWithTag(ABOUT_CLAMP_TAG).getUnclippedBoundsInRoot()
         val text = composeRule.onNodeWithText(long.take(12), substring = true).getUnclippedBoundsInRoot()
         assertTrue(clamp.bottom - text.top >= FOUR_LINES, "only ${clamp.bottom - text.top} of text shows")
+    }
+
+    @Test
+    fun `larger text doesn't cost it a line`() {
+        // Android enlarges large sizes less than small ones: twice a line is more than a line of twice the size.
+        set(long, collapsedLines = 4, fontScale = 1.5f)
+        val clamp = composeRule.onNodeWithTag(ABOUT_CLAMP_TAG).getUnclippedBoundsInRoot()
+        val text = composeRule.onNodeWithText(long.take(12), substring = true).getUnclippedBoundsInRoot()
+        assertTrue(clamp.bottom - text.top >= line * 4 - 1.dp, "only ${clamp.bottom - text.top} of text shows")
     }
 
     @Test

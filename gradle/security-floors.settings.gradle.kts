@@ -8,13 +8,17 @@
 // classpaths no project declares into: the plugin classpath (AGP), Android lint's tool classpath,
 // the KSP processor classpaths (Room's compiler), and the Swift Export worker. A constraint only
 // reaches a configuration it is declared on; this rule reaches every configuration that resolves.
-// It only ever raises a version, and keeps guava's -android / -jre flavour.
+// It only ever raises a version, and keeps guava's -android / -jre flavour. A library whose own
+// releases have stopped is replaced by its maintained fork instead.
 //
 // Remove an entry once nothing in the tree resolves below its floor without it.
 
 // Everything lives inside the action: Gradle isolates it for the configuration cache, so it may not
 // reference this script object.
 gradle.lifecycle.beforeProject {
+    // The three Bouncy Castle modules must stay on one version. Pulled by AGP 9.5 and its lint (1.80.2).
+    val bouncyCastle = "1.85" to "CVE-2026-12860: RSA PKCS#1 verification skips hash bytes, fixed in Bouncy Castle 1.85"
+
     // "group:name" to (floor version, reason).
     val securityFloors =
         mapOf(
@@ -30,6 +34,21 @@ gradle.lifecycle.beforeProject {
             // worker. No stable Kotlin release moves past it yet.
             "io.opentelemetry:opentelemetry-api" to
                 ("1.67.0" to "GHSA-ccrj-gw8r-854m: quadratic tracestate parsing, fixed in opentelemetry-api 1.67.0"),
+            "org.bouncycastle:bcprov-jdk18on" to bouncyCastle,
+            "org.bouncycastle:bcpkix-jdk18on" to bouncyCastle,
+            "org.bouncycastle:bcutil-jdk18on" to bouncyCastle,
+        )
+
+    // "group:name" to (replacement, reason).
+    val maintainedForks =
+        mapOf(
+            // Pulled at 1.7.1 by detekt's Kotlin analysis API. org.lz4 stopped at 1.8.1; the fork keeps its
+            // packages and classes.
+            "org.lz4:lz4-java" to
+                (
+                    "at.yawk.lz4:lz4-java:1.11.4" to
+                        "CVE-2026-106451 and seven older advisories, fixed only in the at.yawk fork, by 1.11.4"
+                ),
         )
 
     // The numeric release of a version: "33.3.1-android" -> [33, 3, 1].
@@ -49,6 +68,11 @@ gradle.lifecycle.beforeProject {
 
     fun Configuration.applySecurityFloors() {
         resolutionStrategy.eachDependency {
+            maintainedForks["${requested.group}:${requested.name}"]?.let { (fork, reason) ->
+                useTarget(fork)
+                because(reason)
+                return@eachDependency
+            }
             val (floor, reason) = securityFloors["${requested.group}:${requested.name}"] ?: return@eachDependency
             val requestedVersion = requested.version
             if (requestedVersion != null && isBelow(requestedVersion, floor)) {

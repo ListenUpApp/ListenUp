@@ -42,6 +42,9 @@ protocol EngineInstructionSource {
 /// Where the coordinator reports engine facts. `@MainActor`, like `PlaybackProgressReporting`. Every fact about a
 /// book carries the generation of the `.load` the coordinator is executing; the route is not about a book.
 protocol EngineFactReporting {
+    /// The coordinator let go of the audio it had, whose last place it has reported, and takes the load prepared as
+    /// `audioId`. Named by the audio, not the generation: a load can be taken after the next was sent.
+    func audioTaken(_ audioId: Int64)
     func phase(_ phase: EnginePhaseFact, generation: EngineLoadGeneration)
     func position(ms: Int64, generation: EngineLoadGeneration)
     func rate(_ rate: Float, generation: EngineLoadGeneration)

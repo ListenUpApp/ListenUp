@@ -1,0 +1,113 @@
+package com.calypsan.listenup.client.features.tv
+
+import com.calypsan.listenup.client.domain.model.BookDetail
+import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.features.seriesdetail.Cosmere
+import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
+import com.calypsan.listenup.client.presentation.bookdetail.BookSeriesPath
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
+import com.calypsan.listenup.core.BookId
+import com.calypsan.listenup.core.FolderId
+import com.calypsan.listenup.core.LibraryId
+import com.calypsan.listenup.core.Timestamp
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+
+private const val SERIES = "era1"
+
+/** What a book's page on a television says about the series the book belongs to. */
+class TvBookContentTest :
+    FunSpec({
+        fun numbered(vararg numbers: String?): List<BookListItem> =
+            numbers.mapIndexed { index, number ->
+                Cosmere.book("b$index", "Book $index", SERIES, sequence = null).copy(
+                    series =
+                        [
+                            BookSeries(
+                                seriesId = SERIES,
+                                seriesName = "Era One",
+                                sequence = number?.toDouble(),
+                            ),
+                        ],
+                )
+            }
+
+        fun page(books: List<BookListItem>): SeriesDetailUiState.Ready =
+            Cosmere.parentPage().copy(seriesId = SERIES, books = books, finishedBookIds = emptySet())
+
+        fun seriesOf(
+            series: SeriesDetailUiState,
+            isComplete: Boolean = false,
+        ) = book("b1", isComplete).onTelevision(series).series.shouldNotBeNull()
+
+        fun TvBookSeries.ids() = others.map { it.book.id }
+
+        test("the other books keep their order, without the one the page is about") {
+            seriesOf(page(numbered("1", "2", "3"))).ids() shouldContainExactly ["b0", "b2"]
+        }
+
+        test("after a finished book the next one comes first") {
+            seriesOf(page(numbered("1", "2", "3")), isComplete = true).ids() shouldContainExactly ["b2", "b0"]
+        }
+
+        test("a complete series says how many there are") {
+            seriesOf(page(numbered("1", "2", "3"))).total shouldBe 3
+        }
+
+        test("a library with gaps doesn't: Book 7 of 2 helps nobody") {
+            seriesOf(page(numbered("1", "7"))).total.shouldBeNull()
+        }
+
+        test("nor does one with an unnumbered book or a half") {
+            seriesOf(page(numbered("1", "2", null))).total.shouldBeNull()
+            seriesOf(page(numbered("0.5", "1", "2"))).total.shouldBeNull()
+        }
+
+        test("until the series is there, its name and the book's number are") {
+            val series = seriesOf(SeriesDetailUiState.Loading)
+            series.name shouldBe "Era One"
+            series.number shouldBe "2"
+            series.total.shouldBeNull()
+            series.others.shouldBeEmpty()
+        }
+
+        test("a finished sub-series keeps its books: a television has nothing to unfold") {
+            Cosmere.parentPage().cells().map { it.book.id to it.under } shouldContainExactly
+                [
+                    "fe" to TvUnder.Place("1", "era1"),
+                    "hoa" to TvUnder.Place("3", "era1"),
+                    "el" to TvUnder.Place("1", "elantris"),
+                    "wb" to null,
+                ]
+        }
+
+        test("the page of another series is not mistaken for this one's") {
+            seriesOf(page(numbered("1", "2")).copy(seriesId = "elsewhere")).others.shouldBeEmpty()
+        }
+    })
+
+private fun book(
+    id: String,
+    isComplete: Boolean,
+) = BookDetailUiState.Ready(
+    book =
+        BookDetail(
+            id = BookId(id),
+            libraryId = LibraryId("lib"),
+            folderId = FolderId("folder"),
+            title = "The Well of Ascension",
+            authors = [],
+            narrators = [],
+            duration = 1_000L,
+            coverPath = null,
+            addedAt = Timestamp(0L),
+            updatedAt = Timestamp(0L),
+        ),
+    isComplete = isComplete,
+    seriesPaths = [BookSeriesPath(seriesId = SERIES, seriesName = "Era One", sequence = "2", ancestors = [])],
+)

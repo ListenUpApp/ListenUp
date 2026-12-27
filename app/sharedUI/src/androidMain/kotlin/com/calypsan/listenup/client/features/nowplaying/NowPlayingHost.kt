@@ -260,11 +260,11 @@ private fun FloatingToolbar(
  * [NowPlayingHost] on a television: its own player when it is open, and the toolbar over the pages that have not got a
  * layout for a television yet.
  *
- * @param isHomeShowing Whether Home is up, which shows the playing book itself.
+ * @param showsPlayerItself Whether the page that is up has its own way to the playing book.
  */
 @Composable
 internal fun TvNowPlayingHost(
-    isHomeShowing: Boolean,
+    showsPlayerItself: Boolean,
     isReaderShowing: Boolean,
     onNavigateToContributor: (String) -> Unit,
     navigation: PlayerNavigation,
@@ -279,7 +279,7 @@ internal fun TvNowPlayingHost(
     PlayerEventsEffect(viewModel = viewModel, navigation = navigation)
 
     Box(Modifier.fillMaxSize()) {
-        if (!isHomeShowing && !isReaderShowing) {
+        if (!showsPlayerItself && !isReaderShowing) {
             FloatingToolbar(
                 viewModel = viewModel,
                 state = state,

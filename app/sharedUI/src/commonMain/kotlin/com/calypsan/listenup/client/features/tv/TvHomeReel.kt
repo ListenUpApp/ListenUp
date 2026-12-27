@@ -196,7 +196,7 @@ private fun BoxScope.PlaySign() {
 
 /** How far along a waiting book is, on a dark bed so that it shows on any cover. */
 @Composable
-private fun BoxScope.CoverBar(progress: Float) {
+internal fun BoxScope.CoverBar(progress: Float) {
     val bed = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.82f)
     Box(
         Modifier

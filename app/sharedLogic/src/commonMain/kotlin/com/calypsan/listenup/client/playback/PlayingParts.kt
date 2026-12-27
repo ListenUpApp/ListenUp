@@ -45,6 +45,9 @@ class PlayingParts internal constructor(
     private val prepared = atomic(emptyMap<Long, Prepared>())
     private val lastId = atomic(0L)
 
+    /** The audio the player was sent and hasn't taken yet: it still has what it had. */
+    private val onItsWay = atomic<Sent?>(null)
+
     /** The part the loaded book is played as; null when it is the book itself, or nothing is loaded. */
     val loaded: StateFlow<PlayingPart?>
         field = MutableStateFlow<PlayingPart?>(null)
@@ -113,6 +116,15 @@ class PlayingParts internal constructor(
     }
 
     /**
+     * The audio that was [prepared] as [audioId] is sent to a player that takes it a moment later. Until it does
+     * ([handOver]), what still sounds says nothing against the listener's choice.
+     */
+    internal fun sent(audioId: Long) {
+        val given = prepared.value[audioId] ?: return
+        onItsWay.value = Sent(audioId, given.audio.bookId)
+    }
+
+    /**
      * The player gets the audio that was [prepared] as [audioId], now. [silence] stops what it has, and is asked for only
      * when that goes by another name: its last place is still one in what it was. What lands is also what is loaded,
      * unless the listener has chosen something since it was prepared.
@@ -121,6 +133,8 @@ class PlayingParts internal constructor(
         audioId: Long,
         silence: () -> Unit = {},
     ) {
+        // Not when a later one has been sent since: that is still on its way.
+        onItsWay.update { sent -> sent?.takeIf { it.audioId > audioId } }
         val given = prepared.getAndUpdate { it - audioId }[audioId] ?: return
         if (held.value?.part?.entryId != given.audio.part?.entryId) silence()
         held.value = given.audio
@@ -144,9 +158,11 @@ class PlayingParts internal constructor(
 
     /**
      * The player sounds as something of [bookId] other than what was chosen, whose load came to nothing: what sounds is
-     * what is loaded. Answers whether the choice gave way; one that is what sounds is awaited no longer.
+     * what is loaded. Answers whether the choice gave way; one that is what sounds is awaited no longer, and one whose
+     * audio is on its way to the player ([sent]) stands.
      */
     internal fun giveWay(bookId: BookId): Boolean {
+        if (onItsWay.value?.bookId == bookId) return false
         val audio = held.value?.takeIf { it.bookId == bookId } ?: return false
         if (choice.value?.isSameAs(audio) == true) {
             choice.update { it?.copy(isAwaited = false) }
@@ -176,7 +192,13 @@ private data class PlayedAs(
     fun isSameAs(other: PlayedAs): Boolean = bookId == other.bookId && part?.entryId == other.part?.entryId
 }
 
-/** Audio on its way to the player, and how often the listener had chosen something by then. */
+/** Audio sent to the player, which hasn't taken it yet. */
+private data class Sent(
+    val audioId: Long,
+    val bookId: BookId,
+)
+
+/** Audio prepared for the player, and how often the listener had chosen something by then. */
 private data class Prepared(
     val audio: PlayedAs,
     val choicesBefore: Int,

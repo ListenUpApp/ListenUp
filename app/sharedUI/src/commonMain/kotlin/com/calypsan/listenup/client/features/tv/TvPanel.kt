@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.tv
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,7 +47,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -54,7 +57,11 @@ import com.calypsan.listenup.client.design.util.PlatformBackHandler
 
 private val PanelWidth = 410.dp
 private val WiderPanel = 450.dp
-private const val LARGE_TEXT = 1.2f
+private val ReadingPanel = 480.dp
+
+/** What scrolls in a panel shows this much of what comes next. */
+private val ScrollMargin = 24.dp
+internal const val LARGE_TEXT = 1.2f
 private const val SCRIM = 0.62f
 
 /**
@@ -65,7 +72,9 @@ private const val SCRIM = 0.62f
  *
  * @param under A line under the title, read here so that only it changes when its words do.
  * @param note Something worth knowing, at the bottom.
+ * @param isForReading Whether it holds a text rather than choices, which takes more room.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvPanel(
     isOpen: Boolean,
@@ -73,6 +82,7 @@ internal fun TvPanel(
     onClose: () -> Unit,
     under: (@Composable () -> String)? = null,
     note: String? = null,
+    isForReading: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = isOpen, onBack = onClose)
@@ -88,8 +98,15 @@ internal fun TvPanel(
                         .animateEnterExit(slideInHorizontally { it }, slideOutHorizontally { it })
                         .fillMaxHeight()
                         // Larger words need a wider place.
-                        .width(if (LocalDensity.current.fontScale > LARGE_TEXT) WiderPanel else PanelWidth)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .width(
+                            if (isForReading) {
+                                ReadingPanel
+                            } else if (isLargeText()) {
+                                WiderPanel
+                            } else {
+                                PanelWidth
+                            },
+                        ).background(MaterialTheme.colorScheme.surfaceContainer)
                         .semantics { paneTitle = title }
                         .onKeyEvent { event ->
                             val isLeft = event.key == Key.DirectionLeft && event.type == KeyEventType.KeyDown
@@ -109,11 +126,14 @@ internal fun TvPanel(
                         modifier = Modifier.padding(start = 10.dp),
                     )
                 }
-                Column(
-                    modifier = Modifier.weight(1f).padding(top = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(PadGap),
-                    content = content,
-                )
+                val margin = with(LocalDensity.current) { ScrollMargin.toPx() }
+                CompositionLocalProvider(LocalBringIntoViewSpec provides remember(margin) { ClearOfEdges(margin) }) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(top = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(PadGap),
+                        content = content,
+                    )
+                }
                 if (note != null) {
                     Text(
                         text = note,
@@ -127,7 +147,12 @@ internal fun TvPanel(
     }
 }
 
-/** One choice in a panel, or in any list. [under] says what choosing it does, where the name doesn't. */
+/**
+ * One choice in a panel, or in any list.
+ *
+ * @param under What choosing it does, where the name doesn't say.
+ * @param end A few words at its far end.
+ */
 @Composable
 internal fun TvListRow(
     text: String,
@@ -135,6 +160,7 @@ internal fun TvListRow(
     modifier: Modifier = Modifier,
     under: String? = null,
     icon: ImageVector? = null,
+    end: String? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val isFocused by interactions.collectIsFocusedAsState()
@@ -155,10 +181,11 @@ internal fun TvListRow(
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(text, style = TvText.body, color = content)
             if (under != null) Text(under, style = TvText.small, color = content.copy(alpha = UNDER_ALPHA))
         }
+        if (end != null) Text(end, style = TvText.small, color = content)
     }
 }
 

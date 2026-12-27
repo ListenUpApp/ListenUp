@@ -186,6 +186,38 @@ class BookDetailViewModelOverlayTest :
             }
         }
 
+        test("taking the book off a shelf asks for that shelf and that book") {
+            runTest {
+                val f = BookDetailFixture()
+                val vm = watch(f.build())
+                vm.loadBook("book-1")
+                advanceUntilIdle()
+
+                vm.removeBookFromShelf("shelf-1")
+                advanceUntilIdle()
+
+                f.takenOffShelves shouldBe ["shelf-1" to "book-1"]
+                vm.ready().isAddingToShelf shouldBe false
+                vm.ready().shelfError shouldBe null
+            }
+        }
+
+        test("a refused removal from a shelf says why") {
+            runTest {
+                val f = BookDetailFixture()
+                f.takeOffShelfResult = AppResult.Failure(ValidationError(message = "That shelf is gone."))
+                val vm = watch(f.build())
+                vm.loadBook("book-1")
+                advanceUntilIdle()
+
+                vm.removeBookFromShelf("shelf-1")
+                advanceUntilIdle()
+
+                vm.ready().shelfError shouldBe "That shelf is gone."
+                vm.ready().isAddingToShelf shouldBe false
+            }
+        }
+
         test("moving to another book closes everything that was open on the first") {
             runTest {
                 val f = BookDetailFixture()

@@ -69,9 +69,11 @@ extension PlayerCoordinator {
             system.clear()
             return
         }
-        // Title = the book, artist = the chapter, album = the author, as Android's card and the browser say it.
-        system.update(.chapterScoped(
-            title: bookTitle,
+        // Title = the book, or the part of it that plays, artist = the chapter, album = the author, as Android's card
+        // and the browser say it.
+        let part = heldPart
+        var info = NowPlayingInfo.chapterScoped(
+            title: part?.name ?? bookTitle,
             artist: NowPlayingInfo.chapterName(
                 title: chapterTitle, number: chapterIndex + 1, isWholeBook: chapterRows.isEmpty),
             album: authorName,
@@ -86,6 +88,8 @@ extension PlayerCoordinator {
             rate: isPlaying ? Double(playbackSpeed) : 0,
             defaultRate: Double(playbackSpeed),
             artworkPath: coverPath
-        ))
+        )
+        if let part { info.hasNextChapter = !part.isAtEnd(positionMs: bookPositionMs) }
+        system.update(info)
     }
 }

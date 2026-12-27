@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import androidx.media3.common.Player
+import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 
 /**
  * The playback state a session callback needs from the service that owns the players.
@@ -44,3 +45,26 @@ internal interface PlaybackTransport {
 /** The nearest place to [bookPositionMs] that a command may move to: inside the part that plays, if one does. */
 internal fun PlaybackTransport.withinPart(bookPositionMs: Long): Long =
     playingPart()?.clamp(bookPositionMs) ?: bookPositionMs
+
+/**
+ * Where the player is in the book of [timeline], of which it plays [part], or all of it when that is null.
+ *
+ * A file can be shorter than the book says. A part that ends with such a file comes to rest where the file really ends,
+ * which is short of the part's own end, yet nothing more of the part is left to hear: it is at its end there. Only a
+ * player at rest is read so, because the length of some files is a guess, and the sound can run past it.
+ */
+internal fun Player.placeIn(
+    timeline: PlaybackTimeline,
+    part: PlayingPart?,
+): Long {
+    val placeMs = timeline.toBookPosition(currentMediaItemIndex, currentPosition)
+    if (part == null || playWhenReady || !isAtTheEndOfItsFile()) return placeMs
+    val file = timeline.files.getOrNull(currentMediaItemIndex) ?: return placeMs
+    return if (part.isAtEnd(file.startOffsetMs + file.durationMs)) maxOf(placeMs, part.stopMs) else placeMs
+}
+
+/**
+ * The player takes a seek past the end of a file to its last millisecond. Further on than the file is long, the length was
+ * a guess, and there may be more to hear. An unknown length is not above zero.
+ */
+private fun Player.isAtTheEndOfItsFile(): Boolean = duration > 0 && currentPosition in duration - 1..duration

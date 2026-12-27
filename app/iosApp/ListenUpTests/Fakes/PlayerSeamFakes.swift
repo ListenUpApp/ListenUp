@@ -1,4 +1,5 @@
 import Foundation
+import ListenupContract
 @testable import ListenUp
 @preconcurrency import Shared
 
@@ -83,6 +84,17 @@ actor FakePlaybackEngine: PlaybackEngine {
     }
     func pause() async { didPause = true; commandLog.append("pause"); gate.fire("pause") }
     func seek(toMs positionMs: Int64) async { lastSeekMs = positionMs; commandLog.append("seek"); gate.fire("seek") }
+    private(set) var stopMs: Int64?
+    /// Logged only for a part of a book: an ordinary book's log is what it was before parts.
+    func setStop(atMs positionMs: Int64?) async {
+        stopMs = positionMs
+        if positionMs != nil { commandLog.append("stop") }
+        gate.fire(positionMs.map { "stop-\($0)" } ?? "stop-none")
+    }
+    /// Suspend until the engine has been told to stop at `positionMs`, or with nil to play to the end.
+    func waitForStop(atMs positionMs: Int64?) async {
+        await gate.wait(forKey: positionMs.map { "stop-\($0)" } ?? "stop-none")
+    }
     func setRate(_ newRate: Float) async { lastRate = newRate; gate.fire("setRate") }
     func setVolume(_ volume: Float) async {
         lastVolume = volume; volumeCount += 1; commandLog.append("volume")
@@ -328,6 +340,11 @@ final class FakeEngineFacts: EngineFactReporting {
     /// The load generation each book fact carried, in report order (the route is not about a book).
     private(set) var generations: [EngineLoadGeneration] = []
     private(set) var failureGenerations: [EngineLoadGeneration] = []
+    /// Each load whose audio the coordinator has taken, in order.
+    private(set) var audioTaken: [Int64] = []
+    /// Runs as an audio is taken, for a test that looks at what had been reported by then.
+    var onAudioTaken: ((Int64) -> Void)?
+    func audioTaken(_ audioId: Int64) { audioTaken.append(audioId); onAudioTaken?(audioId) }
     func phase(_ phase: EnginePhaseFact, generation: EngineLoadGeneration) {
         phases.append(phase); generations.append(generation)
     }
@@ -360,7 +377,8 @@ extension ListenUp.PreparedPlayback {
         coverPath: String? = nil,
         chapters: [Chapter] = [],
         localPath: String? = "/a.m4a",
-        streamingUrl: String = ""
+        streamingUrl: String = "",
+        audioId: Int64? = nil
     ) -> ListenUp.PreparedPlayback {
         ListenUp.PreparedPlayback(
             bookTitle: "T", bookAuthor: "A", bookNarrator: "N", coverPath: coverPath,
@@ -368,9 +386,21 @@ extension ListenUp.PreparedPlayback {
             normalizationGainDb: normalizationGainDb, resumePositionMs: resumePositionMs, chapters: chapters,
             timeline: PreparedTimeline(totalDurationMs: durationMs, files: [
                 PreparedFile(localPath: localPath, streamingUrl: streamingUrl, durationMs: durationMs, startOffsetMs: 0)
-            ])
+            ]),
+            audioId: audioId
         )
     }
+}
+
+/// The part the player has, set by the test.
+final class FakeHeldParts: HeldPartProviding {
+    private var receive: (@MainActor () -> Void)?
+    var part: PlayingPart? {
+        didSet { receive?() }
+    }
+
+    func heldPart(of bookId: String) -> PlayingPart? { part.flatMap { $0.bookId.value == bookId ? $0 : nil } }
+    func onChange(_ receive: @escaping @MainActor () -> Void) { self.receive = receive }
 }
 
 /// A coordinator over fakes, plus the fakes a test drives it through and observes it by.
@@ -380,6 +410,7 @@ struct PlayerHarness {
     let progress: FakeProgressReporting
     let instructions: FakeEngineInstructions
     let facts: FakeEngineFacts
+    let heldParts = FakeHeldParts()
     let volume = FakeOutputVolume()
     let clock = ManualClock()
 
@@ -394,7 +425,8 @@ struct PlayerHarness {
         facts = FakeEngineFacts()
         coordinator = PlayerCoordinator(
             instructions: instructions, facts: facts, progress: progress, engine: engine,
-            system: system, skipIntervals: skipIntervals, notificationCenter: notificationCenter,
+            system: system, skipIntervals: skipIntervals, heldParts: heldParts,
+            notificationCenter: notificationCenter,
             outputVolume: volume, clock: clock)
     }
 

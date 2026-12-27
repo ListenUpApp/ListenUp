@@ -2,7 +2,9 @@ package com.calypsan.listenup.web.di
 
 import com.calypsan.listenup.client.playback.AudioPlayer
 import com.calypsan.listenup.client.playback.PlaybackController
+import com.calypsan.listenup.client.playback.PlaybackManager
 import com.calypsan.listenup.client.playback.PlaybackStartGate
+import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.web.playback.HtmlAudioStartGate
 import com.calypsan.listenup.web.playback.HtmlAudioPlayer
 import com.calypsan.listenup.web.playback.WebPlaybackController
@@ -42,7 +44,13 @@ import org.koin.dsl.onClose
  */
 internal val webPlaybackModule: Module =
     module {
-        single { HtmlAudioPlayer() } onClose { it?.releasePlayer() }
+        single {
+            HtmlAudioPlayer(
+                playingPart = {
+                    get<PlaybackManager>().currentBookId.value?.let(get<ProgressTracker>().parts::heldAs)
+                },
+            )
+        } onClose { it?.releasePlayer() }
         single<AudioPlayer> { get<HtmlAudioPlayer>() }
 
         single<PlaybackController> {

@@ -216,6 +216,8 @@ private val EXCUSED =
         // Resolves a local file path for a platform PDF renderer. Web links at the cookie-authed
         // document route and lets the browser stream it — see DocumentsPanel's KDoc.
         "BookDetailViewModel.onOpenDocument",
+        // For a television, which shows shelves without editing them. Web takes a book off on the shelf's own page.
+        "BookDetailViewModel.removeBookFromShelf",
         // Emits navigate-to-sign-in for clients whose sign-in is a screen. Web answers a lapse
         // with a sheet over the page the reader is already on — see ConnectionHealthStore.
         "ConnectionHealthViewModel.signIn",

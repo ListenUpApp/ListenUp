@@ -8,6 +8,7 @@ import com.calypsan.listenup.web.dom.MediaMetadata
 import com.calypsan.listenup.web.dom.MediaSession
 import com.calypsan.listenup.web.dom.features
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.presentation.player.bookPositionInChapterMs
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.web.design.coverUrl
@@ -134,7 +135,7 @@ internal const val MEDIA_SESSION_ARTWORK_PX = 512
  * The `<audio>` element is never in the document ([HtmlAudioPlayer]), so the browser has no UI
  * to attach to on its own — a media key, a lock screen and a Bluetooth button all reach the
  * page only through this API. Like the Android card and the iOS lock screen (spec §5.7), the OS
- * sees the chapter as the track: title = the book, artist = the chapter, album = the author, a
+ * sees the chapter as the track: title = the book, or the part of it that plays, artist = the chapter, album = the author, a
  * chapter-scoped position, and previous / next track = previous / next chapter by the shared rule
  * (§3.3), with next track removed at the last chapter and previous track in a chapterless book (a
  * `null` handler hides the button), where previous would only jump to 0:00. The
@@ -149,6 +150,11 @@ internal fun bindMediaSession(
     scope: CoroutineScope,
 ): () -> Unit {
     val loaded = session.state.map { it as? PlayerUiState.Loaded }
+    // Until the player has something of the book that is shown, what it has is not that book's part.
+    val named =
+        combine(loaded, session.playingPart) { state, part ->
+            state?.let { it to part?.takeIf { held -> held.bookId.value == it.book.id } }
+        }
 
     fun isGoing(): Boolean = (session.state.value as? PlayerUiState.Loaded)?.phase?.isGoing() == true
 
@@ -177,14 +183,14 @@ internal fun bindMediaSession(
     val job =
         scope.launch {
             launch {
-                loaded
-                    .map { state -> state?.let(::TrackInfo) }
+                named
+                    .map { shown -> shown?.let { [state, part] -> TrackInfo(state, part) } }
                     .distinctUntilChanged()
                     .collect { track -> if (track == null) bridge.clear() else bridge.publish(track) }
             }
             launch {
-                loaded
-                    .map { state -> state?.let(::TransportReach) }
+                named
+                    .map { shown -> shown?.let { [state, part] -> TransportReach(state, part) } }
                     .distinctUntilChanged()
                     .collect(::answer)
             }
@@ -228,15 +234,15 @@ private fun PlayerPhase.isGoing(): Boolean =
 
 /**
  * Which chapter moves the loaded book offers the OS: previous goes nowhere in a chapterless book, next at the last
- * chapter.
+ * chapter. In the last chapter of a part next goes to the end of the part, and nowhere from there.
  */
 private data class TransportReach(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
 ) {
-    constructor(state: PlayerUiState.Loaded) : this(
+    constructor(state: PlayerUiState.Loaded, part: PlayingPart?) : this(
         hasPrevious = state.canSkipToPreviousChapter,
-        hasNext = state.canSkipToNextChapter,
+        hasNext = if (part == null) state.canSkipToNextChapter else state.phase != PlayerPhase.Finished,
     )
 }
 
@@ -247,8 +253,8 @@ private data class TrackInfo(
     val authors: String,
     val artworkUrl: String,
 ) {
-    constructor(state: PlayerUiState.Loaded) : this(
-        book = state.book.title,
+    constructor(state: PlayerUiState.Loaded, part: PlayingPart?) : this(
+        book = part?.name ?: state.book.title,
         chapter = surfaceChapterName(state.chapter),
         authors = state.book.authors.joinToString(", ") { it.name },
         artworkUrl = coverUrl(state.book.id, state.book.coverHash, MEDIA_SESSION_ARTWORK_PX),

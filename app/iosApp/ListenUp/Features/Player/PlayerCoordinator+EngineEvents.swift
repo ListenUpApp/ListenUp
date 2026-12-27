@@ -16,6 +16,7 @@ extension PlayerCoordinator {
         if isEngineLoading { return }
         // Nothing is loaded — a late event belongs to the book we just unloaded. Drop it.
         guard let loaded = engineBook else { return }
+        if handledForPart(event) { return }
         switch event {
         case .position(let ms, let rate):
             // A positive-rate sample IS "audio is advancing" — promote a lingering `.buffering` whose
@@ -40,7 +41,7 @@ extension PlayerCoordinator {
             progress.onBookFinished(bookId: loaded.bookId, positionMs: bookPositionMs, durationMs: bookDurationMs)
             enginePhase = .ended
             updateNowPlaying()
-        case .volumeBoostAvailable:
+        case .volumeBoostAvailable, .reachedStop:
             break // Handled above.
         case .failed(let failure):
             // The book played: record its place before letting go of it, as a pause would.
@@ -53,7 +54,7 @@ extension PlayerCoordinator {
     /// Nothing plays behind an error. A failed item leaves the player's rate up, and AVPlayer resumes a stalled
     /// queue, or moves on to the next segment, by itself once the network returns. Stop it, unless a newer load
     /// already owns the player: only Retry or an explicit Play, which prepare the book afresh, start it again.
-    private func stopPlayerBehindFailure() {
+    func stopPlayerBehindFailure() {
         let generation = loadGeneration
         Task {
             guard !isSuperseded(generation) else { return }

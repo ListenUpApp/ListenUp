@@ -38,6 +38,8 @@ extension PlayerCoordinator {
         // Save the outgoing book's place — a switch must not lose it. A paused book already did.
         let hadLoadedBook = engineBook != nil
         if let outgoing = engineBook, isPlaybackActive { reportPaused(outgoing.bookId) }
+        // Only now: until here the audio was still the outgoing one, and its last place is a place in that.
+        if let audioId = prepared.audioId { facts.audioTaken(audioId) }
 
         resetMetadataForSwitch()
         adopt(prepared)
@@ -101,6 +103,7 @@ extension PlayerCoordinator {
 
         await applyGain(from: prepared)
         await engine.setRate(prepared.resumeSpeed)
+        await engine.setStop(atMs: heldPart?.stopMs)
         guard !isSuperseded(generation) else { return }
         if let pendingSeekMs {
             self.pendingSeekMs = nil
@@ -139,6 +142,10 @@ extension PlayerCoordinator {
         // Nothing held (a failure dropped the book): the shared player prepares it afresh, never a `.play` here.
         guard let loaded = engineBook else { return }
         guard !isPlaybackActive else { return }
+        // A headset's or the lock screen's Play knows nothing of parts: from the end of one it starts that over.
+        if let startMs = heldPart?.startsOverAt(positionMs: bookPositionMs, hasEnded: enginePhase == .ended) {
+            await seek(toMs: startMs)
+        }
         // Before the volume is read again: a session left inactive by a long pause still reports the old one.
         await engine.activateSession()
         await engine.play()

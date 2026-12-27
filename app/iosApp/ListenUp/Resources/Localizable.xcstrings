@@ -37170,6 +37170,17 @@
         }
       }
     },
+    "tv.book_and_series": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book %1$@ · %2$@"
+          }
+        }
+      }
+    },
     "tv.cant_play": {
       "extractionState": "manual",
       "localizations": {
@@ -37247,6 +37258,28 @@
         }
       }
     },
+    "tv.couldnt_load": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load this page"
+          }
+        }
+      }
+    },
+    "tv.count_and_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "tv.empty_text": {
       "extractionState": "manual",
       "localizations": {
@@ -37291,6 +37324,28 @@
         }
       }
     },
+    "tv.filter_and_sort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "tv.filter_and_sort_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "tv.finished_label": {
       "extractionState": "manual",
       "localizations": {
@@ -37313,6 +37368,28 @@
         }
       }
     },
+    "tv.in_series": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book %1$@ of %2$d in %3$@"
+          }
+        }
+      }
+    },
+    "tv.in_series_unnumbered": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of %1$@"
+          }
+        }
+      }
+    },
     "tv.left_in_chapter": {
       "extractionState": "manual",
       "localizations": {
@@ -37320,6 +37397,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ left in chapter"
+          }
+        }
+      }
+    },
+    "tv.letter_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jump to letter. Now at %1$@"
           }
         }
       }
@@ -37346,6 +37434,39 @@
         }
       }
     },
+    "tv.loading_books_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        }
+      }
+    },
+    "tv.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        }
+      }
+    },
+    "tv.narrated_and_length": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrated by %1$@ · %2$@"
+          }
+        }
+      }
+    },
     "tv.new_text": {
       "extractionState": "manual",
       "localizations": {
@@ -37353,6 +37474,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Books you haven't started, first in their series"
+          }
+        }
+      }
+    },
+    "tv.none_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books you finish will be here."
+          }
+        }
+      }
+    },
+    "tv.none_in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books you start will be here."
+          }
+        }
+      }
+    },
+    "tv.none_not_started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've started every book."
+          }
+        }
+      }
+    },
+    "tv.nothing_here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing here yet"
+          }
+        }
+      }
+    },
+    "tv.now_playing_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now playing: %1$@. Open the player"
           }
         }
       }
@@ -37379,6 +37555,17 @@
         }
       }
     },
+    "tv.paused_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused: %1$@. Open the player"
+          }
+        }
+      }
+    },
     "tv.place_dropped": {
       "extractionState": "manual",
       "localizations": {
@@ -37401,6 +37588,28 @@
         }
       }
     },
+    "tv.published": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Published %1$@"
+          }
+        }
+      }
+    },
+    "tv.resume_left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume · %1$@ left"
+          }
+        }
+      }
+    },
     "tv.search_hint": {
       "extractionState": "manual",
       "localizations": {
@@ -37412,6 +37621,17 @@
         }
       }
     },
+    "tv.series_and_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Finished"
+          }
+        }
+      }
+    },
     "tv.server_unreachable": {
       "extractionState": "manual",
       "localizations": {
@@ -37419,6 +37639,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't reach your server"
+          }
+        }
+      }
+    },
+    "tv.shelf_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a book and choose Add to shelf."
+          }
+        }
+      }
+    },
+    "tv.shelf_not_saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save that. Try again."
+          }
+        }
+      }
+    },
+    "tv.shelves_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A shelf is your own list of audiobooks. Make one on a phone or the web, and it shows up here."
+          }
+        }
+      }
+    },
+    "tv.shelves_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make and name shelves on a phone or the web."
           }
         }
       }

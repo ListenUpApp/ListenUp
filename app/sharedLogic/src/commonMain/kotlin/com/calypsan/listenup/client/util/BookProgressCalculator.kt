@@ -15,20 +15,25 @@ private val logger = KotlinLogging.logger {}
  */
 suspend fun PlaybackPositionRepository.calculateProgressMap(
     books: List<BookListItem>,
-): Map<BookId, BookProgress.InProgress> =
-    books
-        .mapNotNull { book ->
-            val position =
-                when (val r = get(book.id)) {
-                    is AppResult.Success -> {
-                        r.data
-                    }
+): Map<BookId, BookProgress.InProgress> = progressOf(books).inProgress()
 
-                    is AppResult.Failure -> {
-                        logger.warn { "calculateProgressMap: get(${book.id.value}) failed: ${r.error.message}" }
-                        null
-                    }
+/** Those of these books that are in progress. */
+internal fun Map<BookId, BookProgress>.inProgress(): Map<BookId, BookProgress.InProgress> =
+    entries.mapNotNull { [id, progress] -> (progress as? BookProgress.InProgress)?.let { id to it } }.toMap()
+
+/** How far the listener is with each of [books]. A place that can't be read counts as not started. */
+internal suspend fun PlaybackPositionRepository.progressOf(books: List<BookListItem>): Map<BookId, BookProgress> =
+    books.associate { book ->
+        val position =
+            when (val r = get(book.id)) {
+                is AppResult.Success -> {
+                    r.data
                 }
-            val progress = BookProgress.of(position?.positionMs, book.duration, position?.isFinished == true)
-            (progress as? BookProgress.InProgress)?.let { book.id to it }
-        }.toMap()
+
+                is AppResult.Failure -> {
+                    logger.warn { "progressOf: get(${book.id.value}) failed: ${r.error.message}" }
+                    null
+                }
+            }
+        book.id to BookProgress.of(position?.positionMs, book.duration, position?.isFinished == true)
+    }

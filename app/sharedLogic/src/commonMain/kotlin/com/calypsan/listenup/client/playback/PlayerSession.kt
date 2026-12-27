@@ -846,6 +846,7 @@ class PlayerSession(
                     engine.pause()
                 }
             }
+            soundOutsideTheApp.dismissed()
         }
     }
 
