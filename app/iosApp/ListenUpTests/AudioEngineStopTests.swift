@@ -35,6 +35,17 @@ struct AudioEngineStopTests {
         return ends
     }
 
+    /// Play until the player stops itself at `stopMs`, then pause it as the coordinator does.
+    private static func play(_ engine: AudioEngine, toStopAtMs stopMs: Int64) async throws {
+        await engine.setStop(atMs: stopMs)
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasStoppedItself }
+        try #require(await engine.hasStoppedItself)
+        // The end is reported right after the pause.
+        try await Task.sleep(for: .milliseconds(200))
+        await engine.pause()
+    }
+
     // MARK: - Where the stop is put
 
     @Test("An ordinary book's files keep their ends, and its queue moves on")
@@ -314,6 +325,81 @@ struct AudioEngineStopTests {
         await engine.setStop(atMs: nil)
         await engine.play()
         #expect(await engine.liftedStopMs == nil)
+
+        let ended = try #require(await engine.playingItemId)
+        await engine.handle(.itemEnded(ended, atStop: false))
+        #expect(await Self.ends(engine) == [.ended])
+    }
+
+    // MARK: - Going on as the book after a pause at the stop
+
+    /// Whether the stop goes before the move and Play, or only after both.
+    @Test(
+        "Going on from a part that ended with its file plays the next file, whatever length the book gives the first",
+        arguments: [2_000, 2_050] as [Int64], [true, false])
+    func keepsPlaying(statedMs: Int64, stopGoesFirst: Bool) async throws {
+        let files = try Self.files(2, statedMs: statedMs)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 1_500))
+        try await Self.play(engine, toStopAtMs: statedMs - 1)
+
+        if stopGoesFirst { await engine.setStop(atMs: nil) }
+        await engine.seek(toMs: statedMs - 1)
+        await engine.play()
+        if !stopGoesFirst { await engine.setStop(atMs: nil) }
+
+        var isPlayingOn = false
+        await awaitUntil(timeout: .seconds(10)) {
+            isPlayingOn = await ((statedMs + 100)..<(statedMs + 1_800)).contains(engine.positionMs)
+            return isPlayingOn
+        }
+        #expect(isPlayingOn)
+        #expect(await Self.ends(engine).contains(.ended) == false)
+    }
+
+    @Test("Going on from the end of the book's last part ends the book, once")
+    func keepsPlayingAtTheBooksEnd() async throws {
+        let files = try Self.files(2)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 3_500))
+        try await Self.play(engine, toStopAtMs: 3_999)
+
+        await engine.setStop(atMs: nil)
+        await engine.seek(toMs: 3_999)
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasRunOut }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await Self.ends(engine).filter { $0 == .ended }.count == 1)
+    }
+
+    @Test("A book that went on from its last part still finishes")
+    func lastPartGoesOnAndFinishes() async throws {
+        let files = try Self.files(2)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 3_000))
+        await engine.setStop(atMs: 3_999)
+        await engine.play()
+        await engine.setStop(atMs: nil)
+        #expect(await engine.liftedStopMs == 3_999)
+
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasRunOut }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await Self.ends(engine).filter { $0 == .ended }.count == 1)
+    }
+
+    /// The end arrives while the queue still holds the item, far from where either the book or the file says it is.
+    @Test("Nor does a wrong length keep such a book from finishing")
+    func lastPartFinishesDespiteAWrongLength() async throws {
+        let files = try Self.files(1, statedMs: 10_000)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 100))
+        await engine.setStop(atMs: 9_999)
+        await engine.play()
+        await engine.setStop(atMs: nil)
 
         let ended = try #require(await engine.playingItemId)
         await engine.handle(.itemEnded(ended, atStop: false))
