@@ -48,6 +48,13 @@ data class PlayingPart(
     /** Whether the player has reached the end. */
     fun isAtEnd(positionMs: Long): Boolean = positionMs >= stopMs
 
+    /**
+     * Whether a player that breaks at [failedAtMs] has played all there is to hear of the part: it ends with the book,
+     * and [failedAtMs] is in the book's last second.
+     */
+    fun isHeardOut(failedAtMs: Long): Boolean =
+        endsInCredits && FinishedPolicy.failureEndsBook(positionMs = failedAtMs, durationMs = bookDurationMs)
+
     /** The nearest place in the part. */
     fun clamp(positionMs: Long): Long = positionMs.coerceIn(startMs, stopMs)
 

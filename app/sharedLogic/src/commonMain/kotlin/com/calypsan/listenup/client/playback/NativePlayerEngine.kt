@@ -49,8 +49,8 @@ class NativePlayerEngine internal constructor(
     private val scope: CoroutineScope,
     /** Prepare asking the server to transcode whatever the device declared; null never falls back. */
     private val prepareTranscoded: (suspend (BookId, PlaybackStart) -> AppResult<PreparedPlayback>)? = null,
-    /** Told the audio that goes to Swift, by its [PreparedPlayback.audioId]. */
-    private val onAudioGiven: (audioId: Long) -> Unit = {},
+    /** What the audio is played as: Swift's player has a load's from when it takes it ([onAudioTaken]), not before. */
+    val parts: PlayingParts = PlayingParts(),
 ) : PlayerEngine {
     private val commandChannel = Channel<EngineCommand>(Channel.UNLIMITED)
 
@@ -161,7 +161,7 @@ class NativePlayerEngine internal constructor(
         bookId: BookId,
         prepared: PreparedPlayback,
     ) {
-        prepared.audioId?.let(onAudioGiven)
+        prepared.audioId?.let(parts::sent)
         restartFrom = null
         isListening = false
         dropRecoveryGeneration = null
@@ -345,6 +345,14 @@ class NativePlayerEngine internal constructor(
         send(EngineCommand.Stop)
         generation++
         unload()
+    }
+
+    /**
+     * Swift let go of the audio it had, once it had reported its last place, and takes that of the load prepared as
+     * [audioId]. Named by the audio and not by the load's generation: Swift can take a load after the next was sent.
+     */
+    fun onAudioTaken(audioId: Long) {
+        parts.handOver(audioId)
     }
 
     // ── Facts Swift pushes in (plain, non-suspend: callable from the main actor without a bridge await) ──

@@ -48,6 +48,12 @@ actor AudioEngine: PlaybackEngine {
     var pendingSeekWithinSegmentMs: Int64?
 
     var timeObserver: Any?
+    /// Where the book that is loaded stops short of its end, or nil: see `AudioEngine+Stop.swift`.
+    var stopMs: Int64?
+    /// The item that ends at `stopMs`, while the queue holds it.
+    var stopItem: AVPlayerItem?
+    /// The item a stop was taken off while it played, and where that was: it may have ended there unnoticed.
+    var liftedStop: (item: AVPlayerItem, stopMs: Int64)?
     var endObserver: NSObjectProtocol?
     /// Observes `failedToPlayToEndTimeNotification`: AVFoundation dropping an item without failing its status.
     var failedToPlayObserver: NSObjectProtocol?
@@ -148,6 +154,8 @@ actor AudioEngine: PlaybackEngine {
             continuation.yield(.failed(.couldNotStart(detail: "no audio")))
             return false
         }
+        // The outgoing book's stop, which means nothing in this one.
+        dropStop()
         self.segments = segments
         isPlayRequested = false
         pendingStartFailure = nil
@@ -259,13 +267,16 @@ actor AudioEngine: PlaybackEngine {
         }
         decodeRecovery.begin(atMs: positionMs)
         let withinSegmentMs = max(0, positionMs - segments[targetIndex].offsetMs)
-        if currentSegmentIndex == targetIndex {
+        let hadStoppedItself = hasStoppedItself
+        // A failed item takes no seek, so a place in it needs a fresh one.
+        if currentSegmentIndex == targetIndex, player.currentItem?.status != .failed {
             player.seek(
                 to: CMTime(value: withinSegmentMs, timescale: 1000),
                 toleranceBefore: .zero, toleranceAfter: .zero
             )
+            if hadStoppedItself { player.rate = rate }
         } else {
-            let wasPlaying = player.rate > 0
+            let wasPlaying = player.rate > 0 || hadStoppedItself
             pendingSeekWithinSegmentMs = withinSegmentMs > 0 ? withinSegmentMs : nil
             rebuildQueue(fromSegment: targetIndex)
             if wasPlaying { player.rate = rate }
@@ -317,6 +328,7 @@ actor AudioEngine: PlaybackEngine {
             player.removeTimeObserver(timeObserver)
             self.timeObserver = nil
         }
+        dropStop()
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
             self.endObserver = nil
@@ -379,6 +391,7 @@ actor AudioEngine: PlaybackEngine {
     func rebuildQueue(fromSegment startIndex: Int) -> Bool {
         player.removeAllItems()
         retiredItems = queue.map(\.item)
+        liftedStop = nil
         queue = (startIndex..<segments.count).map { index in
             let item = AVPlayerItem(url: segments[index].url)
             // Attached HERE because this is the only place items are created — every
@@ -396,6 +409,7 @@ actor AudioEngine: PlaybackEngine {
             }
             player.insert(entry.item, after: nil)
         }
+        placeStop()
         return true
     }
 }

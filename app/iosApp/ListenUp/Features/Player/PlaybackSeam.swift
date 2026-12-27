@@ -14,6 +14,9 @@ nonisolated protocol PlaybackEngine: Sendable {
     func play() async
     func pause() async
     func seek(toMs positionMs: Int64) async
+    /// Stop by itself at `positionMs`, a whole-book position, and emit `.reachedStop`; nil for a book that plays to its
+    /// end. Each `load` starts without one. A `seek` or `play` from there plays on.
+    func setStop(atMs positionMs: Int64?) async
     func setRate(_ newRate: Float) async
     /// Linear output gain 0.0...1.0. Used for the sleep-timer fade-out.
     func setVolume(_ volume: Float) async
@@ -86,6 +89,8 @@ nonisolated struct PreparedPlayback: Sendable {
     /// after a re-scrape instead of serving the stale id-stable local file. `var`-with-default like the
     /// fields above so existing fakes/tests compile unchanged; only the Kotlin mapping populates it.
     var coverHash: String?
+    /// Names this audio to the shared player once the coordinator has taken it (`EngineFactReporting.audioTaken`).
+    var audioId: Int64?
 }
 
 nonisolated struct PreparedTimeline: Sendable {
@@ -136,6 +141,16 @@ protocol PlaybackProgressReporting {
     /// Blocking critical save — used on pause, seek, and app backgrounding. A place inside the end credits of
     /// `durationMs` finishes the book (the shared tracker decides).
     func savePositionNow(bookId: String, positionMs: Int64, durationMs: Int64) async
+}
+
+/// The part of a book the player has, when it isn't the book itself: where the audio stops, and what it is called.
+///
+/// Asked for each time it matters, because the listener can go on with the audio as something else without a load.
+protocol HeldPartProviding {
+    /// The part the player has `bookId` as; nil for the book itself, or when it has another book.
+    func heldPart(of bookId: String) -> PlayingPart?
+    /// Call `receive` whenever the player has something else.
+    func onChange(_ receive: @escaping @MainActor () -> Void)
 }
 
 /// The user's skip-interval settings, projected as native streams. Each stream emits

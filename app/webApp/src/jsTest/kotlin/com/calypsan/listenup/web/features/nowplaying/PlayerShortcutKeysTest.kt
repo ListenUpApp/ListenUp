@@ -46,6 +46,7 @@ private fun recordingPlayback(
         PlaybackSession(
             state = MutableStateFlow(state),
             progress = MutableStateFlow(playerProgress()),
+            playingPart = flowOf(null),
             loadedBook =
                 flowOf(
                     if (state is PlayerUiState.Loaded) {

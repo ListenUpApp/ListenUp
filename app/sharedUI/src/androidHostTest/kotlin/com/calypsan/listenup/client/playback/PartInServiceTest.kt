@@ -82,6 +82,23 @@ class PartInServiceTest {
         }
 
     @Test
+    fun `a car that picks the book once a story in the middle of it has ended starts that story over`() =
+        serviceSpec {
+            playAs[TALES] = first
+            appPlays(TALES, PlaybackStart.At(HALF_MS - 1_000))
+            heard(1_050)
+            checkPartEnd()
+            settle()
+            player.isPlaying shouldBe false
+
+            playAs -= TALES
+            carPicks(TALES)
+            held shouldBe first
+            player.isPlaying shouldBe true
+            player.placeMs shouldBe first.startMs
+        }
+
+    @Test
     fun `a resumption after a reboot plays the part it was prepared as`() =
         serviceSpec {
             loadedBook = TALES

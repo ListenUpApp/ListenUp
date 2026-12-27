@@ -45,6 +45,9 @@ nonisolated enum AudioEngineEvent: Sendable, Equatable {
     case statusChanged(AudioEngineStatus)
     /// The final segment played to its end.
     case ended
+    /// The player stopped by itself at the place `setStop` named, or, when `isAudioOver`, well before it, because the
+    /// file it is in ran out.
+    case reachedStop(isAudioOver: Bool)
     /// Playback failed, typed once at the engine edge; the shared player picks the copy.
     case failed(EngineFailure)
     /// Whether the volume boost applies: not when the book would only start without its stage.
