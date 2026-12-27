@@ -201,6 +201,9 @@ internal class HtmlAudioPlayer(
      */
     private val gainStage = WebGainStage(element, openAudioContext)
 
+    /** The current segment is one a part ended in: see [isPastAPartsFile]. */
+    private var hasPartEndedHere: Boolean = false
+
     /**
      * Where inside the current segment playback is meant to be, re-asserted once the element has
      * metadata. [seekWithinSegment] is the only thing that sets it to a position; only
@@ -350,6 +353,10 @@ internal class HtmlAudioPlayer(
         // A part starts over from its own end, which is seldom the end of the audio.
         val startsOverAtMs = playingPart()?.startsOverAt(positionMs.value, hasEnded) ?: 0L.takeIf { hasEnded }
         startsOverAtMs?.let(::seekTo)
+        if (isPastAPartsFile()) {
+            onSegmentEnded()
+            if (state.value == PlaybackState.Ended) return
+        }
         resumeOnReady = true
         startPlayback()
     }
@@ -533,6 +540,7 @@ internal class HtmlAudioPlayer(
         detached = false
         pendingFailure = null
         currentIndex = index
+        hasPartEndedHere = false
         state.value = PlaybackState.Buffering
         // A segment change or a seek into another file mid-listen stalls the listen like any other wait.
         watchStall()
@@ -698,8 +706,16 @@ internal class HtmlAudioPlayer(
     private fun stopAtTheEndOf(part: PlayingPart) {
         pause()
         seekTo(part.stopMs)
+        hasPartEndedHere = true
         state.value = PlaybackState.Paused
     }
+
+    /**
+     * Whether the book itself is to go on from a part that ended with its file, with nothing of that file left. An
+     * element that stands at its end starts its file over when it is played, so the next file has to be put in first.
+     */
+    private fun isPastAPartsFile(): Boolean =
+        hasPartEndedHere && element.currentTime >= element.duration && playingPart() == null
 
     /** Start judging this stall, if it interrupts a listen the listener still wants. */
     private fun watchStall() {

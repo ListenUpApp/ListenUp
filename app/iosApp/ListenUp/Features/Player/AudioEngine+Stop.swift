@@ -9,8 +9,10 @@ import AVFoundation
 extension AudioEngine {
     /// A file this much shorter than its stop ended too early for a position to tell that it was the stop.
     private static let shortFile = CMTime(value: 1, timescale: 1)
-    /// How far before its end a file that has run out starts again, so that it can end once more.
+    /// A file with no more than this left has run out. The book's last one plays it again, so that it can end once more.
     private static let stepBackMs: Int64 = 100
+    /// A stop this close to the end of the book is the end of the book.
+    private static let nearTheBooksEndMs: Int64 = 1_000
     /// Audio this far past the place of a stop that is gone has played through it.
     private static let clearlyPastMs: Int64 = 500
 
@@ -27,7 +29,8 @@ extension AudioEngine {
         } else if let stopItem, stopItem === liftedStop?.item {
             liftedStop = nil
         }
-        if goesOn { goOn() }
+        // The player's rate can still read as playing right after it stopped itself, so asked-for audio is enough.
+        if goesOn || (isWhereStopWasLifted && isPlayRequested) { goOn() }
     }
 
     /// Forget the stop along with the book it was in, whose audio must not go on.
@@ -57,10 +60,13 @@ extension AudioEngine {
         if player.actionAtItemEnd != action { player.actionAtItemEnd = action }
     }
 
+    /// The item that plays had a stop that is gone. Never so for an ordinary book.
+    var isWhereStopWasLifted: Bool { liftedStop.map { $0.item === player.currentItem } ?? false }
+
     /// The player has paused at the stop by itself, though audio is still asked for: whoever moves it from there has to
     /// set it going again. A pause anyone asks for ends this.
     var hasStoppedItself: Bool {
-        (stopItem != nil || liftedStop != nil) && isPlayRequested && player.rate == 0
+        (stopItem != nil || isWhereStopWasLifted) && isPlayRequested && player.rate == 0
     }
 
     /// An item ended while it had the stop: at the stop, or before it if its file is shorter than the book says. Never
@@ -76,13 +82,19 @@ extension AudioEngine {
     /// An end that arrives for an item whose stop is gone: it may have ended at that stop, just before it went. Whether
     /// this deals with it. Never for an ordinary book, whose items have had no stop.
     func settleLiftedStop(endedItem itemId: ObjectIdentifier) -> Bool {
-        guard let item = liftedStop?.item, ObjectIdentifier(item) == itemId, item === player.currentItem
+        guard let liftedStop, ObjectIdentifier(liftedStop.item) == itemId, liftedStop.item === player.currentItem
         else { return false }
-        liftedStop = nil
+        // The stop was the book's own end, so whichever of the two this is, the book is over.
+        if let last = segments.last, liftedStop.stopMs >= last.endOffsetMs - Self.nearTheBooksEndMs {
+            self.liftedStop = nil
+            return false
+        }
         if isPlayRequested {
+            self.liftedStop = nil
             goOn()
             return true
         }
+        let item = liftedStop.item
         return item.duration.isNumeric && item.currentTime() + Self.shortFile < item.duration
     }
 
@@ -93,19 +105,20 @@ extension AudioEngine {
     }
 
     /// Play on from a stop that is gone.
-    private func goOn() {
-        if let placeMs = placeToEndAgainMs {
+    func goOn() {
+        if let placeMs = placeAfterFileMs {
+            decodeRecovery.begin(atMs: placeMs)
             restart(atMs: placeMs, playing: true)
         } else {
             player.rate = rate
         }
     }
 
-    /// Where to start a file again that has run out, or nil while there is more of it to play. Such an item takes no
-    /// Play, so a fresh one plays the last moment again and ends as any file does: on to the next one, or the end of
-    /// the book. Being fresh, it can't be confused with the one that ended at the stop. A move of the listener's that is
-    /// still under way is where it starts instead.
-    private var placeToEndAgainMs: Int64? {
+    /// Where the book goes on from a file that has run out, or nil while there is more of it to play. Such an item takes
+    /// no Play, so a fresh one has to: the next file's, or in the last file one that plays its last moment again and
+    /// ends as any book does. Being fresh, it can't be confused with the one that ended at the stop. A move of the
+    /// listener's that is still under way is where it goes on instead.
+    private var placeAfterFileMs: Int64? {
         guard let index = currentSegmentIndex, let item = player.currentItem else { return nil }
         let (elapsed, duration) = (item.currentTime(), item.duration)
         guard elapsed.isNumeric, duration.isNumeric else { return nil }
@@ -113,7 +126,9 @@ extension AudioEngine {
         guard Int64(CMTimeGetSeconds(elapsed) * 1000) > fileEndMs - Self.stepBackMs else { return nil }
         let segment = segments[index]
         let lastPlaceMs = segment.offsetMs + max(0, min(fileEndMs, segment.durationMs) - Self.stepBackMs)
-        if decodeRecovery.hasLanded { return lastPlaceMs }
-        return max(segment.offsetMs, min(lastPlaceMs, decodeRecovery.intendedMs))
+        if !decodeRecovery.hasLanded, decodeRecovery.intendedMs < lastPlaceMs {
+            return max(segment.offsetMs, decodeRecovery.intendedMs)
+        }
+        return index + 1 < segments.count ? segments[index + 1].offsetMs : lastPlaceMs
     }
 }

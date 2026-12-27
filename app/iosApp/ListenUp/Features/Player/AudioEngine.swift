@@ -249,7 +249,8 @@ actor AudioEngine: PlaybackEngine {
             if !became { Log.error("Now-playing session refused activation") }
         }
         isPlayRequested = true
-        player.rate = rate
+        // The place of a stop that is gone can be the very end of its file, which takes no Play.
+        if isWhereStopWasLifted { goOn() } else { player.rate = rate }
     }
 
     /// Pause playback, leaving the position intact.

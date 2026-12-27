@@ -209,7 +209,7 @@ class PlaybackService :
         PartEnd(
             transport = this,
             timeline = { playbackManager.currentTimeline.value },
-            wakeAt = ::wakeAt,
+            wakeAt = { index, positionMs, onReached -> player?.wakeAt(index, positionMs, onReached) ?: {} },
             publish = playbackManager::updatePosition,
         )
     }
@@ -329,23 +329,6 @@ class PlaybackService :
             ).also(::pauseAtZeroVolume)
         // After the listener above, which reports a start: the part that sounds is known from then on.
         player?.addListener(partEnd)
-    }
-
-    /** Asks the local player to call [onReached] as it plays past that place, and answers how to call that off. */
-    private fun wakeAt(
-        mediaItemIndex: Int,
-        positionInFileMs: Long,
-        onReached: () -> Unit,
-    ): () -> Unit {
-        val local = player?.takeIf { mediaItemIndex < it.mediaItemCount } ?: return {}
-        val message =
-            local
-                .createMessage { _, _ -> onReached() }
-                .setLooper(mainLooper)
-                .setPosition(mediaItemIndex, positionInFileMs)
-                .setDeleteAfterDelivery(false)
-                .send()
-        return { message.cancel() }
     }
 
     private fun pauseAtZeroVolume(local: ExoPlayer) {
