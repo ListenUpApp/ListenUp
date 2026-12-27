@@ -24,8 +24,11 @@ internal class SoundOutsideTheApp(
     private val takeOver: () -> Unit,
     private val onNewBook: (BookId) -> Unit,
 ) {
-    /** What the engine said was wrong with what is loaded. Its first sound clears the engine's own word for it. */
-    private var engineFailure: AppError? = null
+    /**
+     * What went wrong with what is loaded, by the engine's word or, for a start that never settled, the session's. The
+     * player's first sound clears both of those.
+     */
+    private var failure: AppError? = null
 
     /** What is loaded is the book the engine has. For the session's lifetime. */
     suspend fun followBook() {
@@ -57,6 +60,11 @@ internal class SoundOutsideTheApp(
         }
     }
 
+    /** The listener has seen what was wrong and put it away, so what plays next isn't told of it again. */
+    fun dismissed() {
+        failure = null
+    }
+
     private fun startedItself(started: SessionStage.Engine) {
         takeOver()
         stage.value = started
@@ -75,9 +83,9 @@ internal class SoundOutsideTheApp(
             flow4 = engine.positionMs,
         ) { phase, stage, error, _ ->
             if (stage !is SessionStage.Engine) {
-                engineFailure = null
-            } else if (error != null) {
-                engineFailure = error
+                failure = null
+            } else {
+                (error ?: stage.failure)?.let { failure = it }
             }
             stage?.takeIf { phase.isSounding }
         }.collect { sounding ->
@@ -95,7 +103,7 @@ internal class SoundOutsideTheApp(
         if (stage.value != sounding || engine.loadedBookId.value != bookId) return
         if (!isPlaceKnown(bookId)) return
         val lost = whyNotLoaded(sounding)
-        engineFailure = null
+        failure = null
         if (!parts.giveWay(bookId)) return
         retries.takenBack()
         engine.clearError()
@@ -122,8 +130,8 @@ internal class SoundOutsideTheApp(
 
             is SessionStage.Idle -> (loadedNow()?.phase as? PlayerPhase.Unavailable)?.reason
 
-            // The player couldn't be reached: the engine says so, though the load is over.
-            is SessionStage.Engine -> engineFailure
+            // The player couldn't be reached, or never settled: the load is over, and nothing came of it.
+            is SessionStage.Engine -> failure
 
             is SessionStage.Preparing, is SessionStage.Gone -> null
         }

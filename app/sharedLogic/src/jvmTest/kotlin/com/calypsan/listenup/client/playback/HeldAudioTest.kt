@@ -11,6 +11,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 
 private const val IN_CREDITS = TALES_MS - 20_000
@@ -215,6 +216,54 @@ class HeldAudioTest :
                 headsetPauses()
                 headsetPlays()
                 errors.size shouldBe 1
+            }
+        }
+
+        test("a listener who dismissed that the player couldn't be reached doesn't hear it again from a headset's Play") {
+            heldSpec {
+                val errors = errorsShown()
+                hears(firstStory, to = 50 * MIN)
+                pause()
+                isPlayerOutOfReach = true
+                session.session.playBook(tales, 0L)
+                testScope.runCurrent()
+                session.session.dismissError()
+                testScope.runCurrent()
+
+                headsetPlays()
+                session.session.playingPart.value
+                    ?.entryId shouldBe firstStory
+                errors.shouldBeEmpty()
+            }
+        }
+
+        [false, true].forEach { isDismissed ->
+            test("a start that never settled is told of ${if (isDismissed) "no more once dismissed" else "once"}") {
+                heldSpec {
+                    val errors = errorsShown()
+                    hears(firstStory, to = 50 * MIN)
+                    pause()
+                    // The player never takes the queue, and never says so.
+                    isQueueLate = true
+                    session.session.playBook(tales, 0L)
+                    testScope.runCurrent()
+                    manager.setPlaybackState(PlaybackState.Buffering)
+                    testScope.advanceTimeBy(2 * MIN)
+                    testScope.runCurrent()
+                    session.loaded.phase.shouldBeInstanceOf<PlayerPhase.Failed>()
+                    if (isDismissed) session.session.dismissError()
+                    testScope.runCurrent()
+                    errors.shouldBeEmpty()
+
+                    headsetPlays()
+                    session.session.playingPart.value
+                        ?.entryId shouldBe firstStory
+                    errors.map { it::class } shouldBe
+                        if (isDismissed) [] else [PlaybackError.CouldNotStart::class]
+                    headsetPauses()
+                    headsetPlays()
+                    errors.size shouldBe if (isDismissed) 0 else 1
+                }
             }
         }
 
