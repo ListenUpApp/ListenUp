@@ -77,9 +77,9 @@ fun CheckboxRow(
         Checkbox(
             checked = checked,
             onCheckedChange = null,
-            modifier = Modifier.padding(top = 2.dp).alpha(emphasis),
+            modifier = Modifier.alpha(emphasis),
         )
-        Column(modifier = Modifier.weight(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
