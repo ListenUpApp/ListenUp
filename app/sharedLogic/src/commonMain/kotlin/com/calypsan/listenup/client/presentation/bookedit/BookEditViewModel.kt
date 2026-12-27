@@ -251,6 +251,7 @@ class BookEditViewModel(
             addedAt = metadata.addedAt,
             contributors = contributors,
             narratedByAi = narratedByAi,
+            hasStoredNarrators = contributors.any { ContributorRole.NARRATOR in it.roles },
             aiNarrationFromDetails = narratedByAi && !narratorsEditedByHand,
             series = series,
             visibleRoles = visibleRoles,

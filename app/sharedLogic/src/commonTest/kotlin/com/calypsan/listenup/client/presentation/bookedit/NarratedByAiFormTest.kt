@@ -119,6 +119,19 @@ class NarratedByAiFormTest :
                 editor.onEvent(BookEditUiEvent.NarratedByAiChanged(true))
 
                 editor.hasChanges() shouldBe false
+                // Saving would take nobody off, and it was ticked by hand this time.
+                editor.form().aiNarrationNote shouldBe AiNarrationNote.UntickToAddNarrators
+            }
+        }
+
+        test("ticking it again is somebody's own choice") {
+            runTest {
+                val editor = editing(people = [WRITER], narratedByAi = true)
+
+                editor.onEvent(BookEditUiEvent.NarratedByAiChanged(false))
+                editor.onEvent(BookEditUiEvent.NarratedByAiChanged(true))
+
+                editor.form().aiNarrationNote shouldBe AiNarrationNote.UntickToAddNarrators
             }
         }
 

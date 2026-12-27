@@ -87,6 +87,7 @@ class NarratedByAiEditorTest {
                     EditableContributor(id = "c1", name = "Mina Harker", roles = [ContributorRole.NARRATOR]),
                     EditableContributor(id = "c2", name = "Bram Stoker", roles = [ContributorRole.AUTHOR]),
                 ],
+            hasStoredNarrators = true,
             visibleRoles = [ContributorRole.AUTHOR, ContributorRole.NARRATOR],
         )
 

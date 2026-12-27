@@ -116,6 +116,7 @@ class PeopleAndSeriesTest :
                     ready().copy(
                         visibleRoles = setOf(ContributorRole.AUTHOR, ContributorRole.NARRATOR),
                         contributors = [reader],
+                        hasStoredNarrators = true,
                         narratedByAi = true,
                     ),
                 )

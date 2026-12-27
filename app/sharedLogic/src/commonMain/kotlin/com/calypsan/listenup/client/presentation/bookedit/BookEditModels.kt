@@ -151,7 +151,12 @@ data class BookEditForm(
     val contributors: List<EditableContributor> = [],
     /** Whether the book is read by an AI voice. Its narrators then stay in [contributors], gray, until Save. */
     val narratedByAi: Boolean = false,
-    /** Whether [narratedByAi] is on because the book's details name an AI voice, and nobody has said so by hand. */
+    /** Whether the book is stored with narrators, which saving it with [narratedByAi] on would take off. */
+    val hasStoredNarrators: Boolean = false,
+    /**
+     * Whether [narratedByAi] is on because the book's details name an AI voice: nobody has said so by hand, in this
+     * form either.
+     */
     val aiNarrationFromDetails: Boolean = false,
     /** Whether the connected server can keep [narratedByAi]. */
     val aiNarrationSupport: FeatureAvailability = FeatureAvailability.Available,
@@ -238,7 +243,7 @@ data class BookEditForm(
         get() =
             when {
                 !narratedByAi -> null
-                narrators.isNotEmpty() -> AiNarrationNote.TakesNarratorsOff
+                hasStoredNarrators && narrators.isNotEmpty() -> AiNarrationNote.TakesNarratorsOff
                 aiNarrationFromDetails -> AiNarrationNote.TickedFromDetails
                 else -> AiNarrationNote.UntickToAddNarrators
             }

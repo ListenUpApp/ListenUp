@@ -263,7 +263,7 @@ internal class ContributorEditDelegate(
     fun setNarratedByAi(narratedByAi: Boolean) {
         if (!current.aiNarrationSupport.isAvailable) return
         if (narratedByAi) endSearch(ContributorRole.NARRATOR)
-        state.update { it.copy(narratedByAi = narratedByAi) }
+        state.update { it.copy(narratedByAi = narratedByAi, aiNarrationFromDetails = false) }
         onChangesMade()
     }
 
