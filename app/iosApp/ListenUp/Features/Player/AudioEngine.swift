@@ -50,7 +50,8 @@ actor AudioEngine: PlaybackEngine {
     var timeObserver: Any?
     /// Where the book that is loaded stops short of its end, or nil: see `AudioEngine+Stop.swift`.
     var stopMs: Int64?
-    var stopObserver: Any?
+    /// The item that ends at `stopMs`, while the queue holds it.
+    var stopItem: AVPlayerItem?
     var endObserver: NSObjectProtocol?
     /// Observes `failedToPlayToEndTimeNotification`: AVFoundation dropping an item without failing its status.
     var failedToPlayObserver: NSObjectProtocol?
@@ -152,7 +153,7 @@ actor AudioEngine: PlaybackEngine {
             return false
         }
         // The outgoing book's stop, which means nothing in this one.
-        setStop(atMs: nil)
+        dropStop()
         self.segments = segments
         isPlayRequested = false
         pendingStartFailure = nil
@@ -264,14 +265,16 @@ actor AudioEngine: PlaybackEngine {
         }
         decodeRecovery.begin(atMs: positionMs)
         let withinSegmentMs = max(0, positionMs - segments[targetIndex].offsetMs)
+        let hadStoppedItself = hasStoppedItself
         // A failed item takes no seek, so a place in it needs a fresh one.
         if currentSegmentIndex == targetIndex, player.currentItem?.status != .failed {
             player.seek(
                 to: CMTime(value: withinSegmentMs, timescale: 1000),
                 toleranceBefore: .zero, toleranceAfter: .zero
             )
+            if hadStoppedItself { player.rate = rate }
         } else {
-            let wasPlaying = player.rate > 0
+            let wasPlaying = player.rate > 0 || hadStoppedItself
             pendingSeekWithinSegmentMs = withinSegmentMs > 0 ? withinSegmentMs : nil
             rebuildQueue(fromSegment: targetIndex)
             if wasPlaying { player.rate = rate }
@@ -323,7 +326,7 @@ actor AudioEngine: PlaybackEngine {
             player.removeTimeObserver(timeObserver)
             self.timeObserver = nil
         }
-        setStop(atMs: nil)
+        dropStop()
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
             self.endObserver = nil
@@ -403,6 +406,7 @@ actor AudioEngine: PlaybackEngine {
             }
             player.insert(entry.item, after: nil)
         }
+        placeStop()
         return true
     }
 }

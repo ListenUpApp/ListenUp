@@ -14,8 +14,8 @@ nonisolated protocol PlaybackEngine: Sendable {
     func play() async
     func pause() async
     func seek(toMs positionMs: Int64) async
-    /// Emit `.reachedStop` as the playhead reaches `positionMs`, a whole-book position; nil for a book that plays to
-    /// its end. Each `load` starts without one.
+    /// Stop by itself at `positionMs`, a whole-book position, and emit `.reachedStop`; nil for a book that plays to its
+    /// end. Each `load` starts without one. A `seek` or `play` from there plays on.
     func setStop(atMs positionMs: Int64?) async
     func setRate(_ newRate: Float) async
     /// Linear output gain 0.0...1.0. Used for the sleep-timer fade-out.

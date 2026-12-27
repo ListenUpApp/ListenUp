@@ -91,14 +91,15 @@ struct PartEndTests {
         #expect(harness.progress.pausedCalls.map(\.1) == [239_999])
     }
 
-    @Test("A stop reported after the listener moved away is left alone")
+    @Test("A stop reported after the listener moved away plays on from the new place")
     func lateStop() async {
         let harness = PlayerHarness()
         await harness.plays(part(), at: 100_000)
         harness.engine.emit(.reachedStop(isAudioOver: false))
         harness.engine.emit(.position(ms: 100_250, rate: 0))
         await awaitObservation { harness.coordinator.bookPositionMs == 100_250 }
-        await harness.run(.seek(toMs: 110_000))
+        // The engine may have stopped at the end before the move landed.
+        await harness.engine.waitForPlayCount(2)
 
         #expect(harness.coordinator.isPlaying)
         #expect(await harness.engine.didPause == false)

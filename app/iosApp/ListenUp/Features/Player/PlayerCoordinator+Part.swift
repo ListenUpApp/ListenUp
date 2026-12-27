@@ -51,10 +51,13 @@ extension PlayerCoordinator {
     private func isNearTheEnd(of part: PlayingPart) -> Bool { part.stopMs - bookPositionMs <= Self.nearTheEndMs }
 
     /// The audio reached the end of the part, in its turn among the instructions: the listener may have moved, paused or
-    /// picked something else since. The silence comes first, and the player rests at the end, where Play finds it.
+    /// picked something else since. The player rests at the end, where Play finds it.
     func applyPartEnd(isAudioOver: Bool) async {
-        guard !isEngineLoading, isPlaybackActive, let part = heldPart, isAudioOver || isNearTheEnd(of: part)
-        else { return }
+        guard !isEngineLoading, isPlaybackActive, let part = heldPart else { return }
+        // The listener moved away as the audio ended. The engine may have stopped before the move landed, so it is told
+        // to play from the new place; if it never stopped, this changes nothing.
+        guard isAudioOver || isNearTheEnd(of: part) else { return await engine.play() }
+        // It has fallen silent by itself. This is for an end only the position samples saw, and so nothing resumes it.
         await engine.pause()
         guard let loaded = engineBook, isPlaybackActive else { return }
         rest(atTheEndOf: part)

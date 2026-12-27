@@ -6,8 +6,8 @@ import AVFoundation
 nonisolated enum EngineSignal: Sendable {
     case timeControl(AVPlayer.TimeControlStatus)
     case periodicTick
-    case stopReached
-    case itemEnded(ObjectIdentifier)
+    /// `atStop` when the item had an end of its own: see `AudioEngine+Stop.swift`.
+    case itemEnded(ObjectIdentifier, atStop: Bool)
     case itemFailedToPlay(ObjectIdentifier, PlaybackItemFailure)
     case currentItemChanged
     case itemStatus(ObjectIdentifier, AVPlayerItem.Status, errorMessage: String?, failure: PlaybackItemFailure)
@@ -24,8 +24,8 @@ extension AudioEngine {
         switch signal {
         case .timeControl(let status): handleTimeControlStatus(status)
         case .periodicTick: emitPosition()
-        case .stopReached: handleStopReached()
-        case .itemEnded(let itemId): handleItemEnded(itemId)
+        case .itemEnded(_, atStop: true): handleEndedAtStop()
+        case .itemEnded(let itemId, atStop: false): handleItemEnded(itemId)
         case .itemFailedToPlay(let itemId, let failure): handleItemFailedToPlay(itemId, failure)
         case .currentItemChanged: handleCurrentItemChanged()
         case .itemStatus(let itemId, let status, let msg, let failure):
@@ -106,7 +106,10 @@ extension AudioEngine {
             guard let endedItem = notification.object as? AVPlayerItem else { return }
             // Pass the identity, not the non-`Sendable` `AVPlayerItem`, across the hop.
             let endedItemId = ObjectIdentifier(endedItem)
-            self.signalContinuation.yield(.itemEnded(endedItemId))
+            // Read here, as it ends: by the time the signal is handled the stop may have moved or gone, and an end at
+            // it must still not pass for the end of the file.
+            let atStop = endedItem.forwardPlaybackEndTime.isNumeric
+            self.signalContinuation.yield(.itemEnded(endedItemId, atStop: atStop))
         }
     }
 
@@ -135,11 +138,6 @@ extension AudioEngine {
     }
 
     private func handleItemEnded(_ itemId: ObjectIdentifier) {
-        // A file can be a moment shorter than the book says it is, so it can end before its stop is reached.
-        if let ended = queue.first(where: { ObjectIdentifier($0.item) == itemId }),
-           ended.segmentIndex == stopSegmentIndex {
-            continuation.yield(.reachedStop(isAudioOver: true))
-        }
         guard let last = queue.last else { return }
         // The whole book has ended only when the *final* segment's item finishes.
         if ObjectIdentifier(last.item) == itemId, last.segmentIndex == segments.count - 1 {
@@ -158,7 +156,7 @@ extension AudioEngine {
 
     private func handleCurrentItemChanged() {
         attachItemObservers(to: player.currentItem)
-        watchForStop()
+        holdQueueAtStop()
     }
 
     private func attachItemObservers(to item: AVPlayerItem?) {
