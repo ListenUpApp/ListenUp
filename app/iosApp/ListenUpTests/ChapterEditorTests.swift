@@ -10,10 +10,12 @@ import Shared
 /// message — and those three are exactly where a wrong answer is invisible on screen.
 @Suite("ChapterEditor")
 struct ChapterEditorTests {
-    private func row(_ number: Int, _ title: String, start: Int64 = 0, duration: Int64 = 1_000) -> EditableChapterRow {
+    private func row(
+        _ number: Int, _ title: String, isMerged: Bool = false, start: Int64 = 0, duration: Int64 = 1_000
+    ) -> EditableChapterRow {
         EditableChapterRow(
             id: "c\(number)",
-            number: number,
+            number: isMerged ? nil : number,
             title: title,
             startMs: start,
             endMs: start + duration,
@@ -171,6 +173,38 @@ struct ChapterEditorTests {
             marker("c1", .book, "Book One"), .chapter(rows[0]),
             marker("c2", .book, "Book Two"), .chapter(rows[1]), .chapter(rows[2])
         ])
+    }
+
+    /// ⛔ The editor lists every track, the one a part's heading stands for right under that heading.
+    @Test func aPartsOwnTrackIsStillARow() {
+        let rows = [row(1, "Part One", isMerged: true), row(2, "Lamplight")]
+        let track = Chapter(id: "c1", title: "Part One", duration: 1, startTime: 0, partTitle: "Part One",
+                            bookTitle: nil)
+        let next = Chapter(id: "c2", title: "Lamplight", duration: 1, startTime: 1, partTitle: nil, bookTitle: nil)
+        let entries = ChapterOutlineEntry.entries([
+            ChapterOutlineRowPartHeader(title: "Part One", chapterId: "c1", chapterCount: 1, durationMs: 2,
+                                        startMs: 0, mergedTrack: MergedTrack(chapter: track, index: 0)),
+            ChapterOutlineRowChapterRow(chapter: next, index: 1, number: 1)
+        ], rows: rows)
+        #expect(entries == [marker("c1", .part, "Part One"), .chapter(rows[0]), .chapter(rows[1])])
+    }
+
+    /// A track without a number is found by its title, and not by typing words that are no number.
+    @Test func aPartsOwnTrackIsFoundByItsTitleOnly() {
+        let rows = [row(1, "Part One", isMerged: true), row(2, "Lamplight")]
+        #expect(ChapterListFilter.matching(rows, query: "part").map(\.id) == ["c1"])
+        #expect(ChapterListFilter.matching(rows, query: "nowhere").isEmpty)
+    }
+
+    @Test func aPartsOwnTrackIsNamedWhereANumberWouldBe() {
+        let rows = [row(1, "Part One", isMerged: true, start: 710_000)]
+        let problem = ChapterProblemText.message(
+            for: [ChapterSetProblemNotStrictlyIncreasing(chapterId: "c1")], chapters: rows)
+        #expect(problem == String(
+            format: String(localized: "chapter_editor.problem_not_increasing_named"), "Part One"))
+        #expect(ChapterMarkerSheet.startsAtText(rows[0]) == String(
+            format: String(localized: "chapter_editor.marker_starts_at_value_named"), "Part One",
+            ChapterTimeFormat.shared.clock(ms: 710_000)))
     }
 
     @Test func aChapterOpeningATierIsNoPlaceToMoveThatTierTo() {

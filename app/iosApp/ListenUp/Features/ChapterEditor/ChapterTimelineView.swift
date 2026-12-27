@@ -152,7 +152,7 @@ struct ChapterTimelineView: View {
             Rectangle()
                 .fill(tint.opacity(marker.isLocked ? 0.5 : 0.85))
                 .frame(width: marker.isSelected ? 3 : 2)
-            Text("\(marker.number)")
+            Text(verbatim: marker.number.map(String.init) ?? marker.title)
                 .font(.caption2.weight(.bold).monospacedDigit())
                 .foregroundStyle(tint)
                 .offset(x: 5, y: 4)

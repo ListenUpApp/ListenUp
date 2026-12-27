@@ -27,6 +27,14 @@ struct BookDetailReadingModelsTests {
         #expect(BookCurrentChapter(shared).shared == shared)
     }
 
+    /// A chapter shown as its part's heading has no number, there and back.
+    @Test func aPartsOwnTrackKeepsHavingNoNumber() {
+        let shared = CurrentChapter(index: 2, number: nil, title: "Part One", startMs: 2_000, elapsedInChapterMs: 10,
+                                    partTitle: "Part One", chapterId: "c3", you: nil)
+        #expect(BookCurrentChapter(shared).number == nil)
+        #expect(BookCurrentChapter(shared).shared == shared)
+    }
+
     @Test func finishedSpanKeepsAMissingStart() {
         let projected = BookFinishedSpan(FinishedSpan(startedAtMs: nil, finishedAtMs: 42))
         #expect(projected.startedAtMs == nil)

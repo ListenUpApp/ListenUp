@@ -12,10 +12,18 @@ struct ChapterRowModel: Identifiable, Equatable, Sendable {
     let durationMs: Int64
     /// The row's position in the list (0-based).
     var index = 0
-    /// The chapter's own number, as the book counts it (1-based); not always `index + 1`.
-    var number = 0
+    /// The number the chapter is shown with (1-based), not always `index + 1`; nil for one shown as its part's heading.
+    var number: Int?
     /// Exactly one row is current: the chapter the playhead is in.
     var isCurrent = false
+
+    /// "68 chapters · 1 hr, 8 min", counting the rows that have a number; the length alone when none has.
+    static func summary(of rows: [ChapterRowModel], durationMs: Int64) -> String {
+        let count = rows.count { $0.number != nil }
+        let length = DurationFormatting.abbreviated(ms: durationMs)
+        guard count > 0 else { return length }
+        return String(format: String(localized: "player.chapters_count_summary"), count, length)
+    }
 }
 
 /// One series the loaded book is in, native (rule 8): where Go to Series goes, and the book's place there ("1", "2.5").
@@ -105,9 +113,9 @@ struct PlayerSnapshot: Equatable {
     var bookDurationMs: Int64 = 0
     var chapterRows: [ChapterRowModel] = []
     var chapterIndex = 0
-    /// The current chapter's own number, as the book counts it (front matter included), for naming an untitled chapter.
-    var chapterNumber = 1
-    /// A chapterless book is one whole-book chapter, so this is never 0 for a loaded book.
+    /// The number the current chapter is shown with (front matter included); nil for one shown as its part's heading.
+    var chapterNumber: Int? = 1
+    /// The N of "Chapter 6 of N": the current book's numbered chapters. A chapterless book is one whole-book chapter.
     var totalChapters = 0
     /// The current chapter's title; nil for a chapterless book.
     var chapterTitle: String?
@@ -258,11 +266,11 @@ struct PlayerSnapshot: Equatable {
         chapterRows = rows.map { row in
             ChapterRowModel(
                 id: String(row.index), title: row.title, startMs: row.startMs, durationMs: row.durationMs,
-                index: Int(row.index), number: Int(row.number), isCurrent: row.isCurrent)
+                index: Int(row.index), number: row.number.map { Int($0) }, isCurrent: row.isCurrent)
         }
         offersEndOfChapter = SleepTimerChoices.shared.offersEndOfChapter(isWholeBook: current.isWholeBook)
         chapterIndex = Int(current.index)
-        chapterNumber = Int(current.number)
+        chapterNumber = current.number.map { Int($0) }
         totalChapters = Int(current.total)
         chapterTitle = current.isWholeBook ? nil : current.title
         isWholeBook = current.isWholeBook
@@ -419,7 +427,12 @@ final class PlayerObserver {
     var firstPdfDocId: String? { snapshot.firstPdfDocId }
     var chapterRows: [ChapterRowModel] { snapshot.chapterRows }
     var chapterIndex: Int { snapshot.chapterIndex }
+    var chapterNumber: Int? { snapshot.chapterNumber }
     var totalChapters: Int { snapshot.totalChapters }
+    /// "68 chapters · 1 hr, 8 min", above every chapter list.
+    var chaptersSummary: String {
+        ChapterRowModel.summary(of: snapshot.chapterRows, durationMs: snapshot.bookDurationMs)
+    }
     var chapterTitle: String? { snapshot.chapterTitle }
     var chapterDurationMs: Int64 { snapshot.chapterDurationMs }
     var chapterStartMs: Int64 { snapshot.chapterStartMs }

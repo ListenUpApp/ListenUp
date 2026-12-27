@@ -9,9 +9,13 @@ import Testing
 struct CarPlayNowPlayingTests {
     // ── chapter rows ──────────────────────────────────────────────────────────
 
+    private func row(_ index: Int, _ title: String, number: Int?) -> ChapterRowModel {
+        ChapterRowModel(id: "c\(index)", title: title, startMs: 0, durationMs: 1_000, index: index, number: number)
+    }
+
     @Test func chaptersMapWithTheCurrentOneMarked() {
         let rows = CarPlayChapterRows.chapters(
-            titles: ["Prologue", "The Long Road", "Epilogue"],
+            [row(0, "Prologue", number: 1), row(1, "The Long Road", number: 2), row(2, "Epilogue", number: 3)],
             currentIndex: 1
         )
 
@@ -20,16 +24,29 @@ struct CarPlayNowPlayingTests {
         #expect(rows.map(\.index) == [0, 1, 2])
     }
 
+    /// ⛔ Every track is a row in the car, the one shown as its part's heading elsewhere among them, by its name.
+    @Test func aPartsOwnTrackIsARowByItsName() {
+        let rows = CarPlayChapterRows.chapters(
+            [row(0, "Prologue", number: 1), row(1, "Part One", number: nil), row(2, "", number: 2)], currentIndex: 1
+        )
+
+        #expect(rows.map(\.title) == ["Prologue", "Part One", "Chapter 2"])
+        #expect(rows.map(\.index) == [0, 1, 2])
+        #expect(rows[1].isCurrent)
+    }
+
     /// Untitled chapters get the phone player's fallback name — 1-based, never a blank row.
     @Test func anUntitledChapterFallsBackToItsNumber() {
-        let rows = CarPlayChapterRows.chapters(titles: [nil, "Named"], currentIndex: 0)
+        let rows = CarPlayChapterRows.chapters(
+            [row(0, "", number: 1), row(1, "Named", number: 2)], currentIndex: 0
+        )
 
         #expect(rows[0].title == "Chapter 1")
         #expect(rows[1].title == "Named")
     }
 
     @Test func aChapterlessBookProducesNoRows() {
-        #expect(CarPlayChapterRows.chapters(titles: [], currentIndex: 0).isEmpty)
+        #expect(CarPlayChapterRows.chapters([], currentIndex: 0).isEmpty)
     }
 
     // ── chapter buttons ───────────────────────────────────────────────────────

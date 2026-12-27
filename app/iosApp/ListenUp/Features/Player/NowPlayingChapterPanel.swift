@@ -67,7 +67,7 @@ struct NowPlayingChapterPanel: View {
                 .font(.title3.bold())
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            Text(summary)
+            Text(observer.chaptersSummary)
                 .font(.footnote)
                 .foregroundStyle(Color.luQuietInk)
         }
@@ -150,14 +150,6 @@ struct NowPlayingChapterPanel: View {
             transaction.disablesAnimations = true
             withTransaction(transaction) { proxy.scrollTo(target, anchor: .center) }
         }
-    }
-
-    /// "68 chapters · 1 hr, 8 min": the Chapters sheet's words.
-    private var summary: String {
-        String(
-            format: String(localized: "player.chapters_count_summary"),
-            observer.totalChapters,
-            DurationFormatting.abbreviated(ms: observer.bookDurationMs))
     }
 }
 

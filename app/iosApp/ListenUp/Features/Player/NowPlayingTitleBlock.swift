@@ -46,16 +46,17 @@ struct NowPlayingTitleBlock: View {
 
     /// "Chapter 6 of 75 · Bridge Four": the counter only where it cannot disagree with the book's own naming;
     /// the book's own title alone otherwise; "Chapter 6" for an untitled chapter; "Whole book" for a chapterless book.
-    static func chapterLine(number: Int, total: Int, title: String, showsCounter: Bool, isWholeBook: Bool) -> String {
+    static func chapterLine(number: Int?, total: Int, title: String, showsCounter: Bool, isWholeBook: Bool) -> String {
         if isWholeBook { return String(localized: "player.np_whole_book") }
+        guard let number else { return title }
         guard !title.isEmpty else { return String(format: String(localized: "player.chapter_number"), number) }
         guard showsCounter else { return title }
         return String(localized: .playerChapterOf("\(number)", "\(total)")) + " · " + title
     }
 
     /// The phone's chapter line: the chapter's own title, with no counter; "Chapter 6" untitled; "Whole Book" chapterless.
-    static func phoneChapterLine(number: Int, title: String, isWholeBook: Bool) -> String {
-        chapterLine(number: number, total: number, title: title, showsCounter: false, isWholeBook: isWholeBook)
+    static func phoneChapterLine(number: Int?, title: String, isWholeBook: Bool) -> String {
+        chapterLine(number: number, total: number ?? 0, title: title, showsCounter: false, isWholeBook: isWholeBook)
     }
 
     /// "The Stormlight Archive · Book 1", or the series alone when the book has no place in it.
@@ -101,7 +102,7 @@ struct NowPlayingTitleBlock: View {
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
                 .accessibilityAddTraits(.isHeader)
             Text(Self.phoneChapterLine(
-                number: observer.chapterIndex + 1,
+                number: observer.chapterNumber,
                 title: observer.chapterTitle ?? "",
                 isWholeBook: observer.isWholeBook
             ))
@@ -173,7 +174,7 @@ struct NowPlayingTitleBlock: View {
             }
 
             Text(Self.chapterLine(
-                number: observer.chapterIndex + 1,
+                number: observer.chapterNumber,
                 total: observer.totalChapters,
                 title: observer.chapterTitle ?? "",
                 showsCounter: observer.showsChapterCounter,

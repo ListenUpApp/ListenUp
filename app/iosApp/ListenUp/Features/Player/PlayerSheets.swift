@@ -116,8 +116,8 @@ struct BoostPickerSheet: View {
 /// "8 min" in words), or "Play from chapter 7: Anything Reasonable, 33:18". At accessibility text sizes the row stacks
 /// (HIG, Typography).
 struct ChapterRow: View {
-    /// The chapter's own number, as the book counts it.
-    let number: Int
+    /// The number the chapter is shown with; nil leaves its place empty.
+    let number: Int?
     let title: String
     let durationMs: Int64
     let isCurrent: Bool
@@ -144,7 +144,17 @@ struct ChapterRow: View {
     }
 
     /// The row as VoiceOver reads it: `remainingMs` is the current row's time left, nil on every other row.
-    static func spokenLabel(number: Int, title: String, durationMs: Int64, remainingMs: Int64?) -> String {
+    /// A chapter without a number goes by its title.
+    static func spokenLabel(number: Int?, title: String, durationMs: Int64, remainingMs: Int64?) -> String {
+        guard let number else {
+            return remainingMs.map {
+                String(
+                    format: String(localized: "player.sheet_chapter_current_named"), title,
+                    MiniPlayerAccessoryModel.spokenDuration(ms: $0))
+            } ?? String(
+                format: String(localized: "player.sheet_chapter_play_from_named"), title,
+                DurationFormatting.clock(ms: durationMs))
+        }
         if let remainingMs {
             return String(
                 format: String(localized: "player.sheet_chapter_current"), number, title,
@@ -165,7 +175,7 @@ struct ChapterRow: View {
         Button(action: onTap) {
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\(number)")
+                    Text(verbatim: number.map(String.init) ?? "")
                         .font(.body.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(isCurrent ? Color.luTintInk : Color.luQuietInk)
@@ -315,7 +325,7 @@ struct ChapterListSheet: View {
         PlayerSheetChrome(title: String(localized: "player.chapters"), scrolls: false) {
             VStack(alignment: .leading, spacing: 0) {
                 // Pinned above the list, so the book's size stays in view while the list opens mid-book.
-                Text(summary)
+                Text(observer.chaptersSummary)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, Spacing.l)
@@ -362,14 +372,6 @@ struct ChapterListSheet: View {
                 withTransaction(transaction) { proxy.scrollTo(current, anchor: .center) }
             }
         }
-    }
-
-    /// "68 chapters · 1 hr, 8 min".
-    private var summary: String {
-        String(
-            format: String(localized: "player.chapters_count_summary"),
-            observer.totalChapters,
-            DurationFormatting.abbreviated(ms: observer.bookDurationMs))
     }
 }
 

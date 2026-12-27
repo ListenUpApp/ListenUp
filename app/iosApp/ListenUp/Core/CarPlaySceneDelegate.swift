@@ -395,8 +395,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// at that moment without observing anything between taps.
     private func pushChapterList() {
         let player = Dependencies.shared.playerObserver
-        let titles: [String?] = player.chapterRows.map(\.title)
-        let rows = CarPlayChapterRows.chapters(titles: titles, currentIndex: player.chapterIndex)
+        let rows = CarPlayChapterRows.chapters(player.chapterRows, currentIndex: player.chapterIndex)
         guard !rows.isEmpty else { return }
 
         let items = rows.prefix(CPListTemplate.maximumItemCount).map { row in

@@ -16,16 +16,17 @@ struct CarPlayChapterRow: Equatable, Identifiable {
 
 /// Builds the chapter rows for the current book.
 enum CarPlayChapterRows {
-    /// Maps chapter titles to rows, numbering untitled chapters the way the phone player does
-    /// ("Chapter 1", 1-based) so the car never shows a blank row.
-    static func chapters(titles: [String?], currentIndex: Int) -> [CarPlayChapterRow] {
-        titles.enumerated().map { index, title in
-            CarPlayChapterRow(
-                index: index,
-                title: title ?? String(format: String(localized: "player.chapter_number"), index + 1),
-                isCurrent: index == currentIndex
-            )
+    /// The player's own rows, an untitled chapter named by its number as the phone player does ("Chapter 1"), so the
+    /// car never shows a blank row. A chapter shown as its part's heading elsewhere is a row here, by its name.
+    static func chapters(_ rows: [ChapterRowModel], currentIndex: Int) -> [CarPlayChapterRow] {
+        rows.map { row in
+            CarPlayChapterRow(index: row.index, title: title(of: row), isCurrent: row.index == currentIndex)
         }
+    }
+
+    private static func title(of row: ChapterRowModel) -> String {
+        guard row.title.isEmpty, let number = row.number else { return row.title }
+        return String(format: String(localized: "player.chapter_number"), number)
     }
 }
 

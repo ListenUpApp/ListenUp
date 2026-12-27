@@ -150,7 +150,7 @@ struct ChapterEditorView: View {
                     model: observer.timeline,
                     playheadMs: playheadMs,
                     bookDurationMs: observer.bookDurationMs,
-                    chapterCount: observer.chapters.count
+                    chapterCount: observer.chapterCount
                 )
                 .padding(.horizontal, Spacing.m)
                 .padding(.top, Spacing.xs)
@@ -247,7 +247,7 @@ struct ChapterEditorView: View {
         Text(String(
             format: String(localized: "chapter_editor.subtitle"),
             observer.bookTitle,
-            observer.chapters.count
+            observer.chapterCount
         ))
     }
 

@@ -154,6 +154,15 @@ struct ChapterPanelAccessibilityTests {
         #expect(label == spoken)
     }
 
+    /// A part's own track has no number: it is spoken by its name.
+    @Test func aPartsOwnTrackIsSpokenByItsName() {
+        #expect(ChapterRow.spokenLabel(number: nil, title: "Part One", durationMs: 942_000, remainingMs: nil)
+            == "Play from Part One, 15:42")
+        #expect(ChapterRow.spokenLabel(number: nil, title: "Part One", durationMs: 942_000, remainingMs: 660_000)
+            == String(format: String(localized: "player.sheet_chapter_current_named"), "Part One",
+                      MiniPlayerAccessoryModel.spokenDuration(ms: 660_000)))
+    }
+
     /// A progress tick reaches only the current row's leaves (its time-left line, its spoken name and its bar), never
     /// the row's own body, so the panel and its other rows do not redraw four times a second.
     @Test func aProgressTickReachesOnlyTheCurrentRowsLeaves() {

@@ -27,9 +27,10 @@ struct NowPlayingInfo: Equatable, Sendable {
     let rate: Double
     /// Filesystem path to the cover image, or `nil` when none is available.
     let artworkPath: String?
-    /// 1-based chapter number, or `nil` for a chapterless book (nothing to number).
+    /// The number the chapter is shown with, from 1, or `nil` when it has none: a chapterless book, or a chapter shown
+    /// as its part's heading.
     let chapterNumber: Int?
-    /// Total chapter count, or `nil` for a chapterless book.
+    /// How many numbered chapters the book has; `nil` when there is no chapter number.
     let chapterCount: Int?
     /// The listener's chosen speed — what `rate` becomes when playing. Published separately because
     /// `rate` is 0 while paused, and the lock screen and CarPlay's rate button show this one.
@@ -140,7 +141,9 @@ final class SystemIntegration {
         ]
         // Omitted rather than zeroed for a chapterless book: 0-of-0 renders as a real position.
         if let number = info.chapterNumber, let count = info.chapterCount {
-            dict[MPNowPlayingInfoPropertyChapterNumber] = number
+            // The system counts from zero: 0 is shown as "Chapter 1"
+            // (https://developer.apple.com/documentation/mediaplayer/mpnowplayinginfopropertychapternumber).
+            dict[MPNowPlayingInfoPropertyChapterNumber] = number - 1
             dict[MPNowPlayingInfoPropertyChapterCount] = count
         }
         if let path = info.artworkPath, let artwork = artwork(forPath: path) {

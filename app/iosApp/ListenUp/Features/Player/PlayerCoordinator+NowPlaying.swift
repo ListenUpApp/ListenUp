@@ -27,6 +27,10 @@ extension NowPlayingInfo {
             in: chapters,
             bookDurationMs: bookDurationMs
         )
+        // The numbers every screen shows. A chapter shown as its part's heading has none, so the system gets none.
+        let numbers = ChapterNumbers.shared.of(chapters: chapters)
+        let index = Int32(window.index)
+        let number = numbers.numberAt(index: index).map { Int($0) }
         var info = NowPlayingInfo(
             title: title,
             artist: artist,
@@ -34,8 +38,8 @@ extension NowPlayingInfo {
             windowElapsedMs: ChapterMath.windowPosition(forBookPositionMs: bookPositionMs, in: window),
             rate: rate,
             artworkPath: artworkPath,
-            chapterNumber: window.index >= 0 ? window.index + 1 : nil,
-            chapterCount: window.index >= 0 ? window.chapterCount : nil,
+            chapterNumber: number,
+            chapterCount: number == nil ? nil : Int(numbers.countAt(index: index)),
             defaultRate: defaultRate
         )
         info.album = album
@@ -46,8 +50,8 @@ extension NowPlayingInfo {
 
     /// What the Lock Screen calls the chapter: the shared `ChapterNaming` rule, in the mini player's
     /// words — the book's own title, "Chapter N" when it has none, "Whole book" for a chapterless book.
-    static func chapterName(title: String?, number: Int, isWholeBook: Bool) -> String {
-        chapterName(ChapterNaming.shared.of(title: title, number: Int32(number), isWholeBook: isWholeBook))
+    static func chapterName(title: String?, number: Int?, isWholeBook: Bool) -> String {
+        chapterName(ChapterNaming.shared.of(title: title, number: number.map { Int32($0) }, isWholeBook: isWholeBook))
     }
 
     /// `name` in the same words.
@@ -75,7 +79,10 @@ extension PlayerCoordinator {
         var info = NowPlayingInfo.chapterScoped(
             title: part?.name ?? bookTitle,
             artist: NowPlayingInfo.chapterName(
-                title: chapterTitle, number: chapterIndex + 1, isWholeBook: chapterRows.isEmpty),
+                title: chapterTitle,
+                number: ChapterNumbers.shared.of(chapters: chapters)
+                    .numberAt(index: Int32(chapterIndex)).map { Int($0) },
+                isWholeBook: chapterRows.isEmpty),
             album: authorName,
             bookPositionMs: bookPositionMs,
             chapters: chapters,
