@@ -58,6 +58,7 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_leaves_a11y
 import listenup.composeapp.generated.resources.book_time_left
 import org.jetbrains.compose.resources.stringResource
 
@@ -171,6 +172,7 @@ private val RowHeight = 48.dp
  *   numbers do, and stands out.
  * @param left What is left of the one they are in, which is said instead of how long it is.
  * @param isPlaying Whether it is being heard now.
+ * @param leaves The part of the book that playing it leaves, for a screen reader to say.
  */
 @Composable
 internal fun ChapterRow(
@@ -181,13 +183,15 @@ internal fun ChapterRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
+    leaves: String? = null,
 ) {
-    val spoken =
+    val plays =
         if (left != null) {
             currentChapterLabel(number, title, spokenDuration(left))
         } else {
             playFromChapterLabel(number, title, spokenDuration(durationMs.milliseconds))
         }
+    val spoken = if (leaves == null) plays else stringResource(Res.string.part_leaves_a11y, plays, leaves)
     ListStop(spoken = spoken, onClick = onClick, modifier = modifier) { isFocused ->
         val content = focusedContent(isFocused)
         val isMarked = isFocused || isPlaying || left != null || number == null

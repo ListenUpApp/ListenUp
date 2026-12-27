@@ -15,13 +15,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.playback.SpeedStep
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 
-/** The television's player over whatever page is open, while [viewModel] says the player is. */
+/** The television's player over whatever page is open, while [viewModel] says the player is. [parts] answers for one part of the book. */
 @Composable
 internal fun TvPlayerHost(
     viewModel: PlayerViewModel,
+    parts: PlayingPartViewModel,
     onHome: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -29,12 +31,13 @@ internal fun TvPlayerHost(
     val overlay by viewModel.overlay.collectAsStateWithLifecycle()
     val placeLeft by viewModel.placeLeftMs.collectAsStateWithLifecycle()
     val progress = viewModel.progress.collectAsStateWithLifecycle()
+    val part by parts.uiState.collectAsStateWithLifecycle()
     val loaded = state as? PlayerUiState.Loaded
     // A book that is closed still shows while the player fades away.
     var last by remember { mutableStateOf(loaded) }
     if (loaded != null) last = loaded
     val isShown = isOpen && loaded != null
-    val actions = remember(viewModel, onHome) { viewModel.televisionActions(onHome) }
+    val actions = remember(viewModel, parts, onHome) { viewModel.televisionActions(parts, onHome) }
 
     AnimatedVisibility(visible = isShown, enter = fadeIn(), exit = fadeOut()) {
         val book = last ?: return@AnimatedVisibility
@@ -44,6 +47,7 @@ internal fun TvPlayerHost(
         ) {
             TvPlayerScreen(
                 state = book,
+                part = part.inBook(book),
                 progress = { progress.value },
                 placeLeftMs = placeLeft,
                 overlay = overlay,
@@ -53,7 +57,10 @@ internal fun TvPlayerHost(
     }
 }
 
-private fun PlayerViewModel.televisionActions(onHome: () -> Unit): TvPlayerActions =
+private fun PlayerViewModel.televisionActions(
+    parts: PlayingPartViewModel,
+    onHome: () -> Unit,
+): TvPlayerActions =
     TvPlayerActions(
         playPause = ::onPrimary,
         skipBack = { skipBack() },
@@ -61,8 +68,20 @@ private fun PlayerViewModel.televisionActions(onHome: () -> Unit): TvPlayerActio
         seekTo = ::seekTo,
         previousChapter = ::previousChapter,
         nextChapter = ::nextChapter,
-        chapter = ::seekToChapter,
+        chapter = { index ->
+            parts.goToChapter(index)
+            hideOverlay()
+        },
         returnToPlaceLeft = ::returnToPlaceLeft,
+        part =
+            TvPartActions(
+                returnToIt = parts::returnToPart,
+                playNext = parts::playNext,
+                keepPlayingTheBook = parts::keepPlayingTheBook,
+                listenAgain = parts::listenAgain,
+                markBookFinished = parts::markBookFinished,
+                undoMarkBookFinished = parts::undoMarkBookFinished,
+            ),
         speed = ::setSpeed,
         stepSpeed = { faster -> stepSpeed(if (faster) SpeedStep.Faster else SpeedStep.Slower) },
         sleep = SleepActions(set = ::setSleepTimer, extend = ::extendSleepTimer, cancel = ::cancelSleepTimer),
@@ -79,8 +98,12 @@ private fun PlayerViewModel.televisionActions(onHome: () -> Unit): TvPlayerActio
         retry = ::retry,
         card = ::onCardAction,
         rate = ::rate,
-        close = ::collapse,
+        close = {
+            parts.leaveEnding()
+            collapse()
+        },
         home = {
+            parts.leaveEnding()
             collapse()
             onHome()
         },

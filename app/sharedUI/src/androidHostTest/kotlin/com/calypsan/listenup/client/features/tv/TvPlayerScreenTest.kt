@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.nowplaying.NO_COVER
 import com.calypsan.listenup.client.features.nowplaying.chapteredState
@@ -27,7 +28,11 @@ import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.FinishedInfo
+import com.calypsan.listenup.client.presentation.player.PartEnded
+import com.calypsan.listenup.client.presentation.player.PartLeft
+import com.calypsan.listenup.client.presentation.player.PartEndedBook
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
@@ -53,6 +58,7 @@ class TvPlayerScreenTest {
     private var overlay by mutableStateOf<PlayerOverlay>(PlayerOverlay.None)
     private var state by mutableStateOf(chapteredState())
     private var placeLeft by mutableStateOf<Long?>(null)
+    private var part by mutableStateOf<PlayingPartUiState>(PlayingPartUiState.WholeBook)
 
     /** Eight minutes into chapter 6, which is 20:35 long. */
     private fun progressOf(state: PlayerUiState.Loaded) =
@@ -68,7 +74,7 @@ class TvPlayerScreenTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalInputModeManager provides RemoteKeys) {
                 RoomTheme {
-                    TvPlayerScreen(state, { progressOf(state) }, placeLeft, overlay, actions())
+                    TvPlayerScreen(state, part, { progressOf(state) }, placeLeft, overlay, actions())
                 }
             }
         }
@@ -88,6 +94,24 @@ class TvPlayerScreenTest {
                 calls += "return"
                 placeLeft = null
             },
+            part =
+                TvPartActions(
+                    returnToIt = {
+                        calls += "return to the story"
+                        part = PlayingPartUiState.Playing(story())
+                    },
+                    playNext = { calls += "next in order" },
+                    keepPlayingTheBook = { calls += "keep playing" },
+                    listenAgain = { calls += "story again" },
+                    markBookFinished = {
+                        calls += "mark"
+                        showBookAs(PartEndedBook.MarkedFinished)
+                    },
+                    undoMarkBookFinished = {
+                        calls += "undo"
+                        showBookAs(PartEndedBook.MarkFinished)
+                    },
+                ),
             speed = { calls += "speed $it" },
             stepSpeed = { calls += if (it) "faster" else "slower" },
             sleep =
@@ -366,4 +390,201 @@ class TvPlayerScreenTest {
                     nextBook = if (next) nextBook() else null,
                 ),
         )
+
+    private fun showStory(
+        name: String = "The Ferryman's Bell",
+        first: PlayerUiState.Loaded = collection(),
+    ) {
+        part = PlayingPartUiState.Playing(story(name), canComeBack = true)
+        show(first)
+    }
+
+    private fun showBookAs(book: PartEndedBook) {
+        part = PlayingPartUiState.Ended(checkNotNull(part.ending).copy(book = book))
+    }
+
+    private fun showEnd(ended: PartEnded) {
+        part = PlayingPartUiState.Ended(ended)
+        show(endedCollection())
+    }
+
+    @Test
+    fun `a story goes by its own name, and says what is left of it`() {
+        showStory()
+        composeRule.onNodeWithText("The Ferryman's Bell").assertExists()
+        composeRule.onNodeWithText("from Low Water and Other Stories").assertExists()
+        composeRule.onNodeWithText("Odile Fenwick").assertDoesNotExist()
+        // Three chapters and 22 minutes of this one.
+        composeRule.onNodeWithText("1h 52m left in this part").assertExists()
+        composeRule.onNode(hasContentDescription("1 hour 52 minutes left in this part")).assertExists()
+        composeRule.onNodeWithText("Chapter 11", substring = true).assertExists()
+        composeRule.onNodeWithText("of 24", substring = true).assertDoesNotExist()
+        focused(
+            hasContentDescription(
+                "Pause. The Ferryman's Bell, from Low Water and Other Stories. " +
+                    "Chapter 11, The Far Bank, 22 minutes left in chapter.",
+            ),
+        )
+    }
+
+    @Test
+    fun `a story called the same as its book says it is a part of it`() {
+        showStory(first = collection(title = "The Ferryman's Bell"))
+        composeRule.onNodeWithText("Part of the book").assertExists()
+    }
+
+    @Test
+    fun `the book's last chapter still leads to the end of a story`() {
+        val last = collection(current = 23)
+        part = PlayingPartUiState.Playing(story(last = 23))
+        show(last)
+        press("Down", "Left")
+        focused(hasContentDescription("End of this part"))
+        press("OK")
+        calls shouldContainExactly ["next"]
+    }
+
+    @Test
+    fun `before its last chapter a story goes on to the next one`() {
+        showStory()
+        composeRule.onNode(hasContentDescription("Next chapter")).assertExists()
+        composeRule.onNode(hasContentDescription("End of this part")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `at the end of a story OK plays what is next in the order`() {
+        showEnd(storyEnded())
+        composeRule.onNodeWithText("Next in Saltmarsh, in story order").assertExists()
+        composeRule.onNodeWithText("from Low Water and Other Stories · 4 of 7 · 1h 12m").assertExists()
+        composeRule
+            .onNode(
+                hasContentDescription(
+                    "You finished The Ferryman's Bell. Next in Saltmarsh, in story order: The Heron's Alibi, 4 of 7.",
+                ),
+            ).assertExists()
+        composeRule.onNodeWithText("Play next").assertIsFocused()
+        press("OK", "Right", "OK", "Right", "OK")
+        calls shouldContainExactly ["next in order", "keep playing", "home"]
+    }
+
+    @Test
+    fun `until it is known what follows a story, the book isn't called finished`() {
+        part = PlayingPartUiState.Playing(story())
+        show(finished(next = true).run { copy(book = endedCollection().book) })
+        composeRule.onNodeWithText("You finished", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Play next book").assertDoesNotExist()
+    }
+
+    @Test
+    fun `after an order's last story it can be heard again`() {
+        showEnd(storyEnded(next = null, completedOrder = "Saltmarsh, in story order"))
+        composeRule.onNodeWithText("That was the last one in Saltmarsh, in story order.").assertExists()
+        composeRule.onNodeWithText("Keep playing the book").assertIsFocused()
+        press("Right", "OK")
+        calls shouldContainExactly ["story again"]
+    }
+
+    @Test
+    fun `where only the book's end follows, nothing offers to play on`() {
+        showEnd(storyEnded(next = null, book = PartEndedBook.Over))
+        composeRule.onNodeWithText("Keep playing the book").assertDoesNotExist()
+        composeRule.onNodeWithText("Listen again").assertIsFocused()
+        press("Up", "Down", "OK")
+        calls shouldContainExactly ["story again"]
+    }
+
+    @Test
+    fun `with every story heard the book can be finished and that taken back, on the same button`() {
+        showEnd(storyEnded(book = PartEndedBook.MarkFinished))
+        composeRule.onNodeWithText("You've heard every part of this book.").assertExists()
+        composeRule.onNodeWithText("Play next").assertIsFocused()
+        press("Right", "OK")
+        composeRule.onNodeWithText("The book is marked as finished.").assertExists()
+        composeRule.onNodeWithText("Undo").assertIsFocused()
+        press("OK")
+        composeRule.onNodeWithText("Mark the book as finished").assertIsFocused()
+        calls shouldContainExactly ["mark", "undo"]
+    }
+
+    @Test
+    fun `a sleep timer that ended with the story says so`() {
+        showEnd(storyEnded(isTimerUp = true))
+        composeRule.onNodeWithText("Your sleep timer stopped here.").assertExists()
+        composeRule.onNodeWithText("Play next").assertIsFocused()
+    }
+
+    @Test
+    fun `Back leaves the end of a story`() {
+        showEnd(storyEnded())
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        calls shouldContainExactly ["close"]
+    }
+
+    @Test
+    fun `the chapters say which are the story's, and that another one leaves it`() {
+        val leaving = "This leaves The Ferryman's Bell. You can go back to it from the player."
+        showStory()
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("11 of 24").assertExists()
+        focused(hasContentDescription("The Far Bank", substring = true))
+        composeRule.onNodeWithText(leaving).assertDoesNotExist()
+
+        press("Up", "Up")
+        focused(hasContentDescription("The Bell-Founder", substring = true))
+        composeRule.onNode(hasContentDescription("The Ferryman's Bell, chapters 9 to 14")).assertExists()
+        composeRule.onNodeWithText(leaving).assertDoesNotExist()
+
+        press("Down", "Down", "Down", "Down", "Down")
+        focused(hasContentDescription("What the Bell Said", substring = true))
+        press("Down")
+        focused(hasContentDescription("Leaves The Ferryman's Bell.", substring = true))
+        composeRule.onNodeWithText("After this part").assertExists()
+        composeRule.onNodeWithText(leaving).assertExists()
+        press("OK")
+        calls shouldContainExactly ["chapter 14"]
+        overlay shouldBe PlayerOverlay.None
+    }
+
+    @Test
+    fun `no way back is promised that the server can't give, and a long name is left out`() {
+        part = PlayingPartUiState.Playing(story(LONG_STORY), canComeBack = false)
+        show(collection(current = 13))
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+        press("Down")
+        composeRule.onNodeWithText("This leaves the part.").assertExists()
+    }
+
+    @Test
+    fun `the book itself has no such headings`() {
+        show(collection())
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Before this part").assertDoesNotExist()
+        composeRule.onNodeWithText("After this part").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the way back to a story comes first, in place of the one after a skip`() {
+        part = PlayingPartUiState.Left(PartLeft(BookId("low-water"), "The Ferryman's Bell", chapterNumber = 11))
+        placeLeft = 2 * MINUTE
+        show(collection(current = 15))
+        composeRule.onNodeWithText("Back to where I was").assertDoesNotExist()
+        focused(hasContentDescription("Pause"))
+        press("Down")
+        focused(hasText("Back to The Ferryman's Bell") and hasContentDescription("Back to The Ferryman's Bell, chapter 11."))
+        placeLeft = null
+        press("OK")
+        calls shouldContainExactly ["return to the story"]
+        focused(hasContentDescription("Pause", substring = true))
+    }
+
+    @Test
+    fun `a way back to a story with a long name says the part, and all of it aloud`() {
+        part = PlayingPartUiState.Left(PartLeft(BookId("low-water"), LONG_STORY, chapterNumber = null))
+        show(collection(current = 15))
+        composeRule.onNodeWithText("Back to the part").assertExists()
+        composeRule.onNode(hasContentDescription("Back to $LONG_STORY.")).assertExists()
+    }
 }

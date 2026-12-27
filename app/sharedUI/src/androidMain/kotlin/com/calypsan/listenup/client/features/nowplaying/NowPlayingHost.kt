@@ -34,6 +34,7 @@ import com.calypsan.listenup.client.features.tv.TvPlayerHost
 import com.calypsan.listenup.client.playback.SpeedStep
 import com.calypsan.listenup.client.presentation.player.ContributorPickerType
 import com.calypsan.listenup.client.presentation.player.PlayerOverlay
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 import kotlin.time.Clock
@@ -270,6 +271,7 @@ internal fun TvNowPlayingHost(
     navigation: PlayerNavigation,
     onOpenHome: () -> Unit,
     viewModel: PlayerViewModel,
+    parts: PlayingPartViewModel,
     onBarFootprintChanged: (Dp) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -290,7 +292,7 @@ internal fun TvNowPlayingHost(
                     Modifier.align(Alignment.BottomCenter).padding(nowPlayingToolbarPadding(besideRail = false)),
             )
         }
-        TvPlayerHost(viewModel, onHome = onOpenHome)
+        TvPlayerHost(viewModel, parts, onHome = onOpenHome)
         // The open player has panels of its own.
         if (!isExpanded) {
             OverlayDispatch(

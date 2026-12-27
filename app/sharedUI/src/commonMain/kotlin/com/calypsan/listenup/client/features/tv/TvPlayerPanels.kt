@@ -1,26 +1,50 @@
 package com.calypsan.listenup.client.features.tv
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.playback.PlaybackPresets
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.SleepTimerChoices
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.playback.SleepTimerState
+import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.SleepCountdowns
 import kotlin.math.abs
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_after
+import listenup.composeapp.generated.resources.part_leaves
+import listenup.composeapp.generated.resources.part_leaves_for_good
+import listenup.composeapp.generated.resources.part_leaves_long
+import listenup.composeapp.generated.resources.part_leaves_long_for_good
+import listenup.composeapp.generated.resources.part_chapter_a11y
+import listenup.composeapp.generated.resources.part_chapters_a11y
+import listenup.composeapp.generated.resources.part_before
 import listenup.composeapp.generated.resources.player_cancel_timer
 import listenup.composeapp.generated.resources.player_chapters
 import listenup.composeapp.generated.resources.player_extend_minutes
@@ -219,10 +243,13 @@ private fun sleepLabel(minutes: Int): String =
 internal fun ChaptersPanel(
     isOpen: Boolean,
     state: PlayerUiState.Loaded,
+    part: PlayingPartUiState,
     progress: () -> PlayerProgress,
     onChapter: (index: Int) -> Unit,
     onClose: () -> Unit,
 ) {
+    val list = state.chapters.placeOf(part.part)
+    var isOutside by remember(isOpen, list) { mutableStateOf(false) }
     TvPanel(
         isOpen = isOpen,
         title = stringResource(Res.string.player_chapters),
@@ -232,21 +259,100 @@ internal fun ChaptersPanel(
             state.chapter.number?.let { number ->
                 { stringResource(Res.string.tv_place_of_all, number, state.chapter.total) }
             },
+        note = list?.takeIf { isOutside }?.run { whatLeavingDoes(this.part, part.canComeBack) },
     ) {
         LongList(count = state.chapters.size, start = state.chapter.index) { index, modifier ->
             val chapter = state.chapters[index]
-            ChapterRow(
-                number = chapter.number,
-                title = chapter.title,
-                durationMs = chapter.durationMs,
-                left = if (chapter.isCurrent) progress().chapterLeftToTheMinute else null,
-                isPlaying = chapter.isCurrent,
-                onClick = {
-                    onChapter(index)
-                    onClose()
-                },
-                modifier = modifier,
-            )
+            val leaves = list?.takeUnless { it.holds(index) }?.run { this.part.name }
+            BesidePart(list, index, state.chapters) {
+                ChapterRow(
+                    number = chapter.number,
+                    title = chapter.title,
+                    durationMs = chapter.durationMs,
+                    left = if (chapter.isCurrent) progress().chapterLeftToTheMinute else null,
+                    isPlaying = chapter.isCurrent,
+                    onClick = {
+                        onChapter(index)
+                        onClose()
+                    },
+                    modifier = modifier.onFocusChanged { if (it.isFocused) isOutside = leaves != null },
+                    leaves = leaves,
+                )
+            }
         }
+    }
+}
+
+/** A chapter's row, and over it the heading that begins there. A line runs down beside those of the part. */
+@Composable
+private fun BesidePart(
+    list: PartInList?,
+    index: Int,
+    chapters: List<PlayerChapterRow>,
+    row: @Composable () -> Unit,
+) {
+    if (list == null) return row()
+    val line = MaterialTheme.colorScheme.primary
+    Column(if (list.holds(index)) Modifier.besideLine(line) else Modifier) {
+        when (index) {
+            list.first -> PartHeading(list, chapters)
+            0 -> QuietHeading(stringResource(Res.string.part_before))
+            list.last + 1 -> QuietHeading(stringResource(Res.string.part_after))
+        }
+        row()
+    }
+}
+
+private const val HEADING_LINES = 3
+
+@Composable
+private fun PartHeading(
+    list: PartInList,
+    chapters: List<PlayerChapterRow>,
+) {
+    val name = list.part.name
+    val numbers = chapters.subList(list.first, list.last + 1).mapNotNull { it.number }
+    val spoken =
+        when (numbers.size) {
+            0 -> name
+            1 -> stringResource(Res.string.part_chapter_a11y, name, numbers.first())
+            else -> stringResource(Res.string.part_chapters_a11y, name, numbers.first(), numbers.last())
+        }
+    Text(
+        text = name,
+        style = TvText.label,
+        maxLines = HEADING_LINES,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            Modifier
+                .clearAndSetSemantics {
+                    heading()
+                    contentDescription = spoken
+                }.padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun QuietHeading(text: String) {
+    Text(
+        text = text,
+        style = TvText.label,
+        color = quietColor(),
+        modifier = Modifier.semantics { heading() }.padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+/** Said before a chapter outside [part] is picked: that plays the book, and the player keeps a way back if it can. */
+@Composable
+private fun whatLeavingDoes(
+    part: PlayingPart,
+    canComeBack: Boolean,
+): String {
+    val isLong = part.name.length > LONG_PART_NAME
+    return when {
+        isLong && canComeBack -> stringResource(Res.string.part_leaves_long)
+        isLong -> stringResource(Res.string.part_leaves_long_for_good)
+        canComeBack -> stringResource(Res.string.part_leaves, part.name)
+        else -> stringResource(Res.string.part_leaves_for_good, part.name)
     }
 }

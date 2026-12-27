@@ -56,6 +56,7 @@ import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_resume_left
 import listenup.composeapp.generated.resources.book_detail_add_to_shelf
 import listenup.composeapp.generated.resources.book_detail_chapters
 import listenup.composeapp.generated.resources.book_detail_finished
@@ -331,7 +332,8 @@ private fun Buttons(
         )
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        // The longer words of a part make a button that grows further in focus.
+        horizontalArrangement = Arrangement.spacedBy(if (content.picked == null) 14.dp else 22.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = TvEdge, top = 28.dp).tvRow(places, BUTTONS),
     ) {
@@ -369,6 +371,15 @@ private fun Buttons(
 @Composable
 private fun TvBookContent.playLabel(): String =
     when (action) {
+        PrimaryAction.Resume if picked != null -> {
+            // One that has ended starts over.
+            if (picked.leftMs > 0) {
+                stringResource(Res.string.part_resume_left, shortDuration(picked.leftMs))
+            } else {
+                stringResource(Res.string.book_detail_play)
+            }
+        }
+
         PrimaryAction.Play, PrimaryAction.UnavailableOffline -> {
             stringResource(Res.string.book_detail_play)
         }
@@ -382,7 +393,11 @@ private fun TvBookContent.playLabel(): String =
         }
 
         PrimaryAction.ListenAgain -> {
-            stringResource(Res.string.book_detail_listen_again)
+            // A finished book that a part has been heard of since goes on with the part.
+            picked?.takeIf { it.leftMs > 0 }?.let {
+                stringResource(Res.string.part_resume_left, shortDuration(it.leftMs))
+            }
+                ?: stringResource(Res.string.book_detail_listen_again)
         }
     }
 

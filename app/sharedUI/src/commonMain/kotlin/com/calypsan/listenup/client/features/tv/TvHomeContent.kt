@@ -20,6 +20,7 @@ import com.calypsan.listenup.client.presentation.home.HomeUiState
 
 /** The most books the large place holds. */
 private const val MOST_IN_REEL = 10
+private const val WHOLE = 100f
 
 /** What a television's Home shows. */
 internal sealed interface TvHomeContent {
@@ -79,13 +80,18 @@ internal data class TvReelBook(
     )
 }
 
-/** A book's cover and the words under it. */
+/**
+ * A book's cover and the words under it.
+ *
+ * @property part The part of the book that is meant, by its name, or null for the book itself.
+ */
 internal data class TvBook(
     val id: String,
     val title: String,
     val authors: String?,
     val coverPath: String?,
     val coverHash: String?,
+    val part: String? = null,
 )
 
 /** The line over a title: the one thing worth knowing about the book right now. */
@@ -295,6 +301,7 @@ private fun ContinueListeningBook.toReelBook(
                 authors = authorNames,
                 coverPath = coverPath,
                 coverHash = coverHash,
+                part = part?.run { part.name },
             ),
         note =
             when {
@@ -304,7 +311,8 @@ private fun ContinueListeningBook.toReelBook(
                 narratedByAi -> TvNote.NarratedByAi
                 else -> narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy)
             },
-        place = TvReelBook.Place(progress, timeRemainingMs),
+        place =
+            part?.run { TvReelBook.Place(percent / WHOLE, remainingMs) } ?: TvReelBook.Place(progress, timeRemainingMs),
         durationMs = totalDurationMs,
     )
 

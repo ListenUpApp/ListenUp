@@ -9,6 +9,7 @@ import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.features.shell.ShellDestination
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.core.BookId
 
@@ -18,6 +19,7 @@ internal class TvRoutes(
     val backStack: NavBackStack<NavKey>,
     val shell: ShellWiring,
     val player: PlayerViewModel,
+    val parts: PlayingPartViewModel,
 ) {
     /**
      * Whether the page that shows is made for a television. Those lead to the player themselves, or are left with one
@@ -48,11 +50,14 @@ internal class TvRoutes(
         backStack.add(BookDetail(bookId))
     }
 
-    /** Plays it from where they were and opens the player. A book that is playing already plays on. */
+    /**
+     * Plays it from where they were and opens the player: partway through a part of it, that goes on. A book that is
+     * playing already plays on.
+     */
     fun play(bookId: String) {
         val loaded = player.uiState.value as? PlayerUiState.Loaded
         val isPlaying = loaded != null && loaded.book.id == bookId && loaded.phase == PlayerPhase.Playing
-        if (!isPlaying) player.playBook(BookId(bookId))
+        if (!isPlaying) parts.play(BookId(bookId))
         player.expand()
     }
 
@@ -61,7 +66,7 @@ internal class TvRoutes(
         bookId: String,
         startMs: Long,
     ) {
-        player.playBook(BookId(bookId), startAtMs = startMs)
+        parts.playFrom(BookId(bookId), startMs)
         player.expand()
     }
 }

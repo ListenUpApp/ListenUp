@@ -263,7 +263,7 @@ internal fun NowPlayingPill(
     val spoken =
         stringResource(
             if (playing.isPlaying) Res.string.tv_now_playing_a11y else Res.string.tv_paused_a11y,
-            playing.book.title,
+            playing.book.name,
         )
     TvPill(
         text =

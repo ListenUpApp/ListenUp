@@ -80,7 +80,9 @@ import com.calypsan.listenup.client.domain.model.isInShell
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.features.nowplaying.NowPlayingHost
 import com.calypsan.listenup.client.features.nowplaying.TvNowPlayingHost
+import com.calypsan.listenup.client.presentation.player.PartEdge
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.features.nowplaying.MiniBarHeight
 import com.calypsan.listenup.client.features.shell.ShellDestination
@@ -98,6 +100,7 @@ import com.calypsan.listenup.client.design.LocalDeviceContext
 import com.calypsan.listenup.client.design.util.LocalUnsavedWorkHolds
 import com.calypsan.listenup.client.design.util.UnsavedWorkHolds
 import com.calypsan.listenup.client.device.DeviceContext
+import com.calypsan.listenup.client.features.tv.TvEndReached
 import com.calypsan.listenup.client.features.tv.TvMediaKeys
 import com.calypsan.listenup.client.navigation.entries.adminEntries
 import com.calypsan.listenup.client.navigation.entries.bookEntries
@@ -349,7 +352,8 @@ private fun AuthenticatedNavigation(
 
     // ViewModels for shortcut action handling
     val nowPlayingViewModel: PlayerViewModel = koinViewModel()
-    RestOverPlayingBook(nowPlayingViewModel)
+    val partViewModel: PlayingPartViewModel = koinViewModel()
+    RestOverPlayingBook(nowPlayingViewModel, partViewModel)
 
     // Mini-player clearance: the bar is the producer of its own footprint, the detail screens
     // are the consumers via LocalNowPlayingInsets. The bar is "visible" (and thus reserves space)
@@ -418,7 +422,8 @@ private fun AuthenticatedNavigation(
             onOpenSearch = openSearch,
             holdsUnsavedWork = { unsavedWork.isHeld },
         )
-    val tvRoutes = TvRoutes(backStack = backStack, shell = shell, player = nowPlayingViewModel)
+    val tvRoutes =
+        TvRoutes(backStack = backStack, shell = shell, player = nowPlayingViewModel, parts = partViewModel)
 
     ShareLinkEffect(
         serverConfig = serverConfig,
@@ -455,7 +460,7 @@ private fun AuthenticatedNavigation(
                 LocalDeviceContext provides koinInject<DeviceContext>(),
                 LocalTvRoutes provides tvRoutes,
             ) {
-                LibrarySurface(nowPlayingViewModel, backStack, searchRequests) {
+                LibrarySurface(tvRoutes, searchRequests) {
                     // Hero transitions: the layout must enclose BOTH halves of every shared pair, so it
                     // wraps NavDisplay only. AuthenticatedNavOverlays stays outside deliberately — the
                     // now-playing bar is not an entry, and a cover flying past it should pass under it.
@@ -526,11 +531,13 @@ private fun rememberSceneStrategies(): List<SceneStrategy<NavKey>> =
 /** What every screen of the library sits in: the keyboard's shortcuts, and the question about signing a device in. */
 @Composable
 private fun LibrarySurface(
-    nowPlayingViewModel: PlayerViewModel,
-    backStack: NavBackStack<NavKey>,
+    routes: TvRoutes,
     searchRequests: ShellSearchRequests,
     screens: @Composable BoxScope.() -> Unit,
 ) {
+    val nowPlayingViewModel = routes.player
+    val partViewModel = routes.parts
+    val backStack = routes.backStack
     ApproveDeviceHost(backStack, thisDevice = deviceNoun(koinInject())) {
         AppKeyboardShortcuts(nowPlayingViewModel, backStack, searchRequests) {
             if (LocalDeviceContext.current.isLeanback) {
@@ -539,6 +546,17 @@ private fun LibrarySurface(
                     book = player as? PlayerUiState.Loaded,
                     onSkip = { forward ->
                         if (forward) nowPlayingViewModel.skipForward() else nowPlayingViewModel.skipBack()
+                    },
+                    endReached = { forward ->
+                        val part = partViewModel.uiState.value.part
+                        val edge = partViewModel.endReachedBySkip(isForward = forward)
+                        if (part == null || edge == null) {
+                            null
+                        } else {
+                            // The open player goes on to the page that says so.
+                            val isOnScreen = edge == PartEdge.End && nowPlayingViewModel.expanded.value
+                            TvEndReached(part.name, edge, isOnScreen = isOnScreen)
+                        }
                     },
                     content = screens,
                 )
@@ -768,6 +786,7 @@ private fun BoxScope.AuthenticatedNavOverlays(
             navigation = navigation,
             onOpenHome = tvRoutes::openHome,
             viewModel = nowPlayingViewModel,
+            parts = tvRoutes.parts,
             onBarFootprintChanged = onBarFootprintChanged,
         )
     } else {

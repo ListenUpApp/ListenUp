@@ -14,6 +14,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.calypsan.listenup.api.error.InternalError
 import com.calypsan.listenup.client.design.components.NamedAvatar
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.features.home.homeReady
@@ -232,5 +234,16 @@ class TvHomeScreenTest {
         composeRule.onNodeWithText("We couldn't load Home.").assertExists()
         press("OK")
         calls shouldContainExactly ["again"]
+    }
+
+    @Test
+    fun `a story is spoken by its own name, where it is from and what is left of it`() {
+        val story = BookPartInProgress(BookPart("bell", "The Ferryman's Bell"), percent = 45, remainingMs = 5_940_000L)
+        val item = readyItem("a").run { copy(book = book.copy(title = "Low Water and Other Stories", part = story)) }
+        show(tvHomeContent(sources(homeReady(HomeSlot.Absent, [item]))))
+        assertOn("The Ferryman's Bell, from Low Water and Other Stories")
+        assertOn("1 hour 39 minutes left")
+        press("OK")
+        calls shouldContainExactly ["play a"]
     }
 }
