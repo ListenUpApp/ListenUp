@@ -178,10 +178,9 @@ struct BookChapterRowsSection: View {
         }
         .buttonStyle(.pressScaleRow)
         .disabled(!canPlay)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(part.spokenName)
         .accessibilityValue(onTrack?.sentence ?? "")
-        .accessibilityAddTraits([.isHeader, .isButton])
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func partWords(_ name: Text, _ part: BookPartHeader) -> some View {
@@ -266,13 +265,11 @@ struct BookChapterRowsSection: View {
         }
         .buttonStyle(.pressScaleRow)
         .disabled(!canPlay)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             String(format: String(localized: "book.detail_play_from_chapter_a11y"), number, chapter.title)
         )
         // Who is here, you included, is the row's state; its label stays the action (HIG, Accessibility).
         .accessibilityValue(onChapter?.sentence ?? "")
-        .accessibilityAddTraits(.isButton)
     }
 }
 

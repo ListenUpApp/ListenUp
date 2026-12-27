@@ -150,6 +150,17 @@ struct BookChapterRowsAccessibilityTests {
         #expect(hosted.stop(labelled: "Play from chapter 2: Chapter 3") != nil, "\(hosted.tree)")
     }
 
+    /// ⛔ Every way in presses the row's own button, so Switch Control and Voice Control play a chapter as a tap does.
+    @Test func aChapterRowPlaysWhenItIsActivated() async {
+        var played: [Int64] = []
+        let hosted = await hostMerged { played.append($0) }
+        defer { hosted.close() }
+        let label = "Play from chapter 2: Chapter 3"
+        #expect(hosted.stop(labelled: label)?.isButton == true, "\(hosted.tree)")
+        #expect(hosted.activate(labelled: label), "\(hosted.tree)")
+        #expect(played == [1_200_000])
+    }
+
     @Test func aPartThatIsOnlyItsTrackSaysItsLengthAlone() async throws {
         let hosted = await hostMerged()
         defer { hosted.close() }
