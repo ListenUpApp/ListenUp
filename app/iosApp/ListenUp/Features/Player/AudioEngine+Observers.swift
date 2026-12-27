@@ -158,7 +158,7 @@ extension AudioEngine {
 
     private func handleCurrentItemChanged() {
         attachItemObservers(to: player.currentItem)
-        holdQueueAtStop()
+        holdQueueAtEnd()
     }
 
     private func attachItemObservers(to item: AVPlayerItem?) {

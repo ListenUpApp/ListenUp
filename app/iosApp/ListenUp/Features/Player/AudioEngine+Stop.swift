@@ -29,6 +29,7 @@ extension AudioEngine {
         } else if let stopItem, stopItem === liftedStop?.item {
             liftedStop = nil
         }
+        holdQueueAtEnd()
         // The player's rate can still read as playing right after it stopped itself, so asked-for audio is enough.
         if goesOn || (isWhereStopWasLifted && isPlayRequested) { goOn() }
     }
@@ -38,6 +39,7 @@ extension AudioEngine {
         stopMs = nil
         placeStop()
         liftedStop = nil
+        holdQueueAtEnd()
     }
 
     /// Put the stop on the item it is in, and take it off the one that had it. Items are made afresh with every queue.
@@ -49,15 +51,27 @@ extension AudioEngine {
         if let item, let index, let stopMs {
             item.forwardPlaybackEndTime = CMTime(value: stopMs - segments[index].offsetMs, timescale: 1000)
         }
-        holdQueueAtStop()
     }
 
     /// The queue pauses at the end of the item with the stop, which also keeps a stop at a file's very end in that file.
     /// It is the player's property, not the item's, so every other item needs it back: they advance.
-    func holdQueueAtStop() {
+    ///
+    /// An item that has run out keeps it once its stop is gone, until `goOn` replaces it. Otherwise the player leaves for
+    /// the next item by itself, on a thread of its own, and when that lands after `goOn` has rebuilt the queue, it takes
+    /// the fresh item out: nothing is left to play, though audio is asked for.
+    func holdQueueAtEnd() {
         let isStopCurrent = stopItem != nil && stopItem === player.currentItem
-        let action: AVPlayer.ActionAtItemEnd = isStopCurrent ? .pause : .advance
+        let isHeld = isStopCurrent || (isWhereStopWasLifted && hasFileRunOut)
+        let action: AVPlayer.ActionAtItemEnd = isHeld ? .pause : .advance
         if player.actionAtItemEnd != action { player.actionAtItemEnd = action }
+    }
+
+    /// The current item has nothing left to play. Such an item takes no Play.
+    private var hasFileRunOut: Bool {
+        guard let item = player.currentItem else { return false }
+        let (elapsed, duration) = (item.currentTime(), item.duration)
+        guard elapsed.isNumeric, duration.isNumeric else { return false }
+        return Int64(CMTimeGetSeconds(elapsed) * 1000) > Int64(CMTimeGetSeconds(duration) * 1000) - Self.stepBackMs
     }
 
     /// The item that plays had a stop that is gone. Never so for an ordinary book.
@@ -110,20 +124,19 @@ extension AudioEngine {
             decodeRecovery.begin(atMs: placeMs)
             restart(atMs: placeMs, playing: true)
         } else {
+            holdQueueAtEnd()
             player.rate = rate
         }
     }
 
-    /// Where the book goes on from a file that has run out, or nil while there is more of it to play. Such an item takes
-    /// no Play, so a fresh one has to: the next file's, or in the last file one that plays its last moment again and
-    /// ends as any book does. Being fresh, it can't be confused with the one that ended at the stop. A move of the
-    /// listener's that is still under way is where it goes on instead.
+    /// Where the book goes on from a file that has run out, or nil while there is more of it to play. A fresh item goes
+    /// on: the next file's, or in the last file one that plays its last moment again and ends as any book does. Being
+    /// fresh, it can't be confused with the one that ended at the stop. A move of the listener's that is still under way
+    /// is where it goes on instead.
     private var placeAfterFileMs: Int64? {
-        guard let index = currentSegmentIndex, let item = player.currentItem else { return nil }
-        let (elapsed, duration) = (item.currentTime(), item.duration)
-        guard elapsed.isNumeric, duration.isNumeric else { return nil }
+        guard hasFileRunOut, let index = currentSegmentIndex, let duration = player.currentItem?.duration
+        else { return nil }
         let fileEndMs = Int64(CMTimeGetSeconds(duration) * 1000)
-        guard Int64(CMTimeGetSeconds(elapsed) * 1000) > fileEndMs - Self.stepBackMs else { return nil }
         let segment = segments[index]
         let lastPlaceMs = segment.offsetMs + max(0, min(fileEndMs, segment.durationMs) - Self.stepBackMs)
         if !decodeRecovery.hasLanded, decodeRecovery.intendedMs < lastPlaceMs {

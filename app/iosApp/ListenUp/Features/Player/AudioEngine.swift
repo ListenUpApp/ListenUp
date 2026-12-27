@@ -411,6 +411,7 @@ actor AudioEngine: PlaybackEngine {
             player.insert(entry.item, after: nil)
         }
         placeStop()
+        holdQueueAtEnd()
         return true
     }
 }
