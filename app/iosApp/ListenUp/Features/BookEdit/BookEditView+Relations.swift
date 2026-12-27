@@ -5,13 +5,15 @@ import SwiftUI
 extension BookEditView {
     /// One dynamic contributor-role section (Author, Narrator, Editor, …), driven entirely by the
     /// shared VM's visible roles via `observer.roleSections`. Any role but Author can be removed.
-    func roleSection(_ section: BookEditRoleSection, observer: BookEditObserver) -> some View {
+    func roleSection(
+        _ section: BookEditRoleSection, aiNarration: AiNarrationChoice, observer: BookEditObserver
+    ) -> some View {
         let isNarrators = section.id == "narrator"
         // Whoever is listed below stays in sight, gray, until Save takes them off.
-        let isTakenByAi = isNarrators && observer.aiNarration.isOn
+        let isTakenByAi = isNarrators && aiNarration.isOn
         return EditSection(title: section.title) {
             if isNarrators {
-                AiNarrationRow(choice: observer.aiNarration, onChange: observer.setNarratedByAi)
+                AiNarrationRow(choice: aiNarration, onChange: observer.setNarratedByAi)
             }
             if !(isTakenByAi && section.contributors.isEmpty) {
                 RelationChipGroup(
