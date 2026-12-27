@@ -1,0 +1,86 @@
+name: Coverage
+
+# Runs every JVM test again with Kover watching, for a report that no merge waits for: once a night, on main.
+on:
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage
+
+jobs:
+  coverage:
+    name: Coverage (Kover)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Its own copy was 1.4 GB of the repository's 10 GB of Actions cache, and no other job used it.
+          cache-read-only: true
+
+      - name: Probe for a preinstalled FFmpeg
+        id: ffmpeg-probe
+        run: |
+          pkgs="gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good"
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            pkgs="ffmpeg $pkgs"
+          fi
+          echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
+
+      - name: Install FFmpeg and GStreamer runtime
+        timeout-minutes: 18
+        uses: ./.github/actions/apt-install
+        with:
+          packages: ${{ steps.ffmpeg-probe.outputs.packages }}
+
+      - name: Read GStreamer version for FDK plugin cache key
+        id: gst-version
+        run: |
+          version="$(gst-inspect-1.0 --version | sed -n 's/.*GStreamer \([0-9][0-9.]*\).*/\1/p' | head -n 1)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore GStreamer fdkaacdec plugin
+        id: gst-cache-ro
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/gst-plugins
+          key: ${{ runner.os }}-${{ runner.arch }}-gst-fdkaac-v1-${{ steps.gst-version.outputs.version }}-${{ hashFiles('tools/scripts/build-gst-fdkaac.sh') }}
+
+      - name: Export GStreamer plugin path
+        if: steps.gst-cache-ro.outputs.cache-hit == 'true'
+        run: echo "GST_PLUGIN_PATH=$RUNNER_TEMP/gst-plugins" >> "$GITHUB_ENV"
+
+      # Every module Kover can measure. One module's failing test must not cost the others their report.
+      - name: Generate coverage reports
+        run: ./gradlew --continue :server:koverXmlReport :tools:rpc-guard-ksp:koverXmlReport :contract:koverXmlReport :app:sharedLogic:koverXmlReport :app:sharedUI:koverXmlReport
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kover-coverage
+          path: |
+            server/build/reports/kover/report.xml
+            tools/rpc-guard-ksp/build/reports/kover/report.xml
+            contract/build/reports/kover/report.xml
+            app/sharedLogic/build/reports/kover/report.xml
+            app/sharedUI/build/reports/kover/report.xml
+          retention-days: 7
+          if-no-files-found: ignore
