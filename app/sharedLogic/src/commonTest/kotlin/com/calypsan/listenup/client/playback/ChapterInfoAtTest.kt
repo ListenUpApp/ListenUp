@@ -23,6 +23,7 @@ class ChapterInfoAtTest :
             info.startMs shouldBe 120_000
             info.endMs shouldBe 200_000
             info.remainingMs shouldBe 70_000
+            info.number shouldBe 3
             info.totalChapters shouldBe 3
             info.isGenericTitle shouldBe false
         }
@@ -35,6 +36,26 @@ class ChapterInfoAtTest :
         }
         test("generic titles are recognised") {
             chapterInfoAt(positionMs = 61_000, chapters = chapters, totalDurationMs = 200_000)!!.isGenericTitle shouldBe true
+        }
+        test("a chapter shown as its part's header has no number, and the ones after it count past it") {
+            val marked = chapters.mapIndexed { i, c -> if (i == 1) c.copy(partTitle = "CHAPTER 1") else c }
+
+            val merged = chapterInfoAt(positionMs = 61_000, chapters = marked, totalDurationMs = 200_000)!!
+            merged.index shouldBe 1
+            merged.number shouldBe null
+            merged.totalChapters shouldBe 2
+
+            val next = chapterInfoAt(positionMs = 130_000, chapters = marked, totalDurationMs = 200_000)!!
+            next.index shouldBe 2
+            next.number shouldBe 2
+        }
+        test("in several books in one, the number and the total are the current book's") {
+            val books = chapters.mapIndexed { i, c -> if (i == 1) c.copy(bookTitle = "The Second Tale") else c }
+
+            val info = chapterInfoAt(positionMs = 130_000, chapters = books, totalDurationMs = 200_000)!!
+            info.index shouldBe 2
+            info.number shouldBe 2
+            info.totalChapters shouldBe 2
         }
         test("an unknown duration ends the last chapter at its own start") {
             chapterInfoAt(positionMs = 130_000, chapters = chapters, totalDurationMs = null)!!.endMs shouldBe 120_000

@@ -56,7 +56,7 @@ internal interface ListeningHistoryDao {
     /** The chapters of [observeBooks]' books, each book's in order. */
     @Query(
         """
-        SELECT c.bookId, c.title, c.startTime
+        SELECT c.bookId, c.title, c.startTime, c.partTitle, c.bookTitle
         FROM chapters c
         INNER JOIN books b ON b.id = c.bookId AND b.deletedAt IS NULL
         WHERE c.bookId IN ($LISTENED_BOOK_IDS_SQL)
@@ -68,7 +68,7 @@ internal interface ListeningHistoryDao {
     /** The chapters of [observeBook]'s book, in order. */
     @Query(
         """
-        SELECT c.bookId, c.title, c.startTime
+        SELECT c.bookId, c.title, c.startTime, c.partTitle, c.bookTitle
         FROM chapters c
         INNER JOIN books b ON b.id = c.bookId AND b.deletedAt IS NULL
         WHERE c.bookId = :bookId
@@ -100,9 +100,11 @@ internal data class ListenedBookRow(
     val isHeld: Boolean,
 )
 
-/** Where one chapter of a book in someone's history starts. */
+/** Where one chapter of a book in someone's history starts, and the part and book it opens. */
 internal data class ListenedChapterRow(
     val bookId: BookId,
     val title: String,
     val startTime: Long,
+    val partTitle: String?,
+    val bookTitle: String?,
 )

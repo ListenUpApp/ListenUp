@@ -195,6 +195,6 @@ private class Place(
 
     private fun chapterName(): ChapterName? =
         chapterInfoAt(positionMs, chapters, book.duration)?.let { info ->
-            ChapterNaming.of(info.title, number = info.index + 1, isWholeBook = false)
+            ChapterNaming.of(info.title, number = info.number, isWholeBook = false)
         }
 }

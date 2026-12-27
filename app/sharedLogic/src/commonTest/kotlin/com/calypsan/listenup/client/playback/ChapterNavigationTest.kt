@@ -38,6 +38,13 @@ class ChapterNavigationTest :
             }
         }
 
+        test("a chapter shown as its part's header is a step like any other, both ways") {
+            val marked = chapters.mapIndexed { i, c -> if (i == 1) c.copy(partTitle = c.title) else c }
+
+            ChapterNavigation.nextStartMs(positionMs = 50_000, chapters = marked) shouldBe 100_000
+            ChapterNavigation.previousStartMs(positionMs = 201_000, chapters = marked) shouldBe 100_000
+        }
+
         context("next chapter (§3.3)") {
             test("goes to the start of the next chapter") {
                 ChapterNavigation.nextStartMs(positionMs = 150_000, chapters = chapters) shouldBe 200_000

@@ -64,15 +64,51 @@ class ChapterOutlineTest :
                 )
         }
 
-        test("a chapter named for the part it opens is an ordinary row, counted like any other") {
+        test("a chapter with the name of the part it opens is the part's header, not a row") {
             val chapters = book(chapter("a", title = "Part I", part = "Part I"), chapter("b"), chapter("c"))
 
             val rows = chapters.toChapterOutline()
 
-            withClue("the audiobook's own chapter stays listed, as the audiobook has it") {
-                rows.names() shouldBe ["[Part I]", "1 a", "2 b", "3 c"]
+            rows.names() shouldBe ["[Part I]", "1 b", "2 c"]
+            val header = rows.first().shouldBeInstanceOf<PartHeader>()
+            header.mergedTrack shouldBe MergedTrack(chapters[0], index = 0)
+            withClue("the merged track is not counted, but the part is as long as it was") {
+                header.chapterCount shouldBe 2
+                header.durationMs shouldBe 3 * SPAN_MS
             }
-            rows.first().shouldBeInstanceOf<PartHeader>().chapterCount shouldBe 3
+        }
+
+        test("a chapter with another name than its part keeps its row") {
+            val chapters = book(chapter("a", title = "The Harbour", part = "Part I"), chapter("b"))
+
+            val rows = chapters.toChapterOutline()
+
+            rows.names() shouldBe ["[Part I]", "1 a", "2 b"]
+            rows.first().shouldBeInstanceOf<PartHeader>().mergedTrack shouldBe null
+        }
+
+        test("a part that is only its merged track is a header with no chapters under it") {
+            val chapters =
+                book(chapter("a"), chapter("p", title = "Afterword", part = "Afterword"), chapter("q", part = "Notes"))
+
+            val rows = chapters.toChapterOutline()
+
+            rows.names() shouldBe ["1 a", "[Afterword]", "[Notes]", "2 q"]
+            rows[1].shouldBeInstanceOf<PartHeader>().run {
+                chapterCount shouldBe 0
+                durationMs shouldBe SPAN_MS
+            }
+        }
+
+        test("only the chapter that opens the part merges, and never into the book it also opens") {
+            val chapters =
+                book(
+                    chapter("a", title = "Winter", part = "Winter", bookTitle = "Winter"),
+                    chapter("b", title = "Winter"),
+                    chapter("c", title = "Spring", bookTitle = "Spring"),
+                )
+
+            chapters.toChapterOutline().names() shouldBe ["{Winter}", "[Winter]", "1 b", "{Spring}", "1 c"]
         }
 
         test("chapters before the first divider stand on their own, above it") {
@@ -103,7 +139,7 @@ class ChapterOutlineTest :
 
         // ── numbering ─────────────────────────────────────────────────────────────
 
-        test("numbering runs on across parts, in audio order") {
+        test("numbering runs on across parts, in audio order, and passes over merged tracks") {
             val chapters =
                 book(
                     chapter("credits"),
@@ -114,7 +150,7 @@ class ChapterOutlineTest :
                 )
 
             chapters.toChapterOutline().names() shouldBe
-                ["1 credits", "[Part I]", "2 p1", "3 a", "[Part II]", "4 p2", "5 b"]
+                ["1 credits", "[Part I]", "2 a", "[Part II]", "3 b"]
         }
 
         test("an omnibus restarts at one at each book, and runs on across that book's parts") {

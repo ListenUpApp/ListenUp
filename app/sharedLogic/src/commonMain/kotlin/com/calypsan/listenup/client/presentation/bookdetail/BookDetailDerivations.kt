@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.chapterWindowAt
 import com.calypsan.listenup.domain.BookProgress
@@ -105,7 +106,7 @@ internal fun currentChapterOf(
     val chapter = chapters.getOrNull(window.index) ?: return null
     return CurrentChapter(
         index = window.index,
-        number = window.index + 1,
+        number = ChapterNumbers.of(chapters).numberAt(window.index),
         title = chapter.title,
         startMs = chapter.startTime,
         elapsedInChapterMs = (positionMs - chapter.startTime).coerceAtLeast(0L),

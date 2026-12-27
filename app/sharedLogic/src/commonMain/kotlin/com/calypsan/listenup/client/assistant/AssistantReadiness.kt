@@ -84,6 +84,7 @@ class AssistantReadiness(
             loadedBook = loaded,
             chapters = prepared.ifEmpty { books.getChapters(loaded.bookId.value) },
             loadedTitle = books.getBookListItem(loaded.bookId.value)?.title,
+            positionMs = session.positionMs.value,
         )
     }
 }
@@ -93,10 +94,11 @@ internal val READINESS_BOUND: Duration = 10.seconds
 
 /**
  * The player as [AssistantReadiness.restoredPlayer] found it: the [loadedBook], if any, its [chapters], and its
- * [loadedTitle], null when nothing is loaded or this device has no title for the book.
+ * [loadedTitle], null when nothing is loaded or this device has no title for the book. [positionMs] is its playhead.
  */
 data class RestoredPlayer(
     val loadedBook: PlayerSessionState.Loaded?,
     val chapters: List<Chapter>,
     val loadedTitle: String?,
+    val positionMs: Long = 0L,
 )

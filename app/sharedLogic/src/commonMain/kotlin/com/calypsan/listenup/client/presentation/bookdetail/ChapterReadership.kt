@@ -17,13 +17,13 @@ private const val PERCENT = 100
 
 /**
  * Where everyone is in a book, for Book Detail's chapter list: which chapter row and "All N chapters" button
- * carries whose avatar. A part's divider carries none: a reader on a part's first chapter is on that chapter's row.
+ * carries whose avatar. A chapter shown as its part's header has its readers there; any other header carries none.
  * Never includes anyone who has finished (they are in no chapter) or anyone who has not started. You join through
  * [withYou], from this device's own position, so your avatar keeps up with playback rather than the server's copy.
  * Carries no copy: each platform builds its sentences from its own string catalog.
  *
- * Chapters are named by [Chapter.id], the id every chapter row ([ChapterUiModel.id],
- * [com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow.ChapterRow]) already carries.
+ * Chapters are named by [Chapter.id], the id every chapter row ([ChapterUiModel.id]) and merged header
+ * ([com.calypsan.listenup.client.domain.chapter.MergedTrack]) already carries.
  */
 @ConsistentCopyVisibility
 data class ChapterReadership internal constructor(

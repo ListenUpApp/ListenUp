@@ -97,8 +97,10 @@ sealed interface HistoryBook {
 /**
  * A place in a book.
  *
- * @property chapterNumber the chapter it is in, counted from 1, or null when the book has none there.
- * @property chapterTitle that chapter's title.
+ * @property chapterNumber the number the chapter it is in is shown with, or null when the book has no chapter there,
+ *   or one shown as its part's header.
+ * @property chapterTitle that chapter's title, or null when the book has no chapter there. Without a [chapterNumber] it
+ *   is the part's name, and says the place instead.
  * @property inChapterMs how far into the chapter, or into the book when there is no chapter.
  * @property bookMs how far into the book.
  */

@@ -35,6 +35,9 @@ sealed interface PlayerUiState {
          */
         val canSkipToPreviousChapter: Boolean get() = !chapter.isWholeBook
 
+        /** How many chapters the chapter list says it has: its rows with a number. */
+        val chapterCount: Int get() = chapters.count { it.number != null }
+
         /** The status slot's news, or null to hide it. */
         val status: SourceStatus? get() = sourceStatusOf(source)
     }
@@ -70,12 +73,13 @@ data class PlayerSeriesRef(
 )
 
 /**
- * The current chapter. [number] is 1-based. A chapterless book is chapter 1 of 1 with [isWholeBook] true and an
- * empty [title]; surfaces say "Whole book" there.
+ * The current chapter. [number] is the one to show, 1-based, and null for a chapter shown as its part's header; [total]
+ * is how many the book it is in has, so "Chapter [number] of [total]". Everything that acts goes by [index]. A chapterless
+ * book is chapter 1 of 1 with [isWholeBook] true and an empty [title]; surfaces say "Whole book" there.
  */
 data class PlayerChapter(
     val index: Int,
-    val number: Int,
+    val number: Int?,
     val total: Int,
     val title: String,
     val isGenericTitle: Boolean,
@@ -84,10 +88,13 @@ data class PlayerChapter(
     val durationMs: Long,
 )
 
-/** One row of the chapter list. Exactly one row has [isCurrent], and it is [PlayerUiState.Loaded.chapter]. */
+/**
+ * One row of the chapter list. Exactly one row has [isCurrent], and it is [PlayerUiState.Loaded.chapter]. A chapter shown
+ * as its part's header on the book page has a row here like any other, with a null [number]: this list has no headers.
+ */
 data class PlayerChapterRow(
     val index: Int,
-    val number: Int,
+    val number: Int?,
     val title: String,
     val startMs: Long,
     val durationMs: Long,

@@ -22,15 +22,18 @@ sealed interface ChapterName {
 
 /** Derives [ChapterName]. An object, so Swift Export exposes it as `ChapterNaming.shared.of(...)`. */
 object ChapterNaming {
-    /** The name for a chapter with [title] and [number]; [isWholeBook] for a chapterless book. Pure. */
+    /**
+     * The name for a chapter with [title] and the [number] it is shown with; [isWholeBook] for a chapterless book. Pure.
+     * A chapter without a number is shown as its part's header, and so has the part's name for a [title].
+     */
     fun of(
         title: String?,
-        number: Int,
+        number: Int?,
         isWholeBook: Boolean,
     ): ChapterName =
         when {
             isWholeBook -> ChapterName.WholeBook
-            title.isNullOrBlank() -> ChapterName.Untitled(number)
-            else -> ChapterName.Titled(title)
+            title.isNullOrBlank() && number != null -> ChapterName.Untitled(number)
+            else -> ChapterName.Titled(title.orEmpty())
         }
 }

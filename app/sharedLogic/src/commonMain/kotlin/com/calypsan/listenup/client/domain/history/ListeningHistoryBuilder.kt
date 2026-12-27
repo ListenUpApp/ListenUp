@@ -6,6 +6,7 @@ import com.calypsan.listenup.api.dto.activity.groupIntoSittings
 import com.calypsan.listenup.api.dto.auth.DeviceInfo
 import com.calypsan.listenup.client.device.displayName
 import com.calypsan.listenup.client.device.otherDeviceName
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.chapterWindowAt
 import com.calypsan.listenup.domain.stats.countedOnce
@@ -38,6 +39,8 @@ internal data class HistorySpan(
 internal class BookPlaces(
     private val chaptersByBook: Map<String, List<Chapter>>,
 ) {
+    private val numbersByBook = chaptersByBook.mapValues { [_, chapters] -> ChapterNumbers.of(chapters) }
+
     fun placeIn(
         bookId: String,
         bookMs: Long,
@@ -47,7 +50,7 @@ internal class BookPlaces(
         val chapter = chapters.getOrNull(window.index).takeUnless { window.isBeforeFirstChapter }
         return HistoryPlace(
             bookId = bookId,
-            chapterNumber = chapter?.let { window.index + 1 },
+            chapterNumber = chapter?.let { numbersByBook[bookId]?.numberAt(window.index) },
             chapterTitle = chapter?.title,
             inChapterMs = bookMs - (chapter?.startTime ?: 0L),
             bookMs = bookMs,

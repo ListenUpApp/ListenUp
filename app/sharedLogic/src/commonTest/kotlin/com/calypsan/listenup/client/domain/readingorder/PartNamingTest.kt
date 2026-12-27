@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.client.domain.model.BookSeries
+import com.calypsan.listenup.client.domain.model.Chapter
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -20,9 +21,25 @@ class PartNamingTest :
             guestNote([]) shouldBe EntryNote.OutsideThisSeries
         }
 
-        test("chapter numbers are a range, or one number") {
-            chapterNumbers(73, 89) shouldBe "73–89"
-            chapterNumbers(62, 62) shouldBe "62"
+        test("chapter numbers are a range, or one number, as the book page shows them") {
+            val chapters = List(4) { chapter("Tale $it") }
+
+            chapters.shownChapterNumbers(first = 1, last = 3) shouldBe "2–4"
+            chapters.shownChapterNumbers(first = 2, last = 2) shouldBe "3"
+        }
+
+        test("a merged track at the start is passed over, and one on its own has no number") {
+            val chapters = [chapter("Credits"), chapter("Lucky Tom", part = "Lucky Tom"), chapter("Smoke"), chapter("Ash")]
+
+            chapters.shownChapterNumbers(first = 1, last = 3) shouldBe "2–3"
+            chapters.shownChapterNumbers(first = 1, last = 1).shouldBeNull()
+        }
+
+        test("a range over two books in one, each with its own numbers, is none") {
+            val chapters = [chapter("One"), chapter("Two"), chapter("One again", book = "Winter Tales"), chapter("Two again")]
+
+            chapters.shownChapterNumbers(first = 1, last = 3).shouldBeNull()
+            chapters.shownChapterNumbers(first = 2, last = 3) shouldBe "1–2"
         }
 
         test("the suggested name is the first chapter's, without a part number and year before it") {
@@ -37,3 +54,9 @@ class PartNamingTest :
             suggestedPartName(" ").shouldBeNull()
         }
     })
+
+private fun chapter(
+    title: String,
+    part: String? = null,
+    book: String? = null,
+) = Chapter(id = title, title = title, duration = 1L, startTime = 0L, partTitle = part, bookTitle = book)

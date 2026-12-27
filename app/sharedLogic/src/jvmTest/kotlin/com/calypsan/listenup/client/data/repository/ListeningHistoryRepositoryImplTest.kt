@@ -89,6 +89,29 @@ class ListeningHistoryRepositoryImplTest :
             }
         }
 
+        test("a chapter shown as its part's header has its name and no number, however the place is asked for") {
+            withHeldBookDb { db ->
+                HeldBookFixture.seedBook(db, "b1")
+                db.seedChapters("b1", secondPart = "Two")
+                db.listen("e1", "b1")
+
+                val repository = db.repository()
+                val place =
+                    repository
+                        .observe(null)
+                        .first()
+                        .days
+                        .single()
+                        .sittings
+                        .single()
+                        .to
+
+                place.chapterTitle shouldBe "Two"
+                place.chapterNumber.shouldBeNull()
+                repository.placeIn("b1", place.bookMs) shouldBe place
+            }
+        }
+
         test("deleting a book takes its title off its listening, and the time stays") {
             withHeldBookDb { db ->
                 HeldBookFixture.seedBook(db, "b1")
@@ -214,13 +237,22 @@ private fun ListenUpDatabase.repository(
     ticker = ticker,
 )
 
-private suspend fun ListenUpDatabase.seedChapters(bookId: String) =
-    chapterDao().upsertAll(
-        [
-            ChapterEntity(ChapterId("$bookId-1"), BookId(bookId), "One", duration = HOUR_MS, startTime = 0L),
-            ChapterEntity(ChapterId("$bookId-2"), BookId(bookId), "Two", duration = HOUR_MS, startTime = HOUR_MS),
-        ],
-    )
+private suspend fun ListenUpDatabase.seedChapters(
+    bookId: String,
+    secondPart: String? = null,
+) = chapterDao().upsertAll(
+    [
+        ChapterEntity(ChapterId("$bookId-1"), BookId(bookId), "One", duration = HOUR_MS, startTime = 0L),
+        ChapterEntity(
+            ChapterId("$bookId-2"),
+            BookId(bookId),
+            "Two",
+            duration = HOUR_MS,
+            startTime = HOUR_MS,
+            partTitle = secondPart,
+        ),
+    ],
+)
 
 private suspend fun ListenUpDatabase.listen(
     id: String,

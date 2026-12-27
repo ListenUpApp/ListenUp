@@ -99,29 +99,65 @@ class AssistantRequestsTest :
 
         // ── chapter ──────────────────────────────────────────────────────────────────────────────────
 
-        test("chapter numbers count from 1, so chapter 1 is the first, at index 0") {
-            AssistantRequests.chapter(1, playing, chapters) shouldBe
+        test("chapter numbers count from 1, so chapter 1 is the first") {
+            AssistantRequests.chapter(1, playing, chapters, positionMs = 0L) shouldBe
                 AppResult.Success(
-                    ValidatedChapter(bookId = BookId("b1"), index = 0, chapter = chapters[0], chapterCount = 3),
+                    ValidatedChapter(bookId = BookId("b1"), number = 1, chapter = chapters[0], chapterCount = 3),
                 )
         }
 
         test("the last chapter is the chapter count") {
-            val last = AssistantRequests.chapter(3, playing, chapters).shouldBeInstanceOf<AppResult.Success<ValidatedChapter>>()
-            last.data.index shouldBe 2
+            val last = AssistantRequests.chapter(3, playing, chapters, positionMs = 0L).shouldBeInstanceOf<AppResult.Success<ValidatedChapter>>()
+            last.data.chapter shouldBe chapters[2]
             last.data.number shouldBe 3
         }
 
         test("a chapter number below 1 or past the last is refused") {
             [0, 4, -1].forAll { number ->
-                AssistantRequests.chapter(number, playing, chapters).refusal() shouldBe
+                AssistantRequests.chapter(number, playing, chapters, positionMs = 0L).refusal() shouldBe
                     ValidationError(message = "The chapter number must be from 1 to 3.", field = "chapterNumber")
             }
         }
 
+        test("the number is the one the app shows: a chapter shown as its part's header is passed over") {
+            val marked = [chapter("Credits"), partOpener("Part One"), chapter("Harbour"), chapter("Tide")]
+
+            val third = AssistantRequests.chapter(3, playing, marked, positionMs = 0L)
+            third shouldBe
+                AppResult.Success(ValidatedChapter(BookId("b1"), number = 3, chapter = marked[3], chapterCount = 3))
+            AssistantRequests.chapter(4, playing, marked, positionMs = 0L).refusal() shouldBe
+                ValidationError(message = "The chapter number must be from 1 to 3.", field = "chapterNumber")
+        }
+
+        test("in several books in one, it is the chapter of the book the playhead is in") {
+            val books =
+                [
+                    chapter("Harbour").copy(bookTitle = "The First Tale"),
+                    chapter("Tide").copy(startTime = 100L),
+                    chapter("Shore").copy(startTime = 200L, bookTitle = "The Second Tale"),
+                ]
+
+            fun first(positionMs: Long) =
+                AssistantRequests
+                    .chapter(1, playing, books, positionMs)
+                    .shouldBeInstanceOf<AppResult.Success<ValidatedChapter>>()
+                    .data
+
+            first(positionMs = 150L).chapter shouldBe books[0]
+            first(positionMs = 150L).chapterCount shouldBe 2
+            first(positionMs = 250L).chapter shouldBe books[2]
+        }
+
+        test("a book whose every chapter is shown as a part's header has no numbered chapter to go to") {
+            AssistantRequests
+                .chapter(1, playing, [partOpener("Part One"), partOpener("Part Two")], positionMs = 0L)
+                .refusal()
+                .shouldBeInstanceOf<PlaybackError.NoChapters>()
+        }
+
         test("a book with no chapters, or nothing loaded, has no chapter to go to") {
-            AssistantRequests.chapter(1, playing, []).refusal().shouldBeInstanceOf<PlaybackError.NoChapters>()
-            AssistantRequests.chapter(1, null, []).refusal().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
+            AssistantRequests.chapter(1, playing, [], positionMs = 0L).refusal().shouldBeInstanceOf<PlaybackError.NoChapters>()
+            AssistantRequests.chapter(1, null, [], positionMs = 0L).refusal().shouldBeInstanceOf<PlaybackError.NothingLoaded>()
         }
 
         test("a finished book, restored or held, has no chapter to move to: moving its playhead would play it again") {
@@ -129,7 +165,7 @@ class AssistantRequestsTest :
             val finishedHeld = PlayerSessionState.Loaded(BookId("b1"), PlayerPhase.Finished, isEngineBound = true)
 
             [finishedRestored, finishedHeld].forAll { finished ->
-                AssistantRequests.chapter(2, finished, chapters).refusal().shouldBeInstanceOf<PlaybackError.BookFinished>()
+                AssistantRequests.chapter(2, finished, chapters, positionMs = 0L).refusal().shouldBeInstanceOf<PlaybackError.BookFinished>()
             }
         }
 
@@ -165,8 +201,8 @@ class AssistantRequestsTest :
                 AssistantRequests.sleepTimer(0, null, playing, chapters),
                 AssistantRequests.playbackSpeed(9f, playing),
                 AssistantRequests.playbackSpeed(1f, restored),
-                AssistantRequests.chapter(1, null, []),
-                AssistantRequests.chapter(1, playing, []),
+                AssistantRequests.chapter(1, null, [], positionMs = 0L),
+                AssistantRequests.chapter(1, playing, [], positionMs = 0L),
                 AssistantRequests.searchQuery(""),
             ].forAll { it.refusal().message.endsWith(".") shouldBe true }
         }
@@ -175,3 +211,6 @@ class AssistantRequestsTest :
 private fun AppResult<*>.refusal(): AppError = shouldBeInstanceOf<AppResult.Failure>().error
 
 private fun chapter(title: String): Chapter = Chapter(id = title, title = title, duration = 60_000L, startTime = 0L)
+
+/** A chapter with the name of the part it opens. */
+private fun partOpener(title: String): Chapter = chapter(title).copy(partTitle = title)

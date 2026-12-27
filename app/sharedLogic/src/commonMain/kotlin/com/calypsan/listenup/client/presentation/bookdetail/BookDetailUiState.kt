@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.client.domain.chapter.chapterCount
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.BookOrderLine
@@ -140,7 +141,10 @@ sealed interface BookDetailUiState {
         val primaryAction: PrimaryAction = PrimaryAction.Play,
         /** The chapter the saved position is in, while in progress; null otherwise. */
         val currentChapter: CurrentChapter? = null,
-        /** The collapsed chapter list: five rows around [currentChapter], or the first five. [chapters] stays the full list. */
+        /**
+         * The collapsed chapter list of a book with no markers: five rows around [currentChapter], or the first five.
+         * [chapters] stays the full list. A book with markers draws [groupedChapters]' preview.
+         */
         val chapterPreview: List<ChapterUiModel> = [],
         /** [chapters] with their parts and books; null for a book with no markers, which draws [chapterPreview] as ever. */
         val groupedChapters: GroupedChapters? = null,
@@ -153,6 +157,10 @@ sealed interface BookDetailUiState {
         /** [hasScanWarning], for an admin only: members are never shown the scanner's flag. */
         val showScanWarning: Boolean = false,
     ) : BookDetailUiState {
+        /** How many chapters the page says the book has: those with a number, so not the ones shown as a part's header. */
+        val chapterCount: Int
+            get() = groupedChapters?.rows?.chapterCount ?: chapters.size
+
         /** A progress write (mark finished, mark not started, restart) is in flight: the three progress items wait. */
         val isChangingProgress: Boolean
             get() = isMarkingComplete || isDiscardingProgress || isRestarting

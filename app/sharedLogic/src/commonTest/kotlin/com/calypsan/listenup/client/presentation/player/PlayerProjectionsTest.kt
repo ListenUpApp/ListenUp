@@ -104,6 +104,7 @@ class PlayerProjectionsTest :
                 val info =
                     ChapterInfo(
                         index = 5,
+                        number = 6,
                         title = "Bridge Four",
                         startMs = 100,
                         endMs = 600,

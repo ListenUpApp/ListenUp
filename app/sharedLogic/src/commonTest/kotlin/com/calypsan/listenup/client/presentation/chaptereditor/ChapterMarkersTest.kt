@@ -130,6 +130,11 @@ class ChapterMarkersTest :
                 "Part I: Wind"
         }
 
+        test("so does one on a chapter named for a part, however long: it then becomes the part's header") {
+            timed("Part 1 - Wind" to FULL_CHAPTER_MS).defaultMarkerTitle("c0", ChapterMarkerTier.Part, "Part") shouldBe
+                "Part 1 - Wind"
+        }
+
         test("two or more Part chapters earn the suggestion, in book order") {
             titled("Credits", "Part I", "1", "Part II", "2").partSuggestion().shouldNotBeNull().titles shouldBe
                 ["Part I", "Part II"]

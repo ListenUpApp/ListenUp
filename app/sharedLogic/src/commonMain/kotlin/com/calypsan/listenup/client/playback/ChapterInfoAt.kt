@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 
 /**
@@ -16,13 +17,15 @@ internal fun chapterInfoAt(
 ): ChapterInfo? {
     val window = chapterWindowAt(positionMs, chapters, totalDurationMs)
     val chapter = chapters.getOrNull(window.index) ?: return null
+    val numbers = ChapterNumbers.of(chapters)
     return ChapterInfo(
         index = window.index,
+        number = numbers.numberAt(window.index),
         title = chapter.title,
         startMs = window.startMs,
         endMs = window.endMs,
         remainingMs = (window.endMs - positionMs).coerceAtLeast(0),
-        totalChapters = chapters.size,
+        totalChapters = numbers.countAt(window.index),
         isGenericTitle = isGenericChapterTitle(chapter.title),
     )
 }
