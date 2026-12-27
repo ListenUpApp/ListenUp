@@ -12,9 +12,9 @@ struct AiNarrationChoice: Equatable {
     /// The shared note in a switch's words: there is nothing to untick here.
     static func words(for note: AiNarrationNote?) -> String? {
         switch note {
-        case .tickedFromDetails?: String(localized: "book.edit_ai_on_from_details")
-        case .takesNarratorsOff?: String(localized: "book.edit_ai_on_takes_names_off")
-        case .untickToAddNarrators?: String(localized: "book.edit_ai_on_no_names")
+        case .TickedFromDetails?: String(localized: "book.edit_ai_on_from_details")
+        case .TakesNarratorsOff?: String(localized: "book.edit_ai_on_takes_names_off")
+        case .UntickToAddNarrators?: String(localized: "book.edit_ai_on_no_names")
         default: nil
         }
     }
@@ -64,7 +64,7 @@ struct AiNarrationRow: View {
     }
 
     private var toggle: some View {
-        Toggle(isOn: Binding(get: { choice.isOn }, set: onChange)) { words }
+        Toggle(isOn: Binding(get: { choice.isOn }, set: { onChange($0) })) { words }
     }
 
     private var words: some View {
@@ -85,7 +85,7 @@ struct AiNarrationRow: View {
         AiNarrationRow(choice: AiNarrationChoice(isOn: false, note: nil, availability: .available), onChange: { _ in })
         AiNarrationRow(
             choice: AiNarrationChoice(
-                isOn: true, note: AiNarrationChoice.words(for: .takesNarratorsOff), availability: .available
+                isOn: true, note: AiNarrationChoice.words(for: .TakesNarratorsOff), availability: .available
             ),
             onChange: { _ in }
         )
