@@ -94,6 +94,7 @@ internal val NOT_LISTENING_PROGRESS_ALLOWLIST: Map<String, String> =
         "web/design/FramedImg.kt" to "an image frame's geometry",
         "Features/LibrarySetup/LibraryScanView.swift" to "how far a library scan has got",
         "Features/Admin/Import/ImportFlowObserver.swift" to "how far an import has got",
+        "features/tv/TvPlayerScreen.kt" to "the player's place in the chapter, which runs ahead while a skip is held",
         "Features/DocumentReader/NowPlayingStrip.swift" to "the player's chapter time left, beside a document",
         "features/bookdetail/components/BookReadersSection.kt" to
             "another reader's progress arrives from the server as the one rule's whole percent; the bar draws it",

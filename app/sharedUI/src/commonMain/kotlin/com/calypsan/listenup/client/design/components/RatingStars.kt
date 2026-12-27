@@ -227,7 +227,7 @@ internal fun ratingKeyStepFor(key: Key): RatingKeyStep? =
     }
 
 /** The glyph for star [index] (0-based) of a [halfStars] rating. */
-private fun starGlyph(
+internal fun starGlyph(
     halfStars: Int,
     index: Int,
 ): ImageVector {

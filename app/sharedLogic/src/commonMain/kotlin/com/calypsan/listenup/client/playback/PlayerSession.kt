@@ -98,6 +98,11 @@ class PlayerSession(
             scope = scope,
         )
     private val stageBookId: Flow<BookId?> get() = readout.stageBookId
+
+    private val placeKeeper = PlaceLeftKeeper(scope)
+
+    /** Where the listener was before a long skip, for a while after it; null when there is no way back to offer. */
+    internal val placeLeft: StateFlow<PlaceLeft?> get() = placeKeeper.place
     private val engineBound: StateFlow<Boolean> get() = readout.engineBound
 
     /** Where a not-prepared book shows it will start, or null for the saved position. */
@@ -180,6 +185,7 @@ class PlayerSession(
             ) { bookId -> stage.update { it.withStartThatNeverSettled(bookId) } }
         }
         scope.launch { heldBookResume.accountForOwnPositionWrites() }
+        scope.launch { stageBookId.distinctUntilChanged().collect { placeKeeper.forget() } }
         sleep.start(loadedBookId = stageBookId)
     }
 
@@ -698,7 +704,7 @@ class PlayerSession(
     /** Restart the chapter after 3 s, else the previous one; chapter 1 restarts; a no-op in a chapterless book. */
     fun previousChapter() {
         onPlayer {
-            if (movesThePlayhead()) {
+            if (loadedOrNull().movesThePlayhead) {
                 ChapterNavigation.previousStartMs(positionMs.value, chapters.value)?.let(::seekTo)
             } else {
                 carry(PlaybackMove.PreviousChapter)
@@ -709,18 +715,12 @@ class PlayerSession(
     /** The next chapter's start; a no-op at the last chapter. */
     fun nextChapter() {
         onPlayer {
-            if (movesThePlayhead()) {
+            if (loadedOrNull().movesThePlayhead) {
                 ChapterNavigation.nextStartMs(positionMs.value, chapters.value)?.let(::seekTo)
             } else {
                 carry(PlaybackMove.NextChapter)
             }
         }
-    }
-
-    /** Whether a relative move seeks now: the engine holds the book, or it is finished (a move re-listens from there). */
-    private fun movesThePlayhead(): Boolean {
-        val loaded = loadedOrNull() ?: return false
-        return loaded.isEngineBound || loaded.phase is PlayerPhase.Finished
     }
 
     /**
@@ -761,6 +761,7 @@ class PlayerSession(
             val target = positionMs.coerceAtLeast(0L)
             val start = PlaybackStart.At(target, isGoingOn = retries.goesOn(loaded.bookId))
             retries.movedTo(loaded, start)
+            placeKeeper.moved(loaded.bookId, fromMs = this.positionMs.value, toMs = target)
             when {
                 loaded.phase is PlayerPhase.Finished -> startLoad(loaded.bookId, start)
                 loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> seekEngineTo(target)
@@ -965,3 +966,7 @@ internal fun PlayerSessionState.Loaded?.resumesOnPlay(
  */
 private fun PlayerSessionState.Loaded.isStoppedByFailure(stage: SessionStage?): Boolean =
     phase is PlayerPhase.Failed || (stage as? SessionStage.Engine)?.halted == true
+
+/** Whether a relative move seeks now: the engine holds the book, or it is finished (a move re-listens from there). */
+private val PlayerSessionState.Loaded?.movesThePlayhead: Boolean
+    get() = this != null && (isEngineBound || phase is PlayerPhase.Finished)

@@ -50,6 +50,7 @@ import com.calypsan.listenup.client.navigation.SeriesDetail
 import com.calypsan.listenup.client.navigation.Settings
 import com.calypsan.listenup.client.navigation.LocalShellSearchRequests
 import com.calypsan.listenup.client.navigation.Shell
+import com.calypsan.listenup.client.navigation.ShellWiring
 import com.calypsan.listenup.client.navigation.ShelfDetail
 import com.calypsan.listenup.client.navigation.UserProfile
 import com.calypsan.listenup.client.presentation.library.LibraryViewModel
@@ -68,20 +69,20 @@ import org.jetbrains.compose.resources.getString
 /** Shell (root) navigation entry — the main app scaffold with bottom nav. */
 internal fun EntryProviderScope<NavKey>.shellEntry(
     backStack: NavBackStack<NavKey>,
-    currentShellDestination: () -> ShellDestination,
-    onDestinationChange: (ShellDestination) -> Unit,
+    shell: ShellWiring,
     nowPlayingViewModel: PlayerViewModel,
-    readiness: () -> LibraryReadiness,
-    onSignOut: () -> Unit,
     onContinueToPartialLibrary: () -> Unit,
     pendingSelectionExit: PendingSelectionExit,
 ) {
     entry<Shell> {
+        val isTelevision = LocalDeviceContext.current.isLeanback
+        if (isTelevision && showsTvHome(backStack, shell, nowPlayingViewModel)) return@entry
+
         // Read the hoisted state INSIDE the entry content (not as a captured parameter) so the
         // shell recomposes when the selected tab or readiness changes. NavDisplay does not
         // re-invoke this entry builder when only those values change (the Shell back-stack key is
         // unchanged), so a captured snapshot would go stale — bottom-nav taps would no-op.
-        val readinessState = readiness()
+        val readinessState = shell.readiness()
 
         // Readiness gate: while the initial library population is running we show a
         // dedicated full-screen progress screen and DO NOT mount the shell — so the
@@ -102,13 +103,14 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
         @Suppress("UNUSED_VARIABLE")
         val libraryViewModel: LibraryViewModel = koinViewModel()
 
+        val openAdmin: () -> Unit = { backStack.add(Admin()) }
         val selectionModels = rememberTabSelectionModels()
-        val leaveTab = selectionModels.endingSelectionOnLeave(currentShellDestination, onDestinationChange)
+        val leaveTab = selectionModels.endingSelectionOnLeave(shell.currentDestination, shell.onDestinationChange)
 
         // Get search state for overlay
         HeroEntry {
             AppShell(
-                currentDestination = currentShellDestination(),
+                currentDestination = shell.currentDestination(),
                 onDestinationChange = leaveTab,
                 searchRequests = LocalShellSearchRequests.current,
                 nowPlayingContent = {
@@ -143,19 +145,14 @@ internal fun EntryProviderScope<NavKey>.shellEntry(
                 onTagClick = { tagId, tagName ->
                     backStack.add(BrowseFacet(kind = FacetKind.Tag, facetId = tagId, facetName = tagName))
                 },
-                onAdminClick =
-                    if (!LocalDeviceContext.current.isLeanback) {
-                        { backStack.add(Admin()) }
-                    } else {
-                        null
-                    },
+                onAdminClick = openAdmin.takeUnless { isTelevision },
                 onSettingsClick = {
                     backStack.add(Settings)
                 },
                 onNotificationsClick = {
                     backStack.add(Notifications)
                 },
-                onSignOut = onSignOut,
+                onSignOut = shell.onSignOut,
                 profileEntry = profileMenuEntry(backStack, nowPlayingViewModel),
                 onUserProfileClick = { userId ->
                     backStack.add(UserProfile(userId))
@@ -268,7 +265,7 @@ private fun rememberBookSharer(): (bookId: String, title: String) -> Unit {
 
 /** The avatar menu's row about the people here, or null on a server without PINs, where nobody can share a device. */
 @Composable
-private fun profileMenuEntry(
+internal fun profileMenuEntry(
     backStack: NavBackStack<NavKey>,
     player: PlayerViewModel,
 ): ProfileMenuEntry? {

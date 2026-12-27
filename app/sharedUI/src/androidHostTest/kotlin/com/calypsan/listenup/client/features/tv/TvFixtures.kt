@@ -1,0 +1,58 @@
+package com.calypsan.listenup.client.features.tv
+
+import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiSession
+import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiState
+import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
+import com.calypsan.listenup.client.presentation.discover.DiscoverUiBook
+import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiBook
+import com.calypsan.listenup.client.presentation.discover.RecentlyAddedUiState
+import com.calypsan.listenup.client.presentation.home.HomeUiState
+
+internal fun freshBook(id: String) =
+    DiscoverUiBook(
+        id = id,
+        title = "Fresh $id",
+        authorName = "F. Author",
+        coverPath = "/tmp/cover-$id.webp",
+        coverHash = null,
+        seriesName = null,
+        sequenceLabel = null,
+        durationMs = 26_580_000L,
+    )
+
+internal fun recentBook(id: String) =
+    RecentlyAddedUiBook(
+        id = id,
+        title = "Recent $id",
+        authorName = "R. Author",
+        coverPath = "/tmp/cover-$id.webp",
+        coverHash = null,
+        createdAt = 0L,
+    )
+
+internal fun listener(
+    name: String,
+    bookId: String,
+) = CurrentlyListeningUiSession(
+    sessionId = "session-$name",
+    userId = "user-$name",
+    bookId = bookId,
+    bookTitle = "Book $bookId",
+    authorName = null,
+    coverPath = "/tmp/cover-$bookId.webp",
+    coverHash = null,
+    displayName = name,
+    lastActiveAt = 0L,
+    isLive = true,
+)
+
+internal fun others(vararg sessions: CurrentlyListeningUiSession) =
+    CurrentlyListeningUiState.Ready(sessions = sessions.toList(), observedAtMs = 0L, isStale = false)
+
+internal fun sources(
+    home: HomeUiState,
+    fresh: DiscoverBooksUiState = DiscoverBooksUiState.Ready([]),
+    recent: RecentlyAddedUiState = RecentlyAddedUiState.Ready([]),
+    others: CurrentlyListeningUiState = others(),
+    loaded: TvLoadedBook? = null,
+) = TvHomeSources(home = home, fresh = fresh, recent = recent, others = others, loaded = loaded)
