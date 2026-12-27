@@ -31,16 +31,20 @@ extension PlayerCoordinator {
         }
     }
 
-    /// A sample at the end of `part` while it plays: the stop was missed. One that comes right after a move away from
-    /// there can still be of the old place, so a jump to the end only moves the clock, and the next sample decides.
+    /// A sample at the end of `part` while it plays: the stop was missed. AVPlayer samples the old place until a move has
+    /// landed, so one that comes while the clock is nowhere near the end is of the place the listener left, and is
+    /// dropped. A stop that was truly missed always finds the clock near, because it runs along with the audio.
     ///
-    /// Once the player rests at the end nothing it samples moves it from there: the audio ran on for a moment, and a
-    /// file can be a moment shorter than the book says it is.
+    /// Paused, such a sample must not undo a move either. And once the player rests at the end nothing it samples moves
+    /// it from there: the audio ran on for a moment, and a file can be a moment shorter than the book says it is.
     private func isAboutTheEnd(of part: PlayingPart, sampledMs: Int64) -> Bool {
-        guard isPlaybackActive else { return part.isAtEnd(positionMs: bookPositionMs) }
-        guard part.isAtEnd(positionMs: sampledMs) else { return false }
-        if isNearTheEnd(of: part) { steps.yield(.partEnd(isAudioOver: false)) }
-        positionTracker.update(positionMs: part.stopMs, rate: 0)
+        let isSampledAtEnd = part.isAtEnd(positionMs: sampledMs)
+        guard isPlaybackActive else { return isSampledAtEnd || part.isAtEnd(positionMs: bookPositionMs) }
+        guard isSampledAtEnd else { return false }
+        if isNearTheEnd(of: part) {
+            steps.yield(.partEnd(isAudioOver: false))
+            positionTracker.update(positionMs: part.stopMs, rate: 0)
+        }
         return true
     }
 

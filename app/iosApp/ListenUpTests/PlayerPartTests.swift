@@ -104,6 +104,43 @@ struct PartEndTests {
         #expect(await harness.engine.didPause == false)
     }
 
+    @Test("Samples of the end that come right after Play started the part over don't stop it")
+    func oldSamplesAfterPlay() async {
+        let harness = PlayerHarness()
+        await harness.plays(part(), at: 239_000)
+        harness.engine.emit(.reachedStop(isAudioOver: false))
+        await harness.engine.waitUntilSeeked()
+        await harness.coordinator.perform(.play)
+
+        harness.engine.emit(.position(ms: 239_999, rate: 1))
+        harness.engine.emit(.position(ms: 239_999, rate: 1))
+        harness.engine.emit(.volumeBoostAvailable(false))
+        await awaitObservation { !harness.coordinator.isVolumeBoostAvailable }
+        // The new stop is set in its turn, after whatever the samples asked for.
+        harness.heldParts.part = part("The Nightingale", to: 250_000)
+        await harness.engine.waitForStop(atMs: 249_999)
+
+        #expect(harness.coordinator.isPlaying)
+        #expect(harness.coordinator.bookPositionMs < 100_000)
+        #expect(await harness.engine.commandLog.filter { $0 == "pause" }.count == 1)
+    }
+
+    @Test("A sample of the end that comes after a paused move back leaves the new place alone")
+    func oldSampleAfterPausedMove() async {
+        let harness = PlayerHarness()
+        await harness.plays(part(), at: 239_000)
+        harness.engine.emit(.reachedStop(isAudioOver: false))
+        await harness.engine.waitUntilSeeked()
+        await harness.run(.seek(toMs: 100_000))
+
+        harness.engine.emit(.position(ms: 239_999, rate: 0))
+        harness.engine.emit(.volumeBoostAvailable(false))
+        await awaitObservation { !harness.coordinator.isVolumeBoostAvailable }
+
+        #expect(harness.coordinator.bookPositionMs == 100_000)
+        #expect(harness.facts.positions.last == 100_000)
+    }
+
     @Test("The last part of a book rests at its end when the audio runs out, and doesn't finish the book")
     func lastPart() async {
         let harness = PlayerHarness()
