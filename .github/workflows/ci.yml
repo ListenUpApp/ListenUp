@@ -156,6 +156,10 @@ jobs:
           path: build/reports/detekt/
           retention-days: 7
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   # ── Supply chain ─────────────────────────────────────────────────────────────
   dependency-graph:
     name: Submit dependency graph
@@ -267,6 +271,10 @@ jobs:
       - name: Build and boot-check the production web bundle
         run: ./gradlew :app:webApp:webBundle
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   test-web-browser-server:
     name: Test (web browser, server-backed)
     needs: [changes]
@@ -326,6 +334,10 @@ jobs:
 
       - name: Run Kotest specs in Chromium against a real server
         run: ./gradlew :app:webApp:webAuthKotest --no-daemon
+
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
 
   test-jvm-client:
     name: 'Test (JVM: client & guards)'
@@ -400,6 +412,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   test-jvm-sharedui:
     name: 'Test (JVM: sharedUI)'
     needs: [changes]
@@ -434,6 +450,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   test-jvm-sharedlogic-android:
     name: 'Test (JVM: sharedLogic Android)'
     needs: [changes]
@@ -467,6 +487,10 @@ jobs:
           path: app/sharedLogic/build/reports/tests/testAndroidHostTest/
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
 
   test-jvm-server:
     name: 'Test (JVM: server ${{ matrix.shard }}/3)'
@@ -558,6 +582,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   coverage:
     name: Coverage (Kover)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -631,6 +659,10 @@ jobs:
             app/sharedUI/build/reports/kover/report.xml
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
 
   test-ios-swift:
     name: 'Test (iOS: Swift)'
@@ -811,6 +843,10 @@ jobs:
         if: always()
         run: bash tools/scripts/check-intent-tests-single-suite.sh
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   test-ios-kotlin:
     name: 'Test (iOS: sharedLogic Kotlin)'
     needs: [changes]
@@ -857,6 +893,10 @@ jobs:
 
       - name: Run shared Kotlin tests on the iOS simulator
         run: ./gradlew :contract:iosSimulatorArm64Test :app:sharedLogic:iosSimulatorArm64Test
+
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
 
   # ── Build ────────────────────────────────────────────────────────────────────
   build-server-native:
@@ -933,6 +973,10 @@ jobs:
         timeout-minutes: 15
         run: ./gradlew :server:linuxX64Test :contract:linuxX64Test
 
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
+
   build-android:
     name: Build (Android)
     runs-on: ubuntu-latest
@@ -976,6 +1020,10 @@ jobs:
           name: debug-apk
           path: app/androidApp/build/outputs/apk/debug/*.apk
           retention-days: 14
+
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
 
   build-ios:
     name: Build (iOS)
@@ -1040,3 +1088,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-packages" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Trim the Gradle cache
+        if: always() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/trim-gradle-cache
