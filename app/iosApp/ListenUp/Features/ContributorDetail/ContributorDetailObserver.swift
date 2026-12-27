@@ -24,8 +24,8 @@ final class ContributorDetailObserver {
     private(set) var canCurateLibrary: Bool = false
     /// Whether the server can keep how the photo is framed.
     private(set) var photoFraming = OptionAvailability.available
-    /// How many books this AI voice narrates, when they may be marked as narrated by AI; nil for a person.
-    private(set) var aiVoiceBooks: Int?
+    /// Whether this is an AI voice whose books may be marked as narrated by AI.
+    private(set) var offersAiVoiceMark = false
     private(set) var isMarkingAiVoice = false
     private(set) var series: [SeriesRow] = []
     private(set) var totalDuration: String = ""
@@ -147,7 +147,7 @@ final class ContributorDetailObserver {
             canEditMetadata = r.canEditMetadata
             canCurateLibrary = r.canCurateLibrary
             photoFraming = OptionAvailability(r.photoFraming)
-            aiVoiceBooks = r.aiVoice.map { Int($0.books) }
+            offersAiVoiceMark = r.aiVoice != nil
             isMarkingAiVoice = r.aiVoice?.isMarking ?? false
             series = r.series.map { SeriesRow($0) }
             totalDuration = r.formatTotalDuration()

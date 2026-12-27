@@ -46,26 +46,17 @@ internal object AiNarrationWords {
             }
         }
 
-    /** What marking its [books] books would do (contributor.ai_voice_body). */
-    fun cardBody(books: Int): String =
-        if (books == 1) {
-            "Virtual Voice is Audible’s name for its AI voice. Its book can say “Narrated by AI” instead."
-        } else {
-            "Virtual Voice is Audible’s name for its AI voice. Its $books books can say “Narrated by AI” instead."
-        }
+    /** What marking its books would do (contributor.ai_voice_body). */
+    const val CARD_BODY = "Virtual Voice is Audible’s name for its AI voice. Its books can say “Narrated by AI” instead."
 
     /** The button that asks, and the one that does it (contributor.ai_voice_mark). */
-    fun mark(books: Int): String = if (books == 1) "Mark 1 book" else "Mark $books books"
+    const val MARK_ALL = "Mark all as narrated by AI"
 
     /** The question (contributor.ai_voice_confirm_title). */
-    fun confirmTitle(books: Int): String = "${mark(books)} as narrated by AI?"
+    const val CONFIRM_TITLE = "Mark all as narrated by AI?"
 
     /** What saying yes does, and how to go back (contributor.ai_voice_confirm_body). */
-    fun confirmBody(books: Int): String =
-        if (books == 1) {
-            "Virtual Voice comes off this book and leaves your narrators. You can untick the book again."
-        } else {
-            "Virtual Voice comes off these books and leaves your narrators. " +
-                "There is no undo for all $books at once, but you can untick each book."
-        }
+    const val CONFIRM_BODY =
+        "Virtual Voice comes off its books and leaves your narrators. " +
+            "There is no undo for all of them at once, but you can untick each book."
 }

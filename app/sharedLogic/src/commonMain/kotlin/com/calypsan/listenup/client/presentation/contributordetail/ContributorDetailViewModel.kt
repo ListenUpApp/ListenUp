@@ -3,7 +3,6 @@ package com.calypsan.listenup.client.presentation.contributordetail
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.time.Duration.Companion.seconds
 import com.calypsan.listenup.domain.AiNarration
 import com.calypsan.listenup.api.dto.ServerFeature
@@ -78,9 +77,6 @@ class ContributorDetailViewModel(
     private val contributorIdFlow = MutableStateFlow<String?>(null)
     private val deleteOverlay = MutableStateFlow<DeleteOverlay>(DeleteOverlay.None)
     private val markingAiVoice = MutableStateFlow(false)
-
-    /** Bumped once books were marked, to count again the ones an AI voice still has. */
-    private val aiVoiceMarks = MutableStateFlow(0)
 
     private sealed interface DeleteOverlay {
         data object None : DeleteOverlay
@@ -183,34 +179,6 @@ class ContributorDetailViewModel(
         val booksWithRole: List<BookWithContributorRole>,
     )
 
-    /**
-     * How many books the AI voice [ContributorDetailUiState.Ready.aiVoice] offers to mark, or null for no offer: this is
-     * a person, the viewer may not curate the library, or the server is too old or didn't answer.
-     */
-    private val aiVoiceBooks: Flow<Int?> =
-        contributorIdFlow.flatMapLatest { id ->
-            if (id == null) {
-                flowOf(null)
-            } else {
-                combine(
-                    contributorRepository.observeById(id).map { it != null && AiNarration.isVirtualVoice(it.name) },
-                    permissionsRepository.observeCan(Permission.CURATE_LIBRARY),
-                    availabilities.observe(ServerFeature.NARRATED_BY_AI),
-                ) { isAiVoice, canCurate, support -> isAiVoice && canCurate && support.isAvailable }
-                    .distinctUntilChanged()
-                    .flatMapLatest { isOffered ->
-                        if (isOffered) aiVoiceMarks.flatMapLatest { countAiVoiceBooks(id) } else flowOf(null)
-                    }
-            }
-        }
-
-    private fun countAiVoiceBooks(id: String): Flow<Int?> =
-        flow {
-            emit(null)
-            val count = contributorEditRepository.countVirtualVoiceBooks(ContributorId(id))
-            if (count is AppResult.Success) emit(count.data.takeIf { it > 0 })
-        }
-
     val state: StateFlow<ContributorDetailUiState> =
         combine(
             flow = dataState,
@@ -231,9 +199,11 @@ class ContributorDetailViewModel(
                 data
             }
         }.combine(
-            combine(aiVoiceBooks, markingAiVoice) { books, isMarking -> books?.let { AiVoiceOffer(it, isMarking) } },
+            combine(availabilities.observe(ServerFeature.NARRATED_BY_AI), markingAiVoice) { support, isMarking ->
+                if (support.isAvailable) AiVoiceOffer(isMarking) else null
+            },
         ) { data, offer ->
-            if (data is ContributorDetailUiState.Ready) data.copy(aiVoice = offer) else data
+            if (data is ContributorDetailUiState.Ready && data.hasAiVoiceBooks()) data.copy(aiVoice = offer) else data
         }.stateIn(
             scope = viewModelScope,
             started = WhileSubscribedForUi,
@@ -301,11 +271,7 @@ class ContributorDetailViewModel(
                                     .map { true }
                                     .first()
                             }
-                        if (isGone == true) {
-                            navActionsChannel.trySend(ContributorDetailNavAction.Deleted)
-                        } else {
-                            aiVoiceMarks.update { it + 1 }
-                        }
+                        if (isGone == true) navActionsChannel.trySend(ContributorDetailNavAction.Deleted)
                     }
 
                     is AppResult.Failure -> {
@@ -455,9 +421,20 @@ sealed interface ContributorDetailUiState {
     data object NotFound : ContributorDetailUiState
 }
 
-/** An AI voice stored as a contributor: how many [books] it narrates, and whether they are being marked right now. */
+/**
+ * Whether this is an AI voice whose books the viewer may mark. It takes a book here that it narrates: with none there
+ * is nothing on this page to change, as after marking them when the voice is an author too.
+ */
+private fun ContributorDetailUiState.Ready.hasAiVoiceBooks(): Boolean =
+    canCurateLibrary &&
+        AiNarration.isVirtualVoice(contributor.name) &&
+        roleSections.any { it.role == ContributorRole.NARRATOR.apiValue }
+
+/**
+ * The offer to mark every book of an AI voice stored as a contributor. It gives no number: the books this person can't
+ * see change too. [isMarking] while that happens.
+ */
 data class AiVoiceOffer(
-    val books: Int,
     val isMarking: Boolean,
 )
 

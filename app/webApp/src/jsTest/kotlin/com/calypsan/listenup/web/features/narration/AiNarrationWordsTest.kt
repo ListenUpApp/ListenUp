@@ -22,15 +22,4 @@ class AiNarrationWordsTest :
                 "Saving takes the narrators below off this book. Untick to keep them."
             AiNarrationWords.underCheckbox(AiNarrationNote.UntickToAddNarrators) shouldBe "Untick to add narrators."
         }
-
-        test("the offer on an AI voice's page counts one book as one") {
-            AiNarrationWords.mark(6) shouldBe "Mark 6 books"
-            AiNarrationWords.mark(1) shouldBe "Mark 1 book"
-            AiNarrationWords.confirmTitle(6) shouldBe "Mark 6 books as narrated by AI?"
-            AiNarrationWords.confirmBody(6) shouldBe
-                "Virtual Voice comes off these books and leaves your narrators. " +
-                "There is no undo for all 6 at once, but you can untick each book."
-            AiNarrationWords.confirmBody(1) shouldBe
-                "Virtual Voice comes off this book and leaves your narrators. You can untick the book again."
-        }
     })

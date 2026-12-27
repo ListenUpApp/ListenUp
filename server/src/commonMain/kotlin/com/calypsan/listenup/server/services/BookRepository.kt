@@ -63,7 +63,7 @@ class BookRepository(
     bus: ChangeBus,
     registry: SyncRegistry,
     override val driver: SqlDriver,
-    contributorRepository: ContributorRepository,
+    private val contributorRepository: ContributorRepository,
     seriesRepository: SeriesRepository,
     genreRepository: GenreRepository,
     analyzedBookMapper: AnalyzedBookMapper = AnalyzedBookMapper(),
@@ -499,8 +499,9 @@ class BookRepository(
     }
 
     /**
-     * Applies [patch] to every live book crediting [narrator] as a narrator, in one transaction: all of them change
-     * or none does. Returns the books it changed. [patch] must not suspend or have side effects.
+     * Applies [patch] to every live book crediting [narrator] as a narrator, and deletes [narrator] if no book
+     * credits them any more. One transaction: all of it happens or none does. Returns the books it changed. [patch]
+     * must not suspend or have side effects.
      */
     internal suspend fun patchBooksNarratedBy(
         narrator: ContributorId,
@@ -515,6 +516,12 @@ class BookRepository(
             readPayloads(ids.map { it.value }).forEach { book ->
                 captureAfterCommit(capture, upsertEventInOpenTransaction(patch(book), suppressed).second)
             }
+            contributorRepository.deleteUncreditedInTransaction(
+                tx = this,
+                id = narrator,
+                suppressed = suppressed,
+                capture = capture,
+            )
             ids
         }
     }

@@ -224,28 +224,29 @@ class ContributorDetailViewModelTest :
         // ========== An AI voice stored as a contributor ==========
 
         suspend fun TestScope.openAiVoice(fixture: TestFixture): ContributorDetailViewModel {
-            everySuspend { fixture.contributorEditRepository.countVirtualVoiceBooks(any()) } returns AppResult.Success(6)
             val viewModel = fixture.build()
             backgroundScope.launch { viewModel.state.collect { } }
             viewModel.loadContributor("contributor-1")
             fixture.contributorFlow.value = createContributor(name = "Virtual Voice")
+            fixture.rolesFlow.value = [RoleWithBookCount(role = ContributorRole.NARRATOR.apiValue, bookCount = 6)]
             advanceUntilIdle()
             return viewModel
         }
 
         fun ContributorDetailViewModel.offer() = (state.value as ContributorDetailUiState.Ready).aiVoice
 
-        test("an AI voice offers to mark its books, as many as the server counts") {
-            runTest { openAiVoice(createFixture()).offer() shouldBe AiVoiceOffer(books = 6, isMarking = false) }
+        test("an AI voice offers to mark its books") {
+            runTest { openAiVoice(createFixture()).offer() shouldBe AiVoiceOffer(isMarking = false) }
         }
 
-        test("a person, a member who may not curate, and an older server have no such offer, and nothing is asked") {
+        test("no such offer for a person, a member who may not curate, an older server, or a voice that reads nothing here") {
             runTest {
                 val person = createFixture()
                 val viewModel = person.build()
                 backgroundScope.launch { viewModel.state.collect { } }
                 viewModel.loadContributor("contributor-1")
                 person.contributorFlow.value = createContributor(name = "Mina Harker")
+                person.rolesFlow.value = [RoleWithBookCount(role = ContributorRole.NARRATOR.apiValue, bookCount = 6)]
                 advanceUntilIdle()
                 viewModel.offer().shouldBeNull()
 
@@ -257,22 +258,25 @@ class ContributorDetailViewModelTest :
                     FeatureAvailability.NeedsNewerServer(null, "0.9.21", isAdmin = true)
                 openAiVoice(older).offer().shouldBeNull()
 
-                for (fixture in [person, member, older]) {
-                    verifySuspend(VerifyMode.not) { fixture.contributorEditRepository.countVirtualVoiceBooks(any()) }
-                }
+                val narratesNothingHere = createFixture()
+                val authorOnly = openAiVoice(narratesNothingHere)
+                narratesNothingHere.rolesFlow.value =
+                    [RoleWithBookCount(role = ContributorRole.AUTHOR.apiValue, bookCount = 1)]
+                advanceUntilIdle()
+                authorOnly.offer().shouldBeNull()
             }
         }
 
         test("marking its books leaves the page once the voice is gone") {
             runTest {
                 val fixture = createFixture()
-                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(6)
+                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(Unit)
                 val viewModel = openAiVoice(fixture)
 
                 viewModel.navActions.test {
                     viewModel.markAiVoiceBooks()
                     testScheduler.runCurrent()
-                    viewModel.offer() shouldBe AiVoiceOffer(books = 6, isMarking = true)
+                    viewModel.offer() shouldBe AiVoiceOffer(isMarking = true)
                     fixture.contributorFlow.value = null
                     awaitItem() shouldBe ContributorDetailNavAction.Deleted
                 }
@@ -282,12 +286,12 @@ class ContributorDetailViewModelTest :
         test("a voice that is also an author stays, and so does its page, with nothing left to offer") {
             runTest {
                 val fixture = createFixture()
-                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(6)
+                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(Unit)
                 val viewModel = openAiVoice(fixture)
-                everySuspend { fixture.contributorEditRepository.countVirtualVoiceBooks(any()) } returns AppResult.Success(0)
 
                 viewModel.navActions.test {
                     viewModel.markAiVoiceBooks()
+                    fixture.rolesFlow.value = [RoleWithBookCount(role = ContributorRole.AUTHOR.apiValue, bookCount = 1)]
                     advanceUntilIdle()
                     expectNoEvents()
                 }
@@ -307,7 +311,7 @@ class ContributorDetailViewModelTest :
                     awaitItem() shouldBe refusal
                 }
                 advanceUntilIdle()
-                viewModel.offer() shouldBe AiVoiceOffer(books = 6, isMarking = false)
+                viewModel.offer() shouldBe AiVoiceOffer(isMarking = false)
             }
         }
 

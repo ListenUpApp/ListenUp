@@ -30,7 +30,7 @@ import com.calypsan.listenup.server.sync.SyncRegistry
 internal class NarrationRig(
     db: SqlTestDatabases,
 ) {
-    private val bus = ChangeBus()
+    val bus = ChangeBus()
     private val registry = SyncRegistry()
     val contributors = ContributorRepository(db.sql, bus, registry)
     private val series = SeriesRepository(db.sql, bus, registry)

@@ -12910,18 +12910,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Virtual Voice is Audible’s name for its AI voice. Its %1$d books can say “Narrated by AI” instead."
-          }
-        }
-      }
-    },
-    "contributor.ai_voice_body_one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Virtual Voice is Audible’s name for its AI voice. Its book can say “Narrated by AI” instead."
+            "value": "Virtual Voice is Audible’s name for its AI voice. Its books can say “Narrated by AI” instead."
           }
         }
       }
@@ -12932,18 +12921,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Virtual Voice comes off these books and leaves your narrators. There is no undo for all %1$d at once, but you can untick each book."
-          }
-        }
-      }
-    },
-    "contributor.ai_voice_confirm_body_one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Virtual Voice comes off this book and leaves your narrators. You can untick the book again."
+            "value": "Virtual Voice comes off its books and leaves your narrators. There is no undo for all of them at once, but you can untick each book."
           }
         }
       }
@@ -12954,18 +12932,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mark %1$d books as narrated by AI?"
-          }
-        }
-      }
-    },
-    "contributor.ai_voice_confirm_title_one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mark 1 book as narrated by AI?"
+            "value": "Mark all as narrated by AI?"
           }
         }
       }
@@ -12976,18 +12943,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mark %1$d books"
-          }
-        }
-      }
-    },
-    "contributor.ai_voice_mark_one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mark 1 book"
+            "value": "Mark all as narrated by AI"
           }
         }
       }
@@ -12998,18 +12954,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mark %1$d Books…"
-          }
-        }
-      }
-    },
-    "contributor.ai_voice_mark_row_one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mark 1 Book…"
+            "value": "Mark All as Narrated by AI…"
           }
         }
       }

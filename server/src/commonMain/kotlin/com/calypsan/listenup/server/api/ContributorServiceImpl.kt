@@ -14,7 +14,6 @@ import com.calypsan.listenup.api.metadata.FieldSourceKind
 import com.calypsan.listenup.api.error.ContributorError
 import com.calypsan.listenup.api.error.ValidationError
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.map
 import com.calypsan.listenup.api.sync.ContributorSyncPayload
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.core.currentEpochMilliseconds
@@ -28,7 +27,6 @@ import com.calypsan.listenup.server.logging.loggerFor
 import com.calypsan.listenup.server.db.sqldelight.suspendTransaction as sqlTransaction
 import com.calypsan.listenup.server.services.BookRepository
 import com.calypsan.listenup.server.services.ContributorRepository
-import com.calypsan.listenup.server.services.liveBooksNarratedBy
 import com.calypsan.listenup.server.auth.requirePermission
 import com.calypsan.listenup.server.services.isNarrator
 import com.calypsan.listenup.server.sidecar.SidecarWriter
@@ -88,8 +86,7 @@ private val log = loggerFor<ContributorServiceImpl>()
  * [getContributor] (contributor metadata) is open to any authenticated user.
  * Edits ([updateContributor]) are gated on [Permission.EDIT_METADATA]; merge, unmerge, delete and what an
  * AI voice's contributor offers ([mergeContributors], [unmergeContributor], [deleteContributor],
- * [countVirtualVoiceBooks], [markVirtualVoiceBooks]) on
- * [Permission.CURATE_LIBRARY] — both via [permissionPolicy]: ROOT/ADMIN pass implicitly, a MEMBER
+ * [markVirtualVoiceBooks]) on [Permission.CURATE_LIBRARY] — both via [permissionPolicy]: ROOT/ADMIN pass implicitly, a MEMBER
  * passes iff their flag is set (fresh DB lookup per call). The authenticated caller is
  * resolved from [principal] — route handlers call [copyWith] to bind it per-request; the
  * Koin singleton carries an unscoped placeholder that yields no principal, so an absent
@@ -366,13 +363,7 @@ internal class ContributorServiceImpl(
         }
     }
 
-    override suspend fun countVirtualVoiceBooks(id: ContributorId): AppResult<Int> {
-        principal.requirePermission(permissionPolicy, Permission.CURATE_LIBRARY)?.let { return AppResult.Failure(it) }
-        if (!isVirtualVoice(id)) return AppResult.Success(0)
-        return AppResult.Success(sqlTransaction(sqlDb) { sqlDb.liveBooksNarratedBy(id).size })
-    }
-
-    override suspend fun markVirtualVoiceBooks(id: ContributorId): AppResult<Int> {
+    override suspend fun markVirtualVoiceBooks(id: ContributorId): AppResult<Unit> {
         principal.requirePermission(permissionPolicy, Permission.CURATE_LIBRARY)?.let { return AppResult.Failure(it) }
         // The contributor's books are about to lose a narrator nobody could tell from a person: only that voice may.
         if (!isVirtualVoice(id)) return contributorNotFound(id)
@@ -387,12 +378,7 @@ internal class ContributorServiceImpl(
                 )
             }
         marked.forEach { sidecarWriter?.markDirty(it.value) }
-        val creditsLeft =
-            sqlTransaction(sqlDb) {
-                sqlDb.bookContributorsQueries.liveBookCountForContributor(id.value).executeAsOne()
-            }
-        if (creditsLeft > 0L) return AppResult.Success(marked.size)
-        return contributorRepo.softDelete(id).map { marked.size }
+        return AppResult.Success(Unit)
     }
 
     private suspend fun isVirtualVoice(id: ContributorId): Boolean {

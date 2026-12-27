@@ -3,12 +3,18 @@ package com.calypsan.listenup.server.api
 import com.calypsan.listenup.api.error.ContributorError
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.api.streaming.RpcEvent
+import com.calypsan.listenup.api.sync.SyncFrame
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ContributorId
 import com.calypsan.listenup.server.db.UserRoleColumn
+import com.calypsan.listenup.server.sync.SyncRegistry
+import com.calypsan.listenup.server.sync.SyncStreamServiceImpl
 import com.calypsan.listenup.server.sync.withCapturedFrames
 import com.calypsan.listenup.server.testing.NarrationRig
+import com.calypsan.listenup.server.testing.domainFrames
 import com.calypsan.listenup.server.testing.isEditedByHand
+import com.calypsan.listenup.server.testing.makeBooksVisibleTo
 import com.calypsan.listenup.server.testing.memberPrincipal
 import com.calypsan.listenup.server.testing.narratorNames
 import com.calypsan.listenup.server.testing.seedTestUser
@@ -16,12 +22,16 @@ import com.calypsan.listenup.server.testing.shouldBeDeniedPermission
 import com.calypsan.listenup.server.testing.shouldPassThePermissionGate
 import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
+import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.test.runTest
 
 private const val VOICE = "Virtual Voice"
@@ -39,11 +49,9 @@ class VirtualVoiceContributorTest :
                     rig.store("shared", narrators = ["Nora Vale", VOICE])
                     rig.store("other", narrators = ["Nora Vale"])
                     val voice = rig.idOf(VOICE)
-                    rig.contributorService.countVirtualVoiceBooks(voice).shouldSucceed() shouldBe 2
 
                     val marked = withCapturedFrames { rig.contributorService.markVirtualVoiceBooks(voice) }.shouldSucceed()
 
-                    marked.value shouldBe 2
                     // Both books and the contributor, for the app that asked: it must not wait for its next sync.
                     marked.frames.size shouldBe 3
                     rig.book("alone").run { narratedByAi to narratorNames } shouldBe (true to [])
@@ -62,6 +70,28 @@ class VirtualVoiceContributorTest :
             }
         }
 
+        test("changes no book when its contributor can't be deleted") {
+            withSqlDatabase {
+                runTest {
+                    val rig = NarrationRig(this@withSqlDatabase)
+                    rig.store("b1", narrators = [VOICE])
+                    val voice = rig.idOf(VOICE)
+                    val _ =
+                        driver.execute(
+                            identifier = null,
+                            sql =
+                                "CREATE TRIGGER refuse_delete BEFORE UPDATE OF deleted_at ON contributors " +
+                                    "WHEN NEW.deleted_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'refused'); END",
+                            parameters = 0,
+                        )
+
+                    shouldThrowAny { rig.contributorService.markVirtualVoiceBooks(voice) }
+
+                    rig.book("b1").run { narratedByAi to narratorNames } shouldBe (false to [VOICE])
+                }
+            }
+        }
+
         test("stays when it is credited as an author somewhere") {
             withSqlDatabase {
                 runTest {
@@ -69,7 +99,7 @@ class VirtualVoiceContributorTest :
                     rig.store("b1", authors = [VOICE], narrators = [VOICE])
                     val voice = rig.idOf(VOICE)
 
-                    rig.contributorService.markVirtualVoiceBooks(voice).shouldSucceed() shouldBe 1
+                    rig.contributorService.markVirtualVoiceBooks(voice).shouldSucceed()
 
                     rig.book("b1").contributors.map { it.role } shouldBe ["author"]
                     rig.book("b1").narratedByAi shouldBe true
@@ -82,7 +112,7 @@ class VirtualVoiceContributorTest :
             }
         }
 
-        test("a deleted book is neither counted nor changed") {
+        test("a deleted book is not changed") {
             withSqlDatabase {
                 runTest {
                     val rig = NarrationRig(this@withSqlDatabase)
@@ -90,7 +120,10 @@ class VirtualVoiceContributorTest :
                     rig.store("here", narrators = [VOICE])
                     rig.books.softDelete(BookId("gone")).shouldSucceed()
 
-                    rig.contributorService.countVirtualVoiceBooks(rig.idOf(VOICE)).shouldSucceed() shouldBe 1
+                    rig.contributorService.markVirtualVoiceBooks(rig.idOf(VOICE)).shouldSucceed()
+
+                    rig.book("gone").narratedByAi shouldBe false
+                    rig.book("here").narratedByAi shouldBe true
                 }
             }
         }
@@ -102,7 +135,6 @@ class VirtualVoiceContributorTest :
                     rig.store("b1", narrators = ["Nora Vale"])
                     val person = rig.idOf("Nora Vale")
 
-                    rig.contributorService.countVirtualVoiceBooks(person).shouldSucceed() shouldBe 0
                     rig.contributorService
                         .markVirtualVoiceBooks(person)
                         .shouldBeInstanceOf<AppResult.Failure>()
@@ -113,7 +145,45 @@ class VirtualVoiceContributorTest :
             }
         }
 
-        test("both need Curate library, not Edit metadata") {
+        test("a member marks the books they can't see too, and nothing they get back says there were any") {
+            withSqlDatabase {
+                runTest {
+                    val rig = NarrationRig(this@withSqlDatabase)
+                    sql.seedTestUser("curator", UserRoleColumn.MEMBER, canEdit = false, canCurateLibrary = true)
+                    rig.store("seen", narrators = [VOICE])
+                    rig.store("hidden", narrators = [VOICE])
+                    makeBooksVisibleTo("curator", "seen")
+                    val voice = rig.idOf(VOICE)
+                    val before = rig.book("hidden").revision
+                    val curator = memberPrincipal("curator")
+
+                    rig.contributorService
+                        .copyWith(curator)
+                        .markVirtualVoiceBooks(voice)
+                        .shouldSucceed() shouldBe Unit
+
+                    rig.book("seen").narratedByAi shouldBe true
+                    rig.book("hidden").narratedByAi shouldBe true
+                    val received =
+                        SyncStreamServiceImpl(
+                            bus = rig.bus,
+                            registry = SyncRegistry(),
+                            bookAccessPolicy = { BookAccessPolicy(sql, driver) },
+                            principal = curator,
+                        ).observeEvents(sinceRevision = before)
+                            .mapNotNull { (it as? RpcEvent.Data<SyncFrame>)?.value }
+                            .domainFrames()
+                            .transformWhile { frame ->
+                                emit(frame)
+                                frame.domain != "contributors"
+                            }.toList()
+                    received.count { it.domain == "books" && "\"id\":\"seen\"" in it.json } shouldBe 1
+                    received.none { "hidden" in it.json } shouldBe true
+                }
+            }
+        }
+
+        test("it needs Curate library, not Edit metadata") {
             withSqlDatabase {
                 runTest {
                     val rig = NarrationRig(this@withSqlDatabase)
@@ -124,9 +194,7 @@ class VirtualVoiceContributorTest :
                     val editor = rig.contributorService.copyWith(memberPrincipal("editor"))
                     val curator = rig.contributorService.copyWith(memberPrincipal("curator"))
 
-                    editor.countVirtualVoiceBooks(voice).shouldBeDeniedPermission()
                     editor.markVirtualVoiceBooks(voice).shouldBeDeniedPermission()
-                    curator.countVirtualVoiceBooks(voice).shouldPassThePermissionGate()
                     curator.markVirtualVoiceBooks(voice).shouldPassThePermissionGate()
                 }
             }

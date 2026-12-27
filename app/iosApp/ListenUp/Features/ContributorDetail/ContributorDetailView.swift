@@ -354,8 +354,8 @@ struct ContributorDetailView: View {
 
     @ViewBuilder
     private func aiVoiceSection(observer: ContributorDetailObserver) -> some View {
-        if let books = observer.aiVoiceBooks {
-            AiVoiceGroup(books: books, isMarking: observer.isMarkingAiVoice) {
+        if observer.offersAiVoiceMark {
+            AiVoiceGroup(isMarking: observer.isMarkingAiVoice) {
                 observer.markAiVoiceBooks { dismiss() }
             }
             .padding(.horizontal)

@@ -91,10 +91,10 @@ struct NarratedByAiSnapshotExportTests {
         for look in Look.all {
             try await export("01-editor-off", look: look, showing: editor(choice(isOn: false), narrators: Self.people))
             try await export("02-editor-on", look: look, showing: editor(
-                choice(isOn: true, note: .takesNarratorsOff), narrators: Self.people
+                choice(isOn: true, note: .TakesNarratorsOff), narrators: Self.people
             ))
             try await export("03-editor-on-from-details", look: look, showing: editor(
-                choice(isOn: true, note: .tickedFromDetails), narrators: []
+                choice(isOn: true, note: .TickedFromDetails), narrators: []
             ))
         }
     }
@@ -147,10 +147,7 @@ struct NarratedByAiSnapshotExportTests {
             }
             try await export("07-mark-books", look: look, showing: page)
             try await export("08-mark-books-confirm", look: look, showing: page) { hosted in
-                let row = AiVoiceGroup.counted(
-                    6, one: "contributor.ai_voice_mark_row_one", many: "contributor.ai_voice_mark_row"
-                )
-                #expect(hosted.activate(labelled: row), "\(hosted.tree)")
+                #expect(hosted.activate(labelled: String(localized: "contributor.ai_voice_mark_row")), "\(hosted.tree)")
             }
         }
     }
@@ -170,7 +167,7 @@ struct NarratedByAiSnapshotExportTests {
             bookProgress: [:], bookCreditedAs: [:], series: [], bookCount: 6,
             totalDuration: ExportedKotlinPackages.kotlin.time.Duration.Companion.shared.ZERO, isDeleting: false,
             deleteError: nil, canEditMetadata: true, canCurateLibrary: true,
-            photoFraming: FeatureAvailabilityAvailable.shared, aiVoice: AiVoiceOffer(books: 6, isMarking: false)
+            photoFraming: FeatureAvailabilityAvailable.shared, aiVoice: AiVoiceOffer(isMarking: false)
         )
     }
 }

@@ -31,22 +31,22 @@ class AiVoiceCardTest {
 
     @Test
     fun `it asks before it marks the books`() {
-        show(AiVoiceOffer(books = 6, isMarking = false))
+        show(AiVoiceOffer(isMarking = false))
 
-        composeRule.onNodeWithText("Mark 6 books", substring = true).performClick()
+        composeRule.onNodeWithText(MARK_ALL).performClick()
         marked shouldBe 0
 
         composeRule
-            .onNode(hasText("Mark 6 books") and hasAnyAncestor(isDialog()) and hasClickAction())
+            .onNode(hasText(MARK_ALL) and hasAnyAncestor(isDialog()) and hasClickAction())
             .performClick()
         marked shouldBe 1
     }
 
     @Test
     fun `Cancel changes nothing`() {
-        show(AiVoiceOffer(books = 6, isMarking = false))
+        show(AiVoiceOffer(isMarking = false))
 
-        composeRule.onNodeWithText("Mark 6 books", substring = true).performClick()
+        composeRule.onNodeWithText(MARK_ALL).performClick()
         composeRule.onNodeWithText("Cancel").performClick()
 
         marked shouldBe 0
@@ -54,15 +54,12 @@ class AiVoiceCardTest {
     }
 
     @Test
-    fun `one book is counted as one`() {
-        show(AiVoiceOffer(books = 1, isMarking = false))
-        composeRule.onNodeWithText("Mark 1 book", substring = true).assertExists()
-        composeRule.onNodeWithText("Mark 1 books", substring = true).assertDoesNotExist()
+    fun `the button waits while the books are being marked`() {
+        show(AiVoiceOffer(isMarking = true))
+        composeRule.onNodeWithText(MARK_ALL).assertIsNotEnabled()
     }
 
-    @Test
-    fun `the button waits while the books are being marked`() {
-        show(AiVoiceOffer(books = 6, isMarking = true))
-        composeRule.onNodeWithText("Mark 6 books", substring = true).assertIsNotEnabled()
+    private companion object {
+        const val MARK_ALL = "Mark all as narrated by AI"
     }
 }

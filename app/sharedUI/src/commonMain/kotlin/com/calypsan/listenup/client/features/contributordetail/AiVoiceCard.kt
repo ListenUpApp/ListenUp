@@ -26,15 +26,10 @@ import com.calypsan.listenup.client.presentation.contributordetail.AiVoiceOffer
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.common_cancel
 import listenup.composeapp.generated.resources.contributor_ai_voice_body
-import listenup.composeapp.generated.resources.contributor_ai_voice_body_one
 import listenup.composeapp.generated.resources.contributor_ai_voice_confirm_body
-import listenup.composeapp.generated.resources.contributor_ai_voice_confirm_body_one
 import listenup.composeapp.generated.resources.contributor_ai_voice_confirm_title
-import listenup.composeapp.generated.resources.contributor_ai_voice_confirm_title_one
 import listenup.composeapp.generated.resources.contributor_ai_voice_mark
-import listenup.composeapp.generated.resources.contributor_ai_voice_mark_one
 import listenup.composeapp.generated.resources.contributor_ai_voice_title
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -49,7 +44,7 @@ internal fun AiVoiceCard(
 ) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHaptics.current
-    val mark = countText(offer.books, Res.string.contributor_ai_voice_mark_one, Res.string.contributor_ai_voice_mark)
+    val mark = stringResource(Res.string.contributor_ai_voice_mark)
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -65,12 +60,7 @@ internal fun AiVoiceCard(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text =
-                    countText(
-                        offer.books,
-                        Res.string.contributor_ai_voice_body_one,
-                        Res.string.contributor_ai_voice_body,
-                    ),
+                text = stringResource(Res.string.contributor_ai_voice_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -92,18 +82,8 @@ internal fun AiVoiceCard(
     if (isAsking) {
         ListenUpAlertDialog(
             onDismissRequest = { isAsking = false },
-            title =
-                countText(
-                    offer.books,
-                    Res.string.contributor_ai_voice_confirm_title_one,
-                    Res.string.contributor_ai_voice_confirm_title,
-                ),
-            text =
-                countText(
-                    offer.books,
-                    Res.string.contributor_ai_voice_confirm_body_one,
-                    Res.string.contributor_ai_voice_confirm_body,
-                ),
+            title = stringResource(Res.string.contributor_ai_voice_confirm_title),
+            text = stringResource(Res.string.contributor_ai_voice_confirm_body),
             confirmText = mark,
             onConfirm = {
                 isAsking = false
@@ -114,10 +94,3 @@ internal fun AiVoiceCard(
         )
     }
 }
-
-@Composable
-private fun countText(
-    count: Int,
-    one: StringResource,
-    many: StringResource,
-): String = if (count == 1) stringResource(one) else stringResource(many, count)

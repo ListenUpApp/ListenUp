@@ -27,19 +27,19 @@ internal fun AiVoicePanel(
     var isAsking by remember { mutableStateOf(false) }
     Div(attrs = { classes("cd-ai-voice") }) {
         Panel(title = AiNarrationWords.CARD_TITLE) {
-            P(attrs = { classes("cd-bio") }) { Text(AiNarrationWords.cardBody(offer.books)) }
+            P(attrs = { classes("cd-bio") }) { Text(AiNarrationWords.CARD_BODY) }
             Button(
                 kind = ButtonKind.Secondary,
                 onClick = { isAsking = true },
                 enabled = !offer.isMarking,
-            ) { Text(AiNarrationWords.mark(offer.books)) }
+            ) { Text(AiNarrationWords.MARK_ALL) }
         }
     }
     ConfirmDialog(
         open = isAsking,
-        title = AiNarrationWords.confirmTitle(offer.books),
-        body = AiNarrationWords.confirmBody(offer.books),
-        confirmLabel = AiNarrationWords.mark(offer.books),
+        title = AiNarrationWords.CONFIRM_TITLE,
+        body = AiNarrationWords.CONFIRM_BODY,
+        confirmLabel = AiNarrationWords.MARK_ALL,
         onConfirm = {
             isAsking = false
             onMark()

@@ -73,18 +73,18 @@ class ContributorDetailPageTest :
 
         test("an AI voice offers to mark its books, and asks first") {
             var marked = 0
-            val voice = readyContributor(name = "Virtual Voice").copy(aiVoice = AiVoiceOffer(books = 6, isMarking = false))
+            val voice = readyContributor(name = "Virtual Voice").copy(aiVoice = AiVoiceOffer(isMarking = false))
             val root = contributorDetailPage(voice, onMarkAiVoice = { marked++ })
 
             val card = root.querySelector(".cd-ai-voice").shouldNotBeNull()
-            card.textContent!! shouldContain "Its 6 books can say “Narrated by AI” instead."
-            card.buttonNamed("Mark 6 books").click()
+            card.textContent!! shouldContain "Its books can say “Narrated by AI” instead."
+            card.buttonNamed("Mark all as narrated by AI").click()
             marked shouldBe 0
 
             awaitFrame()
             val dialog = root.querySelectorAll("dialog").asList().first { (it as HTMLDialogElement).open } as HTMLElement
-            dialog.textContent!! shouldContain "Mark 6 books as narrated by AI?"
-            dialog.buttonNamed("Mark 6 books").click()
+            dialog.textContent!! shouldContain "Mark all as narrated by AI?"
+            dialog.buttonNamed("Mark all as narrated by AI").click()
             marked shouldBe 1
         }
 
