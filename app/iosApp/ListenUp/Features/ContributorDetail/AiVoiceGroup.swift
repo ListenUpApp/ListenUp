@@ -36,7 +36,7 @@ struct AiVoiceGroup: View {
             Button(String(localized: "contributor.ai_voice_mark")) { onMark() }
             Button(String(localized: "common.cancel"), role: .cancel) {}
         } message: {
-            Text(String(localized: "contributor.ai_voice_confirm_body"))
+            Text(String(localized: "contributor.ai_voice_confirm_body_switch"))
         }
     }
 }

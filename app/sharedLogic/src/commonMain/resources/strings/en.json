@@ -1052,6 +1052,7 @@
     "ai_voice_mark_row": "Mark All as Narrated by AI…",
     "ai_voice_confirm_title": "Mark all as narrated by AI?",
     "ai_voice_confirm_body": "Virtual Voice comes off its books and leaves your narrators. There is no undo for all of them at once, but you can untick each book.",
+    "ai_voice_confirm_body_switch": "Virtual Voice comes off its books and leaves your narrators. There is no undo for all of them at once, but you can turn it off for each book.",
     "no_aliases_hint": "No alternate names yet. Merge another author to add one.",
     "role_author": "Author",
     "role_narrator": "Narrator",

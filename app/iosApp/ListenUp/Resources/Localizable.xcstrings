@@ -12926,6 +12926,17 @@
         }
       }
     },
+    "contributor.ai_voice_confirm_body_switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Virtual Voice comes off its books and leaves your narrators. There is no undo for all of them at once, but you can turn it off for each book."
+          }
+        }
+      }
+    },
     "contributor.ai_voice_confirm_title": {
       "extractionState": "manual",
       "localizations": {
