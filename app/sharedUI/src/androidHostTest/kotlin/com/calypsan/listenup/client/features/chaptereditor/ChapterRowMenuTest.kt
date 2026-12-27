@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -37,6 +39,7 @@ class ChapterRowMenuTest {
     private fun render(
         canPlayFromHere: Boolean = true,
         chapter: Chapter = this.chapter,
+        partOpenings: FeatureAvailability = FeatureAvailability.Available,
     ) {
         val playFromHere: (String) -> Unit = { calls += "play:$it" }
         val menu =
@@ -47,8 +50,10 @@ class ChapterRowMenuTest {
                 onDelete = { calls += "delete:$it" },
                 onStartPart = { calls += "part:$it" },
                 onStartBook = { calls += "book:$it" },
+                onTurnTrackBelow = { calls += "turn:$it" },
+                partOpenings = partOpenings,
             )
-        composeRule.setContent {
+        composeRule.setOptionContent {
             CompositionLocalProvider(LocalHaptics provides haptics) {
                 MaterialTheme {
                     ChapterEditRow(
@@ -131,6 +136,52 @@ class ChapterRowMenuTest {
 
         composeRule.onNodeWithText("Start a part here").assertDoesNotExist()
         composeRule.onNodeWithText("Start a book here").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a track opening a part can be merged into its header, without opening the sheet`() {
+        render(chapter = chapter.copy(partTitle = "Part One"))
+
+        composeRule.onNodeWithContentDescription("More actions for The Long Road").performClick()
+        composeRule.onNodeWithText("Merge into part header").performClick()
+
+        calls shouldBe ["turn:c7"]
+        composeRule.onNodeWithText("Merge into part header").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a merged track can be kept as its own chapter`() {
+        render(chapter = chapter.copy(partTitle = chapter.title))
+
+        composeRule.onNodeWithContentDescription("More actions for The Long Road").performClick()
+        composeRule.onNodeWithText("Keep as its own chapter").performClick()
+
+        calls shouldBe ["turn:c7"]
+    }
+
+    @Test
+    fun `a chapter that opens no part has nothing to merge into`() {
+        render()
+
+        composeRule.onNodeWithContentDescription("More actions for The Long Road").performClick()
+
+        composeRule.onNodeWithText("Merge into part header").assertDoesNotExist()
+        composeRule.onNodeWithText("Keep as its own chapter").assertDoesNotExist()
+    }
+
+    @Test
+    fun `on an older server merging is gray and the line under it explains`() {
+        render(
+            chapter = chapter.copy(partTitle = "Part One"),
+            partOpenings = FeatureAvailability.NeedsNewerServer(null, serverVersion = "0.9.21", isAdmin = false),
+        )
+
+        composeRule.onNodeWithContentDescription("More actions for The Long Road").performClick()
+        composeRule.onNodeWithText("Merge into part header").assertIsNotEnabled()
+        composeRule.onNodeWithText("Needs a newer ListenUp server").performClick()
+
+        composeRule.onNodeWithText("Merging by hand needs a newer server").assertExists()
+        calls shouldBe emptyList()
     }
 
     private class CountingHaptics : Haptics {

@@ -78,7 +78,7 @@ class ChapterEditorRotationTest {
                     isPicking = false,
                     onMove = {},
                     onPicked = {},
-                    onSave = { _, _ -> },
+                    onSave = { _, _, _ -> },
                     onRemove = {},
                 )
             }
@@ -111,7 +111,7 @@ class ChapterEditorRotationTest {
                             isPicking = false,
                             onMove = {},
                             onPicked = {},
-                            onSave = { _, _ -> },
+                            onSave = { _, _, _ -> },
                             onRemove = {},
                         )
                     },

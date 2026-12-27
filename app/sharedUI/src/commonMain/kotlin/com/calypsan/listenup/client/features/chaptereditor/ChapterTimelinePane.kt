@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import listenup.composeapp.generated.resources.chapter_editor_lane_description_uncounted
 import com.calypsan.listenup.client.design.haptics.Haptics
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.geometry.Offset
@@ -134,11 +135,12 @@ internal fun ChapterTimelinePane(
                 fileBoundaries = fileBoundaries,
                 ghosts = ghosts,
                 playheadMs = playheadMs,
+                // Nothing to count in a book of merged parts alone.
                 contentDescription =
-                    stringResource(
-                        Res.string.chapter_editor_lane_description,
-                        chapters.count { it.number != null },
-                    ),
+                    when (val count = chapters.count { it.number != null }) {
+                        0 -> stringResource(Res.string.chapter_editor_lane_description_uncounted)
+                        else -> stringResource(Res.string.chapter_editor_lane_description, count)
+                    },
                 modifier = Modifier.laneGestures(live, bookDurationMs),
             )
             // The step the pull landed in AND the time the boundary would take (spec §7.2): the

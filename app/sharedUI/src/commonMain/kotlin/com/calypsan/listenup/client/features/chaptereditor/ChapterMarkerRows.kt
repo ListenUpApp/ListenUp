@@ -1,5 +1,11 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.client.presentation.chaptereditor.TrackBelow
+import com.calypsan.listenup.client.presentation.chaptereditor.trackBelow
+import listenup.composeapp.generated.resources.chapter_editor_part_merged_automatic
+import listenup.composeapp.generated.resources.chapter_editor_part_merged_by_hand
+import listenup.composeapp.generated.resources.chapter_editor_part_separate_by_hand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +80,7 @@ internal fun LazyListScope.chapterMarkerHeaders(
                 ChapterMarkerHeader(
                     title = title,
                     tier = tier,
+                    trackBelow = if (tier == ChapterMarkerTier.Part) chapter.trackBelow() else null,
                     headings = actions.headings,
                     onEdit = { actions.onEdit(chapter.id, tier) },
                     modifier = Modifier.padding(top = 8.dp),
@@ -91,6 +98,7 @@ internal fun LazyListScope.chapterMarkerHeaders(
 private fun ChapterMarkerHeader(
     title: String,
     tier: ChapterMarkerTier,
+    trackBelow: TrackBelow?,
     headings: FeatureAvailability,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -124,6 +132,9 @@ private fun ChapterMarkerHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                trackBelow?.outcome()?.let { outcome ->
+                    Text(text = outcome, style = MaterialTheme.typography.bodySmall, color = content)
+                }
                 headings.reason()?.let { reason ->
                     Text(text = reason, style = MaterialTheme.typography.bodySmall, color = content)
                 }
@@ -137,6 +148,16 @@ private fun ChapterMarkerHeader(
         }
     }
 }
+
+/** What became of the track below and who decided it, or null where nothing did: Automatic found no matching name. */
+@Composable
+private fun TrackBelow.outcome(): String? =
+    when (choice) {
+        PartOpening.AUTOMATIC if !isMerged -> null
+        PartOpening.AUTOMATIC -> stringResource(Res.string.chapter_editor_part_merged_automatic)
+        PartOpening.MERGED -> stringResource(Res.string.chapter_editor_part_merged_by_hand)
+        PartOpening.SEPARATE -> stringResource(Res.string.chapter_editor_part_separate_by_hand)
+    }
 
 /** Container and content colours: a Book sits a step above the Parts inside it. */
 @Composable

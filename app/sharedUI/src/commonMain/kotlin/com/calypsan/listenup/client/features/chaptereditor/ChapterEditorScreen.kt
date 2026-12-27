@@ -254,7 +254,8 @@ private fun ChapterMarkerEditor(
         edit = edit,
         initialName = existing ?: editing.defaultMarkerTitle(edit.chapterId, edit.tier, tierWord),
         chapters = editing.chapters,
-        onSave = { title, startsAt ->
+        partOpenings = editing.partOpenings,
+        onSave = { title, startsAt, trackBelow ->
             if (edit.isNew) {
                 viewModel.startMarker(edit.chapterId, edit.tier, title)
             } else {
@@ -263,6 +264,7 @@ private fun ChapterMarkerEditor(
                     tier = edit.tier,
                     title = title,
                     toChapterId = startsAt,
+                    trackBelow = trackBelow,
                 )
             }
             onDone()
@@ -298,6 +300,7 @@ private fun rememberRowMenu(
             onStartBook = { id ->
                 onAction(RowAction.EditingMarker(ChapterMarkerEdit(id, ChapterMarkerTier.Book, isNew = true)))
             },
+            onTurnTrackBelow = viewModel::turnTrackBelow,
         )
     }
 
@@ -538,7 +541,7 @@ private fun ChapterEditorBody(
                                 onToggleLock = viewModel::toggleLock,
                                 onEditTime = onEditTime,
                             ),
-                        rowMenu = rowMenu.copy(headings = state.headings),
+                        rowMenu = rowMenu.copy(headings = state.headings, partOpenings = state.partOpenings),
                         // From the shared state, which already knows whether this book is the one in the player.
                         fileBoundaries = state.fileBoundaries,
                         // The corrected positions, drawn beside the current ones. This is the

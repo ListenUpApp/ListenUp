@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import com.calypsan.listenup.client.presentation.chaptereditor.trackBelow
+import listenup.composeapp.generated.resources.chapter_editor_keep_as_chapter
+import listenup.composeapp.generated.resources.chapter_editor_merge_into_part
+import listenup.composeapp.generated.resources.chapter_editor_merged_mark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -197,7 +201,7 @@ internal fun ChapterNumberOrMerge(
         Box(modifier) {
             Icon(
                 imageVector = ListenUpIcons.CallMergeFilled,
-                contentDescription = null,
+                contentDescription = stringResource(Res.string.chapter_editor_merged_mark),
                 modifier = Modifier.size(MergeIconSize),
                 tint = color,
             )
@@ -280,8 +284,10 @@ data class ChapterRowEdits(
  * @property onDelete remove the boundary (the caller confirms first).
  * @property onStartPart start a Part at this chapter (the caller asks for its name).
  * @property onStartBook start a Book at this chapter (the caller asks for its name).
+ * @property onTurnTrackBelow merge the chapter into the header of the part it opens, or take it out again.
  * @property headings whether the server can keep part and book titles; while it can't, both are grayed with the reason
  *   right under them.
+ * @property partOpenings the same for [onTurnTrackBelow].
  */
 @Immutable
 data class ChapterRowMenuActions(
@@ -291,7 +297,9 @@ data class ChapterRowMenuActions(
     val onDelete: (String) -> Unit,
     val onStartPart: (String) -> Unit = {},
     val onStartBook: (String) -> Unit = {},
+    val onTurnTrackBelow: (String) -> Unit = {},
     val headings: FeatureAvailability = FeatureAvailability.Available,
+    val partOpenings: FeatureAvailability = FeatureAvailability.Available,
 )
 
 /**
@@ -316,64 +324,102 @@ private fun ChapterOverflowMenu(
         name = ExplainedName.PartAndBookTitles,
         availability = menu.headings,
     ) { explain ->
-        Box {
-            RowAction(ListenUpIcons.MoreVert, stringResource(Res.string.chapter_editor_more_for, chapter.title)) {
-                haptics.press()
-                expanded = true
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.chapter_editor_rename_title)) },
-                    leadingIcon = { Icon(ListenUpIcons.Edit, contentDescription = null) },
-                    onClick = { choose { menu.onRename(chapter.id) } },
-                )
-                // Absent once the chapter opens that tier: a second marker has nowhere to go, and the
-                // header row above it is how the one it has is edited.
-                if (chapter.partTitle == null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.chapter_editor_start_part)) },
-                        leadingIcon = { Icon(ListenUpIcons.Label, contentDescription = null) },
-                        enabled = menu.headings.isAvailable,
-                        onClick = { choose { menu.onStartPart(chapter.id) } },
-                    )
+        ExplainedOption(
+            name = ExplainedName.MergingByHand,
+            availability = menu.partOpenings,
+        ) { explainMerging ->
+            Box {
+                RowAction(ListenUpIcons.MoreVert, stringResource(Res.string.chapter_editor_more_for, chapter.title)) {
+                    haptics.press()
+                    expanded = true
                 }
-                if (chapter.bookTitle == null) {
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.chapter_editor_start_book)) },
-                        leadingIcon = { Icon(ListenUpIcons.MenuBook, contentDescription = null) },
-                        enabled = menu.headings.isAvailable,
-                        onClick = { choose { menu.onStartBook(chapter.id) } },
+                        text = { Text(stringResource(Res.string.chapter_editor_rename_title)) },
+                        leadingIcon = { Icon(ListenUpIcons.Edit, contentDescription = null) },
+                        onClick = { choose { menu.onRename(chapter.id) } },
                     )
-                }
-                if (chapter.partTitle == null || chapter.bookTitle == null) {
-                    UnavailableReasonMenuItem(menu.headings) {
-                        expanded = false
-                        explain?.invoke()
+                    TrackBelowMenuItems(
+                        chapter = chapter,
+                        menu = menu,
+                        onTurn = { choose { menu.onTurnTrackBelow(chapter.id) } },
+                        onExplain = {
+                            expanded = false
+                            explainMerging?.invoke()
+                        },
+                    )
+                    // Absent once the chapter opens that tier: a second marker has nowhere to go, and the
+                    // header row above it is how the one it has is edited.
+                    if (chapter.partTitle == null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.chapter_editor_start_part)) },
+                            leadingIcon = { Icon(ListenUpIcons.Label, contentDescription = null) },
+                            enabled = menu.headings.isAvailable,
+                            onClick = { choose { menu.onStartPart(chapter.id) } },
+                        )
                     }
+                    if (chapter.bookTitle == null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.chapter_editor_start_book)) },
+                            leadingIcon = { Icon(ListenUpIcons.MenuBook, contentDescription = null) },
+                            enabled = menu.headings.isAvailable,
+                            onClick = { choose { menu.onStartBook(chapter.id) } },
+                        )
+                    }
+                    if (chapter.partTitle == null || chapter.bookTitle == null) {
+                        UnavailableReasonMenuItem(menu.headings) {
+                            expanded = false
+                            explain?.invoke()
+                        }
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.chapter_editor_insert_below)) },
+                        leadingIcon = { Icon(ListenUpIcons.PlaylistAdd, contentDescription = null) },
+                        onClick = { choose { menu.onInsertBelow(chapter.id) } },
+                    )
+                    // Disabled rather than absent while another book (or nothing) is loaded, so the menu
+                    // keeps one shape and the action is discoverable.
+                    val onPlayFromHere = menu.onPlayFromHere
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.chapter_editor_play_from_here)) },
+                        leadingIcon = { Icon(ListenUpIcons.PlayArrow, contentDescription = null) },
+                        enabled = onPlayFromHere != null,
+                        onClick = { choose { onPlayFromHere?.invoke(chapter.id) } },
+                    )
+                    val destructive = MaterialTheme.colorScheme.error
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.chapter_editor_delete_chapter), color = destructive) },
+                        leadingIcon = { Icon(ListenUpIcons.Delete, contentDescription = null, tint = destructive) },
+                        onClick = { choose { menu.onDelete(chapter.id) } },
+                    )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.chapter_editor_insert_below)) },
-                    leadingIcon = { Icon(ListenUpIcons.PlaylistAdd, contentDescription = null) },
-                    onClick = { choose { menu.onInsertBelow(chapter.id) } },
-                )
-                // Disabled rather than absent while another book (or nothing) is loaded, so the menu
-                // keeps one shape and the action is discoverable.
-                val onPlayFromHere = menu.onPlayFromHere
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.chapter_editor_play_from_here)) },
-                    leadingIcon = { Icon(ListenUpIcons.PlayArrow, contentDescription = null) },
-                    enabled = onPlayFromHere != null,
-                    onClick = { choose { onPlayFromHere?.invoke(chapter.id) } },
-                )
-                val destructive = MaterialTheme.colorScheme.error
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.chapter_editor_delete_chapter), color = destructive) },
-                    leadingIcon = { Icon(ListenUpIcons.Delete, contentDescription = null, tint = destructive) },
-                    onClick = { choose { menu.onDelete(chapter.id) } },
-                )
             }
         }
     }
+}
+
+/**
+ * The one step that merges the track opening a part into its header, or takes it out again. Draws nothing for a chapter
+ * that opens no part, nor on a server that keeps no parts at all: there the marker itself says why.
+ */
+@Composable
+private fun TrackBelowMenuItems(
+    chapter: Chapter,
+    menu: ChapterRowMenuActions,
+    onTurn: () -> Unit,
+    onExplain: () -> Unit,
+) {
+    val isMerged = chapter.trackBelow()?.isMerged ?: return
+    if (!menu.headings.isAvailable) return
+    val label =
+        if (isMerged) Res.string.chapter_editor_keep_as_chapter else Res.string.chapter_editor_merge_into_part
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(ListenUpIcons.CallMergeFilled, contentDescription = null) },
+        enabled = menu.partOpenings.isAvailable,
+        onClick = onTurn,
+    )
+    UnavailableReasonMenuItem(menu.partOpenings, onExplain)
 }
 
 /** "NOW" — the chapter the transport is currently inside. */

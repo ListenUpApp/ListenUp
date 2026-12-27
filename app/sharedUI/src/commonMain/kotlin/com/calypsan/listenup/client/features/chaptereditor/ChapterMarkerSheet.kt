@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.presentation.chaptereditor.trackBelowIf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,16 +76,19 @@ data class ChapterMarkerEdit(
  * Naming a marker and placing it, in a sheet.
  *
  * @param initialName what the field opens on: the marker's name, or a default for a new one.
- * @param onSave the trimmed name, and the chapter it should start at.
+ * @param partOpenings whether the server can keep what is chosen for the track below a part.
+ * @param onSave the trimmed name, the chapter it should start at, and what was chosen here for the track below: null
+ *   when nothing was, so a choice that arrives from another device meanwhile isn't overwritten.
  */
 @Composable
 internal fun ChapterMarkerSheet(
     edit: ChapterMarkerEdit,
     initialName: String,
     chapters: List<Chapter>,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, PartOpening?) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
+    partOpenings: FeatureAvailability = FeatureAvailability.Available,
 ) {
     var isPicking by rememberSaveable(edit) { mutableStateOf(false) }
 
@@ -101,6 +107,7 @@ internal fun ChapterMarkerSheet(
             onSave = onSave,
             onRemove = onRemove,
             modifier = if (isPicking) Modifier.weight(1f, fill = false) else Modifier,
+            partOpenings = partOpenings,
         )
     }
 }
@@ -114,14 +121,16 @@ internal fun ChapterMarkerSheetContent(
     isPicking: Boolean,
     onMove: () -> Unit,
     onPicked: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, PartOpening?) -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    partOpenings: FeatureAvailability = FeatureAvailability.Available,
 ) {
     // Saveable, so a rotation keeps what was typed and chosen; keyed by the marker, so a different
     // one opens fresh.
     val name = rememberSaveable(edit, saver = TextFieldState.Saver) { TextFieldState(initialName) }
     var startsAt by rememberSaveable(edit) { mutableStateOf(edit.chapterId) }
+    var chosen by rememberSaveable(edit) { mutableStateOf<PartOpening?>(null) }
 
     if (isPicking) {
         MarkerStartPicker(
@@ -129,6 +138,8 @@ internal fun ChapterMarkerSheetContent(
             tier = edit.tier,
             onPick = { chapterId ->
                 startsAt = chapterId
+                // It was chosen for another track.
+                chosen = null
                 onPicked()
             },
             modifier = modifier,
@@ -139,10 +150,18 @@ internal fun ChapterMarkerSheetContent(
             name = name,
             startsAt = chapters.numbered().firstOrNull { it.chapter.id == startsAt },
             onMove = onMove,
-            onSave = { onSave(name.text.toString().trim(), startsAt) },
+            onSave = { onSave(name.text.toString().trim(), startsAt, chosen) },
             onRemove = onRemove,
             modifier = modifier,
-        )
+        ) {
+            val trackBelow =
+                chapters.firstOrNull { it.id == startsAt }?.let { track ->
+                    chapters.trackBelowIf(startsAt, name.text.toString(), chosen ?: track.partOpening)
+                }
+            if (trackBelow != null && edit.tier == ChapterMarkerTier.Part && !edit.isNew) {
+                TrackBelowChoice(trackBelow, partOpenings, onChoose = { chosen = it })
+            }
+        }
     }
 }
 
@@ -155,6 +174,7 @@ private fun MarkerForm(
     onSave: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    trackBelow: @Composable () -> Unit,
 ) {
     Column(
         modifier
@@ -170,6 +190,7 @@ private fun MarkerForm(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         )
         startsAt?.let { MarkerStartRow(it, onMove.takeUnless { edit.isNew }) }
+        trackBelow()
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!edit.isNew) {
                 TextButton(onClick = onRemove) {

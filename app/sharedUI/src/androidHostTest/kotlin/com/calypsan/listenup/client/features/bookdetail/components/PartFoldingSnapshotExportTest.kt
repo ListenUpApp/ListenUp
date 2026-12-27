@@ -1,5 +1,10 @@
 package com.calypsan.listenup.client.features.bookdetail.components
 
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.features.chaptereditor.ChapterMarkerEdit
+import com.calypsan.listenup.client.features.chaptereditor.ChapterMarkerSheet
+import com.calypsan.listenup.client.presentation.chaptereditor.ChapterMarkerTier
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,6 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -223,6 +231,55 @@ class PartFoldingSnapshotExportTest(
     fun editorOffer() {
         showEditor(longOrbit.map { it.copy(partTitle = null) }, PartSuggestion(["Part One", "Part Two"]))
         save("09-editor-offer")
+    }
+
+    @Test
+    fun editorKeptApart() {
+        showEditor(longOrbit.withFirstPart(PartOpening.SEPARATE), suggestion = null)
+        save("11-editor-kept-apart")
+        val more = "More actions for Part One: The Harbour"
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(more))
+        composeRule.onNodeWithContentDescription(more).performClick()
+        save("12-track-menu")
+    }
+
+    @Test
+    fun editPart() {
+        showEditPart(PartOpening.AUTOMATIC)
+        save("13-edit-part")
+    }
+
+    @Test
+    fun editPartByHand() {
+        showEditPart(PartOpening.SEPARATE)
+        save("14-edit-part-by-hand")
+    }
+
+    @Test
+    fun editPartOnAnOlderServer() {
+        showEditPart(
+            PartOpening.AUTOMATIC,
+            FeatureAvailability.NeedsNewerServer(null, serverVersion = "0.9.21", isAdmin = true),
+        )
+        save("15-edit-part-older-server")
+    }
+
+    private fun List<Chapter>.withFirstPart(opening: PartOpening): List<Chapter> =
+        map { if (it.id == "t2") it.copy(partOpening = opening) else it }
+
+    private fun showEditPart(
+        firstPart: PartOpening,
+        partOpenings: FeatureAvailability = FeatureAvailability.Available,
+    ) = show {
+        ChapterMarkerSheet(
+            edit = ChapterMarkerEdit("t2", ChapterMarkerTier.Part, isNew = false),
+            initialName = "Part One: The Harbour",
+            chapters = longOrbit.withFirstPart(firstPart),
+            partOpenings = partOpenings,
+            onSave = { _, _, _ -> },
+            onRemove = {},
+            onDismiss = {},
+        )
     }
 
     private fun showBook(
