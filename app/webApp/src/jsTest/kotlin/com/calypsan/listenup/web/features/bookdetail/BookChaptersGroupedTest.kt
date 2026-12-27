@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReadership
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
+import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
 import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
 import com.calypsan.listenup.web.MountRegistry
 import com.calypsan.listenup.web.awaitFrame
@@ -71,10 +72,10 @@ class BookChaptersGroupedTest :
             chapters: List<Chapter> = book,
             onPlay: (Long) -> Unit = {},
             you: ChapterReaderFace? = null,
+            grouped: GroupedChapters? = chapters.groupedChapters(currentIndex),
         ): HTMLElement =
             mounts.mount {
                 val rows = rowsOf(chapters, currentIndex)
-                val grouped = chapters.groupedChapters(currentIndex)
                 // The page's preview is the same five chapters the outline's window holds.
                 val windowIds =
                     grouped
@@ -211,6 +212,15 @@ class BookChaptersGroupedTest :
             val part = divider(root, "Afterword").shouldNotBeNull()
             part.querySelector(".bd-part-sub")?.textContent shouldBe "10m"
             part.querySelector("button")?.getAttribute("aria-label") shouldBe "Play from Afterword, 10 minutes"
+        }
+
+        test("a closed list with one numbered chapter offers all chapters, without a count") {
+            val short = book.filter { it.title in ["Credits", "Part I", "Part II"] }
+            val rows = short.groupedChapters(currentIndex = null).shouldNotBeNull().rows
+            val root =
+                mount(currentIndex = null, chapters = short, grouped = GroupedChapters(rows, previewRows = rows.take(2)))
+
+            root.querySelector(".bd-ch-all")?.textContent shouldBe "Show all chapters"
         }
 
         test("in a merged track your avatar sits on the heading, in the closed list too") {

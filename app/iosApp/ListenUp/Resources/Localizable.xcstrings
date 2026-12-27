@@ -4819,6 +4819,28 @@
         }
       }
     },
+    "book.detail_all_chapters_one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All chapters"
+          }
+        }
+      }
+    },
+    "book.detail_all_chapters_one_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Chapters"
+          }
+        }
+      }
+    },
     "book.detail_all_credits": {
       "extractionState": "manual",
       "localizations": {

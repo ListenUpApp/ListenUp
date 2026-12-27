@@ -134,6 +134,23 @@ struct BookChapterRowsAccessibilityTests {
         })
     }
 
+    /// One numbered chapter among parts that are only their tracks: a count would read "All 1 Chapters".
+    @Test func aClosedListWithOneNumberedChapterOffersAllChapters() async {
+        let two = BookPartHeader(title: "Part II", chapterId: "c1", chapterCount: 0, durationMs: 600_000,
+                                 mergedIndex: 1)
+        let rows: [BookOutlineRow] = [.chapter(index: 0, number: 1), .part(two)]
+        let hosted = await HostedView(NavigationStack {
+            ScrollView {
+                BookChapterRowsSection(chapters: Array(all[0..<2]), preview: [],
+                                       grouped: BookGroupedChapters(rows: rows, previewRows: [rows[0]]), canPlay: true,
+                                       currentChapter: nil, onPlayFromChapter: { _ in })
+                    .padding()
+            }
+        })
+        defer { hosted.close() }
+        #expect(hosted.stop(labelled: "All Chapters") != nil, "\(hosted.tree)")
+    }
+
     /// ⛔ A heading for the rotor and a button to play from, in one stop.
     @Test func aPartNamedByItsOwnTrackIsAHeadingYouCanPlay() async throws {
         var played: [Int64] = []

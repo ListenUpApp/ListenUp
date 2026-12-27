@@ -46,6 +46,7 @@ import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
 import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_all_chapters
+import listenup.composeapp.generated.resources.book_detail_all_chapters_one
 import listenup.composeapp.generated.resources.book_detail_fewer_chapters
 import listenup.composeapp.generated.resources.book_detail_play_from_chapter_a11y
 import org.jetbrains.compose.resources.stringResource
@@ -157,10 +158,10 @@ private fun AllChaptersButton(
     onClick: () -> Unit,
 ) {
     val label =
-        if (expanded) {
-            stringResource(Res.string.book_detail_fewer_chapters)
-        } else {
-            stringResource(Res.string.book_detail_all_chapters, chapterCount)
+        when {
+            expanded -> stringResource(Res.string.book_detail_fewer_chapters)
+            chapterCount == 1 -> stringResource(Res.string.book_detail_all_chapters_one)
+            else -> stringResource(Res.string.book_detail_all_chapters, chapterCount)
         }
     val description = withReaders(label, readers)
     FilledTonalButton(
