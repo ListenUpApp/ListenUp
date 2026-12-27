@@ -461,6 +461,7 @@ One beautiful library.</string>
     <string name="book_detail_chapter_count_one">1 chapter</string>
     <string name="book_detail_chapter_label">Ch. %1$d · %2$s</string>
     <string name="book_detail_chapter_label_in_part">%1$s · Ch. %2$d · %3$s</string>
+    <string name="book_detail_chapter_label_in_part_unnumbered">%1$s · %2$s</string>
     <string name="book_detail_chapter_readers_earlier_many">%1$s, %2$s and %3$d others are on earlier chapters.</string>
     <string name="book_detail_chapter_readers_earlier_many_one">%1$s, %2$s and 1 other are on earlier chapters.</string>
     <string name="book_detail_chapter_readers_earlier_one">%1$s is on an earlier chapter.</string>

@@ -484,6 +484,7 @@
     "order_row_place_by": "Book %1$d of %2$d · by %3$s",
     "detail_chapter_label": "Ch. %1$d · %2$s",
     "detail_chapter_label_in_part": "%1$s · Ch. %2$d · %3$s",
+    "detail_chapter_label_in_part_unnumbered": "%1$s · %2$s",
     "detail_part_play_a11y": "Play from %1$s",
     "detail_part_summary": "%1$s · %2$s",
     "detail_error_title": "Couldn’t load this book",

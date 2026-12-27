@@ -82,6 +82,13 @@ class BookDetailHeroTest :
             root.querySelector(".bd-unit-ch")!!.textContent shouldBe name
         }
 
+        test("in a track merged by hand the unit is the part and the track's own name") {
+            val chapter = checkNotNull(inProgress.currentChapter)
+            val merged = chapter.copy(number = null, title = "Dawn", partTitle = "The First Part")
+            val root = rendered(inProgress.copy(currentChapter = merged))
+            root.querySelector(".bd-unit-ch")!!.textContent shouldBe "The First Part · Dawn"
+        }
+
         test("Resume is a button with no disabled attribute at all (N8)") {
             val root = rendered(inProgress)
             primary(root).textContent!! shouldContain "Resume"

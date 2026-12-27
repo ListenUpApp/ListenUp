@@ -76,12 +76,12 @@ private fun List<ChapterOutlineRow>.headersAbove(index: Int): List<ChapterOutlin
     return listOfNotNull(before.getOrNull(book), part?.let(before::get))
 }
 
-/** The part [chapterId] sits in, for the resume line; null outside any part, and for a part's merged track, which has its name. */
+/** The part [chapterId] sits in or is shown as the header of, for the resume line; null outside any part. */
 internal fun GroupedChapters.partTitleOf(chapterId: String): String? {
-    val at = rows.indexOfFirst { it is ChapterOutlineRow.ChapterRow && it.chapter.id == chapterId }
+    val at = rows.indexOfFirst { it.shownChapter?.id == chapterId }
     if (at < 0) return null
     return rows
-        .subList(0, at)
+        .subList(0, at + 1)
         .lastOrNull { it is ChapterOutlineRow.PartHeader || it is ChapterOutlineRow.BookHeader }
         .let { it as? ChapterOutlineRow.PartHeader }
         ?.title

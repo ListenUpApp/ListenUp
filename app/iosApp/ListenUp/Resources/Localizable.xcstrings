@@ -5061,6 +5061,17 @@
         }
       }
     },
+    "book.detail_chapter_label_in_part_unnumbered": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "book.detail_chapter_readers_earlier_many": {
       "extractionState": "manual",
       "localizations": {

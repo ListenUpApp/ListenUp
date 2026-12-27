@@ -132,9 +132,14 @@ struct BookGroupedChaptersTests {
     }
 
     @Test func inAPartsOwnTrackTheResumeLineIsItsName() {
-        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Part One", startMs: 0, elapsedInChapterMs: 0,
-                                         partTitle: "Part One")
+        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Part One", startMs: 0, elapsedInChapterMs: 0)
         #expect(ResumeUnit.chapterText(chapter) == "Part One")
+    }
+
+    @Test func inATrackMergedByHandTheResumeLineIsThePartAndItsOwnName() {
+        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Dawn", startMs: 0, elapsedInChapterMs: 0,
+                                         partTitle: "The First Part")
+        #expect(ResumeUnit.chapterText(chapter) == "The First Part · Dawn")
     }
 
     @Test func aChapterOutsideAnyPartReadsAsItAlwaysHas() {
