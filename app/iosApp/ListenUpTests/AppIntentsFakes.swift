@@ -212,7 +212,7 @@ func libraryBook(_ id: String, title: String) -> BookListItem {
 func validatedChapter(number: Int32, title: String, of count: Int32) -> ValidatedChapter {
     ValidatedChapter(
         bookId: BookId(value: "b1"),
-        index: number - 1,
+        number: number,
         chapter: Chapter(id: "c\(number)", title: title, duration: 1_000, startTime: 0, partTitle: nil, bookTitle: nil),
         chapterCount: count
     )
