@@ -184,6 +184,8 @@ struct UnavailableReason: View {
 /// A menu's current choice at the end of its row, as the system draws a menu picker's.
 struct MenuValueLabel: View {
     let value: String
+    /// The tint where the menu works; the secondary ink where the label is only a picture of one.
+    var ink: Color = .secondary
 
     var body: some View {
         HStack(spacing: Spacing.xxs) {
@@ -192,7 +194,7 @@ struct MenuValueLabel: View {
                 .imageScale(.small)
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(Color.secondary)
+        .foregroundStyle(ink)
     }
 }
 

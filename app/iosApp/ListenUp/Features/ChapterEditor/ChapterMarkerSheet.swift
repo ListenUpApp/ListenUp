@@ -18,6 +18,7 @@ struct ChapterMarkerSheet: View {
     let onRemove: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var name: String
     @State private var startsAt: String
     @State private var chosen: TrackBelowChoice?
@@ -111,22 +112,22 @@ struct ChapterMarkerSheet: View {
     private var trackBelow: some View {
         Section {
             if partOpenings.isAvailable {
-                Picker(
-                    String(localized: "chapter_editor.track_below_ios"),
-                    selection: Binding(get: { chosen ?? storedChoice }, set: { chosen = $0 })
-                ) {
-                    ForEach(TrackBelowChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+                if dynamicTypeSize.isAccessibilitySize {
+                    // The system's own row cuts a value of two lines off at these sizes.
+                    Menu {
+                        trackBelowChoices.pickerStyle(.inline)
+                    } label: {
+                        trackBelowRow(MenuValueLabel(value: (chosen ?? storedChoice).label, ink: .listenUpOrange))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "chapter_editor.track_below_ios"))
+                    .accessibilityValue((chosen ?? storedChoice).label)
+                } else {
+                    trackBelowChoices.pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
             } else {
                 Button { isExplainingMerging = true } label: {
-                    HStack(spacing: Spacing.s) {
-                        Text(String(localized: "chapter_editor.track_below_ios")).foregroundStyle(Color.primary)
-                        Spacer(minLength: 0)
-                        MenuValueLabel(value: storedChoice.label)
-                    }
-                    .opacity(UnavailableStyle.opacity)
-                    .contentShape(Rectangle())
+                    trackBelowRow(MenuValueLabel(value: storedChoice.label)).opacity(UnavailableStyle.opacity)
                 }
                 .buttonStyle(.plain)
                 .speaksReason(
@@ -144,6 +145,39 @@ struct ChapterMarkerSheet: View {
                 Text(String(localized: "chapter_editor.track_below_note_ios"))
             }
         }
+    }
+
+    private var trackBelowChoices: some View {
+        Picker(
+            String(localized: "chapter_editor.track_below_ios"),
+            selection: Binding(get: { chosen ?? storedChoice }, set: { chosen = $0 })
+        ) {
+            ForEach(TrackBelowChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+        }
+    }
+
+    /// The name with the value at the end of its line. At the accessibility sizes the value goes under the name, as
+    /// `UnavailableRow` does.
+    private func trackBelowRow(_ value: MenuValueLabel) -> some View {
+        let name = Text(String(localized: "chapter_editor.track_below_ios")).foregroundStyle(Color.primary)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    name
+                    value
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: Spacing.s) {
+                    name
+                    Spacer(minLength: 0)
+                    value
+                }
+            }
+        }
+        .contentShape(Rectangle())
     }
 
     /// "Needs a newer ListenUp server. Learn more"
