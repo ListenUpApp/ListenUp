@@ -193,6 +193,27 @@ class TvPlayerScreenTest {
     }
 
     @Test
+    fun `the player's list says the phone's total, and a part's own track is one stop without a number`() {
+        val playing = chapteredState()
+        val part = "Part Two: The Crossing"
+        val next = playing.chapter.index + 1
+        show(
+            playing.copy(
+                chapter = playing.chapter.copy(total = 74),
+                chapters = playing.chapters.map { if (it.index == next) it.copy(number = null, title = part) else it },
+            ),
+        )
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("6 of 74").assertExists()
+        press("Down")
+        focused(hasContentDescription("Play from $part, ", substring = true))
+        press("OK")
+        calls shouldContainExactly ["chapter $next"]
+    }
+
+    @Test
     fun `Left closes the chapters with nothing changed`() {
         show()
         overlay = PlayerOverlay.ChapterPicker

@@ -160,11 +160,7 @@ private fun PartDivider(
     playback: ChapterPlayback,
     readers: ChapterReaders?,
 ) {
-    val length = part.durationMs.milliseconds
-    val count = if (part.chapterCount == 0) null else chapterCount(part.chapterCount)
-    val clock = DurationFormatter.hoursMinutes(length)
-    val summary = if (count == null) clock else stringResource(Res.string.book_detail_part_summary, count, clock)
-    val facts = listOfNotNull(count, spokenDuration(length))
+    val spoken = part.spoken()
     val spaceAbove: Dp =
         when {
             isFirst -> 0.dp
@@ -174,16 +170,14 @@ private fun PartDivider(
     val merged = part.mergedTrack
     val behaviour =
         if (merged == null) {
-            val sentence = ([part.title] + facts).joinToString(", ")
             Modifier.clearAndSetSemantics {
                 heading()
-                contentDescription = sentence
+                contentDescription = spoken
             }
         } else {
-            val label = stringResource(Res.string.book_detail_part_play_a11y, part.title)
             Modifier.playsFromPart(
-                label = label,
-                description = withReaders(([label] + facts).joinToString(", "), readers),
+                label = stringResource(Res.string.book_detail_part_play_a11y, part.title),
+                description = withReaders(spoken, readers),
                 isEnabled = playback.canPlay,
                 onPlay = { playback.onPlayFromChapter(merged.chapter.startTime) },
             )
@@ -208,7 +202,7 @@ private fun PartDivider(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PartName(part.title, isOmnibus = isOmnibus, plays = merged != null)
                 Text(
-                    text = summary,
+                    text = part.summary(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -219,6 +213,23 @@ private fun PartDivider(
         }
     }
 }
+
+/** "13 chapters · 5h 16m", what a part's heading says under its name; its length alone when it has no chapters under it. */
+@Composable
+internal fun ChapterOutlineRow.PartHeader.summary(): String {
+    val length = DurationFormatter.hoursMinutes(durationMs.milliseconds)
+    if (chapterCount == 0) return length
+    return stringResource(Res.string.book_detail_part_summary, chapterCount(chapterCount), length)
+}
+
+/** "Part IV: Landfall, 13 chapters, 5 hours 16 minutes", led by "Play from" when the heading plays the part's own track. */
+@Composable
+internal fun ChapterOutlineRow.PartHeader.spoken(): String =
+    listOfNotNull(
+        if (mergedTrack == null) title else stringResource(Res.string.book_detail_part_play_a11y, title),
+        if (chapterCount == 0) null else chapterCount(chapterCount),
+        spokenDuration(durationMs.milliseconds),
+    ).joinToString(", ")
 
 /** A heading that is also one button: TalkBack stops on it once, for both. */
 @Composable

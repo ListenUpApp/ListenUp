@@ -7,14 +7,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
@@ -27,7 +32,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** Past the first repeat of a held key, and short of the second leap. */
+private const val HELD_LONG_ENOUGH_TO_REPEAT = 520L
+
 /** A book's page and the pages books are found on, worked with nothing but a remote's keys. */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-land-television-notouch-dpad")
 class TvPagesTest {
@@ -80,7 +89,7 @@ class TvPagesTest {
         leftMs = null,
         isFinished = false,
         action = action,
-        chapters = (1..30).map(::chapter),
+        chapters = (1..30).map { TvBookChapter(chapter(it), number = it) },
     )
 
     private fun frame(playing: TvNowPlaying? = null) = TvPageFrame(playing = playing, isCovered = false, leave = { calls += "leave" })
@@ -186,6 +195,70 @@ class TvPagesTest {
         press("Down", "OK")
         calls shouldContainExactly ["from 4000"]
         assertOnText("Chapters")
+    }
+
+    @Test
+    fun `a track that is its part's heading is one stop, spoken as on the phone, and OK plays it`() {
+        showBook(book().copy(chapters = foldedChapters(currentIndex = 0)))
+        press("Right", "OK")
+        assertOn("Play from chapter 1: Opening Credits")
+        composeRule.onNodeWithText("Part One: The Harbour").assertExists()
+        press("Down")
+        assertOn("Play from Part One: The Harbour, 1 chapter, 21 minutes")
+        press("Down")
+        assertOn("Play from chapter 2: A Borrowed Boat")
+        press("Up", "OK")
+        calls shouldContainExactly ["from 60000"]
+    }
+
+    @Test
+    fun `a part whose first chapter has a name of its own is a heading the focus passes over`() {
+        showBook(book().copy(chapters = foldedChapters(currentIndex = 2)))
+        press("Right", "OK")
+        composeRule.onNodeWithContentDescription("Part Two: The Crossing, 2 chapters, 40 minutes").assertExists()
+        press("Down")
+        assertOn("Play from chapter 3: Lamplight")
+        press("Down")
+        assertOn("Play from chapter 4: Salt and Iron")
+    }
+
+    @Test
+    fun `in a part's own track the chapters open on its heading`() {
+        showBook(book().copy(chapters = foldedChapters(currentIndex = 1)))
+        press("Right", "OK")
+        assertOn("Play from Part One: The Harbour")
+    }
+
+    @Test
+    fun `going up to the first chapter brings what stands over it back`() {
+        val omnibus =
+            List(24) { track("t$it", "Chapter $it.") }.mapIndexed { i, it ->
+                if (i == 0) it.copy(bookTitle = "Book One", partTitle = "Winter") else it
+            }
+        showBook(book().copy(chapters = televisionChapters(omnibus, currentIndex = 9)))
+        press("Right", "OK")
+        assertOn("Chapter 9.")
+        repeat(9) { press("Up") }
+        assertOn("Chapter 0.")
+        composeRule.onNodeWithText("Book One").assertIsDisplayed()
+    }
+
+    @Test
+    fun `held Down goes by ten chapters, not counting headings`() {
+        val marked =
+            List(60) { track("t$it", "Chapter $it.") }.mapIndexed { i, it -> if (i % 5 == 0) it.copy(partTitle = "Part $i") else it }
+        showBook(book().copy(chapters = televisionChapters(marked, currentIndex = 1)))
+        press("Right", "OK")
+        assertOn("Chapter 1.")
+        composeRule.onNode(isRoot()).performKeyInput { keyDown(Remote.getValue("Down")) }
+        // The list measures how long the key is held on the real clock.
+        Thread.sleep(2_100)
+        composeRule.onNode(isRoot()).performKeyInput {
+            advanceEventTime(HELD_LONG_ENOUGH_TO_REPEAT)
+            keyUp(Remote.getValue("Down"))
+        }
+        composeRule.waitForIdle()
+        assertOn("Chapter 12.")
     }
 
     @Test

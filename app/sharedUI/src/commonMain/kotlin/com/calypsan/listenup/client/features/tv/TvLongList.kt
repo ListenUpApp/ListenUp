@@ -7,12 +7,17 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,14 +70,15 @@ private val LeapEvery = 200.milliseconds
 /**
  * A list that may be hundreds long, open on [start]. Held, Up and Down go through it ten at a time.
  *
- * @param row Draws one. The modifier it is given holds the focus.
+ * @param row Draws one, with any headings that stand over it. The modifier it is given holds the focus; the headings
+ *   can't have it, and are scrolled into sight together with the row.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LongList(
     count: Int,
     start: Int,
-    row: @Composable (index: Int, modifier: Modifier) -> Unit,
+    row: @Composable ColumnScope.(index: Int, modifier: Modifier) -> Unit,
 ) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (start - BEFORE_START).coerceAtLeast(0))
     val scope = rememberCoroutineScope()
@@ -109,7 +115,18 @@ internal fun LongList(
                         wanted = null
                     }
                 }
-                row(index, Modifier.focusRequester(requester).onFocusChanged { if (it.isFocused) focused = index })
+                val whole = remember { BringIntoViewRequester() }
+                Column(Modifier.fillMaxWidth().bringIntoViewRequester(whole)) {
+                    row(
+                        index,
+                        Modifier.focusRequester(requester).onFocusChanged {
+                            if (it.isFocused) {
+                                focused = index
+                                scope.launch { whole.bringIntoView() }
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -165,30 +182,16 @@ internal fun ChapterRow(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    val interactions = remember { MutableInteractionSource() }
-    val isFocused by interactions.collectIsFocusedAsState()
-    val content = focusedContent(isFocused)
-    val weight = if (isFocused || isPlaying || left != null || number == null) FontWeight.SemiBold else FontWeight.Normal
     val spoken =
         if (left != null) {
             currentChapterLabel(number, title, spokenDuration(left))
         } else {
             playFromChapterLabel(number, title, spokenDuration(durationMs.milliseconds))
         }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(
-                    focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer),
-                    RoundedCornerShape(16.dp),
-                ).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = spoken }
-                .heightIn(min = RowHeight)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
+    ListStop(spoken = spoken, onClick = onClick, modifier = modifier) { isFocused ->
+        val content = focusedContent(isFocused)
+        val isMarked = isFocused || isPlaying || left != null || number == null
+        val weight = if (isMarked) FontWeight.SemiBold else FontWeight.Normal
         if (number != null) {
             Text(number.toString(), style = TvText.body.copy(fontWeight = weight), color = content)
         }
@@ -209,4 +212,34 @@ internal fun ChapterRow(
             color = if (left != null || isFocused) content else quietColor(),
         )
     }
+}
+
+/**
+ * Something in a long list that can be chosen: the whole line is one button.
+ *
+ * @param spoken What it is called instead of the words in it.
+ */
+@Composable
+internal fun ListStop(
+    spoken: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    content: @Composable RowScope.(isFocused: Boolean) -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val isFocused by interactions.collectIsFocusedAsState()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(
+                    focusContainer(isFocused, resting = MaterialTheme.colorScheme.surfaceContainer),
+                    RoundedCornerShape(16.dp),
+                ).clickable(interactionSource = interactions, indication = null, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = spoken }
+                .heightIn(min = RowHeight)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) { content(isFocused) }
 }
