@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.client.core.resubscribeOnFailure
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.BookDownloadStatus
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
@@ -203,10 +204,19 @@ internal class PlayerReadout(
             flow = engineBound,
             flow2 = engine.currentChapter,
             flow3 = positionMs,
-            flow4 = roomChapters,
+            flow4 = roomChapters.map { it to ChapterNumbers.of(it) },
             flow5 = roomDurationMs,
-        ) { bound, engineChapter, position, room, duration ->
-            if (bound) engineChapter else chapterInfoAt(position, room, duration)
+        ) { bound, engineChapter, position, [room, numbers], duration ->
+            if (bound) {
+                engineChapter
+            } else {
+                chapterInfoAt(
+                    positionMs = position,
+                    chapters = room,
+                    numbers = numbers,
+                    totalDurationMs = duration,
+                )
+            }
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** The rate: the engine's, else this book's saved rate, else the default. */

@@ -149,7 +149,8 @@ internal fun visiblePlayhead(
     chapters: List<Chapter>,
 ): VisiblePlayhead {
     // The same answer as [currentChapterOf], so the key moves exactly when the current chapter does.
-    val index = currentChapterOf(chapters, positionMs)?.index ?: -1
+    val window = chapterWindowAt(positionMs, chapters, totalDurationMs = null)
+    val index = if (window.isBeforeFirstChapter) -1 else window.index
     val chapterStart = chapters.getOrNull(index)?.startTime ?: 0L
     val end = chapters.lastOrNull()?.let { it.startTime + it.duration } ?: positionMs
     return VisiblePlayhead(

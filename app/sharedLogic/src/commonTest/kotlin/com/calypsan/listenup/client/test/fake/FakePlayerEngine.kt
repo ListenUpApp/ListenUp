@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.test.fake
 
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.Chapter
@@ -159,6 +160,12 @@ class FakePlayerEngine : PlayerEngine {
     /** Move the playhead the way a real engine reports it, keeping [currentChapter] derived the one way. */
     fun setPosition(ms: Long) {
         positionMs.value = ms
-        currentChapter.value = chapterInfoAt(ms, chapters.value, durationMs.value)
+        currentChapter.value =
+            chapterInfoAt(
+                positionMs = ms,
+                chapters = chapters.value,
+                numbers = ChapterNumbers.of(chapters.value),
+                totalDurationMs = durationMs.value,
+            )
     }
 }
