@@ -159,7 +159,7 @@ sealed interface BookDetailUiState {
     ) : BookDetailUiState {
         /** How many chapters the page says the book has: those with a number, so not the ones shown as a part's header. */
         val chapterCount: Int
-            get() = groupedChapters?.rows?.chapterCount ?: chapters.size
+            get() = if (groupedChapters == null) chapters.size else groupedChapters.rows.chapterCount
 
         /** A progress write (mark finished, mark not started, restart) is in flight: the three progress items wait. */
         val isChangingProgress: Boolean

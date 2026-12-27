@@ -109,7 +109,7 @@ internal fun List<Chapter>.defaultMarkerTitle(
     tierWord: String,
 ): String {
     val chapter = firstOrNull { it.id == chapterId }
-    if (tier == ChapterMarkerTier.Part && chapter?.title?.namesAPart() == true) return chapter.title.trim()
+    if (tier == ChapterMarkerTier.Part && chapter != null && chapter.title.namesAPart()) return chapter.title.trim()
 
     val taken = mapNotNullTo(mutableSetOf()) { tier.titleOn(it)?.lowercase() }
     val number = generateSequence(taken.size + 1) { it + 1 }.first { "$tierWord $it".lowercase() !in taken }

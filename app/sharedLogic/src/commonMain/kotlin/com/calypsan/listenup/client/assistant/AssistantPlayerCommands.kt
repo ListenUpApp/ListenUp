@@ -86,8 +86,12 @@ class AssistantPlayerCommands(
         val restored = player.restored()
         val move =
             AssistantRequests
-                .chapter(chapterNumber, restored.loadedBook, restored.chapters, restored.positionMs)
-                .getOrElse { return AppResult.Failure(it) }
+                .chapter(
+                    chapterNumber = chapterNumber,
+                    loaded = restored.loadedBook,
+                    chapters = restored.chapters,
+                    positionMs = restored.positionMs,
+                ).getOrElse { return AppResult.Failure(it) }
         // The chapter's own start, not its index: a restored book's chapters come from the library, not the player.
         player.seekTo(move.chapter.startTime)
         return AppResult.Success(ChapterMoved(CommandedBook(move.bookId, restored.loadedTitle), move))

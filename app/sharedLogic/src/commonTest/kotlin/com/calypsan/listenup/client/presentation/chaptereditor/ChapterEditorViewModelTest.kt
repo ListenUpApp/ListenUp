@@ -904,7 +904,8 @@ class ChapterEditorViewModelTest :
                     val editing = awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
                     editing.outline
                         .filterIsInstance<ChapterOutlineRow.PartHeader>()
-                        .map { it.mergedTrack?.chapter?.id } shouldBe ["c0"]
+                        .mapNotNull { it.mergedTrack }
+                        .map { it.chapter.id } shouldBe ["c0"]
                     editing.outline
                         .filterIsInstance<ChapterOutlineRow.ChapterRow>()
                         .map { it.chapter.id } shouldBe ["c1"]

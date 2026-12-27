@@ -196,7 +196,7 @@ internal fun ChapterNumberOrMerge(
     if (number == null) {
         Box(modifier) {
             Icon(
-                ListenUpIcons.CallMergeFilled,
+                imageVector = ListenUpIcons.CallMergeFilled,
                 contentDescription = null,
                 modifier = Modifier.size(MergeIconSize),
                 tint = color,

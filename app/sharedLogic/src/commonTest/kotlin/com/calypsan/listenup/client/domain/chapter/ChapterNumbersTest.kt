@@ -14,7 +14,7 @@ private fun audiobook(vararg names: String): List<Chapter> =
             duration = 100L,
             startTime = index * 100L,
             partTitle = title.takeIf { it.startsWith("Part") },
-            bookTitle = name.takeIf { '}' in it }?.substringBefore('}')?.removePrefix("{"),
+            bookTitle = if ('}' in name) name.substringBefore('}').removePrefix("{") else null,
         )
     }
 

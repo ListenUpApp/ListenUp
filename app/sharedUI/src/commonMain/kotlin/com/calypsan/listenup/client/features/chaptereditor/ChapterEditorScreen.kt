@@ -155,11 +155,11 @@ fun ChapterEditorScreen(
             ListenUpTopAppBar(
                 title = stringResource(Res.string.chapter_editor_title),
                 subtitle =
-                    editing?.let {
+                    editing?.let { book ->
                         // The count every other surface shows; nothing to count in a book of merged parts alone.
-                        when (val count = it.outline.chapterCount) {
-                            0 -> it.bookTitle
-                            else -> stringResource(Res.string.chapter_editor_subtitle, it.bookTitle, count)
+                        when (val count = book.outline.chapterCount) {
+                            0 -> book.bookTitle
+                            else -> stringResource(Res.string.chapter_editor_subtitle, book.bookTitle, count)
                         }
                     },
                 onBack = leave,

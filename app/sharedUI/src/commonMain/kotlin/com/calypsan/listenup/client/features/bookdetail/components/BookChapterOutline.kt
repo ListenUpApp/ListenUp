@@ -149,8 +149,8 @@ private fun BookHeading(
 
 /**
  * Where a part begins: space, a rule across the whole card, then the title with "13 chapters · 5h 16m" under it. A
- * heading, read as one sentence: "Part IV: Reaper, 13 chapters, 5 hours 16 minutes". When the part has a merged track
- * the heading is a button too, with a play mark after the name, and says "Play from Part IV: Reaper, …".
+ * heading, read as one sentence: "Part IV: Landfall, 13 chapters, 5 hours 16 minutes". When the part has a merged track
+ * the heading is a button too, with a play mark after the name, and says "Play from Part IV: Landfall, …".
  */
 @Composable
 private fun PartDivider(

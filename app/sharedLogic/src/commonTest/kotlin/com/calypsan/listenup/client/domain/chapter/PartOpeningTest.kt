@@ -6,14 +6,14 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
 private infix fun String.isTheSameAs(other: String) {
-    withClue("\"$this\" and \"$other\"") {
+    withClue("[$this] and [$other]") {
         isSameName(this, other) shouldBe true
         isSameName(other, this) shouldBe true
     }
 }
 
 private infix fun String.isNot(other: String) {
-    withClue("\"$this\" and \"$other\"") {
+    withClue("[$this] and [$other]") {
         isSameName(this, other) shouldBe false
         isSameName(other, this) shouldBe false
     }

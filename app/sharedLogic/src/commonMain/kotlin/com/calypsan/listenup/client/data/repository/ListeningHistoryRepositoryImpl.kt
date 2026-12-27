@@ -100,8 +100,13 @@ internal class ListeningHistoryRepositoryImpl(
         bookMs: Long,
     ): HistoryPlace {
         val chapters =
-            chapterDao.getChaptersForBook(BookId(bookId)).map {
-                chapterAt(it.title, it.startTime, it.partTitle, it.bookTitle)
+            chapterDao.getChaptersForBook(BookId(bookId)).map { chapter ->
+                chapterAt(
+                    title = chapter.title,
+                    startTime = chapter.startTime,
+                    partTitle = chapter.partTitle,
+                    bookTitle = chapter.bookTitle,
+                )
             }
         return BookPlaces(mapOf(bookId to chapters)).placeIn(bookId, bookMs)
     }
@@ -158,7 +163,8 @@ private fun ListeningSpanRow.toSpan(userId: String) =
         deviceLabel = deviceLabel,
     )
 
-private fun ListenedChapterRow.toChapter() = chapterAt(title, startTime, partTitle, bookTitle)
+private fun ListenedChapterRow.toChapter() =
+    chapterAt(title = title, startTime = startTime, partTitle = partTitle, bookTitle = bookTitle)
 
 /** Only where a chapter starts, what it is called and what it opens matter here: enough to say which chapter it is. */
 private fun chapterAt(
