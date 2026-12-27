@@ -14,10 +14,12 @@ import com.calypsan.listenup.server.testing.shouldSucceed
 import com.calypsan.listenup.server.testing.withSqlDatabase
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 
 private val ID = BookId("b1")
+private const val VOICE = "Virtual Voice"
 
 /** Every credit of this book as an editor sends it back, those in [role] replaced by [names]. */
 private fun BookSyncPayload.edited(
@@ -145,6 +147,86 @@ class NarratedByAiEditTest :
                         .setBookContributors(ID, stored.edited("narrator", "Theo Marsh", "Nora Vale"))
                         .shouldSucceed()
                     rig.book("b1").fieldProvenance.keys shouldBe setOf(BookField.NARRATORS)
+                }
+            }
+        }
+
+        test("an edit queued before the book was marked keeps the mark, and doesn't bring the AI voice back") {
+            withSqlDatabase {
+                runTest {
+                    val rig = NarrationRig(this@withSqlDatabase)
+                    val stored = rig.store("b1", narrators = [VOICE])
+                    val voice = ContributorId(stored.contributors.first { it.role == "narrator" }.id)
+                    rig.contributorService.markVirtualVoiceBooks(voice).shouldSucceed()
+
+                    rig.bookService.setBookContributors(ID, stored.edited("author", "Mary Shelley")).shouldSucceed()
+
+                    val book = rig.book("b1")
+                    book.narratedByAi shouldBe true
+                    book.narratorNames.shouldBeEmpty()
+                    book.authorNames shouldBe ["Mary Shelley"]
+                    checkNotNull(rig.contributors.findById(voice.value)).deletedAt.shouldNotBeNull()
+                }
+            }
+        }
+
+        test("the AI voice is recognised by its contributor under another name, and by its name without one") {
+            withSqlDatabase {
+                runTest {
+                    val rig = NarrationRig(this@withSqlDatabase)
+                    val stored = rig.store("b1", narrators = [VOICE])
+                    val voice = ContributorId(stored.contributors.first { it.role == "narrator" }.id)
+                    rig.contributorService.markVirtualVoiceBooks(voice).shouldSucceed()
+                    val renamed = BookContributorInput(voice, "A Voice", role = "narrator", position = 1)
+                    val typed = BookContributorInput(null, " virtual voice", role = "narrator", position = 1)
+
+                    for (narrator in [renamed, typed]) {
+                        rig.bookService
+                            .setBookContributors(ID, stored.edited("narrator") + narrator)
+                            .shouldSucceed()
+
+                        rig.book("b1").narratedByAi shouldBe true
+                        rig.book("b1").narratorNames.shouldBeEmpty()
+                        checkNotNull(rig.contributors.findById(voice.value)).deletedAt.shouldNotBeNull()
+                    }
+                }
+            }
+        }
+
+        test("an edit queued before the book was marked that names a person takes the mark off, as naming one does") {
+            withSqlDatabase {
+                runTest {
+                    val rig = NarrationRig(this@withSqlDatabase)
+                    val stored = rig.store("b1", narrators = ["Nora Vale"])
+                    rig.bookService.updateBook(ID, BookUpdate(narratedByAi = true)).shouldSucceed()
+
+                    rig.bookService.setBookContributors(ID, stored.edited("author", "Mary Shelley")).shouldSucceed()
+
+                    rig.book("b1").narratedByAi shouldBe false
+                    rig.book("b1").narratorNames shouldBe ["Nora Vale"]
+                }
+            }
+        }
+
+        test("an editor that lists each person once doesn't edit the narrators by changing an author") {
+            withSqlDatabase {
+                runTest {
+                    val rig = NarrationRig(this@withSqlDatabase)
+                    val stored = rig.store("b1", authors = ["Nora Vale"], narrators = ["Theo Marsh", "Nora Vale"])
+                    val [nora, theo] = stored.contributors.map { ContributorId(it.id) }.distinct()
+
+                    rig.bookService
+                        .setBookContributors(
+                            ID,
+                            [
+                                BookContributorInput(nora, "Nora Vale", role = "author", position = 0),
+                                BookContributorInput(nora, "Nora Vale", role = "narrator", position = 1),
+                                BookContributorInput(theo, "Theo Marsh", role = "narrator", position = 2),
+                                BookContributorInput(null, "Mary Shelley", role = "author", position = 3),
+                            ],
+                        ).shouldSucceed()
+
+                    rig.book("b1").fieldProvenance.keys shouldBe setOf(BookField.AUTHORS)
                 }
             }
         }

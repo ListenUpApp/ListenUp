@@ -37,6 +37,8 @@ import com.calypsan.listenup.server.cover.CoverInfo
 import com.calypsan.listenup.server.cover.CoverStorage
 import com.calypsan.listenup.server.db.sqldelight.TransactionLocal
 import com.calypsan.listenup.server.services.BookRepository
+import com.calypsan.listenup.server.services.isUnresolvedVirtualVoice
+import com.calypsan.listenup.server.services.isVirtualVoiceNarrator
 import com.calypsan.listenup.server.sidecar.SidecarWriter
 import com.calypsan.listenup.server.services.BookWriteExtras
 import com.calypsan.listenup.server.services.ContributorRepository
@@ -239,7 +241,12 @@ internal class BookServiceImpl(
                 ),
             )
         }
-        val sorted = contributors.sortedBy { it.position }
+        // Resolving the AI voice's name brings its contributor back, which a book that AI reads has no use for.
+        val isReadByAi = repo.findById(id)?.narratedByAi == true
+        val sorted =
+            contributors
+                .filterNot { isReadByAi && it.isUnresolvedVirtualVoice }
+                .sortedBy { it.position }
         // Resolve every id-less contributor in ONE bulk SELECT (creating the missing rows through the
         // same resolveOrCreate the scanner uses), then look each input's id up by its dedup key —
         // identical ids, order, duplicate-collapse, and sync events to the prior per-item path.
@@ -257,15 +264,23 @@ internal class BookServiceImpl(
                     creditedAs = input.creditedAs,
                 )
             }
+        val voices = contributorRepo.virtualVoicesAmong(resolved.filter { it.isNarrator }.map { it.id })
         val editor = editorId()
         return editBook(id, movesFolder = true) { book ->
+            // An edit made before the book was marked still lists the AI voice, which names nobody.
+            val credits =
+                if (book.narratedByAi) {
+                    resolved.filterNot { it.isVirtualVoiceNarrator || (it.isNarrator && it.id in voices) }
+                } else {
+                    resolved
+                }
             book.copy(
-                contributors = resolved,
+                contributors = credits,
                 // Naming a narrator says a person reads the book after all.
-                narratedByAi = book.narratedByAi && resolved.none { it.isNarrator },
+                narratedByAi = book.narratedByAi && credits.none { it.isNarrator },
                 // USER provenance keeps an edit through a rescan. Only the credits that changed get it: every save
                 // sends the whole list, and a changed author says nothing about the narrators.
-                fieldProvenance = book.fieldProvenance.stampUser(changedCredits(book.contributors, resolved), editor),
+                fieldProvenance = book.fieldProvenance.stampUser(changedCredits(book.contributors, credits), editor),
             )
         }
     }
@@ -577,7 +592,10 @@ internal fun Map<BookField, FieldProvenance>.stampUser(
     return this + fields.associateWith { FieldProvenance(FieldSourceKind.USER, at = now, by = by) }
 }
 
-/** Which of the narrators and the other credits differ between [stored] and [edited], their order included. */
+/**
+ * Which of the narrators and the other credits differ between [stored] and [edited], their order included. An editor
+ * lists each person once with all their roles, so the order that alone gives is no edit.
+ */
 private fun changedCredits(
     stored: List<BookContributorPayload>,
     edited: List<BookContributorPayload>,
@@ -590,11 +608,13 @@ private fun changedCredits(
                 narrators.map { Triple(it.id, it.role, it.creditedAs) } to
                     others.map { Triple(it.id, it.role, it.creditedAs) }
             }
+    val people = stored.map { it.id }.distinct()
     val [storedNarrators, storedOthers] = stored.credits()
+    val [regroupedNarrators, regroupedOthers] = stored.sortedBy { people.indexOf(it.id) }.credits()
     val [editedNarrators, editedOthers] = edited.credits()
     return buildSet {
-        if (editedOthers != storedOthers) add(BookField.AUTHORS)
-        if (editedNarrators != storedNarrators) add(BookField.NARRATORS)
+        if (editedOthers != storedOthers && editedOthers != regroupedOthers) add(BookField.AUTHORS)
+        if (editedNarrators != storedNarrators && editedNarrators != regroupedNarrators) add(BookField.NARRATORS)
     }
 }
 

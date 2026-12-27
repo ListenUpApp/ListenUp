@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.services
 
+import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.ContributorRole
 import com.calypsan.listenup.api.sync.BookContributorPayload
 import com.calypsan.listenup.api.sync.BookSyncPayload
@@ -29,6 +30,13 @@ internal val BookContributorPayload.isNarrator: Boolean
 /** Whether this credits an AI voice as if it were a person. */
 internal val BookContributorPayload.isVirtualVoiceNarrator: Boolean
     get() = isNarrator && (AiNarration.isVirtualVoice(name) || creditedAs?.let(AiNarration::isVirtualVoice) == true)
+
+/** Whether this names an AI voice as the narrator without saying which contributor that is. */
+internal val BookContributorInput.isUnresolvedVirtualVoice: Boolean
+    get() =
+        id == null &&
+            ContributorRole.fromApiValue(role) == ContributorRole.NARRATOR &&
+            AiNarration.isVirtualVoice(name)
 
 /** This book with no narrator credited when AI reads it. */
 internal fun BookSyncPayload.withoutNarratorsWhenAiReadsIt(): BookSyncPayload =
