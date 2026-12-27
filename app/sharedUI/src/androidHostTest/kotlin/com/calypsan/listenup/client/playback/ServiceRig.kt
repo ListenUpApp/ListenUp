@@ -260,6 +260,8 @@ internal class ServiceRig(
                 ],
             )
         timeline.value = built
+        val part = loadedAs ?: playAs[bookId]
+        val savedMs = rows.getValue(bookId).row.positionMs
         return PlaybackManager.PrepareResult(
             timeline = built,
             bookTitle = bookId.value,
@@ -267,14 +269,18 @@ internal class ServiceRig(
             seriesName = null,
             coverPath = null,
             totalChapters = 0,
-            resumePositionMs = (start as? PlaybackStart.At)?.positionMs ?: rows.getValue(bookId).row.positionMs,
+            resumePositionMs = (start as? PlaybackStart.At)?.positionMs ?: part.resumesAt(savedMs),
             resumeSpeed = 1f,
             resumeBoostDb = 0f,
             measuredGainDb = null,
             normalizationGainDb = null,
-            audioId = tracker.parts.prepared(bookId, loadedAs ?: playAs[bookId]),
+            audioId = tracker.parts.prepared(bookId, part),
         )
     }
+
+    /** The preparer's rule: a part goes on from its own place, or from its start once that is its end. */
+    private fun PlayingPart?.resumesAt(savedMs: Long): Long =
+        if (this == null) savedMs else goingOnFrom(savedMs) ?: startMs
 
     private fun connect(): MediaController {
         val connecting = MediaController.Builder(context, session.token).buildAsync()
