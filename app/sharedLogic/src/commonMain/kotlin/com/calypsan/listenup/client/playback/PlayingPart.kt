@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.playback
 
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
@@ -55,6 +56,12 @@ data class PlayingPart(
     fun isHeardOut(failedAtMs: Long): Boolean =
         endsInCredits && FinishedPolicy.failureEndsBook(positionMs = failedAtMs, durationMs = bookDurationMs)
 
+    /** How much of the part is left to hear from [positionMs], a place in the book. */
+    fun leftMs(positionMs: Long): Long = endMs - positionMs.coerceIn(startMs, endMs)
+
+    /** Whether [placeMs], a place in the book, is one of the part's own. */
+    fun holds(placeMs: Long): Boolean = placeMs >= startMs && placeMs < endMs
+
     /** The nearest place in the part. */
     fun clamp(positionMs: Long): Long = positionMs.coerceIn(startMs, stopMs)
 
@@ -98,3 +105,6 @@ internal fun ReadingOrderEntry.Part.toPlayingPart(bookDurationMs: Long) =
         endMs = stretch.endMs,
         bookDurationMs = bookDurationMs,
     )
+
+/** Whether the book itself was finished, and no part of it has played since: a finished book stays so while one does. */
+internal val PlaybackPosition.isFinishedAsBook: Boolean get() = isFinished && readingOrderEntryId == null

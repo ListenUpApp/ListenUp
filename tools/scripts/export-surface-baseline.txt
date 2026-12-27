@@ -795,7 +795,12 @@ OutputRoute
 OutsideShare
 ParentPickerDisabledReason
 ParentPickerRow
+PartEdge
+PartEnded
+PartEndedBook
+PartEndedNext
 PartGroup
+PartLeft
 PartOpening
 PartSuggestion
 PartialFailure
@@ -842,6 +847,7 @@ PersonSearchStep
 PersonSearchStep_SealedType
 PhotoOptionUi
 PhotoUi
+PickedPart
 PinGoal
 PinOffer
 PinOffer_SealedType
@@ -913,6 +919,9 @@ PlayerUiState
 PlayerUiState_SealedType
 PlayerViewModel
 PlayingPart
+PlayingPartUiState
+PlayingPartUiState_SealedType
+PlayingPartViewModel
 PlayingParts
 PreparePurpose
 PreparedPlayback

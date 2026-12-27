@@ -74,7 +74,7 @@ internal class PlayerMoves(
     fun toChapter(index: Int) {
         val startMs = chapters.getOrNull(index)?.startTime ?: return
         val loaded = loadedNow() ?: return
-        val isInPart = part.of(loaded.bookId)?.let { startMs in it.startMs..<it.endMs } ?: true
+        val isInPart = part.of(loaded.bookId)?.holds(startMs) ?: true
         when {
             isInPart -> {
                 to(startMs)
@@ -114,7 +114,11 @@ internal class PlayerMoves(
             }
 
             loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> {
-                if (endsPart) engine.pause()
+                if (endsPart) {
+                    // The listener ended it, so it was not the sleep timer.
+                    sleep.close()
+                    engine.pause()
+                }
                 seekEngineTo(target)
             }
 

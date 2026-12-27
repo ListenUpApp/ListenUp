@@ -400,6 +400,9 @@ class PlayerSession(
     /** The part of the loaded book that plays, or null when it is the book itself. */
     val playingPart: StateFlow<PlayingPart?> get() = parts.loaded
 
+    /** Whether the sleep timer was up as the part that has ended did. */
+    internal val partEndedWithTimer: StateFlow<Boolean> get() = part.endedWithTimer
+
     /** Plays a part of a book, and goes on past its end. */
     internal val partPlay =
         PartPlay(

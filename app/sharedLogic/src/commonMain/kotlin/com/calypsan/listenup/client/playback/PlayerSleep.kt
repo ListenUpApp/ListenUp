@@ -91,6 +91,15 @@ internal class PlayerSleep(
         if (wasFading) engine.setVolume(1f)
     }
 
+    /** Whether the timer is up where a part of the book ends, so that it is what has stopped the sound there. */
+    val isUpAtTheEnd: Boolean
+        get() =
+            when (val timer = sleepTimer.state.value) {
+                SleepTimerState.Inactive -> false
+                SleepTimerState.FadingOut -> true
+                is SleepTimerState.Active -> timer.mode == SleepTimerMode.EndOfChapter || timer.remainingMs <= 0L
+            }
+
     /** Close book: stop any fade (its `finally` restores the volume) and the timer. */
     fun close() {
         fadeJob?.cancel()

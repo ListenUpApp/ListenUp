@@ -92,6 +92,21 @@ internal fun nextAfterPart(
         .filter { order -> order.places.any { it.entryId == finished } }
         .next(ReadingStates(states, partStates + (finished to JUST_FINISHED)))
 
+/** The name of an order the reader follows that the part [finished] was the last thing left in, or null. */
+internal fun orderCompletedByPart(
+    finished: ReadingOrderEntryId,
+    followed: List<FollowedOrder>,
+    states: Map<BookId, BookReadingState>,
+    partStates: Map<ReadingOrderEntryId, BookReadingState>,
+): String? {
+    val read = ReadingStates(states, partStates + (finished to JUST_FINISHED))
+    val holding = followed.filter { order -> order.places.any { it.entryId == finished } }.sortedWith(followedByName)
+    return holding
+        .takeIf { orders -> orders.all { order -> order.places.all { read.of(it) is BookReadingState.Finished } } }
+        ?.firstOrNull()
+        ?.run { order.name }
+}
+
 private val JUST_FINISHED = BookReadingState.Finished(atMs = 0)
 
 /** Where the reader is with whole books, and with parts of them, which have a state of their own. */

@@ -14,6 +14,8 @@ import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -108,6 +110,13 @@ internal class PlaceJump(
             )
         return placeLostBy(part.bookId, goesOnAt ?: part.startMs)
     }
+
+    /** Whether a jump into [bookId] made now could be taken back with the connected server, live. */
+    fun observeCanTakeBack(bookId: BookId): Flow<Boolean> =
+        combine(
+            support.observe(ServerFeature.UNDO_RELISTEN),
+            positions.observe(bookId),
+        ) { undoesFinishes, place -> undoesFinishes || place?.isFinished != true }.distinctUntilChanged()
 
     /** Play [part], and answer the way back to what its book and the player were doing. */
     fun playPart(part: PlayingPart): JumpUndo {
