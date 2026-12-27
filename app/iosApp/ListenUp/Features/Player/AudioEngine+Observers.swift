@@ -6,6 +6,7 @@ import AVFoundation
 nonisolated enum EngineSignal: Sendable {
     case timeControl(AVPlayer.TimeControlStatus)
     case periodicTick
+    case stopReached
     case itemEnded(ObjectIdentifier)
     case itemFailedToPlay(ObjectIdentifier, PlaybackItemFailure)
     case currentItemChanged
@@ -23,6 +24,7 @@ extension AudioEngine {
         switch signal {
         case .timeControl(let status): handleTimeControlStatus(status)
         case .periodicTick: emitPosition()
+        case .stopReached: handleStopReached()
         case .itemEnded(let itemId): handleItemEnded(itemId)
         case .itemFailedToPlay(let itemId, let failure): handleItemFailedToPlay(itemId, failure)
         case .currentItemChanged: handleCurrentItemChanged()
@@ -133,6 +135,11 @@ extension AudioEngine {
     }
 
     private func handleItemEnded(_ itemId: ObjectIdentifier) {
+        // A file can be a moment shorter than the book says it is, so it can end before its stop is reached.
+        if let ended = queue.first(where: { ObjectIdentifier($0.item) == itemId }),
+           ended.segmentIndex == stopSegmentIndex {
+            continuation.yield(.reachedStop(isAudioOver: true))
+        }
         guard let last = queue.last else { return }
         // The whole book has ended only when the *final* segment's item finishes.
         if ObjectIdentifier(last.item) == itemId, last.segmentIndex == segments.count - 1 {
@@ -151,6 +158,7 @@ extension AudioEngine {
 
     private func handleCurrentItemChanged() {
         attachItemObservers(to: player.currentItem)
+        watchForStop()
     }
 
     private func attachItemObservers(to item: AVPlayerItem?) {

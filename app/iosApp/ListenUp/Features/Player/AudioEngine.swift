@@ -48,6 +48,9 @@ actor AudioEngine: PlaybackEngine {
     var pendingSeekWithinSegmentMs: Int64?
 
     var timeObserver: Any?
+    /// Where the book that is loaded stops short of its end, or nil: see `AudioEngine+Stop.swift`.
+    var stopMs: Int64?
+    var stopObserver: Any?
     var endObserver: NSObjectProtocol?
     /// Observes `failedToPlayToEndTimeNotification`: AVFoundation dropping an item without failing its status.
     var failedToPlayObserver: NSObjectProtocol?
@@ -148,6 +151,8 @@ actor AudioEngine: PlaybackEngine {
             continuation.yield(.failed(.couldNotStart(detail: "no audio")))
             return false
         }
+        // The outgoing book's stop, which means nothing in this one.
+        setStop(atMs: nil)
         self.segments = segments
         isPlayRequested = false
         pendingStartFailure = nil
@@ -259,7 +264,8 @@ actor AudioEngine: PlaybackEngine {
         }
         decodeRecovery.begin(atMs: positionMs)
         let withinSegmentMs = max(0, positionMs - segments[targetIndex].offsetMs)
-        if currentSegmentIndex == targetIndex {
+        // A failed item takes no seek, so a place in it needs a fresh one.
+        if currentSegmentIndex == targetIndex, player.currentItem?.status != .failed {
             player.seek(
                 to: CMTime(value: withinSegmentMs, timescale: 1000),
                 toleranceBefore: .zero, toleranceAfter: .zero
@@ -317,6 +323,7 @@ actor AudioEngine: PlaybackEngine {
             player.removeTimeObserver(timeObserver)
             self.timeObserver = nil
         }
+        setStop(atMs: nil)
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
             self.endObserver = nil

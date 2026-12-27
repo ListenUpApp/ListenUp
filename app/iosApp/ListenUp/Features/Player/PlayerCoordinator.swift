@@ -105,6 +105,8 @@ final class PlayerCoordinator: RemoteCommandHandler {
     /// Reactive source of the user's skip-interval settings, for the lock-screen skip commands.
     /// Optional so fake-injected tests skip it.
     private let skipIntervals: SkipIntervalProviding?
+    /// Which part of the loaded book plays, if not all of it. Optional so fake-injected tests of ordinary books skip it.
+    let heldParts: HeldPartProviding?
     /// Source of the audio-session interruption/route-change notifications this coordinator observes.
     /// Tests inject a private center so a post from one test can't reach another test's coordinator.
     let notificationCenter: NotificationCenter
@@ -125,6 +127,10 @@ final class PlayerCoordinator: RemoteCommandHandler {
         /// The system restarted its media services: the engine's player is dead and must be rebuilt.
         case mediaServicesReset
         case remote(RemoteAction)
+        /// The audio may have reached the end of the part it plays: see `applyPartEnd`.
+        case partEnd(isAudioOver: Bool)
+        /// The audio goes on as something else, without a load.
+        case partChanged
     }
     /// A book `engine.load` has resolved, waiting its turn to start behind the instructions received before it.
     struct LoadedBook: Sendable {
@@ -184,6 +190,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
         engine: PlaybackEngine,
         system: SystemIntegration = SystemIntegration(),
         skipIntervals: SkipIntervalProviding? = nil,
+        heldParts: HeldPartProviding? = nil,
         bandwidthCoordinator: PlaybackBandwidthCoordinator? = nil,
         notificationCenter: NotificationCenter = .default,
         outputVolume: OutputVolume = SystemOutputVolume(),
@@ -195,6 +202,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
         self.engine = engine
         self.system = system
         self.skipIntervals = skipIntervals
+        self.heldParts = heldParts
         self.bandwidthCoordinator = bandwidthCoordinator
         self.notificationCenter = notificationCenter
         let (stream, steps) = AsyncStream<Step>.makeStream(bufferingPolicy: .unbounded)
@@ -206,6 +214,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
         bridge.bind(engine.events) { [weak self] in self?.handleEngineEvent($0) }
         observeSkipIntervals()
         observeAudioSession()
+        heldParts?.onChange { steps.yield(.partChanged) }
         instructions.deliver { steps.yield(.instruction($0)) }
         drainTask = Task { [weak self] in
             for await step in stream {
@@ -217,6 +226,8 @@ final class PlayerCoordinator: RemoteCommandHandler {
                 case .silenced: await self?.applySilence()
                 case .mediaServicesReset: await self?.applyMediaServicesReset()
                 case .remote(let command): await self?.perform(command)
+                case .partEnd(let isAudioOver): await self?.applyPartEnd(isAudioOver: isAudioOver)
+                case .partChanged: await self?.applyPartChange()
                 }
             }
         }
@@ -239,6 +250,7 @@ final class PlayerCoordinator: RemoteCommandHandler {
             engine: engine,
             system: SystemIntegration(session: engine.nowPlayingSession),
             skipIntervals: KotlinSkipIntervalProviding(preferences: deps.playbackPreferences),
+            heldParts: KotlinHeldParts(parts: kotlinEngine.parts),
             bandwidthCoordinator: deps.playbackBandwidthCoordinator
         )
     }

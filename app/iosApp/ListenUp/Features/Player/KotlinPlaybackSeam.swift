@@ -53,7 +53,23 @@ struct KotlinProgressReporting: PlaybackProgressReporting {
     }
 }
 
-/// Bridges `PlaybackPreferences`' reactive skip-interval `Flow<Int>`s into native
+/// The shared player's own record of what the audio is played as.
+final class KotlinHeldParts: HeldPartProviding {
+    private let parts: PlayingParts
+    private let bridge = FlowBridge()
+
+    init(parts: PlayingParts) {
+        self.parts = parts
+    }
+
+    func heldPart(of bookId: String) -> PlayingPart? { parts.heldAs(bookId: BookId(value: bookId)) }
+
+    func onChange(_ receive: @escaping @MainActor () -> Void) {
+        bridge.bind(parts.heldPart) { _ in receive() }
+    }
+}
+
+/// Bridges `PlaybackPreferences' reactive skip-interval `Flow<Int>`s into native
 /// `AsyncStream<Int>`s. The shared store emits the current value on first collect and
 /// re-emits on every write (from any surface), so the player tracks the setting live.
 final class KotlinSkipIntervalProviding: SkipIntervalProviding {

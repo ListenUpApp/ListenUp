@@ -41,6 +41,8 @@ final class KotlinEngineInstructions: EngineInstructionSource {
 struct KotlinEngineFacts: EngineFactReporting {
     let engine: NativePlayerEngine
 
+    func audioTaken(_ audioId: Int64) { engine.onAudioTaken(audioId: audioId) }
+
     func phase(_ phase: EnginePhaseFact, generation: EngineLoadGeneration) {
         let kotlinPhase: EnginePhase = switch phase {
         case .idle: .idle
@@ -104,7 +106,8 @@ extension PreparedPlayback {
             seriesId: prepared.seriesId,
             authors: prepared.authors.map { ContributorNavRef(id: $0.id, name: $0.name) },
             narrators: prepared.narrators.map { ContributorNavRef(id: $0.id, name: $0.name) },
-            coverHash: prepared.coverHash
+            coverHash: prepared.coverHash,
+            audioId: prepared.audioId
         )
     }
 }

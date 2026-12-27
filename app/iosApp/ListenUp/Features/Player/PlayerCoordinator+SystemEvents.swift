@@ -196,8 +196,10 @@ extension PlayerCoordinator {
         return true
     }
 
-    /// Next chapter by the shared rule; nothing at the last chapter, and the system is told so.
+    /// Next chapter by the shared rule; nothing at the last chapter, and the system is told so. In a part of the book
+    /// the last chapter is followed by the part's end.
     func remoteNextTrack() -> Bool {
+        if let part = heldPart { return nextTrack(in: part) }
         guard let target = ChapterNavigation.shared.nextStartMs(positionMs: bookPositionMs, chapters: chapters) else {
             return false
         }
@@ -214,13 +216,13 @@ extension PlayerCoordinator {
             if !isPlaybackActive { await resumeFromRemote() }
         case .pause:
             if isPlaybackActive { await pause() }
-        case .skipForward: await seek(toMs: remoteSkipTarget(forward: true))
-        case .skipBackward: await seek(toMs: remoteSkipTarget(forward: false))
+        case .skipForward: await move(toMs: remoteSkipTarget(forward: true))
+        case .skipBackward: await move(toMs: remoteSkipTarget(forward: false))
         case .setRate(let rate): await setRate(rate, isReset: false)
         case .seekWindow(let positionMs):
             let window = ChapterMath.window(forPositionMs: bookPositionMs, in: chapters, bookDurationMs: bookDurationMs)
-            await seek(toMs: ChapterMath.bookPosition(forWindowPositionMs: positionMs, in: window))
-        case .seekBook(let positionMs): await seek(toMs: positionMs)
+            await move(toMs: ChapterMath.bookPosition(forWindowPositionMs: positionMs, in: window))
+        case .seekBook(let positionMs): await move(toMs: positionMs)
         }
     }
 
