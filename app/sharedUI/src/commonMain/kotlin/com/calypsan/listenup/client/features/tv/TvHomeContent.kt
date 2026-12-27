@@ -101,6 +101,9 @@ internal sealed interface TvNote {
         val names: String,
     ) : TvNote
 
+    /** An AI voice reads it, so there is nobody to name. */
+    data object NarratedByAi : TvNote
+
     /** It follows [finishedTitle], which was finished lately. */
     data class NextIn(
         val name: String,
@@ -298,6 +301,7 @@ private fun ContinueListeningBook.toReelBook(
                 loaded.holds(bookId) && loaded?.isPlaying == true -> TvNote.NowPlaying
                 isOffline -> TvNote.NeedsConnection
                 loaded.holds(bookId) -> TvNote.Paused
+                narratedByAi -> TvNote.NarratedByAi
                 else -> narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy)
             },
         place = TvReelBook.Place(progress, timeRemainingMs),

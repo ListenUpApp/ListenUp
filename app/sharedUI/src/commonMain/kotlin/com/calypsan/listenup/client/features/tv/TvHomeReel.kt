@@ -45,6 +45,7 @@ import com.calypsan.listenup.client.design.motion.LocalReduceMotion
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_narrated_by_value
+import listenup.composeapp.generated.resources.book_narrated_by_ai
 import listenup.composeapp.generated.resources.book_time_left
 import listenup.composeapp.generated.resources.home_needs_connection
 import listenup.composeapp.generated.resources.home_next_in_order
@@ -251,7 +252,7 @@ private fun ReelNote(note: TvNote) {
         when (note) {
             TvNote.Paused -> ListenUpIcons.PauseFilled
             TvNote.NeedsConnection -> ListenUpIcons.CloudOff
-            TvNote.NowPlaying, is TvNote.NarratedBy, is TvNote.NextIn -> null
+            TvNote.NowPlaying, TvNote.NarratedByAi, is TvNote.NarratedBy, is TvNote.NextIn -> null
         }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (note == TvNote.NowPlaying) PlayingBars()
@@ -282,6 +283,7 @@ private fun TvNote.words(): String =
         TvNote.Paused -> stringResource(Res.string.player_mini_paused)
         TvNote.NeedsConnection -> stringResource(Res.string.home_needs_connection)
         is TvNote.NarratedBy -> stringResource(Res.string.book_detail_narrated_by_value, names)
+        TvNote.NarratedByAi -> stringResource(Res.string.book_narrated_by_ai)
         is TvNote.NextIn -> stringResource(Res.string.home_next_in_order, name)
     }
 
