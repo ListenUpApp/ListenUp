@@ -201,6 +201,125 @@ struct AudioEngineStopTests {
         #expect(await Self.ends(engine).filter { $0 == .ended }.count == 1)
     }
 
+    // MARK: - A stop that goes while its end is still on the way
+
+    @Test("An end at a stop that has gone meanwhile doesn't end the book, which plays to its real end", arguments: [
+        2_999, 3_999
+    ] as [Int64])
+    func lateEnd(stopMs: Int64) async throws {
+        let files = try Self.files(2)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: stopMs - 499))
+        await engine.setStop(atMs: stopMs)
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasStoppedItself }
+        let ended = try #require(await engine.playingItemId)
+
+        await engine.setStop(atMs: nil)
+        await engine.handle(.itemEnded(ended, atStop: false))
+        #expect(await engine.player.rate > 0)
+        await awaitUntil(timeout: .seconds(15)) { await engine.hasRunOut }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await Self.ends(engine).filter { $0 == .ended }.count == 1)
+    }
+
+    /// The player's rate can still read as playing when the stop goes, so nobody sets it going then.
+    @Test("A player that falls silent only after the stop has gone plays on", arguments: [true, false])
+    func lateSilence(isEndDelivered: Bool) async throws {
+        let files = try Self.files(1)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 100))
+        await engine.setStop(atMs: 999)
+        await engine.play()
+        await engine.setStop(atMs: nil)
+        await engine.fallSilent()
+
+        if isEndDelivered {
+            let ended = try #require(await engine.playingItemId)
+            await engine.handle(.itemEnded(ended, atStop: false))
+        } else {
+            await engine.seek(toMs: 300)
+        }
+        #expect(await engine.player.rate > 0)
+        #expect(await Self.ends(engine).isEmpty)
+    }
+
+    @Test("A move still under way when the stop goes at a file's end is where the book plays on")
+    func pendingMove() async throws {
+        let files = try Self.files(2)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 1_500))
+        await engine.setStop(atMs: 1_999)
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasStoppedItself }
+
+        // Asked for and not landed: the player still stands at the end.
+        await engine.askForMove(toMs: 300)
+        await engine.setStop(atMs: nil)
+        var isPlayingOn = false
+        await awaitUntil(timeout: .seconds(10)) {
+            isPlayingOn = await (400..<1_800).contains(engine.positionMs)
+            return isPlayingOn
+        }
+        #expect(isPlayingOn)
+        await engine.release()
+    }
+
+    @Test("Such an end after a pause neither ends the book nor starts it")
+    func lateEndWhilePaused() async throws {
+        let files = try Self.files(1)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 100))
+        await engine.setStop(atMs: 499)
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasStoppedItself }
+        await engine.pause()
+        await engine.setStop(atMs: nil)
+
+        let ended = try #require(await engine.playingItemId)
+        await engine.handle(.itemEnded(ended, atStop: false))
+        #expect(await engine.player.rate == 0)
+        #expect(await Self.ends(engine).contains(.ended) == false)
+    }
+
+    @Test("Once the book has played past the old stop, its next end is its own")
+    func forgetsTheStop() async throws {
+        let files = try Self.files(1)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 100))
+        await engine.setStop(atMs: 499)
+        #expect(await engine.liftedStopMs == nil)
+        await engine.setStop(atMs: nil)
+        #expect(await engine.liftedStopMs == 499)
+
+        await engine.play()
+        await awaitUntil(timeout: .seconds(10)) { await engine.liftedStopMs == nil }
+        #expect(await engine.liftedStopMs == nil)
+        await awaitUntil(timeout: .seconds(10)) { await engine.hasRunOut }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await Self.ends(engine) == [.ended])
+    }
+
+    @Test("An ordinary book's end counts wherever its file ends, even far from where the file says")
+    func ordinaryEnd() async throws {
+        let files = try Self.files(1)
+        defer { Self.remove(files) }
+        let engine = AudioEngine()
+        try #require(await engine.load(segments: files, startPositionMs: 100))
+        await engine.setStop(atMs: nil)
+        await engine.play()
+        #expect(await engine.liftedStopMs == nil)
+
+        let ended = try #require(await engine.playingItemId)
+        await engine.handle(.itemEnded(ended, atStop: false))
+        #expect(await Self.ends(engine) == [.ended])
+    }
+
     @Test("Paused at the stop, the player stays silent when the stop goes")
     func staysPaused() async throws {
         let files = try Self.files(1)
@@ -236,6 +355,16 @@ private extension AudioEngine {
     }
 
     var positionMs: Int64 { currentSegmentIndex.map { segments[$0].offsetMs + elapsedMs } ?? -1 }
+
+    var playingItemId: ObjectIdentifier? { player.currentItem.map(ObjectIdentifier.init) }
+
+    var liftedStopMs: Int64? { liftedStop?.stopMs }
+
+    /// Pause the player as AVFoundation does at a stop, without anyone having asked for it.
+    func fallSilent() { player.pause() }
+
+    /// What `seek` notes of a move before AVFoundation has made it.
+    func askForMove(toMs positionMs: Int64) { decodeRecovery.begin(atMs: positionMs) }
 
     /// The queue played through its last file and let go of it.
     var hasRunOut: Bool { player.currentItem == nil }

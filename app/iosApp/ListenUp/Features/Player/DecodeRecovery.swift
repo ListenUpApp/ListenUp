@@ -93,7 +93,8 @@ nonisolated struct DecodeRecovery: Equatable {
     /// The most recent position the engine asked AVFoundation to start at: the intended one or a nudge.
     private var startMs: Int64 = 0
     private var nudgesUsed = 0
-    private var hasLanded = false
+    /// A position sample has shown the player at the start, so the move there is no longer under way.
+    private(set) var hasLanded = false
     /// Playback has run on past the start, so a later failure is not a refused start.
     private(set) var isSettled = false
     private var lastGoodMs: Int64 = 0
