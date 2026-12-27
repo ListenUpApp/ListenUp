@@ -41,6 +41,8 @@ internal data class ResolvedResumePosition(
      * site would be a second copy of the conflict rule, free to drift from this one.
      */
     val lastPlayedAtMs: Long,
+    /** The part of the book the place was reached in, or null for the book itself. */
+    val readingOrderEntryId: String?,
 )
 
 /**
@@ -62,8 +64,24 @@ internal fun resolveResumePosition(
     local: PlaybackPosition?,
     server: PlaybackPositionSyncPayload?,
 ): ResolvedResumePosition? {
-    val fromLocal = local?.run { ResolvedResumePosition(positionMs, isFinished, effectiveLastPlayedAtMs) }
-    val fromServer = server?.run { ResolvedResumePosition(positionMs, finished, lastPlayedAt) }
+    val fromLocal =
+        local?.run {
+            ResolvedResumePosition(
+                positionMs = positionMs,
+                isFinished = isFinished,
+                lastPlayedAtMs = effectiveLastPlayedAtMs,
+                readingOrderEntryId = readingOrderEntryId,
+            )
+        }
+    val fromServer =
+        server?.run {
+            ResolvedResumePosition(
+                positionMs = positionMs,
+                isFinished = finished,
+                lastPlayedAtMs = lastPlayedAt,
+                readingOrderEntryId = readingOrderEntryId,
+            )
+        }
     return when {
         fromLocal == null -> fromServer
         fromServer == null -> fromLocal

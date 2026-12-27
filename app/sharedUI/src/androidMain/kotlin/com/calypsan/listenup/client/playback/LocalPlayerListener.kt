@@ -31,6 +31,7 @@ internal class LocalPlayerListener(
     private val errorHandler: PlaybackErrorHandler,
     private val progressTracker: ProgressTracker,
     private val playbackManager: PlaybackManager,
+    private val endPart: () -> PlayingPart?,
     private val onSeek: suspend (beforeMs: Long, afterMs: Long) -> Unit,
 ) : Player.Listener {
     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -134,12 +135,13 @@ internal class LocalPlayerListener(
                     // raw file-relative player.currentPosition read inside the handler.
                     bookPositionMs = bookkeeper.bookRelativePositionMs(),
                     bookDurationMs = bookkeeper.bookDurationMs(),
+                    endPart = endPart,
                     onShowError = { appError -> playbackManager.reportError(appError) },
                 )
 
             if (!handled) {
                 // Error couldn't be recovered
-                bookkeeper.startIdleTimer(PlaybackBookkeeper.IDLE_TIMEOUT_SHORT, "error")
+                bookkeeper.startIdleTimer(bookkeeper.restTimeout(), "error")
             }
         }
     }

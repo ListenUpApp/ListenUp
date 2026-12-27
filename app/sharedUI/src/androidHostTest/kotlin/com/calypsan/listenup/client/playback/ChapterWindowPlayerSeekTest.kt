@@ -57,13 +57,15 @@ class ChapterWindowPlayerSeekTest {
         ]
 
     private fun wrapperOver(
-        fake: FakeExoPlayer,
+        fake: Player,
         bookChapters: List<Chapter> = chapters,
+        part: PlayingPart? = null,
     ) = ChapterWindowPlayer(
         player = fake,
         chaptersProvider = { bookChapters },
         timelineProvider = { timeline },
         strings = { SystemStrings.ENGLISH_FALLBACK },
+        playingPart = { part },
     )
 
     private fun seekableFake() =
@@ -156,20 +158,92 @@ class ChapterWindowPlayerSeekTest {
         assertEquals(true, wrapperOver(seekableFakeAt(2_294_000L + 1_000L)).isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
     }
 
-    private fun seekableFakeAt(positionMs: Long) =
-        FakeExoPlayer(
-            stubbedPosition = positionMs,
-            stubbedMediaItemIndex = 0,
-            availableCommands =
-                Player.Commands
-                    .Builder()
-                    .addAll(
-                        Player.COMMAND_SEEK_TO_MEDIA_ITEM,
-                        Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
-                        Player.COMMAND_SEEK_TO_PREVIOUS,
-                        Player.COMMAND_SEEK_TO_NEXT,
-                    ).build(),
-        )
+    @Test
+    fun `next in the last chapter of a part goes to its end, also where the book has no next chapter`() {
+        val part = part(startMs = chapterStartMs, endMs = nextChapterStartMs)
+        val fake = seekableFakeAt(chapterStartMs + 10_000L)
+        wrapperOver(fake, part = part).seekToNext()
+        assertEquals([0 to part.stopMs], fake.seekCalls)
+
+        val last = part(startMs = nextChapterStartMs, endMs = nextChapterStartMs + 156_000L)
+        val inLast = seekableFakeAt(nextChapterStartMs + 10_000L)
+        wrapperOver(inLast, part = last).seekToNext()
+        assertEquals([0 to last.stopMs], inLast.seekCalls)
+    }
+
+    @Test
+    fun `previous at the start of a part stays there`() {
+        val fake = seekableFakeAt(chapterStartMs + 1_000L)
+        wrapperOver(fake, part = part(startMs = chapterStartMs, endMs = nextChapterStartMs)).seekToPrevious()
+        assertEquals([0 to chapterStartMs], fake.seekCalls)
+    }
+
+    @Test
+    fun `play at the end of a part starts it over, and anywhere else goes on`() {
+        val part = part(startMs = chapterStartMs, endMs = nextChapterStartMs)
+        val ended = seekableFakeAt(part.stopMs)
+        wrapperOver(ended, part = part).play()
+        assertEquals([0 to chapterStartMs], ended.seekCalls)
+        assertEquals(true, ended.playWhenReady)
+
+        val paused = seekableFakeAt(part.stopMs - 5_000L)
+        wrapperOver(paused, part = part).play()
+        assertEquals(emptyList<Pair<Int, Long>>(), paused.seekCalls)
+    }
+
+    @Test
+    fun `the default position of a part that has ended is its start`() {
+        val part = part(startMs = chapterStartMs - 60_000L, endMs = nextChapterStartMs)
+        val ended = seekableFakeAt(part.stopMs)
+        wrapperOver(ended, part = part).seekToDefaultPosition()
+        assertEquals([0 to part.startMs], ended.seekCalls)
+    }
+
+    @Test
+    fun `play once the audio ran out short of a part's end starts it over too`() {
+        val part = part(startMs = chapterStartMs - 60_000L, endMs = nextChapterStartMs)
+        val short = seekableFakeAt(part.stopMs - 3_000L, playbackState = Player.STATE_ENDED)
+        wrapperOver(short, part = part).play()
+        assertEquals([0 to part.startMs], short.seekCalls)
+
+        val asked = seekableFakeAt(part.stopMs - 3_000L, playbackState = Player.STATE_ENDED)
+        wrapperOver(asked, part = part).seekToDefaultPosition()
+        assertEquals([0 to part.startMs], asked.seekCalls)
+    }
+
+    @Test
+    fun `a skip from a headset stays inside the part`() {
+        val part = part(startMs = chapterStartMs, endMs = nextChapterStartMs)
+        val early = seekableFakeAt(chapterStartMs + 5_000L)
+        wrapperOver(SkipIntervalPlayer(early, { 30_000L }, { 10_000L }, { 2f }), part = part).seekBack()
+        assertEquals([0 to part.startMs], early.seekCalls)
+
+        val late = seekableFakeAt(nextChapterStartMs - 5_000L)
+        wrapperOver(SkipIntervalPlayer(late, { 30_000L }, { 10_000L }, { 2f }), part = part).seekForward()
+        assertEquals([0 to part.stopMs], late.seekCalls)
+    }
+
+    private fun seekableFakeAt(
+        positionMs: Long,
+        playbackState: Int = Player.STATE_IDLE,
+    ) = FakeExoPlayer(
+        stubbedPosition = positionMs,
+        stubbedPlaybackState = playbackState,
+        stubbedMediaItemIndex = 0,
+        availableCommands =
+            Player.Commands
+                .Builder()
+                .addAll(
+                    Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                    Player.COMMAND_SEEK_TO_PREVIOUS,
+                    Player.COMMAND_SEEK_TO_NEXT,
+                    Player.COMMAND_PLAY_PAUSE,
+                    Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+                    Player.COMMAND_SEEK_BACK,
+                    Player.COMMAND_SEEK_FORWARD,
+                ).build(),
+    )
 }
 
 /** Minimal [PlaybackTransport] over a fake, for the contrast case above. */
@@ -180,6 +254,8 @@ private class TransportOver(
     override fun activeTransportPlayer(): Player = player
 
     override fun bookRelativePositionMs(): Long = bookPositionMs
+
+    override fun playingPart(): PlayingPart? = null
 
     override fun applyResumeSpeed(speed: Float) = Unit
 }

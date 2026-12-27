@@ -636,7 +636,8 @@ class ListenUpSessionCallbackTest {
                 onPrepare = { if (it == BookId("a")) slowA.await() },
             )
         val player = ExoPlayer.Builder(context).build()
-        val asTheServiceShowsIt = ChapterWindowPlayer(player, { [] }, { null }, { SystemStringsHolder().current })
+        val asTheServiceShowsIt =
+            ChapterWindowPlayer(player, { [] }, { null }, playingPart = { null }, strings = { SystemStringsHolder().current })
         try {
             withControllers(callback, asTheServiceShowsIt) {
                 asking.controller.setMediaItem(tapOn("a"))
@@ -805,6 +806,30 @@ class ListenUpSessionCallbackTest {
 
         // Second chapter starts 90_000 into the book → 30_000 into the second file.
         published shouldBe [1 to 30_000L]
+    }
+
+    @Test
+    fun `no command leaves the part of the book that plays`() {
+        fun landing(
+            fromMs: Long,
+            command: String,
+        ): Pair<Int, Long> {
+            val published = mutableListOf<Pair<Int, Long>>()
+            callbackWith(
+                player = FakeExoPlayer(),
+                bookPositionMs = fromMs,
+                timeline = threeFileTimeline(),
+                chapters = twoChapters(),
+                publishedPositions = published,
+                part = part(startMs = 90_000L, endMs = 170_000L),
+            ).invokeCustomCommand(command)
+            return published.single()
+        }
+
+        landing(92_000L, AudiobookNotificationProvider.COMMAND_SKIP_BACK) shouldBe (1 to 30_000L)
+        landing(92_000L, AudiobookNotificationProvider.COMMAND_PREV_CHAPTER) shouldBe (1 to 30_000L)
+        landing(165_000L, AudiobookNotificationProvider.COMMAND_SKIP_FORWARD) shouldBe (2 to 49_999L)
+        landing(120_000L, AudiobookNotificationProvider.COMMAND_NEXT_CHAPTER) shouldBe (2 to 49_999L)
     }
 
     @Test
@@ -1335,6 +1360,7 @@ class ListenUpSessionCallbackTest {
             carSignIn = rig.carSignIn,
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
             transport = FakePlaybackTransport(null, 0L),
+            parts = PlayingParts(),
             uriPermissionGranter = FakeUriPermissionGranter(),
             strings = SystemStringsHolder(),
             skipIntervals = stockIntervals(),
@@ -1476,6 +1502,7 @@ class ListenUpSessionCallbackTest {
         publishedPositions: MutableList<Pair<Int, Long>> = [],
         uriPermissionGranter: UriPermissionGranter = FakeUriPermissionGranter(),
         skipIntervals: SkipIntervalsHolder = stockIntervals(),
+        part: PlayingPart? = null,
     ): ListenUpSessionCallback {
         val playbackManager = mock<PlaybackManager>()
         every { playbackManager.chapters } returns MutableStateFlow(chapters)
@@ -1490,7 +1517,8 @@ class ListenUpSessionCallbackTest {
             mediaResolver = unreachedMediaResolver(),
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             serviceScope = CoroutineScope(Dispatchers.Unconfined),
-            transport = FakePlaybackTransport(player, bookPositionMs),
+            transport = FakePlaybackTransport(player, bookPositionMs, part),
+            parts = PlayingParts(),
             uriPermissionGranter = uriPermissionGranter,
             strings = SystemStringsHolder(),
             skipIntervals = skipIntervals,
@@ -1546,6 +1574,7 @@ class ListenUpSessionCallbackTest {
             carSignIn = DecisionRig(AuthState.Initializing).carSignIn,
             serviceScope = serviceScope,
             transport = transport,
+            parts = PlayingParts(),
             uriPermissionGranter = FakeUriPermissionGranter(),
             strings = SystemStringsHolder(),
             skipIntervals = stockIntervals(),
@@ -1628,49 +1657,6 @@ class ListenUpSessionCallbackTest {
         }
     }
 
-    /** The stock 30 s forward / 10 s back, for the cases whose subject is not the interval. */
-    private fun stockIntervals(): SkipIntervalsHolder =
-        intervals(
-            forwardSec = PlaybackPreferences.DEFAULT_SKIP_FORWARD_SEC,
-            backwardSec = PlaybackPreferences.DEFAULT_SKIP_BACKWARD_SEC,
-        )
-
-    /**
-     * A [SkipIntervalsHolder] already following fixed values.
-     *
-     * `Dispatchers.Unconfined` so a `MutableStateFlow`'s replayed value lands synchronously on
-     * `follow` — the holder is fully populated by the time the callback is built, with no
-     * scheduler in the way of the assertions.
-     */
-    private fun intervals(
-        forwardSec: Int,
-        backwardSec: Int,
-    ): SkipIntervalsHolder {
-        val preferences = mock<PlaybackPreferences>()
-        every { preferences.observeDefaultSkipForwardSec() } returns MutableStateFlow(forwardSec)
-        every { preferences.observeDefaultSkipBackwardSec() } returns MutableStateFlow(backwardSec)
-        return SkipIntervalsHolder(preferences).apply { follow(CoroutineScope(Dispatchers.Unconfined)) }
-    }
-
-    /**
-     * `BrowseTreeProvider`, `VoiceIntentResolver` and `SessionMediaResolver` are final classes mokkery cannot mock,
-     * and Kotlin's non-null intrinsic rules out a placeholder — but they take nothing except
-     * repository interfaces, so a real instance over unstubbed mocks is cheap. Neither is
-     * reached by `onCustomCommand`; if that ever changes, the unstubbed mocks underneath fail
-     * loudly rather than quietly answering.
-     */
-    private fun unreachedBrowseTreeProvider(): BrowseTreeProvider =
-        BrowseTreeProvider(
-            homeRepository = mock<HomeRepository>(),
-            bookRepository = mock<BookRepository>(),
-            seriesRepository = mock<SeriesRepository>(),
-            contributorRepository = mock<ContributorRepository>(),
-            downloadRepository = mock<DownloadRepository>(),
-            inboxRepository = mock<InboxRepository>(),
-            packageName = "com.calypsan.listenup.client",
-            strings = SystemStringsHolder(),
-        )
-
     private fun browseTreeWith(book: BookListItem): BrowseTreeProvider {
         val books = mock<BookRepository>()
         everySuspend { books.getBookListItem(book.id.value) } returns book
@@ -1699,15 +1685,6 @@ class ListenUpSessionCallbackTest {
             transport = FakePlaybackTransport(null, 0L),
             failedStartReasons = testFailedStartReasons(),
         )
-
-    private fun voiceIntentResolver(searchRepository: SearchRepository): VoiceIntentResolver =
-        VoiceIntentResolver(
-            searchRepository = searchRepository,
-            homeRepository = mock<HomeRepository>(),
-            seriesRepository = mock<SeriesRepository>(),
-            bookRepository = mock<BookRepository>(),
-            inboxRepository = mock<InboxRepository>(),
-        )
 }
 
 /**
@@ -1716,7 +1693,7 @@ class ListenUpSessionCallbackTest {
  * [never] ends outlasts every wait. The real [SignInDecision], so the gates are tested against the
  * single-flight start and the bounded wait the service uses; a car's wait is [CAR_WAIT].
  */
-private class DecisionRig(
+internal class DecisionRig(
     startsAs: AuthState,
     decidesTo: AuthState? = null,
     never: Boolean = false,
@@ -1873,12 +1850,15 @@ private const val NOTHING_MATCHED = "Nothing in your library matches that."
 private class FakePlaybackTransport(
     private val player: Player?,
     private val bookPositionMs: Long,
+    private val part: PlayingPart? = null,
 ) : PlaybackTransport {
     override fun activeTransportPlayer(): Player? = player
 
     override fun bookRelativePositionMs(): Long = bookPositionMs
 
     val appliedSpeeds = mutableListOf<Float>()
+
+    override fun playingPart(): PlayingPart? = part
 
     override fun applyResumeSpeed(speed: Float) {
         appliedSpeeds += speed
@@ -1899,3 +1879,55 @@ private class FakeLoadedBookRepository(
 
     override suspend fun clear() = Unit
 }
+
+/** The stock 30 s forward / 10 s back, for the cases whose subject is not the interval. */
+internal fun stockIntervals(): SkipIntervalsHolder =
+    intervals(
+        forwardSec = PlaybackPreferences.DEFAULT_SKIP_FORWARD_SEC,
+        backwardSec = PlaybackPreferences.DEFAULT_SKIP_BACKWARD_SEC,
+    )
+
+/**
+ * A [SkipIntervalsHolder] already following fixed values.
+ *
+ * `Dispatchers.Unconfined` so a `MutableStateFlow`'s replayed value lands synchronously on
+ * `follow` — the holder is fully populated by the time the callback is built, with no
+ * scheduler in the way of the assertions.
+ */
+internal fun intervals(
+    forwardSec: Int,
+    backwardSec: Int,
+): SkipIntervalsHolder {
+    val preferences = mock<PlaybackPreferences>()
+    every { preferences.observeDefaultSkipForwardSec() } returns MutableStateFlow(forwardSec)
+    every { preferences.observeDefaultSkipBackwardSec() } returns MutableStateFlow(backwardSec)
+    return SkipIntervalsHolder(preferences).apply { follow(CoroutineScope(Dispatchers.Unconfined)) }
+}
+
+/**
+ * `BrowseTreeProvider`, `VoiceIntentResolver` and `SessionMediaResolver` are final classes mokkery cannot mock,
+ * and Kotlin's non-null intrinsic rules out a placeholder — but they take nothing except
+ * repository interfaces, so a real instance over unstubbed mocks is cheap. Neither is
+ * reached by `onCustomCommand`; if that ever changes, the unstubbed mocks underneath fail
+ * loudly rather than quietly answering.
+ */
+internal fun unreachedBrowseTreeProvider(): BrowseTreeProvider =
+    BrowseTreeProvider(
+        homeRepository = mock<HomeRepository>(),
+        bookRepository = mock<BookRepository>(),
+        seriesRepository = mock<SeriesRepository>(),
+        contributorRepository = mock<ContributorRepository>(),
+        downloadRepository = mock<DownloadRepository>(),
+        inboxRepository = mock<InboxRepository>(),
+        packageName = "com.calypsan.listenup.client",
+        strings = SystemStringsHolder(),
+    )
+
+internal fun voiceIntentResolver(searchRepository: SearchRepository): VoiceIntentResolver =
+    VoiceIntentResolver(
+        searchRepository = searchRepository,
+        homeRepository = mock<HomeRepository>(),
+        seriesRepository = mock<SeriesRepository>(),
+        bookRepository = mock<BookRepository>(),
+        inboxRepository = mock<InboxRepository>(),
+    )

@@ -139,34 +139,36 @@ internal interface PlaybackPositionDao {
      * clause has no `deletedAt` predicate, so this matches and heals a tombstoned row too, not
      * just a live one.
      *
-     * The place is one in the book itself, so it no longer belongs to a part in a reading order.
+     * The place belongs to what was played: the part [readingOrderEntryId] of a reading order, or the book itself.
      *
      * @return The number of rows updated (0 if no record exists for this book)
      */
     @Query(
         "UPDATE playback_positions SET positionMs = :positionMs, updatedAt = :updatedAt, " +
-            "syncedAt = NULL, lastPlayedAt = :lastPlayedAt, deletedAt = NULL, readingOrderEntryId = NULL " +
-            "WHERE bookId = :bookId",
+            "syncedAt = NULL, lastPlayedAt = :lastPlayedAt, deletedAt = NULL, " +
+            "readingOrderEntryId = :readingOrderEntryId WHERE bookId = :bookId",
     )
     suspend fun updatePositionOnly(
         bookId: BookId,
         positionMs: Long,
         updatedAt: Long,
         lastPlayedAt: Long,
+        readingOrderEntryId: String? = null,
     ): Int
 
     /**
      * Save the place a book was left at, unless the row already records listening as new as [observedAt]: then
      * another device, or a later save here, knows better. A row that has never recorded listening gives way.
      *
-     * Leaves speed and boost alone and heals a tombstone, as [updatePositionOnly] does. [finished] finishes the book
+     * Leaves speed and boost alone, heals a tombstone and names what was played, as [updatePositionOnly] does. [finished] finishes the book
      * under the same condition, keeping the date of an earlier finish.
      *
      * @return The number of rows updated (0 if the row is as new, or there is none)
      */
     @Query(
         "UPDATE playback_positions SET positionMs = :positionMs, updatedAt = :updatedAt, " +
-            "syncedAt = NULL, lastPlayedAt = :observedAt, deletedAt = NULL, readingOrderEntryId = NULL, " +
+            "syncedAt = NULL, lastPlayedAt = :observedAt, deletedAt = NULL, " +
+            "readingOrderEntryId = :readingOrderEntryId, " +
             "isFinished = (isFinished OR :finished), " +
             "finishedAt = CASE WHEN :finished THEN COALESCE(finishedAt, :observedAt) ELSE finishedAt END " +
             "WHERE bookId = :bookId AND (lastPlayedAt IS NULL OR lastPlayedAt < :observedAt)",
@@ -177,6 +179,7 @@ internal interface PlaybackPositionDao {
         updatedAt: Long,
         observedAt: Long,
         finished: Boolean,
+        readingOrderEntryId: String?,
     ): Int
 
     /**

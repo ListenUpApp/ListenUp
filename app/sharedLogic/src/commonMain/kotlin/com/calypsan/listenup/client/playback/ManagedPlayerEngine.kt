@@ -168,7 +168,7 @@ internal class ManagedPlayerEngine(
             )
         }
         // A book still loading has no place to drop, and the listen it took over from ends here too.
-        progressTracker.endListen()
+        progressTracker.listen.end()
         playbackController.stop()
         startGate.release()
         playbackManager.clearPlayback()

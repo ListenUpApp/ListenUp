@@ -1,10 +1,13 @@
 package com.calypsan.listenup.client.playback
 
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
+import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
+import com.calypsan.listenup.client.domain.playback.TimelineFileInput
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
@@ -16,6 +19,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +84,43 @@ class PlaybackBookkeeperTest {
             bookkeeper.saveCurrentPositionBlocking()
 
             positions.row.positionMs shouldBe LATER_PLACE_MS
+        }
+
+    @Test
+    fun `the end of a part is looked for four times a second, but only while there is sound`() =
+        withRig {
+            plays()
+            test.advanceTimeBy(1.seconds + 1.milliseconds)
+            partEndChecks shouldBe 4
+
+            isPlayerPlaying = false
+            test.advanceTimeBy(1.seconds)
+            partEndChecks shouldBe 4
+        }
+
+    @Test
+    fun `a part that has ended is kept ready as long as a book that has`() =
+        withRig {
+            playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
+            plays()
+            playerPositionMs = LATER_PLACE_MS
+            pauses()
+
+            test.advanceTimeBy(PlaybackBookkeeper.IDLE_TIMEOUT_LONG - 1.minutes)
+            idleStops shouldBe 0
+            test.advanceTimeBy(2.minutes)
+            idleStops shouldBe 1
+        }
+
+    @Test
+    fun `a part paused on the way is let go of like any pause`() =
+        withRig {
+            playingPart = part(startMs = 0, endMs = LATER_PLACE_MS)
+            plays()
+            pauses()
+
+            test.advanceTimeBy(PlaybackBookkeeper.IDLE_TIMEOUT_SHORT + 1.minutes)
+            idleStops shouldBe 1
         }
 
     @Test
@@ -404,6 +445,24 @@ class PlaybackBookkeeperTest {
         }
 
     @Test
+    fun `a stream that breaks in the last second of a part rests the player and the kept place where the part ends`() =
+        withRig {
+            val lastPart = part(startMs = LATER_PLACE_MS, endMs = DURATION_MS).copy(bookId = BOOK)
+            playingPart = lastPart
+            plays()
+            playerPositionMs = DURATION_MS - 500
+
+            streamBreaks()
+
+            isPlayWanted shouldBe false
+            playerPositionMs shouldBe lastPart.stopMs
+            shownPositionMs shouldBe lastPart.stopMs
+            // The end of the last part is kept as its beginning, where Play finds it.
+            positions.row.positionMs shouldBe LATER_PLACE_MS
+            positions.row.readingOrderEntryId shouldBe lastPart.entryId.value
+        }
+
+    @Test
     fun `a teardown of a book that is loaded but never played claims nothing`() =
         withRig {
             knownBook.value = BOOK
@@ -447,8 +506,23 @@ private class BookkeeperRig(
     /** The book whose listen a failure broke off, as the app's session tells it. */
     var brokenOffByFailure: BookId? = null
 
+    /** The part of the book that plays, if only that does. */
+    var playingPart: PlayingPart? = null
+
+    /** How often the service stopped itself for want of use. */
+    var idleStops = 0
+        private set
+
+    /** How often the end of a part was looked for. */
+    var partEndChecks = 0
+        private set
+
     /** How often the app itself moved the player. */
     var seeks = 0
+        private set
+
+    /** Where the app was told the player is, when a part ended. */
+    var shownPositionMs: Long? = null
         private set
 
     private val player =
@@ -461,6 +535,7 @@ private class BookkeeperRig(
             every { playbackParameters } returns PlaybackParameters(1.0f)
             every { seekTo(any<Int>(), any<Long>()) } calls { seekedTo(it.arg(1)) }
             every { seekTo(any<Long>()) } calls { seekedTo(it.arg(0)) }
+            every { pause() } calls { isPlayWanted = false }
         }
 
     val progressTracker =
@@ -490,9 +565,17 @@ private class BookkeeperRig(
 
                     override fun localPlayer(): ExoPlayer? = null
 
+                    override fun playingPart(): PlayingPart? = playingPart
+
+                    override fun checkPartEnd() {
+                        partEndChecks++
+                    }
+
                     override fun announceIdleRelease() = Unit
 
-                    override fun stopService() = Unit
+                    override fun stopService() {
+                        idleStops++
+                    }
                 },
             serviceScope = serviceScope,
             transport = transport,
@@ -504,6 +587,19 @@ private class BookkeeperRig(
             sleepTimerManager = SleepTimerManager(serviceScope),
             refusalNotifier = refusalNotifier,
             goesOnAfterFailure = { it == brokenOffByFailure },
+        )
+
+    private val partEnd =
+        PartEnd(
+            transport = RigTransport { playingPart },
+            timeline = {
+                PlaybackTimeline.build(
+                    bookId = BOOK,
+                    files = [TimelineFileInput("af-1", "1.mp3", "mp3", DURATION_MS, 1L, null, "https://s/1")],
+                )
+            },
+            wakeAt = { _, _, _ -> {} },
+            publish = { shownPositionMs = it },
         )
 
     private val errorHandler = PlaybackErrorHandler(progressTracker, tokenProvider = NoTokens)
@@ -520,6 +616,7 @@ private class BookkeeperRig(
             errorHandler = errorHandler,
             progressTracker = progressTracker,
             playbackManager = playbackManager,
+            endPart = { partEnd.end() },
             onSeek = { _, _ -> },
         )
     val cast: Player.Listener = CastPlaybackListener(bookkeeper)
@@ -560,16 +657,31 @@ private class BookkeeperRig(
 
     val autoRewind =
         AutoRewindSeeker(
-            transport =
-                object : PlaybackTransport {
-                    override fun activeTransportPlayer(): Player = player
-
-                    override fun bookRelativePositionMs(): Long = playerPositionMs
-
-                    override fun applyResumeSpeed(speed: Float) = Unit
-                },
+            transport = RigTransport { null },
             timelineProvider = { null },
         )
+
+    /** The rig's player as the service lends it to what moves it. */
+    private inner class RigTransport(
+        private val part: () -> PlayingPart?,
+    ) : PlaybackTransport {
+        override fun activeTransportPlayer(): Player = player
+
+        override fun bookRelativePositionMs(): Long = playerPositionMs
+
+        override fun playingPart(): PlayingPart? = part()
+
+        override fun applyResumeSpeed(speed: Float) = Unit
+    }
+
+    /** The network goes: Media3 says what failed, and then that the sound has stopped. */
+    fun streamBreaks() {
+        local.onPlayerError(
+            PlaybackException("network", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED),
+        )
+        soundStops(Player.STATE_IDLE)
+        test.advanceTimeBy(1.milliseconds)
+    }
 
     suspend fun recoversFromStuck(): Boolean =
         errorHandler.handle(
@@ -578,6 +690,7 @@ private class BookkeeperRig(
             currentBookId = BOOK,
             bookPositionMs = playerPositionMs,
             bookDurationMs = DURATION_MS,
+            endPart = { null },
             onShowError = {},
         )
 
@@ -608,13 +721,13 @@ private class BookkeeperRig(
     }
 }
 
-private object NoTokens : AudioTokenRecovery {
+internal object NoTokens : AudioTokenRecovery {
     override fun currentToken(): String? = null
 
     override suspend fun refresh() = Unit
 }
 
-private object NoListeningSpans : ListeningSpans {
+internal object NoListeningSpans : ListeningSpans {
     override suspend fun onPlay(
         bookId: BookId,
         positionMs: Long,
@@ -633,13 +746,14 @@ private object NoListeningSpans : ListeningSpans {
     ) = Unit
 }
 
-/** [BOOK]'s stored row, last played at [LAST_PLAYED], moved by the same rules as the Room-backed repository. */
-private class OneBookPositions(
+/** The stored row of [bookId], last played at [LAST_PLAYED], moved by the same rules as the Room-backed repository. */
+internal class OneBookPositions(
     isFinished: Boolean,
+    bookId: BookId = BOOK,
 ) : PlaybackPositionRepository {
     var row =
         PlaybackPosition(
-            bookId = BOOK.value,
+            bookId = bookId.value,
             positionMs = SAVED_PLACE_MS,
             playbackSpeed = 1.0f,
             hasCustomSpeed = false,
@@ -670,7 +784,11 @@ private class OneBookPositions(
                 }
 
                 is PlaybackUpdate.PeriodicUpdate -> {
-                    row.copy(positionMs = update.positionMs, lastPlayedAtMs = NOW)
+                    row.copy(
+                        positionMs = update.positionMs,
+                        lastPlayedAtMs = NOW,
+                        readingOrderEntryId = update.readingOrderEntryId,
+                    )
                 }
 
                 is PlaybackUpdate.RestingPlace -> {
@@ -696,6 +814,7 @@ private class OneBookPositions(
                 is PlaybackUpdate.MarkComplete,
                 PlaybackUpdate.DiscardProgress,
                 is PlaybackUpdate.DismissFinishedCard,
+                is PlaybackUpdate.SettlePartsQuestion,
                 is PlaybackUpdate.PutBack,
                 -> {
                     error("$update is not part of these tests")

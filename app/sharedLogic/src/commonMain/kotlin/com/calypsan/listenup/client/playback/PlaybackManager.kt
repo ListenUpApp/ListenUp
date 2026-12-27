@@ -200,5 +200,7 @@ interface PlaybackManager :
         val normalizationGainDb: Float?,
         /** Whether the server could convert every file this device can't play. */
         val serverConversion: ServerConversion = ServerConversion.COVERED,
+        /** Names this audio to [PlayingParts.handOver] once the player has it. */
+        val audioId: Long? = null,
     )
 }

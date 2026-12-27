@@ -29,6 +29,12 @@ internal interface PlaybackBookkeeperHost {
 
     fun localPlayer(): ExoPlayer?
 
+    /** The part of the book that plays, or null when the book itself does. */
+    fun playingPart(): PlayingPart?
+
+    /** Stops at the end of the part that plays, if the player has got there. */
+    fun checkPartEnd()
+
     fun announceIdleRelease()
 
     fun stopService()
@@ -266,6 +272,12 @@ internal class PlaybackBookkeeper(
 
     private fun transportSpeed(): Float = host.activeTransportPlayer()?.run { playbackParameters.speed } ?: 1.0f
 
+    /** How long a silent player is kept ready. A part at its end waits for its Play as long as a finished book does. */
+    fun restTimeout(): Duration {
+        val isPartOver = host.playingPart()?.isAtEnd(bookRelativePositionMs()) == true
+        return if (isPartOver) IDLE_TIMEOUT_LONG else IDLE_TIMEOUT_SHORT
+    }
+
     fun startIdleTimer(
         timeout: Duration,
         reason: String,
@@ -353,6 +365,7 @@ internal class PlaybackBookkeeper(
                     val p = host.activeTransportPlayer() ?: break
                     if (p.isPlaying) {
                         playbackStateWriter.updatePositionFromMediaItem(p.currentMediaItemIndex, p.currentPosition)
+                        host.checkPartEnd()
                     }
                 }
             }
@@ -423,7 +436,7 @@ internal class PlaybackBookkeeper(
             if (isSleepTimerPause) {
                 startIdleTimer(IDLE_TIMEOUT_SLEEP, "sleep_timer")
             } else {
-                startIdleTimer(IDLE_TIMEOUT_SHORT, "paused")
+                startIdleTimer(restTimeout(), "paused")
             }
         }
     }

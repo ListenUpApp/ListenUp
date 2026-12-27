@@ -18,6 +18,12 @@ sealed interface PlaybackStart {
     data object GoOn : PlaybackStart
 
     /**
+     * The part of the book the listener picked just now: from the last place they reached in it, or from its beginning
+     * when they are done with it. Once it is loaded it goes on by [Resume].
+     */
+    data object Part : PlaybackStart
+
+    /**
      * Exactly [positionMs], book-relative: a place the listener picked (a chapter tap, the scrubber), or where the
      * engine was. [isGoingOn] when a failure broke off their listen, which goes on from there as before ([GoOn]).
      */
@@ -55,22 +61,25 @@ sealed interface PlaybackMove {
 
 /**
  * Where [moves] land from [fromMs] in a book of [durationMs] with [chapters]. Pure; the one replay, used both
- * for what a not-prepared book shows and, inside the preparer, for where it starts. Clamped into the book.
+ * for what a not-prepared book shows and, inside the preparer, for where it starts. Clamped into the book, or into the
+ * [part] of it that plays.
  */
 internal fun landingMs(
     fromMs: Long,
     moves: List<PlaybackMove>,
     chapters: List<Chapter>,
     durationMs: Long,
+    part: PlayingPart? = null,
 ): Long {
-    val lastMs = (durationMs - 1).coerceAtLeast(0L)
+    val firstMs = part?.startMs ?: 0L
+    val lastMs = part?.stopMs ?: (durationMs - 1).coerceAtLeast(0L)
     return moves
-        .fold(fromMs.coerceIn(0L, lastMs)) { at, move ->
+        .fold(fromMs.coerceIn(firstMs, lastMs)) { at, move ->
             when (move) {
                 is PlaybackMove.Skip -> at + move.deltaMs
                 PlaybackMove.PreviousChapter -> ChapterNavigation.previousStartMs(at, chapters) ?: at
-                PlaybackMove.NextChapter -> ChapterNavigation.nextStartMs(at, chapters) ?: at
-            }.coerceIn(0L, lastMs)
+                PlaybackMove.NextChapter -> ChapterNavigation.nextStartMs(at, chapters) ?: part?.stopMs ?: at
+            }.coerceIn(firstMs, lastMs)
         }
 }
 
@@ -79,9 +88,10 @@ internal fun PlaybackStart.then(
     move: PlaybackMove,
     chapters: List<Chapter>,
     durationMs: Long,
+    part: PlayingPart? = null,
 ): PlaybackStart =
     when (this) {
-        PlaybackStart.Resume, PlaybackStart.GoOn -> {
+        PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
             PlaybackStart.Moved([move])
         }
 
@@ -97,6 +107,7 @@ internal fun PlaybackStart.then(
                         moves = [move],
                         chapters = chapters,
                         durationMs = durationMs,
+                        part = part,
                     ),
             )
         }

@@ -151,6 +151,7 @@ class PlaybackDefaultsSourceOfTruthTest :
                 chapterDao = db.chapterDao(),
                 imageStorage = imageStorage,
                 progressTracker = trackerWith(savedPosition),
+                partsOnRecord = NoPartsOnRecord,
                 tokenProvider = tokenProvider,
                 deviceContext = DeviceContext(type = DeviceType.Phone),
                 downloadService = downloadService,

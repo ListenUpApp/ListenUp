@@ -105,4 +105,6 @@ data class PlaybackMediaItem(
     val artist: String?,
     val albumTitle: String?,
     val artworkUri: String?,
+    /** The audio this belongs to ([PlaybackManager.PrepareResult.audioId]), for the session that gives it to the player. */
+    val audioId: Long? = null,
 )

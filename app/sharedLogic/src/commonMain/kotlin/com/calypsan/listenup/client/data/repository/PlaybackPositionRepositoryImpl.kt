@@ -246,6 +246,10 @@ internal class PlaybackPositionRepositoryImpl(
                 handleDismissFinishedCard(bookId, update, now)
             }
 
+            is PlaybackUpdate.SettlePartsQuestion -> {
+                handleSettlePartsQuestion(bookId, update, now)
+            }
+
             is PlaybackUpdate.PutBack -> {
                 handlePutBack(
                     bookId = bookId,
@@ -453,6 +457,7 @@ internal class PlaybackPositionRepositoryImpl(
             // No row means nothing to push.
             is PlaybackUpdate.RestingPlace,
             is PlaybackUpdate.DismissFinishedCard,
+            is PlaybackUpdate.SettlePartsQuestion,
             -> {
                 entity?.let { row -> storedRowRequest(bookId, row) }
             }
@@ -619,11 +624,12 @@ internal class PlaybackPositionRepositoryImpl(
                 lastPlayedAt = existing.lastPlayedAt,
                 updatedAt = now,
                 syncedAt = null,
-                readingOrderEntryId = null,
+                readingOrderEntryId = u.readingOrderEntryId,
             ) ?: blank(bookId, now).copy(
                 positionMs = u.positionMs,
                 playbackSpeed = u.speed,
                 startedAt = now,
+                readingOrderEntryId = u.readingOrderEntryId,
             )
         dao.save(merged)
     }
@@ -649,10 +655,22 @@ internal class PlaybackPositionRepositoryImpl(
         now: Long,
     ) {
         // See handlePosition for the insert-if-zero fallback rationale (C-C05).
-        if (dao.updatePositionOnly(bookId = bookId, positionMs = u.positionMs, updatedAt = now, lastPlayedAt = now) ==
-            0
-        ) {
-            dao.save(blank(bookId, now).copy(positionMs = u.positionMs, lastPlayedAt = now))
+        val updated =
+            dao.updatePositionOnly(
+                bookId = bookId,
+                positionMs = u.positionMs,
+                updatedAt = now,
+                lastPlayedAt = now,
+                readingOrderEntryId = u.readingOrderEntryId,
+            )
+        if (updated == 0) {
+            dao.save(
+                blank(bookId, now).copy(
+                    positionMs = u.positionMs,
+                    lastPlayedAt = now,
+                    readingOrderEntryId = u.readingOrderEntryId,
+                ),
+            )
         }
     }
 
@@ -670,6 +688,7 @@ internal class PlaybackPositionRepositoryImpl(
                     lastPlayedAt = observedAt,
                     isFinished = u.finished,
                     finishedAt = observedAt.takeIf { u.finished },
+                    readingOrderEntryId = u.readingOrderEntryId,
                 ),
             )
             return true
@@ -681,6 +700,7 @@ internal class PlaybackPositionRepositoryImpl(
             updatedAt = now,
             observedAt = observedAt,
             finished = u.finished,
+            readingOrderEntryId = u.readingOrderEntryId,
         ) > 0
     }
 
@@ -810,6 +830,16 @@ internal class PlaybackPositionRepositoryImpl(
         )
     }
 
+    private suspend fun handleSettlePartsQuestion(
+        bookId: BookId,
+        u: PlaybackUpdate.SettlePartsQuestion,
+        now: Long,
+    ) {
+        val existing = dao.get(bookId) ?: return // no-op if no row
+        if ((existing.partsQuestionAt ?: Long.MIN_VALUE) >= u.atMs) return
+        dao.save(existing.copy(partsQuestionAt = u.atMs, updatedAt = now, syncedAt = null))
+    }
+
     /**
      * Undo a jump. lastPlayedAt is the conflict key, so it moves past whatever the jump saved, even in the same
      * millisecond: a stamp from before the jump would lose to it on the server and the undo would come undone. The
@@ -842,31 +872,31 @@ internal class PlaybackPositionRepositoryImpl(
             ),
         )
     }
-
-    /**
-     * Construct a fresh blank entity for [bookId] anchored at [now].
-     * Used when a variant handler must materialize a row that doesn't yet exist.
-     */
-    private fun blank(
-        bookId: BookId,
-        now: Long,
-    ): PlaybackPositionEntity =
-        PlaybackPositionEntity(
-            bookId = bookId,
-            positionMs = 0L,
-            playbackSpeed = 1.0f,
-            hasCustomSpeed = false,
-            volumeBoostDb = 0f,
-            hasCustomBoost = false,
-            measuredGainDb = null,
-            updatedAt = now,
-            syncedAt = null,
-            lastPlayedAt = now,
-            isFinished = false,
-            finishedAt = null,
-            startedAt = now,
-        )
 }
+
+/**
+ * Construct a fresh blank entity for [bookId] anchored at [now].
+ * Used when a variant handler must materialize a row that doesn't yet exist.
+ */
+private fun blank(
+    bookId: BookId,
+    now: Long,
+): PlaybackPositionEntity =
+    PlaybackPositionEntity(
+        bookId = bookId,
+        positionMs = 0L,
+        playbackSpeed = 1.0f,
+        hasCustomSpeed = false,
+        volumeBoostDb = 0f,
+        hasCustomBoost = false,
+        measuredGainDb = null,
+        updatedAt = now,
+        syncedAt = null,
+        lastPlayedAt = now,
+        isFinished = false,
+        finishedAt = null,
+        startedAt = now,
+    )
 
 /**
  * The writes for one book: they take [turn]s, and [newestSentAt] is the latest `lastPlayedAt` any of them has told the
@@ -936,4 +966,6 @@ private fun PlaybackPositionEntity.toDomain(): PlaybackPosition =
         startedAtMs = startedAt,
         finishedCardDismissedAtMs = finishedCardDismissedAt,
         readingOrderEntryId = readingOrderEntryId,
+        listeningCountsFromMs = listeningCountsFrom,
+        partsQuestionAtMs = partsQuestionAt,
     )

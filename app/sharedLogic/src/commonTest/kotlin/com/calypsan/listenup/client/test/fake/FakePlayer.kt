@@ -32,6 +32,7 @@ class FakePlayer : AudioPlayer {
     override suspend fun load(segments: List<AudioSegment>) {
         _calls.add(Call.Load(segments))
         _durationMs.value = segments.sumOf { it.durationMs }
+        _positionMs.value = 0L
         _state.value = PlaybackState.Buffering
     }
 

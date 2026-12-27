@@ -148,7 +148,7 @@ class FakePlaybackManager : PlaybackManager {
         // A picked place replaces the resume position; moves replay from it, as the real preparer does.
         val resumeAt =
             when (start) {
-                PlaybackStart.Resume, PlaybackStart.GoOn -> {
+                PlaybackStart.Resume, PlaybackStart.GoOn, PlaybackStart.Part -> {
                     prepared.resumePositionMs
                 }
 
