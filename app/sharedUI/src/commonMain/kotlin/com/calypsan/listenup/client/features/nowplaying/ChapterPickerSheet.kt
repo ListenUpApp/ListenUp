@@ -26,7 +26,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.player_chapters
-import listenup.composeapp.generated.resources.player_chapters_count_summary
 import org.jetbrains.compose.resources.stringResource
 
 /** The chapter list's test tag. */
@@ -68,12 +67,7 @@ fun ChapterPickerSheet(
         scrollable = false,
     ) { _ ->
         Text(
-            text =
-                stringResource(
-                    Res.string.player_chapters_count_summary,
-                    chapters.size,
-                    DurationFormatter.hoursMinutes(chapters.sumOf { it.durationMs }.milliseconds),
-                ),
+            text = chaptersSummary(chapters, chapters.sumOf { it.durationMs }.milliseconds),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = Spacing.sm),

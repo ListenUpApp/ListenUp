@@ -58,6 +58,7 @@ import listenup.composeapp.generated.resources.chapter_editor_start_book
 import listenup.composeapp.generated.resources.chapter_editor_start_part
 import listenup.composeapp.generated.resources.chapter_editor_unlock
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.layout.size
 
 /**
  * Nudge steps from the spec: a second for ordinary correction, a tenth when placing a boundary
@@ -71,6 +72,7 @@ const val FINE_NUDGE_MS = 100L
 
 private val NUMBER_COLUMN_WIDTH = 32.dp
 private val ACTION_SIZE = 36.dp
+private val MergeIconSize = 20.dp
 
 /**
  * One chapter in the editor's list: its number, title, start, and everything you can do to it.
@@ -81,11 +83,11 @@ private val ACTION_SIZE = 36.dp
  * from drift. A user who cannot drag, or will not, is not a second-class user of this screen.
  *
  * @param chapter the boundary to draw.
- * @param number its 1-based position **in the whole book**, which is simply its index in the
- *   start-time-ordered set — retiming re-sorts, so the number follows on its own. It is a
- *   parameter only because a row cannot see its own index.
+ * @param number the number it is shown with everywhere, which follows from its place in the
+ *   start-time-ordered set — retiming re-sorts, so the number follows on its own. Null for a chapter
+ *   shown as its part's header: a merge icon takes the number's place.
  *
- *   Pass the index in the FULL set, not in whatever the list is currently showing: the search
+ *   Take it from the FULL set, not in whatever the list is currently showing: the search
  *   field filters the visible rows, and numbering those would relabel chapter 213 as chapter 1
  *   the moment someone typed into it.
  * @param isSelected whether the list and the detail lane are both focused on this row.
@@ -101,7 +103,7 @@ private val ACTION_SIZE = 36.dp
 @Composable
 fun ChapterEditRow(
     chapter: Chapter,
-    number: Int,
+    number: Int?,
     isSelected: Boolean,
     isPlaying: Boolean,
     onSelect: () -> Unit,
@@ -127,12 +129,10 @@ fun ChapterEditRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = "$number",
-            modifier = Modifier.width(NUMBER_COLUMN_WIDTH),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+        ChapterNumberOrMerge(
+            number = number,
             color = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            modifier = Modifier.width(NUMBER_COLUMN_WIDTH),
         )
 
         Column(Modifier.weight(1f)) {
@@ -183,6 +183,33 @@ fun ChapterEditRow(
             )
             ChapterOverflowMenu(chapter = chapter, menu = menu)
         }
+    }
+}
+
+/** A chapter's number in the editor, or the merge icon of one that is shown as its part's header. */
+@Composable
+internal fun ChapterNumberOrMerge(
+    number: Int?,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (number == null) {
+        Box(modifier) {
+            Icon(
+                ListenUpIcons.CallMergeFilled,
+                contentDescription = null,
+                modifier = Modifier.size(MergeIconSize),
+                tint = color,
+            )
+        }
+    } else {
+        Text(
+            text = number.toString(),
+            modifier = modifier,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = color,
+        )
     }
 }
 

@@ -65,8 +65,6 @@ import listenup.composeapp.generated.resources.book_time_left
 import listenup.composeapp.generated.resources.player_cancel_timer
 import listenup.composeapp.generated.resources.player_chapters
 import listenup.composeapp.generated.resources.player_extend_minutes
-import listenup.composeapp.generated.resources.player_sheet_chapter_current
-import listenup.composeapp.generated.resources.player_sheet_chapter_play_from
 import listenup.composeapp.generated.resources.player_sheet_custom_minutes
 import listenup.composeapp.generated.resources.player_sheet_left_at_speed
 import listenup.composeapp.generated.resources.player_sheet_this_book_only
@@ -81,6 +79,9 @@ import listenup.composeapp.generated.resources.tv_sleep_fades
 import listenup.composeapp.generated.resources.tv_sleep_pauses_in
 import listenup.composeapp.generated.resources.tv_slower
 import org.jetbrains.compose.resources.stringResource
+import com.calypsan.listenup.client.features.nowplaying.components.currentChapterLabel
+import com.calypsan.listenup.client.features.nowplaying.components.playFromChapterLabel
+import androidx.compose.foundation.layout.width
 
 private const val PAD_COLUMNS = 3
 private const val SLEEP_COLUMNS = 2
@@ -274,7 +275,11 @@ internal fun ChaptersPanel(
         isOpen = isOpen,
         title = stringResource(Res.string.player_chapters),
         onClose = onClose,
-        under = { stringResource(Res.string.tv_place_of_all, state.chapter.number, count) },
+        // Left out in a chapter without a number, as the player leaves out "Chapter 3 of 11".
+        under =
+            state.chapter.number?.let { number ->
+                { stringResource(Res.string.tv_place_of_all, number, state.chapter.total) }
+            },
     ) {
         val current = remember { state.chapter.index }
         val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - BEFORE_CURRENT).coerceAtLeast(0))
@@ -362,6 +367,8 @@ private class Leaps(
 
 private val RowHeight = 48.dp
 
+private val EmptyNumberWidth = 16.dp
+
 @Composable
 private fun ChapterRow(
     chapter: PlayerChapterRow,
@@ -376,14 +383,9 @@ private fun ChapterRow(
     val left = if (chapter.isCurrent) progress().chapterLeftToTheMinute else null
     val spoken =
         if (left != null) {
-            stringResource(Res.string.player_sheet_chapter_current, chapter.number, chapter.title, spokenDuration(left))
+            currentChapterLabel(chapter.number, chapter.title, spokenDuration(left))
         } else {
-            stringResource(
-                Res.string.player_sheet_chapter_play_from,
-                chapter.number,
-                chapter.title,
-                spokenDuration(chapter.durationMs.milliseconds),
-            )
+            playFromChapterLabel(chapter.number, chapter.title, spokenDuration(chapter.durationMs.milliseconds))
         }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -399,7 +401,13 @@ private fun ChapterRow(
                 .heightIn(min = RowHeight)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        Text(chapter.number.toString(), style = TvText.body.copy(fontWeight = weight), color = content)
+        Text(
+            text = chapter.number?.toString().orEmpty(),
+            style = TvText.body.copy(fontWeight = weight),
+            color = content,
+            // The place stays when there is no number, so the name does not stand where the numbers do.
+            modifier = if (chapter.number == null) Modifier.width(EmptyNumberWidth) else Modifier,
+        )
         Text(
             text = chapter.title,
             style = TvText.body.copy(fontWeight = weight),

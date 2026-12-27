@@ -57,7 +57,7 @@ class ChapterMarkerSheetTest {
 
         composeRule.onNodeWithText("Edit part").assertIsDisplayed()
         composeRule.onNodeWithText("Part II").assertIsDisplayed()
-        composeRule.onNodeWithText("Chapter 2, Part II · 0:00:01").assertIsDisplayed()
+        composeRule.onNodeWithText("Part II, 0:00:01").assertIsDisplayed()
         composeRule.onNodeWithText("Remove marker").assertIsDisplayed()
     }
 
@@ -108,7 +108,7 @@ class ChapterMarkerSheetTest {
         composeRule.onNodeWithText("Move").performClick()
         composeRule.onNodeWithText("Dawn").performClick()
 
-        composeRule.onNodeWithText("Chapter 3, Dawn · 0:00:02").assertIsDisplayed()
+        composeRule.onNodeWithText("Chapter 2, Dawn · 0:00:02").assertIsDisplayed()
         composeRule.onNodeWithText("Save").performClick()
         calls shouldBe ["save:Part II:c3"]
     }

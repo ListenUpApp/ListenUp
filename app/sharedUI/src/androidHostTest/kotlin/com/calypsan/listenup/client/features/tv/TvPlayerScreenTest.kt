@@ -173,6 +173,26 @@ class TvPlayerScreenTest {
     }
 
     @Test
+    fun `a chapter without a number has neither a place among the chapters nor a counter, only its name`() {
+        val playing = chapteredState()
+        val part = "Part One: The Harbour"
+        show(
+            playing.copy(
+                chapter = playing.chapter.copy(number = null, title = part),
+                chapters = playing.chapters.map { if (it.isCurrent) it.copy(number = null, title = part) else it },
+            ),
+        )
+        composeRule.onNodeWithText(part, substring = true).assertExists()
+        composeRule.onNodeWithText("of 75", substring = true).assertDoesNotExist()
+
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("of 75", substring = true).assertDoesNotExist()
+        focused(hasContentDescription("$part, now playing", substring = true))
+    }
+
+    @Test
     fun `Left closes the chapters with nothing changed`() {
         show()
         overlay = PlayerOverlay.ChapterPicker

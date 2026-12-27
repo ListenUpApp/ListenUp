@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.presentation.player.ChapterName
 import com.calypsan.listenup.client.presentation.player.ChapterNaming
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 
 /**
  * What the system surfaces call this window's chapter: the book's own title, "Chapter N" when it has none, the
@@ -16,7 +17,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal fun ChapterWindow.chapterName(chapters: List<Chapter>): ChapterName =
     ChapterNaming.of(
         title = chapters.getOrNull(index)?.title,
-        number = index + 1,
+        number = ChapterNumbers.of(chapters).numberAt(index),
         isWholeBook = index < 0,
     )
 

@@ -6409,7 +6409,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Play %1$@"
+            "value": "Play from %1$@"
           }
         }
       }
@@ -10077,6 +10077,17 @@
         }
       }
     },
+    "chapter_editor.drift_anchor_at_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "chapter_editor.drift_anchor_first": {
       "extractionState": "manual",
       "localizations": {
@@ -10627,6 +10638,17 @@
         }
       }
     },
+    "chapter_editor.marker_starts_at_value_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "chapter_editor.minimap_description": {
       "extractionState": "manual",
       "localizations": {
@@ -10748,6 +10770,17 @@
         }
       }
     },
+    "chapter_editor.problem_not_increasing_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” starts at or before the one before it."
+          }
+        }
+      }
+    },
     "chapter_editor.problem_outside_book": {
       "extractionState": "manual",
       "localizations": {
@@ -10759,6 +10792,17 @@
         }
       }
     },
+    "chapter_editor.problem_outside_book_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” starts outside the book."
+          }
+        }
+      }
+    },
     "chapter_editor.problem_title_too_long": {
       "extractionState": "manual",
       "localizations": {
@@ -10766,6 +10810,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chapter %1$d’s title is too long."
+          }
+        }
+      }
+    },
+    "chapter_editor.problem_title_too_long_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” is too long a title."
           }
         }
       }
@@ -10952,7 +11007,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@. They stay as chapters and open each part."
+            "value": "%1$@. Each becomes its part’s header and plays from there."
           }
         }
       }
@@ -18558,6 +18613,17 @@
         }
       }
     },
+    "history.place_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "history.place_range": {
       "extractionState": "manual",
       "localizations": {
@@ -18642,6 +18708,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Play from Where You Stopped"
+          }
+        }
+      }
+    },
+    "history.play_named_place_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play from %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "history.play_named_start_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play from the beginning of %1$@"
           }
         }
       }
@@ -28557,6 +28645,17 @@
         }
       }
     },
+    "player.sheet_chapter_current_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, now playing, %2$@ left"
+          }
+        }
+      }
+    },
     "player.sheet_chapter_play_from": {
       "extractionState": "manual",
       "localizations": {
@@ -28564,6 +28663,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Play from chapter %1$d: %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "player.sheet_chapter_play_from_named": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play from %1$@, %2$@"
           }
         }
       }

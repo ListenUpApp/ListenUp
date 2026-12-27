@@ -45,6 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import com.calypsan.listenup.client.design.theme.ContentShapes
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 
 private val PANE_SHAPE = ContentShapes.card
 private val LIST_PANE_WIDTH = 480.dp
@@ -58,11 +59,11 @@ private val LIST_PANE_WIDTH = 480.dp
  * position in whatever list is on screen.
  *
  * @property chapter the boundary itself.
- * @property number its 1-based position in the full, start-time-ordered set.
+ * @property number the number it is shown with everywhere, or null when it is shown as its part's header.
  */
 data class NumberedChapter(
     val chapter: Chapter,
-    val number: Int,
+    val number: Int?,
 )
 
 /**
@@ -70,7 +71,10 @@ data class NumberedChapter(
  *
  * Call this on the full set and filter the result — never the other way round.
  */
-fun List<Chapter>.numbered(): List<NumberedChapter> = mapIndexed { i, c -> NumberedChapter(c, i + 1) }
+fun List<Chapter>.numbered(): List<NumberedChapter> {
+    val numbers = ChapterNumbers.of(this)
+    return mapIndexed { i, chapter -> NumberedChapter(chapter, numbers.numberAt(i)) }
+}
 
 /**
  * The editor's two panes: the timeline you navigate with, and the list you edit from.

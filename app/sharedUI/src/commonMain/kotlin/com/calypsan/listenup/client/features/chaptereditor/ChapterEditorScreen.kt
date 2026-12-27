@@ -59,6 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.calypsan.listenup.client.domain.chapter.chapterCount
 
 /**
  * The chapter editor, bound to its ViewModel.
@@ -155,7 +156,11 @@ fun ChapterEditorScreen(
                 title = stringResource(Res.string.chapter_editor_title),
                 subtitle =
                     editing?.let {
-                        stringResource(Res.string.chapter_editor_subtitle, it.bookTitle, it.chapters.size)
+                        // The count every other surface shows; nothing to count in a book of merged parts alone.
+                        when (val count = it.outline.chapterCount) {
+                            0 -> it.bookTitle
+                            else -> stringResource(Res.string.chapter_editor_subtitle, it.bookTitle, count)
+                        }
                     },
                 onBack = leave,
                 actions = {

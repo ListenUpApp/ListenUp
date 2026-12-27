@@ -54,9 +54,12 @@ fun ChaptersHeader(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            // A book of nothing but merged parts has no numbered chapter: no badge rather than a 0.
+            if (chapterCount > 0) {
+                Spacer(modifier = Modifier.width(8.dp))
 
-            CountBadge(count = chapterCount, contentDescription = countDescription)
+                CountBadge(count = chapterCount, contentDescription = countDescription)
+            }
         }
 
         Spacer(modifier = Modifier.weight(1f))

@@ -49,6 +49,7 @@ import listenup.composeapp.generated.resources.book_detail_all_chapters
 import listenup.composeapp.generated.resources.book_detail_fewer_chapters
 import listenup.composeapp.generated.resources.book_detail_play_from_chapter_a11y
 import org.jetbrains.compose.resources.stringResource
+import com.calypsan.listenup.client.domain.chapter.chapterCount
 
 /** A chapter row's minimum height: the board's 56 dp, above M3's 48 dp touch target. */
 private val ChapterRowMinHeight = 56.dp
@@ -60,6 +61,8 @@ internal val ChaptersCardInset = 12.dp
  * Chapters that play from the chapter they name. Collapsed, [preview] (the 5-row window around the current
  * chapter, or the first five); "All N chapters" expands in place to [chapters], "Fewer chapters" collapses it. Every row is a button;
  * rows are disabled with the primary when the book can't play.
+ *
+ * In a book with parts, [grouped] says which rows and headers there are, and how many chapters are counted.
  *
  * Everyone reading the book sits on their chapter's row as an avatar ([readers]), you included: your face sits first
  * on [currentChapter]'s row, live while this book plays. While the list is collapsed, others past the rows shown ride
@@ -85,6 +88,7 @@ internal fun BookChaptersSection(
     val shown = if (expanded) chapters else preview
     // A chapter's number is its place in the whole book, not in the window: computed once per list.
     val numberById = remember(chapters) { chapters.withIndex().associate { [i, chapter] -> chapter.id to i + 1 } }
+    val chapterCount = grouped?.rows?.chapterCount ?: chapters.size
     // The same card as About and Readers, so the sections read as one family.
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -97,7 +101,7 @@ internal fun BookChaptersSection(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ChaptersHeader(
-                    chapterCount = chapters.size,
+                    chapterCount = chapterCount,
                     modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp),
                 )
                 if (grouped != null) {
@@ -120,12 +124,18 @@ internal fun BookChaptersSection(
                     }
                 }
                 // Expands in place, and collapses again.
-                if (chapters.size > preview.size) {
+                if (grouped?.hasMore ?: (chapters.size > preview.size)) {
                     AllChaptersButton(
                         expanded = expanded,
-                        chapterCount = chapters.size,
+                        chapterCount = chapterCount,
                         // Expanded, every reader is on a row of their own.
-                        readers = if (expanded) null else readership.beyond(preview.map { it.id }),
+                        readers =
+                            if (expanded) {
+                                null
+                            } else {
+                                readership
+                                    .beyond(grouped?.previewChapterIds ?: preview.map { it.id })
+                            },
                         onClick = { expanded = !expanded },
                     )
                 }

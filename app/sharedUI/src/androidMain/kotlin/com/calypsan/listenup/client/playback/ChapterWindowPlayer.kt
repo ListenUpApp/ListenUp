@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.localization.SystemStrings
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 
 /** Stable UID for the single [SimpleBasePlayer.MediaItemData] every reported [SimpleBasePlayer.State] carries. */
 private const val CHAPTER_WINDOW_MEDIA_ITEM_UID = "chapter-window"
@@ -272,9 +273,11 @@ class ChapterWindowPlayer(
                 .setArtist(systemTrackLine(window.chapterName(chapters), window.remainingMs, strings()))
                 .setAlbumTitle(book.artist)
         playingPart()?.let { part -> metadataBuilder.setTitle(part.name) }
-        if (window.index >= 0) {
-            metadataBuilder.setTrackNumber(window.index + 1)
-            metadataBuilder.setTotalTrackCount(chapters.size)
+        val numbers = ChapterNumbers.of(chapters)
+        // A chapter shown as its part's header has no number, and "of 11" says nothing without one.
+        numbers.numberAt(window.index)?.let { number ->
+            metadataBuilder.setTrackNumber(number)
+            metadataBuilder.setTotalTrackCount(numbers.countAt(window.index))
         }
 
         return SimpleBasePlayer.MediaItemData

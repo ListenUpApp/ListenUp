@@ -134,7 +134,11 @@ internal fun ChapterTimelinePane(
                 fileBoundaries = fileBoundaries,
                 ghosts = ghosts,
                 playheadMs = playheadMs,
-                contentDescription = stringResource(Res.string.chapter_editor_lane_description, chapters.size),
+                contentDescription =
+                    stringResource(
+                        Res.string.chapter_editor_lane_description,
+                        chapters.count { it.number != null },
+                    ),
                 modifier = Modifier.laneGestures(live, bookDurationMs),
             )
             // The step the pull landed in AND the time the boundary would take (spec §7.2): the

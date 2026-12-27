@@ -72,6 +72,20 @@ class ChapterWindowPlayerMetadataTest {
     }
 
     @Test
+    fun `a chapter shown as its part's header has its name and no track number, and the next one counts past it`() {
+        val marked = chapters.mapIndexed { i, chapter -> if (i == 5) chapter.copy(partTitle = "Bridge Four") else chapter }
+
+        val merged = presented(marked, positionMs = 509_000L)
+        assertEquals("Bridge Four · 1m left", merged.artist?.toString())
+        assertEquals(null, merged.trackNumber)
+        assertEquals(null, merged.totalTrackCount)
+
+        val next = presented(marked, positionMs = 609_000L)
+        assertEquals(6, next.trackNumber)
+        assertEquals(74, next.totalTrackCount)
+    }
+
+    @Test
     fun `a part goes by its own name`() {
         val metadata = presented(chapters, positionMs = 509_000L, part = part(startMs = 500_000L, endMs = 700_000L))
 

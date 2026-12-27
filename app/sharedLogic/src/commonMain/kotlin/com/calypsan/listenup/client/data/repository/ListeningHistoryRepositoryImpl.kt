@@ -99,7 +99,10 @@ internal class ListeningHistoryRepositoryImpl(
         bookId: String,
         bookMs: Long,
     ): HistoryPlace {
-        val chapters = chapterDao.getChaptersForBook(BookId(bookId)).map { chapterAt(it.title, it.startTime, it.partTitle, it.bookTitle) }
+        val chapters =
+            chapterDao.getChaptersForBook(BookId(bookId)).map {
+                chapterAt(it.title, it.startTime, it.partTitle, it.bookTitle)
+            }
         return BookPlaces(mapOf(bookId to chapters)).placeIn(bookId, bookMs)
     }
 

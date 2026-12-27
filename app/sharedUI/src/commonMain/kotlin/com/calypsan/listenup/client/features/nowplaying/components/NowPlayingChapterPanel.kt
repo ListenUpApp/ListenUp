@@ -51,11 +51,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.player_chapters
-import listenup.composeapp.generated.resources.player_chapters_count_summary
 import listenup.composeapp.generated.resources.player_np_back_to_current
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as ChapterRowState
+import com.calypsan.listenup.client.features.nowplaying.chaptersSummary
 
 /** The chapter panel's list's test tag. */
 internal const val CHAPTER_PANEL_TAG = "player-chapter-panel"
@@ -142,12 +142,7 @@ internal fun NowPlayingChapterPanel(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text =
-                        stringResource(
-                            Res.string.player_chapters_count_summary,
-                            rows.size,
-                            DurationFormatter.hoursMinutes(bookDurationMs.milliseconds),
-                        ),
+                    text = chaptersSummary(rows, bookDurationMs.milliseconds),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -146,10 +146,10 @@ internal fun formatBookDay(
     withYear: Boolean = true,
 ): String = formatDate(epochMs, if (withYear) "d MMM yyyy" else "d MMM")
 
-/** "Ch. 6 · Bridge Four", led by the part in a book that has them: "Part I · Ch. 7 · 5". */
+/** "Ch. 6 · Bridge Four", led by the part in a book that has them: "Part I · Ch. 7 · 5". Its name alone for a chapter shown as its part's header. */
 @Composable
 private fun chapterLine(chapter: CurrentChapter): String {
-    val part =
-        chapter.partTitle ?: return stringResource(Res.string.book_detail_chapter_label, chapter.number, chapter.title)
-    return stringResource(Res.string.book_detail_chapter_label_in_part, part, chapter.number, chapter.title)
+    val number = chapter.number ?: return chapter.title
+    val part = chapter.partTitle ?: return stringResource(Res.string.book_detail_chapter_label, number, chapter.title)
+    return stringResource(Res.string.book_detail_chapter_label_in_part, part, number, chapter.title)
 }

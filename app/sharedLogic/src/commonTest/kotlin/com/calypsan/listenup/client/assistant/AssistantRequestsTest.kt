@@ -107,7 +107,8 @@ class AssistantRequestsTest :
         }
 
         test("the last chapter is the chapter count") {
-            val last = AssistantRequests.chapter(3, playing, chapters, positionMs = 0L).shouldBeInstanceOf<AppResult.Success<ValidatedChapter>>()
+            val last =
+                AssistantRequests.chapter(3, playing, chapters, positionMs = 0L).shouldBeInstanceOf<AppResult.Success<ValidatedChapter>>()
             last.data.chapter shouldBe chapters[2]
             last.data.number shouldBe 3
         }

@@ -350,7 +350,7 @@ val playbackModule =
                 chapter =
                     session.currentChapter.map { chapter ->
                         chapter?.let { info ->
-                            ChapterNaming.of(info.title, number = info.index + 1, isWholeBook = false)
+                            ChapterNaming.of(info.title, number = info.number, isWholeBook = false)
                         }
                     },
                 strings = get(),

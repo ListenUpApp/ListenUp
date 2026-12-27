@@ -268,7 +268,7 @@ private fun DurationGrid(
 /** The chapter as the sleep sheet names it: its own title, or "Chapter 6" for an untitled one. */
 @Composable
 private fun PlayerChapter.sleepName(): String =
-    title.ifBlank { stringResource(Res.string.player_chapter_number, number) }
+    title.ifBlank { number?.let { stringResource(Res.string.player_chapter_number, it) }.orEmpty() }
 
 /** The End of chapter choice's least height: the board's largest row. */
 private val END_OF_CHAPTER_MIN_HEIGHT = 64.dp
