@@ -25,7 +25,7 @@ internal fun ChapterMapPage(
         SubPageHeader(ready, CHAPTER_MAP, onOpenBook, onOpenLibrary)
         ready?.let {
             ChaptersPane(
-                chapters = it.chapters.toWebChapters(),
+                chapters = it.chapters.toWebChapters(it.groupedChapters),
                 selection = selection,
                 onSelectionChange = onSelectionChange,
                 // Absent for a reader who may not edit metadata: the editor's save would be refused.

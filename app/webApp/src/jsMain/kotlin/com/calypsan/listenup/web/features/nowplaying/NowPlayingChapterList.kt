@@ -81,7 +81,7 @@ internal fun NowPlayingChapterList(
             H2(attrs = { id(CHAPTERS_HEADING_ID) }) { Text(PlayerSheetWords.CHAPTERS) }
             Span(
                 attrs = { classes("np-listsum") },
-            ) { Text(PlayerSheetWords.chaptersSummary(rows.size, bookDurationMs)) }
+            ) { Text(PlayerSheetWords.chaptersSummary(rows, bookDurationMs)) }
         }
         Div(attrs = {
             classes("np-list")
@@ -129,11 +129,11 @@ private fun ChapterRow(
                 attr("aria-current", "true")
             }
             attr("type", "button")
-            attr("data-n", row.number.toString())
+            row.number?.let { attr("data-n", it.toString()) }
             attr("aria-label", PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs))
             onClick { onPick(row.index) }
         }) {
-            Span(attrs = { classes("np-row-n") }) { Text(row.number.toString()) }
+            Span(attrs = { classes("np-row-n") }) { Text(row.number?.toString().orEmpty()) }
             Span(attrs = { classes("np-row-main") }) {
                 Span(attrs = { classes("np-row-t") }) { Text(row.title) }
                 if (isCurrent) {

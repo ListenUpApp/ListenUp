@@ -2,6 +2,7 @@ package com.calypsan.listenup.web.features.chaptereditor
 
 import com.calypsan.listenup.web.nav.RouteSession
 import androidx.lifecycle.ViewModelStore
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterEditorEvent
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterEditorUiState
@@ -90,7 +91,7 @@ fun graphChapterEditor(koin: Koin): OpenChapterEditor =
     }
 
 /**
- * A chapter paired with the number it carries in the whole book.
+ * A chapter paired with the number it is shown with everywhere, or null when it is shown as its part's header.
  *
  * ⛔ The pairing exists so filtering cannot renumber anything. Search narrows what is shown, and
  * numbering the *visible* rows would relabel chapter 213 as chapter 1 the moment someone typed —
@@ -98,11 +99,17 @@ fun graphChapterEditor(koin: Koin): OpenChapterEditor =
  */
 class NumberedChapter(
     val chapter: Chapter,
-    val number: Int,
+    val number: Int?,
 )
 
 /** Pairs every chapter with its true number, before any filtering happens. */
-internal fun List<Chapter>.numbered(): List<NumberedChapter> = mapIndexed { i, c -> NumberedChapter(c, i + 1) }
+internal fun List<Chapter>.numbered(): List<NumberedChapter> {
+    val numbers = ChapterNumbers.of(this)
+    return mapIndexed { i, chapter -> NumberedChapter(chapter, numbers.numberAt(i)) }
+}
+
+/** What a message calls it: "Chapter 3", or the title of a chapter without a number. */
+internal val NumberedChapter.name: String get() = number?.let { "Chapter $it" } ?: chapter.title
 
 /**
  * Narrows an already-numbered list to what the reader typed.
@@ -118,5 +125,7 @@ internal fun List<NumberedChapter>.matching(query: String): List<NumberedChapter
     if (trimmed.isEmpty()) return this
 
     val asNumber = trimmed.toIntOrNull()
-    return filter { it.chapter.title.contains(trimmed, ignoreCase = true) || it.number == asNumber }
+    return filter {
+        it.chapter.title.contains(trimmed, ignoreCase = true) || (asNumber != null && it.number == asNumber)
+    }
 }

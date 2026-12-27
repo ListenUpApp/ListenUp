@@ -57,7 +57,7 @@ internal fun loadedPlayerState(
             PlayerChapter(
                 index = it.index,
                 number = it.number,
-                total = rows.size,
+                total = rows.count { row -> row.number != null },
                 title = it.title,
                 isGenericTitle = genericTitles,
                 isWholeBook = false,
@@ -86,7 +86,7 @@ internal fun loadedPlayerState(
         sleepTimer = sleepTimer,
         primary = primary,
         showsSkipBack = showsSkipBack,
-        canSkipToNextChapter = !chapter.isWholeBook && chapter.number < chapter.total,
+        canSkipToNextChapter = !chapter.isWholeBook && chapter.index < rows.lastIndex,
         finished = finished,
     )
 }

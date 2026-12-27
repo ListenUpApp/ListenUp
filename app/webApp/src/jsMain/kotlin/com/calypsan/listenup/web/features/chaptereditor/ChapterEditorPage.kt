@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterEditorUiState
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterMarkerTier
@@ -410,7 +411,7 @@ private fun EditorHeader(
         title = EDIT_CHAPTERS,
         details = {
             Div(attrs = { classes("ched-sub") }) {
-                Text("${state.bookTitle} · ${state.chapters.size} chapters")
+                Text("${state.bookTitle} · ${ChapterNumbers.of(state.chapters).count} chapters")
                 // Unsaved and Saving are the same slot: they are the same fact at two moments, and
                 // showing both at once would say the draft is unsaved and being saved.
                 if (state.isSaving) {
@@ -481,12 +482,12 @@ private const val SMALL_ICON = 16
 
 /**
  * The drift preview's corrected positions as lane markers, or none while there is no proposal to
- * show. Numbered by position in the corrected set, so a ghost carries the number it would have.
+ * show. Numbered in the corrected set, so a ghost carries the number it would have.
  */
 private fun driftGhosts(state: ChapterEditorUiState.Editing): List<TimelineChapter> {
     val ready = state.drift?.preview as? DriftPreview.Ready ?: return []
-    return ready.corrected.mapIndexed { index, chapter ->
-        TimelineChapter(id = chapter.id, number = index + 1, startMs = chapter.startTime)
+    return ready.corrected.numbered().map {
+        TimelineChapter(id = it.chapter.id, number = it.number, startMs = it.chapter.startTime)
     }
 }
 

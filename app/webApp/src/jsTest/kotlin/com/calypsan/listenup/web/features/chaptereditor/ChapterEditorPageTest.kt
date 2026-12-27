@@ -262,6 +262,16 @@ class ChapterEditorPageTest :
             rows(host)[1].querySelector(".chr-at")?.textContent shouldBe "0:01:00.0"
         }
 
+        test("a chapter shown as its part's header keeps its row and its tools, with a merge mark for its number") {
+            val chapters = markedChapters().map { if (it.id == "c2") it.copy(title = "The First Part") else it }
+            val host = page(editingChapters(chapters = chapters))
+
+            host.querySelector(".ched-sub")?.textContent shouldContain "2 chapters"
+            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1", "", "1"]
+            rows(host).map { it.querySelectorAll(".chr-n svg").length } shouldContainExactly [0, 1, 0]
+            rows(host).map { it.querySelectorAll(".chr-acts button").length }.distinct().size shouldBe 1
+        }
+
         // ⛔ Numbering travels with the chapter, not with its position in whatever list is on
         // screen. Numbering the visible rows would relabel chapter 3 as chapter 1 the moment
         // someone typed.
@@ -965,7 +975,7 @@ class ChapterEditorPageTest :
                     .textContent
                     .orEmpty()
             strip shouldContain "3 chapters look like parts"
-            strip shouldContain "Part I, Part II and Part III. They stay as chapters and open each part."
+            strip shouldContain "Part I, Part II and Part III. Each becomes its part’s header and plays from there."
 
             button(host, "Use as parts").shouldNotBeNull().click()
             button(host, "Not now").shouldNotBeNull().click()

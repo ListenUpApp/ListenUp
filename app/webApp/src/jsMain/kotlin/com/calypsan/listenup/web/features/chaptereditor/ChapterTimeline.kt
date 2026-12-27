@@ -8,6 +8,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import com.calypsan.listenup.client.core.ChapterTimeFormat
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterEditorUiState
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineChapter
@@ -73,10 +74,11 @@ internal fun ChapterTimeline(
     val duration = state.bookDurationMs
     val previewed = lane.preview(state.chapters, duration)
     val markers =
-        previewed.mapIndexed { index, chapter ->
+        previewed.numbered().map { numbered ->
+            val chapter = numbered.chapter
             TimelineChapter(
                 id = chapter.id,
-                number = index + 1,
+                number = numbered.number,
                 startMs = chapter.startTime,
                 locked = chapter.id in state.lockedChapterIds,
                 selected = chapter.id == state.selectedChapterId,
@@ -175,7 +177,7 @@ private fun DetailLane(
     val end = lane.geometry.windowEndMs
     Div(attrs = {
         classes("ctl-lane")
-        attr(ARIA_LABEL, "Chapter timeline showing ${state.chapters.size} chapters")
+        attr(ARIA_LABEL, "Chapter timeline showing ${ChapterNumbers.of(state.chapters).count} chapters")
         ref { element -> laneGestures(element, live) }
     }) {
         state.fileBoundaries.forEach { file ->
@@ -203,7 +205,7 @@ private fun DetailLane(
                     if (marker.locked) classes("locked")
                     attr("data-chapter", marker.id)
                     style { property("left", pct(marker.startMs, start, end)) }
-                }) { Span(attrs = { classes("ctl-mk-n") }) { Text(marker.number.toString()) } }
+                }) { marker.number?.let { Span(attrs = { classes("ctl-mk-n") }) { Text(it.toString()) } } }
             }
         }
         playheadMs?.let { at ->

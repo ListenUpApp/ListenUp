@@ -5,12 +5,14 @@ import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.web.features.nowplaying.spokenDuration
-import org.jetbrains.compose.web.attributes.AttrsScope
+import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaders
+import com.calypsan.listenup.web.design.Icon
+import com.calypsan.listenup.web.design.WebIcon
+import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.H3
 import org.jetbrains.compose.web.dom.H4
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
-import org.w3c.dom.HTMLHeadingElement
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -37,7 +39,10 @@ internal sealed interface ChapterLine {
         override val key: String get() = "book-$chapterId"
     }
 
-    /** A part divider; [inBook] when a [Book] heads it, so it sits a heading level below. */
+    /**
+     * A part's heading; [inBook] when a [Book] heads it, so it sits a heading level below. It is a button too when
+     * its opening chapter goes by its name, and that chapter then has no [Row].
+     */
     data class Part(
         val header: ChapterOutlineRow.PartHeader,
         val inBook: Boolean,
@@ -77,27 +82,96 @@ internal fun BookHeading(book: ChapterLine.Book) {
 }
 
 /**
- * A part divider: a heading over the part's rows, its title and a quiet "N chapters · length". It is not a
- * control and is never current; the current chapter's row is. A screen reader hears the length spelled out.
+ * A part's heading over its rows: its name and a quiet "N chapters · length", which a screen reader hears spelled out.
+ * When the part has a merged track the heading holds one button that plays it from its start, with a play mark after
+ * the name, and [readers] on that track sit at its end.
  */
 @Composable
-internal fun PartDivider(part: ChapterLine.Part) {
+internal fun PartDivider(
+    part: ChapterLine.Part,
+    canPlay: Boolean,
+    onPlayFromChapter: (Long) -> Unit,
+    readers: ChapterReaders?,
+) {
     val header = part.header
-    val length = header.durationMs.milliseconds
-    val attrs: AttrsScope<HTMLHeadingElement>.() -> Unit = {
-        classes("bd-part")
-        attr(
-            "aria-label",
-            "${header.title}, ${chapterCount(header.chapterCount)}, ${spokenDuration(header.durationMs)}",
-        )
-    }
-    val content: @Composable () -> Unit = {
-        Span(attrs = { classes("bd-part-t") }) { Text(header.title) }
-        Span(attrs = { classes("bd-part-sub") }) {
-            Text("${chapterCount(header.chapterCount)} · ${DurationFormatter.hoursMinutes(length)}")
+    val merged = header.mergedTrack
+    PartHeading(inBook = part.inBook, label = header.sentence().takeIf { merged == null }) {
+        if (merged == null) {
+            Span(attrs = { classes("bd-part-t") }) { Text(header.title) }
+            PartSummary(header)
+        } else {
+            Button(attrs = {
+                classes("bd-part-b")
+                attr("type", "button")
+                attr("aria-label", "Play from ${header.sentence()}")
+                if (readers != null) attr("aria-describedby", chapterReadersId(merged.chapter.id))
+                if (!canPlay) attr("disabled", "")
+                onClick { onPlayFromChapter(merged.chapter.startTime) }
+            }) {
+                NameWithPlayMark(header.title.trim())
+                PartSummary(header)
+                readers?.let { ChapterReadersStack(it) }
+            }
         }
     }
-    if (part.inBook) H4(attrs = attrs) { content() } else H3(attrs = attrs) { content() }
+    // Beside the heading, not in it: inside, the sentence would become part of its name.
+    if (merged != null) readers?.let { ChapterReadersSentence(it, chapterReadersId(merged.chapter.id)) }
 }
 
-private fun chapterCount(count: Int): String = if (count == 1) "1 chapter" else "$count chapters"
+@Composable
+private fun PartHeading(
+    inBook: Boolean,
+    label: String?,
+    content: @Composable () -> Unit,
+) {
+    if (inBook) {
+        H4(attrs = {
+            classes("bd-part")
+            label?.let { attr("aria-label", it) }
+        }) { content() }
+    } else {
+        H3(attrs = {
+            classes("bd-part")
+            label?.let { attr("aria-label", it) }
+        }) { content() }
+    }
+}
+
+/** [name] in full, its last word and the play mark kept on one line. */
+@Composable
+private fun NameWithPlayMark(name: String) {
+    val lastWord = name.substringAfterLast(' ')
+    Span(attrs = { classes("bd-part-t") }) {
+        Text(name.removeSuffix(lastWord))
+        Span(attrs = { classes("bd-part-end") }) {
+            Text("$lastWord$NO_BREAK_SPACE")
+            Icon(WebIcon.Play, size = PART_PLAY_MARK_SIZE)
+        }
+    }
+}
+
+@Composable
+private fun PartSummary(header: ChapterOutlineRow.PartHeader) {
+    Span(attrs = { classes("bd-part-sub") }) {
+        Text(
+            listOfNotNull(header.countWords(), DurationFormatter.hoursMinutes(header.durationMs.milliseconds))
+                .joinToString(" · "),
+        )
+    }
+}
+
+/** "Part II, 3 chapters, 40 minutes". */
+private fun ChapterOutlineRow.PartHeader.sentence(): String =
+    listOfNotNull(title, countWords(), spokenDuration(durationMs)).joinToString(", ")
+
+/** "3 chapters", or null in a part that is only its merged track. */
+private fun ChapterOutlineRow.PartHeader.countWords(): String? =
+    when (chapterCount) {
+        0 -> null
+        1 -> "1 chapter"
+        else -> "$chapterCount chapters"
+    }
+
+private const val PART_PLAY_MARK_SIZE = 16
+
+private const val NO_BREAK_SPACE = '\u00A0'

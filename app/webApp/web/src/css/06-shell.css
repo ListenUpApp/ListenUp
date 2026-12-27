@@ -544,9 +544,9 @@ dialog.dlg.bd-credits { width:520px; }
 .bd-ch-table .bd-ch-row { gap:var(--sp-8); }
 .bd-ch-table .bd-ch-t { flex:0 1 auto; }
 /* The listener's own chapter: where they are, small and secondary under the title (the row's weight stays on the title). */
-/* A marked book (canvas "Final: part dividers", the stronger divider): every chapter stays a row, and a part
-   is a heading above its rows, never a control and never current. 28px of space, a 2px ink rule across the
-   whole card (out through the body's padding), the title heavy with its count beside it. A book heads its parts
+/* A marked book (canvas "Final: part dividers", the stronger divider): a part is a heading above its rows. When its
+   opening chapter goes by the part's name, that chapter has no row: the heading holds one button that plays it.
+   28px of space, a 2px ink rule across the whole card (out through the body's padding), the title heavy with its count beside it. A book heads its parts
    a level up, set apart by space alone. The first heading in the card has neither: the card's edge separates it.
    On a desktop each heading is a table row spanning every column, so the columns line up across parts. */
 .bd-book { margin:var(--sp-32) 0 0; padding:var(--sp-8) var(--sp-8) var(--sp-4); font-size:1.375rem; font-weight:800; letter-spacing:-0.01em; color:var(--ink); }
@@ -554,7 +554,18 @@ dialog.dlg.bd-credits { width:520px; }
 .bd-book + .bd-part { margin-top:var(--sp-8); }
 .bd-ch-list > :first-child, .bd-ch-table tbody > tr:first-child .bd-ch-div > * { margin-top:0; border-top:0; }
 .bd-part-t { font-size:1.25rem; font-weight:800; letter-spacing:-0.01em; color:var(--ink); }
-.bd-part-sub { font-size:0.84375rem; font-weight:500; color:var(--ink-2); }
+.bd-part-sub { font-size:0.84375rem; font-weight:500; color:var(--ink-2); unicode-bidi:plaintext; }
+/* The whole heading is the target, 44px at least; the ring sits outside the words. */
+.bd-part:has(.bd-part-b) { padding-block:7px 3px; }
+.bd-part-b { --chr-ring:var(--surface); display:flex; flex-wrap:wrap; align-items:baseline; align-content:center; gap:var(--sp-4) var(--sp-12); width:100%; min-height:44px; padding:9px 0 7px; text-align:start; background:none; border:0; border-radius:var(--r-sm); font:inherit; color:inherit; cursor:pointer; }
+.bd-part-b:focus { outline:none; }
+.bd-part-b:focus-visible { outline:2px solid var(--coral); outline-offset:3px; }
+.bd-part-b[disabled] { opacity:0.5; cursor:not-allowed; }
+.bd-part-b .bd-part-t { overflow-wrap:anywhere; }
+/* The play mark never stands on a line without the name's last word, and grows with it. */
+.bd-part-end { white-space:nowrap; }
+.bd-part-end svg { width:0.8em; height:0.8em; color:var(--coral-text); vertical-align:-0.15em; }
+.bd-part-b .bd-chr { align-self:center; }
 .bd-ch-table .bd-part-tr > td.bd-ch-div { padding:0; border-bottom:0; }
 .bd-ch-all { --chr-ring:var(--surface-2); align-self:stretch; min-height:44px; display:flex; align-items:center; justify-content:center; gap:10px; padding:var(--sp-8) var(--sp-12); background:var(--surface-2); border:0; border-radius:var(--r-pill); font:inherit; font-size:0.875rem; font-weight:600; color:var(--ink); cursor:pointer; }
 .bd-ch-all:focus { outline:none; }

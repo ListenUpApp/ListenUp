@@ -90,15 +90,20 @@ internal object PlayerSheetWords {
             else -> "$count books"
         }
 
-    /** The chapter list's header: "75 chapters · 45h 30m". */
+    /** The chapter list's header: "75 chapters · 45h 30m", counting the [rows] that have a number. */
     fun chaptersSummary(
-        count: Int,
+        rows: List<PlayerChapterRow>,
         bookDurationMs: Long,
-    ): String = "$count chapters · ${DurationFormatter.hoursMinutes(bookDurationMs.milliseconds)}"
+    ): String {
+        val count = rows.count { it.number != null }
+        val length = DurationFormatter.hoursMinutes(bookDurationMs.milliseconds)
+        return if (count == 0) length else "$count chapters · $length"
+    }
 
     /**
      * A chapter row's accessible name: "Play from chapter 7: Anything Reasonable, 33:18", or for the current one
      * "Chapter 6, Bridge Four, now playing, 8 minutes left": the row's "8m" in words, as a screen reader should say it.
+     * A chapter without a number goes by its title alone.
      */
     fun chapterRowLabel(
         row: PlayerChapterRow,
@@ -106,11 +111,11 @@ internal object PlayerSheetWords {
         remainingMs: Long = 0,
     ): String =
         if (isCurrent) {
-            "Chapter ${row.number}, ${row.title}, now playing, ${spokenDuration(remainingMs)} left"
+            val name = listOfNotNull(row.number?.let { "Chapter $it" }, row.title).joinToString(", ")
+            "$name, now playing, ${spokenDuration(remainingMs)} left"
         } else {
-            "Play from chapter ${row.number}: ${row.title}, ${DurationFormatter.playbackClock(
-                row.durationMs.milliseconds,
-            )}"
+            val name = listOfNotNull(row.number?.let { "chapter $it" }, row.title).joinToString(": ")
+            "Play from $name, ${DurationFormatter.playbackClock(row.durationMs.milliseconds)}"
         }
 }
 

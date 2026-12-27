@@ -72,10 +72,11 @@ internal object HistoryWords {
 
     fun listened(ms: Long): String = "${length(ms)} listened"
 
-    /** "Ch 12 · 4:02", or "2:14:05" in a book without chapters there. */
+    /** "Ch 12 · 4:02", "Part One · 4:02" in a chapter without a number, or "2:14:05" where the book has no chapter. */
     fun place(place: HistoryPlace): String {
         val position = DurationFormatter.playbackClock(place.inChapterMs.milliseconds)
-        return place.chapterNumber?.let { "Ch $it · $position" } ?: position
+        val chapter = place.chapterNumber?.let { "Ch $it" } ?: place.chapterTitle
+        return listOfNotNull(chapter, position).joinToString(" · ")
     }
 
     /** The heading of one point on the timeline. */
