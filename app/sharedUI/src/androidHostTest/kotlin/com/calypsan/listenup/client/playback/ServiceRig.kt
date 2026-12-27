@@ -94,7 +94,7 @@ internal class ServiceRig(
     val currentBook = MutableStateFlow<BookId?>(null)
     val timeline = MutableStateFlow<PlaybackTimeline?>(null)
 
-    /** The part a book is prepared to be played as, whoever asks for it. */
+    /** The part the app prepares a book to be played as, and what a book was left as when nothing is loaded. */
     val playAs = mutableMapOf<BookId, PlayingPart>()
 
     /** The part the player has, or null for the book itself. */
@@ -109,8 +109,9 @@ internal class ServiceRig(
             every { chapters } returns MutableStateFlow([])
             every { activateBook(any()) } calls { [id: BookId] -> currentBook.value = id }
             every { reportError(any()) } calls { [error: AppError] -> log += "error ${error.code}" }
+            // A start from outside the app chooses nothing, and the preparer plays what is loaded.
             everySuspend { prepareForPlayback(any(), any()) } calls
-                { [id: BookId, start: PlaybackStart] -> AppResult.Success(prepare(id, start)) }
+                { [id: BookId, start: PlaybackStart] -> AppResult.Success(prepare(id, start, tracker.parts.of(id))) }
         }
 
     private val refusalTracker = PlaybackRefusalTracker()
@@ -241,6 +242,7 @@ internal class ServiceRig(
     private fun prepare(
         bookId: BookId,
         start: PlaybackStart,
+        loadedAs: PlayingPart? = null,
     ): PlaybackManager.PrepareResult {
         val built =
             PlaybackTimeline.build(
@@ -270,7 +272,7 @@ internal class ServiceRig(
             resumeBoostDb = 0f,
             measuredGainDb = null,
             normalizationGainDb = null,
-            audioId = tracker.parts.prepared(bookId, playAs[bookId]),
+            audioId = tracker.parts.prepared(bookId, loadedAs ?: playAs[bookId]),
         )
     }
 

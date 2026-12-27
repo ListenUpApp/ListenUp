@@ -7,7 +7,7 @@ private const val AUDIO_ID = "com.calypsan.listenup.AUDIO_ID"
 
 /**
  * Marks these as the audio prepared as [audioId], for the session to read on the other side ([queuedAudioId]). The
- * request metadata is what a controller's item keeps on the way there: its tag and its URI are dropped.
+ * request metadata reaches the session with a controller's item; its tag doesn't.
  */
 internal fun MediaItem.Builder.setQueuedAudioId(audioId: Long?): MediaItem.Builder =
     if (audioId == null) {

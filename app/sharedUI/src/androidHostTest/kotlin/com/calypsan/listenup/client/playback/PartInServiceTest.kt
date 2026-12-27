@@ -1,7 +1,6 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.core.ReadingOrderEntryId
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,17 +49,18 @@ class PartInServiceTest {
         }
 
     @Test
-    fun `a car that picks the book while a part of it plays gets the book itself`() =
+    fun `a car that picks the book while a part of it plays gets that part, from its last saved place`() =
         serviceSpec {
             playAs[TALES] = first
             appPlays(TALES)
             heard(5_000)
             val _ = happened()
 
-            playAs.clear()
+            // Nobody asks for the part again: it is what is loaded.
+            playAs -= TALES
             carPicks(TALES)
-            held.shouldBeNull()
-            happened() shouldBe "pause, tales at 605000, queue af-tales at 600000, prepare, play, tales started 600000"
+            held shouldBe first
+            happened() shouldBe "queue af-tales at 600000, prepare, play"
         }
 
     @Test
