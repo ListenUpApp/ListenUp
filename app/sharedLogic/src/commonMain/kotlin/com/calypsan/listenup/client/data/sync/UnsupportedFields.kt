@@ -28,9 +28,21 @@ internal fun UpdateUserPreferencesRequest.supportedBy(server: ServerAbilities?):
         statsTimeZone = statsTimeZone.takeUnless { server.lacks(ServerFeature.STATS_TIME_ZONE) },
     )
 
-/** These chapters without the part and book titles, if [server] can't keep them. */
+/** These chapters without the part and book titles, or only without what was chosen for a part, if [server] can't keep them. */
 internal fun List<ChapterInput>.supportedBy(server: ServerAbilities?): List<ChapterInput> =
-    if (server.lacks(ServerFeature.CHAPTER_HEADINGS)) map { it.copy(partTitle = null, bookTitle = null) } else this
+    when {
+        server.lacks(ServerFeature.CHAPTER_HEADINGS) -> {
+            map { it.copy(partTitle = null, bookTitle = null, partOpening = null) }
+        }
+
+        server.lacks(ServerFeature.PART_OPENING) -> {
+            map { it.copy(partOpening = null) }
+        }
+
+        else -> {
+            this
+        }
+    }
 
 /** This patch without "Narrated by AI", if [server] can't keep it. */
 internal fun BookUpdate.supportedBy(server: ServerAbilities?): BookUpdate =

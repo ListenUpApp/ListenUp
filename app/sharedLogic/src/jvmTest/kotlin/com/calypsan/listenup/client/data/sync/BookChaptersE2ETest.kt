@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.data.sync
 
 import com.calypsan.listenup.api.dto.ChapterInput
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.sync.BookSyncPayload
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
 import com.calypsan.listenup.api.result.AppResult
@@ -96,6 +97,44 @@ class BookChaptersE2ETest :
                 serverBook.chapters shouldHaveSize 2
                 serverBook.chapters[0].title shouldBe "Prologue"
                 serverBook.chapters[1].title shouldBe "Act One"
+            }
+        }
+
+        test("a choice for the track below a part reaches the server, comes back, and outlives a stale edit") {
+            withClientSyncEngineAgainstServer {
+                engine.start(currentUserId = "u1")
+                val book = BookId("choice-b1")
+                serverBookRepository.upsert(chapterBookFixture(id = book.value, title = "The Long Orbit"))
+
+                suspend fun awaitUntil(isDone: suspend () -> Boolean) =
+                    withTimeout(ROUND_TRIP_TIMEOUT_SECONDS.seconds) { while (!isDone()) delay(50) }
+
+                suspend fun onServer() = serverBookRepository.findById(book)?.run { chapters.singleOrNull() }
+
+                suspend fun here() = clientDatabase.chapterDao().getChaptersForBook(book).singleOrNull()
+
+                awaitUntil { clientDatabase.bookDao().getById(book) != null }
+                val opener =
+                    ChapterInput(id = "c1", title = "Harbour", startTime = 0L, duration = 1_200_000L, partTitle = "Part One")
+
+                bookEditRepository
+                    .setBookChapters(book, [opener.copy(partOpening = PartOpening.MERGED)])
+                    .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                awaitUntil { onServer()?.partOpening == PartOpening.MERGED }
+
+                // Another device chooses otherwise. Only the echo can bring that here.
+                val stored = checkNotNull(serverBookRepository.findById(book))
+                serverBookRepository.upsert(
+                    stored.copy(chapters = stored.chapters.map { it.copy(partOpening = PartOpening.SEPARATE) }),
+                )
+                awaitUntil { here()?.partOpening == PartOpening.SEPARATE }
+
+                // An edit that says nothing about it, as from a device that hadn't heard.
+                bookEditRepository
+                    .setBookChapters(book, [opener.copy(title = "The Harbour")])
+                    .shouldBeInstanceOf<AppResult.Success<Unit>>()
+                awaitUntil { onServer()?.title == "The Harbour" }
+                onServer()?.partOpening shouldBe PartOpening.SEPARATE
             }
         }
 

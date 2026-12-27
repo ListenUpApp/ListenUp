@@ -664,6 +664,7 @@ class PlaybackPreparer internal constructor(
                     startTime = entity.startTime,
                     partTitle = entity.partTitle,
                     bookTitle = entity.bookTitle,
+                    partOpening = entity.partOpening,
                 )
             }
         logger.debug { "Loaded ${chapters.size} chapters for book ${bookId.value}" }

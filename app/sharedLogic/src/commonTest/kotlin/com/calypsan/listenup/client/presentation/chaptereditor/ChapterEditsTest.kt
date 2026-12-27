@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.ChapterInput
 import com.calypsan.listenup.client.domain.chapter.ChapterAnchor
 import com.calypsan.listenup.client.domain.chapter.DriftResult
@@ -346,4 +347,41 @@ class ChapterEditsTest :
 
             left.single().partTitle shouldBe null
         }
+
+        test("the choice for the track below a part is kept through renaming, and goes when the part starts elsewhere") {
+            val merged = chapters(0L, 100L, 200L).withPartMarker("c0", "Part One").withPartOpening("c0", PartOpening.MERGED)
+            merged.openings() shouldBe [PartOpening.MERGED, PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+
+            merged.withPartMarker("c0", "Part 1").retitled("c0", "Harbour").openings() shouldBe merged.openings()
+            val automatic = List(3) { PartOpening.AUTOMATIC }
+            merged.movedPartMarker("c0", "c1").openings() shouldBe automatic
+            merged.withoutPartMarker("c0").openings() shouldBe automatic
+            merged.withoutPartMarker("c0").withPartMarker("c0", "Part One").openings() shouldBe automatic
+        }
+
+        test("deleting the track leaves the part at Automatic on the next one, which keeps a choice of its own") {
+            val merged = chapters(0L, 100L, 200L).withPartMarker("c0", "Part One").withPartOpening("c0", PartOpening.MERGED)
+            val next = merged.removed("c0", BOOK_MS).first()
+            next.partTitle shouldBe "Part One"
+            next.partOpening shouldBe PartOpening.AUTOMATIC
+
+            val both = merged.withPartMarker("c1", "Part Two").withPartOpening("c1", PartOpening.SEPARATE)
+            both.removed("c0", BOOK_MS).first().partOpening shouldBe PartOpening.SEPARATE
+        }
+
+        test("there is nothing to choose for a chapter that opens no part") {
+            val plain = chapters(0L, 100L)
+            plain.withPartOpening("c0", PartOpening.MERGED) shouldBe plain
+            plain.withPartOpeningTurned("c0") shouldBe plain
+        }
+
+        test("turning a track round is always a choice by hand, whatever it was") {
+            val automatic = chapters(0L, 100L).retitled("c0", "Part One").withPartMarker("c0", "Part One")
+
+            val apart = automatic.withPartOpeningTurned("c0")
+            apart.openings().first() shouldBe PartOpening.SEPARATE
+            apart.withPartOpeningTurned("c0").openings().first() shouldBe PartOpening.MERGED
+        }
     })
+
+private fun List<Chapter>.openings(): List<PartOpening> = map { it.partOpening }

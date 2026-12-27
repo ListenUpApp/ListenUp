@@ -211,6 +211,7 @@ internal class BookMirrorApply(
                     startTime = chapter.startTime,
                     partTitle = chapter.partTitle,
                     bookTitle = chapter.bookTitle,
+                    partOpening = chapter.partOpening,
                 )
             },
         )

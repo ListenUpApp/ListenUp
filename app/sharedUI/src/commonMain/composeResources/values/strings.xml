@@ -958,7 +958,10 @@ One beautiful library.</string>
     <string name="chapter_editor_insert_below">Insert chapter below</string>
     <string name="chapter_editor_insert_below_ios">Insert Below</string>
     <string name="chapter_editor_jump_to_title">Jump to title…</string>
+    <string name="chapter_editor_keep_as_chapter">Keep as its own chapter</string>
+    <string name="chapter_editor_keep_as_chapter_ios">Keep as Its Own Chapter</string>
     <string name="chapter_editor_lane_description">Chapter timeline showing %1$d chapters</string>
+    <string name="chapter_editor_lane_description_uncounted">Chapter timeline</string>
     <string name="chapter_editor_lock">Lock chapter</string>
     <string name="chapter_editor_marker_book_word">Book</string>
     <string name="chapter_editor_marker_edit">Edit</string>
@@ -982,6 +985,9 @@ One beautiful library.</string>
     <string name="chapter_editor_marker_starts_at_ios">Starts At</string>
     <string name="chapter_editor_marker_starts_at_value">Chapter %1$d, %2$s · %3$s</string>
     <string name="chapter_editor_marker_starts_at_value_named">%1$s, %2$s</string>
+    <string name="chapter_editor_merge_into_part">Merge into part header</string>
+    <string name="chapter_editor_merge_into_part_ios">Merge into Part Header</string>
+    <string name="chapter_editor_merged_mark">Merged into the part’s header</string>
     <string name="chapter_editor_minimap_description">Whole book overview; drag to move the detail lane</string>
     <string name="chapter_editor_more">More actions</string>
     <string name="chapter_editor_more_for">More actions for %1$s</string>
@@ -990,6 +996,9 @@ One beautiful library.</string>
     <string name="chapter_editor_now_playing">NOW</string>
     <string name="chapter_editor_nudge_back">Nudge back</string>
     <string name="chapter_editor_nudge_forward">Nudge forward</string>
+    <string name="chapter_editor_part_merged_automatic">Merged with track below · Automatic</string>
+    <string name="chapter_editor_part_merged_by_hand">Merged with track below · Set by hand</string>
+    <string name="chapter_editor_part_separate_by_hand">Track below kept separate · Set by hand</string>
     <string name="chapter_editor_play_from_here">Play from here</string>
     <string name="chapter_editor_problem_blank_title">Chapter %1$d needs a title.</string>
     <string name="chapter_editor_problem_not_increasing">Chapter %1$d starts at or before the one before it.</string>
@@ -1020,6 +1029,17 @@ One beautiful library.</string>
     <string name="chapter_editor_suggestion_list_end">%1$s and %2$s</string>
     <string name="chapter_editor_suggestion_title">%1$d chapters look like parts</string>
     <string name="chapter_editor_title">Edit chapters</string>
+    <string name="chapter_editor_track_below">Track below</string>
+    <string name="chapter_editor_track_below_automatic">Automatic</string>
+    <string name="chapter_editor_track_below_ios">Track Below</string>
+    <string name="chapter_editor_track_below_keep">Keep as a chapter</string>
+    <string name="chapter_editor_track_below_keep_ios">Keep as Chapter</string>
+    <string name="chapter_editor_track_below_merge">Merge into the header</string>
+    <string name="chapter_editor_track_below_merge_ios">Merge into Header</string>
+    <string name="chapter_editor_track_below_names_differ">Merges when the names match. They don’t match here</string>
+    <string name="chapter_editor_track_below_names_match">Merges when the names match. They match here</string>
+    <string name="chapter_editor_track_below_note">The track keeps its place. Skipping and the sleep timer still stop at it.</string>
+    <string name="chapter_editor_track_below_note_ios">Automatic merges when the names match. The track keeps its place. Skipping and the sleep timer still stop at it.</string>
     <string name="chapter_editor_undo">Undo</string>
     <string name="chapter_editor_unlock">Unlock chapter</string>
     <string name="chapter_editor_unsaved">Unsaved</string>
@@ -3146,6 +3166,7 @@ One beautiful library.</string>
     <string name="server_support_explain_title">%1$s needs a newer server</string>
     <string name="server_support_explain_version">This server runs ListenUp %1$s. %2$s needs %3$s or newer.</string>
     <string name="server_support_learn_more">learn more</string>
+    <string name="server_support_learn_more_ios">Learn more</string>
     <string name="server_support_needs_connection">Connect to your server to change this</string>
     <string name="server_support_needs_newer">Needs a newer ListenUp server</string>
     <string name="server_support_needs_version">Needs ListenUp server %1$s or newer</string>
@@ -3153,6 +3174,9 @@ One beautiful library.</string>
     <string name="server_support_option_order_editing">Reading order editing</string>
     <string name="server_support_option_start_day">Start day</string>
     <string name="server_support_option_timer_off">“Off”</string>
+    <string name="server_support_part_opening_admin">Update ListenUp on the server to use merging by hand.</string>
+    <string name="server_support_part_opening_connect">ListenUp hasn’t reached your server yet, so it can’t tell whether merging by hand works there. Connect to it and try again.</string>
+    <string name="server_support_part_opening_option">Merging by hand</string>
     <string name="server_support_row_hint_ios">Shows what it needs.</string>
     <string name="server_support_state_off">Off</string>
     <string name="server_support_state_on">On</string>

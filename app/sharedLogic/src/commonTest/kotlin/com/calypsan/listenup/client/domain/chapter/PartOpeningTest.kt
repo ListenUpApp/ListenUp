@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.chapter
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.domain.model.Chapter
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
@@ -81,5 +82,15 @@ class PartOpeningTest :
             opener.copy(partTitle = null).mergesIntoItsPart() shouldBe false
             opener.copy(partTitle = null, bookTitle = "Part One").mergesIntoItsPart() shouldBe false
             opener.copy(partTitle = "The Harbour").mergesIntoItsPart() shouldBe false
+        }
+
+        test("a choice made by hand wins over the names, both ways, and only on a chapter that opens a part") {
+            val opener = Chapter(id = "a", title = "Part One", duration = 1, startTime = 0, partTitle = "Part One")
+            val other = opener.copy(title = "Harbour")
+
+            opener.copy(partOpening = PartOpening.SEPARATE).mergesIntoItsPart() shouldBe false
+            other.copy(partOpening = PartOpening.MERGED).mergesIntoItsPart() shouldBe true
+            [opener.mergesIntoItsPart(), other.mergesIntoItsPart()] shouldBe [true, false]
+            other.copy(partTitle = null, partOpening = PartOpening.MERGED).mergesIntoItsPart() shouldBe false
         }
     })

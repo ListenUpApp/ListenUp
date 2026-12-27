@@ -185,6 +185,7 @@ internal class BookRepositoryImpl(
             startTime = startTime,
             partTitle = partTitle,
             bookTitle = bookTitle,
+            partOpening = partOpening,
         )
 
     /**

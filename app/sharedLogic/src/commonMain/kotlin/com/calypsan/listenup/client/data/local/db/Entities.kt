@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.local.db
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.image.ImageFraming
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
@@ -180,6 +181,9 @@ internal data class ChapterEntity(
     // renumbering its siblings.
     val partTitle: String? = null,
     val bookTitle: String? = null,
+    // Chosen by hand: whether the chapter is shown as its part's header. Always AUTOMATIC when it opens no part.
+    @ColumnInfo(defaultValue = "AUTOMATIC")
+    val partOpening: PartOpening = PartOpening.AUTOMATIC,
 )
 
 /**

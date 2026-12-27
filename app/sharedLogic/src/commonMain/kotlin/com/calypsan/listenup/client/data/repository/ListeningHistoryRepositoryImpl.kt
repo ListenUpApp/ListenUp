@@ -2,6 +2,7 @@
 
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.activity.ListenSpan
 import com.calypsan.listenup.client.data.local.db.ChapterDao
 import com.calypsan.listenup.client.data.local.db.ListenedBookRow
@@ -106,6 +107,7 @@ internal class ListeningHistoryRepositoryImpl(
                     startTime = chapter.startTime,
                     partTitle = chapter.partTitle,
                     bookTitle = chapter.bookTitle,
+                    partOpening = chapter.partOpening,
                 )
             }
         return BookPlaces(mapOf(bookId to chapters)).placeIn(bookId, bookMs)
@@ -164,7 +166,13 @@ private fun ListeningSpanRow.toSpan(userId: String) =
     )
 
 private fun ListenedChapterRow.toChapter() =
-    chapterAt(title = title, startTime = startTime, partTitle = partTitle, bookTitle = bookTitle)
+    chapterAt(
+        title = title,
+        startTime = startTime,
+        partTitle = partTitle,
+        bookTitle = bookTitle,
+        partOpening = partOpening,
+    )
 
 /** Only where a chapter starts, what it is called and what it opens matter here: enough to say which chapter it is. */
 private fun chapterAt(
@@ -172,6 +180,7 @@ private fun chapterAt(
     startTime: Long,
     partTitle: String?,
     bookTitle: String?,
+    partOpening: PartOpening,
 ) = Chapter(
     id = "",
     title = title,
@@ -179,4 +188,5 @@ private fun chapterAt(
     startTime = startTime,
     partTitle = partTitle,
     bookTitle = bookTitle,
+    partOpening = partOpening,
 )
