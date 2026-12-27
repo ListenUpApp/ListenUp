@@ -260,7 +260,7 @@ struct ChapterRowTimeLeft: View {
 /// A chapter row's one VoiceOver name (`ChapterRow.spokenLabel`). A modifier, so the current row's time left is read
 /// in its own body and a progress tick renames the row without rebuilding it.
 struct ChapterRowSpokenLabel: ViewModifier {
-    let number: Int
+    let number: Int?
     let title: String
     let durationMs: Int64
     let remainingMs: (() -> Int64)?
