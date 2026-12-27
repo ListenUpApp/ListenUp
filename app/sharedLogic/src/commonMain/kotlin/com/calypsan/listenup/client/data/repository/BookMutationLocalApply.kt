@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.partOpeningOver
 import com.calypsan.listenup.api.dto.BookContributorInput
 import com.calypsan.listenup.api.dto.BookGenreInput
 import com.calypsan.listenup.api.dto.BookMutation
@@ -254,11 +255,15 @@ internal class BookMutationLocalApply(
         bookDao.upsert(existing.copy(bookTierLabel = bookTierLabel, partTierLabel = partTierLabel))
     }
 
-    /** Replace the book's chapter rows — mirrors `BookMirrorApply.applyChapters` exactly. */
+    /**
+     * Replace the book's chapter rows as `BookMirrorApply.applyChapters` does. What the edit doesn't say about a
+     * chapter's `partOpening` stays as it is, by the server's own rule.
+     */
     private suspend fun applyChapters(
         bookId: BookId,
         chapters: List<ChapterInput>,
     ) {
+        val openings = chapterDao.getChaptersForBook(bookId).associate { it.id.value to it.partOpening }
         chapterDao.deleteChaptersForBook(bookId)
         chapterDao.upsertAll(
             chapters.map { chapter ->
@@ -270,6 +275,7 @@ internal class BookMutationLocalApply(
                     startTime = chapter.startTime,
                     partTitle = chapter.partTitle,
                     bookTitle = chapter.bookTitle,
+                    partOpening = chapter.partOpeningOver(openings),
                 )
             },
         )

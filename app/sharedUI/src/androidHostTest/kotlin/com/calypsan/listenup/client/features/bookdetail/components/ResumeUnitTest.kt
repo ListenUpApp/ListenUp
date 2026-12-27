@@ -73,6 +73,32 @@ class ResumeUnitTest {
     }
 
     @Test
+    fun `a track merged by hand reads as the part and its own name`() {
+        composeRule.setContent {
+            MaterialTheme {
+                ResumeUnit(
+                    readingStage = ReadingStage.InProgress,
+                    currentChapter =
+                        CurrentChapter(
+                            index = 2,
+                            number = null,
+                            title = "Dawn",
+                            startMs = 0,
+                            elapsedInChapterMs = 0,
+                            chapterId = "cx",
+                            partTitle = "The First Part",
+                        ),
+                    timeRemainingMs = 60_000L,
+                    progress = 0.09f,
+                    percent = 9,
+                    finishedSpan = null,
+                )
+            }
+        }
+        composeRule.onNodeWithText("The First Part · Dawn").assertExists()
+    }
+
+    @Test
     fun `in progress shows the current chapter, the time left and an 11 percent bar`() {
         composeRule.setContent {
             MaterialTheme {

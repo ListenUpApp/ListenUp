@@ -123,6 +123,7 @@ data class SidecarChapters(
 )
 
 /** One user-edited chapter: a title, its start offset from the start of the book, and any group it opens. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SidecarChapter(
     @SerialName("title") val title: String,
@@ -131,4 +132,10 @@ data class SidecarChapter(
     @SerialName("partTitle") val partTitle: String? = null,
     /** The name of the Book this chapter opens, or null. */
     @SerialName("bookTitle") val bookTitle: String? = null,
+    /**
+     * "MERGED" when the chapter was chosen by hand to be its part's header, "SEPARATE" when it was chosen to stay a
+     * chapter. Left out while nobody has chosen, so the files of books without a choice stay as they are.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("partOpening") val partOpening: String? = null,
 )

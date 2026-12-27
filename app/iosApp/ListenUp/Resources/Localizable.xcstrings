@@ -4819,28 +4819,6 @@
         }
       }
     },
-    "book.detail_all_chapters_one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All chapters"
-          }
-        }
-      }
-    },
-    "book.detail_all_chapters_one_ios": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All Chapters"
-          }
-        }
-      }
-    },
     "book.detail_all_credits": {
       "extractionState": "manual",
       "localizations": {
@@ -5057,6 +5035,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · Ch. %2$d · %3$@"
+          }
+        }
+      }
+    },
+    "book.detail_chapter_label_in_part_unnumbered": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
           }
         }
       }
@@ -10528,6 +10517,28 @@
         }
       }
     },
+    "chapter_editor.keep_as_chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep as its own chapter"
+          }
+        }
+      }
+    },
+    "chapter_editor.keep_as_chapter_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep as Its Own Chapter"
+          }
+        }
+      }
+    },
     "chapter_editor.lane_description": {
       "extractionState": "manual",
       "localizations": {
@@ -10535,6 +10546,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chapter timeline showing %1$d chapters"
+          }
+        }
+      }
+    },
+    "chapter_editor.lane_description_uncounted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter timeline"
           }
         }
       }
@@ -10792,6 +10814,39 @@
         }
       }
     },
+    "chapter_editor.merge_into_part": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge into part header"
+          }
+        }
+      }
+    },
+    "chapter_editor.merge_into_part_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge into Part Header"
+          }
+        }
+      }
+    },
+    "chapter_editor.merged_mark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged into the part’s header"
+          }
+        }
+      }
+    },
     "chapter_editor.minimap_description": {
       "extractionState": "manual",
       "localizations": {
@@ -10876,6 +10931,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nudge forward"
+          }
+        }
+      }
+    },
+    "chapter_editor.part_merged_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged with track below · Automatic"
+          }
+        }
+      }
+    },
+    "chapter_editor.part_merged_by_hand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged with track below · Set by hand"
+          }
+        }
+      }
+    },
+    "chapter_editor.part_separate_by_hand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track below kept separate · Set by hand"
           }
         }
       }
@@ -11206,6 +11294,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit chapters"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track below"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_automatic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track Below"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep as a chapter"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_keep_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep as Chapter"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_merge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge into the header"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_merge_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge into Header"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_names_differ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merges when the names match. They don’t match here"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_names_match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merges when the names match. They match here"
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The track keeps its place. Skipping and the sleep timer still stop at it."
+          }
+        }
+      }
+    },
+    "chapter_editor.track_below_note_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic merges when the names match. The track keeps its place. Skipping and the sleep timer still stop at it."
           }
         }
       }
@@ -34596,6 +34805,17 @@
         }
       }
     },
+    "server_support.learn_more_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn more"
+          }
+        }
+      }
+    },
     "server_support.needs_connection": {
       "extractionState": "manual",
       "localizations": {
@@ -34669,6 +34889,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "“Off”"
+          }
+        }
+      }
+    },
+    "server_support.part_opening_admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update ListenUp on the server to use merging by hand."
+          }
+        }
+      }
+    },
+    "server_support.part_opening_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ListenUp hasn’t reached your server yet, so it can’t tell whether merging by hand works there. Connect to it and try again."
+          }
+        }
+      }
+    },
+    "server_support.part_opening_option": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merging by hand"
           }
         }
       }

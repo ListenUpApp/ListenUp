@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.design
 
+import org.jetbrains.compose.web.dom.P
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -19,6 +20,9 @@ import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.Node
 import org.w3c.dom.events.Event
+
+/** The open menu's note. One id is enough: opening a menu closes any other. */
+private const val MENU_NOTE_ID = "menu-note"
 
 /** One entry in an [ActionsMenu] or any other [PopupMenu]. */
 data class MenuAction(
@@ -123,6 +127,8 @@ fun PopupMenu(
     trailingIcon: Boolean = false,
     /** Drawn in the trigger in place of [icon] — the account menu's avatar. [label] still names it. */
     triggerContent: (@Composable () -> Unit)? = null,
+    /** What the choices do, at the open menu's foot, for a menu whose labels can't say it. It describes the menu. */
+    note: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     val anchor = remember { NodeHolder() }
@@ -179,6 +185,7 @@ fun PopupMenu(
                 label = label,
                 anchor = { trigger.element?.let { MenuAnchor.of(it) } },
                 onChosen = { close(returnFocus = true) },
+                note = note,
             )
         }
     }
@@ -244,12 +251,14 @@ internal fun MenuPanel(
     /** Escape and Tab on the menu itself, for a host with no wrapping anchor to catch them ([ContextMenuHost]). */
     onKeyClose: ((returnFocus: Boolean) -> Unit)? = null,
     menuNode: NodeHolder = remember { NodeHolder() },
+    note: String? = null,
 ) {
     val lastFocused = remember { NodeHolder() }
     Div(attrs = {
         classes("menu")
         attr("role", "menu")
         attr(ATTR_ARIA_LABEL, label)
+        if (note != null) attr("aria-describedby", MENU_NOTE_ID)
         if (onKeyClose != null) {
             onKeyDown { event ->
                 when (menuKeyAction(event.key)) {
@@ -298,31 +307,14 @@ internal fun MenuPanel(
             }
         }
     }) {
-        // One flat index across every item, so the first takes focus and the arrows walk them all,
-        // whichever group each sits in.
-        val indexed = items.withIndex().toList()
-        runsByGroup(indexed).forEach { run ->
-            val group = run.first().value.group
-            val danger = run.all { it.value.destructive }
-            if (group == null && !danger) {
-                run.forEach { [index, item] -> MenuItem(item, index, items.size, menuNode, onChosen) }
-            } else {
-                Div(attrs = {
-                    attr("role", "group")
-                    attr(ATTR_ARIA_LABEL, group ?: DESTRUCTIVE_GROUP_LABEL)
-                    if (danger) classes("menu-g-danger")
-                }) {
-                    // The group's name is already its label; the heading is for the eye. A destructive run needs none:
-                    // its divider and its colour say enough (spec §2.7).
-                    if (!danger && group != null) {
-                        Span(attrs = {
-                            classes("menu-h")
-                            attr("aria-hidden", "true")
-                        }) { Text(group) }
-                    }
-                    run.forEach { [index, item] -> MenuItem(item, index, items.size, menuNode, onChosen) }
-                }
-            }
+        MenuItems(items, menuNode, onChosen)
+        if (note != null) {
+            // Not an item: a menu's children are its items, so this one is only drawn, and read as the menu's description.
+            P(attrs = {
+                classes("menu-note")
+                id(MENU_NOTE_ID)
+                attr("role", "none")
+            }) { Text(note) }
         }
     }
     // Compose re-applies EVERY attribute of the menu when any one of them changes, and taking
@@ -330,6 +322,41 @@ internal fun MenuPanel(
     // the menu shows itself again in the same frame, and focus goes back to the item that had it.
     SideEffect {
         if (menuNode.element?.reopenInTopLayer() == true) lastFocused.element?.focusWithoutScrolling()
+    }
+}
+
+/** [items] as the menu draws them, each run of a group under its heading. */
+@Composable
+private fun MenuItems(
+    items: List<MenuAction>,
+    menuNode: NodeHolder,
+    onChosen: () -> Unit,
+) {
+    // One flat index across every item, so the first takes focus and the arrows walk them all,
+    // whichever group each sits in.
+    val indexed = items.withIndex().toList()
+    runsByGroup(indexed).forEach { run ->
+        val group = run.first().value.group
+        val danger = run.all { it.value.destructive }
+        if (group == null && !danger) {
+            run.forEach { [index, item] -> MenuItem(item, index, items.size, menuNode, onChosen) }
+        } else {
+            Div(attrs = {
+                attr("role", "group")
+                attr(ATTR_ARIA_LABEL, group ?: DESTRUCTIVE_GROUP_LABEL)
+                if (danger) classes("menu-g-danger")
+            }) {
+                // The group's name is already its label; the heading is for the eye. A destructive run needs none:
+                // its divider and its colour say enough (spec §2.7).
+                if (!danger && group != null) {
+                    Span(attrs = {
+                        classes("menu-h")
+                        attr("aria-hidden", "true")
+                    }) { Text(group) }
+                }
+                run.forEach { [index, item] -> MenuItem(item, index, items.size, menuNode, onChosen) }
+            }
+        }
     }
 }
 

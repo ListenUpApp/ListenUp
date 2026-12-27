@@ -23,6 +23,7 @@ import com.calypsan.listenup.client.util.formatDate
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_chapter_label
 import listenup.composeapp.generated.resources.book_detail_chapter_label_in_part
+import listenup.composeapp.generated.resources.book_detail_chapter_label_in_part_unnumbered
 import listenup.composeapp.generated.resources.book_detail_finished
 import listenup.composeapp.generated.resources.book_detail_finished_on
 import listenup.composeapp.generated.resources.book_detail_finished_span
@@ -146,10 +147,20 @@ internal fun formatBookDay(
     withYear: Boolean = true,
 ): String = formatDate(epochMs, if (withYear) "d MMM yyyy" else "d MMM")
 
-/** "Ch. 6 · Bridge Four", led by the part in a book that has them: "Part I · Ch. 7 · 5". Its name alone for a chapter shown as its part's header. */
+/**
+ * "Ch. 6 · Bridge Four", led by the part in a book that has them: "Part I · Ch. 7 · 5". A chapter shown as its part's
+ * header has no number: "The First Part · Dawn", or its name alone when that is the part's name too.
+ */
 @Composable
 private fun chapterLine(chapter: CurrentChapter): String {
-    val number = chapter.number ?: return chapter.title
-    val part = chapter.partTitle ?: return stringResource(Res.string.book_detail_chapter_label, number, chapter.title)
-    return stringResource(Res.string.book_detail_chapter_label_in_part, part, number, chapter.title)
+    val number = chapter.number
+    val title = chapter.title
+    val part =
+        chapter.partTitle
+            ?: return number?.let { stringResource(Res.string.book_detail_chapter_label, it, title) } ?: title
+    return if (number == null) {
+        stringResource(Res.string.book_detail_chapter_label_in_part_unnumbered, part, title)
+    } else {
+        stringResource(Res.string.book_detail_chapter_label_in_part, part, number, title)
+    }
 }

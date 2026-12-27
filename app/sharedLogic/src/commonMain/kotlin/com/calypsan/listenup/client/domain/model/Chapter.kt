@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.domain.model
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.core.DurationFormatter
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -22,6 +23,8 @@ data class Chapter(
     val partTitle: String? = null,
     /** The name of the Book this chapter OPENS, or null. May co-occur with [partTitle]. */
     val bookTitle: String? = null,
+    /** Whether this chapter is the header of the part it opens, as chosen by hand; always AUTOMATIC when it opens none. */
+    val partOpening: PartOpening = PartOpening.AUTOMATIC,
 ) {
     fun formatDuration(): String = DurationFormatter.minutesSecondsClock(duration.milliseconds)
 }

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import app.cash.turbine.ReceiveTurbine
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
@@ -989,4 +991,128 @@ class ChapterEditorViewModelTest :
                     }
                 }
         }
+
+        test("a choice for the track below a part is one undo step, and is sent on save") {
+            val [vm, _, saved] = rig(initial = harbours())
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    awaitItem()
+
+                    vm.turnTrackBelow("c0")
+                    awaitEditing().trackBelow("c0") shouldBe
+                        TrackBelow(PartOpening.SEPARATE, isMerged = false, namesMatch = true)
+                    vm.undo()
+                    awaitEditing().trackBelow("c0") shouldBe
+                        TrackBelow(PartOpening.AUTOMATIC, isMerged = true, namesMatch = true)
+                    vm.chooseTrackBelow("c1", PartOpening.MERGED)
+                    awaitEditing().trackBelow("c1") shouldBe
+                        TrackBelow(PartOpening.MERGED, isMerged = true, namesMatch = false)
+                    vm.save()
+                    advanceUntilIdle()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+            withClue("the part nobody touched here says nothing, so it can't undo what another device chose for it") {
+                saved.single().map { it.partOpening } shouldBe [null, PartOpening.MERGED]
+            }
+        }
+
+        test("AN EDIT NEVER SENDS A CHOICE IT DIDN'T MAKE, and does send the way back to Automatic") {
+            val merged = harbours().map { it.copy(partOpening = PartOpening.MERGED) }
+            val [vm, _, saved] = rig(initial = merged)
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    awaitItem()
+                    vm.retitle("c0", "The Harbour")
+                    awaitItem()
+                    vm.chooseTrackBelow("c1", PartOpening.AUTOMATIC)
+                    awaitItem()
+                    vm.save()
+                    advanceUntilIdle()
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+            saved.single().map { it.partOpening } shouldBe [null, PartOpening.AUTOMATIC]
+        }
+
+        test("Edit part's Save sets name, place and choice as ONE undo step, the choice on the track it starts at now") {
+            val [vm, _, _] = rig(initial = chapters(0L, 300_000L).map { it.copy(partTitle = "Part One".takeIf { _ -> it.id == "c0" }) })
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    val before = awaitEditing().chapters
+
+                    vm.saveMarker("c0", ChapterMarkerTier.Part, "Part 1", toChapterId = "c1", trackBelow = PartOpening.MERGED)
+
+                    val after = awaitEditing()
+                    after.chapters.map { it.partTitle } shouldBe [null, "Part 1"]
+                    after.chapters.map { it.partOpening } shouldBe [PartOpening.AUTOMATIC, PartOpening.MERGED]
+                    vm.undo()
+                    awaitEditing().chapters shouldBe before
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("a marker that can't move onto another part's track leaves that part's choice alone") {
+            val [vm, _, _] = rig(initial = chapters(0L, 300_000L).map { it.copy(partTitle = "Part ${it.id}") })
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    awaitEditing()
+
+                    vm.saveMarker("c0", ChapterMarkerTier.Part, "Part 1", toChapterId = "c1", trackBelow = PartOpening.MERGED)
+
+                    val after = awaitEditing().chapters
+                    after.map { it.partTitle } shouldBe ["Part 1", "Part c1"]
+                    after.map { it.partOpening } shouldBe [PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("on a server that can't keep a choice nothing can be chosen, and the part can still be edited") {
+            val old = FakeFeatureAvailabilities()
+            val needsNewer = FeatureAvailability.NeedsNewerServer(null, serverVersion = "0.9.21", isAdmin = true)
+            old[ServerFeature.PART_OPENING] = needsNewer
+            val [vm, _, _] = rig(initial = harbours(), availabilities = old)
+            runTest {
+                vm.state.test {
+                    awaitItem()
+                    awaitEditing().partOpenings shouldBe needsNewer
+
+                    vm.turnTrackBelow("c0")
+                    vm.chooseTrackBelow("c1", PartOpening.MERGED)
+                    expectNoEvents()
+                    vm.saveMarker("c0", ChapterMarkerTier.Part, "Part 1", toChapterId = "c0", trackBelow = PartOpening.MERGED)
+
+                    val chapter = awaitEditing().chapters.first()
+                    chapter.partTitle shouldBe "Part 1"
+                    chapter.partOpening shouldBe PartOpening.AUTOMATIC
+                    cancelAndIgnoreRemainingEvents()
+                }
+            }
+        }
+
+        test("the sheet can ask what would become of a track before anything is saved") {
+            val editing = ChapterEditorUiState.Editing(bookTitle = "The Long Orbit", chapters = harbours(), bookDurationMs = BOOK_MS)
+
+            editing.trackBelowIf("c0", "Another name", PartOpening.AUTOMATIC) shouldBe
+                TrackBelow(PartOpening.AUTOMATIC, isMerged = false, namesMatch = false)
+            editing.trackBelowIf("c0", " part one ", PartOpening.AUTOMATIC) shouldBe
+                TrackBelow(PartOpening.AUTOMATIC, isMerged = true, namesMatch = true)
+            editing.trackBelow("nope") shouldBe null
+        }
     })
+
+private suspend fun ReceiveTurbine<ChapterEditorUiState>.awaitEditing(): ChapterEditorUiState.Editing =
+    awaitItem().shouldBeInstanceOf<ChapterEditorUiState.Editing>()
+
+/** Two parts: the first opens with a track of its own name, the second with a track called something else. */
+private fun harbours(): List<Chapter> =
+    [
+        Chapter(id = "c0", title = "Part One", duration = 0L, startTime = 0L, partTitle = "Part One"),
+        Chapter(id = "c1", title = "Lamplight", duration = 0L, startTime = 300_000L, partTitle = "Part Two"),
+    ].withDerivedDurations(BOOK_MS)

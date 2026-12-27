@@ -12,23 +12,30 @@ struct ChapterMarkerSheet: View {
     let edit: MarkerEdit
     let chapters: [EditableChapterRow]
     let headings: OptionAvailability
-    let onSave: (_ name: String, _ startsAtChapterId: String) -> Void
+    let partOpenings: OptionAvailability
+    /// `trackBelow` is nil unless it was chosen here, so a choice arriving from another device meanwhile is kept.
+    let onSave: (_ name: String, _ startsAtChapterId: String, _ trackBelow: TrackBelowChoice?) -> Void
     let onRemove: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var name: String
     @State private var startsAt: String
+    @State private var chosen: TrackBelowChoice?
+    @State private var isExplainingMerging = false
 
     init(
         edit: MarkerEdit,
         chapters: [EditableChapterRow],
         headings: OptionAvailability,
-        onSave: @escaping (_ name: String, _ startsAtChapterId: String) -> Void,
+        partOpenings: OptionAvailability = .available,
+        onSave: @escaping (_ name: String, _ startsAtChapterId: String, _ trackBelow: TrackBelowChoice?) -> Void,
         onRemove: @escaping () -> Void
     ) {
         self.edit = edit
         self.chapters = chapters
         self.headings = headings
+        self.partOpenings = partOpenings
         self.onSave = onSave
         self.onRemove = onRemove
         _name = State(initialValue: edit.name)
@@ -37,8 +44,13 @@ struct ChapterMarkerSheet: View {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// What is set for the chapter the part starts at.
+    private var storedChoice: TrackBelowChoice {
+        chapters.first { $0.id == startsAt }?.trackBelow?.choice ?? .automatic
+    }
+
     private var hasChanges: Bool {
-        edit.isNew || trimmedName != edit.name || startsAt != edit.chapterId
+        edit.isNew || trimmedName != edit.name || startsAt != edit.chapterId || (chosen ?? storedChoice) != storedChoice
     }
 
     var body: some View {
@@ -63,7 +75,7 @@ struct ChapterMarkerSheet: View {
             isSaving: false,
             saveLabel: String(localized: "common.save"),
             onCancel: { dismiss() },
-            onSave: { keep { onSave(trimmedName, startsAt) } },
+            onSave: { keep { onSave(trimmedName, startsAt, chosen) } },
             content: {
                 Section {
                     AppTextField(
@@ -82,6 +94,7 @@ struct ChapterMarkerSheet: View {
                     }
                     startsAtRow
                 }
+                if edit.tier == .part && !edit.isNew { trackBelow }
                 if !edit.isNew {
                     Section {
                         Button(String(localized: "chapter_editor.marker_remove_ios"), role: .destructive) {
@@ -91,6 +104,87 @@ struct ChapterMarkerSheet: View {
                 }
             }
         )
+        .serverSupportSheet(.mergingByHand, partOpenings, isPresented: $isExplainingMerging)
+    }
+
+    /// Whether the chapter that opens the part is shown as its heading. A pop-up button, because it is a flat list of
+    /// options where one is always on. While the server can't keep a choice, the row is a picture of the one in force.
+    private var trackBelow: some View {
+        Section {
+            if partOpenings.isAvailable {
+                if dynamicTypeSize.isAccessibilitySize {
+                    // The system's own row cuts a value of two lines off at these sizes.
+                    Menu {
+                        trackBelowChoices.pickerStyle(.inline)
+                    } label: {
+                        trackBelowRow(MenuValueLabel(value: (chosen ?? storedChoice).label, ink: .listenUpOrange))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "chapter_editor.track_below_ios"))
+                    .accessibilityValue((chosen ?? storedChoice).label)
+                } else {
+                    trackBelowChoices.pickerStyle(.menu)
+                }
+            } else {
+                Button { isExplainingMerging = true } label: {
+                    trackBelowRow(MenuValueLabel(value: storedChoice.label)).opacity(UnavailableStyle.opacity)
+                }
+                .buttonStyle(.plain)
+                .speaksReason(
+                    String(localized: "chapter_editor.track_below_ios"), value: storedChoice.label,
+                    availability: partOpenings
+                )
+            }
+        } footer: {
+            if let reason = partOpenings.reason {
+                Button { isExplainingMerging = true } label: { Text(Self.learnMore(after: reason)) }
+                    .buttonStyle(.plain)
+                    // The row says it.
+                    .accessibilityHidden(true)
+            } else {
+                Text(String(localized: "chapter_editor.track_below_note_ios"))
+            }
+        }
+    }
+
+    private var trackBelowChoices: some View {
+        Picker(
+            String(localized: "chapter_editor.track_below_ios"),
+            selection: Binding(get: { chosen ?? storedChoice }, set: { chosen = $0 })
+        ) {
+            ForEach(TrackBelowChoice.allCases, id: \.self) { Text($0.label).tag($0) }
+        }
+    }
+
+    /// The name with the value at the end of its line. At the accessibility sizes the value goes under the name, as
+    /// `UnavailableRow` does.
+    private func trackBelowRow(_ value: MenuValueLabel) -> some View {
+        let name = Text(String(localized: "chapter_editor.track_below_ios")).foregroundStyle(Color.primary)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    name
+                    value
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: Spacing.s) {
+                    name
+                    Spacer(minLength: 0)
+                    value
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    /// "Needs a newer ListenUp server. Learn more"
+    private static func learnMore(after reason: String) -> AttributedString {
+        var link = AttributedString(String(localized: "server_support.learn_more_ios"))
+        link.foregroundColor = .listenUpOrange
+        return AttributedString("\(reason). ") + link
     }
 
     private var title: String {
@@ -110,7 +204,11 @@ struct ChapterMarkerSheet: View {
             startsAtLabel
         } else {
             NavigationLink {
-                ChapterMarkerStartPicker(chapters: chapters, tier: edit.tier) { startsAt = $0 }
+                ChapterMarkerStartPicker(chapters: chapters, tier: edit.tier) {
+                    startsAt = $0
+                    // It was chosen for another track.
+                    chosen = nil
+                }
             } label: {
                 startsAtLabel
             }

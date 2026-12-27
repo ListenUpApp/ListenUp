@@ -143,6 +143,7 @@ class BookRepositoryReadTest :
                             start_time = 0L,
                             part_title = null,
                             book_title = null,
+                            part_opening = "AUTOMATIC",
                         )
                         sql.bookChaptersQueries.insert(
                             book_id = "b1",
@@ -153,6 +154,7 @@ class BookRepositoryReadTest :
                             start_time = 1_200_000L,
                             part_title = null,
                             book_title = null,
+                            part_opening = "AUTOMATIC",
                         )
                         sql.bookAudioFilesQueries.insert(
                             book_id = "b1",

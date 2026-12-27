@@ -30,6 +30,11 @@ data class ChapterInput(
     @SerialName("partTitle") val partTitle: String? = null,
     /** The name of the Book this chapter OPENS, or null. May co-occur with [partTitle]. */
     @SerialName("bookTitle") val bookTitle: String? = null,
+    /**
+     * How this chapter is shown when it opens a part, or null when this edit says nothing about it: the server then
+     * keeps what it has, see [partOpeningOver]. A server without [ServerFeature.PART_OPENING] ignores it.
+     */
+    @SerialName("partOpening") val partOpening: PartOpening? = null,
 ) {
     init {
         require(id.isNotBlank()) { "id must not be blank" }

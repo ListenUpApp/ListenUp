@@ -1,12 +1,21 @@
 package com.calypsan.listenup.client.domain.chapter
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.domain.model.Chapter
 
 /**
- * Whether this chapter is shown as the header of the part it opens, rather than as a row under it: when it has the
- * part's own name, the two lines would say the same thing.
+ * Whether this chapter is shown as the header of the part it opens, rather than as a row under it. A choice made by hand
+ * decides. Without one it is when the chapter has the part's own name: the two lines would say the same thing.
  */
-internal fun Chapter.mergesIntoItsPart(): Boolean = partTitle?.let { isSameName(title, it) } == true
+internal fun Chapter.mergesIntoItsPart(): Boolean =
+    when (partOpening) {
+        PartOpening.AUTOMATIC -> hasItsPartsName()
+        PartOpening.MERGED -> partTitle != null
+        PartOpening.SEPARATE -> false
+    }
+
+/** Whether this chapter and the part it opens have one name, which is what [PartOpening.AUTOMATIC] goes by. */
+internal fun Chapter.hasItsPartsName(): Boolean = partTitle?.let { isSameName(title, it) } == true
 
 /**
  * Whether two titles are the same name to someone reading them: capitals, extra spaces, kinds of dash and kinds of

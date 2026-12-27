@@ -54,6 +54,7 @@ import com.calypsan.listenup.client.data.local.db.entity.LibraryFolderEntity
  * `reading_order_part_marks` tables, on `playback_positions` the part a place belongs to and two times, and an index on
  * `listening_events` by book.
  * [MIGRATION_37_38] adds `books.narratedByAi` and rewinds the `books` cursor to fill it.
+ * [MIGRATION_38_39] adds `chapters.partOpening` and rewinds the `books` cursor to fill it.
  * **v1** was the squashed starting point: the pre-1.0 chain (old v1 → v2 → v3) was squashed to a
  * single starting point alongside the Room 2.8.4 → Room 3 migration, while the app was still
  * pre-production and no install base held a database worth preserving. Everything those migrations
@@ -129,7 +130,7 @@ import com.calypsan.listenup.client.data.local.db.entity.LibraryFolderEntity
         PendingHealEntity::class,
         DownloadStopEventEntity::class,
     ],
-    version = 38,
+    version = 39,
     exportSchema = true,
 )
 @ColumnTypeConverters(

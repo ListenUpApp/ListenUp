@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.api.error.TransportError
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
@@ -112,8 +113,14 @@ class ChapterEditorViewModel(
             flow2 = bookRepository.observeBookDetail(bookId),
             flow3 = session,
             flow4 = engine.timeline,
-            flow5 = combine(partSuggestionDismissed, availabilities.observe(ServerFeature.CHAPTER_HEADINGS), ::Pair),
-        ) { mirrored, book, current, loaded, [suggestionDismissed, headings] ->
+            flow5 =
+                combine(
+                    flow = partSuggestionDismissed,
+                    flow2 = availabilities.observe(ServerFeature.CHAPTER_HEADINGS),
+                    flow3 = availabilities.observe(ServerFeature.PART_OPENING),
+                    transform = ::Triple,
+                ),
+        ) { mirrored, book, current, loaded, [suggestionDismissed, headings, partOpenings] ->
             if (book == null) {
                 ChapterEditorUiState.Loading
             } else {
@@ -148,6 +155,7 @@ class ChapterEditorViewModel(
                     partSuggestion =
                         if (suggestionDismissed || !headings.isAvailable) null else chapters.partSuggestion(),
                     headings = headings,
+                    partOpenings = partOpenings,
                 )
             }
         }.stateIn(
@@ -279,17 +287,42 @@ class ChapterEditorViewModel(
      * Sets the [tier] marker on [chapterId] to be named [title] and start at [toChapterId], as one
      * undo step: one Save, one edit. Pass the current name to only move it, and [chapterId] as
      * [toChapterId] to only rename it. A blank name is refused, because removing is its own act.
+     *
+     * @param trackBelow what is set for the track below a part, or null to leave it: a part that moves then starts at
+     *   Automatic, any other keeps what it has.
      */
     fun saveMarker(
         chapterId: String,
         tier: ChapterMarkerTier,
         title: String,
         toChapterId: String,
+        trackBelow: PartOpening? = null,
     ) {
+        val isKept = tier == ChapterMarkerTier.Part && canKeepPartOpenings()
         editHeadings { chapters, _ ->
-            chapters.withRenamedMarker(chapterId, tier, title).withMovedMarker(chapterId, tier, toChapterId)
+            val placed =
+                chapters.withRenamedMarker(chapterId, tier, title).withMovedMarker(chapterId, tier, toChapterId)
+            // A move onto a chapter that already opens a part is refused, and the choice was for the track it would have had.
+            val isRefused = toChapterId != chapterId && placed.any { it.id == chapterId && it.partTitle != null }
+            trackBelow?.takeIf { isKept && !isRefused }?.let { placed.withPartOpening(toChapterId, it) } ?: placed
         }
     }
+
+    /** Sets what becomes of the track below the part [chapterId] opens. Automatic leaves it to the names again. */
+    fun chooseTrackBelow(
+        chapterId: String,
+        choice: PartOpening,
+    ) {
+        if (canKeepPartOpenings()) editHeadings { chapters, _ -> chapters.withPartOpening(chapterId, choice) }
+    }
+
+    /** Merges the track [chapterId] into the header of the part it opens, or takes it out again: whichever it isn't now. */
+    fun turnTrackBelow(chapterId: String) {
+        if (canKeepPartOpenings()) editHeadings { chapters, _ -> chapters.withPartOpeningTurned(chapterId) }
+    }
+
+    private fun canKeepPartOpenings(): Boolean =
+        state.value.let { it is ChapterEditorUiState.Editing && it.partOpenings.isAvailable }
 
     /** Removes the [tier] marker from [chapterId]. The chapter itself stays. */
     fun removeMarker(
@@ -398,9 +431,11 @@ class ChapterEditorViewModel(
             return
         }
 
+        val before = (draft.value?.forkedFrom ?: editing.chapters).associate { it.id to it.partOpening }
         viewModelScope.launch {
             saving.value = true
-            val result = bookEditRepository.setBookChapters(BookId(bookId), editing.chapters.map { it.toInput() })
+            val inputs = editing.chapters.map { it.toInput(before) }
+            val result = bookEditRepository.setBookChapters(BookId(bookId), inputs)
             saving.value = false
             when (result) {
                 is AppResult.Success -> {
@@ -514,8 +549,14 @@ private fun driftStateFor(
     )
 }
 
-/** The wire shape, carrying the grouping headers through untouched. */
-private fun Chapter.toInput(): ChapterInput =
+/**
+ * The wire shape, carrying the grouping headers through untouched.
+ *
+ * A [PartOpening] is only sent when this edit changed it from what the chapters had [before] it, by id. The edit has
+ * every chapter of the book in it, and may wait on this device for days: saying "Automatic" for a part nobody touched
+ * here would undo what was chosen for it on another device meanwhile.
+ */
+private fun Chapter.toInput(before: Map<String, PartOpening>): ChapterInput =
     ChapterInput(
         id = id,
         title = title,
@@ -523,4 +564,5 @@ private fun Chapter.toInput(): ChapterInput =
         duration = duration,
         partTitle = partTitle,
         bookTitle = bookTitle,
+        partOpening = partOpening.takeIf { partTitle != null && it != before[id] },
     )

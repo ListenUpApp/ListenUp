@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.sidecar
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.sync.BookChapterPayload
 import com.calypsan.listenup.api.sync.BookContributorPayload
 import com.calypsan.listenup.api.sync.BookSeriesPayload
@@ -78,6 +79,25 @@ class SidecarAssemblerTest :
                     SidecarChapter(title = "Prelude", startMs = 0L),
                     SidecarChapter(title = "Prologue", startMs = 60_000L),
                 ]
+        }
+
+        test("a choice for the track below a part is written, and one nobody made is left out of the file") {
+            val opener =
+                BookChapterPayload(id = "ch1", title = "Harbour", duration = 60_000L, startTime = 0L, partTitle = "Part One")
+            val book =
+                bookPayloadFixture(id = "book1", title = "Book")
+                    .copy(chapterSource = ChapterSource.USER, chapters = [opener.copy(partOpening = PartOpening.MERGED)])
+
+            val merged = assembler.assemble(book)
+            val automatic = assembler.assemble(book.copy(chapters = [opener]))
+
+            merged.chapters
+                .shouldNotBeNull()
+                .entries
+                .single()
+                .partOpening shouldBe "MERGED"
+            SidecarJson.parseOrNull(SidecarJson.serialize(merged)) shouldBe merged
+            SidecarJson.serialize(automatic).decodeToString() shouldNotContain "partOpening"
         }
 
         test("scanner-sourced (EMBEDDED) chapters are excluded — chapters is null") {

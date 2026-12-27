@@ -23,7 +23,6 @@ import com.calypsan.listenup.client.features.discover.WithAvatarDependencies
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterReaderFace
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.CurrentChapter
-import com.calypsan.listenup.client.presentation.bookdetail.GroupedChapters
 import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -93,7 +92,6 @@ class BookChaptersGroupedTest {
         currentIndex: Int? = 6,
         chapters: List<Chapter> = book,
         canPlay: Boolean = true,
-        grouped: GroupedChapters? = chapters.groupedChapters(currentIndex),
     ) {
         composeRule.setContent {
             val rows = rowsOf(chapters, currentIndex)
@@ -107,7 +105,7 @@ class BookChaptersGroupedTest {
                         currentChapter = currentIndex?.let { current(chapters, it) },
                         canPlay = canPlay,
                         onPlayFromChapter = { plays += it },
-                        grouped = grouped,
+                        grouped = chapters.groupedChapters(currentIndex),
                     )
                 }
             }
@@ -188,18 +186,6 @@ class BookChaptersGroupedTest {
 
         divider("Play from Afterword, 10 minutes").assert(button)
         composeRule.onNodeWithText("0 chapters", substring = true, useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun `a closed list with one numbered chapter offers all chapters, without a count`() {
-        val short = book.filter { it.title in ["Credits", "Part I", "Part II"] }
-        val rows = checkNotNull(short.groupedChapters(currentIndex = null)).rows
-        render(currentIndex = null, chapters = short, grouped = GroupedChapters(rows, previewRows = rows.take(2)))
-
-        composeRule.onNodeWithText("All chapters").assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
-
-        divider("Play from Part II, 10 minutes").assertIsDisplayed()
     }
 
     @Test

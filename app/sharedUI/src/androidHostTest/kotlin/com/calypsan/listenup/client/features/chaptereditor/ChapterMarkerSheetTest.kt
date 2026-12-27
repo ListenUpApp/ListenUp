@@ -1,5 +1,12 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.client.domain.model.FeatureAvailability
+import com.calypsan.listenup.client.testing.setOptionContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -35,14 +42,18 @@ class ChapterMarkerSheetTest {
         chapterId: String = "c2",
         isNew: Boolean = false,
         name: String = "Part II",
+        chapters: List<Chapter> = this.chapters,
+        tier: ChapterMarkerTier = ChapterMarkerTier.Part,
+        partOpenings: FeatureAvailability = FeatureAvailability.Available,
     ) {
-        composeRule.setContent {
+        composeRule.setOptionContent {
             MaterialTheme {
                 ChapterMarkerSheet(
-                    edit = ChapterMarkerEdit(chapterId, ChapterMarkerTier.Part, isNew),
+                    edit = ChapterMarkerEdit(chapterId, tier, isNew),
                     initialName = name,
                     chapters = chapters,
-                    onSave = { title, startsAt -> calls += "save:$title:$startsAt" },
+                    partOpenings = partOpenings,
+                    onSave = { title, startsAt, trackBelow -> calls += "save:$title:$startsAt:${trackBelow ?: "untouched"}" },
                     onRemove = { calls += "remove" },
                     onDismiss = {},
                 )
@@ -58,7 +69,7 @@ class ChapterMarkerSheetTest {
         composeRule.onNodeWithText("Edit part").assertIsDisplayed()
         composeRule.onNodeWithText("Part II").assertIsDisplayed()
         composeRule.onNodeWithText("Part II, 0:00:01").assertIsDisplayed()
-        composeRule.onNodeWithText("Remove marker").assertIsDisplayed()
+        composeRule.onNodeWithText("Remove marker").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -75,9 +86,9 @@ class ChapterMarkerSheetTest {
         render()
 
         composeRule.onNodeWithText("Part II").performTextReplacement("  The Middle ")
-        composeRule.onNodeWithText("Save").performClick()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
 
-        calls shouldBe ["save:The Middle:c2"]
+        calls shouldBe ["save:The Middle:c2:untouched"]
     }
 
     @Test
@@ -109,16 +120,92 @@ class ChapterMarkerSheetTest {
         composeRule.onNodeWithText("Dawn").performClick()
 
         composeRule.onNodeWithText("Chapter 2, Dawn · 0:00:02").assertIsDisplayed()
-        composeRule.onNodeWithText("Save").performClick()
-        calls shouldBe ["save:Part II:c3"]
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        calls shouldBe ["save:Part II:c3:untouched"]
     }
 
     @Test
     fun `Remove marker removes it`() {
         render()
 
-        composeRule.onNodeWithText("Remove marker").performClick()
+        composeRule.onNodeWithText("Remove marker").performScrollTo().performClick()
 
         calls shouldBe ["remove"]
+    }
+
+    @Test
+    fun `the track below is Automatic until someone decides, and says whether the names match`() {
+        render()
+
+        composeRule.onNodeWithText("Automatic").assertIsSelected()
+        composeRule.onNodeWithText("Merges when the names match. They match here").assertIsDisplayed()
+
+        composeRule.onAllNodesWithText("Part II").onFirst().performTextReplacement("The Middle")
+
+        composeRule.onNodeWithText("Merges when the names match. They don’t match here").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Save carries what was chosen for the track below`() {
+        render()
+
+        composeRule.onNodeWithText("Keep as a chapter").performScrollTo().performClick()
+        composeRule.onNodeWithText("Keep as a chapter").assertIsSelected()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+
+        calls shouldBe ["save:Part II:c2:SEPARATE"]
+    }
+
+    @Test
+    fun `Automatic is the way back from a choice by hand`() {
+        render(chapters = chapters.map { if (it.id == "c2") it.copy(partOpening = PartOpening.SEPARATE) else it })
+
+        composeRule.onNodeWithText("Keep as a chapter").assertIsSelected()
+        composeRule.onNodeWithText("Automatic").performScrollTo().performClick()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+
+        calls shouldBe ["save:Part II:c2:AUTOMATIC"]
+    }
+
+    @Test
+    fun `a choice stays with its track - moving the marker starts at Automatic again`() {
+        render(chapters = chapters.map { if (it.id == "c2") it.copy(partOpening = PartOpening.MERGED) else it })
+        composeRule.onNodeWithText("Keep as a chapter").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Move").performScrollTo().performClick()
+        composeRule.onNodeWithText("Dawn").performClick()
+
+        composeRule.onNodeWithText("Automatic").assertIsSelected()
+        composeRule.onNodeWithText("Save").performScrollTo().performClick()
+        calls shouldBe ["save:Part II:c3:untouched"]
+    }
+
+    @Test
+    fun `a new part has no track below to decide on`() {
+        render(chapterId = "c3", isNew = true, name = "Dawn")
+        composeRule.onNodeWithText("Track below").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a book has no track below to decide on`() {
+        render(tier = ChapterMarkerTier.Book)
+        composeRule.onNodeWithText("Track below").assertDoesNotExist()
+    }
+
+    @Test
+    fun `on an older server Automatic stays in force, the other two are gray, and the reason explains`() {
+        render(partOpenings = FeatureAvailability.NeedsNewerServer(null, serverVersion = "0.9.21", isAdmin = true))
+
+        composeRule.onNodeWithText("Automatic").assertIsSelected()
+        composeRule.onNodeWithText("Merge into the header").assertIsNotEnabled()
+        composeRule.onNodeWithText("Keep as a chapter").assertIsNotEnabled()
+
+        composeRule.onNodeWithText("Needs a newer ListenUp server").performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Merging by hand needs a newer server").assertExists()
+        composeRule
+            .onNodeWithText("This server runs ListenUp 0.9.21. Merging by hand needs a newer version.")
+            .assertExists()
+        composeRule.onNodeWithText("Update ListenUp on the server to use merging by hand.").assertExists()
     }
 }

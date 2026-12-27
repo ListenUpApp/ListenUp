@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.core.formatSeriesSequence
+import com.calypsan.listenup.client.domain.chapter.isSameName
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookOrders
 import com.calypsan.listenup.client.domain.model.BookVisibility
@@ -80,7 +81,7 @@ internal fun BookSnapshot.toReady(ambient: BookDetailAmbient): BookDetailUiState
     val partTitle = located?.let { chapter -> grouped?.partTitleOf(chapters[chapter.index].id) }
     // "Part I · Ch. 2 · Part I" says it twice: a chapter named for its part leaves the part out.
     val current =
-        located?.copy(partTitle = partTitle?.takeUnless { it.trim().equals(located.title.trim(), ignoreCase = true) })
+        located?.copy(partTitle = partTitle?.takeUnless { isSameName(located.title, it) })
 
     val chapterRows =
         chapters.mapIndexed { index, domainChapter ->

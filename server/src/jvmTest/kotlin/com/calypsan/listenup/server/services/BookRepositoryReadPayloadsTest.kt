@@ -103,6 +103,7 @@ class BookRepositoryReadPayloadsTest :
                                     start_time = (ci * 100).toLong(),
                                     part_title = null,
                                     book_title = null,
+                                    part_opening = "AUTOMATIC",
                                 )
                                 sql.bookAudioFilesQueries.insert(
                                     book_id = bookId,

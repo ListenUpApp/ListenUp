@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A part or book title over the chapters it opens, with Edit beside it.
+/// A part or book title over the chapters it opens, with Edit beside it. A part also says what became of the track
+/// below it, and who decided that.
 ///
 /// On a server that can't keep these titles, Edit fades, the reason stands under the title, and a tap on Edit explains.
 struct ChapterMarkerHeader: View {
@@ -17,6 +18,12 @@ struct ChapterMarkerHeader: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(marker.title)
+                if let outcome = marker.trackBelow?.outcome {
+                    Text(outcome)
+                        .font(.footnote)
+                        .foregroundStyle(Color.luOnWashSecondary)
+                        .textCase(nil)
+                }
                 UnavailableReason(availability: headings)
                     .textCase(nil)
                     // Edit says it.

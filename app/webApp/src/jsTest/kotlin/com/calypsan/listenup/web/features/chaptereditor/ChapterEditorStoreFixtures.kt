@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterEditorEvent
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterEditorUiState
 import com.calypsan.listenup.client.presentation.chaptereditor.ChapterMarkerTier
@@ -14,6 +15,8 @@ fun chapterMarkerCalls(
     onRemove: (String, ChapterMarkerTier) -> Unit = { _, _ -> },
     onAcceptSuggestion: () -> Unit = {},
     onDismissSuggestion: () -> Unit = {},
+    onChooseTrackBelow: (String, PartOpening) -> Unit = { _, _ -> },
+    onTurnTrackBelow: (String) -> Unit = {},
 ): ChapterMarkerCalls =
     ChapterMarkerCalls(
         onStart = onStart,
@@ -21,6 +24,8 @@ fun chapterMarkerCalls(
         onRemove = onRemove,
         onAcceptSuggestion = onAcceptSuggestion,
         onDismissSuggestion = onDismissSuggestion,
+        onChooseTrackBelow = onChooseTrackBelow,
+        onTurnTrackBelow = onTurnTrackBelow,
     )
 
 /** A session over a state that never changes — the shape specs pass in place of the graph. */

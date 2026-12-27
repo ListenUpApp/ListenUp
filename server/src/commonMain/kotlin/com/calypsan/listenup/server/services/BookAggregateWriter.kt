@@ -328,6 +328,7 @@ internal class BookAggregateWriter(
                     start_time = ch.startTime,
                     part_title = ch.partTitle,
                     book_title = ch.bookTitle,
+                    part_opening = ch.partOpening.name,
                 )
         }
     }

@@ -29,6 +29,10 @@ struct ChapterEditRow: View {
     /// Whether the server can keep markers, and what says why when it can't.
     let headings: OptionAvailability
     let onExplainHeadings: () -> Void
+    /// Whether the server can keep what is chosen for the track below a part.
+    let partOpenings: OptionAvailability
+    /// Merges this chapter into the heading of the part it opens, or takes it out again.
+    let onTurnTrackBelow: () -> Void
 
     /// Coarse ± step, the same one every other client's rows use.
     private static let nudgeMs: Int64 = 1_000
@@ -90,6 +94,7 @@ struct ChapterEditRow: View {
                     if headings.isAvailable { onStartMarker(tier) } else { onExplainHeadings() }
                 }
             }
+            if let label = row.turnTrackBelowLabel(partOpenings) { Button(label, action: onTurnTrackBelow) }
         }
         .contextMenu { rowMenu }
         // swipe-actions-host: ChapterEditorView.swift (its `chapterList` is the `List`).
@@ -144,6 +149,9 @@ struct ChapterEditRow: View {
         Button(action: onRename) {
             Label(String(localized: "chapter_editor.rename_ios"), systemImage: "pencil")
         }
+        if let label = row.turnTrackBelowLabel(partOpenings) {
+            Button(action: onTurnTrackBelow) { Label(label, systemImage: "arrow.triangle.merge") }
+        }
         ForEach(row.startableTiers, id: \.self) { tier in
             Button { onStartMarker(tier) } label: {
                 Label(tier.startLabel, systemImage: tier.startSymbol)
@@ -187,7 +195,7 @@ struct ChapterNumberLabel: View {
                 Text(verbatim: String(number))
             } else {
                 Image(systemName: "arrow.triangle.merge")
-                    .accessibilityHidden(true)
+                    .accessibilityLabel(String(localized: "chapter_editor.merged_mark"))
             }
         }
         .font(.caption.weight(.semibold).monospacedDigit())

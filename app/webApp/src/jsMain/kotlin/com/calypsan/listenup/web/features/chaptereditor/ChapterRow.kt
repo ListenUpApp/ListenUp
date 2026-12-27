@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.chaptereditor
 
+import com.calypsan.listenup.client.presentation.chaptereditor.trackBelow
 import androidx.compose.runtime.Composable
 import com.calypsan.listenup.client.core.ChapterTimeFormat
 import com.calypsan.listenup.client.domain.model.Chapter
@@ -42,6 +43,7 @@ internal fun ChapterRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onStartMarker: (ChapterMarkerTier) -> Unit,
+    onTurnTrackBelow: () -> Unit,
 ) {
     val chapter = numbered.chapter
     Div(attrs = {
@@ -100,7 +102,14 @@ internal fun ChapterRow(
                 pressed = isLocked,
                 onClick = onToggleLock,
             )
-            ChapterRowMenu(chapter, onRename, onStartMarker, onInsertBelow, onDelete)
+            ChapterRowMenu(
+                chapter = chapter,
+                onRename = onRename,
+                onTurnTrackBelow = onTurnTrackBelow,
+                onStartMarker = onStartMarker,
+                onInsertBelow = onInsertBelow,
+                onDelete = onDelete,
+            )
         }
     }
 }
@@ -109,7 +118,12 @@ internal fun ChapterRow(
 @Composable
 internal fun ChapterNumberOrMerge(number: Int?) {
     Span(attrs = { classes("chr-n") }) {
-        if (number == null) Icon(WebIcon.Merge, size = MERGE_MARK_SIZE) else Text(number.toString())
+        if (number == null) {
+            Icon(WebIcon.Merge, size = MERGE_MARK_SIZE)
+            Span(attrs = { classes("sr-only") }) { Text("Merged into the part’s header") }
+        } else {
+            Text(number.toString())
+        }
     }
 }
 
@@ -121,6 +135,7 @@ internal fun ChapterNumberOrMerge(number: Int?) {
 private fun ChapterRowMenu(
     chapter: Chapter,
     onRename: () -> Unit,
+    onTurnTrackBelow: () -> Unit,
     onStartMarker: (ChapterMarkerTier) -> Unit,
     onInsertBelow: () -> Unit,
     onDelete: () -> Unit,
@@ -129,6 +144,10 @@ private fun ChapterRowMenu(
         items =
             buildList {
                 add(MenuAction("Rename chapter", WebIcon.Pencil, onRename))
+                chapter.trackBelow()?.let { track ->
+                    val label = if (track.isMerged) "Keep as its own chapter" else "Merge into part header"
+                    add(MenuAction(label, WebIcon.Merge, onTurnTrackBelow))
+                }
                 if (chapter.partTitle == null) {
                     add(MenuAction("Start a part here", WebIcon.Bookmark, { onStartMarker(ChapterMarkerTier.Part) }))
                 }

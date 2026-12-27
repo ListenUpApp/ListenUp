@@ -1,3 +1,4 @@
+import ListenupContract
 import Shared
 import Testing
 @testable import ListenUp
@@ -100,7 +101,8 @@ struct BookGroupedChaptersTests {
 
     /// ⛔ Through `init(_:)` and the real row mapping, every value distinct, so a swapped field fails.
     @Test func everySharedFieldLandsInItsNativeField() {
-        let chapter = Chapter(id: "c", title: "Dawn", duration: 1, startTime: 2, partTitle: nil, bookTitle: nil)
+        let chapter = Chapter(id: "c", title: "Dawn", duration: 1, startTime: 2, partTitle: nil,
+                              bookTitle: nil, partOpening: .automatic)
         let shared = GroupedChapters(
             rows: [
                 ChapterOutlineRowBookHeader(title: "Book One", chapterId: "b", startMs: 3),
@@ -130,9 +132,14 @@ struct BookGroupedChaptersTests {
     }
 
     @Test func inAPartsOwnTrackTheResumeLineIsItsName() {
-        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Part One", startMs: 0, elapsedInChapterMs: 0,
-                                         partTitle: "Part One")
+        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Part One", startMs: 0, elapsedInChapterMs: 0)
         #expect(ResumeUnit.chapterText(chapter) == "Part One")
+    }
+
+    @Test func inATrackMergedByHandTheResumeLineIsThePartAndItsOwnName() {
+        let chapter = BookCurrentChapter(index: 2, number: nil, title: "Dawn", startMs: 0, elapsedInChapterMs: 0,
+                                         partTitle: "The First Part")
+        #expect(ResumeUnit.chapterText(chapter) == "The First Part · Dawn")
     }
 
     @Test func aChapterOutsideAnyPartReadsAsItAlwaysHas() {

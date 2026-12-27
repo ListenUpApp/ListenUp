@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.ChapterInput
 import com.calypsan.listenup.client.domain.model.Chapter
 
@@ -124,9 +125,18 @@ internal fun List<Chapter>.withBookMarker(
     title: String,
 ): List<Chapter> = title.asMarkerName()?.let { name -> updated(chapterId) { it.copy(bookTitle = name) } } ?: this
 
-/** Clears [chapterId]'s Part marker. Its chapters join the group before them. */
+/** Chooses whether [chapterId] is shown as the header of the part it opens. Nothing to choose when it opens none. */
+internal fun List<Chapter>.withPartOpening(
+    chapterId: String,
+    opening: PartOpening,
+): List<Chapter> = updated(chapterId) { if (it.partTitle == null) it else it.copy(partOpening = opening) }
+
+/**
+ * Clears [chapterId]'s Part marker, and with it what was chosen for the chapter. Its chapters join the group before
+ * them.
+ */
 internal fun List<Chapter>.withoutPartMarker(chapterId: String): List<Chapter> =
-    updated(chapterId) { it.copy(partTitle = null) }
+    updated(chapterId) { it.copy(partTitle = null, partOpening = PartOpening.AUTOMATIC) }
 
 /** Clears [chapterId]'s Book marker. Its chapters join the group before them. */
 internal fun List<Chapter>.withoutBookMarker(chapterId: String): List<Chapter> =
@@ -134,7 +144,8 @@ internal fun List<Chapter>.withoutBookMarker(chapterId: String): List<Chapter> =
 
 /**
  * Moves the Part marker from [chapterId] to [toChapterId], keeping its name: this is "move where the
- * part begins", the honest form of dragging a chapter under one.
+ * part begins", the honest form of dragging a chapter under one. What was chosen for the first chapter was about
+ * that one, so the other starts at Automatic.
  *
  * Refused onto a chapter already opening a part, which would silently swallow that part.
  */

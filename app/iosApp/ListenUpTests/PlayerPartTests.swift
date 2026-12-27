@@ -17,7 +17,7 @@ private func part(
 private func chapter(_ number: Int, startMs: Int64, durationMs: Int64) -> Chapter {
     Chapter(
         id: "c\(number)", title: "Chapter \(number)", duration: durationMs, startTime: startMs,
-        partTitle: nil, bookTitle: nil)
+        partTitle: nil, bookTitle: nil, partOpening: .automatic)
 }
 
 /// The part spans the second and third of four chapters.

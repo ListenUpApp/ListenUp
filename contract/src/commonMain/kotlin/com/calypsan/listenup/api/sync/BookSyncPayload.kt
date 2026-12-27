@@ -2,6 +2,7 @@ package com.calypsan.listenup.api.sync
 
 import com.calypsan.listenup.api.dto.match.ExternalRef
 import com.calypsan.listenup.api.dto.match.LastMatch
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldProvenanceMapSerializer
@@ -219,6 +220,7 @@ data class BookDocumentPayload(
  * individual audio file). `duration` lets clients render progress bars without
  * computing the next chapter's `startTime`.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @SerialName("BookChapterPayload")
 data class BookChapterPayload(
@@ -235,6 +237,12 @@ data class BookChapterPayload(
     @SerialName("partTitle") val partTitle: String? = null,
     /** The name of the Book this chapter OPENS, or null. May co-occur with [partTitle]. */
     @SerialName("bookTitle") val bookTitle: String? = null,
+    /**
+     * How this chapter is shown when it opens a part. Left out while nobody has chosen, as for nearly every chapter
+     * of a library; no app ever required the key.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("partOpening") val partOpening: PartOpening = PartOpening.AUTOMATIC,
 )
 
 /**

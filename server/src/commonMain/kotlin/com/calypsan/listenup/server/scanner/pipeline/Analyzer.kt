@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.scanner.pipeline
 
+import com.calypsan.listenup.api.dto.partOpeningNamed
 import com.calypsan.listenup.api.dto.scanner.AnalyzedBook
 import com.calypsan.listenup.api.dto.scanner.BookChapterSource
 import com.calypsan.listenup.api.dto.scanner.CandidateBook
@@ -898,6 +899,7 @@ private fun ListenUpSidecar.toCuration(): SidecarCuration =
                             // the whole book's curation over one empty string would be the worse answer.
                             partTitle = entry.partTitle?.takeIf(String::isNotBlank),
                             bookTitle = entry.bookTitle?.takeIf(String::isNotBlank),
+                            partOpening = partOpeningNamed(entry.partOpening),
                         )
                     }
                 },

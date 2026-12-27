@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import MediaPlayer
+import ListenupContract
 import Shared
 import Testing
 @testable import ListenUp
@@ -94,7 +95,8 @@ struct SystemIntegrationSessionTests {
         info = NowPlayingInfo.chapterScoped(
             title: "The Way of Kings", artist: "Prelude", bookPositionMs: 5_000,
             chapters: [
-                Chapter(id: "c1", title: "Prelude", duration: 60_000, startTime: 0, partTitle: nil, bookTitle: nil)
+                Chapter(id: "c1", title: "Prelude", duration: 60_000, startTime: 0, partTitle: nil,
+                        bookTitle: nil, partOpening: .automatic)
             ],
             bookDurationMs: 60_000, rate: 1.0, artworkPath: nil
         )
@@ -174,7 +176,7 @@ struct SystemIntegrationTests {
 
     private func chapter(_ index: Int, _ title: String, part: String? = nil) -> Chapter {
         Chapter(id: "c\(index)", title: title, duration: 60_000, startTime: Int64(index) * 60_000, partTitle: part,
-                bookTitle: nil)
+                bookTitle: nil, partOpening: .automatic)
     }
 
     /// The system counts the chapters every screen counts; a part's own track has no number, so it is given none.

@@ -214,7 +214,8 @@ func validatedChapter(number: Int32, title: String, of count: Int32) -> Validate
     ValidatedChapter(
         bookId: BookId(value: "b1"),
         number: number,
-        chapter: Chapter(id: "c\(number)", title: title, duration: 1_000, startTime: 0, partTitle: nil, bookTitle: nil),
+        chapter: Chapter(id: "c\(number)", title: title, duration: 1_000, startTime: 0, partTitle: nil,
+                         bookTitle: nil, partOpening: .automatic),
         chapterCount: count
     )
 }

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.repository
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.test.fake.serverRunning
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.BookContributorInput
@@ -519,6 +520,55 @@ class BookEditRepositoryOfflineTest :
                     shown.partTitle.shouldBeNull()
                     shown.bookTitle.shouldBeNull()
                     db.singleQueuedBooksOp().decodeMutation() shouldBe BookMutation.SetChapters([plain])
+                } finally {
+                    db.close()
+                }
+            }
+        }
+
+        test("a choice for the track below a part shows at once, and an edit that says nothing about it leaves it") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                try {
+                    val bookId = BookId("book1")
+                    db.seedBook(bookId, title = "Book")
+                    val repo = db.bookEditRepository()
+                    val opener = ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1000, partTitle = "Part I")
+
+                    val _ = repo.setBookChapters(bookId, [opener.copy(partOpening = PartOpening.MERGED)])
+                    db
+                        .chapterDao()
+                        .getChaptersForBook(bookId)
+                        .single()
+                        .partOpening shouldBe PartOpening.MERGED
+
+                    val _ = repo.setBookChapters(bookId, [opener.copy(title = "First")])
+                    val renamed = db.chapterDao().getChaptersForBook(bookId).single()
+                    renamed.title shouldBe "First"
+                    renamed.partOpening shouldBe PartOpening.MERGED
+                } finally {
+                    db.close()
+                }
+            }
+        }
+
+        test("a server too old to keep the choice still gets the chapters and the part titles") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                try {
+                    val bookId = BookId("book1")
+                    db.seedBook(bookId, title = "Book")
+                    val repo = db.bookEditRepository(server = FakeServerSupport(serverRunning("0.9.21")))
+                    val opener = ChapterInput(id = "ch1", title = "One", startTime = 0, duration = 1000, partTitle = "Part I")
+
+                    val _ = repo.setBookChapters(bookId, [opener.copy(partOpening = PartOpening.MERGED)])
+
+                    db
+                        .chapterDao()
+                        .getChaptersForBook(bookId)
+                        .single()
+                        .partOpening shouldBe PartOpening.AUTOMATIC
+                    db.singleQueuedBooksOp().decodeMutation() shouldBe BookMutation.SetChapters([opener])
                 } finally {
                     db.close()
                 }

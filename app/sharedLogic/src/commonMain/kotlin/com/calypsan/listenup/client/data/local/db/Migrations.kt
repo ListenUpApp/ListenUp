@@ -880,6 +880,21 @@ internal val MIGRATION_37_38 =
         }
     }
 
+/**
+ * v38 → v39: `chapters.partOpening`, whether a chapter is shown as the header of the part it opens. Non-destructive by
+ * construction: one column that starts at AUTOMATIC, which is what every chapter was.
+ *
+ * The `books` cursor is rewound as in [MIGRATION_37_38], and for the same reason: an older app read past the choices
+ * already made, and its numbers would differ from every other device's until the book's next change.
+ */
+internal val MIGRATION_38_39 =
+    object : Migration(38, 39) {
+        override suspend fun migrate(connection: SQLiteConnection) {
+            connection.executeDdl("ALTER TABLE `chapters` ADD COLUMN `partOpening` TEXT NOT NULL DEFAULT 'AUTOMATIC'")
+            connection.executeDdl("DELETE FROM `sync_cursor` WHERE `domainName` = 'books'")
+        }
+    }
+
 /** Creates the index Room expects for an `@Index` on [column] of [table]. */
 private suspend fun SQLiteConnection.createIndex(
     table: String,

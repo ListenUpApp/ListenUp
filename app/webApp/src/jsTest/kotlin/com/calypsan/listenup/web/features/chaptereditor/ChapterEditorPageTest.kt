@@ -1,5 +1,6 @@
 package com.calypsan.listenup.web.features.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
 import org.w3c.dom.events.KeyboardEventInit
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.pointerevents.PointerEventInit
@@ -171,6 +172,17 @@ private fun rowAction(
         ?.filterIsInstance<HTMLButtonElement>()
         ?.firstOrNull { it.getAttribute("aria-label") == label }
 
+/** The first marker row's [label] button. */
+private fun markerButton(
+    host: HTMLElement,
+    label: String,
+): HTMLButtonElement =
+    markerRows(host)[0]
+        .querySelectorAll("button")
+        .asList()
+        .filterIsInstance<HTMLButtonElement>()
+        .first { it.textContent == label }
+
 /** Opens row [index]'s menu and returns its [label] item, or null when the menu does not offer one. */
 private suspend fun rowMenuItem(
     host: HTMLElement,
@@ -274,7 +286,7 @@ class ChapterEditorPageTest :
             val host = page(editingChapters(chapters = chapters))
 
             host.querySelector(".ched-sub")?.textContent shouldContain "2 chapters"
-            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1", "", "1"]
+            rows(host).map { it.querySelector(".chr-n")?.textContent } shouldContainExactly ["1", "Merged into the part’s header", "1"]
             rows(host).map { it.querySelectorAll(".chr-n svg").length } shouldContainExactly [0, 1, 0]
             rows(host).map { it.querySelectorAll(".chr-acts button").length }.distinct().size shouldBe 1
         }
@@ -734,7 +746,7 @@ class ChapterEditorPageTest :
             host.querySelector(".ched-suggest").shouldBeNull()
         }
 
-        test("a marker is a row above the chapter carrying it, with its three actions") {
+        test("a marker is a row above the chapter carrying it, with its actions") {
             val host = page(editingChapters(chapters = markedChapters()))
 
             markerRows(host).map { it.querySelector(".chm-t")?.textContent } shouldContainExactly
@@ -749,8 +761,81 @@ class ChapterEditorPageTest :
                 list.indexOf("The First Part") shouldBeLessThan list.indexOf("Dawn")
                 list.indexOf("Credits") shouldBeLessThan list.indexOf("The First Part")
             }
-            markerRows(host)[0].querySelectorAll("button").asList().map { it.textContent?.trim() } shouldContainExactly
-                ["Rename", "Move", "Remove marker"]
+            markerRows(host).map { row -> row.querySelectorAll("button").asList().map { it.textContent?.trim() } } shouldContainExactly
+                [["Track below: Automatic", "Rename", "Move", "Remove marker"], ["Rename", "Move", "Remove marker"]]
+        }
+
+        test("a part says what became of the track below it, and who decided") {
+            val track = chapter("c1", "Part One").copy(partTitle = "Part One")
+            val host =
+                page(
+                    editingChapters(
+                        chapters =
+                            [
+                                track,
+                                track.copy(id = "c2", title = "Dawn", partOpening = PartOpening.MERGED),
+                                track.copy(id = "c3", partOpening = PartOpening.SEPARATE),
+                                track.copy(id = "c4", title = "Dusk"),
+                            ],
+                    ),
+                )
+
+            markerRows(host).map { it.querySelector(".chm-d")?.textContent } shouldContainExactly
+                [
+                    "Merged with track below · Automatic",
+                    "Merged with track below · Set by hand",
+                    "Track below kept separate · Set by hand",
+                    null,
+                ]
+        }
+
+        test("the track below is chosen from a menu that shows what is set and says what it does") {
+            val chosen = mutableListOf<Pair<String, PartOpening>>()
+            val host =
+                page(
+                    editingChapters(chapters = markedChapters()),
+                    markers = chapterMarkerCalls(onChooseTrackBelow = { id, choice -> chosen += id to choice }),
+                )
+
+            labelled(host, "Track below: Automatic").shouldNotBeNull().click()
+            awaitFrame()
+            val menu = host.querySelector(".chm [role=menu]").shouldNotBeNull()
+            val items = menu.querySelectorAll("[role=menuitemradio]").asList().filterIsInstance<HTMLButtonElement>()
+
+            items.map { it.textContent?.trim() to it.getAttribute("aria-checked") } shouldContainExactly
+                ["Automatic" to "true", "Merge into header" to "false", "Keep as chapter" to "false"]
+            val noteId = menu.getAttribute("aria-describedby").shouldNotBeNull()
+            menu.querySelector("#$noteId")?.textContent shouldBe
+                "Automatic merges when the names match. The track keeps its place. Skipping and the sleep timer still stop at it."
+
+            items[2].click()
+            chosen shouldContainExactly ["c2" to PartOpening.SEPARATE]
+        }
+
+        test("a track's own menu turns it round: into the part's header, or out of it again") {
+            val turned = mutableListOf<String>()
+            val merged = markedChapters().map { if (it.id == "c2") it.copy(title = "The First Part") else it }
+            val calls = chapterMarkerCalls(onTurnTrackBelow = { turned += it })
+
+            val apart = page(editingChapters(chapters = markedChapters()), markers = calls)
+            rowMenuItem(apart, 1, "Merge into part header").shouldNotBeNull().click()
+            val together = page(editingChapters(chapters = merged), markers = calls)
+            rowMenuItem(together, 1, "Keep as its own chapter").shouldNotBeNull().click()
+
+            turned shouldContainExactly ["c2", "c2"]
+            rowMenuItem(apart, 0, "Merge into part header").shouldBeNull()
+        }
+
+        test("the merge mark is spoken, since it stands where a number would be read") {
+            val host = page(editingChapters(chapters = [chapter("c1", "Part One").copy(partTitle = "Part One")]))
+
+            rows(host)[0].querySelector(".chr-n .sr-only")?.textContent shouldBe "Merged into the part’s header"
+        }
+
+        test("the timeline counts nothing when every chapter is shown as a part's header") {
+            val host = page(editingChapters(chapters = [chapter("c1", "Part One").copy(partTitle = "Part One")]))
+
+            host.querySelector(".ctl-lane")?.getAttribute("aria-label") shouldBe "Chapter timeline"
         }
 
         test("a chapter opening both tiers draws the book above the part") {
@@ -803,12 +888,7 @@ class ChapterEditorPageTest :
         test("a marker cannot be renamed to nothing") {
             val host = page(editingChapters(chapters = markedChapters()))
 
-            markerRows(host)[0]
-                .querySelectorAll("button")
-                .asList()
-                .filterIsInstance<HTMLButtonElement>()
-                .first()
-                .click()
+            markerButton(host, "Rename").click()
             awaitFrame()
             val field = host.querySelector("#ced-marker-name") as HTMLInputElement
             field.value = "   "
@@ -826,11 +906,7 @@ class ChapterEditorPageTest :
                     markers = chapterMarkerCalls(onSave = { id, tier, title, to -> saves += listOf(id, tier, title, to) }),
                 )
 
-            markerRows(host)[0]
-                .querySelectorAll("button")
-                .asList()
-                .filterIsInstance<HTMLButtonElement>()[1]
-                .click()
+            markerButton(host, "Move").click()
             awaitFrame()
 
             val dialog =
@@ -865,11 +941,7 @@ class ChapterEditorPageTest :
                     markers = chapterMarkerCalls(onRemove = { id, tier -> removed += id to tier }),
                 )
 
-            markerRows(host)[0]
-                .querySelectorAll("button")
-                .asList()
-                .filterIsInstance<HTMLButtonElement>()[2]
-                .click()
+            markerButton(host, "Remove marker").click()
             awaitFrame()
 
             removed shouldContainExactly ["c2" to ChapterMarkerTier.Part]

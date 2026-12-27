@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.sidecar
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldSourceKind
@@ -99,6 +100,7 @@ class SidecarAssembler {
                         startMs = chapter.startTime,
                         partTitle = chapter.partTitle,
                         bookTitle = chapter.bookTitle,
+                        partOpening = chapter.partOpening.takeIf { it != PartOpening.AUTOMATIC }?.name,
                     )
                 },
             bookTierLabel = book.bookTierLabel,

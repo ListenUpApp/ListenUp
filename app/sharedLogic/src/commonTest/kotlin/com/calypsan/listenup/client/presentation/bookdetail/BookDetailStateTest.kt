@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.bookdetail
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.domain.model.LoadedBook
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.client.TestData
@@ -109,6 +110,32 @@ class BookDetailStateTest :
                     title shouldBe "Part I"
                     number shouldBe null
                 }
+            }
+
+            test("a track with a name of its own, merged by hand, still names the part it is shown as") {
+                val chapters =
+                    TestData.chapters(count = 4, chapterDuration = 900_000L).mapIndexed { i, c ->
+                        if (i == 1) c.copy(title = "Dawn", partTitle = "Part I", partOpening = PartOpening.MERGED) else c
+                    }
+
+                val ready = snapshot(chapters = chapters, position = position(1_000_000L)).toReady(BookDetailAmbient())
+
+                ready.currentChapter.shouldNotBeNull().run {
+                    partTitle shouldBe "Part I"
+                    title shouldBe "Dawn"
+                    number shouldBe null
+                }
+            }
+
+            test("a name that differs from its part's only in its dash or capitals is not said twice") {
+                val chapters =
+                    TestData.chapters(count = 4, chapterDuration = 900_000L).mapIndexed { i, c ->
+                        if (i == 1) c.copy(title = "PART ONE \u2013 Dawn", partTitle = "Part One - Dawn") else c
+                    }
+
+                val ready = snapshot(chapters = chapters, position = position(1_000_000L)).toReady(BookDetailAmbient())
+
+                ready.currentChapter.shouldNotBeNull().partTitle shouldBe null
             }
 
             test("a chapter named for its part is that part's header, and is not in the count") {

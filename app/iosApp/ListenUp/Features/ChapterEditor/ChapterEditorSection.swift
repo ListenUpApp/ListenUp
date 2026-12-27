@@ -15,6 +15,39 @@ struct EditorMarker: Equatable {
     let chapterId: String
     let tier: MarkerTier
     let title: String
+    /// What became of the track below, when this is a part.
+    var trackBelow: TrackBelowState?
+}
+
+/// What can be set for the track below a part. The observer is the only place that turns this into Kotlin's
+/// `PartOpening`.
+enum TrackBelowChoice: CaseIterable {
+    case automatic
+    case merged
+    case separate
+
+    var label: String {
+        switch self {
+        case .automatic: String(localized: "chapter_editor.track_below_automatic")
+        case .merged: String(localized: "chapter_editor.track_below_merge_ios")
+        case .separate: String(localized: "chapter_editor.track_below_keep_ios")
+        }
+    }
+}
+
+/// The track below a part as it stands: what is set, and whether it is shown as the part's heading.
+struct TrackBelowState: Equatable {
+    let choice: TrackBelowChoice
+    let isMerged: Bool
+
+    /// What became of the track and who decided it; nil where nothing did, because Automatic found no matching name.
+    var outcome: String? {
+        switch choice {
+        case .automatic: isMerged ? String(localized: "chapter_editor.part_merged_automatic") : nil
+        case .merged: String(localized: "chapter_editor.part_merged_by_hand")
+        case .separate: String(localized: "chapter_editor.part_separate_by_hand")
+        }
+    }
 }
 
 /// One line of the shared outline as a native value, so sectioning needs no bridged object.
@@ -110,6 +143,16 @@ extension EditableChapterRow {
     /// so it stays away; the row's menu shows it grayed instead.
     func swipeTiers(_ headings: OptionAvailability) -> [MarkerTier] {
         headings.isAvailable ? startableTiers.filter { $0 == .part } : []
+    }
+
+    /// The one step that merges this chapter into the heading of the part it opens, or takes it out again. Nil when it
+    /// opens none, and while the server can't keep the choice. HIG, Context menus: "Hide unavailable menu items, don't
+    /// dim them."
+    func turnTrackBelowLabel(_ partOpenings: OptionAvailability) -> String? {
+        guard partOpenings.isAvailable, let trackBelow else { return nil }
+        return trackBelow.isMerged
+            ? String(localized: "chapter_editor.keep_as_chapter_ios")
+            : String(localized: "chapter_editor.merge_into_part_ios")
     }
 
     /// Whether this chapter already opens `tier`, which is what rules it out as a place to move to.

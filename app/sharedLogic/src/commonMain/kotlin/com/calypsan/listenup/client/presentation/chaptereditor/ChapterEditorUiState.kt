@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineFileBoundary
 import com.calypsan.listenup.api.error.AppError
@@ -43,6 +44,8 @@ sealed interface ChapterEditorUiState {
      *   dismisses it; null when there is nothing to offer, or the server can't keep parts.
      * @property headings whether the server can keep part and book titles. While it can't, no marker can be started,
      *   renamed, moved or removed.
+     * @property partOpenings whether the server can keep what is chosen for the track below a part. While it can't, that
+     *   stays Automatic, which needs no server.
      */
     data class Editing(
         val bookTitle: String,
@@ -58,6 +61,7 @@ sealed interface ChapterEditorUiState {
         val fileBoundaries: List<TimelineFileBoundary> = [],
         val partSuggestion: PartSuggestion? = null,
         val headings: FeatureAvailability = FeatureAvailability.Available,
+        val partOpenings: FeatureAvailability = FeatureAvailability.Available,
     ) : ChapterEditorUiState {
         /** True when the book has no chapters at all — the "never stranded" empty state. */
         val isEmpty: Boolean get() = chapters.isEmpty()
@@ -79,6 +83,16 @@ sealed interface ChapterEditorUiState {
             tier: ChapterMarkerTier,
             tierWord: String,
         ): String = chapters.defaultMarkerTitle(chapterId, tier, tierWord)
+
+        /** What becomes of the track below the part [chapterId] opens, or null when it opens none. */
+        fun trackBelow(chapterId: String): TrackBelow? = chapters.firstOrNull { it.id == chapterId }?.trackBelow()
+
+        /** What would become of [chapterId] as the track below a part called [partTitle], with [choice] set. */
+        fun trackBelowIf(
+            chapterId: String,
+            partTitle: String,
+            choice: PartOpening,
+        ): TrackBelow? = chapters.trackBelowIf(chapterId, partTitle, choice)
     }
 
     /**

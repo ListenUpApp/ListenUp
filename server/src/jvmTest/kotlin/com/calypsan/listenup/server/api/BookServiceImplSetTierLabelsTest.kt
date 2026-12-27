@@ -2,6 +2,7 @@
 
 package com.calypsan.listenup.server.api
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.ChapterInput
 import com.calypsan.listenup.api.dto.auth.SessionId
 import com.calypsan.listenup.api.dto.auth.UserId
@@ -171,7 +172,49 @@ class BookServiceImplSetTierLabelsTest :
                 }
             }
         }
+
+        test("a choice for the track below a part is stored, and an edit that says nothing about it keeps it") {
+            withTierRig { service, repo ->
+                repo.upsert(bookFixture(id = "b1"))
+                val chosen = [HARBOUR.copy(partOpening = PartOpening.MERGED), LAMPLIGHT]
+                service.setBookChapters(BookId("b1"), chosen).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                repo.openings() shouldBe [PartOpening.MERGED, PartOpening.AUTOMATIC]
+
+                // From an older app, or from a device that was offline when the choice was made.
+                val stale = [HARBOUR.copy(title = "The Harbour", partTitle = "Part 1"), LAMPLIGHT.copy(startTime = 400_000L)]
+                service.setBookChapters(BookId("b1"), stale).shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                repo.openings() shouldBe [PartOpening.MERGED, PartOpening.AUTOMATIC]
+            }
+        }
+
+        test("a choice goes back to Automatic by hand, and when its chapter opens no part any more") {
+            withTierRig { service, repo ->
+                repo.upsert(bookFixture(id = "b1"))
+                val kept = [HARBOUR.copy(partOpening = PartOpening.SEPARATE), LAMPLIGHT]
+                val _ = service.setBookChapters(BookId("b1"), kept)
+
+                val byHand = [HARBOUR.copy(partOpening = PartOpening.AUTOMATIC), LAMPLIGHT]
+                val _ = service.setBookChapters(BookId("b1"), byHand)
+                repo.openings() shouldBe [PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+
+                val _ = service.setBookChapters(BookId("b1"), kept)
+                val moved = [HARBOUR.copy(partTitle = null), LAMPLIGHT.copy(partTitle = "Part One")]
+                val _ = service.setBookChapters(BookId("b1"), moved)
+                repo.openings() shouldBe [PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+
+                val _ = service.setBookChapters(BookId("b1"), [HARBOUR, LAMPLIGHT])
+                repo.openings() shouldBe [PartOpening.AUTOMATIC, PartOpening.AUTOMATIC]
+            }
+        }
     })
+
+private val HARBOUR =
+    ChapterInput(id = "ch-1", title = "Harbour", startTime = 0L, duration = 300_000L, partTitle = "Part One")
+
+private val LAMPLIGHT = ChapterInput(id = "ch-2", title = "Lamplight", startTime = 300_000L, duration = 900_000L)
+
+private suspend fun BookRepository.openings(): List<PartOpening> = findById(BookId("b1"))!!.chapters.map { it.partOpening }
 
 /**
  * Stands up the real service over a real in-memory database.

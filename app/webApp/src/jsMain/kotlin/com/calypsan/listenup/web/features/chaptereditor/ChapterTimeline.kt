@@ -177,7 +177,7 @@ private fun DetailLane(
     val end = lane.geometry.windowEndMs
     Div(attrs = {
         classes("ctl-lane")
-        attr(ARIA_LABEL, "Chapter timeline showing ${ChapterNumbers.of(state.chapters).count} chapters")
+        attr(ARIA_LABEL, laneDescription(ChapterNumbers.of(state.chapters).count))
         ref { element -> laneGestures(element, live) }
     }) {
         state.fileBoundaries.forEach { file ->
@@ -429,3 +429,7 @@ private class LaneDrag(
         push(measured.zoomed(step, (notch.clientX - rect.left).toFloat(), live.duration.value))
     }
 }
+
+/** What the lane shows, without a count where there is none: a book of merged parts alone. */
+private fun laneDescription(chapterCount: Int): String =
+    if (chapterCount == 0) "Chapter timeline" else "Chapter timeline showing $chapterCount chapters"

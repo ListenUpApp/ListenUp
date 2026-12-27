@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.scanner.pipeline
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.scanner.AnalyzedBook
 import com.calypsan.listenup.api.dto.scanner.CandidateBook
@@ -290,6 +291,13 @@ class AnalyzerListenUpSidecarTest :
                                                     startMs = 0L,
                                                     partTitle = "   ",
                                                     bookTitle = "Book One",
+                                                    partOpening = "folded",
+                                                ),
+                                                SidecarChapter(
+                                                    title = "Harbour",
+                                                    startMs = 1L,
+                                                    partTitle = "Part One",
+                                                    partOpening = "merged",
                                                 ),
                                             ],
                                         bookTierLabel = "",
@@ -303,9 +311,10 @@ class AnalyzerListenUpSidecarTest :
 
                         val curation = book.sidecarCuration
                         curation.shouldNotBeNull()
-                        val userChapter = curation.userChapters.shouldNotBeNull().single()
+                        val userChapter = curation.userChapters.shouldNotBeNull().first()
                         userChapter.partTitle shouldBe null
                         userChapter.bookTitle shouldBe "Book One"
+                        curation.userChapters?.map { it.partOpening } shouldBe [null, PartOpening.MERGED]
                         curation.bookTierLabel shouldBe null
                         curation.partTierLabel shouldBe "Sequence"
                     }

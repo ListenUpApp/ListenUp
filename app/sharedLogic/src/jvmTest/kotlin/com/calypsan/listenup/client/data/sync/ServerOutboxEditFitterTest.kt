@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.sync
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.UserPreferencesService
 import com.calypsan.listenup.api.contractJson
 import com.calypsan.listenup.api.dto.BookMutation
@@ -390,6 +391,22 @@ class ServerOutboxEditFitterTest :
                 val _ = queue.drain()
 
                 sent.map { it.payload } shouldContainExactly ["not json"]
+            }
+        }
+
+        test("chapters that waited go without a choice the server can't keep, with their titles, and the book is read again") {
+            edits(serverRunning("0.9.21")) {
+                val opener = ChapterInput(id = "c1", title = "One", startTime = 0, duration = 10, partTitle = "Part I")
+                waiting(
+                    OutboxChannels.Books,
+                    "b1",
+                    BookMutation.SetChapters([opener.copy(partOpening = PartOpening.SEPARATE)]),
+                )
+
+                val _ = queue.drain()
+
+                sentOn(OutboxChannels.Books) shouldContainExactly [BookMutation.SetChapters([opener])]
+                owedRereads() shouldContainExactly ["books"]
             }
         }
     })

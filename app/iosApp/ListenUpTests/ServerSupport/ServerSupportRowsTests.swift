@@ -238,12 +238,43 @@ struct ServerSupportRowsTests {
         try await expectExplains(hosted, edit, value: nil)
     }
 
+    private func editPart(_ choice: TrackBelowChoice, _ partOpenings: OptionAvailability) async -> HostedView {
+        var opener = chapter
+        opener.partTitle = "Part One"
+        opener.trackBelow = TrackBelowState(choice: choice, isMerged: false)
+        return await hosted(
+            ChapterMarkerSheet(
+                edit: MarkerEdit(chapterId: "c1", tier: .part, name: "Part One", isNew: false), chapters: [opener],
+                headings: .available, partOpenings: partOpenings, onSave: { _, _, _ in }, onRemove: {}
+            ),
+            dynamicTypeSize: .accessibility5, height: 1_600
+        )
+    }
+
+    /// At the largest text the value goes under the name, so the row is as tall as the lines in it.
+    @Test func theTrackBelowIsWholeAtTheLargestText() async throws {
+        let hosted = await editPart(.separate, .available)
+        defer { hosted.close() }
+        let row = try #require(
+            hosted.stop(labelled: String(localized: "chapter_editor.track_below_ios")), "\(hosted.tree)")
+        #expect(row.value == TrackBelowChoice.separate.label, "\(row)")
+        #expect(row.frame.height >= 3 * TapTarget.minimum, "\(row)")
+    }
+
+    @Test func theTrackBelowExplainsAtTheLargestText() async throws {
+        let hosted = await editPart(.automatic, Self.old)
+        defer { hosted.close() }
+        try await expectExplains(
+            hosted, String(localized: "chapter_editor.track_below_ios"), value: TrackBelowChoice.automatic.label
+        )
+    }
+
     /// Support can go while the sheet is open. Closing it then would lose the typed name without a word.
     @Test func savingATitleTheServerCannotKeepExplainsAndSavesNothing() async {
         var saves = 0
         let hosted = await hosted(ChapterMarkerSheet(
             edit: MarkerEdit(chapterId: "c1", tier: .part, name: "Part One", isNew: true), chapters: [chapter],
-            headings: Self.old, onSave: { _, _ in saves += 1 }, onRemove: {}
+            headings: Self.old, onSave: { _, _, _ in saves += 1 }, onRemove: {}
         ))
         defer { hosted.close() }
         #expect(hosted.activate(labelled: String(localized: "common.save")), "\(hosted.tree)")

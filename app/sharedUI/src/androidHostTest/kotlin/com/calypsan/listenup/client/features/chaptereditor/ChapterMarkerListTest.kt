@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.chaptereditor
 
+import com.calypsan.listenup.api.dto.PartOpening
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,6 +128,37 @@ class ChapterMarkerListTest {
 
         text("Dawn").assertIsDisplayed()
         text("The First Part").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a part says what became of the track below it, and who decided`() {
+        val track = Chapter(id = "c1", title = "Part One", duration = 15_000L, startTime = 0L, partTitle = "Part One")
+        render(
+            chapters =
+                [
+                    track,
+                    track.copy(id = "c2", startTime = 15_000L, title = "Dawn", partOpening = PartOpening.MERGED),
+                    track.copy(id = "c3", startTime = 30_000L, partOpening = PartOpening.SEPARATE),
+                ],
+        )
+
+        text("Merged with track below · Automatic").assertIsDisplayed()
+        text("Merged with track below · Set by hand").assertIsDisplayed()
+        text("Track below kept separate · Set by hand").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a part whose track simply isn't named after it says nothing about it`() {
+        render()
+
+        composeRule.onNodeWithText("rack below", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the merge mark is spoken, since it stands where a number would be read`() {
+        render(chapters = marked.map { if (it.id == "c2") it.copy(title = "The First Part") else it })
+
+        composeRule.onNodeWithContentDescription("Merged into the part’s header").assertExists()
     }
 
     @Test

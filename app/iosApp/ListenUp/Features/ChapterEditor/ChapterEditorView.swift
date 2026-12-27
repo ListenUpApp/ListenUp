@@ -108,11 +108,15 @@ struct ChapterEditorView: View {
                     edit: edit,
                     chapters: observer.chapters,
                     headings: observer.headings,
-                    onSave: { name, startsAt in
+                    partOpenings: observer.partOpenings,
+                    onSave: { name, startsAt, trackBelow in
                         if edit.isNew {
                             observer.startMarker(edit.chapterId, tier: edit.tier, title: name)
                         } else {
-                            observer.saveMarker(edit.chapterId, tier: edit.tier, title: name, toChapterId: startsAt)
+                            observer.saveMarker(
+                                edit.chapterId, tier: edit.tier, title: name, toChapterId: startsAt,
+                                trackBelow: trackBelow
+                            )
                         }
                     },
                     onRemove: { observer.removeMarker(edit.chapterId, tier: edit.tier) }
@@ -334,7 +338,9 @@ struct ChapterEditorView: View {
             onDelete: { deleting = row },
             onStartMarker: { startMarker(observer, row: row, tier: $0) },
             headings: observer.headings,
-            onExplainHeadings: { isExplainingHeadings = true }
+            onExplainHeadings: { isExplainingHeadings = true },
+            partOpenings: observer.partOpenings,
+            onTurnTrackBelow: { observer.turnTrackBelow(row.id) }
         )
     }
 

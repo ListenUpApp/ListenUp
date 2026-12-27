@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.sidecar
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.BookService
 import com.calypsan.listenup.api.dto.BookUpdate
 import com.calypsan.listenup.api.dto.ChapterInput
@@ -102,6 +103,7 @@ class SidecarDurabilityE2ETest :
                                     duration = 6_000L,
                                     partTitle = "The Way of Kings",
                                     bookTitle = "Book One",
+                                    partOpening = PartOpening.MERGED,
                                 ),
                             ],
                         ).shouldBeInstanceOf<AppResult.Success<Unit>>()
@@ -172,6 +174,7 @@ class SidecarDurabilityE2ETest :
                     restored.chapters[1].bookTitle shouldBe "Book One"
                     restored.chapters[1].partTitle shouldBe "The Way of Kings"
                     restored.chapters[0].bookTitle shouldBe null
+                    restored.chapters.map { it.partOpening } shouldBe [PartOpening.AUTOMATIC, PartOpening.MERGED]
 
                     // A second scan does not undo the restore: the USER tier out-ranks the files.
                     val revisionBeforeRescan = restored.revision

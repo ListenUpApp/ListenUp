@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.data.local.db
 
+import com.calypsan.listenup.api.dto.PartOpening
 import androidx.room3.Dao
 import androidx.room3.Query
 import com.calypsan.listenup.core.BookId
@@ -56,7 +57,7 @@ internal interface ListeningHistoryDao {
     /** The chapters of [observeBooks]' books, each book's in order. */
     @Query(
         """
-        SELECT c.bookId, c.title, c.startTime, c.partTitle, c.bookTitle
+        SELECT c.bookId, c.title, c.startTime, c.partTitle, c.bookTitle, c.partOpening
         FROM chapters c
         INNER JOIN books b ON b.id = c.bookId AND b.deletedAt IS NULL
         WHERE c.bookId IN ($LISTENED_BOOK_IDS_SQL)
@@ -68,7 +69,7 @@ internal interface ListeningHistoryDao {
     /** The chapters of [observeBook]'s book, in order. */
     @Query(
         """
-        SELECT c.bookId, c.title, c.startTime, c.partTitle, c.bookTitle
+        SELECT c.bookId, c.title, c.startTime, c.partTitle, c.bookTitle, c.partOpening
         FROM chapters c
         INNER JOIN books b ON b.id = c.bookId AND b.deletedAt IS NULL
         WHERE c.bookId = :bookId
@@ -107,4 +108,5 @@ internal data class ListenedChapterRow(
     val startTime: Long,
     val partTitle: String?,
     val bookTitle: String?,
+    val partOpening: PartOpening,
 )

@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.data.local.db
 
+import com.calypsan.listenup.api.dto.partOpeningNamed
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.image.ImageFraming
 import androidx.room3.ColumnTypeConverter
 import com.calypsan.listenup.api.metadata.BookField
@@ -165,6 +167,12 @@ internal class Converters {
     @ColumnTypeConverter
     fun toDownloadStopReason(value: String): DownloadStopReason =
         DownloadStopReason.entries.firstOrNull { reason -> reason.name == value } ?: DownloadStopReason.UNKNOWN
+
+    @ColumnTypeConverter
+    fun fromPartOpening(opening: PartOpening): String = opening.name
+
+    @ColumnTypeConverter
+    fun toPartOpening(value: String): PartOpening = partOpeningNamed(value) ?: PartOpening.AUTOMATIC
 
     @ColumnTypeConverter
     fun fromDownloadTransport(transport: DownloadTransport): String = transport.name

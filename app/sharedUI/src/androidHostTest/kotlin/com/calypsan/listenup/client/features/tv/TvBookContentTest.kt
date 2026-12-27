@@ -1,5 +1,7 @@
 package com.calypsan.listenup.client.features.tv
 
+import com.calypsan.listenup.api.dto.PartOpening
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.domain.model.BookDetail
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.BookSeries
@@ -101,6 +103,28 @@ class TvBookContentTest :
         test("a part without a track of its own stands over its first chapter") {
             foldedChapters(currentIndex = null).associate { it.chapter.id to it.headings.size }.filterValues { it > 0 } shouldBe
                 mapOf("lamp" to 1)
+        }
+
+        test("a book's name stands over the part's own track that opens it") {
+            val omnibus = foldedTracks.map { each -> if (each.id == "one") each.copy(bookTitle = "The Harbour Year") else each }
+            val opener = televisionChapters(omnibus, currentIndex = null).first { it.chapter.id == "one" }
+            opener.part?.title shouldBe "Part One: The Harbour"
+            opener.headings.map { (it as? ChapterOutlineRow.BookHeader)?.title } shouldContainExactly ["The Harbour Year"]
+        }
+
+        test("a choice made by hand decides whether a part's track is its heading") {
+            val byHand =
+                foldedTracks.map { each ->
+                    when (each.id) {
+                        "one" -> each.copy(partOpening = PartOpening.SEPARATE)
+                        "lamp" -> each.copy(partOpening = PartOpening.MERGED)
+                        else -> each
+                    }
+                }
+            val stops = televisionChapters(byHand, currentIndex = null)
+            stops.map { it.chapter.id to it.number } shouldContainExactly
+                ["credits" to 1, "one" to 2, "boat" to 3, "lamp" to null, "salt" to 4]
+            stops.map { it.part?.title } shouldContainExactly [null, null, null, "Part Two: The Crossing", null]
         }
 
         test("an AI voice is on the page, and nobody is credited for it") {

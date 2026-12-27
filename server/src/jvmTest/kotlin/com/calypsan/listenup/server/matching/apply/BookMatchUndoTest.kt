@@ -1,5 +1,6 @@
 package com.calypsan.listenup.server.matching.apply
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.dto.match.LabelSetChange
 import com.calypsan.listenup.api.error.MetadataError
 import com.calypsan.listenup.api.result.AppResult
@@ -43,6 +44,34 @@ class BookMatchUndoTest :
                     rig.coverColumns() shouldBe coverBefore
                     rig.moodNames() shouldBe ["Hopeful"]
                     rig.tagNames() shouldBe ["Heist"]
+                }
+            }
+        }
+
+        test("what was chosen for the track below a part outlives a match that renames the track, and its undo") {
+            withSqlDatabase {
+                runTest {
+                    val rig = MatchRig(this@withSqlDatabase)
+                    val seeded = rig.seedBook()
+                    val opened =
+                        seeded.chapters.map {
+                            if (it.id == "c1") it.copy(partTitle = "Part One", partOpening = PartOpening.MERGED) else it
+                        }
+                    rig.books.upsert(seeded.copy(chapters = opened)).shouldSucceed()
+                    val openings = suspend { rig.book().chapters.associate { it.id to it.partOpening } }
+                    val before = openings()
+
+                    val receipt = rig.applier.apply(rig.book(), rig.fullRequest(), US, "u1").shouldSucceed()
+
+                    before["c1"] shouldBe PartOpening.MERGED
+                    rig
+                        .book()
+                        .chapters
+                        .first { it.id == "c1" }
+                        .title shouldBe "Opening"
+                    openings() shouldBe before
+                    rig.undoer.undo(receipt.receiptId).shouldSucceed()
+                    openings() shouldBe before
                 }
             }
         }

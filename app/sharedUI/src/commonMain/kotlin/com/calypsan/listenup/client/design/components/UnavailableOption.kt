@@ -1,5 +1,8 @@
 package com.calypsan.listenup.client.design.components
 
+import listenup.composeapp.generated.resources.server_support_part_opening_option
+import listenup.composeapp.generated.resources.server_support_part_opening_admin
+import listenup.composeapp.generated.resources.server_support_part_opening_connect
 import listenup.composeapp.generated.resources.server_support_titles_connect
 import listenup.composeapp.generated.resources.server_support_titles_admin
 import listenup.composeapp.generated.resources.server_support_titles_newer
@@ -101,6 +104,9 @@ sealed interface ExplainedName {
 
     /** Marking a book as narrated by AI. Something to do, too. */
     data object MarkingAiNarration : ExplainedName
+
+    /** Choosing by hand what becomes of the track that opens a part. Something to do as well. */
+    data object MergingByHand : ExplainedName
 }
 
 /**
@@ -196,6 +202,10 @@ private fun signingInDeviceLabel() = ExplainedName.Label(stringResource(Res.stri
 private fun markingAiNarrationLabel() =
     ExplainedName.Label(stringResource(Res.string.server_support_ai_narration_option))
 
+/** The same, for merging a part's track by hand. */
+@Composable
+private fun mergingByHandLabel() = ExplainedName.Label(stringResource(Res.string.server_support_part_opening_option))
+
 /** "Bedtime needs a newer server" */
 @Composable
 private fun ExplainedName.title(): String =
@@ -204,6 +214,7 @@ private fun ExplainedName.title(): String =
         ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_title)
         ExplainedName.SigningInDevice -> signingInDeviceLabel().title()
         ExplainedName.MarkingAiNarration -> markingAiNarrationLabel().title()
+        ExplainedName.MergingByHand -> mergingByHandLabel().title()
     }
 
 /** That the app can't tell yet whether the option works. */
@@ -214,6 +225,7 @@ private fun ExplainedName.unknown(): String =
         ExplainedName.PartAndBookTitles -> stringResource(Res.string.server_support_titles_connect)
         ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_connect)
         ExplainedName.MarkingAiNarration -> stringResource(Res.string.server_support_ai_narration_connect)
+        ExplainedName.MergingByHand -> stringResource(Res.string.server_support_part_opening_connect)
     }
 
 /** "This server runs ListenUp 0.9.1. Bedtime needs 0.9.21 or newer." */
@@ -244,6 +256,10 @@ private fun FeatureAvailability.NeedsNewerServer.fact(name: ExplainedName): Stri
         ExplainedName.MarkingAiNarration -> {
             fact(markingAiNarrationLabel())
         }
+
+        ExplainedName.MergingByHand -> {
+            fact(mergingByHandLabel())
+        }
     }
 }
 
@@ -255,6 +271,7 @@ private fun FeatureAvailability.NeedsNewerServer.remedy(name: ExplainedName): St
         name is ExplainedName.Label -> stringResource(Res.string.server_support_explain_admin, name.label)
         name == ExplainedName.SigningInDevice -> stringResource(Res.string.device_sign_in_row_admin)
         name == ExplainedName.MarkingAiNarration -> stringResource(Res.string.server_support_ai_narration_admin)
+        name == ExplainedName.MergingByHand -> stringResource(Res.string.server_support_part_opening_admin)
         else -> stringResource(Res.string.server_support_titles_admin)
     }
 

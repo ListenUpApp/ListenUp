@@ -1,4 +1,5 @@
 import Testing
+import ListenupContract
 import Shared
 @testable import ListenUp
 
@@ -10,7 +11,8 @@ import Shared
 @Suite("ChapterMath.Window")
 struct ChapterMathWindowTests {
     private func chapter(_ id: String, start: Int64, duration: Int64) -> Chapter {
-        Chapter(id: id, title: id, duration: duration, startTime: start, partTitle: nil, bookTitle: nil)
+        Chapter(id: id, title: id, duration: duration, startTime: start, partTitle: nil,
+                bookTitle: nil, partOpening: .automatic)
     }
 
     // MARK: - Now-Playing window

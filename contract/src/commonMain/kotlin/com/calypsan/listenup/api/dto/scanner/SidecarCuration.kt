@@ -1,5 +1,6 @@
 package com.calypsan.listenup.api.dto.scanner
 
+import com.calypsan.listenup.api.dto.PartOpening
 import com.calypsan.listenup.api.metadata.BookField
 import com.calypsan.listenup.api.metadata.FieldProvenance
 import com.calypsan.listenup.api.metadata.FieldProvenanceMapSerializer
@@ -59,4 +60,7 @@ data class SidecarCurationChapter(
     val partTitle: String? = null,
     @SerialName("bookTitle")
     val bookTitle: String? = null,
+    /** How the chapter is shown when it opens a part, or null when the sidecar says nothing about it. */
+    @SerialName("partOpening")
+    val partOpening: PartOpening? = null,
 )

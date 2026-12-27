@@ -24,7 +24,7 @@ sealed interface ChapterName {
 object ChapterNaming {
     /**
      * The name for a chapter with [title] and the [number] it is shown with; [isWholeBook] for a chapterless book. Pure.
-     * A chapter without a number is shown as its part's header, and so has the part's name for a [title].
+     * A chapter without a number is shown as its part's header, and always has a [title].
      */
     fun of(
         title: String?,
