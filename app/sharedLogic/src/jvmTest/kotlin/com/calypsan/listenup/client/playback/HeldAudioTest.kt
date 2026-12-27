@@ -218,19 +218,32 @@ class HeldAudioTest :
             }
         }
 
-        test("a car that picks the book while a part of it is loaded gets that part, which starts over at its end") {
-            heldSpec {
-                hears(lastStory, to = 80 * MIN)
-                pause()
-                carPicks(tales)
-                soundsAs?.entryId shouldBe lastStory
-                player.positionMs.value shouldBe 80 * MIN
+        context("a car that picks the book") {
+            test("partway through a story goes on with that story") {
+                heldSpec {
+                    hears(lastStory, to = 80 * MIN)
+                    pause()
+                    carPicks(tales)
+                    soundsAs?.entryId shouldBe lastStory
+                    player.positionMs.value shouldBe 80 * MIN
+                }
+            }
 
-                heard(TALES_MS - 80 * MIN)
-                carPicks(tales)
-                soundsAs?.entryId shouldBe lastStory
-                player.positionMs.value shouldBe STORY_ENDS
-                place(tales).isFinished shouldBe false
+            [firstStory to STORY_STARTS, lastStory to STORY_ENDS].forEach { [story, startMs] ->
+                test("once its ${story.value} story has ended starts that story over") {
+                    heldSpec {
+                        val endMs = onRecord(story).endMs
+                        hears(story, to = endMs - MIN)
+                        heard(MIN)
+                        session.loaded.phase shouldBe PlayerPhase.Finished
+
+                        carPicks(tales)
+                        soundsAs?.entryId shouldBe story
+                        player.positionMs.value shouldBe startMs
+                        session.loaded.phase shouldBe PlayerPhase.Playing
+                        place(tales).isFinished shouldBe false
+                    }
+                }
             }
         }
 

@@ -49,7 +49,7 @@ class PartInServiceTest {
         }
 
     @Test
-    fun `a car that picks the book while a part of it plays gets that part, from its last saved place`() =
+    fun `a car that picks the book partway through a story goes on with that story, from its last saved place`() =
         serviceSpec {
             playAs[TALES] = first
             appPlays(TALES)
@@ -61,6 +61,24 @@ class PartInServiceTest {
             carPicks(TALES)
             held shouldBe first
             happened() shouldBe "queue af-tales at 600000, prepare, play"
+        }
+
+    @Test
+    fun `a car that picks the book once its story has ended starts that story over`() =
+        serviceSpec {
+            playAs[TALES] = last
+            appPlays(TALES, PlaybackStart.At(TALES_LENGTH_MS - 1_000))
+            heard(1_050)
+            checkPartEnd()
+            settle()
+            player.isPlaying shouldBe false
+
+            playAs -= TALES
+            carPicks(TALES)
+            held shouldBe last
+            player.isPlaying shouldBe true
+            player.placeMs shouldBe last.startMs
+            rows.getValue(TALES).row.isFinished shouldBe false
         }
 
     @Test
