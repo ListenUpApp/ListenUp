@@ -7,6 +7,7 @@ import kotlinx.atomicfu.update
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** Loads whose audio may still reach the player. More than these are never on their way at once. */
@@ -49,7 +50,7 @@ class PlayingParts internal constructor(
         field = MutableStateFlow<PlayingPart?>(null)
 
     /** The part the player has; null when it has a book itself, or nothing. */
-    val heldPart: Flow<PlayingPart?> = held.map { it?.part }
+    val heldPart: Flow<PlayingPart?> = held.map { it?.part }.distinctUntilChanged()
 
     /** The part [bookId] is to be played as, or null for the book itself. */
     fun of(bookId: BookId): PlayingPart? = choice.value?.takeIf { it.bookId == bookId }?.part
@@ -68,7 +69,7 @@ class PlayingParts internal constructor(
 
     private fun choose(chosen: PlayedAs) {
         choices.incrementAndGet()
-        show(chosen.copy(isAwaited = held.value?.isSameAs(chosen) != true))
+        show(chosen.copy(isAwaited = true))
     }
 
     /** The app starts with [part] loaded, as it was left, unless the listener has chosen something already. */
@@ -83,8 +84,8 @@ class PlayingParts internal constructor(
     }
 
     /**
-     * Whether the listener chose here what [bookId] is played as, after a place saved at [savedAtMs]. Until the player
-     * has it, their choice stands whatever other devices' clocks say.
+     * Whether the listener chose here what [bookId] is played as, after a place saved at [savedAtMs]. Until the
+     * player gets it or sounds as it, their choice stands whatever other devices' clocks say.
      */
     internal fun isNewerChoice(
         bookId: BookId,
@@ -106,11 +107,7 @@ class PlayingParts internal constructor(
         val id = lastId.incrementAndGet()
         val audio = Prepared(PlayedAs(bookId, part, chosenAtMs ?: 0L), choices.value)
         prepared.update { kept ->
-            (kept + (id to audio))
-                .entries
-                .toList()
-                .takeLast(PREPARED_KEPT)
-                .associate { it.toPair() }
+            (kept + (id to audio)).filterKeys { it > id - PREPARED_KEPT }
         }
         return id
     }
@@ -147,11 +144,14 @@ class PlayingParts internal constructor(
 
     /**
      * The player sounds as something of [bookId] other than what was chosen, whose load came to nothing: what sounds is
-     * what is loaded. Answers whether the choice gave way.
+     * what is loaded. Answers whether the choice gave way; one that is what sounds is awaited no longer.
      */
     internal fun giveWay(bookId: BookId): Boolean {
         val audio = held.value?.takeIf { it.bookId == bookId } ?: return false
-        if (choice.value?.isSameAs(audio) == true) return false
+        if (choice.value?.isSameAs(audio) == true) {
+            choice.update { it?.copy(isAwaited = false) }
+            return false
+        }
         show(audio)
         return true
     }
@@ -165,7 +165,7 @@ class PlayingParts internal constructor(
 /**
  * [bookId] as [part], or as itself with null, chosen at [chosenAtMs].
  *
- * @property isAwaited whether the listener chose it and the player hasn't got it yet.
+ * @property isAwaited whether the listener chose it and the player has neither got it nor sounded as it since.
  */
 private data class PlayedAs(
     val bookId: BookId,

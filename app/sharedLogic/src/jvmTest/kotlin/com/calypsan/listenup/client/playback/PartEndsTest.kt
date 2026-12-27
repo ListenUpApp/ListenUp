@@ -256,6 +256,48 @@ class PartEndsTest :
             }
         }
 
+        context("where another device's clock runs ahead,") {
+            test("a part picked again once the player was closed is what plays") {
+                partSpec {
+                    hears(firstStory, to = 10 * MIN)
+                    session.session.closeBook()
+                    testScope.runCurrent()
+                    savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
+                    session.session.partPlay.play(onRecord(firstStory))
+                    testScope.runCurrent()
+                    tracker.parts.of(tales)?.entryId shouldBe firstStory
+                }
+            }
+
+            test("so is the book, picked again while it is paused") {
+                partSpec {
+                    playing(tales, 10 * MIN)
+                    pause()
+                    savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
+                    testScope.runCurrent()
+                    session.session.playBook(tales, null)
+                    testScope.runCurrent()
+                    tracker.parts.of(tales).shouldBeNull()
+                    player.positionMs.value shouldBe 90 * MIN
+                }
+            }
+
+            test("but once it has played on, Play goes by the other device") {
+                partSpec {
+                    playing(tales, 10 * MIN)
+                    pause()
+                    session.session.playBook(tales, null)
+                    heard(MIN)
+                    pause()
+                    savePlace(tales, 90 * MIN, entryId = lastStory, lastPlayedAt = NEWEST)
+                    testScope.runCurrent()
+                    session.session.playPause()
+                    testScope.runCurrent()
+                    tracker.parts.of(tales)?.entryId shouldBe lastStory
+                }
+            }
+        }
+
         context("Undo after picking a part") {
             test("goes back to where the book was, as the book") {
                 partSpec {

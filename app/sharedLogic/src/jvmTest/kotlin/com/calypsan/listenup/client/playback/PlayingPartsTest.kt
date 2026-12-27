@@ -4,6 +4,10 @@ import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 
 private val TALES = BookId("tales")
 private val NOVEL = BookId("novel")
@@ -11,6 +15,7 @@ private val snowQueen = playingPart(TALES, startMs = 0, endMs = 100, bookDuratio
 private val matchGirl = playingPart(TALES, startMs = 100, endMs = 200, bookDurationMs = 200, entryId = "match-girl")
 
 /** What the audio in the player is, kept apart from what the listener chose. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlayingPartsTest :
     FunSpec({
         lateinit var parts: PlayingParts
@@ -93,12 +98,32 @@ class PlayingPartsTest :
             parts.isNewerChoice(TALES, savedAtMs = 5) shouldBe true
         }
 
+        test("so does one picked again, until the player sounds as it") {
+            parts.choose(snowQueen)
+            gets(parts.prepared(TALES, snowQueen))
+            parts.choose(snowQueen)
+            parts.isNewerChoice(TALES, savedAtMs = 1_000) shouldBe true
+            parts.giveWay(TALES) shouldBe false
+            parts.isNewerChoice(TALES, savedAtMs = 1_000) shouldBe false
+        }
+
         test("a part the app starts with doesn't replace what the listener chose") {
             parts.restore(snowQueen)
             parts.of(TALES) shouldBe snowQueen
             parts.chooseBook(TALES, atMs = 5)
             parts.restore(snowQueen)
             parts.of(TALES).shouldBeNull()
+        }
+
+        test("whoever follows the part in the player hears only of another one") {
+            runTest(UnconfinedTestDispatcher()) {
+                val heard = mutableListOf<PlayingPart?>()
+                val _ = backgroundScope.launch { parts.heldPart.collect { heard += it } }
+                [TALES, NOVEL].forEach { gets(parts.prepared(it, null)) }
+                heard shouldBe [null]
+                gets(parts.prepared(TALES, snowQueen))
+                heard shouldBe [null, snowQueen]
+            }
         }
 
         test("the player's audio goes on under another name, and is what was chosen") {
