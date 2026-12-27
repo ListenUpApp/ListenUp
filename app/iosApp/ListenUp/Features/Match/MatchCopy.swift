@@ -71,8 +71,7 @@ enum MatchCopy {
         }
     }
 
-    /// Narrators as a row says them; the shared rule decides between names, "Full cast" and
-    /// "Narrated by AI".
+    /// Narrators as a row says them; the shared rule decides between names, "Full cast" and "Narrated by AI".
     static func narrators(_ names: [String], format: EditionFormat?, narratedByAi: Bool) -> String? {
         switch SharedMatchFacts.narratorCredit(narrators: names, format: format, narratedByAi: narratedByAi) {
         case .Ai: String(localized: "book.narrated_by_ai")
@@ -118,11 +117,8 @@ enum MatchCopy {
 
     /// "16h 10m · Ray Porter · 36 chapters".
     static func yourCopyLine(_ copy: YourCopyUi) -> String? {
-        let parts = [
-            length(ms: copy.durationMs),
-            narrators(copy.narrators, format: nil, narratedByAi: copy.narratedByAi),
-            chapters(copy.chapterCount)
-        ]
+        let readBy = narrators(copy.narrators, format: nil, narratedByAi: copy.narratedByAi)
+        let parts = [length(ms: copy.durationMs), readBy, chapters(copy.chapterCount)]
             .compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
