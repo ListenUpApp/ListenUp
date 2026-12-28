@@ -23,7 +23,6 @@ import com.calypsan.listenup.client.domain.usecase.auth.LoginUseCase
 import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.core.SecureStorageUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.Koin
 import kotlin.time.Duration.Companion.seconds
 
@@ -108,7 +107,7 @@ internal class KoinProfileAccount(
         val queue = koin.get<PendingOperationQueue>()
         // One drain sends one edit per book, shelf and so on; keep going while that gets anywhere.
         val _ =
-            withTimeoutOrNull(LAST_SEND_TIMEOUT) {
+            endsWithin(LAST_SEND_TIMEOUT) {
                 while (queue.drain().sent > 0) logger.debug { "Sent a wave of edits" }
             }
         return waiting.countDispatchable() == 0
