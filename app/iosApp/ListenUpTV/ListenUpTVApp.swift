@@ -7,9 +7,8 @@ struct ListenUpTVApp: App {
         // Before any view or observer reads it.
         ExportedKotlinPackages.com.calypsan.listenup.client.di.startDependencyInjection()
         ListenUpImagePipeline.install()
-        KoinHelper.shared.getSignInDecision().start()
-        ImageServerBase.shared.startObserving(KoinHelper.shared.getServerConfig())
-        Task { try? await KoinHelper.shared.initializeLocalPreferences() }
+        if !ProfileHost.shared.isOutsideLibraries { ProfileHost.startProfile() }
+        ProfileHost.shared.attach()
         Log.info("ListenUp Apple TV app initialized")
     }
 

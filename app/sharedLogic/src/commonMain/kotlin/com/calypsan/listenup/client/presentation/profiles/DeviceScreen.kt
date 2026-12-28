@@ -34,6 +34,8 @@ sealed interface DeviceScreen {
         val question: PeopleQuestion? = null,
         /** The [ProfileFace.id] of whoever was listening last. */
         val lastId: String? = null,
+        /** Whether anyone here has to enter a PIN: someone alone may not. */
+        val asksForPins: Boolean = false,
     ) : DeviceScreen
 
     /** The keypad for [face]. */

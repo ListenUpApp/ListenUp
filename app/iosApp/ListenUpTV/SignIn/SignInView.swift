@@ -6,11 +6,20 @@ struct SignInView: View {
     let welcome: WelcomeHold
     /// Whether somebody has just been signed in.
     let isInLibrary: Bool
+    /// Set for someone new on a television others already use: the way back to them.
+    let joining: (() -> Void)?
 
-    @State private var observer = DeviceCodeObserver(
-        viewModel: KoinHelper.shared.getDeviceCodeViewModel(hasOthers: false)
-    )
+    @State private var observer: DeviceCodeObserver
     @State private var isTypingPassword = false
+
+    init(welcome: WelcomeHold, isInLibrary: Bool, joining: (() -> Void)? = nil) {
+        self.welcome = welcome
+        self.isInLibrary = isInLibrary
+        self.joining = joining
+        _observer = State(initialValue: DeviceCodeObserver(
+            viewModel: KoinHelper.shared.getDeviceCodeViewModel(hasOthers: joining != nil)
+        ))
+    }
 
     /// How long a sign-in may go without a name to greet: a stored one that could be read after all has none.
     private static let unexplainedLimit: Duration = .seconds(2)
@@ -44,11 +53,14 @@ struct SignInView: View {
             Text(String(localized: .deviceSignInTvWelcome(firstName)))
                 .font(.title.bold())
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .focusable()
         case .notSupported:
             PasswordView(serverName: observer.serverName, onSignedIn: signedInByPassword)
+                .onExitCommand(perform: joining)
         default:
             NavigationStack {
-                CodeView(observer: observer) { isTypingPassword = true }
+                CodeView(observer: observer, isJoining: joining != nil) { isTypingPassword = true }
+                    .onExitCommand(perform: joining)
                     .navigationDestination(isPresented: $isTypingPassword) {
                         PasswordView(serverName: observer.serverName, onSignedIn: signedInByPassword)
                     }

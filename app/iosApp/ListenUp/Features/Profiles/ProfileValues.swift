@@ -22,6 +22,8 @@ struct ProfileFaceValue: Identifiable, Equatable {
         let short = email == nil ? firstName : name
         return short.isEmpty ? shownName : short
     }
+
+    var initials: String { Initials.of(name) }
 }
 
 extension ProfileFaceValue {
@@ -44,6 +46,8 @@ enum DeviceScreenValue: Equatable {
     case resetPassword(email: String)
     case signIn(staying: String, startsWithNewAccount: Bool)
     case finishSignIn(isChecking: Bool, isOffline: Bool)
+    /// Signed in with a code, they still have to make a PIN on the device they approved from.
+    case makePin(ProfileFaceValue)
     case choosePin(ChoosePinValue)
 
     /// Which screen it is, whatever it says: moving from one to another fades, a change within one doesn't.
@@ -57,6 +61,7 @@ enum DeviceScreenValue: Equatable {
         case .finishSignIn: 5
         case .choosePin: 6
         case .resetPassword: 7
+        case .makePin: 8
         }
     }
 }
@@ -66,6 +71,10 @@ struct PeopleValue: Equatable {
     var offersNewAccount = false
     var notice: PeopleNoticeValue?
     var question: PeopleQuestionValue?
+    /// The face of whoever was listening last.
+    var lastId: String?
+    /// Whether anyone here has to enter a PIN.
+    var asksForPins = false
 }
 
 enum PeopleNoticeValue: Equatable {
@@ -167,9 +176,13 @@ enum NewPinProblemValue: Equatable {
 
 /// What to call this device in a sentence.
 enum DeviceNoun {
+    #if os(tvOS)
+    static var current: String { String(localized: "profiles.device_tv") }
+    #else
     static var current: String { isPad ? "iPad" : "iPhone" }
 
     static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    #endif
 }
 
 // MARK: - From the shared types
@@ -199,10 +212,7 @@ extension DeviceScreenValue {
             self = .signIn(staying: type.value.staying, startsWithNewAccount: type.value.startsWithNewAccount)
         case .finishSignIn(let type):
             self = .finishSignIn(isChecking: type.value.isChecking, isOffline: type.value.isOffline)
-        case .makePin:
-            // Only a device that showed a code for somebody else's phone gets here, which this one never does. Their
-            // library opens as soon as they have a PIN.
-            self = .finishSignIn(isChecking: false, isOffline: false)
+        case .makePin(let type): self = .makePin(ProfileFaceValue(type.value.face))
         case .choosePin(let type):
             let value = type.value
             self = .choosePin(ChoosePinValue(
@@ -219,7 +229,8 @@ extension PeopleValue {
         self.init(
             faces: people.faces.map { ProfileFaceValue($0) }, offersNewAccount: people.offersNewAccount,
             notice: people.notice.map { PeopleNoticeValue($0) },
-            question: people.question.map { PeopleQuestionValue($0) }
+            question: people.question.map { PeopleQuestionValue($0) }, lastId: people.lastId,
+            asksForPins: people.asksForPins
         )
     }
 }

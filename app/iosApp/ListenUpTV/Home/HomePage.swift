@@ -1,0 +1,161 @@
+import Foundation
+
+/// A cover on Home and the words under it.
+struct HomeCard: Identifiable, Equatable {
+    let book: BookRow
+    /// The one thing worth knowing about the book here: what is left of it, or who wrote it.
+    var line: String?
+    /// How far a started book is.
+    var fraction: Double?
+    /// Who else is listening to it.
+    var listener: Listener?
+
+    struct Listener: Equatable {
+        let userId: String
+        let name: String
+
+        var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
+    }
+
+    /// Two people may be listening to one book.
+    var id: String { [book.id, listener?.userId].compactMap(\.self).joined(separator: ":") }
+}
+
+/// One of the listener's own shelves: its first covers, its name and how much is on it.
+struct HomeShelf: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let bookCount: Int
+    let covers: [BookRow]
+}
+
+/// One row of Home. A row with nothing in it isn't there.
+struct HomeRow: Identifiable, Equatable {
+    enum Kind { case continueListening, somethingNew, upNext, recentlyAdded, soFar, shelves, others }
+
+    enum Content: Equatable {
+        case books([HomeCard])
+        case shelves([HomeShelf])
+
+        var isEmpty: Bool {
+            switch self {
+            case .books(let books): books.isEmpty
+            case .shelves(let shelves): shelves.isEmpty
+            }
+        }
+    }
+
+    let kind: Kind
+    let content: Content
+
+    var id: Kind { kind }
+
+    init?(_ kind: Kind, _ content: Content) {
+        guard !content.isEmpty else { return nil }
+        self.kind = kind
+        self.content = content
+    }
+}
+
+/// Something wrong that trying again may help.
+enum HomeNotice: Equatable { case serverUnreachable, offline, listeningNotLoaded }
+
+/// What Home is made from.
+struct HomeSources: Equatable {
+    /// A list that arrives on its own.
+    enum Part<Value: Equatable>: Equatable {
+        case loading
+        case ready(Value)
+        case failed
+
+        var value: Value? { if case .ready(let value) = self { value } else { nil } }
+    }
+
+    struct Listening: Equatable {
+        var inProgress: [HomeCard] = []
+        /// The one that follows a book finished lately.
+        var next: HomeCard?
+        /// Something to begin, with nothing in progress.
+        var candidate: HomeCard?
+        var upNext: [HomeCard] = []
+        var shelves: [HomeShelf] = []
+        var isArriving = false
+        var arrived: Arrived?
+        var notice: HomeNotice?
+    }
+
+    /// How many of a library's books are here, once both numbers are known.
+    struct Arrived: Equatable {
+        let books: Int
+        let total: Int
+    }
+
+    var listening: Part<Listening> = .loading
+    var failure: String?
+    var fresh: Part<[HomeCard]> = .loading
+    var recent: Part<[HomeCard]> = .loading
+    var others: Part<[HomeCard]> = .loading
+}
+
+/// What Home shows.
+enum HomePage: Equatable {
+    case loading
+    /// Home could not be read at all.
+    case failed(String)
+    /// The first books are on their way, and nothing is in progress yet.
+    case arriving(HomeSources.Arrived?, soFar: HomeRow?)
+    case empty
+    case rows([HomeRow], notice: HomeNotice?)
+
+    var hasRows: Bool { if case .rows = self { true } else { false } }
+
+    /// The most books the first row holds.
+    static let mostInFirstRow = 10
+
+    init(_ sources: HomeSources) {
+        guard let listening = sources.listening.value else {
+            self = if case .failed = sources.listening { .failed(sources.failure ?? "") } else { .loading }
+            return
+        }
+        let recent = sources.recent.value ?? []
+        let started = Self.started(listening)
+        if started.isEmpty, listening.notice != .listeningNotLoaded {
+            if listening.isArriving {
+                self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
+                return
+            }
+            if sources.fresh == .loading || sources.recent == .loading {
+                self = .loading
+                return
+            }
+        }
+        let first = started.isEmpty && listening.notice != .listeningNotLoaded
+            ? HomeRow(.somethingNew, .books(Self.new(listening, fresh: sources.fresh.value ?? [])))
+            : HomeRow(.continueListening, .books(started))
+        let rows = [
+            first,
+            HomeRow(.upNext, .books(listening.upNext.filter { next in !(first?.holds(next) ?? false) })),
+            HomeRow(.recentlyAdded, .books(recent)),
+            HomeRow(.shelves, .shelves(listening.shelves)),
+            HomeRow(.others, .books(sources.others.value ?? []))
+        ].compactMap(\.self)
+        self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
+    }
+
+    private static func started(_ listening: HomeSources.Listening) -> [HomeCard] {
+        let next = listening.next.flatMap { next in listening.inProgress.contains { $0.id == next.id } ? nil : next }
+        return Array(([next].compactMap(\.self) + listening.inProgress).prefix(mostInFirstRow))
+    }
+
+    /// First what follows the series they finished, then books that open a series or stand alone.
+    private static func new(_ listening: HomeSources.Listening, fresh: [HomeCard]) -> [HomeCard] {
+        let others = fresh.filter { $0.id != listening.candidate?.id }
+        return Array(([listening.candidate].compactMap(\.self) + others).prefix(mostInFirstRow))
+    }
+}
+
+private extension HomeRow {
+    func holds(_ card: HomeCard) -> Bool {
+        if case .books(let books) = content { books.contains { $0.id == card.id } } else { false }
+    }
+}

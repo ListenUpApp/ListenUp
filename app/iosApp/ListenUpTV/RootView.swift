@@ -1,24 +1,43 @@
 import SwiftUI
 @preconcurrency import Shared
 
-/// Shows the one page that fits whoever is signed in, or nobody.
+/// Somebody's library, or "Who's Listening?" while none is open.
 struct RootView: View {
+    @State private var host = ProfileHost.shared
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if host.isOutsideLibraries {
+                DeviceScreensView()
+            } else {
+                ProfileView().id(host.generation)
+            }
+        }
+    }
+}
+
+/// Shows the one page that fits whoever is signed in, or nobody.
+private struct ProfileView: View {
+    /// Tells `ProfileHost` when these screens are gone: what they read closes then.
+    @State private var screens = ProfileHost.shared.openScreens()
     @State private var auth = AuthStateObserver()
     @State private var welcome = WelcomeHold()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            page
-        }
-        .animation(.smooth(duration: 0.3), value: place)
-        // A sign-in that couldn't be read at launch goes on being tried for as long as the app is on screen.
-        .task(id: scenePhase) {
-            if scenePhase == .active { try? await KoinHelper.shared.getSignInDecision().decideOnScreen() }
-        }
-        .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
-        .onChange(of: scenePhase) { connectIfSignedIn() }
+        ZStack { page }
+            .animation(.smooth(duration: 0.3), value: place)
+            // A sign-in that couldn't be read at launch goes on being tried for as long as the app is on screen.
+            .task(id: scenePhase) {
+                if scenePhase == .active { try? await KoinHelper.shared.getSignInDecision().decideOnScreen() }
+            }
+            .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
+            .onChange(of: scenePhase) {
+                connectIfSignedIn()
+                if scenePhase == .background, place == .library { LeavingTheApp.closeLibrary() }
+            }
+            .onDisappear { screens.wentAway() }
     }
 
     private var place: Place { Place(auth.state, isWelcoming: welcome.isCodeOnScreen) }
@@ -32,7 +51,7 @@ struct RootView: View {
         case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary)
         case .waitingForApproval:
             WaitingForApprovalView(userId: auth.pendingApprovalUserId, email: auth.pendingApprovalEmail)
-        case .library: BooksView(isSignedOut: auth.state == .sessionLapsed)
+        case .library: LibraryTabs(isSignedOut: auth.state == .sessionLapsed)
         }
     }
 
@@ -82,6 +101,8 @@ extension SyncSessionController {
     private static func makeForTelevision() -> SyncSessionController {
         SyncSessionController(
             connectRealtime: {
+                // It runs a moment after it was asked for, and by then the library may have closed.
+                guard !ProfileHost.shared.isOutsideLibraries else { return }
                 do {
                     try await KoinHelper.shared.getSyncRepository().connectRealtime()
                 } catch is CancellationError {

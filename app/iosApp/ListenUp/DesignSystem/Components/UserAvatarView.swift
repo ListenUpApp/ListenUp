@@ -110,9 +110,7 @@ struct UserAvatarView: View {
 
     /// Up to two uppercased initials from a display name; "?" when blank.
     static func initials(from name: String) -> String {
-        let words = name.split(separator: " ").prefix(2)
-        let letters = words.compactMap { $0.first }.map(String.init).joined().uppercased()
-        return letters.isEmpty ? "?" : letters
+        Initials.of(name)
     }
 
     /// The `public_profiles` avatar-type value that means "show the uploaded image".

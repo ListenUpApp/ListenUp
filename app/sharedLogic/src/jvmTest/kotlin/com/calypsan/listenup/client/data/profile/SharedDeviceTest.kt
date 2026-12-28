@@ -433,6 +433,19 @@ class SharedDeviceTest :
                 }
             }
 
+            test("leaving their library doesn't start asking for a PIN they may not have") {
+                runTest {
+                    val app = FakeDevice(this, alwaysAsks = true)
+                    testScheduler.runCurrent()
+                    app.device.showList() shouldBe DeviceAnswer.Done
+                    app.device.stage.value shouldBe DeviceStage.List
+
+                    app.device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.Done
+                    app.device.showList() shouldBe DeviceAnswer.Done
+                    app.restarted().device.openOnlyPerson(annasHome) shouldBe DeviceAnswer.Done
+                }
+            }
+
             test("taking everyone else off the list is no way around the PIN of whoever is left") {
                 runTest {
                     val app = FakeDevice(this, alwaysAsks = true).shared()

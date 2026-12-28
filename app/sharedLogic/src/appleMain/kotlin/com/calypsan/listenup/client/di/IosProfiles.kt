@@ -24,8 +24,11 @@ import kotlinx.io.files.Path
 import org.koin.core.module.Module
 import kotlin.experimental.ExperimentalNativeApi
 
+/** Whether this kind of device asks who is listening at every start, even when that can only be one person. */
+internal expect val alwaysAsksWhoIsListening: Boolean
+
 /**
- * The profiles on this device, for the iOS app that opens one of them at a time.
+ * The profiles on this device, for the iPhone, iPad or Apple TV app that opens one of them at a time.
  *
  * Swift owns the screens and the player, so it does its part when asked: it collects [requests] for the life of the
  * process and answers each with [requestDone].
@@ -66,7 +69,8 @@ object IosProfiles {
             storage = storage,
             eraser = ProfileEraser(deviceDir, storage, Path(originalDatabasePath())),
             scope = scope,
-            openAtStart = registry.atStart(),
+            openAtStart = registry.atStart(alwaysAsksWhoIsListening),
+            alwaysAsks = alwaysAsksWhoIsListening,
         )
     }
 
@@ -91,9 +95,12 @@ object IosProfiles {
         val _ = answered.trySend(Unit)
     }
 
-    /** Opens the only person's library, or none when several share the device: then [screens] asks who is listening. */
+    /**
+     * Opens the only person's library, or none when several share the device or it always asks: then [screens] asks who
+     * is listening.
+     */
     internal fun start(additionalModules: List<Module>) {
-        registry.atStart()?.let { home ->
+        registry.atStart(alwaysAsksWhoIsListening)?.let { home ->
             startProfileGraph(home, additionalModules)
             openedAtStart = true
         }

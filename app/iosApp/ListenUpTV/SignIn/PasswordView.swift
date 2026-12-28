@@ -26,23 +26,30 @@ struct PasswordView: View {
             problem(viewModel.emailError)
             SecureField(String(localized: "auth.password_label"), text: $password)
                 .textContentType(.password)
+                .onSubmit(signIn)
             problem(viewModel.passwordError)
             problem(viewModel.generalError)
             HStack(spacing: 32) {
-                Button { viewModel.login(email: email, password: password) } label: {
+                Button(action: signIn) {
                     if viewModel.isLoading {
                         ProgressView()
                     } else {
                         Text(String(localized: "auth.sign_in").titleStyled)
                     }
                 }
-                .disabled(email.isEmpty || password.isEmpty || viewModel.isLoading)
+                .disabled(!isReady)
                 ChangeServerButton()
             }
         }
         .frame(maxWidth: 1080)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: viewModel.isSuccess) { _, isSuccess in if isSuccess { onSignedIn() } }
+    }
+
+    private var isReady: Bool { !email.isEmpty && !password.isEmpty && !viewModel.isLoading }
+
+    private func signIn() {
+        if isReady { viewModel.login(email: email, password: password) }
     }
 
     @ViewBuilder
