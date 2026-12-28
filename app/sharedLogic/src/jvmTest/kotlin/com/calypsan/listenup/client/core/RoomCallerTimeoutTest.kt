@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -62,13 +62,16 @@ private suspend fun withBusyDatabase(spec: suspend (runner: TransactionRunner, s
     val nowBusy = CompletableDeferred<Unit>()
     val mayEnd = CompletableDeferred<Unit>()
     try {
-        scope.launch {
-            runner.atomically {
-                nowBusy.complete(Unit)
-                mayEnd.await()
+        val writer =
+            scope.async {
+                runner.atomically {
+                    nowBusy.complete(Unit)
+                    mayEnd.await()
+                }
             }
-        }
-        nowBusy.await()
+        // A writer that fails to start says why here, at once.
+        writer.invokeOnCompletion { failure -> if (failure != null) nowBusy.completeExceptionally(failure) }
+        withTimeout(ENOUGH) { nowBusy.await() }
         spec(runner, scope) { mayEnd.complete(Unit) }
         mayEnd.complete(Unit)
         withTimeoutOrNull(ENOUGH) { database.closeAfterCancelling(scope) }
