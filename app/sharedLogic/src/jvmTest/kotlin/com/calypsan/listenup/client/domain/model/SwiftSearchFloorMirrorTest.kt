@@ -10,7 +10,7 @@ import java.io.File
  *
  * The floor is a Kotlin top-level `const val`, and a top-level constant is not a *type*, so it does
  * not cross the flat-typealias Swift Export surface the way an exported `object` does. iOS therefore
- * keeps a hand-written mirror, `let minSearchQueryLength`, in `SearchModels.swift`.
+ * keeps a hand-written mirror, `let minSearchQueryLength`, in `SearchQueryLength.swift`.
  *
  * A hand-written mirror is exactly what caused the bug this constant exists to fix: the floor was
  * copied into every caller, the FTS tokenizer moved from `porter` to `trigram`, and not one copy
@@ -24,22 +24,22 @@ class SwiftSearchFloorMirrorTest :
     FunSpec({
 
         test("the Swift minSearchQueryLength mirror equals the Kotlin MIN_SEARCH_QUERY_LENGTH") {
-            val searchModels =
-                File(Konsist.projectRootPath, "app/iosApp/ListenUp/Features/Search/SearchModels.swift")
-            check(searchModels.isFile) {
-                "Expected the Swift mirror at ${searchModels.path}. If the file moved, update this " +
+            val mirror =
+                File(Konsist.projectRootPath, "app/iosApp/ListenUp/Features/Search/SearchQueryLength.swift")
+            check(mirror.isFile) {
+                "Expected the Swift mirror at ${mirror.path}. If the file moved, update this " +
                     "test — do not delete it, or the mirror silently stops being checked."
             }
 
             val mirrored =
                 MIRROR_DECLARATION
-                    .find(searchModels.readText())
+                    .find(mirror.readText())
                     ?.run { groupValues[1].toInt() }
 
             // A null here means the declaration was renamed or reshaped, which would make a plain
             // equality check pass vacuously against nothing at all.
             checkNotNull(mirrored) {
-                "No `let minSearchQueryLength = <int>` declaration found in ${searchModels.name}. " +
+                "No `let minSearchQueryLength = <int>` declaration found in ${mirror.name}. " +
                     "The mirror was renamed or removed; this gate cannot verify what it cannot find."
             }
 

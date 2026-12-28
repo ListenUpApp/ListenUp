@@ -109,7 +109,11 @@ struct HomeView: View {
 
     /// What they are in the middle of plays. Of anything else they see first what it is.
     private func open(_ card: HomeCard, in row: HomeRow.Kind) {
-        if row == .continueListening { TelevisionPlayer.current.play(card.book.id) } else { places.open(card.book.id) }
+        if row == .continueListening {
+            TelevisionPlayer.current.play(card.book.id)
+        } else {
+            places.open(.book(card.book.id))
+        }
     }
 
     private func first(of rows: [HomeRow]) -> Spot? {

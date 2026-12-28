@@ -102,15 +102,42 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu {
-            Button(String(localized: "player.np_go_to_book_ios"), systemImage: "book.closed.fill") {
-                guard let bookId = player.observer.currentBookId else { return }
-                player.isOpen = false
-                places.open(bookId)
+            if let bookId = player.observer.currentBookId {
+                row(String(localized: "player.np_go_to_book_ios"), "book.closed.fill", to: .book(bookId))
             }
+            if let seriesId = player.observer.seriesId {
+                row(String(localized: "player.np_go_to_series_ios"), "square.stack.fill", to: .series(seriesId))
+            }
+            authors
             Button(String(localized: "book.detail_add_to_shelf_ios") + "…", systemImage: "plus", action: addToShelf)
         } label: {
             Image(systemName: "ellipsis")
         }
         .accessibilityLabel(String(localized: "tv.more"))
+    }
+
+    @ViewBuilder
+    private var authors: some View {
+        let authors = player.observer.authors
+        if authors.count > 1 {
+            Menu(String(localized: "player.go_to_author_multiple_ios"), systemImage: "person.fill") {
+                ForEach(authors, id: \.id) { author in
+                    Button(author.name) { go(to: .contributor(author.id, role: "author")) }
+                }
+            }
+        } else if let author = authors.first {
+            row(
+                String(localized: "player.go_to_author_ios"), "person.fill", to: .contributor(author.id, role: "author")
+            )
+        }
+    }
+
+    private func row(_ title: String, _ symbol: String, to route: LibraryPlaces.Route) -> some View {
+        Button(title, systemImage: symbol) { go(to: route) }
+    }
+
+    private func go(to route: LibraryPlaces.Route) {
+        player.isOpen = false
+        places.open(route)
     }
 }

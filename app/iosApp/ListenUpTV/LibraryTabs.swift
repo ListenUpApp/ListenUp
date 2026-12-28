@@ -2,35 +2,6 @@ import SwiftUI
 import ListenupContract
 @preconcurrency import Shared
 
-/// Where in the library they are.
-@Observable
-final class LibraryPlaces {
-    enum Place: Hashable { case person, home, nowPlaying, books }
-
-    var place = Place.home
-    /// The books opened on the way, for each place that leads to them.
-    var fromHome: [BookRoute] = []
-    var fromBooks: [BookRoute] = []
-
-    struct BookRoute: Hashable { let bookId: String }
-
-    func open(_ bookId: String) {
-        let route = BookRoute(bookId: bookId)
-        if place == .books {
-            if fromBooks.last != route { fromBooks.append(route) }
-        } else {
-            place = .home
-            if fromHome.last != route { fromHome.append(route) }
-        }
-    }
-
-    func openBooks() {
-        fromHome = []
-        fromBooks = []
-        place = .books
-    }
-}
-
 /// Every place in the app, in Apple's own sidebar. Back opens it, and from there leaves the app.
 struct LibraryTabs: View {
     /// Whether the sign-in has lapsed. The library stays; new things wait.
@@ -51,10 +22,13 @@ struct LibraryTabs: View {
                     Image(systemName: "person.crop.circle.fill")
                 }
             }
+            Tab(
+                String(localized: "common.search"), systemImage: "magnifyingglass", value: LibraryPlaces.Place.search
+            ) {
+                PlaceStack(place: .search) { SearchView() }
+            }
             Tab(String(localized: "common.home"), systemImage: "house.fill", value: LibraryPlaces.Place.home) {
-                NavigationStack(path: $places.fromHome) {
-                    HomeView(isSignedOut: isSignedOut).opensBooks()
-                }
+                PlaceStack(place: .home) { HomeView(isSignedOut: isSignedOut) }
             }
             if player.observer.isVisible {
                 Tab(
@@ -70,9 +44,25 @@ struct LibraryTabs: View {
                     String(localized: "library.books"), systemImage: "book.closed.fill",
                     value: LibraryPlaces.Place.books
                 ) {
-                    NavigationStack(path: $places.fromBooks) {
-                        BooksView(isSignedOut: isSignedOut).opensBooks()
-                    }
+                    PlaceStack(place: .books) { BooksView(isSignedOut: isSignedOut) }
+                }
+                Tab(
+                    String(localized: "library.series"), systemImage: "square.stack.fill",
+                    value: LibraryPlaces.Place.series
+                ) {
+                    PlaceStack(place: .series) { AllSeriesView(isSignedOut: isSignedOut) }
+                }
+                Tab(
+                    String(localized: "library.authors"), systemImage: "person.fill",
+                    value: LibraryPlaces.Place.authors
+                ) {
+                    PlaceStack(place: .authors) { ContributorsView(role: .author, isSignedOut: isSignedOut) }
+                }
+                Tab(
+                    String(localized: "library.narrators"), systemImage: "mic.fill",
+                    value: LibraryPlaces.Place.narrators
+                ) {
+                    PlaceStack(place: .narrators) { ContributorsView(role: .narrator, isSignedOut: isSignedOut) }
                 }
             }
         }
@@ -89,12 +79,6 @@ struct LibraryTabs: View {
         .onChange(of: player.observer.closesNowPlaying) {
             if player.observer.closesNowPlaying { player.isOpen = false }
         }
-    }
-}
-
-private extension View {
-    func opensBooks() -> some View {
-        navigationDestination(for: LibraryPlaces.BookRoute.self) { BookView(bookId: $0.bookId).id($0.bookId) }
     }
 }
 
