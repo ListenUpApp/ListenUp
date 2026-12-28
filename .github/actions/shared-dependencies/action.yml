@@ -21,9 +21,4 @@ runs:
       shell: bash
       env:
         MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
-      run: |
-        if [ -n "$MATCHED_KEY" ]; then
-          echo "GRADLE_RO_DEP_CACHE=$PWD/.gradle/shared-dependencies" >> "$GITHUB_ENV"
-        else
-          rm -rf .gradle/shared-dependencies
-        fi
+      run: bash tools/scripts/use-shared-dependencies.sh
