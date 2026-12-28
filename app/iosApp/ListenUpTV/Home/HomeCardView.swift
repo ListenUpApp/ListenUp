@@ -93,23 +93,12 @@ struct HomeShelfView: View {
     let shelf: HomeShelf
     let size: CGFloat
 
-    private static let places = 4
-
     var body: some View {
         // A shelf's own page is still to come.
         Button {} label: {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
-                ForEach(0..<Self.places, id: \.self) { place in
-                    if shelf.covers.indices.contains(place) {
-                        CoverSquare(book: shelf.covers[place], cornerRadius: 0)
-                    } else {
-                        Color(white: 0.17).aspectRatio(1, contentMode: .fit)
-                    }
-                }
-            }
-            .frame(width: size, height: size)
-            .clipShape(.rect(cornerRadius: Radius.l))
-            .hoverEffect(.highlight)
+            CoverMosaic(covers: shelf.covers)
+                .frame(width: size, height: size)
+                .hoverEffect(.highlight)
             Text(shelf.name).lineLimit(1)
             Text(count).font(.caption).foregroundStyle(.secondary)
         }

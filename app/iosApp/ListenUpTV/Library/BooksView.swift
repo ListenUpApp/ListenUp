@@ -1,63 +1,84 @@
+import ListenupContract
 import SwiftUI
 @preconcurrency import Shared
 
 /// Every book, ten covers at a time.
 struct BooksView: View {
-    /// Whether the sign-in has lapsed. The library stays; new things wait.
     let isSignedOut: Bool
 
     @Environment(LibraryPlaces.self) private var places
-    @State private var observer = BooksObserver(viewModel: KoinHelper.shared.getLibraryViewModel())
-
-    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 5)
+    @State private var observer = LibraryListObserver(showsStatus: true) { $0.books.map { BookRow($0) } }
 
     var body: some View {
-        content.onAppear { observer.onScreenVisible() }
+        LibraryListView(
+            title: String(localized: "library.books"), columns: 5, isSignedOut: isSignedOut, observer: observer
+        ) { book in
+            BookTile(book: book, line: book.authorNames, status: observer.status[book.id]) {
+                places.open(.book(book.id))
+            }
+        }
+    }
+}
+
+/// Every series, by its first four covers.
+struct AllSeriesView: View {
+    let isSignedOut: Bool
+
+    @Environment(LibraryPlaces.self) private var places
+    @State private var observer = LibraryListObserver { loaded in
+        let finished = loaded.seriesProgress.reduce(into: [String: Int]()) { result, entry in
+            result[entry.key.value] = Int(entry.value.finishedCount)
+        }
+        return loaded.series.map { SeriesCard($0, finishedCount: finished[$0.series.idString] ?? 0) }
     }
 
-    @ViewBuilder
-    private var content: some View {
-        switch observer.page {
-        case .loading:
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .arriving:
-            VStack(spacing: 32) {
-                ProgressView()
-                Text(String(localized: "tv.arriving")).foregroundStyle(.secondary)
+    var body: some View {
+        LibraryListView(
+            title: String(localized: "library.series"), columns: 4, isSignedOut: isSignedOut, observer: observer
+        ) { series in
+            Button { places.open(.series(series.id)) } label: {
+                CoverMosaic(covers: series.covers).hoverEffect(.highlight)
+                Text(series.name).lineLimit(1)
+                Text(BookCountWords.line(books: series.bookCount, finished: series.finishedCount))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .empty:
-            MessageView(
-                title: String(localized: "library.empty_title"),
-                text: String(localized: "tv.empty_text")
-            ) { refreshButton }
-        case .failed(let message):
-            MessageView(title: String(localized: "tv.couldnt_load"), text: message) { refreshButton }
-        case .books:
-            grid
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+/// Every author, or every narrator.
+struct ContributorsView: View {
+    enum Role: String {
+        case author, narrator
+
+        var title: String {
+            switch self {
+            case .author: String(localized: "library.authors")
+            case .narrator: String(localized: "library.narrators")
+            }
         }
     }
 
-    private var refreshButton: some View {
-        Button(String(localized: "common.try_again").titleStyled) { observer.refresh() }
+    let role: Role
+    let isSignedOut: Bool
+
+    @Environment(LibraryPlaces.self) private var places
+    @State private var observer: LibraryListObserver<ContributorCard>
+
+    init(role: Role, isSignedOut: Bool) {
+        self.role = role
+        self.isSignedOut = isSignedOut
+        _observer = State(initialValue: LibraryListObserver { loaded in
+            (role == .author ? loaded.authors : loaded.narrators).map { ContributorCard($0) }
+        })
     }
 
-    private var grid: some View {
-        ScrollView {
-            HStack {
-                Text(String(localized: "library.books"))
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-                SignInAgain(isSignedOut: isSignedOut) {}
-            }
-            .padding(.top, Spacing.xxl)
-            .padding(.bottom, Spacing.xl)
-            LazyVGrid(columns: Self.columns, spacing: 48) {
-                ForEach(observer.books) { book in
-                    BookTile(book: book, status: observer.status[book.id]) { places.open(book.id) }
-                }
-            }
+    var body: some View {
+        LibraryListView(title: role.title, columns: 6, isSignedOut: isSignedOut, observer: observer) { person in
+            ContributorTile(person: person) { places.open(.contributor(person.id, role: role.rawValue)) }
         }
-        .scrollClipDisabled()
     }
 }

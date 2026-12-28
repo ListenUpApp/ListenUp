@@ -51,6 +51,7 @@ import com.calypsan.listenup.client.playback.AudioTokenProvider
 import com.calypsan.listenup.client.domain.repository.PlaybackPreferences
 import com.calypsan.listenup.client.data.repository.DeepLinkManager
 import com.calypsan.listenup.client.domain.repository.ServerConfig
+import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.domain.repository.ServerSupportRefresh
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserProfileRepository
@@ -396,6 +397,8 @@ object KoinHelper {
     fun getMyShelvesViewModel(): MyShelvesViewModel = resolve(MyShelvesViewModel::class)
 
     fun getSearchViewModel(): SearchViewModel = resolve(SearchViewModel::class)
+
+    fun getServerReachability(): ServerReachability = resolve(ServerReachability::class)
 
     fun getDiscoverViewModel(): DiscoverViewModel = resolve(DiscoverViewModel::class)
 

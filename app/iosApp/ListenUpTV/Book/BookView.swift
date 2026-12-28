@@ -163,7 +163,7 @@ struct BookView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 40) {
                         ForEach(series.others) { book in
-                            BookTile(book: book, status: nil) { places.open(book.id) }
+                            BookTile(book: book, line: book.authorNames, status: nil) { places.open(.book(book.id)) }
                                 .frame(width: 260)
                                 .focused($focused, equals: .other(book.id))
                         }

@@ -1,9 +1,10 @@
 import NukeUI
 import SwiftUI
 
-/// A book in a grid: its cover, which lifts when it has the focus, and its name and author beneath.
+/// A book in a grid: its cover, which lifts when it has the focus, and its name and one more line beneath.
 struct BookTile: View {
     let book: BookRow
+    let line: String?
     let status: LibraryCardState?
     let open: () -> Void
 
@@ -14,13 +15,13 @@ struct BookTile: View {
                 .overlay(alignment: .bottomTrailing) { tick }
                 .hoverEffect(.highlight)
             Text(book.title).lineLimit(1)
-            Text(book.authorNames)
+            Text(line ?? " ")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(CoverAccessibility.label(title: book.title, author: book.authorNames) ?? "")
+        .accessibilityLabel(CoverAccessibility.label(title: book.title, author: line) ?? "")
         .accessibilityValue(status?.lastLine ?? "")
     }
 
