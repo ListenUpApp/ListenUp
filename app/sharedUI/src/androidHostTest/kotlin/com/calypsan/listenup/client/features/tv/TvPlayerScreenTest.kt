@@ -38,6 +38,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PrimaryControl
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val MINUTE = 60_000L
+private const val MOST_BUTTONS = 5
 
 /** The player, worked with nothing but a remote's keys. */
 @OptIn(ExperimentalTestApi::class)
@@ -518,6 +520,60 @@ class TvPlayerScreenTest {
         showEnd(storyEnded())
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         calls shouldContainExactly ["close"]
+    }
+
+    /** Opens the panel behind [button] with the remote, lets everything end meanwhile, and closes it. */
+    private fun endsUnder(
+        button: String,
+        ended: () -> Unit,
+    ) {
+        press("Down")
+        repeat(MOST_BUTTONS) { press("Left") }
+        repeat(MOST_BUTTONS) { if (!isFocused(button)) press("Right") }
+        press("OK")
+        overlay shouldNotBe PlayerOverlay.None
+        ended()
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        overlay shouldBe PlayerOverlay.None
+        calls.clear()
+    }
+
+    private fun isFocused(button: String) = composeRule.onAllNodes(isFocused() and hasText(button)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun storyEndsUnder(panel: String) {
+        showStory()
+        endsUnder(panel) {
+            part = PlayingPartUiState.Ended(storyEnded())
+            state = endedCollection()
+        }
+        composeRule.onNodeWithText("Play next").assertIsFocused()
+        press("OK")
+        calls shouldContainExactly ["next in order"]
+    }
+
+    @Test
+    fun `a story that ends under the chapters has the focus once they close`() = storyEndsUnder("Chapters")
+
+    @Test
+    fun `a story that ends under the speeds has the focus once they close`() = storyEndsUnder("Speed")
+
+    @Test
+    fun `a story that ends under the sleep timer has the focus once it closes`() = storyEndsUnder("Sleep timer")
+
+    @Test
+    fun `a book that ends under a panel has the focus once it closes`() {
+        show()
+        endsUnder("Chapters") { state = finished(next = true) }
+        press("OK")
+        calls shouldContainExactly ["card PlayNextBook"]
+
+        state = chapteredState()
+        composeRule.waitForIdle()
+        endsUnder("Speed") { state = finished(next = false) }
+        press("Right", "OK")
+        calls shouldContainExactly ["rate 1"]
     }
 
     @Test

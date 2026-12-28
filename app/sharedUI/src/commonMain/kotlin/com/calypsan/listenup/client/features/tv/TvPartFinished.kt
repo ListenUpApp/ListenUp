@@ -38,12 +38,15 @@ private val Apart = 24.dp
 /**
  * The end of a part of [book] that a reading order played on its own. What comes next is the order's, and the book
  * isn't finished by it, so there are no stars. Nothing goes on by itself: whoever was listening may be asleep.
+ *
+ * @param isCovered whether a panel is open over it, which has the focus until it closes.
  */
 @Composable
 internal fun TvPartFinished(
     book: PlayerBook,
     ended: PartEnded,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     val finished = book.onTelevision(ended.part)
     val next = ended.next
@@ -76,7 +79,7 @@ internal fun TvPartFinished(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Buttons(listOfNotNull(withTheBook, again, home), apart = Apart)
+            Buttons(listOfNotNull(withTheBook, again, home), apart = Apart, takesFocus = !isCovered)
         } else {
             Spacer(Modifier.weight(1f))
             NextUp(
@@ -91,7 +94,7 @@ internal fun TvPartFinished(
                     ),
             ) {
                 val playNext = PageButton(stringResource(Res.string.part_play_next), actions.part.playNext)
-                Buttons(listOfNotNull(playNext, withTheBook, home), apart = Apart)
+                Buttons(listOfNotNull(playNext, withTheBook, home), apart = Apart, takesFocus = !isCovered)
             }
         }
     }

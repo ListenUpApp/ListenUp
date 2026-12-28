@@ -196,20 +196,29 @@ internal fun TvPlayerScreen(
                         progress = progress,
                         card = card,
                         actions = actions,
+                        isCovered = isPanelOpen,
                     )
                 }
 
                 part.part != null && state.phase == PlayerPhase.Finished -> {
                     // What comes after it is read in a moment.
-                    part.ending?.let { TvPartFinished(state.book, it, actions) }
+                    part.ending?.let {
+                        TvPartFinished(book = state.book, ended = it, actions = actions, isCovered = isPanelOpen)
+                    }
                 }
 
                 card is PlayerCard.Finished -> {
-                    TvPlayerFinished(state.book, card, actions)
+                    TvPlayerFinished(book = state.book, card = card, actions = actions, isCovered = isPanelOpen)
                 }
 
                 state.phase == PlayerPhase.Reconnecting -> {
-                    TvPlayerWaiting(state = state, part = part.part, progress = progress, actions = actions)
+                    TvPlayerWaiting(
+                        state = state,
+                        part = part.part,
+                        progress = progress,
+                        actions = actions,
+                        isCovered = isPanelOpen,
+                    )
                 }
 
                 else -> {

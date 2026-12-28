@@ -89,6 +89,7 @@ internal fun TvPlayerWaiting(
     part: PlayingPart?,
     progress: () -> PlayerProgress,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     MessagePage(
         state = state,
@@ -101,6 +102,7 @@ internal fun TvPlayerWaiting(
                 PageButton(stringResource(Res.string.common_try_again), actions.retry),
                 PageButton(stringResource(Res.string.tv_choose_another), actions.home),
             ],
+        isCovered = isCovered,
     )
 }
 
@@ -112,6 +114,7 @@ internal fun TvPlayerProblem(
     progress: () -> PlayerProgress,
     card: PlayerCard.Problem,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     val error = card.error
     val own = error.televisionCause()
@@ -130,6 +133,7 @@ internal fun TvPlayerProblem(
                 error.correlationId?.let { stringResource(Res.string.player_reference, it) },
             ),
         buttons = if (leavesFirst) choices.reversed() else choices,
+        isCovered = isCovered,
     )
 }
 
@@ -200,6 +204,7 @@ private fun MessagePage(
     title: String,
     lines: List<String>,
     buttons: List<PageButton>,
+    isCovered: Boolean,
 ) {
     PlayerPage {
         PlayerBookWords(state, part, progress)
@@ -215,11 +220,11 @@ private fun MessagePage(
             for (line in lines) Text(line, style = TvText.body, color = quietColor())
         }
         Spacer(Modifier.weight(1f))
-        Buttons(buttons, Modifier.align(Alignment.CenterHorizontally))
+        Buttons(buttons, Modifier.align(Alignment.CenterHorizontally), takesFocus = !isCovered)
     }
 }
 
-/** The first of them has the focus. */
+/** The first of them has the focus, as soon as the page [takesFocus]. */
 @Composable
 internal fun Buttons(
     buttons: List<PageButton>,
@@ -228,7 +233,7 @@ internal fun Buttons(
     takesFocus: Boolean = true,
     apart: Dp = 16.dp,
 ) {
-    LaunchedEffect(Unit) { if (takesFocus && buttons.isNotEmpty()) first.requestFocus() }
+    LaunchedEffect(takesFocus) { if (takesFocus && buttons.isNotEmpty()) first.requestFocus() }
     Row(horizontalArrangement = Arrangement.spacedBy(apart), modifier = modifier) {
         buttons.forEachIndexed { index, button ->
             RemoteButton(
@@ -249,6 +254,7 @@ internal fun TvPlayerFinished(
     book: PlayerBook,
     card: PlayerCard.Finished,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     val next = card.info.nextBook
     val finished = book.onTelevision()
@@ -265,7 +271,7 @@ internal fun TvPlayerFinished(
             Stars(
                 yours = card.info.yourHalfStars,
                 onRate = actions.rate,
-                takesFocus = true,
+                takesFocus = !isCovered,
                 modifier = Modifier.focusProperties { down = listenAgain },
             )
             Spacer(Modifier.weight(1f))
@@ -295,6 +301,7 @@ internal fun TvPlayerFinished(
                         },
                         home,
                     ],
+                    takesFocus = !isCovered,
                 )
             }
         }
@@ -397,7 +404,7 @@ private fun Stars(
     val isFocused by interactions.collectIsFocusedAsState()
     val focus = remember { FocusRequester() }
     var shown by remember(yours) { mutableIntStateOf(yours ?: 0) }
-    LaunchedEffect(Unit) { if (takesFocus) focus.requestFocus() }
+    LaunchedEffect(takesFocus) { if (takesFocus) focus.requestFocus() }
     val question = stringResource(Res.string.home_how_was_it)
     val hint = stringResource(Res.string.tv_stars_hint_a11y)
     val spoken =
