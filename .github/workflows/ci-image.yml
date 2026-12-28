@@ -56,6 +56,7 @@ jobs:
             node_ver="$(node -v)"
             grep -q "^v24\." <<<"$node_ver"
             pnpm -v
+            zstd --version
             ffmpeg -version | sed -n "1p"
             ffprobe -version | sed -n "1p"
             gst-inspect-1.0 fdkaacdec | sed -n "1,3p"
