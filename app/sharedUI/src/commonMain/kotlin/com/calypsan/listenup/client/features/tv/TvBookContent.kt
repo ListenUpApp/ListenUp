@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.features.tv
 
 import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.presentation.bookdetail.BookDetailUiState
+import com.calypsan.listenup.client.presentation.player.PickedPart
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesDetailUiState
@@ -22,6 +23,8 @@ internal data class TvBookContent(
     val people: List<TvCredit>,
     val progress: Float?,
     val leftMs: Long?,
+    /** The part of the book that Play goes on with, or null for the book itself. */
+    val picked: PickedPart? = null,
     val isFinished: Boolean,
     val action: PrimaryAction,
     val chapters: List<TvBookChapter>,
@@ -62,8 +65,14 @@ internal data class TvBookSeries(
     val others: List<TvCell>,
 )
 
-/** @param series The page of the book's series, once it is there. */
-internal fun BookDetailUiState.Ready.onTelevision(series: SeriesDetailUiState): TvBookContent =
+/**
+ * @param series The page of the book's series, once it is there.
+ * @param picked The part of it that Play goes on with, or null for the book itself.
+ */
+internal fun BookDetailUiState.Ready.onTelevision(
+    series: SeriesDetailUiState,
+    picked: PickedPart? = null,
+): TvBookContent =
     TvBookContent(
         book =
             TvBook(
@@ -91,6 +100,7 @@ internal fun BookDetailUiState.Ready.onTelevision(series: SeriesDetailUiState): 
                 book.narrators.map { TvCredit(it.id, it.name, isNarrator = true) },
         progress = progress,
         leftMs = timeRemainingMs,
+        picked = picked,
         isFinished = isComplete,
         action = primaryAction,
         chapters = chapterStops(),

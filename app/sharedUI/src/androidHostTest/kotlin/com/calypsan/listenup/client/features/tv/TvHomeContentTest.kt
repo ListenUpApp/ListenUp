@@ -1,6 +1,8 @@
 package com.calypsan.listenup.client.features.tv
 
 import com.calypsan.listenup.api.error.InternalError
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.features.home.finishedSlot
 import com.calypsan.listenup.client.features.home.fourShelves
@@ -17,6 +19,7 @@ import com.calypsan.listenup.client.presentation.home.HomeSlot
 import com.calypsan.listenup.client.presentation.home.HomeUiState
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 
@@ -49,6 +52,20 @@ class TvHomeContentTest :
         test("a book an AI voice reads says so") {
             val item = readyItem("a").run { copy(book = book.copy(narratorNames = null, narratedByAi = true)) }
             books(sources(homeReady(HomeSlot.Absent, [item]))).firstNote() shouldBe TvNote.NarratedByAi
+        }
+
+        test("a story in progress is itself, and not its book") {
+            val story = BookPartInProgress(BookPart("bell", "The Ferryman's Bell"), percent = 45, remainingMs = 5_940_000L)
+            val item = readyItem("a").run { copy(book = book.copy(part = story)) }
+            val shown =
+                books(sources(homeReady(HomeSlot.Absent, [item])))
+                    .reel
+                    .shouldNotBeNull()
+                    .books
+                    .single()
+            shown.book.name shouldBe "The Ferryman's Bell"
+            shown.book.title shouldBe item.book.title
+            shown.place shouldBe TvReelBook.Place(progress = 0.45f, leftMs = 5_940_000L)
         }
 
         test("a book still on its way has no place") {

@@ -27633,6 +27633,358 @@
         }
       }
     },
+    "part.after": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After this part"
+          }
+        }
+      }
+    },
+    "part.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the part"
+          }
+        }
+      }
+    },
+    "part.back_to": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to %1$@"
+          }
+        }
+      }
+    },
+    "part.back_to_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to %1$@."
+          }
+        }
+      }
+    },
+    "part.back_to_chapter_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to %1$@, chapter %2$d."
+          }
+        }
+      }
+    },
+    "part.before": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before this part"
+          }
+        }
+      }
+    },
+    "part.book_marked_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The book is marked as finished."
+          }
+        }
+      }
+    },
+    "part.chapter_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, chapter %2$d"
+          }
+        }
+      }
+    },
+    "part.chapters_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, chapters %2$d to %3$d"
+          }
+        }
+      }
+    },
+    "part.end": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of this part"
+          }
+        }
+      }
+    },
+    "part.end_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of %1$@"
+          }
+        }
+      }
+    },
+    "part.finished_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You finished %1$@."
+          }
+        }
+      }
+    },
+    "part.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from %1$@"
+          }
+        }
+      }
+    },
+    "part.heard_every": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've heard every part of this book."
+          }
+        }
+      }
+    },
+    "part.keep_playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep playing the book"
+          }
+        }
+      }
+    },
+    "part.last_in_order": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That was the last one in %1$@."
+          }
+        }
+      }
+    },
+    "part.leaves": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This leaves %1$@. You can go back to it from the player."
+          }
+        }
+      }
+    },
+    "part.leaves_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Leaves %2$@."
+          }
+        }
+      }
+    },
+    "part.leaves_for_good": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This leaves %1$@."
+          }
+        }
+      }
+    },
+    "part.leaves_long": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This leaves the part. You can go back to it from the player."
+          }
+        }
+      }
+    },
+    "part.leaves_long_for_good": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This leaves the part."
+          }
+        }
+      }
+    },
+    "part.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ left in this part"
+          }
+        }
+      }
+    },
+    "part.mark_book_finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark the book as finished"
+          }
+        }
+      }
+    },
+    "part.next_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next in %1$@: %2$@, %3$d of %4$d."
+          }
+        }
+      }
+    },
+    "part.of_the_book": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of the book"
+          }
+        }
+      }
+    },
+    "part.play_next": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play next"
+          }
+        }
+      }
+    },
+    "part.resume_left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume · %1$@ left in this part"
+          }
+        }
+      }
+    },
+    "part.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start of this part"
+          }
+        }
+      }
+    },
+    "part.start_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start of %1$@"
+          }
+        }
+      }
+    },
+    "part.timer_stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sleep timer stopped here."
+          }
+        }
+      }
+    },
+    "part.transport_a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. %2$@, %3$@. %4$@"
+          }
+        }
+      }
+    },
+    "part.undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
     "player.add_more_time": {
       "extractionState": "manual",
       "localizations": {

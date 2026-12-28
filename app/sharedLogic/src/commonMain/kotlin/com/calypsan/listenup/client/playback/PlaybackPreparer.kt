@@ -124,6 +124,8 @@ class PlaybackPreparer internal constructor(
                 logger.info { "Refusing to play ${bookId.value}: held for review" }
                 AppResult.Failure(refusal)
             } else {
+                // Before the place is read: whatever starts now comes after it.
+                progressTracker.heldFinish.saveNow()
                 prepareInternal(bookId, start, forceTranscode)
             }
         } catch (e: CancellationException) {

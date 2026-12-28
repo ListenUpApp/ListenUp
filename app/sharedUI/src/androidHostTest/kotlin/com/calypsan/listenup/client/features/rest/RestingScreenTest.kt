@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.features.rest
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performKeyInput
@@ -10,7 +11,9 @@ import androidx.compose.ui.test.pressKey
 import com.calypsan.listenup.client.design.components.LocalOpenOverlays
 import com.calypsan.listenup.client.design.components.OpenOverlays
 import com.calypsan.listenup.client.design.text.ThemedFor
+import com.calypsan.listenup.client.features.nowplaying.NO_COVER
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.minutes
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,9 +30,9 @@ class RestingScreenTest {
 
     private var woken = 0
 
-    private fun show() {
+    private fun show(book: RestingBook? = null) {
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = null, onWake = { woken++ }) } }
+        composeRule.setContent { ThemedFor(rtl = false) { RestingScreen(book = book, onWake = { woken++ }) } }
         composeRule.mainClock.advanceTimeBy(100)
     }
 
@@ -66,5 +69,21 @@ class RestingScreenTest {
         rest.wake()
         composeRule.mainClock.advanceTimeBy(100)
         overlays.isAnyOpen shouldBe false
+    }
+
+    @Test
+    fun `a story is there by its own name, with its own time`() {
+        val story =
+            RestingBook(
+                id = "low-water",
+                title = "Low Water and Other Stories",
+                coverPath = NO_COVER,
+                coverHash = null,
+                timeLeft = { 99.minutes },
+                part = "The Ferryman's Bell",
+            )
+        show(story)
+        composeRule.onNodeWithText("The Ferryman's Bell", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("1h 39m left", useUnmergedTree = true).assertExists()
     }
 }

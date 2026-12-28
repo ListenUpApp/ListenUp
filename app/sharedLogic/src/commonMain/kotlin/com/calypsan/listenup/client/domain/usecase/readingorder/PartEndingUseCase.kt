@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
+import com.calypsan.listenup.client.domain.readingorder.orderCompletedByPart
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
 import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.nextAfterPart
@@ -26,10 +27,12 @@ import kotlinx.coroutines.flow.map
  *
  * @property next the entry to go on to, or null when the order has nothing left, or isn't followed.
  * @property book what to do with the part's book, or null when there is nothing left to do with it.
+ * @property completed the name of the order the reader follows that has nothing left after the part, or null.
  */
 internal data class PartEnding(
     val next: UpNext?,
     val book: PartEndingOffer?,
+    val completed: String? = null,
 )
 
 /** What the end of a part offers to do with its book. */
@@ -69,15 +72,21 @@ internal class PartEndingUseCase(
                         ended.endsInCredits -> null
                         else -> PartEndingOffer.KeepPlaying
                     },
+                completed =
+                    orderCompletedByPart(
+                        finished = ended.entryId,
+                        followed = reading.orders,
+                        states = reading.states,
+                        partStates = reading.partStates,
+                    ),
             )
         }.distinctUntilChanged()
 
-    /** The reader has finished [bookId], as its own "Mark as finished" has it. That answers the question too. */
-    suspend fun markBookFinished(bookId: BookId): AppResult<Unit> =
-        when (val marked = positions.markComplete(bookId)) {
-            is AppResult.Success -> settle(bookId)
-            is AppResult.Failure -> marked
-        }
+    /** The reader said at [atMs] that they have finished [bookId]. That answers the question too. */
+    suspend fun markBookFinished(
+        bookId: BookId,
+        atMs: Long,
+    ): AppResult<Unit> = positions.savePlaybackState(bookId, PlaybackUpdate.FinishedByParts(atMs))
 
     /** The reader left the question whether they have finished [bookId]: it isn't asked again, on any device. */
     suspend fun settle(bookId: BookId): AppResult<Unit> =

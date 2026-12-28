@@ -14,6 +14,8 @@ import com.calypsan.listenup.client.domain.repository.ServerSupport
 import com.calypsan.listenup.core.BookId
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -109,6 +111,13 @@ internal class PlaceJump(
         return placeLostBy(part.bookId, goesOnAt ?: part.startMs)
     }
 
+    /** Whether a jump into [bookId] made now could be taken back with the connected server, live. */
+    fun observeCanTakeBack(bookId: BookId): Flow<Boolean> =
+        combine(
+            support.observe(ServerFeature.UNDO_RELISTEN),
+            positions.observe(bookId),
+        ) { undoesFinishes, place -> undoesFinishes || place?.isFinished != true }.distinctUntilChanged()
+
     /** Play [part], and answer the way back to what its book and the player were doing. */
     fun playPart(part: PlayingPart): JumpUndo {
         val point = undoPointFor(part.bookId)
@@ -136,7 +145,7 @@ internal class PlaceJump(
                 withdraw(point)
             },
             closed = { withdraw(point) },
-            takeBack = { if (point in undoPoints && isOwn(point)) goBackTo(point) },
+            takeBack = { if (point in undoPoints && point.isOwn()) goBackTo(point) },
         )
     }
 
@@ -178,12 +187,19 @@ internal class PlaceJump(
                 flow2 = authSession.authState,
                 flow3 = session.signOuts,
                 flow4 = places.observeOvertaken(point.kept).resubscribeOnFailure("placeJump.place"),
-            ) { isLive, _, _, isOvertaken -> isLive && isOwn(point) && !isOvertaken }.first { !it }
+            ) { isLive, _, _, isOvertaken -> isLive && point.isOwn() && !isOvertaken }.first { !it }
     }
 
-    /** Whether the listener who made [point] is the one signed in: another's place must never land in this one's book. */
-    private fun isOwn(point: UndoPoint): Boolean =
-        point.signOuts == session.signOuts.value && point.listenerId == authSession.authState.value.listenerId
+    /**
+     * Answers, whenever it is asked, whether the listener signed in now still is: another's place or finish must never
+     * land in this one's book.
+     */
+    fun sameListener(): () -> Boolean {
+        val listenerId = authSession.authState.value.listenerId
+        val signOuts = session.signOuts.value
+        // The next sign-out ends it, while listenerId still stands.
+        return { signOuts == session.signOuts.value && listenerId == authSession.authState.value.listenerId }
+    }
 
     private fun hasPlayed(
         bookId: BookId,
@@ -197,13 +213,12 @@ internal class PlaceJump(
     /** A point for a jump into [bookId] now. While the listener has not settled there, it shares the last one's place. */
     private fun undoPointFor(bookId: BookId): UndoPoint {
         val heardMs = progressTracker.listen.heardMs(bookId)
-        undoPoints.removeAll { !isOwn(it) }
+        undoPoints.removeAll { !it.isOwn() }
         val earlier = undoPoints.lastOrNull { it.bookId == bookId && heardMs - it.heardMs < HEARD_TO_SETTLE_MS }
         return UndoPoint(
             number = jumpCount.value + 1,
             earlier = earlier,
-            listenerId = authSession.authState.value.listenerId,
-            signOuts = session.signOuts.value,
+            isOwn = sameListener(),
             kept = places.placeBefore(bookId, earlier?.kept),
             standing = session.wayBack.standing,
             heardMs = heardMs,
@@ -230,7 +245,7 @@ internal class PlaceJump(
             before = point.kept,
             livePositionMs = { point.origin.playheadMs },
             keepsPlaying = movedBack,
-        ) { isOwn(point) }
+        ) { point.isOwn() }
         // Once the listener has moved on to another book, the player is theirs: only the place goes back.
         if (movedBack || !isStillLoaded) return
         val before = point.playerBefore
@@ -255,8 +270,7 @@ internal class PlaceJump(
  *
  * @property number which jump this was, counting them all.
  * @property earlier the jump into the same book before this one, when that is still offered back.
- * @property listenerId who they are.
- * @property signOuts how many sign-outs there had been. The next one ends this, while [listenerId] still stands.
+ * @property isOwn whether they are still the one signed in.
  * @property kept the place the book had.
  * @property standing the player as it stood, or null when it was empty.
  * @property heardMs how much of the book had been heard, in all.
@@ -264,8 +278,7 @@ internal class PlaceJump(
 private class UndoPoint(
     val number: Int,
     private val earlier: UndoPoint?,
-    val listenerId: String?,
-    val signOuts: Int,
+    val isOwn: () -> Boolean,
     val kept: PlaceBefore,
     private val standing: PlayerStanding?,
     val heardMs: Long,

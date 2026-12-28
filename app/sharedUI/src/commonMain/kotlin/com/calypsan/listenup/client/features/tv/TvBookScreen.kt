@@ -53,9 +53,11 @@ import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.features.bookdetail.components.ClampedMarkdownPreview
 import com.calypsan.listenup.client.features.devicesignin.RemoteButton
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
+import com.calypsan.listenup.client.presentation.player.PickedPart
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import kotlinx.coroutines.launch
 import listenup.composeapp.generated.resources.Res
+import listenup.composeapp.generated.resources.part_resume_left
 import listenup.composeapp.generated.resources.book_detail_add_to_shelf
 import listenup.composeapp.generated.resources.book_detail_chapters
 import listenup.composeapp.generated.resources.book_detail_finished
@@ -331,7 +333,7 @@ private fun Buttons(
         )
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(content.betweenButtons()),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = TvEdge, top = 28.dp).tvRow(places, BUTTONS),
     ) {
@@ -366,25 +368,34 @@ private fun Buttons(
     }
 }
 
+/** A button grows by a share of its width in focus: beside the long words of a part it takes more to stand clear. */
 @Composable
-private fun TvBookContent.playLabel(): String =
-    when (action) {
-        PrimaryAction.Play, PrimaryAction.UnavailableOffline -> {
-            stringResource(Res.string.book_detail_play)
-        }
-
-        PrimaryAction.Resume -> {
-            if (leftMs == null) {
-                stringResource(Res.string.book_detail_resume)
-            } else {
-                stringResource(Res.string.tv_resume_left, shortDuration(leftMs))
-            }
-        }
-
-        PrimaryAction.ListenAgain -> {
-            stringResource(Res.string.book_detail_listen_again)
-        }
+private fun TvBookContent.betweenButtons(): Dp =
+    when {
+        partToPlay?.goesOn != true -> 14.dp
+        isLargeText() -> 40.dp
+        else -> 36.dp
     }
+
+/** The part of the book that OK plays. A finished book has one too, once a part of it was heard again. */
+private val TvBookContent.partToPlay: PickedPart?
+    get() = picked?.takeIf { action == PrimaryAction.Resume || action == PrimaryAction.ListenAgain }
+
+/** Whether OK goes on with it. One that has ended starts over. */
+private val PickedPart.goesOn: Boolean get() = leftMs > 0
+
+@Composable
+private fun TvBookContent.playLabel(): String {
+    val part = partToPlay
+    return when {
+        part != null && part.goesOn -> stringResource(Res.string.part_resume_left, shortDuration(part.leftMs))
+        part != null -> stringResource(Res.string.book_detail_play)
+        action == PrimaryAction.ListenAgain -> stringResource(Res.string.book_detail_listen_again)
+        action != PrimaryAction.Resume -> stringResource(Res.string.book_detail_play)
+        leftMs == null -> stringResource(Res.string.book_detail_resume)
+        else -> stringResource(Res.string.tv_resume_left, shortDuration(leftMs))
+    }
+}
 
 /** How it begins. OK opens the rest. */
 @Composable

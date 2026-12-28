@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.features.tv
 
 import androidx.compose.animation.core.animateDpAsState
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.design.motion.LocalReduceMotion
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
+import com.calypsan.listenup.client.features.nowplaying.spokenDuration
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.book_detail_narrated_by_value
 import listenup.composeapp.generated.resources.book_narrated_by_ai
@@ -62,6 +64,7 @@ private val WordsWidth = 300.dp
 private val LineWidth = 230.dp
 private const val WAITING_ALPHA = 0.8f
 private const val LONG_TITLE_LINES = 3
+private const val FROM_LINES = 2
 
 /** What the large place needs from the page around it. */
 internal data class ReelActions(
@@ -218,13 +221,20 @@ private fun ReelWords(book: TvReelBook) {
     ) {
         book.note?.let { ReelNote(it) }
         Text(
-            text = book.book.title,
-            style = titleStyleFor(book.book.title),
+            text = book.book.name,
+            style = titleStyleFor(book.book.name),
             maxLines = LONG_TITLE_LINES,
             overflow = TextOverflow.Ellipsis,
         )
-        book.book.authors?.let {
-            Text(text = it, style = TvText.lead, color = quietColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val leavesNoRoom = isLargeText() && book.book.name.length > LONG_TITLE
+        book.book.byline()?.let { byline ->
+            Text(
+                text = byline,
+                style = TvText.lead,
+                color = quietColor(),
+                maxLines = if (book.book.part == null || leavesNoRoom) 1 else FROM_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         when (val place = book.place) {
             null -> {
@@ -290,10 +300,10 @@ private fun TvNote.words(): String =
 @Composable
 private fun TvReelBook.spoken(): String =
     listOfNotNull(
-        book.title,
-        book.authors,
+        book.name,
+        book.byline(),
         note?.words(),
-        place?.let { stringResource(Res.string.book_time_left, shortDuration(it.leftMs)) },
+        place?.let { stringResource(Res.string.book_time_left, spokenDuration(it.leftMs.milliseconds)) },
     ).joinToString()
 
 private const val LONG_TITLE = 34

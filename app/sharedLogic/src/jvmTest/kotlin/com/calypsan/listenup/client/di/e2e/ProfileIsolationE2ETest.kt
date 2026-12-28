@@ -22,12 +22,14 @@ import com.calypsan.listenup.client.data.profile.SharedDevice
 import com.calypsan.listenup.client.di.KoinProfileAccount
 import com.calypsan.listenup.client.di.PLAYER_SCOPE
 import com.calypsan.listenup.client.di.assistantCoreModule
+import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.CollectionRepository
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.ImageStorage
+import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SearchRepository
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.playback.JumpUndo
@@ -198,6 +200,26 @@ class ProfileIsolationE2ETest :
                 current.place(SHARED) shouldBe JUMPED_TO
             }
         }
+
+        test("a finish its reader could still take back at the switch is theirs when they return, and only theirs") {
+            onOneDevice(server.url, homeOf = { it }) {
+                current.signIn("anna")
+                current.awaitBook(SHARED)
+                current.koin.get<SyncRepository>().disconnect()
+                current.leavePlace(SHARED, ANNAS_PLACE)
+                current.holdFinish(SHARED)
+
+                switchTo(ben) shouldBe true
+                switchTo(ProfileHome.Original) shouldBe true
+
+                current.koin
+                    .get<PlaybackPositionRepository>()
+                    .get(BookId(SHARED))
+                    .shouldBeInstanceOf<AppResult.Success<PlaybackPosition?>>()
+                    .data
+                    ?.isFinished shouldBe true
+            }
+        }
     })
 
 /** The app on one device: its real switcher over whole client graphs, with no screens to put away. */
@@ -361,3 +383,9 @@ private suspend fun KoinApplication.whereTheSecretShows(): List<String> {
 }
 
 private fun <T> AppResult<T>.successOrNull(): T? = (this as? AppResult.Success)?.data
+
+/** Marks [bookId] as finished on the page where that can be taken back. */
+private fun KoinApplication.holdFinish(bookId: String) =
+    koin.get<ProgressTracker>().heldFinish.hold(BookId(bookId)) {
+        koin.get<PlaybackPositionRepository>().markComplete(BookId(bookId)).shouldBeInstanceOf<AppResult.Success<Unit>>()
+    }

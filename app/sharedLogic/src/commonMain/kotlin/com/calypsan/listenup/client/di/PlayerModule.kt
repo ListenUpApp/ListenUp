@@ -17,6 +17,7 @@ import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.client.playback.SleepTimerManager
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerSheetState
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.core.SecureStorage
 import com.calypsan.listenup.core.appCoroutineExceptionHandler
@@ -161,6 +162,19 @@ internal val playerModule =
                 serverReachability = get(),
                 playbackPreferences = get(),
                 sheetState = get(),
+                errorBus = get(),
+            )
+        }
+        // What a player shows and does differently while a part of a book plays.
+        factory {
+            PlayingPartViewModel(
+                session = get(),
+                placeJump = get(),
+                progressTracker = get(),
+                partEnding = get(),
+                partsOnRecord = get(),
+                positions = get(),
+                books = get(),
                 errorBus = get(),
             )
         }

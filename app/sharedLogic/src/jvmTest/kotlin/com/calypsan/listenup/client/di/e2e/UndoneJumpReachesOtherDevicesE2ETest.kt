@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.repository.SyncRepository
+import com.calypsan.listenup.client.domain.usecase.auth.LogoutUseCase
 import com.calypsan.listenup.client.playback.PlaceJump
 import com.calypsan.listenup.client.playback.ProgressTracker
 import com.calypsan.listenup.core.BookId
@@ -114,6 +115,33 @@ class UndoneJumpReachesOtherDevicesE2ETest :
                 tablet.use(ProfileHome.Original, server.url) {
                     signIn("ben")
                     awaitPlace().run { [positionMs, isFinished] } shouldBe [JUMPED_TO, false]
+                }
+            }
+        }
+
+        test("a finish that could still be taken back reaches the server when its reader signs out") {
+            ProfileDevice().use { television ->
+                television.use(ProfileHome.Original, server.url) {
+                    signIn("anna")
+                    awaitBook()
+                    val positions = koin.get<PlaybackPositionRepository>()
+                    positions
+                        .savePlaybackState(book, PlaybackUpdate.Restart(positionMs = 0L))
+                        .shouldBeInstanceOf<AppResult.Success<*>>()
+                    positions
+                        .savePlaybackState(book, PlaybackUpdate.PeriodicUpdate(JUMPED_TO, speed = 1f))
+                        .shouldBeInstanceOf<AppResult.Success<*>>()
+                    sendAll()
+                    koin.get<ProgressTracker>().heldFinish.hold(book) {
+                        positions.markComplete(book).shouldBeInstanceOf<AppResult.Success<*>>()
+                    }
+                    koin.get<LogoutUseCase>()()
+                }
+            }
+            ProfileDevice().use { tablet ->
+                tablet.use(ProfileHome.Original, server.url) {
+                    signIn("anna")
+                    awaitPlace().run { [positionMs, isFinished] } shouldBe [JUMPED_TO, true]
                 }
             }
         }

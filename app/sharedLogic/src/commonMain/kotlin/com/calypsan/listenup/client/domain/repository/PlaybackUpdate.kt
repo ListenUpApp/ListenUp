@@ -112,6 +112,15 @@ sealed interface PlaybackUpdate {
         val finishedAt: Long?,
     ) : PlaybackUpdate
 
+    /**
+     * The reader said at [atMs] that hearing all its parts has finished this book. Finishes it as of then and answers the
+     * question they were asked, in one write. It may be saved later, so it gives way to listening on another device that
+     * came in since: then it changes nothing, and the question stays open.
+     */
+    data class FinishedByParts(
+        val atMs: Long,
+    ) : PlaybackUpdate
+
     /** User command: discard progress (reset to 0 + isFinished=false). */
     data object DiscardProgress : PlaybackUpdate
 

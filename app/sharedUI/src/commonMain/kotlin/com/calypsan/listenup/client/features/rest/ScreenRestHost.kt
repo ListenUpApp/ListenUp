@@ -263,7 +263,7 @@ private fun DimBook(
             lightOf,
         )
         Text(
-            text = book.title,
+            text = book.part ?: book.title,
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
             color = DimTitle,
             maxLines = 2,

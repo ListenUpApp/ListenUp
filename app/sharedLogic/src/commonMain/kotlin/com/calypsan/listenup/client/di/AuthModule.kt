@@ -244,6 +244,7 @@ internal val clientAuthModule: Module
                 AdoptServerUseCase(serverConfig = get(), localSignOut = { scope.get<LogoutUseCase>().logoutLocally() })
             }
             factory {
+                val koin = getKoin()
                 LogoutUseCase(
                     authRepository = get(),
                     authSession = get(),
@@ -256,6 +257,7 @@ internal val clientAuthModule: Module
                     assistantAccess = get(),
                     profilePin = get(),
                     playerSession = getOrNull<PlayerSession>(),
+                    sendHeldFinish = { sendHeldFinish(koin) },
                 )
             }
         }

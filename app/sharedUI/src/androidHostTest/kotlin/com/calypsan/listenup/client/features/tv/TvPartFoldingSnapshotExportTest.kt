@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.nowplaying.chapteredState
 import com.calypsan.listenup.client.features.serversupport.savePicture
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
+import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -117,7 +118,16 @@ class TvPartFoldingSnapshotExportTest(
                     },
             )
         val at = PlayerProgress(0L, tracks[currentIndex].duration, 0L, tracks.sumOf { it.duration })
-        picture(name) { ChaptersPanel(isOpen = true, state = state, progress = { at }, onChapter = {}, onClose = {}) }
+        picture(name) {
+            ChaptersPanel(
+                isOpen = true,
+                state = state,
+                part = PlayingPartUiState.WholeBook,
+                progress = { at },
+                onChapter = {},
+                onClose = {},
+            )
+        }
     }
 
     private fun picture(

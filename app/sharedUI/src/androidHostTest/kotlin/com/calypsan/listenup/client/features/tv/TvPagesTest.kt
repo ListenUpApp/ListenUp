@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performKeyInput
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.home.fourShelves
 import com.calypsan.listenup.client.presentation.bookdetail.ChapterUiModel
+import com.calypsan.listenup.client.presentation.player.PickedPart
 import com.calypsan.listenup.client.presentation.bookdetail.PrimaryAction
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -402,5 +403,22 @@ class TvPagesTest {
         assertOnText("Browse the Library")
         press("OK")
         calls shouldContainExactly ["shelf", "library"]
+    }
+
+    @Test
+    fun `Play says what it goes on with when that is a story`() {
+        val book = book(action = PrimaryAction.Resume).copy(leftMs = 36_000_000L)
+        showBook(book.copy(picked = PickedPart("The Ferryman's Bell", leftMs = 5_940_000L)))
+        composeRule.onNodeWithText("Resume · 1h 39m left in this part").assertIsFocused()
+        press("OK")
+        calls shouldContainExactly ["play"]
+
+        // It has ended, and starts over.
+        content = book.copy(picked = PickedPart("The Ferryman's Bell", leftMs = 0))
+        composeRule.onNodeWithText("Play").assertIsFocused()
+
+        // So it does in a book that was finished before.
+        content = content.copy(action = PrimaryAction.ListenAgain)
+        composeRule.onNodeWithText("Play").assertIsFocused()
     }
 }

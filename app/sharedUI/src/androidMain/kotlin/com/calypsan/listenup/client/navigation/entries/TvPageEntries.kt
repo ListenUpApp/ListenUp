@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.navigation.entries
 
 import com.calypsan.listenup.client.features.tv.PersonPhoto
+import com.calypsan.listenup.client.features.tv.inBook
 import com.calypsan.listenup.client.features.tv.isSortedBy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,11 +76,16 @@ private fun TvRoutes.frame(
 ): TvPageFrame {
     val state by player.uiState.collectAsStateWithLifecycle()
     val isPlayerOpen by player.expanded.collectAsStateWithLifecycle()
+    val partState by parts.uiState.collectAsStateWithLifecycle()
     val loaded = state as? PlayerUiState.Loaded
     return TvPageFrame(
         playing =
             loaded?.takeIf { it.book.id != about }?.run {
-                TvNowPlaying(book.onTelevision(), isPlaying = phase == PlayerPhase.Playing, open = player::expand)
+                TvNowPlaying(
+                    book.onTelevision(partState.inBook(this).part),
+                    isPlaying = phase == PlayerPhase.Playing,
+                    open = player::expand,
+                )
             },
         isCovered = isPlayerOpen && loaded != null,
         leave = leave,
@@ -300,8 +306,10 @@ private fun TvBookEntry(
     val shelves by book.myShelves.collectAsStateWithLifecycle()
     val holding by book.shelvesContainingBook.collectAsStateWithLifecycle()
     val bookId = shown.book.id.value
+    val picked by remember(routes, bookId) { routes.parts.observePicked(BookId(bookId)) }
+        .collectAsStateWithLifecycle(initialValue = null)
     TvBookScreen(
-        content = remember(shown, seriesState) { shown.onTelevision(seriesState) },
+        content = remember(shown, seriesState, picked) { shown.onTelevision(seriesState, picked) },
         shelves =
             shelves.map { shelf ->
                 TvShelfChoice(

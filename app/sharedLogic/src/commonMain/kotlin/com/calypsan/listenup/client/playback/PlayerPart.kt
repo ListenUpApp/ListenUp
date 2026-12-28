@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.core.BookId
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -150,6 +151,10 @@ internal class PlayerPart(
             .collect { onAnother() }
     }
 
+    /** Whether the sleep timer was up as the part ended. False again once it plays on. */
+    val endedWithTimer: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
     /** Stops at the end of the part, however the player got there, and lets go of the sleep timer. For the session's lifetime. */
     suspend fun stopAtTheEnd() {
         var wasOver = false
@@ -166,6 +171,7 @@ internal class PlayerPart(
                 engine.pause()
                 if (part != null && engine.positionMs.value != part.stopMs) engine.seekTo(part.stopMs)
             }
+            if (isOver != wasOver) endedWithTimer.value = isOver && sleep.isUpAtTheEnd
             if (isOver && !wasOver) sleep.close()
             wasOver = isOver
         }

@@ -50,6 +50,27 @@ class PartEndingUseCaseTest :
             }
         }
 
+        test("an order is complete once all of it is heard, and only a followed one says so") {
+            suspend fun UpNextRoomRig.twoStories() {
+                seedCosmere()
+                order("mixed", "cosmere")
+                story("a", fromMin = 0, toMin = 30)
+                story("b", fromMin = 30, toMin = 60)
+            }
+            withUpNextRig {
+                twoStories()
+                follow("cosmere", "mixed")
+                ending("b").completed.shouldBeNull()
+                finishPart("a")
+                ending("b").completed shouldBe "mixed"
+            }
+            withUpNextRig {
+                twoStories()
+                finishPart("a")
+                ending("b").completed.shouldBeNull()
+            }
+        }
+
         test("a story that is still to be heard asks nothing") {
             withUpNextRig {
                 seedCosmere()
@@ -100,7 +121,7 @@ class PartEndingUseCaseTest :
             withStories {
                 listen("warbreaker")
                 finishPart("b")
-                useCase().markBookFinished(warbreaker).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                useCase().markBookFinished(warbreaker, atMs = System.currentTimeMillis()).shouldBeInstanceOf<AppResult.Success<Unit>>()
                 val row = db.playbackPositionDao().get(warbreaker).shouldNotBeNull()
                 row.isFinished shouldBe true
                 row.partsQuestionAt.shouldNotBeNull()

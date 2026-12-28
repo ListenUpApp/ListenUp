@@ -48,6 +48,7 @@ import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.features.devicesignin.RemoteButton
 import com.calypsan.listenup.client.features.nowplaying.authorLine
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.presentation.error.playerCause
 import com.calypsan.listenup.client.presentation.error.playerTitle
 import com.calypsan.listenup.client.presentation.player.PlayerBook
@@ -85,11 +86,14 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun TvPlayerWaiting(
     state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     progress: () -> PlayerProgress,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     MessagePage(
         state = state,
+        part = part,
         progress = progress,
         title = stringResource(Res.string.player_reconnecting),
         lines = [stringResource(Res.string.tv_place_dropped)],
@@ -98,6 +102,7 @@ internal fun TvPlayerWaiting(
                 PageButton(stringResource(Res.string.common_try_again), actions.retry),
                 PageButton(stringResource(Res.string.tv_choose_another), actions.home),
             ],
+        isCovered = isCovered,
     )
 }
 
@@ -105,9 +110,11 @@ internal fun TvPlayerWaiting(
 @Composable
 internal fun TvPlayerProblem(
     state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     progress: () -> PlayerProgress,
     card: PlayerCard.Problem,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     val error = card.error
     val own = error.televisionCause()
@@ -117,6 +124,7 @@ internal fun TvPlayerProblem(
     val leavesFirst = error is PlaybackError.UnsupportedFormat
     MessagePage(
         state = state,
+        part = part,
         progress = progress,
         title = if (own == null) error.playerTitle() else stringResource(Res.string.tv_cant_play),
         lines =
@@ -125,6 +133,7 @@ internal fun TvPlayerProblem(
                 error.correlationId?.let { stringResource(Res.string.player_reference, it) },
             ),
         buttons = if (leavesFirst) choices.reversed() else choices,
+        isCovered = isCovered,
     )
 }
 
@@ -182,7 +191,7 @@ private fun problemButton(
     }
 }
 
-private data class PageButton(
+internal data class PageButton(
     val text: String,
     val onClick: () -> Unit,
 )
@@ -190,13 +199,15 @@ private data class PageButton(
 @Composable
 private fun MessagePage(
     state: PlayerUiState.Loaded,
+    part: PlayingPart?,
     progress: () -> PlayerProgress,
     title: String,
     lines: List<String>,
     buttons: List<PageButton>,
+    isCovered: Boolean,
 ) {
     PlayerPage {
-        PlayerBookWords(state, progress)
+        PlayerBookWords(state, part, progress)
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 36.dp).widthIn(max = 720.dp),
@@ -209,20 +220,21 @@ private fun MessagePage(
             for (line in lines) Text(line, style = TvText.body, color = quietColor())
         }
         Spacer(Modifier.weight(1f))
-        Buttons(buttons, Modifier.align(Alignment.CenterHorizontally))
+        Buttons(buttons, Modifier.align(Alignment.CenterHorizontally), takesFocus = !isCovered)
     }
 }
 
-/** The first of them has the focus. */
+/** The first of them has the focus, as soon as the page [takesFocus]. */
 @Composable
-private fun Buttons(
+internal fun Buttons(
     buttons: List<PageButton>,
     modifier: Modifier = Modifier,
     first: FocusRequester = remember { FocusRequester() },
     takesFocus: Boolean = true,
+    apart: Dp = 16.dp,
 ) {
-    LaunchedEffect(Unit) { if (takesFocus && buttons.isNotEmpty()) first.requestFocus() }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = modifier) {
+    LaunchedEffect(takesFocus) { if (takesFocus && buttons.isNotEmpty()) first.requestFocus() }
+    Row(horizontalArrangement = Arrangement.spacedBy(apart), modifier = modifier) {
         buttons.forEachIndexed { index, button ->
             RemoteButton(
                 text = button.text,
@@ -242,6 +254,7 @@ internal fun TvPlayerFinished(
     book: PlayerBook,
     card: PlayerCard.Finished,
     actions: TvPlayerActions,
+    isCovered: Boolean,
 ) {
     val next = card.info.nextBook
     val finished = book.onTelevision()
@@ -249,7 +262,7 @@ internal fun TvPlayerFinished(
     val listenAgain = remember { FocusRequester() }
     PlayerPage {
         if (next == null) {
-            FinishedBook(book = finished, cover = PlayerCover, titleStyle = TvText.hero, authors = book.authorLine)
+            FinishedBook(book = finished, cover = playerCover(), titleStyle = TvText.hero, authors = book.authorLine)
             Text(
                 stringResource(Res.string.home_how_was_it),
                 style = TvText.title,
@@ -258,7 +271,7 @@ internal fun TvPlayerFinished(
             Stars(
                 yours = card.info.yourHalfStars,
                 onRate = actions.rate,
-                takesFocus = true,
+                takesFocus = !isCovered,
                 modifier = Modifier.focusProperties { down = listenAgain },
             )
             Spacer(Modifier.weight(1f))
@@ -288,21 +301,24 @@ internal fun TvPlayerFinished(
                         },
                         home,
                     ],
+                    takesFocus = !isCovered,
                 )
             }
         }
     }
 }
 
-private val FinishedCover = 130.dp
-private val NextCover = 220.dp
+internal val FinishedCover = 130.dp
+internal val NextCover = 220.dp
 
+/** @param spoken What a screen reader says as the page comes up, or null for the words that are there. */
 @Composable
-private fun FinishedBook(
+internal fun FinishedBook(
     book: TvBook,
     cover: Dp,
     titleStyle: TextStyle,
     authors: String?,
+    spoken: String? = null,
     under: @Composable () -> Unit = {},
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -312,9 +328,13 @@ private fun FinishedBook(
                 text = stringResource(Res.string.tv_finished_label),
                 style = TvText.body,
                 color = quietColor(),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier =
+                    Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (spoken != null) contentDescription = spoken
+                    },
             )
-            Text(text = book.title, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = book.name, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (authors != null) Text(authors, style = TvText.lead, color = quietColor())
             under()
         }
@@ -327,31 +347,42 @@ private fun NextBook(
     buttons: @Composable () -> Unit,
 ) {
     val place = next.sequenceLabel?.let { stringResource(Res.string.player_np_next_in_series_book, it) }
+    NextUp(
+        book =
+            TvBook(
+                id = next.bookId,
+                title = next.title,
+                authors = null,
+                coverPath = next.coverPath,
+                coverHash = next.coverHash,
+            ),
+        cover = NextCover,
+        follows = next.order?.name ?: next.seriesName,
+        about = listOfNotNull(place, shortDuration(next.durationMs)),
+        buttons = buttons,
+    )
+}
+
+/**
+ * What to go on to, large.
+ *
+ * @param follows The series or the reading order that it is the next of.
+ * @param about What else there is to say, on one line.
+ */
+@Composable
+internal fun NextUp(
+    book: TvBook,
+    cover: Dp,
+    follows: String,
+    about: List<String>,
+    buttons: @Composable () -> Unit,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        TvCover(
-            book =
-                TvBook(
-                    id = next.bookId,
-                    title = next.title,
-                    authors = null,
-                    coverPath = next.coverPath,
-                    coverHash = next.coverHash,
-                ),
-            size = NextCover,
-            isFocused = false,
-        )
+        TvCover(book = book, size = cover, isFocused = false)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                stringResource(Res.string.home_next_in_order, next.order?.name ?: next.seriesName),
-                style = TvText.label,
-                color = quietColor(),
-            )
-            Text(text = next.title, style = TvText.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(place, shortDuration(next.durationMs)).joinToString(" · "),
-                style = TvText.body,
-                color = quietColor(),
-            )
+            Text(stringResource(Res.string.home_next_in_order, follows), style = TvText.label, color = quietColor())
+            Text(text = book.name, style = TvText.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(about.joinToString(" · "), style = TvText.body, color = quietColor())
             Spacer(Modifier.size(6.dp))
             buttons()
         }
@@ -373,7 +404,7 @@ private fun Stars(
     val isFocused by interactions.collectIsFocusedAsState()
     val focus = remember { FocusRequester() }
     var shown by remember(yours) { mutableIntStateOf(yours ?: 0) }
-    LaunchedEffect(Unit) { if (takesFocus) focus.requestFocus() }
+    LaunchedEffect(takesFocus) { if (takesFocus) focus.requestFocus() }
     val question = stringResource(Res.string.home_how_was_it)
     val hint = stringResource(Res.string.tv_stars_hint_a11y)
     val spoken =

@@ -840,6 +840,7 @@ internal class OneBookPositions(
                 is PlaybackUpdate.MeasuredGain,
                 is PlaybackUpdate.PlaybackPaused,
                 is PlaybackUpdate.MarkComplete,
+                is PlaybackUpdate.FinishedByParts,
                 PlaybackUpdate.DiscardProgress,
                 is PlaybackUpdate.DismissFinishedCard,
                 is PlaybackUpdate.SettlePartsQuestion,

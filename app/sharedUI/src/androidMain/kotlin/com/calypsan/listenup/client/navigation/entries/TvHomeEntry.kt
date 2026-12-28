@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.components.UserAvatar
 import com.calypsan.listenup.client.features.tv.canHear
+import com.calypsan.listenup.client.features.tv.inBook
 import androidx.compose.ui.platform.LocalContext
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
@@ -77,8 +78,10 @@ private fun TvHomeEntry(
     val playerState by player.uiState.collectAsStateWithLifecycle()
     val isPlayerOpen by player.expanded.collectAsStateWithLifecycle()
     val user by remember(users) { users.observeCurrentUser() }.collectAsStateWithLifecycle(initialValue = null)
+    val partState by routes.parts.uiState.collectAsStateWithLifecycle()
     val book = playerState as? PlayerUiState.Loaded
-    val loaded = book?.let { TvLoadedBook(it.book.onTelevision(), isPlaying = it.phase == PlayerPhase.Playing) }
+    val part = book?.let { partState.inBook(it).part }
+    val loaded = book?.let { TvLoadedBook(it.book.onTelevision(part), isPlaying = it.phase == PlayerPhase.Playing) }
     val isPlaying = loaded?.isPlaying == true
     val profiles = LocalDeviceProfiles.current
     val name = profiles?.run { firstName.ifBlank { null } }

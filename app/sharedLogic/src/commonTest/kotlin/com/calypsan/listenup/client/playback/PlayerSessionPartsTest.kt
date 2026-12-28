@@ -6,12 +6,14 @@ import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -277,6 +279,23 @@ class PlayerSessionPartsTest :
             }
         }
 
+        test("a skip to the end of the part while the sound fades out falls silent before the volume is back") {
+            // The app's own player scope is immediate: there a cancelled fade puts the volume back at once.
+            partTest(isImmediate = true) {
+                plays(secondTale, at = 150_000)
+                rig.session.setSleepTimer(SleepTimerMode.Duration(1))
+                testScheduler.advanceTimeBy(60_500)
+                runCurrent()
+                rig.session.sleepTimerState.value shouldBe SleepTimerState.FadingOut
+                rig.engine.calls.clear()
+                rig.session.seekTo(200_000)
+                runCurrent()
+                rig.engine.calls.first { it == "pause" || it == "setVolume:1.0" } shouldBe "pause"
+                rig.engine.calls shouldContain "setVolume:1.0"
+                rig.loaded.phase shouldBe PlayerPhase.Finished
+            }
+        }
+
         test("closing the player forgets the part") {
             partTest {
                 plays(secondTale, at = 150_000)
@@ -351,14 +370,20 @@ private class PartTest(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun partTest(block: suspend PartTest.() -> Unit) =
-    runTest {
-        val rig = PlayerSessionRig(this)
-        try {
-            rig.withBook(winterTales.value)
-            runCurrent()
-            PartTest(this, rig).block()
-        } finally {
-            rig.close()
-        }
+private fun partTest(
+    isImmediate: Boolean = false,
+    block: suspend PartTest.() -> Unit,
+) = runTest {
+    val rig =
+        PlayerSessionRig(
+            testScope = this,
+            playerContext = if (isImmediate) UnconfinedTestDispatcher(testScheduler) else null,
+        )
+    try {
+        rig.withBook(winterTales.value)
+        runCurrent()
+        PartTest(this, rig).block()
+    } finally {
+        rig.close()
     }
+}

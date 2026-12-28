@@ -26,6 +26,8 @@ data class RestingBook(
     val timeLeft: () -> Duration,
     /** Whether the sleep timer pauses it within a minute. */
     val isPausingSoon: () -> Boolean = { false },
+    /** The part of it that plays on its own, by its name, or null for the book itself. */
+    val part: String? = null,
 )
 
 /** A cover to show on a resting screen while nothing plays. */

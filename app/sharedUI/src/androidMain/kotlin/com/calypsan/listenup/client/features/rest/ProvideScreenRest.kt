@@ -17,7 +17,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.theme.ListenUpTheme
 import com.calypsan.listenup.client.device.DeviceContextProvider
 import com.calypsan.listenup.client.playback.PlayerPhase
+import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import kotlin.time.Duration
@@ -36,22 +38,28 @@ internal fun ProvideScreenRest(
     if (isTelevision) ListenUpTheme(darkTheme = true, dynamicColor = false) { ScreenRestHost(rest, ::lightOfCover) }
 }
 
-/** Tells a resting screen which book plays. */
+/** Tells a resting screen which book plays, or which part of one. */
 @Composable
-internal fun RestOverPlayingBook(viewModel: PlayerViewModel) {
+internal fun RestOverPlayingBook(
+    viewModel: PlayerViewModel,
+    parts: PlayingPartViewModel,
+) {
     val rest = LocalScreenRest.current ?: return
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playing = (state as? PlayerUiState.Loaded)?.takeIf { it.phase.isListening }?.book
+    val partState by parts.uiState.collectAsStateWithLifecycle()
+    val part = partState.part?.takeIf { it.bookId.value == playing?.id }
     DisposableEffect(rest) { onDispose { rest.covers = [] } }
-    DisposableEffect(rest, viewModel, playing) {
+    DisposableEffect(rest, playing, part) {
         rest.book =
             playing?.let { book ->
                 RestingBook(
                     id = book.id,
                     title = book.title,
+                    part = part?.name,
                     coverPath = book.coverPath,
                     coverHash = book.coverHash,
-                    timeLeft = { viewModel.progress.value.bookLeftToTheMinute },
+                    timeLeft = { viewModel.progress.value.leftToTheMinute(part) },
                     isPausingSoon = { viewModel.isPausingSoon },
                 )
             }
@@ -59,8 +67,9 @@ internal fun RestOverPlayingBook(viewModel: PlayerViewModel) {
     }
 }
 
-private val PlayerProgress.bookLeftToTheMinute: Duration
-    get() = bookRemainingMs.milliseconds.inWholeMinutes.minutes
+/** What is left of [part], or else of the book. */
+private fun PlayerProgress.leftToTheMinute(part: PlayingPart?): Duration =
+    (part?.leftMs(bookPositionMs) ?: bookRemainingMs).milliseconds.inWholeMinutes.minutes
 
 /** Audio is playing, or is about to again by itself. */
 private val PlayerPhase.isListening: Boolean
