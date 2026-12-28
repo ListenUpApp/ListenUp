@@ -184,6 +184,9 @@ jobs:
 
       - name: Generate and submit dependency graph
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Starts from another job's libraries; a second copy would only push theirs out of the 10 GB cache.
+          cache-read-only: true
 
   dependency-review:
     name: Dependency review
@@ -582,84 +585,6 @@ jobs:
           path: |
             server/build/reports/tests/
             server/build/e2e-retries.log
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Trim the Gradle cache
-        if: always() && github.ref == 'refs/heads/main'
-        uses: ./.github/actions/trim-gradle-cache
-
-  coverage:
-    name: Coverage (Kover)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test-jvm-client, test-jvm-sharedui, test-jvm-sharedlogic-android, test-jvm-server]
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@v6.3.0
-        with:
-          distribution: 'temurin'
-          java-version: '25'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-read-only: false
-
-      - name: Probe for a preinstalled FFmpeg
-        id: ffmpeg-probe
-        run: |
-          pkgs="gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good"
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            pkgs="ffmpeg $pkgs"
-          fi
-          echo "packages=$pkgs" >> "$GITHUB_OUTPUT"
-
-      - name: Install FFmpeg and GStreamer runtime
-        timeout-minutes: 18
-        uses: ./.github/actions/apt-install
-        with:
-          packages: ${{ steps.ffmpeg-probe.outputs.packages }}
-
-      - name: Read GStreamer version for FDK plugin cache key
-        id: gst-version
-        run: |
-          version="$(gst-inspect-1.0 --version | sed -n 's/.*GStreamer \([0-9][0-9.]*\).*/\1/p' | head -n 1)"
-          test -n "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Restore GStreamer fdkaacdec plugin
-        id: gst-cache-ro
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/gst-plugins
-          key: ${{ runner.os }}-${{ runner.arch }}-gst-fdkaac-v1-${{ steps.gst-version.outputs.version }}-${{ hashFiles('tools/scripts/build-gst-fdkaac.sh') }}
-
-      - name: Export GStreamer plugin path
-        if: steps.gst-cache-ro.outputs.cache-hit == 'true'
-        run: echo "GST_PLUGIN_PATH=$RUNNER_TEMP/gst-plugins" >> "$GITHUB_ENV"
-
-      # Coverage signal (non-gating, main-only): every module Kover can measure.
-      - name: Generate coverage reports (Kover, non-gating)
-        continue-on-error: true
-        run: ./gradlew :server:koverXmlReport :tools:rpc-guard-ksp:koverXmlReport :contract:koverXmlReport :app:sharedLogic:koverXmlReport :app:sharedUI:koverXmlReport
-
-      - name: Upload coverage reports
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: kover-coverage
-          path: |
-            server/build/reports/kover/report.xml
-            tools/rpc-guard-ksp/build/reports/kover/report.xml
-            contract/build/reports/kover/report.xml
-            app/sharedLogic/build/reports/kover/report.xml
-            app/sharedUI/build/reports/kover/report.xml
           retention-days: 7
           if-no-files-found: ignore
 
