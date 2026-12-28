@@ -8,6 +8,7 @@ import com.calypsan.listenup.client.data.local.db.RoomTransactionRunner
 import com.calypsan.listenup.client.data.repository.PartMarksAtFinish
 import com.calypsan.listenup.client.data.repository.PlaybackPositionRepositoryImpl
 import com.calypsan.listenup.client.data.sync.testing.ClientEngineScope
+import com.calypsan.listenup.client.data.sync.testing.unheard
 import com.calypsan.listenup.client.data.sync.testing.withClientSyncEngineAgainstServer
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.playback.ProgressTracker
@@ -196,6 +197,36 @@ class PlaybackPositionTwoDeviceE2ETest :
             }
         }
 
+        test("a finish said here reaches the server past this device's own later saves, with the day it was said") {
+            withThisDevice {
+                val said = currentEpochMilliseconds()
+                until("a moment passes") { currentEpochMilliseconds() > said }
+                pauseHereAt(TEN_MINUTES_MS)
+                tracker.onSpeedChanged(BOOK, TEN_MINUTES_MS, newSpeed = 1.5f)
+                until("the speed reaches the server") { onServer()?.playbackSpeed == 1.5f }
+
+                saysFinished(said)
+
+                until("the finish reaches the server") { onServer()?.finished == true }
+                onServer()?.finishedAt shouldBe said
+                here().finishedAt shouldBe said
+            }
+        }
+
+        test("a finish said here before another device played on ends up as that device has it, on both sides") {
+            withThisDevice {
+                pauseHereAt(TEN_MINUTES_MS)
+                val said = currentEpochMilliseconds()
+                val elsewhereAt = otherDeviceRecordsUnheard(SIXTY_MINUTES_MS)
+                saysFinished(said)
+
+                until("the other device's place is here") { here().lastPlayedAt == elsewhereAt }
+                placeOnBothSides() shouldBe (SIXTY_MINUTES_MS to SIXTY_MINUTES_MS)
+                here().isFinished shouldBe false
+                onServer()?.finished shouldBe false
+            }
+        }
+
         test("a book finished again without a restart keeps its first finish date") {
             withThisDevice {
                 finishedOnDay1()
@@ -295,6 +326,30 @@ private class ThisDevice(
         // Whatever this device does next is later than what the other one did.
         timePasses()
     }
+
+    /** Another device records a place a while from now, and this device doesn't hear of it. */
+    suspend fun otherDeviceRecordsUnheard(positionMs: Long): Long {
+        val playedAt = currentEpochMilliseconds() + 1.minutes.inWholeMilliseconds
+        unheard {
+            engineScope.serverPlaybackPositionRepository.recordPositionDetailed(
+                userId = USER,
+                bookId = BOOK.value,
+                positionMs = positionMs,
+                lastPlayedAt = playedAt,
+                finished = false,
+                playbackSpeed = 1.0f,
+                currentChapterId = null,
+            )
+        }.shouldBeInstanceOf<AppResult.Success<*>>()
+        hereOrNull()?.positionMs shouldBe TEN_MINUTES_MS
+        return playedAt
+    }
+
+    /** The listener said at [atMs] that hearing its parts finished the book. */
+    suspend fun saysFinished(atMs: Long) =
+        positions
+            .savePlaybackState(BOOK, PlaybackUpdate.FinishedByParts(atMs))
+            .shouldBeInstanceOf<AppResult.Success<Unit>>()
 
     /** Makes one preference [change] and checks it is stored on both sides, with the other device's place intact. */
     suspend fun changePreference(

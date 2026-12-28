@@ -284,6 +284,18 @@ class FakePlaybackPositionRepository(
                     )
                 }
 
+                is PlaybackUpdate.FinishedByParts -> {
+                    (existing ?: blankPosition(key, now)).copy(
+                        isFinished = true,
+                        finishedAtMs = update.atMs,
+                        updatedAtMs = now,
+                        lastPlayedAtMs = update.atMs,
+                        syncedAtMs = null,
+                        readingOrderEntryId = null,
+                        partsQuestionAtMs = update.atMs,
+                    )
+                }
+
                 PlaybackUpdate.DiscardProgress -> {
                     existing?.copy(
                         positionMs = 0L,

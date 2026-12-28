@@ -121,7 +121,7 @@ class PartEndingUseCaseTest :
             withStories {
                 listen("warbreaker")
                 finishPart("b")
-                useCase().markBookFinished(warbreaker).shouldBeInstanceOf<AppResult.Success<Unit>>()
+                useCase().markBookFinished(warbreaker, atMs = System.currentTimeMillis()).shouldBeInstanceOf<AppResult.Success<Unit>>()
                 val row = db.playbackPositionDao().get(warbreaker).shouldNotBeNull()
                 row.isFinished shouldBe true
                 row.partsQuestionAt.shouldNotBeNull()

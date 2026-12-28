@@ -253,7 +253,7 @@ internal class JumpRig(
                 bookId: BookId,
                 update: PlaybackUpdate,
             ): AppResult<Unit> {
-                if (update is PlaybackUpdate.MarkComplete && refusesFinishes) {
+                if (update is PlaybackUpdate.FinishedByParts && refusesFinishes) {
                     return AppResult.Failure(PlaybackError.ConnectionLost())
                 }
                 saves += update

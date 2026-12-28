@@ -45,6 +45,7 @@ import com.calypsan.listenup.core.Timestamp
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.ints.shouldBeLessThan
+import io.kotest.matchers.longs.shouldBeInRange
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -59,6 +60,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.job
@@ -428,7 +430,7 @@ class PlayingPartViewModelTest :
                         settle()
                         finishes() shouldBe 1
                         // Ahead of whatever plays next, which has places of its own to save.
-                        rig.saves[before].shouldBeInstanceOf<PlaybackUpdate.MarkComplete>()
+                        rig.saves[before].shouldBeInstanceOf<PlaybackUpdate.FinishedByParts>()
                         rig.place(tales).partsQuestionAt.shouldNotBeNull()
                     }
                 }
@@ -448,7 +450,7 @@ class PlayingPartViewModelTest :
                         rig.heard(5 * MIN)
                         rig.pause()
                         val saved = rig.saves.map { it::class }
-                        saved.indexOf(PlaybackUpdate.MarkComplete::class) shouldBeLessThan
+                        saved.indexOf(PlaybackUpdate.FinishedByParts::class) shouldBeLessThan
                             saved.lastIndexOf(PlaybackUpdate.PlaybackStarted::class)
                         rig.place(tales).readingOrderEntryId shouldBe firstStory.value
                         rig.place(tales).positionMs shouldBe STORY_STARTS + 5 * MIN
@@ -463,7 +465,8 @@ class PlayingPartViewModelTest :
                     val landed = CompletableDeferred<Unit>()
                     rig.tracker.heldFinish.hold(tales) {
                         landed.await()
-                        rig.positions.markComplete(tales).shouldBeInstanceOf<AppResult.Success<*>>()
+                        val finish = PlaybackUpdate.FinishedByParts(System.currentTimeMillis())
+                        rig.positions.savePlaybackState(tales, finish).shouldBeInstanceOf<AppResult.Success<*>>()
                     }
                     rig.session.session.playBook(anotherBook, null)
                     settle()
@@ -513,6 +516,33 @@ class PlayingPartViewModelTest :
                     rig.playing(anotherBook, 5 * MIN)
                     rig.place(tales).partsQuestionAt.shouldBeNull()
                     rig.place(tales).isFinished shouldBe false
+                }
+            }
+
+            test("dates the finish when it was marked, not when the page is left") {
+                storySpec {
+                    everyStoryIsHeard()
+                    val from = System.currentTimeMillis()
+                    viewModel.markBookFinished()
+                    val until = System.currentTimeMillis()
+                    settle()
+                    withContext(Dispatchers.Default) { delay(5) }
+                    viewModel.leaveEnding()
+                    settle()
+                    rig.place(tales).finishedAt.shouldNotBeNull() shouldBeInRange from..until
+                }
+            }
+
+            test("gives way to listening on a phone that came in since, and the television shows the book as open") {
+                storySpec {
+                    everyStoryIsHeard()
+                    viewModel.markBookFinished()
+                    settle()
+                    val onPhone = rig.place(tales).copy(positionMs = 7, lastPlayedAt = System.currentTimeMillis() + 1_000)
+                    rig.db.playbackPositionDao().save(onPhone)
+                    viewModel.keepMark()
+                    ending { it.book == PartEndedBook.KeepPlaying }
+                    rig.place(tales) shouldBe onPhone
                 }
             }
 
@@ -632,7 +662,7 @@ private class StoryRig(
         }
 
     /** How often a book was marked as finished. */
-    fun finishes(): Int = rig.saves.count { it is PlaybackUpdate.MarkComplete }
+    fun finishes(): Int = rig.saves.count { it is PlaybackUpdate.FinishedByParts }
 
     /** The first story ends, the last one of the book that was left to hear. */
     suspend fun everyStoryIsHeard() {

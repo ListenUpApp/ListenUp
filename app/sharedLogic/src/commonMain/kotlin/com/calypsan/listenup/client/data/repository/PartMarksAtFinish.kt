@@ -59,6 +59,8 @@ internal fun PlaybackUpdate.finishMadeAt(
         is PlaybackUpdate.MarkComplete,
         -> now
 
+        is PlaybackUpdate.FinishedByParts -> atMs
+
         is PlaybackUpdate.RestingPlace -> (observedAt ?: now).takeIf { finished && !before.isDone() }
 
         is PlaybackUpdate.Position,
@@ -107,6 +109,7 @@ private fun PlaybackUpdate.placeHeard(now: Long): SavedPlace? =
         is PlaybackUpdate.PlaybackStarted,
         is PlaybackUpdate.BookFinished,
         is PlaybackUpdate.MarkComplete,
+        is PlaybackUpdate.FinishedByParts,
         is PlaybackUpdate.DiscardProgress,
         is PlaybackUpdate.Restart,
         is PlaybackUpdate.DismissFinishedCard,

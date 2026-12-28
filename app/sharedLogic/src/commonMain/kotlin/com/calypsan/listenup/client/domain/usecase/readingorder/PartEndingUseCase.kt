@@ -82,12 +82,11 @@ internal class PartEndingUseCase(
             )
         }.distinctUntilChanged()
 
-    /** The reader has finished [bookId], as its own "Mark as finished" has it. That answers the question too. */
-    suspend fun markBookFinished(bookId: BookId): AppResult<Unit> =
-        when (val marked = positions.markComplete(bookId)) {
-            is AppResult.Success -> settle(bookId)
-            is AppResult.Failure -> marked
-        }
+    /** The reader said at [atMs] that they have finished [bookId]. That answers the question too. */
+    suspend fun markBookFinished(
+        bookId: BookId,
+        atMs: Long,
+    ): AppResult<Unit> = positions.savePlaybackState(bookId, PlaybackUpdate.FinishedByParts(atMs))
 
     /** The reader left the question whether they have finished [bookId]: it isn't asked again, on any device. */
     suspend fun settle(bookId: BookId): AppResult<Unit> =

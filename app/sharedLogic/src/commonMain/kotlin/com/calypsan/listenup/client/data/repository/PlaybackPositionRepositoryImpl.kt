@@ -149,8 +149,8 @@ internal class PlaybackPositionRepositoryImpl(
                     val sent =
                         transactionRunner.atomically {
                             val before = dao.get(bookId)
-                            val isWritten =
-                                handle(bookId = bookId, update = update, now = now, newestSentAt = writes.newestSentAt)
+                            writes.noteStored(before?.lastPlayedAt)
+                            val isWritten = handle(bookId = bookId, update = update, now = now, writes = writes)
                             ifOrNull(isWritten) {
                                 sendPartMarks(
                                     partMarks.clear(bookId = bookId, update = update, before = before, now = now),
@@ -164,7 +164,7 @@ internal class PlaybackPositionRepositoryImpl(
                             }
                         }
                     if (sent != null) {
-                        writes.newestSentAt = maxOf(sent.lastPlayedAt, writes.newestSentAt ?: Long.MIN_VALUE)
+                        writes.noteSent(sent.lastPlayedAt)
                         pendingQueue.signalEnqueued()
                     }
                 }
@@ -183,7 +183,7 @@ internal class PlaybackPositionRepositoryImpl(
         bookId: BookId,
         update: PlaybackUpdate,
         now: Long,
-        newestSentAt: Long?,
+        writes: BookWrites,
     ): Boolean {
         when (update) {
             is PlaybackUpdate.Position -> {
@@ -234,6 +234,15 @@ internal class PlaybackPositionRepositoryImpl(
                 handleMarkComplete(bookId, update, now)
             }
 
+            is PlaybackUpdate.FinishedByParts -> {
+                return handleFinishedByParts(
+                    bookId = bookId,
+                    u = update,
+                    now = now,
+                    writes = writes,
+                )
+            }
+
             PlaybackUpdate.DiscardProgress -> {
                 handleDiscardProgress(bookId, now)
             }
@@ -255,7 +264,7 @@ internal class PlaybackPositionRepositoryImpl(
                     bookId = bookId,
                     u = update,
                     now = now,
-                    newestSentAt = newestSentAt,
+                    newestSentAt = writes.newestSentAt,
                 )
             }
         }
@@ -456,6 +465,7 @@ internal class PlaybackPositionRepositoryImpl(
 
             // No row means nothing to push.
             is PlaybackUpdate.RestingPlace,
+            is PlaybackUpdate.FinishedByParts,
             is PlaybackUpdate.DismissFinishedCard,
             is PlaybackUpdate.SettlePartsQuestion,
             -> {
@@ -480,20 +490,6 @@ internal class PlaybackPositionRepositoryImpl(
             }
         }
 
-    /** The post-reset row, unfinished, at its own lastPlayedAt (else [now]). */
-    private fun resetRequest(
-        bookId: BookId,
-        row: PlaybackPositionEntity,
-        now: Long,
-    ): RecordPositionRequest =
-        snapshotRequest(
-            bookId = bookId,
-            entity = row,
-            positionMs = row.positionMs,
-            lastPlayedAt = row.lastPlayedAt ?: now,
-            finished = false,
-        )
-
     /** [row] as it was put back. A finish says so: the server can't tell it from the end of a re-listen. */
     private fun putBackRequest(
         bookId: BookId,
@@ -503,22 +499,6 @@ internal class PlaybackPositionRepositoryImpl(
         if (!row.isFinished) return request
         return request.copy(undoesRelisten = true, deviceLabel = deviceInfo.current().displayName())
     }
-
-    /**
-     * The row as it stands, at its own lastPlayedAt — never `now`, because no update that sends it is listening.
-     * A resting place counts from the moment the listener left it. Dismissing a finish card claims no listening at
-     * all, so it must not win the server's lastPlayedAt guard; the server merges the dismissal apart from it.
-     */
-    private fun storedRowRequest(
-        bookId: BookId,
-        row: PlaybackPositionEntity,
-    ): RecordPositionRequest =
-        snapshotRequest(
-            bookId = bookId,
-            entity = row,
-            positionMs = row.positionMs,
-            lastPlayedAt = row.lastPlayedAt ?: row.updatedAt,
-        )
 
     // ----- Per-variant handlers -------------------------------------------------------------
 
@@ -742,33 +722,27 @@ internal class PlaybackPositionRepositoryImpl(
         u: PlaybackUpdate.MarkComplete,
         now: Long,
     ) {
-        val existing = dao.get(bookId)
-        val effectiveFinishedAt = u.finishedAt ?: now
-        val effectiveStartedAt = u.startedAt ?: existing?.startedAt ?: now
-        val merged =
-            existing?.copy(
-                isFinished = true,
-                finishedAt = effectiveFinishedAt,
-                startedAt = effectiveStartedAt,
-                updatedAt = now,
-                syncedAt = null,
-                // An active local write must be visible to the reads that follow; a server tombstone
-                // would otherwise hide the finished state.
-                deletedAt = null,
-                // The part it was in is finished with it, so there is nothing to go on with.
-                readingOrderEntryId = null,
-            ) ?: PlaybackPositionEntity(
-                bookId = bookId,
-                positionMs = 0L,
-                playbackSpeed = 1.0f,
-                hasCustomSpeed = false,
-                updatedAt = now,
-                lastPlayedAt = now,
-                isFinished = true,
-                finishedAt = effectiveFinishedAt,
-                startedAt = effectiveStartedAt,
-            )
-        dao.save(merged)
+        val row = dao.get(bookId) ?: blank(bookId, now)
+        val startedAt = u.startedAt ?: row.startedAt ?: now
+        dao.save(row.finished(finishedAt = u.finishedAt ?: now, startedAt = startedAt, now = now))
+    }
+
+    /** Whether the finish was stored: listening on another device since the reader said so wins over it. */
+    private suspend fun handleFinishedByParts(
+        bookId: BookId,
+        u: PlaybackUpdate.FinishedByParts,
+        now: Long,
+        writes: BookWrites,
+    ): Boolean {
+        if (writes.wasHeardElsewhereAfter(u.atMs)) return false
+        val row = dao.get(bookId) ?: blank(bookId, u.atMs)
+        dao.save(
+            row.finished(finishedAt = u.atMs, startedAt = row.startedAt ?: u.atMs, now = now).copy(
+                lastPlayedAt = writes.stampFor(u.atMs),
+                partsQuestionAt = maxOf(u.atMs, row.partsQuestionAt ?: u.atMs),
+            ),
+        )
+        return true
     }
 
     private suspend fun handleDiscardProgress(
@@ -874,6 +848,58 @@ internal class PlaybackPositionRepositoryImpl(
     }
 }
 
+/** The post-reset row, unfinished, at its own lastPlayedAt (else [now]). */
+private fun resetRequest(
+    bookId: BookId,
+    row: PlaybackPositionEntity,
+    now: Long,
+): RecordPositionRequest =
+    snapshotRequest(
+        bookId = bookId,
+        entity = row,
+        positionMs = row.positionMs,
+        lastPlayedAt = row.lastPlayedAt ?: now,
+        finished = false,
+    )
+
+/**
+ * The row as it stands, at its own lastPlayedAt — never `now`, because no update that sends it is listening now.
+ * A resting place counts from the moment the listener left it. Dismissing a finish card claims no listening at
+ * all, so it must not win the server's lastPlayedAt guard; the server merges the dismissal apart from it.
+ */
+private fun storedRowRequest(
+    bookId: BookId,
+    row: PlaybackPositionEntity,
+): RecordPositionRequest =
+    snapshotRequest(
+        bookId = bookId,
+        entity = row,
+        positionMs = row.positionMs,
+        lastPlayedAt = row.lastPlayedAt ?: row.updatedAt,
+    )
+
+/** This row once the reader has said that they finished the book. */
+private fun PlaybackPositionEntity.finished(
+    finishedAt: Long,
+    startedAt: Long,
+    now: Long,
+): PlaybackPositionEntity =
+    copy(
+        isFinished = true,
+        finishedAt = finishedAt,
+        startedAt = startedAt,
+        updatedAt = now,
+        syncedAt = null,
+        // An active local write must be visible to the reads that follow; a server tombstone
+        // would otherwise hide the finished state.
+        deletedAt = null,
+        // The part it was in is finished with it, so there is nothing to go on with.
+        readingOrderEntryId = null,
+    )
+
+/** How many of its own stamps this device remembers for a book: more than can wait for the server's echo at once. */
+private const val OWN_STAMPS = 32
+
 /**
  * Construct a fresh blank entity for [bookId] anchored at [now].
  * Used when a variant handler must materialize a row that doesn't yet exist.
@@ -900,11 +926,45 @@ private fun blank(
 
 /**
  * The writes for one book: they take [turn]s, and [newestSentAt] is the latest `lastPlayedAt` any of them has told the
- * server, read and written only during a turn. It need not outlive the app, since an undo doesn't either.
+ * server. All but [turn] is read and written only during a turn. None of it need outlive the app, since neither an undo
+ * nor a finish the listener can still take back does.
  */
 private class BookWrites {
     val turn = Mutex()
     var newestSentAt: Long? = null
+        private set
+
+    /** The `lastPlayedAt`s this device came up with itself, the latest last. */
+    private val ownStamps = ArrayDeque<Long>()
+    private var storedAt: Long? = null
+    private var newestHeardElsewhereAt: Long? = null
+
+    /**
+     * The row is about to be written, and holds a place of [lastPlayedAt]. One that isn't from here is another
+     * device's: it is remembered, since a write from here may cover it.
+     */
+    fun noteStored(lastPlayedAt: Long?) {
+        storedAt = lastPlayedAt
+        if (lastPlayedAt == null || lastPlayedAt in ownStamps) return
+        newestHeardElsewhereAt = maxOf(lastPlayedAt, newestHeardElsewhereAt ?: Long.MIN_VALUE)
+    }
+
+    /** The server is told of [lastPlayedAt]: the one the row had already, or a new one of this device's. */
+    fun noteSent(lastPlayedAt: Long) {
+        newestSentAt = maxOf(lastPlayedAt, newestSentAt ?: Long.MIN_VALUE)
+        if (lastPlayedAt == storedAt || lastPlayedAt in ownStamps) return
+        ownStamps += lastPlayedAt
+        if (ownStamps.size > OWN_STAMPS) ownStamps.removeFirst()
+    }
+
+    /** Whether another device played the book after [atMs]. Anything not known to be from here counts as that. */
+    fun wasHeardElsewhereAfter(atMs: Long): Boolean = newestHeardElsewhereAt.let { it != null && it > atMs }
+
+    /**
+     * The `lastPlayedAt` of what the listener said at [atMs]. The server keeps the later of two, so it moves just past
+     * what this device itself told it since, and no further: a place from another device is newer, heard of or not.
+     */
+    fun stampFor(atMs: Long): Long = maxOf(atMs, (ownStamps.maxOrNull() ?: Long.MIN_VALUE) + 1)
 }
 
 /**

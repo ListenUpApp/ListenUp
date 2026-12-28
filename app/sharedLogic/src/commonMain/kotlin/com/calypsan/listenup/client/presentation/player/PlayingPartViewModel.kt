@@ -29,6 +29,7 @@ import com.calypsan.listenup.client.playback.skipTargetMs
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.core.error.ErrorBus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -333,11 +334,15 @@ class PlayingPartViewModel internal constructor(
         val marked = BookQuestion.Marked(asked.part)
         if (!question.compareAndSet(asked, marked)) return
         val isStillThem = placeJump.sameListener()
-        progressTracker.heldFinish.hold(asked.part.bookId) { if (isStillThem()) saveFinish(marked) }
+        val pressedAtMs = currentEpochMilliseconds()
+        progressTracker.heldFinish.hold(asked.part.bookId) { if (isStillThem()) saveFinish(marked, pressedAtMs) }
     }
 
-    private suspend fun saveFinish(marked: BookQuestion.Marked) {
-        when (val saved = partEnding.markBookFinished(marked.part.bookId)) {
+    private suspend fun saveFinish(
+        marked: BookQuestion.Marked,
+        pressedAtMs: Long,
+    ) {
+        when (val saved = partEnding.markBookFinished(marked.part.bookId, pressedAtMs)) {
             is AppResult.Success -> {
                 question.compareAndSet(marked, BookQuestion.Left(marked.part))
             }
