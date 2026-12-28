@@ -3,6 +3,10 @@ name: Shared dependencies
 # Saves the dependencies that every Gradle job reads (.github/actions/shared-dependencies), once per set of versions.
 # Each job used to keep its own copy; together they passed GitHub's 10 GB limit, GitHub evicted some, and Maven Central
 # answered the jobs that fetched them again with HTTP 429.
+#
+# The key holds the versions, not the build scripts, which change too often to save 1.6 GB each time. A library that a
+# script starts to use without a version change is downloaded by the jobs that need it, until the next version change.
+# To save a set anew, delete its cache entry and start this workflow by hand.
 on:
   push:
     branches: [main]
@@ -38,13 +42,15 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
-      # Writing verification metadata makes Gradle download every configuration of every module, whatever the platform.
-      # The dry run builds nothing, and the metadata file itself is not used.
+      # Fails when a file is missing, because what is saved under a key stays as it is: a gap would last until the next
+      # version change. The next push to main tries again.
       - name: Download every dependency
         if: steps.saved.outputs.cache-hit != 'true'
         env:
           GRADLE_USER_HOME: ${{ runner.temp }}/gradle-home
-        run: ./gradlew --write-verification-metadata sha256 --dry-run --no-daemon --no-configuration-cache
+        run: >-
+          ./gradlew --init-script tools/scripts/download-dependencies.init.gradle.kts downloadDependencies
+          --continue --no-daemon --no-configuration-cache
 
       # Gradle asks for the lock and gc.properties to be left out of a read-only cache.
       - name: Lay them out as a read-only cache

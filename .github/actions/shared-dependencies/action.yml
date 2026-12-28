@@ -2,22 +2,28 @@ name: Shared dependencies
 description: >-
   Restores the one set of downloaded dependencies that every Gradle job reads, and points Gradle at it as a read-only
   dependency cache (https://docs.gradle.org/current/userguide/dependency_caching.html#sec:shared-readonly-cache).
-  Gradle does not copy what it finds there, so setup-gradle saves only what a job needs beyond it. Saved by
-  .github/workflows/shared-dependencies.yml. Without a saved set the job downloads what it needs, as before.
+  Saved by .github/workflows/shared-dependencies.yml. Without a saved set the job downloads what it needs. A job that
+  saves its own Gradle User Home runs trim-gradle-cache last, which leaves out what the shared set has.
 runs:
   using: composite
   steps:
     # The path is relative because it is part of the cache's identity: the containers and the Macs check out elsewhere.
     - name: Restore shared dependencies
+      id: restore
       uses: actions/cache/restore@v6
       with:
         path: .gradle/shared-dependencies
         key: shared-dependencies-v1-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/security-floors.settings.gradle.kts') }}
         restore-keys: shared-dependencies-v1-
 
+    # A download that breaks off is only a warning, reports no match and can leave cut-off files behind.
     - name: Point Gradle at them
       shell: bash
+      env:
+        MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
       run: |
-        if [ -d .gradle/shared-dependencies/modules-2 ]; then
+        if [ -n "$MATCHED_KEY" ]; then
           echo "GRADLE_RO_DEP_CACHE=$PWD/.gradle/shared-dependencies" >> "$GITHUB_ENV"
+        else
+          rm -rf .gradle/shared-dependencies
         fi
