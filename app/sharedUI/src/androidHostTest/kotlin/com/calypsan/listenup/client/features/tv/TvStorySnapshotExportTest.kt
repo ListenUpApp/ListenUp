@@ -8,11 +8,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import com.calypsan.listenup.client.domain.model.BookPart
@@ -49,6 +53,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private const val ORDER = "Saltmarsh, in story order"
+private const val DESCRIPTION = "Seven stories from one stretch of coast, told over a single winter."
+
+/** How bright a dot of the page is where words stand on it. */
+private const val WORDS = 0.5f
 
 /**
  * Renders a television's pages while one story of a collection plays on its own. Off unless LU_SNAPSHOT_DIR names a
@@ -175,7 +183,7 @@ class TvStorySnapshotExportTest(
 
     @Test
     fun bookPage() =
-        picture("23-book-page") {
+        picture("23-book-page", then = ::waitForTheDescription) {
             TvBookScreen(
                 content =
                     TvBookContent(
@@ -184,7 +192,7 @@ class TvStorySnapshotExportTest(
                         narratedByAi = false,
                         durationMs = 43_200_000L,
                         series = null,
-                        description = "Seven stories from one stretch of coast, told over a single winter.",
+                        description = DESCRIPTION,
                         year = 1911,
                         people = [],
                         progress = 0.42f,
@@ -244,6 +252,18 @@ class TvStorySnapshotExportTest(
                     ),
                 onWake = {},
             )
+        }
+    }
+
+    /** It is parsed in the background, which the rule doesn't wait for, and only its pixels say that it is there. */
+    private fun waitForTheDescription() {
+        val row = composeRule.onNodeWithContentDescription(DESCRIPTION, substring = true)
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            val picture = row.captureToImage().toPixelMap()
+            // "More" stands at the far end.
+            (0 until picture.width / 2).any { x ->
+                (0 until picture.height).any { y -> picture[x, y].luminance() > WORDS }
+            }
         }
     }
 
