@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -525,6 +526,25 @@ class AppStartupViewModelTest :
                 // no local library the honest CheckFailed wall shows (→ MainTabView), dismissing splash.
                 viewModel.state.value.isChecking shouldBe false
                 viewModel.state.value.checkResolved shouldBe true
+                viewModel.readiness.value shouldBe LibraryReadiness.CheckFailed
+            }
+        }
+
+        test("a database busy past the time limit doesn't leave the splash up either") {
+            runTest {
+                // Given - refreshing the user waits to write to a database another writer holds
+                val database = BusyDatabase()
+                val userRepository = createMockUserRepository()
+                everySuspend { userRepository.refreshCurrentUser() } calls { database.read() }
+                everySuspend { userRepository.getCurrentUser() } returns null
+
+                // When
+                val viewModel =
+                    AppStartupViewModel(userRepository, libraryAdminChannel(), createMockAuthSession(), createMockSyncRepository())
+                advanceUntilIdle()
+
+                // Then - the check ended at its limit and the retry wall shows
+                database.heardTimeout shouldBe false
                 viewModel.readiness.value shouldBe LibraryReadiness.CheckFailed
             }
         }

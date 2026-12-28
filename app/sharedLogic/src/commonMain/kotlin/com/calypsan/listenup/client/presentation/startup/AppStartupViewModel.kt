@@ -1,10 +1,12 @@
 package com.calypsan.listenup.client.presentation.startup
 
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.SetupStatus
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.getOrDefault
+import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.client.core.suspendRunCatching
@@ -29,7 +31,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 private val logger = KotlinLogging.logger {}
 
@@ -342,11 +343,10 @@ class AppStartupViewModel internal constructor(
                     // Genuine cold start: no local library and a (possibly) admin user. This is the only case
                     // that must consult the server to decide wizard-vs-shell — and the only case where there
                     // is nothing local to show anyway. Bound it so an unreachable server can't strand the
-                    // splash (HttpTimeout doesn't catch a post-upgrade RPC stall on Darwin). withTimeoutOrNull
-                    // — not withTimeout — so a timeout returns null and falls through to the offline
-                    // resolution rather than throwing a TimeoutCancellationException that the guard re-raises.
-                    val completed =
-                        withTimeoutOrNull(SETUP_CHECK_TIMEOUT_MS) {
+                    // splash (HttpTimeout doesn't catch a post-upgrade RPC stall on Darwin). endsWithin, not a
+                    // timeout, as the refresh also writes the user to the database.
+                    val hasAnswered =
+                        endsWithin(SETUP_CHECK_TIMEOUT_MS.milliseconds) {
                             val user = userRepository.refreshCurrentUser() ?: localUser
                             logger.info {
                                 "AppStartupViewModel: resolved user=${user?.displayName ?: "none"}, isAdmin=${user?.isAdmin == true}"
@@ -373,7 +373,7 @@ class AppStartupViewModel internal constructor(
                             }
                         }
 
-                    if (completed == null) {
+                    if (!hasAnswered) {
                         logger.warn {
                             "AppStartupViewModel: setup check did not complete within ${SETUP_CHECK_TIMEOUT_MS}ms " +
                                 "(server unreachable) — resolving offline"
