@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.di
 
+import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.client.domain.repository.AuthRepository
 import com.calypsan.listenup.client.data.repository.AuthRepositoryImpl
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
@@ -13,12 +14,9 @@ import com.calypsan.listenup.client.playback.ProgressTracker
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.Koin
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
@@ -76,23 +74,6 @@ private suspend fun sendUnsentEdits(koin: Koin) {
         }
     if (!isSent) logger.info { "A closing profile keeps some edits to send next time" }
 }
-
-/**
- * Runs [block], for [limit] at most. False when it was stopped then.
- *
- * It is stopped by an ordinary cancel, not by `withTimeout` around it: Room takes any timeout for its own while it waits
- * for a busy database, and then waits again, forever. So don't call this inside a `withTimeout` either: that brings it back.
- */
-internal suspend fun endsWithin(
-    limit: Duration,
-    block: suspend () -> Unit,
-): Boolean =
-    coroutineScope {
-        val work = launch { block() }
-        val isDone = withTimeoutOrNull(limit) { work.join() } != null
-        if (!isDone) work.cancel()
-        isDone
-    }
 
 /**
  * Cancels [jobs] and waits for all of them, however long that takes: a timeout here would close the database under a

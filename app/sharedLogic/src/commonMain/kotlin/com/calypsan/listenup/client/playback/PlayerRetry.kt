@@ -4,6 +4,7 @@ import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
+import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.client.core.resubscribeOnFailure
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.core.BookId
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** How long one Retry waits for its probe to bring the server back before it gives up on loading once more. */
 internal val RETRY_HEAL_BOUND: Duration = 15.seconds
@@ -205,15 +205,16 @@ internal class PlayerRetry(
         val probing = scope.launch { serverReachability.retry() }
         healing =
             scope.launch {
-                withTimeoutOrNull(RETRY_HEAL_BOUND) {
-                    val failure = (stage.first { it !is SessionStage.Preparing } as? SessionStage.Failed)?.error
-                    if (failure?.isCurableByNetwork() == false) return@withTimeoutOrNull
-                    // With no outage known, only the probe's end says the server was asked again.
-                    if (failure != null) probing.join()
-                    unavailableReason(asked.bookId).first { it == null }
-                    val isStillLoaded = stage.value?.bookId == asked.bookId
-                    if (isStillLoaded && stage.value.isStopped()) load(asked.bookId, asked.start)
-                }
+                val _ =
+                    endsWithin(RETRY_HEAL_BOUND) {
+                        val failure = (stage.first { it !is SessionStage.Preparing } as? SessionStage.Failed)?.error
+                        if (failure?.isCurableByNetwork() == false) return@endsWithin
+                        // With no outage known, only the probe's end says the server was asked again.
+                        if (failure != null) probing.join()
+                        unavailableReason(asked.bookId).first { it == null }
+                        val isStillLoaded = stage.value?.bookId == asked.bookId
+                        if (isStillLoaded && stage.value.isStopped()) load(asked.bookId, asked.start)
+                    }
             }
     }
 

@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.automotive
 
+import kotlin.time.Duration.Companion.milliseconds
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -15,7 +17,6 @@ import java.io.File
 import java.io.FileNotFoundException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.withTimeoutOrNull
 
 private val logger = KotlinLogging.logger {}
 
@@ -114,7 +115,8 @@ class CoverContentProvider : ContentProvider() {
         }
         try {
             runBlocking {
-                withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetcher?.download(BookId(bookId)) }
+                // The fetch also marks the cover in the database. A cover saved before the limit is served all the same.
+                val _ = resultWithin(FETCH_TIMEOUT_MS.milliseconds) { fetcher?.download(BookId(bookId)) }
             }
         } finally {
             fetchSemaphore.release()

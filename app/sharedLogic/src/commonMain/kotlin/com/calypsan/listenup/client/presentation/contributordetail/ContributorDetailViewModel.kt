@@ -1,6 +1,5 @@
 package com.calypsan.listenup.client.presentation.contributordetail
 
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Duration.Companion.seconds
@@ -20,6 +19,7 @@ import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.domain.BookProgress
 import com.calypsan.listenup.client.core.DurationFormatter
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Contributor
 import com.calypsan.listenup.client.domain.model.ContributorRole
@@ -264,7 +264,7 @@ class ContributorDetailViewModel(
                 when (val result = contributorEditRepository.markVirtualVoiceBooks(ContributorId(id))) {
                     is AppResult.Success -> {
                         val isGone =
-                            withTimeoutOrNull(MARKED_SYNC_WAIT) {
+                            resultWithin(MARKED_SYNC_WAIT) {
                                 contributorRepository
                                     .observeById(id)
                                     .filter { it == null }

@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.domain.model.AuthState
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import com.calypsan.listenup.client.test.fake.FakeAuthSession
 import com.calypsan.listenup.client.test.fake.FakeBookAvailability
 import com.calypsan.listenup.client.test.fake.FakeInboxRepository
@@ -80,6 +81,18 @@ class FailedStartReasonsTest :
                 val rig = Rig().apply { inbox.heldSource = flow { awaitCancellation() } }
 
                 rig.reasons.reasonFor(book, ownError) shouldBe ownError
+                currentTime shouldBeInRange 0L..1_000L
+            }
+        }
+
+        test("a reason that waits for a busy database leaves the failure its own error, within the second") {
+            runTest {
+                val database = BusyDatabase()
+                val rig = Rig().apply { inbox.heldSource = database.observe() }
+
+                rig.reasons.reasonFor(book, ownError) shouldBe ownError
+
+                database.heardTimeout shouldBe false
                 currentTime shouldBeInRange 0L..1_000L
             }
         }

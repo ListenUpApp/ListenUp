@@ -11,6 +11,7 @@ import com.calypsan.listenup.client.domain.model.ListenerRating
 import com.calypsan.listenup.client.domain.model.ScoreSource
 import com.calypsan.listenup.client.domain.repository.BookRatingRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import com.calypsan.listenup.core.error.ErrorBus
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -492,6 +493,37 @@ class BookRatingsViewModelTest :
             }
         }
 
+        test("a database busy after the save doesn't hold the stars at the rating just given") {
+            runTest {
+                val gate = CompletableDeferred<Unit>()
+                val database = BusyDatabase()
+                val repo = FakeBookRatingRepository().apply { rateGate = gate }
+                val vm =
+                    BookRatingsViewModel(
+                        bookId = "b1",
+                        repository = repo,
+                        currentUserId = flowOf("me"),
+                        errorBus = ErrorBus(),
+                        userRepository = userRepository(),
+                    )
+
+                vm.state.test {
+                    vm.setStars(9)
+                    runCurrent()
+                    repo.busyDatabase = database
+                    gate.complete(Unit)
+                    advanceUntilIdle()
+
+                    // Rated again on another device since.
+                    repo.seed(ListenerRating("b1", "me", 4, null, 2L))
+                    advanceUntilIdle()
+
+                    database.heardTimeout shouldBe false
+                    expectMostRecentItem().shouldBeInstanceOf<BookRatingsUiState.Ready>().mine?.halfStars shouldBe 4
+                }
+            }
+        }
+
         test("a first rating shows at once, with no note") {
             runTest {
                 val gate = CompletableDeferred<Unit>()
@@ -702,8 +734,11 @@ private class FakeBookRatingRepository : BookRatingRepository {
         combinedFlow.value += bookId to score
     }
 
+    /** When set, whoever starts observing the ratings from then on waits for it. */
+    var busyDatabase: BusyDatabase? = null
+
     override fun observeForBook(bookId: String): Flow<List<ListenerRating>> =
-        ratingsFlow.map { rows -> rows.filter { it.bookId == bookId } }
+        busyDatabase?.observe() ?: ratingsFlow.map { rows -> rows.filter { it.bookId == bookId } }
 
     override fun observeAverages(): Flow<Map<String, ListenerAverage>> =
         ratingsFlow.map { rows ->

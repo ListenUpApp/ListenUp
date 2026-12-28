@@ -14,6 +14,7 @@ import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.SyncRepository
 import com.calypsan.listenup.client.domain.repository.UserRepository
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -526,6 +527,72 @@ class AppStartupViewModelTest :
                 viewModel.state.value.isChecking shouldBe false
                 viewModel.state.value.checkResolved shouldBe true
                 viewModel.readiness.value shouldBe LibraryReadiness.CheckFailed
+            }
+        }
+
+        test("a database busy past the time limit doesn't leave the splash up either") {
+            runTest {
+                // Given - refreshing the user waits to write to a database another writer holds
+                val database = BusyDatabase()
+                val userRepository = createMockUserRepository()
+                everySuspend { userRepository.refreshCurrentUser() } calls { database.read() }
+                everySuspend { userRepository.getCurrentUser() } returns null
+
+                // When
+                val viewModel =
+                    AppStartupViewModel(userRepository, libraryAdminChannel(), createMockAuthSession(), createMockSyncRepository())
+                advanceUntilIdle()
+
+                // Then - the check ended at its limit and the retry wall shows
+                database.heardTimeout shouldBe false
+                viewModel.readiness.value shouldBe LibraryReadiness.CheckFailed
+            }
+        }
+
+        test("a database that answers no read either leaves the retry screen, not the splash") {
+            runTest {
+                // Given - the write and, as with the browser's one connection, every read after it wait for another writer
+                val database = BusyDatabase()
+                val userRepository = createMockUserRepository()
+                everySuspend { userRepository.refreshCurrentUser() } calls { database.read() }
+                everySuspend { userRepository.getCurrentUser() } returns null
+                val syncRepository = createMockSyncRepository()
+                var reads = 0
+                everySuspend { syncRepository.hasLocalLibrary() } calls { if (reads++ == 0) false else database.read() }
+                val authSession = createMockAuthSession()
+
+                // When
+                val viewModel = AppStartupViewModel(userRepository, libraryAdminChannel(), authSession, syncRepository)
+                advanceUntilIdle()
+
+                // Then - whether there is a library isn't known, so trying again is offered
+                reads shouldBe 2
+                database.heardTimeout shouldBe false
+                viewModel.readiness.value shouldBe LibraryReadiness.CheckFailed
+            }
+        }
+
+        test("a database that answers no read either mounts a lapsed session's shell, to be checked again once signed in") {
+            runTest {
+                // Given - the write and, as with the browser's one connection, every read after it wait for another writer
+                val database = BusyDatabase()
+                val userRepository = createMockUserRepository()
+                everySuspend { userRepository.refreshCurrentUser() } calls { database.read() }
+                everySuspend { userRepository.getCurrentUser() } returns null
+                val syncRepository = createMockSyncRepository()
+                var reads = 0
+                everySuspend { syncRepository.hasLocalLibrary() } calls { if (reads++ == 0) false else database.read() }
+                val authSession = createMockAuthSession(AuthState.SessionLapsed(UserId("user-001")))
+
+                // When
+                val viewModel = AppStartupViewModel(userRepository, libraryAdminChannel(), authSession, syncRepository)
+                advanceUntilIdle()
+
+                // Then - the shell with its sign-in banner, and only provisionally
+                reads shouldBe 2
+                database.heardTimeout shouldBe false
+                viewModel.readiness.value shouldBe LibraryReadiness.Ready
+                viewModel.state.value.resolvedWithoutCredentials shouldBe true
             }
         }
 

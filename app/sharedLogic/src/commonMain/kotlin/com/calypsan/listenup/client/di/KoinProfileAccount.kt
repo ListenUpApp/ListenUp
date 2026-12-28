@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import com.calypsan.listenup.client.domain.repository.LocalPreferences
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.map
+import com.calypsan.listenup.client.core.endsWithin
 import com.calypsan.listenup.client.core.suspendRunCatching
 import com.calypsan.listenup.client.data.local.db.ListenUpDatabase
 import com.calypsan.listenup.client.data.connection.ServerAbilitiesStore

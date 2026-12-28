@@ -8,6 +8,7 @@ import android.os.SystemClock
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.client.di.openProfileGraph
 import com.calypsan.listenup.client.playback.PlaybackStarter
 import com.calypsan.listenup.client.playback.PlayerSession
@@ -145,10 +146,10 @@ internal class WidgetCommands(
         tappedAt: TimeMark,
     ) {
         // A widget the launcher had not redrawn yet must not play the last account's book.
-        val now = withTimeoutOrNull(minOf(LOOKUP_WITHIN, tappedAt.left(START_BY))) { nowListening.first() }
+        val now = resultWithin(minOf(LOOKUP_WITHIN, tappedAt.left(START_BY))) { nowListening.first() }
         if (now == NowListening.SignedOut) return
         val outcome =
-            withTimeoutOrNull(tappedAt.left(START_BY)) {
+            resultWithin(tappedAt.left(START_BY)) {
                 // The screen and the playback service connect the player; a process this tap woke has neither.
                 connectPlayer()
                 player.play(bookId, tappedAt.left(START_BY))

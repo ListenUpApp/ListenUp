@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.api.result.errorOrNull
 import com.calypsan.listenup.api.result.getOrElse
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.client.domain.WeeklyStats
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.Shelf
@@ -139,7 +140,7 @@ class AssistantIntents(
                 }
         }
         val set =
-            withTimeoutOrNull(deadline.left) { commands.setSleepTimer(minutes, untilEndOfChapter) }
+            resultWithin(deadline.left) { commands.setSleepTimer(minutes, untilEndOfChapter) }
                 ?: AppResult.Failure(timedOut(resumedBookId))
         return when (set) {
             is AppResult.Failure -> set.error.refusedChange()

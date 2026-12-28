@@ -24,6 +24,7 @@ import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.PlayerSessionRig
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.SleepTimerMode
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeHomeRepository
 import com.calypsan.listenup.client.test.fake.FakeInboxRepository
@@ -268,6 +269,21 @@ class AssistantIntentsTest :
 
         intentsTest("with no book resumed, a player still restoring when the call's time is spent has nothing loaded") { rig ->
             rig.player.restoreDelay = 20.seconds
+
+            val answer =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    rig.intents.setSleepTimer(minutes = 30, untilEndOfChapter = false, resumedBookId = null)
+                }
+            advanceTimeBy(13.seconds + 1.milliseconds)
+
+            answer.isCompleted shouldBe true
+            answer.await().refusal.shouldBeInstanceOf<PlaybackError.NothingLoaded>()
+            rig.player.commands.shouldBeEmpty()
+        }
+
+        intentsTest("a sleep timer whose player waits for a busy database is refused in time, and not set afterwards") { rig ->
+            val database = BusyDatabase()
+            rig.player.beforeRestored = { database.read() }
 
             val answer =
                 async(start = CoroutineStart.UNDISPATCHED) {
@@ -605,7 +621,11 @@ private class FakeAssistantPlayer : AssistantPlayer {
     /** How long the restore takes, as the real one may, up to its own bound. */
     var restoreDelay: Duration = Duration.ZERO
 
+    /** What the restore waits for first. */
+    var beforeRestored: suspend () -> Unit = {}
+
     override suspend fun restored(): RestoredPlayer {
+        beforeRestored()
         delay(restoreDelay)
         return RestoredPlayer(loadedBook, chapters, title)
     }
