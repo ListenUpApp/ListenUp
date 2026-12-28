@@ -115,9 +115,10 @@ internal class PlayerMoves(
 
             loaded.isEngineBound && !loaded.isStoppedByFailure(stage.value) -> {
                 if (endsPart) {
+                    // Silent first: closing a timer that fades out puts the volume back.
+                    engine.pause()
                     // The listener ended it, so it was not the sleep timer.
                     sleep.close()
-                    engine.pause()
                 }
                 seekEngineTo(target)
             }
