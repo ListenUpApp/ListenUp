@@ -6,6 +6,7 @@ struct BooksView: View {
     /// Whether the sign-in has lapsed. The library stays; new things wait.
     let isSignedOut: Bool
 
+    @Environment(LibraryPlaces.self) private var places
     @State private var observer = BooksObserver(viewModel: KoinHelper.shared.getLibraryViewModel())
 
     private static let columns = Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 5)
@@ -53,7 +54,7 @@ struct BooksView: View {
             .padding(.bottom, Spacing.xl)
             LazyVGrid(columns: Self.columns, spacing: 48) {
                 ForEach(observer.books) { book in
-                    BookTile(book: book, status: observer.status[book.id])
+                    BookTile(book: book, status: observer.status[book.id]) { places.open(book.id) }
                 }
             }
         }

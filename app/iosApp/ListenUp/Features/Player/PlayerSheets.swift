@@ -21,7 +21,7 @@ struct BoostPickerSheet: View {
     var body: some View {
         PlayerSheetChrome(title: String(localized: "player.sheet_boost_title_ios")) {
             VStack(spacing: Spacing.l) {
-                Text(Self.formatBoost(currentBoostDb))
+                Text(BoostWords.full(currentBoostDb))
                     .font(.system(size: boostReadoutSize, weight: .bold)) // scaled via @ScaledMetric
                     .monospacedDigit()
                     .foregroundStyle(Color.luTintInk)
@@ -69,7 +69,7 @@ struct BoostPickerSheet: View {
     @ViewBuilder
     private var resetRow: some View {
         if let defaultBoostDb, abs(defaultBoostDb - currentBoostDb) >= 0.01 {
-            Button(String(localized: .playerSheetResetBoostIos(Self.formatBoost(defaultBoostDb)))) {
+            Button(String(localized: .playerSheetResetBoostIos(BoostWords.full(defaultBoostDb)))) {
                 onUseDefault()
             }
             .buttonStyle(.borderless)
@@ -81,22 +81,6 @@ struct BoostPickerSheet: View {
     static func segmentLabel(_ db: Float) -> String {
         let rounded = Int(db.rounded())
         if rounded == 0 { return String(localized: "player.boost_off") }
-        return String(format: String(localized: "player.boost_pill_db"), rounded)
-    }
-
-    /// "Off" for no boost, else "+N dB" — the readout and chip label shared shape.
-    static func formatBoost(_ db: Float) -> String {
-        let rounded = Int(db.rounded())
-        if rounded == 0 { return String(localized: "player.boost_off") }
-        return String(format: String(localized: "player.boost_db"), rounded)
-    }
-
-    /// The pill variant: "0 dB" at the floor, else "+N" with no unit so the control never
-    /// truncates. The floor spells the unit out because the pill carries no label of its own —
-    /// "Off" never said WHAT was off — and naming it there is what makes the bare "+N" legible.
-    static func formatBoostPill(_ db: Float) -> String {
-        let rounded = Int(db.rounded())
-        if rounded == 0 { return String(localized: "player.boost_pill_zero_db") }
         return String(format: String(localized: "player.boost_pill_db"), rounded)
     }
 }

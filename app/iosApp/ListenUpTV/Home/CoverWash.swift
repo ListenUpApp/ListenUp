@@ -14,14 +14,17 @@ final class CoverWash {
     func follow(_ book: BookRow?) async {
         guard let book else { return }
         try? await Task.sleep(for: Self.rest)
-        guard !Task.isCancelled, let request = CoverImageRequest.book(
-            bookId: book.id, coverPath: book.coverPath, coverHash: book.coverHash, targetPixels: Self.sample,
-            serverBase: ImageServerBase.shared.url
-        ) else { return }
-        guard let image = try? await ImagePipeline.shared.image(for: request).cgImage,
-              let average = await Self.average(of: image), !Task.isCancelled
-        else { return }
+        guard !Task.isCancelled, let average = await Self.colour(of: book), !Task.isCancelled else { return }
         colour = Color(uiColor: average.uiColor)
+    }
+
+    /// The one colour that a book's cover comes to, or nil when it can't be read.
+    static func colour(of book: BookRow) async -> SRGBColor? {
+        guard let request = CoverImageRequest.book(
+            bookId: book.id, coverPath: book.coverPath, coverHash: book.coverHash, targetPixels: sample,
+            serverBase: ImageServerBase.shared.url
+        ), let image = try? await ImagePipeline.shared.image(for: request).cgImage else { return nil }
+        return await average(of: image)
     }
 
     @concurrent
@@ -55,4 +58,9 @@ struct WashView: View {
         .animation(.smooth(duration: 0.8), value: colour)
         .accessibilityHidden(true)
     }
+}
+
+extension SRGBColor {
+    /// How bright it is, from 0 to 1, as ITU-R BT.709 weighs the three.
+    var light: Double { 0.2126 * red + 0.7152 * green + 0.0722 * blue }
 }

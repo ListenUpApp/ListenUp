@@ -37885,6 +37885,17 @@
         }
       }
     },
+    "tv.add_minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %1$d minutes"
+          }
+        }
+      }
+    },
     "tv.ai_narrated_and_length": {
       "extractionState": "manual",
       "localizations": {
@@ -38101,6 +38112,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "You finished"
+          }
+        }
+      }
+    },
+    "tv.go_to_books": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to books"
           }
         }
       }
@@ -38794,6 +38816,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stop"
+          }
+        }
+      }
+    },
+    "tv.switch_question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch profile?"
+          }
+        }
+      }
+    },
+    "tv.switch_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stops your book and keeps your place."
           }
         }
       }

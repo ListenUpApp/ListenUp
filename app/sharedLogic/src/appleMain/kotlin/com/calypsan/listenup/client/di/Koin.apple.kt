@@ -36,6 +36,7 @@ import com.calypsan.listenup.client.playback.NativePlayerEngine
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
 import com.calypsan.listenup.client.presentation.nowlistening.ObserveNowListening
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.assistant.AssistantIntents
 import com.calypsan.listenup.client.domain.repository.HomeRepository
 import com.calypsan.listenup.client.domain.repository.DocumentRepository
@@ -583,6 +584,9 @@ object KoinHelper {
 
     /** The player's one view model (a fresh instance per call); Swift's `PlayerObserver` wraps it. */
     fun getPlayerViewModel(): PlayerViewModel = resolve(PlayerViewModel::class)
+
+    /** What a player shows and does differently while a part of a book plays (a fresh instance per call). */
+    fun getPlayingPartViewModel(): PlayingPartViewModel = resolve(PlayingPartViewModel::class)
 
     /** What the home-screen and lock-screen widgets show, now and as it changes. */
     fun observeNowListening(): Flow<NowListening> = resolve(ObserveNowListening::class)()

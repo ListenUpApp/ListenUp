@@ -361,14 +361,14 @@ class TvPlayerScreenTest {
         show(finished(next = true))
         composeRule.onNodeWithText("Play next book").assertIsFocused()
         press("Up", "Right", "Right", "Right", "Left", "OK")
-        calls shouldContainExactly ["rate 2"]
+        calls shouldContainExactly ["rate 3"]
     }
 
     @Test
     fun `with nothing next the stars come first`() {
         show(finished(next = false))
         press("Right", "OK", "Down", "OK")
-        calls shouldContainExactly ["rate 1", "card ListenAgain"]
+        calls shouldContainExactly ["rate 2", "card ListenAgain"]
     }
 
     private fun timer(
@@ -573,7 +573,7 @@ class TvPlayerScreenTest {
         composeRule.waitForIdle()
         endsUnder("Speed") { state = finished(next = false) }
         press("Right", "OK")
-        calls shouldContainExactly ["rate 1"]
+        calls shouldContainExactly ["rate 2"]
     }
 
     @Test

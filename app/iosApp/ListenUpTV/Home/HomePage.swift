@@ -109,6 +109,16 @@ enum HomePage: Equatable {
 
     var hasRows: Bool { if case .rows = self { true } else { false } }
 
+    /// The person's own books on it, each once.
+    var covers: [BookRow] {
+        guard case .rows(let rows, _) = self else { return [] }
+        let books = rows.filter { $0.kind != .others }.flatMap { row -> [BookRow] in
+            if case .books(let cards) = row.content { cards.map(\.book) } else { [] }
+        }
+        var seen: Set<String> = []
+        return books.filter { seen.insert($0.id).inserted }
+    }
+
     /// The most books the first row holds.
     static let mostInFirstRow = 10
 

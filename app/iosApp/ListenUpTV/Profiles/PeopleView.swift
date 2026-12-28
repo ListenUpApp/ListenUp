@@ -8,6 +8,7 @@ struct PeopleView: View {
 
     @State private var asksWhoForgot = false
     @FocusState private var focused: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let noticeStays: Duration = .seconds(6)
 
@@ -27,6 +28,12 @@ struct PeopleView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .defaultFocus($focused, people.lastId ?? people.faces.first?.id)
+        // The default is passed over when the page arrives while the app is coming back.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+            focused = people.lastId ?? people.faces.first?.id
+        }
         .peopleQuestion(people.question, actions: actions)
         .confirmationDialog(
             String(localized: "profiles.pin_forgot"), isPresented: $asksWhoForgot, titleVisibility: .visible

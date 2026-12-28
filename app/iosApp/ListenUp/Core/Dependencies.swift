@@ -94,7 +94,10 @@ final class Dependencies: Sendable {
     /// injecting the KMP seam from Koin.
     var playerCoordinator: PlayerCoordinator {
         if let coordinator = playerSlot.coordinator { return coordinator }
-        let coordinator = PlayerCoordinator(deps: self)
+        let coordinator = PlayerCoordinator(
+            kotlinEngine: nativePlayerEngine, reporter: playbackProgressReporter, preferences: playbackPreferences,
+            bandwidthCoordinator: playbackBandwidthCoordinator
+        )
         playerSlot.coordinator = coordinator
         return coordinator
     }
