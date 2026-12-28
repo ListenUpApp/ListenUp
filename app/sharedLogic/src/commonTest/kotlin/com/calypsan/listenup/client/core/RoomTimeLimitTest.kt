@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.test.fake.BusyDatabase
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -69,9 +70,42 @@ class RoomTimeLimitTest :
             }
         }
 
+        test("work that finishes although it was stopped gives its result") {
+            runTest {
+                resultWithin(5.seconds) {
+                    try {
+                        awaitCancellation()
+                    } catch (_: CancellationException) {
+                        "saved"
+                    }
+                } shouldBe "saved"
+                endsWithin(5.seconds) {
+                    try {
+                        awaitCancellation()
+                    } catch (_: CancellationException) {
+                        // Finishes all the same.
+                    }
+                } shouldBe true
+            }
+        }
+
         test("a failure is the caller's") {
             runTest {
                 shouldThrow<IllegalStateException> { endsWithin(5.seconds) { error("no disk") } }.message shouldBe "no disk"
+            }
+        }
+
+        test("a failure while being stopped is the caller's too") {
+            runTest {
+                shouldThrow<IllegalStateException> {
+                    endsWithin(5.seconds) {
+                        try {
+                            awaitCancellation()
+                        } catch (_: CancellationException) {
+                            error("no disk")
+                        }
+                    }
+                }.message shouldBe "no disk"
             }
         }
 
