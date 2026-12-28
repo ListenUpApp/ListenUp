@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.playback
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.client.domain.repository.AuthSession
 import com.calypsan.listenup.client.domain.repository.BookAvailability
 import com.calypsan.listenup.client.domain.repository.InboxRepository
@@ -9,7 +10,6 @@ import com.calypsan.listenup.core.BookId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 private val logger = KotlinLogging.logger {}
@@ -51,7 +51,7 @@ class FailedStartReasons(
         bookId: BookId,
         error: AppError,
     ): AppError =
-        withTimeoutOrNull(REASON_WITHIN) {
+        resultWithin(REASON_WITHIN) {
             unavailableReasons
                 .observe(bookId)
                 .catch { logger.warn(it) { "Could not read why ${bookId.value} is unavailable" } }
