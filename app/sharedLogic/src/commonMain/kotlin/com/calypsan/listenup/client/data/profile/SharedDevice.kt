@@ -173,7 +173,7 @@ internal class SharedDevice(
         alone {
             val open = stage.value as? DeviceStage.Library ?: return@alone DeviceAnswer.NotNow
             closeLibrary(open.home)
-            showTheList()
+            showListAround(open.home)
             DeviceAnswer.Done
         }
 
@@ -435,8 +435,7 @@ internal class SharedDevice(
         stage.value = DeviceStage.Moving
         val account = tryOpen(home)
         if (account == null) {
-            // Someone alone may have no PIN to be asked for, so a failure must not start asking.
-            if (opensWithoutPin(home)) show(DeviceStage.List) else showTheList()
+            showListAround(home)
             return DeviceAnswer.WontOpen
         }
         startOn?.let { account.startOn(it) }
@@ -496,6 +495,11 @@ internal class SharedDevice(
         } else {
             showTheList()
         }
+    }
+
+    /** Shows the list with [home] on it. Someone alone may have no PIN, so for them it must not start asking. */
+    private suspend fun showListAround(home: ProfileHome) {
+        if (opensWithoutPin(home)) show(DeviceStage.List) else showTheList()
     }
 
     private suspend fun showTheList() {
