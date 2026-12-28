@@ -4,7 +4,6 @@ import com.calypsan.listenup.client.test.fake.BusyDatabase
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -73,19 +72,12 @@ class RoomTimeLimitTest :
         test("work that finishes although it was stopped gives its result") {
             runTest {
                 resultWithin(5.seconds) {
-                    try {
-                        awaitCancellation()
-                    } catch (_: CancellationException) {
-                        "saved"
-                    }
+                    withContext(NonCancellable) { delay(6.seconds) }
+                    "saved"
                 } shouldBe "saved"
-                endsWithin(5.seconds) {
-                    try {
-                        awaitCancellation()
-                    } catch (_: CancellationException) {
-                        // Finishes all the same.
-                    }
-                } shouldBe true
+                endsWithin(5.seconds) { withContext(NonCancellable) { delay(6.seconds) } } shouldBe true
+
+                currentTime shouldBe 12_000
             }
         }
 
@@ -95,15 +87,12 @@ class RoomTimeLimitTest :
             }
         }
 
-        test("a failure while being stopped is the caller's too") {
+        test("a failure after being stopped is the caller's too") {
             runTest {
                 shouldThrow<IllegalStateException> {
                     endsWithin(5.seconds) {
-                        try {
-                            awaitCancellation()
-                        } catch (_: CancellationException) {
-                            error("no disk")
-                        }
+                        withContext(NonCancellable) { delay(6.seconds) }
+                        error("no disk")
                     }
                 }.message shouldBe "no disk"
             }
