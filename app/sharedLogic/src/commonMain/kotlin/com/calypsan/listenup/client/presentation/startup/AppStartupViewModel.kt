@@ -1,12 +1,14 @@
 package com.calypsan.listenup.client.presentation.startup
 
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.dto.SetupStatus
 import com.calypsan.listenup.api.result.AppResult
-import com.calypsan.listenup.api.result.getOrDefault
+import com.calypsan.listenup.api.result.valueOrNull
 import com.calypsan.listenup.client.core.endsWithin
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.core.currentEpochMilliseconds
 import com.calypsan.listenup.api.LibraryAdminService
 import com.calypsan.listenup.client.core.suspendRunCatching
@@ -33,6 +35,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private val logger = KotlinLogging.logger {}
+
+/** How long a check that failed waits to hear whether this device has the library. Someone is looking at the splash. */
+private val LOCAL_LIBRARY_LIMIT = 2.seconds
 
 /**
  * State for the app startup / authenticated-navigation initialisation check.
@@ -459,10 +464,12 @@ class AppStartupViewModel internal constructor(
      */
     private suspend fun resolveOfflineOrFail() {
         // suspendRunCatching (unlike stdlib runCatching) re-throws CancellationException, so a
-        // cancelled probe propagates instead of being mistaken for "no local library".
-        val hasLocal = suspendRunCatching { syncRepository.hasLocalLibrary() }.getOrDefault { false }
+        // cancelled probe propagates instead of being mistaken for "no local library". Bounded, as the browser's
+        // one database connection makes a read wait for whatever is being written. Null: not known.
+        val hasLocal =
+            suspendRunCatching { resultWithin(LOCAL_LIBRARY_LIMIT) { syncRepository.hasLocalLibrary() } }.valueOrNull()
         when {
-            hasLocal -> {
+            hasLocal == true -> {
                 logger.info { "library check failed but a local library exists — opening offline" }
                 markReady()
             }
@@ -475,7 +482,10 @@ class AppStartupViewModel internal constructor(
             }
 
             else -> {
-                logger.warn { "library check failed and no local library — surfacing retryable error" }
+                logger.warn {
+                    val library = if (hasLocal == null) "the local library can't be read" else "no local library"
+                    "library check failed and $library — surfacing retryable error"
+                }
                 state.value =
                     state.value.copy(isChecking = false, setupCheckFailed = true, checkResolved = true)
             }

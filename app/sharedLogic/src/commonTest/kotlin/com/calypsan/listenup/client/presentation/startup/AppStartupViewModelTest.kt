@@ -549,6 +549,53 @@ class AppStartupViewModelTest :
             }
         }
 
+        test("a database that answers no read either leaves the retry screen, not the splash") {
+            runTest {
+                // Given - the write and, as with the browser's one connection, every read after it wait for another writer
+                val database = BusyDatabase()
+                val userRepository = createMockUserRepository()
+                everySuspend { userRepository.refreshCurrentUser() } calls { database.read() }
+                everySuspend { userRepository.getCurrentUser() } returns null
+                val syncRepository = createMockSyncRepository()
+                var reads = 0
+                everySuspend { syncRepository.hasLocalLibrary() } calls { if (reads++ == 0) false else database.read() }
+                val authSession = createMockAuthSession()
+
+                // When
+                val viewModel = AppStartupViewModel(userRepository, libraryAdminChannel(), authSession, syncRepository)
+                advanceUntilIdle()
+
+                // Then - whether there is a library isn't known, so trying again is offered
+                reads shouldBe 2
+                database.heardTimeout shouldBe false
+                viewModel.readiness.value shouldBe LibraryReadiness.CheckFailed
+            }
+        }
+
+        test("a database that answers no read either mounts a lapsed session's shell, to be checked again once signed in") {
+            runTest {
+                // Given - the write and, as with the browser's one connection, every read after it wait for another writer
+                val database = BusyDatabase()
+                val userRepository = createMockUserRepository()
+                everySuspend { userRepository.refreshCurrentUser() } calls { database.read() }
+                everySuspend { userRepository.getCurrentUser() } returns null
+                val syncRepository = createMockSyncRepository()
+                var reads = 0
+                everySuspend { syncRepository.hasLocalLibrary() } calls { if (reads++ == 0) false else database.read() }
+                val authSession = createMockAuthSession(AuthState.SessionLapsed(UserId("user-001")))
+
+                // When
+                val viewModel = AppStartupViewModel(userRepository, libraryAdminChannel(), authSession, syncRepository)
+                advanceUntilIdle()
+
+                // Then - the shell with its sign-in banner, and only provisionally
+                reads shouldBe 2
+                database.heardTimeout shouldBe false
+                viewModel.readiness.value shouldBe LibraryReadiness.Ready
+                viewModel.state.value.resolvedWithoutCredentials shouldBe true
+            }
+        }
+
         // ========== Lapsed-session Cold Start Tests ==========
 
         // Regression (2026-08-16 stranding): a COLD START into AuthState.SessionLapsed deadlocked on
