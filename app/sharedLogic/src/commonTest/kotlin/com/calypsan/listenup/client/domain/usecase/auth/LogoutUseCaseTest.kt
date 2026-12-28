@@ -18,6 +18,7 @@ import com.calypsan.listenup.client.test.fake.FakePlayerEngine
 import com.calypsan.listenup.client.test.fake.FakeProfilePinRepository
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.SecureStorageUnavailableException
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -28,6 +29,7 @@ import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -43,7 +45,10 @@ private class LogoutFixture {
     val assistantAccess = FakeAssistantAccessPreference(initial = true)
     val profilePin = FakeProfilePinRepository(onThisDevice = true)
 
-    fun build(playerSession: PlayerSession? = null): LogoutUseCase =
+    fun build(
+        playerSession: PlayerSession? = null,
+        sendHeldFinish: suspend () -> Unit = {},
+    ): LogoutUseCase =
         LogoutUseCase(
             authRepository = authRepository,
             authSession = authSession,
@@ -55,6 +60,7 @@ private class LogoutFixture {
             assistantAccess = assistantAccess,
             profilePin = profilePin,
             playerSession = playerSession,
+            sendHeldFinish = sendHeldFinish,
         )
 }
 
@@ -87,6 +93,24 @@ class LogoutUseCaseTest :
                 verifySuspend { fixture.authRepository.logout() }
                 verifySuspend { fixture.authSession.clearAuthTokens() }
                 verifySuspend { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        test("a finish that was still held goes out before the session ends, whichever way it does") {
+            runTest {
+                val fixture = createFixture()
+                var sent = 0
+                everySuspend { fixture.authRepository.logout() } calls {
+                    sent shouldBe 1
+                    AppResult.Success(Unit)
+                }
+                everySuspend { fixture.syncRepository.disconnect() } calls { sent shouldNotBe 0 }
+                val useCase = fixture.build(sendHeldFinish = { sent++ })
+
+                useCase()
+                sent shouldBe 1
+                useCase.logoutLocally()
+                sent shouldBe 2
             }
         }
 

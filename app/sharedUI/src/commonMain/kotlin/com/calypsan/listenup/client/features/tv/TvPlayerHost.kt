@@ -5,12 +5,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.playback.SpeedStep
@@ -18,6 +22,9 @@ import com.calypsan.listenup.client.presentation.player.PlayerOverlay
 import com.calypsan.listenup.client.presentation.player.PlayingPartViewModel
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.client.presentation.player.PlayerViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.filter
 
 /** The television's player over whatever page is open, while [viewModel] says the player is. [parts] answers for one part of the book. */
 @Composable
@@ -39,6 +46,8 @@ internal fun TvPlayerHost(
     val isShown = isOpen && loaded != null
     val actions = remember(viewModel, parts, onHome) { viewModel.televisionActions(parts, onHome) }
 
+    OnEndingOutOfSight(isOpen = viewModel.expanded, onLeft = parts::leaveEnding, onStopped = parts::keepMark)
+
     AnimatedVisibility(visible = isShown, enter = fadeIn(), exit = fadeOut()) {
         val book = last ?: return@AnimatedVisibility
         RoomTheme(
@@ -55,6 +64,26 @@ internal fun TvPlayerHost(
             )
         }
     }
+}
+
+/**
+ * What becomes of the page that a part ended on: [onLeft] however the player closes, and [onStopped] when the television
+ * is switched off or shows something else, with the page still there underneath.
+ */
+@Composable
+internal fun OnEndingOutOfSight(
+    isOpen: Flow<Boolean>,
+    onLeft: () -> Unit,
+    onStopped: () -> Unit,
+) {
+    val leave by rememberUpdatedState(onLeft)
+    LaunchedEffect(isOpen) {
+        isOpen
+            .dropWhile { !it }
+            .filter { !it }
+            .collect { leave() }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onStopped() }
 }
 
 private fun PlayerViewModel.televisionActions(
@@ -98,12 +127,8 @@ private fun PlayerViewModel.televisionActions(
         retry = ::retry,
         card = ::onCardAction,
         rate = ::rate,
-        close = {
-            parts.leaveEnding()
-            collapse()
-        },
+        close = ::collapse,
         home = {
-            parts.leaveEnding()
             collapse()
             onHome()
         },

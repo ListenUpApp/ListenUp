@@ -96,6 +96,9 @@ open class ProgressTracker(
             turns = saveDispatcher,
         )
 
+    /** The finish the listener can still take back. */
+    internal val heldFinish = HeldFinish(places)
+
     /** What the loaded book is played as, and so what each place is a place in. */
     val parts =
         PlayingParts(
@@ -188,7 +191,11 @@ open class ProgressTracker(
         durationMs: Long,
     ) {
         val start = openSession(bookId, positionMs, speed)
-        places.later(bookId) { recordStart(start, durationMs) }
+        places.later(bookId) {
+            // A headset starts what is loaded without preparing it.
+            heldFinish.saveNow()
+            recordStart(start, durationMs)
+        }
     }
 
     /**

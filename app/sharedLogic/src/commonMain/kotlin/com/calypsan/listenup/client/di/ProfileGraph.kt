@@ -36,8 +36,11 @@ private val SLOW_CLOSE = 1.seconds
  * Nobody is signed out. The tokens, the library and any unsent edit stay in the profile's own storage for next time.
  */
 internal suspend fun closeProfileGraph(koin: Koin) {
-    // The listener's last places and an Undo may still wait their turn. They are edits to send too.
-    koin.getOrNull<ProgressTracker>()?.run { places.awaitWaiting() }
+    // A finish they could still take back, their last places and an Undo may still wait. They are edits to send too.
+    koin.getOrNull<ProgressTracker>()?.run {
+        heldFinish.saveNow()
+        places.awaitWaiting()
+    }
     sendUnsentEdits(koin)
     koin.get<SyncRepository>().disconnect()
     val _ = withTimeoutOrNull(REFRESH_TIMEOUT) { (koin.get<AuthRepository>() as? AuthRepositoryImpl)?.awaitRefresh() }
@@ -47,6 +50,13 @@ internal suspend fun closeProfileGraph(koin: Koin) {
     // Again: a job may have opened a connection on its way out.
     koin.get<RpcCacheInvalidator>().invalidateAll()
     koin.get<ListenUpDatabase>().close()
+}
+
+/** Saves a finish the listener could still take back, and sends it: signing out drops what the server doesn't have. */
+internal suspend fun sendHeldFinish(koin: Koin) {
+    val finish = koin.getOrNull<ProgressTracker>()?.run { heldFinish.takeIf { it.isHeld } } ?: return
+    finish.saveNow()
+    sendUnsentEdits(koin)
 }
 
 /**

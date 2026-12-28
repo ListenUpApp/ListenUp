@@ -163,7 +163,15 @@ internal class PlaceGuard(
     fun later(
         bookId: BookId,
         block: suspend () -> Unit,
-    ) = keepTrackOf(scope.launch(AskedAfter(putBacksOf(bookId))) { block() })
+    ) {
+        val _ = begin(bookId, block)
+    }
+
+    /** [later], for a caller that waits for it. */
+    fun begin(
+        bookId: BookId,
+        block: suspend () -> Unit,
+    ): Job = scope.launch(AskedAfter(putBacksOf(bookId))) { block() }.also(::keepTrackOf)
 
     /** Waits until everything asked for so far has landed. [scope] ends with the profile and drops what still waits. */
     suspend fun awaitWaiting() = waiting.value.joinAll()

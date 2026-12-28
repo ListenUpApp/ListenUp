@@ -242,6 +242,9 @@ internal class JumpRig(
             saveDispatcher = testScope.ownDispatcher,
         )
 
+    /** Whether marking a book as finished can't be saved. */
+    var refusesFinishes = false
+
     /** Every place and setting the player saved, in order. */
     val saves = mutableListOf<PlaybackUpdate>()
     val positions: PlaybackPositionRepository =
@@ -250,9 +253,18 @@ internal class JumpRig(
                 bookId: BookId,
                 update: PlaybackUpdate,
             ): AppResult<Unit> {
+                if (update is PlaybackUpdate.MarkComplete && refusesFinishes) {
+                    return AppResult.Failure(PlaybackError.ConnectionLost())
+                }
                 saves += update
                 return storedPositions.savePlaybackState(bookId, update)
             }
+
+            override suspend fun markComplete(
+                bookId: BookId,
+                startedAt: Long?,
+                finishedAt: Long?,
+            ): AppResult<Unit> = savePlaybackState(bookId, PlaybackUpdate.MarkComplete(startedAt, finishedAt))
         }
 
     val errorBus = ErrorBus()

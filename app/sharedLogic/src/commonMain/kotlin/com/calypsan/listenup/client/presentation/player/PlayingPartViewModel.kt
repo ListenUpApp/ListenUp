@@ -10,7 +10,6 @@ import com.calypsan.listenup.client.domain.readingorder.UpNext
 import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
-import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEnding
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingOffer
 import com.calypsan.listenup.client.domain.usecase.readingorder.PartEndingUseCase
@@ -328,19 +327,24 @@ class PlayingPartViewModel internal constructor(
         session.playingPart.value?.let(session.partPlay::play)
     }
 
-    /** Yes, the whole book is finished. */
+    /** Yes, the whole book is finished. That is saved once the page is left, so until then it can be taken back. */
     fun markBookFinished() {
         val asked = question.value as? BookQuestion.Asked ?: return
-        val bookId = asked.part.bookId
-        viewModelScope.launch {
-            val before =
-                when (val read = positions.get(bookId)) {
-                    is AppResult.Success -> read.data
-                    is AppResult.Failure -> return@launch errorBus.emit(read.error)
-                }
-            when (val marked = partEnding.markBookFinished(bookId)) {
-                is AppResult.Success -> question.compareAndSet(asked, BookQuestion.Marked(asked.part, before))
-                is AppResult.Failure -> errorBus.emit(marked.error)
+        val marked = BookQuestion.Marked(asked.part)
+        if (!question.compareAndSet(asked, marked)) return
+        val isStillThem = placeJump.sameListener()
+        progressTracker.heldFinish.hold(asked.part.bookId) { if (isStillThem()) saveFinish(marked) }
+    }
+
+    private suspend fun saveFinish(marked: BookQuestion.Marked) {
+        when (val saved = partEnding.markBookFinished(marked.part.bookId)) {
+            is AppResult.Success -> {
+                question.compareAndSet(marked, BookQuestion.Left(marked.part))
+            }
+
+            is AppResult.Failure -> {
+                question.compareAndSet(marked, BookQuestion.Asked(marked.part, hasFailed = true))
+                errorBus.emit(saved.error)
             }
         }
     }
@@ -348,13 +352,19 @@ class PlayingPartViewModel internal constructor(
     /** Take back [markBookFinished]. The question stands again. */
     fun undoMarkBookFinished() {
         val marked = question.value as? BookQuestion.Marked ?: return
-        viewModelScope.launch {
-            val update = PlaybackUpdate.PutBack(marked.before)
-            when (val undone = positions.savePlaybackState(marked.part.bookId, update)) {
-                is AppResult.Success -> question.compareAndSet(marked, BookQuestion.Asked(marked.part))
-                is AppResult.Failure -> errorBus.emit(undone.error)
-            }
-        }
+        if (progressTracker.heldFinish.takeBack()) question.compareAndSet(marked, BookQuestion.Asked(marked.part))
+    }
+
+    /**
+     * Save what was marked, if anything was, as the listener may not come back to the page: the television is switched
+     * off, or something else is on it. A question they haven't answered stays open.
+     */
+    fun keepMark() {
+        if (question.value is BookQuestion.Marked) progressTracker.heldFinish.saveLater()
+    }
+
+    override fun onCleared() {
+        keepMark()
     }
 
     /** The listener left the page that says the part is over: the question whether the book is finished goes with it. */
@@ -363,12 +373,28 @@ class PlayingPartViewModel internal constructor(
     }
 
     private fun settleQuestion(next: BookQuestion?) {
-        val asked = question.value
-        question.value = next
-        if (asked !is BookQuestion.Asked) return
-        viewModelScope.launch {
-            val settled = partEnding.settle(asked.part.bookId)
-            if (settled is AppResult.Failure) errorBus.emit(settled.error)
+        when (val asked = question.value) {
+            is BookQuestion.Marked -> {
+                keepMark()
+                // Saving it says what the page shows from then on.
+                if (next == null) question.value = null
+            }
+
+            is BookQuestion.Asked if asked.hasFailed -> {
+                if (next == null) question.value = null
+            }
+
+            is BookQuestion.Asked -> {
+                question.value = next
+                viewModelScope.launch {
+                    val settled = partEnding.settle(asked.part.bookId)
+                    if (settled is AppResult.Failure) errorBus.emit(settled.error)
+                }
+            }
+
+            is BookQuestion.Left, null -> {
+                question.value = next
+            }
         }
     }
 
@@ -385,18 +411,18 @@ class PlayingPartViewModel internal constructor(
 private sealed interface BookQuestion {
     val part: PlayingPart
 
-    /** Not yet. */
+    /** Not yet, or they have and it [hasFailed] to be saved: then leaving is no answer, and it is asked again. */
     data class Asked(
         override val part: PlayingPart,
+        val hasFailed: Boolean = false,
     ) : BookQuestion
 
-    /** They have, and the book was at [before] until then. */
+    /** They have, and can still take it back. */
     data class Marked(
         override val part: PlayingPart,
-        val before: PlaybackPosition?,
     ) : BookQuestion
 
-    /** They left it. */
+    /** They left it, or their answer is saved. */
     data class Left(
         override val part: PlayingPart,
     ) : BookQuestion
@@ -507,7 +533,7 @@ enum class PartEndedBook {
     /** Every part has been heard: finish the book. */
     MarkFinished,
 
-    /** It has just been marked as finished, which can be undone. */
+    /** It was marked as finished, which can be undone for as long as the page shows. */
     MarkedFinished,
 
     /** Nothing: only the book's end follows. */

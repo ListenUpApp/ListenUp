@@ -40,8 +40,11 @@ open class LogoutUseCase(
     private val assistantAccess: AssistantAccessPreference,
     private val profilePin: ProfilePinRepository,
     private val playerSession: PlayerSession? = null,
+    private val sendHeldFinish: suspend () -> Unit = {},
 ) {
     open suspend operator fun invoke() {
+        // While this is still their session: what they marked as finished is theirs.
+        sendHeldFinish()
         if (mayBeSignedIn()) {
             authRepository
                 .logout()
@@ -68,6 +71,7 @@ open class LogoutUseCase(
         }
 
     open suspend fun logoutLocally() {
+        sendHeldFinish()
         clearLocalState()
         logger.info { "Local-only logout completed" }
     }
