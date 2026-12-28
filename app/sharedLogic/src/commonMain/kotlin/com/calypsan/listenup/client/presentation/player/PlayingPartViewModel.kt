@@ -7,6 +7,7 @@ import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.readingorder.UpNext
+import com.calypsan.listenup.client.domain.readingorder.savedPlaceOf
 import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackUpdate
@@ -22,6 +23,7 @@ import com.calypsan.listenup.client.playback.PlayerSession
 import com.calypsan.listenup.client.playback.PlayerSessionState
 import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.ProgressTracker
+import com.calypsan.listenup.client.playback.goesOnAt
 import com.calypsan.listenup.client.playback.isFinishedAsBook
 import com.calypsan.listenup.client.playback.isUnderWay
 import com.calypsan.listenup.client.playback.skipTargetMs
@@ -134,14 +136,19 @@ class PlayingPartViewModel internal constructor(
 
     /**
      * Play [bookId], picked as the book somewhere. Partway through a part of it, that goes on; a part that has ended
-     * starts over. Otherwise, and once the whole book is finished, the book itself plays.
+     * starts over. Otherwise, and once the whole book is finished, the book itself plays. [onPicked] is called once the
+     * player has been told, and no longer has the book from before.
      */
-    fun play(bookId: BookId) {
+    fun play(
+        bookId: BookId,
+        onPicked: () -> Unit = {},
+    ) {
         pick {
             val place = (positions.get(bookId) as? AppResult.Success)?.data
             val loaded = session.playingPart.value?.takeIf { it.bookId == bookId }
             partPlayedBy(bookId = bookId, place = place, loadedPart = loaded, player = session.loadedNow)
                 .playOr(bookId)
+            onPicked()
         }
     }
 
@@ -149,13 +156,30 @@ class PlayingPartViewModel internal constructor(
     fun observePicked(bookId: BookId): Flow<PickedPart?> =
         combine(positions.observe(bookId), session.playingPart, session.state) { place, part, state ->
             val loaded = part?.takeIf { it.bookId == bookId }
-            partPlayedBy(
-                bookId = bookId,
-                place = place,
-                loadedPart = loaded,
-                player = state as? PlayerSessionState.Loaded,
-            )?.let { PickedPart(it.name, leftMs = it.leftMs(place?.positionMs ?: it.startMs)) }
+            val player = state as? PlayerSessionState.Loaded
+            partPlayedBy(bookId = bookId, place = place, loadedPart = loaded, player = player)
+                ?.let { PickedPart(it.name, leftMs = leftOf(it, place, player)) }
         }.distinctUntilChanged()
+
+    /** What is left of [part] from where picking it goes on, or 0 when that starts it over. */
+    private suspend fun leftOf(
+        part: PlayingPart,
+        place: PlaybackPosition?,
+        player: PlayerSessionState.Loaded?,
+    ): Long {
+        // The player goes on with what it has. Anything else it loads, from the place that is on record.
+        val isHeld = player?.bookId == part.bookId && player.isEngineBound && player.phase != PlayerPhase.Finished
+        val goesOnAt =
+            if (isHeld) {
+                place?.positionMs ?: part.startMs
+            } else {
+                partsOnRecord.goesOnAt(
+                    part = part,
+                    saved = place?.run { savedPlaceOf(positionMs, effectiveLastPlayedAtMs, readingOrderEntryId) },
+                )
+            }
+        return goesOnAt?.let(part::leftMs) ?: 0L
+    }
 
     private suspend fun partPlayedBy(
         bookId: BookId,
@@ -278,10 +302,20 @@ class PlayingPartViewModel internal constructor(
 
     // ── The end of a part ────────────────────────────────────────────────────────────────────────────
 
-    /** Go on to what comes next in the reading order. */
+    /**
+     * Go on to what comes next in the reading order. A part that has just gone from the order plays nothing: its whole
+     * book is not what the page offered, and what it offers instead shows in a moment.
+     */
     fun playNext() {
         val next = uiState.value.ending?.next ?: return
-        pick { next.partEntryId?.let { partsOnRecord.find(it) }.playOr(BookId(next.bookId)) }
+        val entryId = next.partEntryId
+        pick {
+            if (entryId == null) {
+                session.playBook(BookId(next.bookId), startAtMs = null)
+            } else {
+                partsOnRecord.find(entryId)?.let(session.partPlay::play)
+            }
+        }
     }
 
     /** Go on past the end of the part, as the book. */
@@ -459,7 +493,7 @@ enum class PartEdge {
     End,
 }
 
-/** The part of a book, by its [name], that picking the book goes on with, [leftMs] before its end. */
+/** The part of a book, by its [name], that picking the book plays: on from [leftMs] before its end, or over again at 0. */
 data class PickedPart(
     val name: String,
     val leftMs: Long,

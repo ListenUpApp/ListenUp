@@ -47,14 +47,14 @@ internal class PartToPlay(
         val isOwnPlace = place?.readingOrderEntryId == part.entryId.value && start != PlaybackStart.Part
         val goesOnFrom =
             if (isOwnPlace) {
-                place.positionMs
+                part.goingOnFrom(place.positionMs)
             } else {
-                onRecord.lastPlaceIn(
+                onRecord.goesOnAt(
                     part = part,
                     saved =
                         place?.run { savedPlaceOf(positionMs, lastPlayedAtMs, readingOrderEntryId) },
                 )
             }
-        return goesOnFrom?.let(part::goingOnFrom) ?: part.startMs
+        return goesOnFrom ?: part.startMs
     }
 }

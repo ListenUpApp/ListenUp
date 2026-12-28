@@ -416,5 +416,9 @@ class TvPagesTest {
         // It has ended, and starts over.
         content = book.copy(picked = PickedPart("The Ferryman's Bell", leftMs = 0))
         composeRule.onNodeWithText("Play").assertIsFocused()
+
+        // So it does in a book that was finished before.
+        content = content.copy(action = PrimaryAction.ListenAgain)
+        composeRule.onNodeWithText("Play").assertIsFocused()
     }
 }

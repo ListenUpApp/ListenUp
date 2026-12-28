@@ -17,3 +17,12 @@ internal interface PartsOnRecord {
         saved: SavedPlace?,
     ): Long?
 }
+
+/**
+ * Where [part] goes on when the listener picks it, with its book left at [saved], or null when that starts it at its
+ * beginning.
+ */
+internal suspend fun PartsOnRecord.goesOnAt(
+    part: PlayingPart,
+    saved: SavedPlace?,
+): Long? = lastPlaceIn(part, saved)?.let(part::goingOnFrom)

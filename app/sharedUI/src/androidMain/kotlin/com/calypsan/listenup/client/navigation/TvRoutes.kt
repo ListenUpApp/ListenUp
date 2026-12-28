@@ -57,8 +57,8 @@ internal class TvRoutes(
     fun play(bookId: String) {
         val loaded = player.uiState.value as? PlayerUiState.Loaded
         val isPlaying = loaded != null && loaded.book.id == bookId && loaded.phase == PlayerPhase.Playing
-        if (!isPlaying) parts.play(BookId(bookId))
-        player.expand()
+        // The player opens on this book, not for a moment on the one before.
+        if (isPlaying) player.expand() else parts.play(BookId(bookId), onPicked = player::expand)
     }
 
     /** Plays it from [startMs] and opens the player. */
