@@ -44,7 +44,7 @@ open class LogoutUseCase(
 ) {
     open suspend operator fun invoke() {
         // While this is still their session: what they marked as finished is theirs.
-        sendHeldFinish()
+        sendWhatTheyMarked()
         if (mayBeSignedIn()) {
             authRepository
                 .logout()
@@ -71,7 +71,7 @@ open class LogoutUseCase(
         }
 
     open suspend fun logoutLocally() {
-        sendHeldFinish()
+        sendWhatTheyMarked()
         clearLocalState()
         logger.info { "Local-only logout completed" }
     }
@@ -110,6 +110,17 @@ open class LogoutUseCase(
         rpcCacheInvalidator.invalidateAll()
         // 6. Finally drop the cached user rows themselves.
         userRepository.clearUsers()
+    }
+
+    /** Whatever goes wrong with it is logged: it must not keep anyone from signing out. */
+    private suspend fun sendWhatTheyMarked() {
+        try {
+            sendHeldFinish()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Could not send a finish that was still held at sign-out" }
+        }
     }
 
     /**

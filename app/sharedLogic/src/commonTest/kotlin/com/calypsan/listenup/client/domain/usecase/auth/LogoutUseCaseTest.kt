@@ -26,11 +26,13 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verify.VerifyMode.Companion.order
 import dev.mokkery.verifySuspend
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -111,6 +113,28 @@ class LogoutUseCaseTest :
                 sent shouldBe 1
                 useCase.logoutLocally()
                 sent shouldBe 2
+            }
+        }
+
+        test("a held finish that can't be sent keeps nobody from signing out") {
+            runTest {
+                val fixture = createFixture()
+                everySuspend { fixture.authRepository.logout() } returns AppResult.Success(Unit)
+                val useCase = fixture.build(sendHeldFinish = { error("The database is broken") })
+
+                useCase()
+                useCase.logoutLocally()
+
+                verifySuspend(VerifyMode.exactly(1)) { fixture.authRepository.logout() }
+                verifySuspend(VerifyMode.exactly(2)) { fixture.userRepository.clearUsers() }
+            }
+        }
+
+        test("a sign-out that is cancelled while it sends a held finish is cancelled") {
+            runTest {
+                val useCase = createFixture().build(sendHeldFinish = { throw CancellationException("Gone") })
+
+                shouldThrow<CancellationException> { useCase() }
             }
         }
 
