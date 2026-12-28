@@ -116,6 +116,9 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -189,6 +192,9 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
       - name: Generate and submit dependency graph
         uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -236,6 +242,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -314,6 +323,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -369,6 +381,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '25'
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -446,6 +461,9 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -483,6 +501,9 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '25'
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -531,6 +552,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -627,6 +651,9 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '25'
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -804,6 +831,9 @@ jobs:
           distribution: 'zulu'
           java-version: '25'
 
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -856,6 +886,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -930,6 +963,9 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
@@ -985,6 +1021,9 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '25'
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -1050,6 +1089,9 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '25'
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1

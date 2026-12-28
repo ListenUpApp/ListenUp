@@ -1,0 +1,63 @@
+name: Shared dependencies
+
+# Saves the dependencies that every Gradle job reads (.github/actions/shared-dependencies), once per set of versions.
+# Each job used to keep its own copy; together they passed GitHub's 10 GB limit, GitHub evicted some, and Maven Central
+# answered the jobs that fetched them again with HTTP 429.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shared-dependencies-${{ github.ref }}
+
+jobs:
+  save:
+    name: Save them
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Look for this set
+        id: saved
+        uses: actions/cache/restore@v6
+        with:
+          path: .gradle/shared-dependencies
+          key: shared-dependencies-v1-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/security-floors.settings.gradle.kts') }}
+          lookup-only: true
+
+      - name: Set up JDK 25
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      # Writing verification metadata makes Gradle download every configuration of every module, whatever the platform.
+      # The dry run builds nothing, and the metadata file itself is not used.
+      - name: Download every dependency
+        if: steps.saved.outputs.cache-hit != 'true'
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/gradle-home
+        run: ./gradlew --write-verification-metadata sha256 --dry-run --no-daemon --no-configuration-cache
+
+      # Gradle asks for the lock and gc.properties to be left out of a read-only cache.
+      - name: Lay them out as a read-only cache
+        if: steps.saved.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .gradle/shared-dependencies
+          mv "$RUNNER_TEMP/gradle-home/caches/modules-2" .gradle/shared-dependencies/
+          find .gradle/shared-dependencies \( -name '*.lock' -o -name gc.properties \) -delete
+          du -sh .gradle/shared-dependencies
+
+      - name: Save them
+        if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: .gradle/shared-dependencies
+          key: ${{ steps.saved.outputs.cache-primary-key }}
