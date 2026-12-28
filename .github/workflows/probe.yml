@@ -1,0 +1,45 @@
+name: Probe native links (temporary)
+on: pull_request
+permissions:
+  contents: read
+  packages: read
+jobs:
+  runner:
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [inside, outside-should-fail]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libargon2-dev libsqlite3-dev libcurl4-openssl-dev
+      - uses: ./.github/actions/shared-dependencies
+      - if: matrix.place != 'inside'
+        run: |
+          mkdir -p .gradle && mv "$GRADLE_RO_DEP_CACHE" .gradle/shared-dependencies
+          echo "GRADLE_RO_DEP_CACHE=$PWD/.gradle/shared-dependencies" >> "$GITHUB_ENV"
+      - run: echo "RO=$GRADLE_RO_DEP_CACHE"; ls "$GRADLE_RO_DEP_CACHE/modules-2"
+      - run: ./gradlew :contract:linuxX64Test ${{ matrix.place == 'inside' && ':server:linuxX64Test' || '' }} --no-daemon --no-build-cache
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: ghcr.io/listenupapp/listenup-ci:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -qq && apt-get install -y -qq zstd
+      - uses: ./.github/actions/shared-dependencies
+      - run: echo "RO=$GRADLE_RO_DEP_CACHE HOME=$HOME"; ls "$GRADLE_RO_DEP_CACHE/modules-2"
+      - run: ./gradlew :contract:linuxX64Test :server:linuxX64Test --no-daemon --no-build-cache
+      - run: du -sm /root/.gradle/caches/modules-2/files-2.1
