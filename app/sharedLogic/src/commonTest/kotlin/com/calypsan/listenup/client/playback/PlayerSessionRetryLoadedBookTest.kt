@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.playback.PlaybackTimeline
 import com.calypsan.listenup.client.domain.playback.TimelineFileInput
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import com.calypsan.listenup.client.test.fake.positionFor
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
@@ -611,6 +612,19 @@ class PlayerSessionRetryLoadedBookTest :
                     runCurrent()
                     rig.session.retryServerFor(book)
                     runCurrent()
+                    rig.engine.loads.size shouldBe 2
+                }
+            }
+
+            test("is over in time though a busy database holds up why the book can't play") {
+                withPlayer { rig ->
+                    val database = BusyDatabase()
+                    refusePlay(rig)
+                    rig.reachability.retrySuspension = { rig.inbox.heldSource = database.observe() }
+                    rig.session.retryServerFor(book)
+                    runCurrent()
+                    advanceTimeBy(RETRY_HEAL_BOUND + 1.seconds)
+                    database.heardTimeout shouldBe false
                     rig.engine.loads.size shouldBe 2
                 }
             }

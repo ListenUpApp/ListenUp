@@ -34,6 +34,7 @@ import com.calypsan.listenup.client.domain.repository.ContributorRepository
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.usecase.contributor.DeleteContributorUseCase
+import com.calypsan.listenup.client.test.fake.BusyDatabase
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -280,6 +281,22 @@ class ContributorDetailViewModelTest :
                     fixture.contributorFlow.value = null
                     awaitItem() shouldBe ContributorDetailNavAction.Deleted
                 }
+            }
+        }
+
+        test("a database busy after marking lets the offer be made again") {
+            runTest {
+                val database = BusyDatabase()
+                val fixture = createFixture()
+                everySuspend { fixture.contributorEditRepository.markVirtualVoiceBooks(any()) } returns AppResult.Success(Unit)
+                val viewModel = openAiVoice(fixture)
+                every { fixture.contributorRepository.observeById(any()) } returns database.observe()
+
+                viewModel.markAiVoiceBooks()
+                advanceUntilIdle()
+
+                database.heardTimeout shouldBe false
+                viewModel.offer() shouldBe AiVoiceOffer(isMarking = false)
             }
         }
 

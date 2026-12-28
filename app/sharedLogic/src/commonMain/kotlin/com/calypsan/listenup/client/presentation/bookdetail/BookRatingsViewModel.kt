@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.bookdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.core.resultWithin
 import com.calypsan.listenup.client.domain.model.ListenerAverage
 import com.calypsan.listenup.client.domain.model.ListenerRating
 import com.calypsan.listenup.client.domain.model.RatingLabels
@@ -158,13 +159,14 @@ class BookRatingsViewModel(
      * for a frame. Bounded by [SETTLE_TIMEOUT]; a newer pick is never dropped by an older one's settle.
      */
     private suspend fun settle(halfStars: Int) {
-        withTimeoutOrNull(SETTLE_TIMEOUT) {
-            val me = currentUserId.first()
-            repository.observeForBook(bookId).first { rows ->
-                rows.firstOrNull { it.userId == me }?.halfStars ==
-                    halfStars
+        val _ =
+            resultWithin(SETTLE_TIMEOUT) {
+                val me = currentUserId.first()
+                repository.observeForBook(bookId).first { rows ->
+                    rows.firstOrNull { it.userId == me }?.halfStars ==
+                        halfStars
+                }
             }
-        }
         pendingStars.compareAndSet(expect = halfStars, update = null)
     }
 
