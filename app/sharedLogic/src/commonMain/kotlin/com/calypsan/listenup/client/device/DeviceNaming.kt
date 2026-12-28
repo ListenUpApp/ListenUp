@@ -51,8 +51,8 @@ internal fun otherDeviceName(
     return name.takeUnless { it == thisDevice.displayName() || (it in GENERIC_NAMES && it == thisDevice.deviceName) }
 }
 
-/** What iOS and iPadOS call every device when an app may not know its own name. */
-private val GENERIC_NAMES = setOf(GENERIC_IPHONE, GENERIC_IPAD)
+/** What iOS, iPadOS and tvOS call every device when an app may not know its own name. */
+private val GENERIC_NAMES = setOf(GENERIC_IPHONE, GENERIC_IPAD, GENERIC_APPLE_TV)
 
 private fun String.isUserAgent() = startsWith("Mozilla/")
 

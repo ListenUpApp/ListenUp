@@ -2,16 +2,18 @@ package com.calypsan.listenup.client.device
 
 internal const val GENERIC_IPHONE = "iPhone"
 internal const val GENERIC_IPAD = "iPad"
+internal const val GENERIC_APPLE_TV = "Apple TV"
 
-private val HARDWARE_IDENTIFIER = Regex("""(iPhone|iPad)\d+,\d+""")
+private val HARDWARE_IDENTIFIER = Regex("""(iPhone|iPad|AppleTV)\d+,\d+""")
 
 /**
  * What Apple calls the iPhone or iPad with this hardware [identifier] (`iPhone18,1` is an "iPhone 17 Pro"), or null
- * when [identifier] is not one. One this table does not know yet is just an "iPhone" or an "iPad".
+ * when [identifier] is not one. One this table does not know yet is just an "iPhone" or an "iPad". Every
+ * Apple TV is just an "Apple TV": the room it stands in says more than its generation.
  */
 internal fun appleModelName(identifier: String): String? {
     val family = HARDWARE_IDENTIFIER.matchEntire(identifier)?.run { groupValues[1] } ?: return null
-    return APPLE_MODEL_NAMES[identifier] ?: family
+    return APPLE_MODEL_NAMES[identifier] ?: if (family == "AppleTV") GENERIC_APPLE_TV else family
 }
 
 /**

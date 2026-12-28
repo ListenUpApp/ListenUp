@@ -20,7 +20,7 @@ class NoJvmOnlyApisInSharedRule :
     FunSpec({
         test("no commonMain or Apple/Native source set imports java.* or javax.*") {
             val sharedSourceSetMarkers =
-                ["/commonMain/", "/appleMain/", "/iosMain/", "/nativeMain/", "/macosMain/"]
+                ["/commonMain/", "/coverThemeMain/", "/appleMain/", "/iosMain/", "/tvosMain/", "/nativeMain/", "/macosMain/"]
             val sharedFiles =
                 productionScope()
                     .files

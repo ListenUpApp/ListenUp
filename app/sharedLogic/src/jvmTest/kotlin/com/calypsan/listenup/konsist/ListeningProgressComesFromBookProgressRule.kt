@@ -166,7 +166,7 @@ internal fun rawFinishedFlagLines(text: String): List<Int> =
         .map { (index) -> index + 1 }
 
 private val CLIENT_KOTLIN_ROOTS = ["app/sharedLogic/src/", "app/sharedUI/src/", "app/webApp/src/"]
-private const val SWIFT_ROOT = "app/iosApp/ListenUp"
+private val SWIFT_ROOTS = ["app/iosApp/ListenUp", "app/iosApp/ListenUpTV"]
 
 /** Every client production Kotlin and Swift file under [root], as (repo-relative path, text). */
 private fun clientProductionSources(root: File): List<Pair<String, String>> {
@@ -180,11 +180,13 @@ private fun clientProductionSources(root: File): List<Pair<String, String>> {
                     .contains("test", ignoreCase = true)
             }.map { it.relativePath to it.text }
     val swift =
-        File(root, SWIFT_ROOT)
-            .walkTopDown()
-            .onEnter { it.name != "build" }
-            .filter { it.isFile && it.extension == "swift" }
-            .map { it.relativeTo(root).invariantSeparatorsPath to it.readText() }
-            .toList()
+        SWIFT_ROOTS.flatMap { swiftRoot ->
+            File(root, swiftRoot)
+                .walkTopDown()
+                .onEnter { it.name != "build" }
+                .filter { it.isFile && it.extension == "swift" }
+                .map { it.relativeTo(root).invariantSeparatorsPath to it.readText() }
+                .toList()
+        }
     return kotlin + swift
 }

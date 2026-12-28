@@ -1,0 +1,109 @@
+import SwiftUI
+@preconcurrency import Shared
+
+/// Shows the one page that fits whoever is signed in, or nobody.
+struct RootView: View {
+    @State private var auth = AuthStateObserver()
+    @State private var welcome = WelcomeHold()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            page
+        }
+        .animation(.smooth(duration: 0.3), value: place)
+        // A sign-in that couldn't be read at launch goes on being tried for as long as the app is on screen.
+        .task(id: scenePhase) {
+            if scenePhase == .active { try? await KoinHelper.shared.getSignInDecision().decideOnScreen() }
+        }
+        .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
+        .onChange(of: scenePhase) { connectIfSignedIn() }
+    }
+
+    private var place: Place { Place(auth.state, isWelcoming: welcome.isCodeOnScreen) }
+
+    @ViewBuilder
+    private var page: some View {
+        switch place {
+        case .opening: OpeningView()
+        case .server: SelectServerView()
+        case .serverNotSetUp: ServerNotSetUpView()
+        case .signIn: SignInView(welcome: welcome, isInLibrary: auth.state.isInLibrary)
+        case .waitingForApproval:
+            WaitingForApprovalView(userId: auth.pendingApprovalUserId, email: auth.pendingApprovalEmail)
+        case .library: BooksView(isSignedOut: auth.state == .sessionLapsed)
+        }
+    }
+
+    /// Asking again while a connection is open does nothing.
+    private func connectIfSignedIn() {
+        guard auth.state == .authenticated, scenePhase != .background else { return }
+        SyncSessionController.television.activate()
+    }
+}
+
+/// Keeps the library back until whoever signed in with a code has been greeted.
+@Observable
+final class WelcomeHold {
+    var isCodeOnScreen = false
+}
+
+/// The page the app is on.
+enum Place: Equatable {
+    case opening
+    case server
+    case serverNotSetUp
+    case signIn
+    case waitingForApproval
+    case library
+
+    init(_ state: AuthStateKind, isWelcoming: Bool) {
+        self = switch state {
+        case .initializing, .checkingServer: .opening
+        case .needsServerUrl: .server
+        case .needsSetup: .serverNotSetUp
+        case .needsLogin, .signInUnreadable: .signIn
+        case .pendingApproval: .waitingForApproval
+        case .authenticated, .sessionLapsed: isWelcoming ? .signIn : .library
+        }
+    }
+}
+
+extension AuthStateKind {
+    /// Whether somebody's library can be shown, their sign-in having lapsed or not.
+    var isInLibrary: Bool { self == .authenticated || self == .sessionLapsed }
+}
+
+extension SyncSessionController {
+    /// Keeps the library up to date. Nothing is downloaded on a television.
+    static let television = makeForTelevision()
+
+    private static func makeForTelevision() -> SyncSessionController {
+        SyncSessionController(
+            connectRealtime: {
+                do {
+                    try await KoinHelper.shared.getSyncRepository().connectRealtime()
+                } catch is CancellationError {
+                } catch {
+                    Log.error("Realtime sync connect failed", error: error)
+                }
+            },
+            resumeDownloads: {}
+        )
+    }
+}
+
+/// Black, like the launch screen before it, and a spinner once the wait is long enough to notice.
+private struct OpeningView: View {
+    @State private var showsProgress = false
+
+    var body: some View {
+        ZStack { if showsProgress { ProgressView() } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task {
+                try? await Task.sleep(for: .milliseconds(400))
+                showsProgress = true
+            }
+    }
+}

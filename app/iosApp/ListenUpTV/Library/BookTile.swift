@@ -1,0 +1,103 @@
+import NukeUI
+import SwiftUI
+
+/// A book in a grid: its cover, which lifts when it has the focus, and its name and author beneath.
+struct BookTile: View {
+    let book: BookRow
+    let status: LibraryCardState?
+
+    var body: some View {
+        // The book's own page is still to come.
+        Button {} label: {
+            CoverSquare(book: book)
+                .overlay(alignment: .bottom) { progress }
+                .overlay(alignment: .bottomTrailing) { tick }
+                .hoverEffect(.highlight)
+            Text(book.title).lineLimit(1)
+            Text(book.authorNames)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(CoverAccessibility.label(title: book.title, author: book.authorNames) ?? "")
+        .accessibilityValue(status?.lastLine ?? "")
+    }
+
+    @ViewBuilder
+    private var progress: some View {
+        if let fraction = status?.fraction {
+            Capsule()
+                .fill(.black.opacity(0.7))
+                .overlay {
+                    GeometryReader { track in
+                        Capsule()
+                            .fill(Color(.brandCoral))
+                            .frame(width: max(track.size.height, track.size.width * CGFloat(fraction)))
+                    }
+                    .padding(Spacing.xxs)
+                }
+                .frame(height: 18)
+                .padding(Spacing.s)
+        }
+    }
+
+    @ViewBuilder
+    private var tick: some View {
+        if status?.isFinished == true {
+            Image(systemName: "checkmark")
+                .font(.caption.bold())
+                .padding(Spacing.s)
+                .background(.black.opacity(0.7), in: .circle)
+                .padding(Spacing.s)
+        }
+    }
+}
+
+/// A cover whole on a square, however tall it is, or a plain tile with the book's name where there is none.
+struct CoverSquare: View {
+    let book: BookRow
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        Color(white: 0.12)
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                LazyImage(request: request) { state in
+                    if let image = state.image {
+                        image.resizable().scaledToFit()
+                    } else if state.error != nil || request == nil {
+                        name
+                    }
+                }
+            }
+            .clipShape(.rect(cornerRadius: Radius.l))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var name: some View {
+        VStack(alignment: .leading) {
+            Text(book.title).font(.headline).lineLimit(4)
+            Spacer()
+            Text(book.authorNames).font(.caption).lineLimit(2)
+        }
+        .multilineTextAlignment(.leading)
+        .padding(Spacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(white: 0.22))
+    }
+
+    /// Nil until the tile has a size, so that covers are only ever kept as small as they are shown.
+    private var request: ImageRequest? {
+        guard width > 0 else { return nil }
+        return CoverImageRequest.book(
+            bookId: book.id,
+            coverPath: book.coverPath,
+            coverHash: book.coverHash,
+            targetPixels: (width * displayScale).rounded(),
+            serverBase: ImageServerBase.shared.url
+        )
+    }
+}

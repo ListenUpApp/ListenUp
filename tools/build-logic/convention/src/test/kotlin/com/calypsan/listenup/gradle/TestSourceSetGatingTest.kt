@@ -36,6 +36,7 @@ class TestSourceSetGatingTest {
         val RUNNERS =
             mapOf(
                 "app/sharedLogic/src/commonTest" to ":app:sharedLogic:jvmTest",
+                "app/sharedLogic/src/coverThemeTest" to ":app:sharedLogic:jvmTest",
                 "app/sharedLogic/src/jvmTest" to ":app:sharedLogic:jvmTest",
                 "app/sharedLogic/src/androidHostTest" to ":app:sharedLogic:testAndroidHostTest",
                 "app/sharedLogic/src/appleTest" to ":app:sharedLogic:iosSimulatorArm64Test",

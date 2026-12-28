@@ -19,6 +19,8 @@
 			settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); };
 		};
 		F4A6DB552F3EC7F200F9C38D /* ListenUpWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F4A6DB3F2F3EC7F200F9C38D /* ListenUpWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F4D0A100000000000000000D /* Nuke in Frameworks */ = {isa = PBXBuildFile; productRef = F4D0A100000000000000000F /* Nuke */; };
+		F4D0A100000000000000000E /* NukeUI in Frameworks */ = {isa = PBXBuildFile; productRef = F4D0A1000000000000000010 /* NukeUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +44,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = F4A6DB3E2F3EC7F200F9C38D;
 			remoteInfo = ListenUpWidgetsExtension;
+		};
+		F4D0A100000000000000001C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BE39FFB3155C6847EF0CFA5D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F4D0A1000000000000000003;
+			remoteInfo = ListenUpTV;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -75,6 +84,8 @@
 		F4A6DB3F2F3EC7F200F9C38D /* ListenUpWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ListenUpWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F4A6DB412F3EC7F200F9C38D /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		F4A6DB432F3EC7F200F9C38D /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		F4D0A1000000000000000001 /* ListenUp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ListenUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F4D0A1000000000000000012 /* ListenUpTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ListenUpTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -106,6 +117,43 @@
 			);
 			target = F4A6DB3E2F3EC7F200F9C38D /* ListenUpWidgetsExtension */;
 		};
+		F4D0A100000000000000000B /* Exceptions for "ListenUpTV" folder in "ListenUpTV" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F4D0A1000000000000000003 /* ListenUpTV */;
+		};
+		F4D0A100000000000000000C /* Exceptions for "ListenUp" folder in "ListenUpTV" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				Core/AuthStateObserver.swift,
+				Core/DurationFormatting.swift,
+				Core/ErrorCauses.swift,
+				Core/FlowBridge.swift,
+				Core/Logger.swift,
+				Core/SyncSessionController.swift,
+				DesignSystem/Components/AuthenticatedImageRequest.swift,
+				DesignSystem/Components/AuthenticatingDataLoader.swift,
+				DesignSystem/Components/BookRow.swift,
+				DesignSystem/Components/CoverAccessibility.swift,
+				DesignSystem/Components/CoverImageRequest.swift,
+				DesignSystem/Components/ImageServerBase.swift,
+				DesignSystem/Components/ListenUpImagePipeline.swift,
+				DesignSystem/Components/NarratorLine.swift,
+				"DesignSystem/Extensions/String+TitleStyle.swift",
+				DesignSystem/LayoutTokens.swift,
+				Features/Library/ContentRevisionGate.swift,
+				Features/Library/LibraryStatusModels.swift,
+				Features/Login/LoginViewModelWrapper.swift,
+				Features/PendingApproval/PendingApprovalViewModelWrapper.swift,
+				Features/ServerSetup/ServerConnectViewModelWrapper.swift,
+				Features/ServerSetup/ServerSelectViewModelWrapper.swift,
+				Resources/Localizable.xcstrings,
+			);
+			target = F4D0A1000000000000000003 /* ListenUpTV */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -124,6 +172,7 @@
 			exceptions = (
 				2CD8B17B8CD93251BAA9E461 /* Exceptions for "ListenUp" folder in "ListenUp" target */,
 				2CD8B17B8CD93251BAA9E462 /* Exceptions for "ListenUp" folder in "ListenUpWidgetsExtension" target */,
+				F4D0A100000000000000000C /* Exceptions for "ListenUp" folder in "ListenUpTV" target */,
 			);
 			path = ListenUp;
 			sourceTree = "<group>";
@@ -147,6 +196,19 @@
 				F4A6DB592F3EC7F200F9C38D /* Exceptions for "ListenUpWidgets" folder in "ListenUpWidgetsExtension" target */,
 			);
 			path = ListenUpWidgets;
+			sourceTree = "<group>";
+		};
+		F4D0A1000000000000000002 /* ListenUpTV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F4D0A100000000000000000B /* Exceptions for "ListenUpTV" folder in "ListenUpTV" target */,
+			);
+			path = ListenUpTV;
+			sourceTree = "<group>";
+		};
+		F4D0A1000000000000000013 /* ListenUpTVTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ListenUpTVTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -186,6 +248,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F4D0A1000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F4D0A100000000000000000D /* Nuke in Frameworks */,
+				F4D0A100000000000000000E /* NukeUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4D0A1000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -195,7 +273,9 @@
 				F42CD9A92FBF666E008B9D90 /* ListenUpWidgetsExtension.entitlements */,
 				B486AB56B99FB470D7294198 /* Configuration */,
 				C8EF4017F06459C992EEE7AF /* ListenUp */,
+				F4D0A1000000000000000002 /* ListenUpTV */,
 				D6FB2F3845C34DB4A3FCAD45 /* ListenUpTests */,
+				F4D0A1000000000000000013 /* ListenUpTVTests */,
 				F45B07000000000000000002 /* ListenUpScreenshots */,
 				F4A6DB452F3EC7F200F9C38D /* ListenUpWidgets */,
 				F4C0DE000000000000000001 /* ListenUpNotificationService */,
@@ -208,7 +288,9 @@
 			isa = PBXGroup;
 			children = (
 				E757F5D28662E4BCC0992649 /* ListenUp.app */,
+				F4D0A1000000000000000001 /* ListenUp.app */,
 				8E6E37047B9E4CE1B6B36533 /* ListenUpTests.xctest */,
+				F4D0A1000000000000000012 /* ListenUpTVTests.xctest */,
 				F45B07000000000000000001 /* ListenUpScreenshots.xctest */,
 				F4A6DB3F2F3EC7F200F9C38D /* ListenUpWidgetsExtension.appex */,
 				F4C0DE000000000000000002 /* ListenUpNotificationService.appex */,
@@ -348,6 +430,55 @@
 			productReference = F4A6DB3F2F3EC7F200F9C38D /* ListenUpWidgetsExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		F4D0A1000000000000000003 /* ListenUpTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F4D0A1000000000000000008 /* Build configuration list for PBXNativeTarget "ListenUpTV" */;
+			buildPhases = (
+				F4D0A1000000000000000007 /* Compile Kotlin Framework */,
+				F4D0A1000000000000000011 /* Generate Localizable Strings */,
+				F4D0A1000000000000000004 /* Sources */,
+				F4D0A1000000000000000005 /* Frameworks */,
+				F4D0A1000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F4D0A1000000000000000002 /* ListenUpTV */,
+			);
+			name = ListenUpTV;
+			packageProductDependencies = (
+				F4D0A100000000000000000F /* Nuke */,
+				F4D0A1000000000000000010 /* NukeUI */,
+			);
+			productName = ListenUpTV;
+			productReference = F4D0A1000000000000000001 /* ListenUp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F4D0A1000000000000000014 /* ListenUpTVTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F4D0A1000000000000000018 /* Build configuration list for PBXNativeTarget "ListenUpTVTests" */;
+			buildPhases = (
+				F4D0A1000000000000000015 /* Sources */,
+				F4D0A1000000000000000016 /* Frameworks */,
+				F4D0A1000000000000000017 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F4D0A100000000000000001B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F4D0A1000000000000000013 /* ListenUpTVTests */,
+			);
+			name = ListenUpTVTests;
+			packageProductDependencies = (
+			);
+			productName = ListenUpTVTests;
+			productReference = F4D0A1000000000000000012 /* ListenUpTVTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -367,6 +498,13 @@
 					};
 					F45B07000000000000000003 = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					F4D0A1000000000000000003 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					F4D0A1000000000000000014 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = F4D0A1000000000000000003;
 					};
 					F4A6DB3E2F3EC7F200F9C38D = {
 						CreatedOnToolsVersion = 26.2;
@@ -392,7 +530,9 @@
 			projectRoot = "";
 			targets = (
 				7BAAD05E534B00C963664416 /* ListenUp */,
+				F4D0A1000000000000000003 /* ListenUpTV */,
 				71B3A3B2BCCD4F9EB2617E6C /* ListenUpTests */,
+				F4D0A1000000000000000014 /* ListenUpTVTests */,
 				F45B07000000000000000003 /* ListenUpScreenshots */,
 				F4A6DB3E2F3EC7F200F9C38D /* ListenUpWidgetsExtension */,
 				F4C0DE000000000000000003 /* ListenUpNotificationService */,
@@ -429,6 +569,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F4D0A1000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4D0A1000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -449,9 +603,48 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\n\nif [ -n \"${LISTENUP_SWIFT_EXPORT_CACHE_DIR:-}\" ] && [ -f \"$LISTENUP_SWIFT_EXPORT_CACHE_DIR/manifest.txt\" ] && [ -d \"$LISTENUP_SWIFT_EXPORT_CACHE_DIR/products\" ]; then\n  echo \"Restoring cached Swift Export outputs from $LISTENUP_SWIFT_EXPORT_CACHE_DIR\"\n  mkdir -p \"$BUILT_PRODUCTS_DIR\"\n  cp -R \"$LISTENUP_SWIFT_EXPORT_CACHE_DIR/products/.\" \"$BUILT_PRODUCTS_DIR/\"\n  exit 0\nfi\n\n# Resolve a JDK 25 for Gradle. Precedence: an inherited JAVA_HOME (CI's setup-java, or a\n# contributor's shell), then /usr/libexec/java_home, then the Homebrew openjdk@25 path.\n# This used to be an unconditional override with that Homebrew path, which broke every\n# Intel-Mac / SDKMAN / Temurin / Xcode-bundled-JDK setup with \"JAVA_HOME is set to an\n# invalid directory\". Candidates are version-checked rather than trusted: java_home\n# happily returns a NEWER JDK when no 25 is registered, and this build pins 25\n# (gradle/gradle-daemon-jvm.properties), so a wrong major fails loudly, not silently.\njdk_major_version() {\n  [ -x \"$1/bin/java\" ] || return 1\n  \"$1/bin/java\" -version 2>&1 | sed -n 's/.*version \"\\([0-9][0-9]*\\).*/\\1/p' | head -n 1\n}\nRESOLVED_JAVA_HOME=\"\"\nfor candidate in \"$JAVA_HOME\" \"$(/usr/libexec/java_home -v 25 2>/dev/null)\" \"/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home\"; do\n  if [ -n \"$candidate\" ] && [ \"$(jdk_major_version \"$candidate\")\" = \"25\" ]; then\n    RESOLVED_JAVA_HOME=\"$candidate\"\n    break\n  fi\ndone\nif [ -z \"$RESOLVED_JAVA_HOME\" ]; then\n  echo \"error: no JDK 25 found. Checked JAVA_HOME (${JAVA_HOME:-unset}), /usr/libexec/java_home -v 25, and the Homebrew openjdk@25 path. Install a JDK 25 or point JAVA_HOME at one.\" >&2\n  exit 1\nfi\nJAVA_HOME=\"$RESOLVED_JAVA_HOME\"\nexport JAVA_HOME\n\ncd \"$SRCROOT/../..\"\nif [ -n \"${LISTENUP_SWIFT_EXPORT_CACHE_DIR:-}\" ]; then\n  BEFORE_LIST=\"$(mktemp)\"\n  AFTER_LIST=\"$(mktemp)\"\n  mkdir -p \"$BUILT_PRODUCTS_DIR\"\n  ls -1 \"$BUILT_PRODUCTS_DIR\" | LC_ALL=C sort > \"$BEFORE_LIST\"\n  ./gradlew :app:sharedLogic:embedSwiftExportForXcode || {\n    rm -f \"$BEFORE_LIST\" \"$AFTER_LIST\"\n    exit 1\n  }\n  ls -1 \"$BUILT_PRODUCTS_DIR\" | LC_ALL=C sort > \"$AFTER_LIST\"\n  STAGE_DIR=\"${LISTENUP_SWIFT_EXPORT_CACHE_DIR}.staging.$$\"\n  rm -rf \"$STAGE_DIR\"\n  mkdir -p \"$STAGE_DIR/products\"\n  MANIFEST_TMP=\"$(mktemp)\"\n  comm -13 \"$BEFORE_LIST\" \"$AFTER_LIST\" > \"$MANIFEST_TMP\"\n  rm -f \"$BEFORE_LIST\" \"$AFTER_LIST\"\n  COPIED=0\n  while IFS= read -r entry; do\n    [ -z \"$entry\" ] && continue\n    case \"$entry\" in\n      ListenUp.app|*.appex) continue ;;\n    esac\n    if [ -e \"$BUILT_PRODUCTS_DIR/$entry\" ]; then\n      cp -R \"$BUILT_PRODUCTS_DIR/$entry\" \"$STAGE_DIR/products/\"\n      printf \"%s\\n\" \"$entry\" >> \"$STAGE_DIR/manifest.txt\"\n      COPIED=$((COPIED + 1))\n    fi\n  done < \"$MANIFEST_TMP\"\n  rm -f \"$MANIFEST_TMP\"\n  if [ \"$COPIED\" -eq 0 ]; then\n    echo \"error: LISTENUP_SWIFT_EXPORT_CACHE_DIR was set but embedSwiftExportForXcode added no entries to BUILT_PRODUCTS_DIR ($BUILT_PRODUCTS_DIR)\" >&2\n    rm -rf \"$STAGE_DIR\"\n    exit 1\n  fi\n  mkdir -p \"$(dirname \"$LISTENUP_SWIFT_EXPORT_CACHE_DIR\")\"\n  rm -rf \"$LISTENUP_SWIFT_EXPORT_CACHE_DIR\"\n  mv \"$STAGE_DIR\" \"$LISTENUP_SWIFT_EXPORT_CACHE_DIR\"\n  echo \"Cached $COPIED Swift Export entries into $LISTENUP_SWIFT_EXPORT_CACHE_DIR\"\nelse\n  ./gradlew :app:sharedLogic:embedSwiftExportForXcode\nfi\n";
+			shellScript = "exec \"$SRCROOT/scripts/compile-kotlin.sh\"\n";
 		};
 		B7F3A1D2E8C94F00A1234567 /* Generate Localizable Strings */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../sharedLogic/src/commonMain/resources/strings/en.json",
+			);
+			name = "Generate Localizable Strings";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/ListenUp/Resources/Localizable.xcstrings",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\n\n# Resolve a JDK 25 for Gradle. Precedence: an inherited JAVA_HOME (CI's setup-java, or a\n# contributor's shell), then /usr/libexec/java_home, then the Homebrew openjdk@25 path.\n# This used to be an unconditional override with that Homebrew path, which broke every\n# Intel-Mac / SDKMAN / Temurin / Xcode-bundled-JDK setup with \"JAVA_HOME is set to an\n# invalid directory\". Candidates are version-checked rather than trusted: java_home\n# happily returns a NEWER JDK when no 25 is registered, and this build pins 25\n# (gradle/gradle-daemon-jvm.properties), so a wrong major fails loudly, not silently.\njdk_major_version() {\n  [ -x \"$1/bin/java\" ] || return 1\n  \"$1/bin/java\" -version 2>&1 | sed -n 's/.*version \"\\([0-9][0-9]*\\).*/\\1/p' | head -n 1\n}\nRESOLVED_JAVA_HOME=\"\"\nfor candidate in \"$JAVA_HOME\" \"$(/usr/libexec/java_home -v 25 2>/dev/null)\" \"/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home\"; do\n  if [ -n \"$candidate\" ] && [ \"$(jdk_major_version \"$candidate\")\" = \"25\" ]; then\n    RESOLVED_JAVA_HOME=\"$candidate\"\n    break\n  fi\ndone\nif [ -z \"$RESOLVED_JAVA_HOME\" ]; then\n  echo \"error: no JDK 25 found. Checked JAVA_HOME (${JAVA_HOME:-unset}), /usr/libexec/java_home -v 25, and the Homebrew openjdk@25 path. Install a JDK 25 or point JAVA_HOME at one.\" >&2\n  exit 1\nfi\nJAVA_HOME=\"$RESOLVED_JAVA_HOME\"\nexport JAVA_HOME\n\ncd \"$SRCROOT/../..\"\n./gradlew :app:sharedUI:generateStrings\n";
+		};
+		F4D0A1000000000000000007 /* Compile Kotlin Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Kotlin Framework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec \"$SRCROOT/scripts/compile-kotlin.sh\"\n";
+		};
+		F4D0A1000000000000000011 /* Generate Localizable Strings */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -523,6 +716,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F4D0A1000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4D0A1000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -540,6 +747,11 @@
 			isa = PBXTargetDependency;
 			target = F4A6DB3E2F3EC7F200F9C38D /* ListenUpWidgetsExtension */;
 			targetProxy = F4A6DB532F3EC7F200F9C38D /* PBXContainerItemProxy */;
+		};
+		F4D0A100000000000000001B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F4D0A1000000000000000003 /* ListenUpTV */;
+			targetProxy = F4D0A100000000000000001C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -937,6 +1149,100 @@
 			};
 			name = Release;
 		};
+		F4D0A1000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ListenUpTV/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ListenUp;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_MODULE_NAME = ListenUpTV;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		F4D0A100000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ListenUpTV/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ListenUp;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_MODULE_NAME = ListenUpTV;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		F4D0A1000000000000000019 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calypsan.listenup.client.ios$(TEAM_ID).tvtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ListenUp.app/ListenUp";
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		F4D0A100000000000000001A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.calypsan.listenup.client.ios$(TEAM_ID).tvtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ListenUp.app/ListenUp";
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -994,6 +1300,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F4D0A1000000000000000008 /* Build configuration list for PBXNativeTarget "ListenUpTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F4D0A1000000000000000009 /* Debug */,
+				F4D0A100000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F4D0A1000000000000000018 /* Build configuration list for PBXNativeTarget "ListenUpTVTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F4D0A1000000000000000019 /* Debug */,
+				F4D0A100000000000000001A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -1033,6 +1357,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F42CD9A42FBF6648008B9D90 /* XCLocalSwiftPackageReference "ListenUpActivityKit" */;
 			productName = ListenUpActivityKit;
+		};
+		F4D0A100000000000000000F /* Nuke */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EF6DB00BE5D7C371DEADA76A /* XCRemoteSwiftPackageReference "Nuke" */;
+			productName = Nuke;
+		};
+		F4D0A1000000000000000010 /* NukeUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EF6DB00BE5D7C371DEADA76A /* XCRemoteSwiftPackageReference "Nuke" */;
+			productName = NukeUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
