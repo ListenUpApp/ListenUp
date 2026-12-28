@@ -81,7 +81,7 @@ private suspend fun sendUnsentEdits(koin: Koin) {
  * Runs [block], for [limit] at most. False when it was stopped then.
  *
  * It is stopped by an ordinary cancel, not by `withTimeout` around it: Room takes any timeout for its own while it waits
- * for a busy database, and then waits again, forever.
+ * for a busy database, and then waits again, forever. So don't call this inside a `withTimeout` either: that brings it back.
  */
 internal suspend fun endsWithin(
     limit: Duration,
