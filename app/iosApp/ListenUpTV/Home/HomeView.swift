@@ -11,6 +11,7 @@ struct HomeView: View {
     /// The card in focus, by row: one book may be in several.
     @FocusState private var focused: Spot?
     @State private var wash = CoverWash()
+    @Environment(LibraryPlaces.self) private var places
 
     struct Spot: Hashable {
         let row: HomeRow.Kind
@@ -23,6 +24,7 @@ struct HomeView: View {
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: focused) { await wash.follow(book(at: focused)) }
             .onChange(of: observer.page) { before, page in
+                ScreenRest.shared.covers = page.covers
                 if !before.hasRows, case .rows(let rows, _) = page { focused = first(of: rows) }
             }
     }
@@ -89,7 +91,7 @@ struct HomeView: View {
                             HomeCardView(
                                 card: card, size: row.kind.coverSize,
                                 showsWords: row.kind.isLarge || focused == spot
-                            )
+                            ) { open(card, in: row.kind) }
                             .focused($focused, equals: spot)
                         }
                     case .shelves(let shelves):
@@ -103,6 +105,11 @@ struct HomeView: View {
             .scrollClipDisabled()
         }
         .focusSection()
+    }
+
+    /// What they are in the middle of plays. Of anything else they see first what it is.
+    private func open(_ card: HomeCard, in row: HomeRow.Kind) {
+        if row == .continueListening { TelevisionPlayer.current.play(card.book.id) } else { places.open(card.book.id) }
     }
 
     private func first(of rows: [HomeRow]) -> Spot? {

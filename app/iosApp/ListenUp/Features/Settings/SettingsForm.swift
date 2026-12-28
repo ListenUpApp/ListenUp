@@ -111,7 +111,7 @@ struct SettingsForm: View {
 
             Picker(selection: boostBinding(observer)) {
                 ForEach(PlaybackPresets.shared.BOOST_DB, id: \.self) { boost in
-                    Text(BoostPickerSheet.formatBoost(boost)).tag(boost)
+                    Text(BoostWords.full(boost)).tag(boost)
                 }
             } label: {
                 SettingsLabel(

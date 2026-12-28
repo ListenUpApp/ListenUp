@@ -57,6 +57,7 @@ import com.calypsan.listenup.client.presentation.player.PlayerCardAction
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
 import com.calypsan.listenup.domain.ListenerRatingLimits
+import com.calypsan.listenup.domain.RatingKeyStep
 import listenup.composeapp.generated.resources.Res
 import listenup.composeapp.generated.resources.allStringResources
 import listenup.composeapp.generated.resources.common_home
@@ -389,7 +390,6 @@ internal fun NextUp(
     }
 }
 
-private const val MOST_HALF_STARS = 10
 private const val STARS = 5
 
 /** Five stars for a remote: Left and Right change them by half a star, and OK keeps them. */
@@ -422,11 +422,11 @@ private fun Stars(
                 .onKeyEvent { event ->
                     val by =
                         when (event.key) {
-                            Key.DirectionLeft -> -1
-                            Key.DirectionRight -> 1
+                            Key.DirectionLeft -> RatingKeyStep.Decrease
+                            Key.DirectionRight -> RatingKeyStep.Increase
                             else -> return@onKeyEvent false
                         }
-                    if (event.type == KeyEventType.KeyDown) shown = (shown + by).coerceIn(1, MOST_HALF_STARS)
+                    if (event.type == KeyEventType.KeyDown) shown = by.applyTo(shown)
                     true
                 }.background(focusContainer(isFocused), CircleShape)
                 .clickable(interactionSource = interactions, indication = null, role = Role.Button) {

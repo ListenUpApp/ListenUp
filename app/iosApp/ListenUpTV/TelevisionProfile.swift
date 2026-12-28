@@ -15,6 +15,8 @@ extension ProfileHost {
     static func startNextProfile() { startProfile() }
 
     static func putProfileAway() async {
+        await TelevisionPlayer.close()
+        ScreenRest.shared.covers = []
         ImageServerBase.shared.stopObserving()
         ImagePipeline.shared.cache.removeAll(caches: .memory)
     }
@@ -30,6 +32,19 @@ enum LeavingTheApp {
     private static let limit: Duration = .seconds(5)
 
     static func closeLibrary() {
+        stayAwake {
+            IosProfiles.shared.screens.switchProfile()
+            let deadline = ContinuousClock.now + limit
+            while ContinuousClock.now < deadline, DeviceScreenValue(IosProfiles.shared.screens.screen.value).step != 1 {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    /// A book that plays goes on without the app on the screen.
+    static func savePlace() { stayAwake { await TelevisionPlayer.savePosition() } }
+
+    private static func stayAwake(_ work: @escaping () async -> Void) {
         var stay = UIBackgroundTaskIdentifier.invalid
         let end = {
             guard stay != .invalid else { return }
@@ -37,12 +52,8 @@ enum LeavingTheApp {
             stay = .invalid
         }
         stay = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
-        IosProfiles.shared.screens.switchProfile()
         Task {
-            let deadline = ContinuousClock.now + limit
-            while ContinuousClock.now < deadline, DeviceScreenValue(IosProfiles.shared.screens.screen.value).step != 1 {
-                try? await Task.sleep(for: .milliseconds(50))
-            }
+            await work()
             end()
         }
     }

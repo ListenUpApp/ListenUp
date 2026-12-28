@@ -5,10 +5,10 @@ import SwiftUI
 struct BookTile: View {
     let book: BookRow
     let status: LibraryCardState?
+    let open: () -> Void
 
     var body: some View {
-        // The book's own page is still to come.
-        Button {} label: {
+        Button(action: open) {
             CoverSquare(book: book)
                 .overlay(alignment: .bottom) { CoverProgress(fraction: status?.fraction.map(Double.init)) }
                 .overlay(alignment: .bottomTrailing) { tick }

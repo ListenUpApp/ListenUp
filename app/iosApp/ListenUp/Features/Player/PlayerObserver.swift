@@ -125,6 +125,9 @@ struct PlayerSnapshot: Equatable {
     var chapterDurationMs: Int64 = 0
     var isPlaying = false
     var isBuffering = false
+    /// The connection dropped, and the player waits for it. `isBuffering` is true too.
+    var isReconnecting = false
+    var isFinished = false
     var isPreparing = false
     /// A failure, or a known reason the book can't play: the error surfaces show it with the primary action.
     var isErrored: Bool { sharedErrorMessage != nil }
@@ -288,12 +291,16 @@ struct PlayerSnapshot: Equatable {
         case .sleepFading:
             isPlaying = true
             isSleepFading = true
-        // A network drop inside its grace draws as buffering until the player redesign gives it its own look.
-        case .buffering, .reconnecting: isBuffering = true
+        // A network drop inside its grace draws as buffering on the phone. The television has a page for it.
+        case .buffering: isBuffering = true
+        case .reconnecting:
+            isBuffering = true
+            isReconnecting = true
         case .preparing: isPreparing = true
         case .failed(let failed): applyError(failed.value.error)
         case .unavailable(let unavailable): applyError(unavailable.value.reason)
-        case .restored, .paused, .finished: break
+        case .finished: isFinished = true
+        case .restored, .paused: break
         }
     }
 
@@ -362,6 +369,8 @@ final class PlayerObserver {
     private(set) var progress = PlayerProgressRow()
     /// The book a play request is in flight for (debounced): Book Detail's busy button.
     private(set) var preparingBookId: String?
+    /// Where a long skip began, for as long as there is a way back to it.
+    private(set) var placeLeftMs: Int64?
     /// The shared player's one-shot requests (a PDF, Go to book, Open Inbox, Sign in), held until the
     /// front window's shell claims one — so a second iPad window never acts on the same request.
     let requests = PlayerRequestRouter()
@@ -412,6 +421,7 @@ final class PlayerObserver {
         }
         bridge.bind(viewModel.progress) { [weak self] in self?.progress = PlayerProgressRow($0) }
         bridge.bind(viewModel.preparingBookId) { [weak self] in self?.preparingBookId = $0 }
+        bridge.bind(viewModel.placeLeftMs) { [weak self] in self?.placeLeftMs = $0 }
         bridge.bind(viewModel.events) { [weak self] in self?.handle($0) }
     }
 
@@ -528,17 +538,10 @@ final class PlayerObserver {
     func pause() { viewModel?.pause() }
     /// The one main button: play/pause, or Retry / Sign in / Open Inbox / Close as the state decides.
     func primaryAction() { viewModel?.onPrimary() }
-    /// The mini player's main button: the shared primary, or the sleep fade's Keep Listening, which cancels the timer
-    /// and restores full volume where the shared primary would pause (Simon, 2026-10-14).
-    func miniPrimary(_ action: MiniPlayerAccessoryModel.PrimaryAction) {
-        switch action {
-        case .shared: viewModel?.onPrimary()
-        case .keepListening: keepListening()
-        }
-    }
     func dismissError() { viewModel?.dismissError() }
     func retry() { viewModel?.retry() }
     func seekTo(positionMs: Int64) { viewModel?.seekTo(positionMs: positionMs) }
+    func returnToPlaceLeft() { viewModel?.returnToPlaceLeft() }
     func skipForward() { viewModel?.skipForward() }
     func skipBackward() { viewModel?.skipBack() }
     func previousChapter() { viewModel?.previousChapter() }

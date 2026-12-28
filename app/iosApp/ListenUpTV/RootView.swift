@@ -14,6 +14,7 @@ struct RootView: View {
                 ProfileView().id(host.generation)
             }
         }
+        .modifier(RestsWhenLeftAlone(isListening: !host.isOutsideLibraries && TelevisionPlayer.isListening))
     }
 }
 
@@ -23,6 +24,8 @@ private struct ProfileView: View {
     @State private var screens = ProfileHost.shared.openScreens()
     @State private var auth = AuthStateObserver()
     @State private var welcome = WelcomeHold()
+    /// Whether they left the app with a book playing.
+    @State private var hasLeft = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -35,7 +38,18 @@ private struct ProfileView: View {
             .onChange(of: auth.state, initial: true) { connectIfSignedIn() }
             .onChange(of: scenePhase) {
                 connectIfSignedIn()
-                if scenePhase == .background, place == .library { LeavingTheApp.closeLibrary() }
+                guard place == .library else { return }
+                switch scenePhase {
+                case .background where TelevisionPlayer.isListening:
+                    hasLeft = true
+                    LeavingTheApp.savePlace()
+                case .background: LeavingTheApp.closeLibrary()
+                case .active:
+                    // What they left playing has ended, and somebody else may have the remote now.
+                    if hasLeft, !TelevisionPlayer.isListening { IosProfiles.shared.screens.switchProfile() }
+                    hasLeft = false
+                default: break
+                }
             }
             .onDisappear { screens.wentAway() }
     }

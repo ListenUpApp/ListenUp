@@ -181,3 +181,14 @@ struct MiniPlayerAccessoryModel: Equatable {
             .units(allowed: [.hours, .minutes], width: .wide, fractionalPart: .hide(rounded: .down)).locale(locale))
     }
 }
+
+extension PlayerObserver {
+    /// The mini player's main button: the shared primary, or the sleep fade's Keep Listening, which cancels the timer
+    /// and restores full volume where the shared primary would pause (Simon, 2026-10-14).
+    func miniPrimary(_ action: MiniPlayerAccessoryModel.PrimaryAction) {
+        switch action {
+        case .shared: primaryAction()
+        case .keepListening: keepListening()
+        }
+    }
+}

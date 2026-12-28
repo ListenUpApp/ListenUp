@@ -44,7 +44,7 @@ enum PlayerMenuModel {
             case .chooseAuthor: String(localized: "player.go_to_author_multiple_ios")
             case .openPdf: String(localized: "player.open_pdf")
             case .volumeBoost(let db):
-                String(localized: .playerNpVolumeBoostRowIos(BoostPickerSheet.formatBoost(db)))
+                String(localized: .playerNpVolumeBoostRowIos(BoostWords.full(db)))
             case .closeBook: String(localized: "player.np_close_book_ios")
             }
         }

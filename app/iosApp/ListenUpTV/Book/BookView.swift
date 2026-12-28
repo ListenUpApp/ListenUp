@@ -1,0 +1,233 @@
+import SwiftUI
+
+/// One book: what it is, one button that matters, and the rest of its series.
+struct BookView: View {
+    let bookId: String
+
+    @State private var observer: BookPageObserver
+    @State private var wash = CoverWash()
+    @State private var sheet: Sheet?
+    /// A click without a connection asks again, and plays the moment it can, unless they have gone on to something else.
+    @State private var isWaiting = false
+    @FocusState private var focused: Spot?
+
+    @Environment(LibraryPlaces.self) private var places
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private enum Spot: Hashable { case play, chapters, shelf, about, other(String) }
+
+    private enum Sheet: Identifiable {
+        case chapters, shelves, about
+
+        var id: Self { self }
+    }
+
+    init(bookId: String) {
+        self.bookId = bookId
+        _observer = State(initialValue: BookPageObserver(bookId: bookId))
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { WashView(colour: wash.colour).ignoresSafeArea() }
+            .task(id: observer.state.page?.book) { await wash.follow(observer.state.page?.book) }
+            .fullScreenCover(item: $sheet) { sheetPage($0) }
+            .onChange(of: observer.state.page?.action) { _, action in
+                guard isWaiting, let action, action != .unavailable else { return }
+                isWaiting = false
+                play()
+            }
+            .onChange(of: focused) { if focused != .play { isWaiting = false } }
+            .onDisappear { isWaiting = false }
+    }
+
+    private func play() { TelevisionPlayer.current.play(bookId) }
+
+    @ViewBuilder
+    private var content: some View {
+        switch observer.state {
+        case .loading: ProgressView().accessibilityLabel(String(localized: "tv.loading_books_a11y")).focusable()
+        case .gone:
+            MessageView(
+                title: String(localized: "player.title_playback_no_longer_available"),
+                text: String(localized: "tv.cause_playback_no_longer_available")
+            ) {
+                Button(String(localized: "tv.go_to_books").titleStyled) { places.openBooks() }
+            }
+        case .ready(let page):
+            ScrollView {
+                VStack(alignment: .leading, spacing: 70) {
+                    HStack(alignment: .top, spacing: 80) {
+                        CoverSquare(book: page.book)
+                            .frame(width: textSize.isAccessibilitySize ? 410 : 460)
+                            .accessibilityHidden(true)
+                        words(page)
+                    }
+                    others(page)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollClipDisabled()
+            .defaultFocus($focused, .play)
+            // The waiting page had the focus, which would go to whatever is nearest.
+            .onAppear { focused = .play }
+            // Go to Book opens this page under the player, where it can't have the focus yet.
+            .task(id: TelevisionPlayer.current.isOpen) {
+                guard !TelevisionPlayer.current.isOpen else { return }
+                try? await Task.sleep(for: .milliseconds(100))
+                if !Task.isCancelled { focused = .play }
+            }
+        }
+    }
+
+    // MARK: - What it is
+
+    /// Longer titles than this are set smaller, so that all of one can be read.
+    private static let longTitle = 60
+
+    private func words(_ page: BookPage) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Text(page.book.title)
+                .font(page.book.title.count > Self.longTitle ? .title3.bold() : .title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            if !page.book.authorNames.isEmpty { Text(page.book.authorNames).font(.headline).lineLimit(2) }
+            Text(page.voiceAndLength).font(.callout).foregroundStyle(.secondary)
+            if let series = page.series { Text(series.place).font(.callout).foregroundStyle(.secondary) }
+            if let about = page.about { description(about) }
+            if page.action == .unavailable {
+                Label(String(localized: "tv.server_unreachable"), systemImage: "wifi.slash")
+                    .font(.callout)
+                    .padding(.top, Spacing.s)
+            }
+            buttons(page).padding(.top, Spacing.l)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func description(_ about: String) -> some View {
+        Button { sheet = .about } label: {
+            Text(PlainWords.of(about))
+                .font(.callout)
+                .lineLimit(textSize.isAccessibilitySize ? 2 : 3)
+                .multilineTextAlignment(.leading)
+                .padding(Spacing.m)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .padding(.horizontal, -Spacing.m)
+        .focused($focused, equals: .about)
+        .accessibilityHint(String(localized: "tv.more"))
+    }
+
+    private func buttons(_ page: BookPage) -> some View {
+        HStack(spacing: 28) {
+            Button(playWords(page), systemImage: "play.fill") {
+                if page.action == .unavailable {
+                    isWaiting = true
+                    observer.tryAgain()
+                } else {
+                    play()
+                }
+            }
+            .focused($focused, equals: .play)
+            if !page.chapters.isEmpty {
+                Button(String(localized: "book.detail_chapters"), systemImage: "list.bullet") { sheet = .chapters }
+                    .focused($focused, equals: .chapters)
+            }
+            Button(String(localized: "book.detail_add_to_shelf_ios"), systemImage: "plus") { sheet = .shelves }
+                .focused($focused, equals: .shelf)
+        }
+        .focusSection()
+    }
+
+    private func playWords(_ page: BookPage) -> String {
+        if let picked = observer.picked {
+            return picked.leftMs > 0
+                ? String(localized: .partResumeLeft(DurationFormatting.abbreviated(ms: picked.leftMs)))
+                : String(localized: "book.detail_listen_again_ios")
+        }
+        if page.isFinished { return String(localized: "book.detail_listen_again_ios") }
+        if page.progress != nil, let left = page.leftMs {
+            return String(localized: .tvResumeLeft(DurationFormatting.abbreviated(ms: left)))
+        }
+        return String(localized: "book.detail_play_ios")
+    }
+
+    // MARK: - The rest of its series
+
+    @ViewBuilder
+    private func others(_ page: BookPage) -> some View {
+        if let series = page.series, !series.others.isEmpty {
+            VStack(alignment: .leading, spacing: 28) {
+                Text(series.name).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 40) {
+                        ForEach(series.others) { book in
+                            BookTile(book: book, status: nil) { places.open(book.id) }
+                                .frame(width: 260)
+                                .focused($focused, equals: .other(book.id))
+                        }
+                    }
+                }
+                .scrollClipDisabled()
+            }
+            .focusSection()
+        }
+    }
+
+    // MARK: - Pages over it
+
+    @ViewBuilder
+    private func sheetPage(_ sheet: Sheet) -> some View {
+        switch sheet {
+        case .chapters:
+            if let page = observer.state.page { BookChaptersPage(page: page, wash: wash.colour) }
+        case .shelves:
+            if let page = observer.state.page { ShelvesPage(book: page.book, wash: wash.colour) }
+        case .about: AboutPage(bookId: bookId)
+        }
+    }
+}
+
+/// The book's chapters, open on the one they are in. Choosing one plays from it.
+private struct BookChaptersPage: View {
+    let page: BookPage
+    let wash: Color
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let current = page.chapters.first(where: \.isCurrent) ?? page.chapters.first
+        SplitPage(book: page.book, title: String(localized: "book.detail_chapters"), wash: wash) {
+            if page.chapters.contains(where: \.isCurrent), let number = current?.number {
+                let total = page.chapters.count { $0.number != nil }
+                Text(String(localized: .tvPlaceOfAll(Int32(number), Int32(total)))).foregroundStyle(.secondary)
+            }
+        } list: {
+            ChapterList(
+                lines: page.chapters.map {
+                    ChapterLineValue(
+                        id: $0.id, number: $0.number, title: $0.title, durationMs: $0.durationMs, startMs: $0.startMs,
+                        headings: $0.headings
+                    )
+                },
+                currentId: current?.id, left: nil, isPlaying: false
+            ) { line in
+                dismiss()
+                TelevisionPlayer.current.play(page.book.id, from: line.startMs)
+            }
+        }
+    }
+}
+
+/// Text that can be opened. The system's highlight is larger than the text and would cover the lines around it.
+private struct QuietButtonStyle: ButtonStyle {
+    @Environment(\.isFocused) private var isFocused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(.white.opacity(isFocused ? 0.2 : 0), in: .rect(cornerRadius: Radius.m))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.smooth(duration: 0.2), value: isFocused)
+    }
+}

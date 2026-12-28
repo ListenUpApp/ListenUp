@@ -240,18 +240,20 @@ final class PlayerCoordinator: RemoteCommandHandler {
 
     /// Wires the Kotlin adapters; the now-playing bridge publishes through the engine's
     /// `MPNowPlayingSession` so the system reads state off the attached player.
-    convenience init(deps: Dependencies) {
+    convenience init(
+        kotlinEngine: NativePlayerEngine, reporter: PlaybackProgressReporter, preferences: PlaybackPreferences,
+        bandwidthCoordinator: PlaybackBandwidthCoordinator?
+    ) {
         let engine = AudioEngine()
-        let kotlinEngine = deps.nativePlayerEngine
         self.init(
             instructions: KotlinEngineInstructions(engine: kotlinEngine),
             facts: KotlinEngineFacts(engine: kotlinEngine),
-            progress: KotlinProgressReporting(reporter: deps.playbackProgressReporter),
+            progress: KotlinProgressReporting(reporter: reporter),
             engine: engine,
             system: SystemIntegration(session: engine.nowPlayingSession),
-            skipIntervals: KotlinSkipIntervalProviding(preferences: deps.playbackPreferences),
+            skipIntervals: KotlinSkipIntervalProviding(preferences: preferences),
             heldParts: KotlinHeldParts(parts: kotlinEngine.parts),
-            bandwidthCoordinator: deps.playbackBandwidthCoordinator
+            bandwidthCoordinator: bandwidthCoordinator
         )
     }
 

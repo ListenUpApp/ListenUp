@@ -3445,6 +3445,7 @@ One beautiful library.</string>
     <string name="tag_no_books">No books with this tag.</string>
     <string name="tag_title_fallback">Tag</string>
     <string name="tag_unavailable_title">Tag unavailable</string>
+    <string name="tv_add_minutes">Add %1$d minutes</string>
     <string name="tv_ai_narrated_and_length">Narrated by AI · %1$s</string>
     <string name="tv_arriving">Your library is arriving</string>
     <string name="tv_back_to_place">Back to where I was</string>
@@ -3465,6 +3466,7 @@ One beautiful library.</string>
     <string name="tv_filter_and_sort">%1$s · %2$s, %3$s</string>
     <string name="tv_filter_and_sort_short">%1$s · %2$s</string>
     <string name="tv_finished_label">You finished</string>
+    <string name="tv_go_to_books">Go to books</string>
     <string name="tv_here_so_far">Here so far</string>
     <string name="tv_in_series">Book %1$s of %2$d in %3$s</string>
     <string name="tv_in_series_unnumbered">Part of %1$s</string>
@@ -3528,6 +3530,8 @@ One beautiful library.</string>
     <string name="tv_speak_a11y">Search by voice</string>
     <string name="tv_stars_hint_a11y">Left and Right change it by half a star. OK keeps it.</string>
     <string name="tv_stop_listening">Stop</string>
+    <string name="tv_switch_question">Switch profile?</string>
+    <string name="tv_switch_text">This stops your book and keeps your place.</string>
     <string name="tv_this_tv">This TV</string>
     <string name="tv_type_it">Type it</string>
     <string name="tv_usual_sleep_timer">Usual sleep timer</string>

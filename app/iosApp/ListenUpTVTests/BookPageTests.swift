@@ -1,0 +1,52 @@
+import Testing
+@testable import ListenUpTV
+
+@Suite("A book's page")
+struct BookPageTests {
+    private func book(_ id: String) -> BookRow {
+        BookRow(id: id, title: id, authorNames: "", hasDocuments: false, coverPath: nil)
+    }
+
+    private func others(isFinished: Bool, of id: String = "b") -> [String] {
+        SeriesOfBook.others(than: id, in: ["a", "b", "c"].map(book), isFinished: isFinished).map(\.id)
+    }
+
+    @Test func theRestOfTheSeriesStaysInOrder() {
+        #expect(others(isFinished: false) == ["a", "c"])
+    }
+
+    @Test func afterAFinishedBookTheNextOneComesFirst() {
+        #expect(others(isFinished: true) == ["c", "a"])
+    }
+
+    @Test func aBookTheSeriesDoesNotHaveYetHidesNone() {
+        #expect(others(isFinished: true, of: "z") == ["a", "b", "c"])
+    }
+
+    @Test func theTotalIsOnlySaidWhenEveryNumberFits() {
+        #expect(SeriesOfBook.total(numbers: ["1", "2", "3"]) == 3)
+        #expect(SeriesOfBook.total(numbers: ["1", "2.5"]) == nil)
+        #expect(SeriesOfBook.total(numbers: ["1", nil]) == nil)
+        #expect(SeriesOfBook.total(numbers: ["1", "7"]) == nil)
+        #expect(SeriesOfBook.total(numbers: []) == nil)
+    }
+
+    @Test func chaptersKeepTheHeadingsThatBeginOverThem() {
+        let chapters = (0..<3).map { ChapterStop(id: "\($0)", number: nil, title: "\($0)", startMs: 0, durationMs: 1) }
+        let part = BookPartHeader(title: "Part I", chapterId: "1", chapterCount: 1, durationMs: 1)
+        let merged = BookPartHeader(title: "Coda", chapterId: "2", chapterCount: 0, durationMs: 1, mergedIndex: 2)
+        let stops = ChapterStop.stops(
+            of: chapters,
+            outline: [.chapter(index: 0, number: 1), .book(title: "Book One", chapterId: "1"), .part(part),
+                      .chapter(index: 1, number: 1), .part(merged)]
+        )
+        #expect(stops.map(\.headings) == [[], ["Book One", "Part I"], []])
+        #expect(stops.map(\.number) == [1, 1, nil])
+        #expect(stops.map(\.title) == ["0", "1", "Coda"])
+    }
+
+    @Test func withoutAnOutlineTheyAreNumberedInOrder() {
+        let chapters = (0..<2).map { ChapterStop(id: "\($0)", number: nil, title: "\($0)", startMs: 0, durationMs: 1) }
+        #expect(ChapterStop.stops(of: chapters, outline: nil).map(\.number) == [1, 2])
+    }
+}

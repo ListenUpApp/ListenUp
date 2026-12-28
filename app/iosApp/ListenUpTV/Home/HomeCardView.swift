@@ -6,18 +6,32 @@ struct HomeCardView: View {
     let size: CGFloat
     /// Small covers say their names only in focus. The room for them is always there, so nothing jumps.
     let showsWords: Bool
+    let open: () -> Void
+
+    private var player: TelevisionPlayer { .current }
+    private var isPlaying: Bool {
+        card.listener == nil && player.observer.currentBookId == card.book.id && player.observer.isPlaybackActive
+    }
+
+    /// "Playing · 21 hr, 8 min left" under the book that plays.
+    private var line: String? {
+        guard isPlaying else { return card.line }
+        return String(localized: .playerSheetPlayingLeft(
+            DurationFormatting.abbreviated(ms: player.observer.progress.bookRemainingMs)
+        ))
+    }
 
     var body: some View {
-        // Playing a book and its own page are still to come.
-        Button {} label: {
+        Button(action: open) {
             CoverSquare(book: card.book)
                 .overlay(alignment: .bottom) { CoverProgress(fraction: card.fraction) }
                 .overlay(alignment: .bottomTrailing) { face }
+                .overlay(alignment: .bottomLeading) { bars }
                 .frame(width: size)
                 .hoverEffect(.highlight)
             Group {
                 Text(card.book.title).lineLimit(1)
-                Text(card.line ?? " ")
+                Text(line ?? " ")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -27,6 +41,18 @@ struct HomeCardView: View {
         .buttonStyle(.borderless)
         .frame(width: size)
         .accessibilityLabel(spoken)
+    }
+
+    @ViewBuilder
+    private var bars: some View {
+        if isPlaying {
+            PlayingBars(isPlaying: true)
+                .foregroundStyle(Color(.brandCoral))
+                .padding(Spacing.m)
+                .background(.black, in: .circle)
+                .padding(Spacing.s)
+                .padding(.bottom, card.fraction == nil ? 0 : Spacing.xxl)
+        }
     }
 
     @ViewBuilder
@@ -41,7 +67,7 @@ struct HomeCardView: View {
             return String(localized: .tvListenerA11Y(listener.firstName, card.book.title))
         }
         let book = CoverAccessibility.label(title: card.book.title, author: card.book.authorNames) ?? ""
-        return [book, card.line == card.book.authorNames ? nil : card.line].compactMap(\.self).joined(separator: ", ")
+        return [book, line == card.book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
     }
 }
 
