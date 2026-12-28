@@ -216,8 +216,13 @@ class PlaybackPositionTwoDeviceE2ETest :
         test("a finish said here before another device played on ends up as that device has it, on both sides") {
             withThisDevice {
                 pauseHereAt(TEN_MINUTES_MS)
+                val pausedAt = here().lastPlayedAt.shouldNotBeNull()
+                until("a moment passes after the pause") { currentEpochMilliseconds() > pausedAt }
                 val said = currentEpochMilliseconds()
-                val elsewhereAt = otherDeviceRecordsUnheard(SIXTY_MINUTES_MS)
+                // The other device played on a moment later, still before the finish is saved here.
+                val elsewhereAt = said + 1
+                otherDeviceRecordsUnheard(SIXTY_MINUTES_MS, elsewhereAt)
+                until("that moment has passed") { currentEpochMilliseconds() > elsewhereAt }
                 saysFinished(said)
 
                 until("the other device's place is here") { here().lastPlayedAt == elsewhereAt }
@@ -327,22 +332,23 @@ private class ThisDevice(
         timePasses()
     }
 
-    /** Another device records a place a while from now, and this device doesn't hear of it. */
-    suspend fun otherDeviceRecordsUnheard(positionMs: Long): Long {
-        val playedAt = currentEpochMilliseconds() + 1.minutes.inWholeMilliseconds
+    /** Another device records a place at [atMs], and this device doesn't hear of it. */
+    suspend fun otherDeviceRecordsUnheard(
+        positionMs: Long,
+        atMs: Long,
+    ) {
         unheard {
             engineScope.serverPlaybackPositionRepository.recordPositionDetailed(
                 userId = USER,
                 bookId = BOOK.value,
                 positionMs = positionMs,
-                lastPlayedAt = playedAt,
+                lastPlayedAt = atMs,
                 finished = false,
                 playbackSpeed = 1.0f,
                 currentChapterId = null,
             )
         }.shouldBeInstanceOf<AppResult.Success<*>>()
         hereOrNull()?.positionMs shouldBe TEN_MINUTES_MS
-        return playedAt
     }
 
     /** The listener said at [atMs] that hearing its parts finished the book. */
