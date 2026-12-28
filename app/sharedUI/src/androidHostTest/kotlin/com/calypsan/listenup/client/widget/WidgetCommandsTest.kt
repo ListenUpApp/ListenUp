@@ -5,6 +5,7 @@ import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.playback.StartEnding
 import com.calypsan.listenup.client.presentation.nowlistening.NowListening
+import com.calypsan.listenup.client.testing.BusyDatabase
 import com.calypsan.listenup.core.BookId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -98,6 +99,19 @@ class WidgetCommandsTest :
             }
         }
 
+        test("a tap that waits for a busy database still says why and ends inside eight seconds") {
+            runTest {
+                val lookup = BusyDatabase()
+                val start = BusyDatabase()
+                val rig = CommandRig(testTimeSource, nowListening = lookup.observe(), startWaitsFor = start)
+                rig.commands.run(WidgetCommand.Play("orbit"))
+                rig.player.played shouldContainExactly [BookId("orbit")]
+                rig.refusals.single().shouldBeInstanceOf<PlaybackError.CouldNotStart>()
+                rig.redraws shouldBe 1
+                currentTime shouldBeLessThanOrEqualTo 8.seconds.inWholeMilliseconds
+            }
+        }
+
         test("the time the tap took to start ListenUp counts against the book's start, not against saying why") {
             runTest {
                 val rig =
@@ -124,8 +138,9 @@ private class CommandRig(
     nowListening: Flow<NowListening> = flowOf(listening()),
     startTakesAllItsTime: Boolean = false,
     everythingHangs: Boolean = false,
+    startWaitsFor: BusyDatabase? = null,
 ) {
-    val player = FakeWidgetPlayer(outcome, startTakesAllItsTime)
+    val player = FakeWidgetPlayer(outcome, startTakesAllItsTime, startWaitsFor)
     val refusals = mutableListOf<AppError>()
     var redraws = 0
 
@@ -153,6 +168,7 @@ private class CommandRig(
 private class FakeWidgetPlayer(
     private val outcome: AppResult<StartEnding>,
     private val takesAllItsTime: Boolean,
+    private val waitsFor: BusyDatabase?,
 ) : WidgetPlayer {
     val played = mutableListOf<BookId>()
     var pauses = 0
@@ -163,6 +179,7 @@ private class FakeWidgetPlayer(
     ): AppResult<StartEnding> {
         played += bookId
         if (takesAllItsTime) delay(within)
+        waitsFor?.read()
         return outcome
     }
 

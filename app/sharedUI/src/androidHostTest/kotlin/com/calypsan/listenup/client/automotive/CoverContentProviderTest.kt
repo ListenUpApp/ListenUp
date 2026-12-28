@@ -2,6 +2,7 @@ package com.calypsan.listenup.client.automotive
 
 import android.content.pm.ProviderInfo
 import com.calypsan.listenup.api.result.AppResult
+import com.calypsan.listenup.client.testing.BusyDatabase
 import com.calypsan.listenup.core.BookId
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -15,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -31,6 +33,9 @@ class CoverContentProviderTest {
     private val packageName: String get() = RuntimeEnvironment.getApplication().packageName
 
     private lateinit var coversDir: File
+
+    /** How many fetches the provider started. */
+    private val fetches = AtomicInteger()
 
     @After
     fun tearDown() {
@@ -65,6 +70,48 @@ class CoverContentProviderTest {
         fetched shouldBe BookId("bk-2")
         pfd.statSize shouldBe COVER_BYTES.size.toLong()
         pfd.close()
+    }
+
+    @Test
+    fun `a cover saved before the database got busy is served once the time limit is up`() {
+        val database = BusyDatabase()
+        val provider =
+            provider(
+                cached = emptySet(),
+                onDownload = {
+                    writeCover("bk-4")
+                    database.read()
+                },
+            )
+
+        val pfd = provider.openFile(CoverUri.forBook(packageName, "bk-4"), "r")
+
+        pfd.statSize shouldBe COVER_BYTES.size.toLong()
+        pfd.close()
+    }
+
+    @Test
+    fun `a busy database never holds up a cover that is already here`() {
+        val provider = provider(cached = setOf("bk-1"), onDownload = { BusyDatabase().read() })
+
+        provider.openFile(CoverUri.forBook(packageName, "bk-1"), "r").use { it.statSize shouldBe COVER_BYTES.size.toLong() }
+    }
+
+    @Test
+    fun `a busy database and no cover answers that there is none, and lets the next request through`() {
+        val database = BusyDatabase()
+        val provider = provider(cached = emptySet(), onDownload = { database.read() })
+
+        val waiting =
+            (0 until CoverContentProvider.MAX_CONCURRENT_FETCHES).map { index ->
+                CompletableFuture.supplyAsync({ provider.isRefused("bk-busy-$index") }, { Thread(it).start() })
+            }
+        waiting.map { it.get(30, TimeUnit.SECONDS) }.toSet() shouldBe setOf(true)
+
+        database.heardTimeout shouldBe false
+        fetches.set(0)
+        provider.isRefused("bk-next") shouldBe true
+        fetches.get() shouldBe 1
     }
 
     @Test(expected = FileNotFoundException::class)
@@ -167,6 +214,14 @@ class CoverContentProviderTest {
         saturatingThreads.forEach { it.join(TimeUnit.SECONDS.toMillis(10)) }
     }
 
+    private fun CoverContentProvider.isRefused(bookId: String): Boolean =
+        try {
+            openFile(CoverUri.forBook(packageName, bookId), "r").close()
+            false
+        } catch (_: FileNotFoundException) {
+            true
+        }
+
     // ── helpers ──────────────────────────────────────────────────────────────────
 
     private fun writeCover(bookId: String): File =
@@ -177,7 +232,7 @@ class CoverContentProviderTest {
 
     private fun provider(
         cached: Set<String>,
-        onDownload: (BookId) -> AppResult<Boolean> = { AppResult.Success(false) },
+        onDownload: suspend (BookId) -> AppResult<Boolean> = { AppResult.Success(false) },
     ): CoverContentProvider {
         coversDir = File(RuntimeEnvironment.getApplication().filesDir, "covers")
         coversDir.mkdirs()
@@ -188,7 +243,12 @@ class CoverContentProviderTest {
             modules(
                 module {
                     single<CoverFileLocator> { CoverFileLocator { bookId -> File(coversDir, "$bookId.jpg") } }
-                    single<CoverFetcher> { CoverFetcher { bookId -> onDownload(bookId) } }
+                    single<CoverFetcher> {
+                        CoverFetcher { bookId ->
+                            fetches.incrementAndGet()
+                            onDownload(bookId)
+                        }
+                    }
                 },
             )
         }
