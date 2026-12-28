@@ -1,16 +1,12 @@
 name: Trim the Gradle cache
 description: >-
-  Deletes Gradle's transformed artifacts before setup-gradle saves the Gradle User Home. They took 2 GB of the
-  repository's 10 GB of Actions cache and Gradle rebuilds them without a download. Over the limit GitHub evicts the
-  downloaded dependencies instead, and Maven Central answers the jobs that fetch them again with HTTP 429.
+  Deletes from the Gradle User Home, before setup-gradle saves it, what the next run gets elsewhere: transformed
+  artifacts, which Gradle rebuilds without a download, and the dependencies that the shared set has
+  (.github/actions/shared-dependencies). Gradle looks in its own home first, so a copy there would be used, and saved
+  again, forever. Over the repository's 10 GB of Actions cache GitHub evicts entries, and Maven Central answers the jobs
+  that download them again with HTTP 429.
 runs:
   using: composite
   steps:
     - shell: bash
-      run: |
-        # In a container job the Gradle User Home can sit in root's home instead of $HOME.
-        for home in "${GRADLE_USER_HOME:-}" "$HOME/.gradle" /root/.gradle; do
-          if [ -n "$home" ] && [ -d "$home/caches" ]; then
-            find "$home/caches" -maxdepth 2 -type d -name 'transforms*' -prune -print -exec rm -rf {} +
-          fi
-        done
+      run: bash tools/scripts/trim-gradle-cache.sh

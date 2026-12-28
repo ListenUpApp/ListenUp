@@ -62,7 +62,8 @@ class PartEndingUseCaseTest :
                 follow("cosmere", "mixed")
                 ending("b").completed.shouldBeNull()
                 finishPart("a")
-                ending("b").completed shouldBe "mixed"
+                // As above, the first value may still be from before a was finished.
+                ending("b") { it.completed != null }.completed shouldBe "mixed"
             }
             withUpNextRig {
                 twoStories()

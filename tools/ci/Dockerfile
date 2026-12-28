@@ -41,6 +41,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
     PATH="/opt/java/openjdk/bin:/usr/local/bin:${PATH}"
 
+# zstd: actions/cache compresses with it when it can, and never finds a cache that was compressed another way.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -48,6 +49,7 @@ RUN apt-get update \
         git \
         unzip \
         xz-utils \
+        zstd \
         python3 \
         pkg-config \
         gcc \
