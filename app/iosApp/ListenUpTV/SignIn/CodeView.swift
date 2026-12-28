@@ -4,6 +4,8 @@ import SwiftUI
 /// A code for a phone to scan, or to type.
 struct CodeView: View {
     let observer: DeviceCodeObserver
+    /// Whether others already use this television.
+    var isJoining = false
     let onPassword: () -> Void
 
     /// Swaps the picture and the words, so neither wears its shape into the panel.
@@ -89,7 +91,10 @@ struct CodeView: View {
         switch observer.page {
         case .unreachable: String(localized: "device_sign_in.tv_lost_panel").titleStyled
         case .toldToWait: String(localized: "device_sign_in.tv_wait_panel").titleStyled
-        default: String(localized: "device_sign_in.tv_title").titleStyled
+        default:
+            isJoining
+                ? String(localized: "device_sign_in.tv_title_add").titleStyled
+                : String(localized: "device_sign_in.tv_title").titleStyled
         }
     }
 
@@ -97,7 +102,8 @@ struct CodeView: View {
         switch observer.page {
         case .unreachable: String(localized: "device_sign_in.tv_lost_text")
         case .toldToWait: String(localized: "device_sign_in.tv_wait_text")
-        default: String(localized: "device_sign_in.tv_scan")
+        default:
+            isJoining ? String(localized: "device_sign_in.tv_scan_add") : String(localized: "device_sign_in.tv_scan")
         }
     }
 

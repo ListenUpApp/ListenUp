@@ -7,20 +7,11 @@ struct BooksView: View {
     let isSignedOut: Bool
 
     @State private var observer = BooksObserver(viewModel: KoinHelper.shared.getLibraryViewModel())
-    @State private var isSigningIn = false
-    @State private var welcome = WelcomeHold()
 
     private static let columns = Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 5)
 
     var body: some View {
-        content
-            .onAppear { observer.onScreenVisible() }
-            .fullScreenCover(isPresented: $isSigningIn) {
-                SignInView(welcome: welcome, isInLibrary: !isSignedOut).background(.black)
-            }
-            .onChange(of: isSignedOut || welcome.isCodeOnScreen) { _, isStillNeeded in
-                if !isStillNeeded { isSigningIn = false }
-            }
+        content.onAppear { observer.onScreenVisible() }
     }
 
     @ViewBuilder
@@ -56,13 +47,9 @@ struct BooksView: View {
                 Text(String(localized: "library.books"))
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if isSignedOut {
-                    Text(String(localized: "shell.session_lapsed_title")).foregroundStyle(.secondary)
-                    Button(String(localized: "auth.sign_in").titleStyled) { isSigningIn = true }
-                }
+                SignInAgain(isSignedOut: isSignedOut) {}
             }
-            .focusSection()
+            .padding(.top, Spacing.xxl)
             .padding(.bottom, Spacing.xl)
             LazyVGrid(columns: Self.columns, spacing: 48) {
                 ForEach(observer.books) { book in

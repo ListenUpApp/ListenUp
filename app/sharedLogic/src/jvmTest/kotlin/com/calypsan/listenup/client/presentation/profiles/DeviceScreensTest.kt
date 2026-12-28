@@ -86,6 +86,7 @@ class DeviceScreensTest :
                     alone.settle()
                     try {
                         alone.people().faces.map { it.name } shouldContainExactly ["Anna"]
+                        alone.people().asksForPins shouldBe false
                         alone.screens.choose("original")
                         alone.settle()
                         alone.screen shouldBe DeviceScreen.Library
@@ -93,6 +94,10 @@ class DeviceScreensTest :
                         alone.scope.cancel()
                     }
                 }
+            }
+
+            test("with several people here it asks for PINs") {
+                onList { people().asksForPins shouldBe true }
             }
 
             test("Back leaves the app: nothing is behind the list") {

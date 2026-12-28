@@ -10,7 +10,7 @@ struct BookTile: View {
         // The book's own page is still to come.
         Button {} label: {
             CoverSquare(book: book)
-                .overlay(alignment: .bottom) { progress }
+                .overlay(alignment: .bottom) { CoverProgress(fraction: status?.fraction.map(Double.init)) }
                 .overlay(alignment: .bottomTrailing) { tick }
                 .hoverEffect(.highlight)
             Text(book.title).lineLimit(1)
@@ -25,24 +25,6 @@ struct BookTile: View {
     }
 
     @ViewBuilder
-    private var progress: some View {
-        if let fraction = status?.fraction {
-            Capsule()
-                .fill(.black.opacity(0.7))
-                .overlay {
-                    GeometryReader { track in
-                        Capsule()
-                            .fill(Color(.brandCoral))
-                            .frame(width: max(track.size.height, track.size.width * CGFloat(fraction)))
-                    }
-                    .padding(Spacing.xxs)
-                }
-                .frame(height: 18)
-                .padding(Spacing.s)
-        }
-    }
-
-    @ViewBuilder
     private var tick: some View {
         if status?.isFinished == true {
             Image(systemName: "checkmark")
@@ -54,9 +36,32 @@ struct BookTile: View {
     }
 }
 
+/// How far a started book is, along the foot of its cover.
+struct CoverProgress: View {
+    let fraction: Double?
+
+    var body: some View {
+        if let fraction {
+            Capsule()
+                .fill(.black.opacity(0.7))
+                .overlay {
+                    GeometryReader { track in
+                        Capsule()
+                            .fill(Color(.brandCoral))
+                            .frame(width: max(track.size.height, track.size.width * fraction))
+                    }
+                    .padding(Spacing.xxs)
+                }
+                .frame(height: 18)
+                .padding(Spacing.s)
+        }
+    }
+}
+
 /// A cover whole on a square, however tall it is, or a plain tile with the book's name where there is none.
 struct CoverSquare: View {
     let book: BookRow
+    var cornerRadius = Radius.l
 
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
@@ -73,7 +78,7 @@ struct CoverSquare: View {
                     }
                 }
             }
-            .clipShape(.rect(cornerRadius: Radius.l))
+            .clipShape(.rect(cornerRadius: cornerRadius))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 

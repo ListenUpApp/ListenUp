@@ -1,44 +1,6 @@
 import SwiftUI
 @preconcurrency import Shared
 
-/// Follows the shared `DeviceScreens`: what the app shows while nobody's library is open.
-@Observable
-final class DeviceScreensObserver {
-    private(set) var screen: DeviceScreenValue
-
-    private let screens: DeviceScreens
-    private let bridge = FlowBridge()
-
-    init(screens: DeviceScreens = IosProfiles.shared.screens) {
-        self.screens = screens
-        screen = DeviceScreenValue(screens.screen.value)
-        bridge.bind(screens.screen) { [weak self] screen in self?.screen = DeviceScreenValue(screen) }
-    }
-
-    var people: PeopleActions {
-        PeopleActions(
-            choose: { [screens] in screens.choose(id: $0) },
-            add: { [screens] in screens.addSomeone(withNewAccount: $0) },
-            askToRemove: { [screens] in screens.askToRemove(id: $0) },
-            yes: { [screens] in screens.answerYes() },
-            no: { [screens] in screens.answerNo() },
-            noticeShown: { [screens] in screens.noticeShown() }
-        )
-    }
-
-    func enterPin(_ pin: String) { screens.enterPin(pin: pin) }
-    func tryPinAgain() { screens.tryPinAgain() }
-    func forgotPin() { screens.forgotPin() }
-    func enterPassword(_ password: String) { screens.enterPassword(password: password) }
-    func forgotPassword() { screens.forgotPassword() }
-    func passwordReset() { screens.passwordReset() }
-    func signedIn() { screens.signedIn() }
-    func choosePin(_ pin: String) { screens.choosePin(pin: pin) }
-    func stopAdding() { screens.stopAdding() }
-    func keepAdding() { screens.keepAdding() }
-    func back() { _ = screens.back() }
-}
-
 /// The window while nobody's library is open. Only the sign-in screens may read the open graph, and they are the only
 /// ones here that have one.
 struct DeviceScreensView: View {
@@ -81,6 +43,12 @@ struct DeviceScreensView: View {
                     NavigationStack {
                         FinishSignInView(isOffline: isOffline, onTryAgain: observer.signedIn, onBack: observer.back)
                     }
+                }
+            // Only a device that showed a code for somebody else's phone gets here, which this one never does. Their
+            // library opens as soon as they have a PIN.
+            case .makePin:
+                NavigationStack {
+                    FinishSignInView(isOffline: false, onTryAgain: observer.signedIn, onBack: observer.back)
                 }
             case .choosePin(let pin):
                 NavigationStack {
@@ -177,33 +145,20 @@ struct EnterPinView: View {
     private var keypad: some View {
         ProfileStage {
             PinView(
-                step: pin.face.id, problem: pin.problem.map { AnyHashable($0) }, problemText: problemText,
+                step: pin.face.id, problem: pin.problem.map { AnyHashable($0) }, problemText: pin.problemText,
                 isBusy: pin.isChecking, onPin: onPin
             ) {
                 // Large text and a phone on its side need the room more than the face does.
                 if !typeSize.isAccessibilitySize, verticalSizeClass != .compact { ProfileFaceView(face: pin.face) }
                 PinTitle(
                     title: pin.face.shownName,
-                    text: prompt
+                    text: pin.prompt
                 )
             } footer: {
                 ProfileQuietButton(title: String(localized: "profiles.pin_forgot"), action: onForgot)
                     .disabled(pin.isChecking)
             }
         }
-    }
-
-    private var prompt: String {
-        if pin.isNewPin { return String(localized: "profiles.pin_is_new") }
-        return pin.isAlreadyHere
-            ? String(localized: .profilesPinAlreadyHere(DeviceNoun.current)) : String(localized: "profiles.pin_prompt")
-    }
-
-    private var problemText: String? {
-        guard case .wrong(let triesLeft, let isOffline) = pin.problem else { return nil }
-        if triesLeft > 1 { return String(localized: .profilesPinWrong(Int32(triesLeft))) }
-        return isOffline
-            ? String(localized: "profiles.pin_wrong_last_offline") : String(localized: "profiles.pin_wrong_last")
     }
 }
 
@@ -214,13 +169,11 @@ struct EnterPasswordView: View {
     let onForgotPassword: () -> Void
     let onBack: () -> Void
 
-    private var name: String { password.face.firstName }
-
     var body: some View {
         Group {
             if password.isOnline {
                 ProfilePasswordStep(
-                    title: title, texts: texts, label: String(localized: "profiles.password_label"),
+                    title: password.title, texts: password.texts, label: String(localized: "profiles.password_label"),
                     problem: password.problem, isBusy: password.isChecking, onPassword: onPassword,
                     onForgotPassword: onForgotPassword
                 ) { ProfileFaceView(face: password.face) }
@@ -231,51 +184,11 @@ struct EnterPasswordView: View {
         .profileBack(isDisabled: password.isChecking, action: onBack)
     }
 
-    private var title: String {
-        switch password.reason {
-        case .forgotPin: String(localized: "profiles.password_forgot_title")
-        case .tooManyTries: String(localized: "profiles.password_locked_title")
-        case .noPinYet: String(localized: .profilesPasswordNoPinTitle(name))
-        }
-    }
-
-    private var texts: [String] {
-        password.reason == .noPinYet ? [text] : [text, String(localized: "profiles.password_elsewhere")]
-    }
-
-    private var text: String {
-        switch password.reason {
-        case .forgotPin: String(localized: .profilesPasswordForgotText(name))
-        case .tooManyTries: String(localized: .profilesPasswordLockedText(name))
-        case .noPinYet: String(localized: .profilesPasswordNoPinText(name, DeviceNoun.current))
-        }
-    }
-
     private var offline: some View {
-        let device = DeviceNoun.current
-        let title: String
-        let texts: [String]
-        switch password.reason {
-        case .forgotPin:
-            title = String(localized: "profiles.forgot_offline_title")
-            texts = [String(localized: .profilesForgotOfflineText(device))]
-        case .tooManyTries:
-            title = String(localized: .profilesLockedOfflineTitle(name))
-            texts = [
-                String(localized: .profilesLockedOfflineText(name, device)),
-                String(localized: .profilesLockedOfflineDo(device)),
-                String(localized: .profilesLockedOfflineSafe(name, device))
-            ]
-        case .noPinYet:
-            title = String(localized: .profilesPasswordNoPinTitle(name))
-            texts = [String(localized: "profiles.add_offline")]
-        }
-        let back = password.reason == .forgotPin
-            ? String(localized: "profiles.back_to_pin") : String(localized: "profiles.back_to_list")
-        return ProfileMessage(title: title, texts: texts) {
+        ProfileMessage(title: password.offlineTitle, texts: password.offlineTexts) {
             ProfileFaceView(face: password.face)
         } actions: {
-            Button(action: onBack) { ActionLabel(title: back.titleStyled) }.prominentAction()
+            Button(action: onBack) { ActionLabel(title: password.backTitle.titleStyled) }.prominentAction()
         }
     }
 }
@@ -334,7 +247,8 @@ struct ChoosePinView: View {
 
     var body: some View {
         NewPinStage(
-            title: title, text: text, isSecondTime: pin.isSecondTime, isSaving: pin.isSaving, problem: pin.problem,
+            title: pin.title, text: pin.text, isSecondTime: pin.isSecondTime, isSaving: pin.isSaving,
+            problem: pin.problem,
             onPin: onPin
         )
         .navigationTitle(pin.isNewPerson ? String(localized: "profiles.menu_add").titleStyled : "")
@@ -347,16 +261,6 @@ struct ChoosePinView: View {
         } message: {
             Text(String(localized: .profilesStopText(pin.firstName, DeviceNoun.current)))
         }
-    }
-
-    private var title: String {
-        pin.isNewPerson && !pin.firstName.isEmpty
-            ? String(localized: .profilesNewPinWelcome(pin.firstName)) : String(localized: "profiles.new_pin_title")
-    }
-
-    private var text: String {
-        pin.isNewPerson && !pin.firstName.isEmpty
-            ? String(localized: "profiles.new_pin_welcome_text") : String(localized: "profiles.new_pin_text")
     }
 }
 

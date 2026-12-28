@@ -637,6 +637,7 @@ class DeviceScreens internal constructor(
         notice = notice,
         question = question,
         lastId = device.last().faceId,
+        asksForPins = device.profiles().any { !device.opensWithoutPin(it.home) },
     )
 
     private fun people(question: PeopleQuestion) = people(notice = null, question = question)

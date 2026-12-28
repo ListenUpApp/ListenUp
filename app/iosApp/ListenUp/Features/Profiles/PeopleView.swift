@@ -1,15 +1,5 @@
 import SwiftUI
 
-/// What the list of people can do.
-struct PeopleActions {
-    var choose: (_ id: String) -> Void = { _ in }
-    var add: (_ withNewAccount: Bool) -> Void = { _ in }
-    var askToRemove: (_ id: String) -> Void = { _ in }
-    var yes: () -> Void = {}
-    var no: () -> Void = {}
-    var noticeShown: () -> Void = {}
-}
-
 /// "Who's Listening?": everyone on this device, and a way to add one more. Anyone may remove anyone: it takes their
 /// library off this device and nothing else.
 struct PeopleView: View {
@@ -20,8 +10,6 @@ struct PeopleView: View {
     let actions: PeopleActions
 
     @State private var isManaging = false
-    /// The question on screen. An answer takes it down at once, before the shared state has moved on.
-    @State private var asked: PeopleQuestionValue?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -29,14 +17,7 @@ struct PeopleView: View {
         Group {
             if DeviceNoun.isPad, horizontalSizeClass == .regular { card } else { list }
         }
-        .onChange(of: people.question, initial: true) { _, question in
-            asked = question.flatMap { $0.isAsked ? $0 : nil }
-        }
-        .alert(askedTitle, isPresented: isAsking, presenting: asked) { question in
-            buttons(for: question)
-        } message: { question in
-            Text(message(for: question))
-        }
+        .peopleQuestion(people.question, actions: actions)
         .task(id: people.notice) {
             guard let notice = people.notice else { return }
             VoiceOverAnnouncement.post(notice.text)
@@ -219,47 +200,6 @@ struct PeopleView: View {
         if isManaging { return String(localized: .profilesRemove(face.shownName)) }
         let more = face.needsSignIn ? String(localized: "profiles.list_sign_in_again") : nil
         return [face.shownName, face.email, more].compactMap(\.self).joined(separator: ", ")
-    }
-
-    // MARK: - Questions
-
-    private var isAsking: Binding<Bool> {
-        Binding(get: { asked != nil }, set: { if !$0 { asked = nil } })
-    }
-
-    private var askedTitle: String {
-        switch asked {
-        case .signInAgain(let face): String(localized: .profilesAgainTitle(face.questionName)).titleStyled
-        case .remove(let face, true, _): String(localized: .profilesRemoveUnsentTitle(face.questionName)).titleStyled
-        case .remove(let face, false, _):
-            String(localized: .profilesRemoveTitle(face.questionName, DeviceNoun.current)).titleStyled
-        case nil: ""
-        }
-    }
-
-    private func message(for question: PeopleQuestionValue) -> String {
-        switch question {
-        case .signInAgain(let face): String(localized: .profilesAgainText(face.questionName, DeviceNoun.current))
-        case .remove(let face, true, _): String(localized: .profilesRemoveUnsentText(face.questionName))
-        case .remove(_, false, _): String(localized: .profilesRemoveText(DeviceNoun.current))
-        }
-    }
-
-    @ViewBuilder
-    private func buttons(for question: PeopleQuestionValue) -> some View {
-        switch question {
-        case .signInAgain:
-            Button(String(localized: "profiles.not_now").titleStyled, role: .cancel, action: actions.no)
-            Button(String(localized: "auth.sign_in").titleStyled, action: actions.yes)
-        case .remove(_, let losesChanges, _):
-            Button(
-                (losesChanges
-                    ? String(localized: "profiles.remove_anyway") : String(localized: "profiles.remove_confirm")
-                ).titleStyled,
-                role: .destructive, action: actions.yes
-            )
-            Button(String(localized: "common.cancel"), role: .cancel, action: actions.no)
-        }
     }
 }
 
