@@ -96,7 +96,7 @@ struct HomeView: View {
                         }
                     case .shelves(let shelves):
                         ForEach(shelves) { shelf in
-                            HomeShelfView(shelf: shelf, size: row.kind.coverSize)
+                            HomeShelfView(shelf: shelf, size: row.kind.coverSize) { places.open(.shelf(shelf.id)) }
                                 .focused($focused, equals: Spot(row: row.kind, id: shelf.id))
                         }
                     }

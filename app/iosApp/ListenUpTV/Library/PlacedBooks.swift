@@ -24,13 +24,19 @@ struct BooksPage: Equatable {
     let person: ContributorCard?
     let books: [PlacedBook]
     let finishedCount: Int
+    /// What to do about a page without books.
+    let emptyText: String?
     /// The one that the page begins on.
     let startId: String?
 
     /// - Parameter next: The book to hear next. Where nothing knows it, the first that isn't finished.
-    init(title: String, person: ContributorCard? = nil, books: [PlacedBook], next: String? = nil) {
+    init(
+        title: String, person: ContributorCard? = nil, books: [PlacedBook], next: String? = nil,
+        emptyText: String? = nil
+    ) {
         self.title = title
         self.person = person
+        self.emptyText = emptyText
         // An order may hold a book twice, and somebody's book may be in two series.
         var seen: Set<String> = []
         let listed = books.filter { seen.insert($0.id).inserted }

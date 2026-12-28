@@ -175,7 +175,7 @@ private extension HomeCard {
     }
 }
 
-private extension HomeShelf {
+extension HomeShelf {
     init(_ shelf: Shelf) {
         self.init(
             id: shelf.idString, name: shelf.name, bookCount: Int(shelf.bookCount),

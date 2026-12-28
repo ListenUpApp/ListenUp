@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// A curated open-source library that ships inside the ListenUp iOS app.
 struct IosLicense: Identifiable, Hashable {
@@ -39,16 +39,6 @@ enum LicenseData {
         IosLicense(name: "AndroidX Room", version: "2.8.4", spdxId: "Apache-2.0",
                    url: "https://developer.android.com/jetpack/androidx/releases/room")
     ]
-
-    // MARK: License colour
-
-    static func licenseColor(_ spdxId: String) -> Color {
-        switch spdxId {
-        case "Apache-2.0": Color.luLicenseApache
-        case "MIT":        Color.luLicenseMIT
-        default:           Color(.secondaryLabel)
-        }
-    }
 
     // MARK: License text
 

@@ -37907,6 +37907,17 @@
         }
       }
     },
+    "tv.app_fact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App %1$@"
+          }
+        }
+      }
+    },
     "tv.arriving": {
       "extractionState": "manual",
       "localizations": {
@@ -38567,6 +38578,17 @@
         }
       }
     },
+    "tv.server_fact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server: %1$@"
+          }
+        }
+      }
+    },
     "tv.server_label": {
       "extractionState": "manual",
       "localizations": {
@@ -38695,6 +38717,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skip back"
+          }
+        }
+      }
+    },
+    "tv.skip_back_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How far a press on the left edge of the remote goes. It follows you to your phone."
+          }
+        }
+      }
+    },
+    "tv.skip_forward_text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How far a press on the right edge of the remote goes. It follows you to your phone."
           }
         }
       }

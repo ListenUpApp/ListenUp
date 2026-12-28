@@ -20,6 +20,18 @@ struct ContributorPageView: View {
     var body: some View { BooksPageView(state: observer.state) { observer.load() } }
 }
 
+/// The books on one shelf, in the order they were put there.
+struct ShelfPageView: View {
+    @State private var observer: ShelfPageObserver
+
+    init(shelfId: String) { _observer = State(initialValue: ShelfPageObserver(shelfId: shelfId)) }
+
+    var body: some View {
+        // Coming back from a book that was just taken off the shelf reads it again.
+        BooksPageView(state: observer.state) { observer.load() }.onAppear { observer.load() }
+    }
+}
+
 /// Books that belong together, begun on the next to hear.
 private struct BooksPageView: View {
     let state: BooksPageState
@@ -50,7 +62,12 @@ private struct BooksPageView: View {
         case .gone:
             MessageView(title: String(localized: "player.title_playback_no_longer_available"), text: nil) { goToBooks }
         case .ready(let page) where page.books.isEmpty:
-            MessageView(title: page.title, text: String(localized: "shelf.no_books_title")) { goToBooks }
+            VStack(alignment: .leading) {
+                header(page)
+                MessageView(title: String(localized: "shelf.no_books_title").titleStyled, text: page.emptyText) {
+                    goToBooks
+                }
+            }
         case .ready(let page): grid(page)
         }
     }
