@@ -332,8 +332,7 @@ private fun Buttons(
         )
 
     Row(
-        // The longer words of a part make a button that grows further in focus.
-        horizontalArrangement = Arrangement.spacedBy(if (content.picked == null) 14.dp else 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(content.betweenButtons()),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = TvEdge, top = 28.dp).tvRow(places, BUTTONS),
     ) {
@@ -367,6 +366,16 @@ private fun Buttons(
         if (isOffline) Quiet(stringResource(Res.string.home_needs_connection))
     }
 }
+
+/** A button grows by a share of its width in focus: beside the long words of a part it takes more to stand clear. */
+@Composable
+private fun TvBookContent.betweenButtons(): Dp =
+    when {
+        action != PrimaryAction.Resume && action != PrimaryAction.ListenAgain -> 14.dp
+        picked == null || picked.leftMs <= 0 -> 14.dp
+        isLargeText() -> 40.dp
+        else -> 36.dp
+    }
 
 @Composable
 private fun TvBookContent.playLabel(): String =
