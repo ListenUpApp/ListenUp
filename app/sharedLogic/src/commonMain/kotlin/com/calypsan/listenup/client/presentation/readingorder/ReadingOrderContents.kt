@@ -46,6 +46,7 @@ internal sealed interface ReadingOrderContents {
      * @property rows the entries of the order the reader can see, in order: books, parts of books, and books from
      *   outside the series.
      * @property entryBooks what is known of the books behind [rows] that [series] doesn't say.
+     * @property dividableBooks the books of the whole library that a part can be taken of.
      */
     data class Open(
         val order: ReadingOrder,
@@ -53,6 +54,7 @@ internal sealed interface ReadingOrderContents {
         val series: OrderSeries,
         val rows: List<OrderedBookRow>,
         val entryBooks: EntryBooks = EntryBooks(),
+        val dividableBooks: Set<BookId> = emptySet(),
     ) : ReadingOrderContents
 }
 
@@ -105,13 +107,17 @@ internal fun observeReadingOrderContents(
                             flowOf(ReadingOrderContents.Gone)
                         } else {
                             val entries = current.visibleEntries(series)
-                            bookRepository.observeEntryBooks(entries, ofSeries = series.books.keys).map { entryBooks ->
+                            combine(
+                                bookRepository.observeEntryBooks(entries, ofSeries = series.books.keys),
+                                readingOrders.observeDividableBooks(),
+                            ) { entryBooks, dividable ->
                                 ReadingOrderContents.Open(
                                     order = current.order,
                                     isFollowed = current.isFollowed,
                                     series = series,
                                     rows = entries.toRows(series, entryBooks),
                                     entryBooks = entryBooks,
+                                    dividableBooks = dividable,
                                 )
                             }
                         }

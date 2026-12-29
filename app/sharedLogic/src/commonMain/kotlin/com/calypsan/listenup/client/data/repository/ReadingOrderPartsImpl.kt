@@ -99,6 +99,9 @@ internal class ReadingOrderPartsImpl(
             .distinctUntilChanged()
     }
 
+    override fun observeDividableBooks(): Flow<Set<BookId>> =
+        chapterDao.observeBooksWithSeveralChapters().map { it.toSet() }.distinctUntilChanged()
+
     override suspend fun addParts(
         id: ReadingOrderId,
         parts: List<ReadingOrderPart>,

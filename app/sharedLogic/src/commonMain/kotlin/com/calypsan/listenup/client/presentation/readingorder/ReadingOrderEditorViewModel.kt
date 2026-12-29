@@ -9,6 +9,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.model.isAvailable
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
@@ -21,6 +22,7 @@ import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.presentation.WhileSubscribedForUi
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.shelf.reorderedBy
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.error.ErrorBus
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -86,7 +89,20 @@ class ReadingOrderEditorViewModel internal constructor(
         ).onEach { if (it is ReadingOrderContents.Open) catchUp(it) }
             .stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderContents.Loading)
 
-    private val bookPicker = ReadingOrderBookPicker(contents)
+    private val additions =
+        ReadingOrderAdditions(
+            id = id,
+            orders = readingOrderRepository,
+            contents = contents,
+            books = bookRepository,
+            errorBus = errorBus,
+            write = ::write,
+            onBooksAdded = { count ->
+                val _ = eventChannel.trySend(ReadingOrderEditorEvent.BooksAdded(count))
+            },
+        )
+
+    private val partsSupport: Flow<FeatureAvailability> = availabilities.observe(ServerFeature.READING_ORDER_PARTS)
 
     /** The order being edited. */
     val state: StateFlow<ReadingOrderEditorUiState> =
@@ -95,7 +111,8 @@ class ReadingOrderEditorViewModel internal constructor(
             flow2 = inputs,
             flow3 = networkMonitor.onlineFlow,
             flow4 = availabilities.observe(ServerFeature.EDIT_READING_ORDER),
-        ) { current, input, online, editing ->
+            flow5 = partsSupport,
+        ) { current, input, online, editing, parts ->
             when (current) {
                 is ReadingOrderContents.Loading -> {
                     ReadingOrderEditorUiState.Loading
@@ -111,14 +128,28 @@ class ReadingOrderEditorViewModel internal constructor(
                         input = input,
                         isOnline = online,
                         editing = editing,
-                    )
+                    ).copy(partsSupport = parts, dividableBooks = current.dividableBooks)
                 }
             }
         }.stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderEditorUiState.Loading)
 
     /** The books that could go in the order. Worked out only while something collects it. */
     val addBooks: StateFlow<AddBooksUiState> =
-        bookPicker.state.stateIn(viewModelScope, WhileSubscribedForUi, AddBooksUiState.Loading)
+        combine(additions.picker.state, partsSupport) { books, parts ->
+            if (books is AddBooksUiState.Ready) books.copy(partsSupport = parts) else books
+        }.stateIn(viewModelScope, WhileSubscribedForUi, AddBooksUiState.Loading)
+
+    /** What the chapter chooser shows, and the part it would save. */
+    private val partChoice: StateFlow<PartChoice> =
+        additions.chooser.choice
+            .stateIn(viewModelScope, WhileSubscribedForUi, PartChoice(PartChooserUiState.Closed))
+
+    /** The chapter chooser, which makes a part of a book: see [onPartChooserEvent]. */
+    val partChooser: StateFlow<PartChooserUiState> =
+        partChoice.map { it.state }.stateIn(viewModelScope, WhileSubscribedForUi, PartChooserUiState.Closed)
+
+    /** Parts were added, from the chooser or the list of books: what to announce, and to offer Undo for. */
+    val partsAdded: Flow<PartsAdded> = additions.partsAdded
 
     private val eventChannel = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
 
@@ -445,38 +476,82 @@ class ReadingOrderEditorViewModel internal constructor(
 
     /** Search the books to add by title. */
     fun changeBookQuery(query: String) {
-        bookPicker.changeQuery(query)
+        additions.picker.changeQuery(query)
     }
 
-    /** Choose a book to add, or take the choice back. */
+    /** Choose a book to add, or take the choice back, whole or in parts. */
     fun toggleBook(bookId: String) {
-        bookPicker.toggle(bookId)
+        additions.picker.toggle(bookId)
+    }
+
+    /** Add the whole book, and not the parts chosen of it: "Whole book" beside "Choose parts…". */
+    fun chooseWholeBook(bookId: String) {
+        additions.picker.useWhole(bookId)
     }
 
     /** Forget the search and the chosen books: the list was closed without adding. */
     fun clearBookPicker() {
-        bookPicker.clear()
+        additions.picker.clear()
     }
 
     /**
-     * Add the chosen books at the end, in the order the list shows them, and start the list afresh. The list may
-     * close at once. [ReadingOrderEditorEvent.BooksAdded] follows; if they can't be added, they are chosen again.
+     * Add the chosen books, and parts of books, at the end, in the order the list shows them, and start the list
+     * afresh. The list may close at once. [ReadingOrderEditorEvent.BooksAdded] follows, or [partsAdded] when there are
+     * parts among them; if they can't be added, they are chosen again.
      */
     fun addSelectedBooks() {
-        // Taken now, not when their turn to be written comes: closing the list meanwhile forgets the choice.
-        val taken = open()?.let(bookPicker::take) ?: return
-        write {
-            when (val result = readingOrderRepository.addBooks(id, taken.books)) {
-                is AppResult.Success -> {
-                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.BooksAdded(result.data))
-                }
+        open()?.let(additions::addSelected)
+    }
 
-                is AppResult.Failure -> {
-                    bookPicker.putBack(taken)
-                    errorBus.emit(result.error)
-                }
+    // ── Parts of books ──────────────────────────────────────────────────────────
+
+    /** The reader did something in the chapter chooser, or opened it. A server that takes no parts opens none. */
+    fun onPartChooserEvent(event: PartChooserEvent) {
+        val contents = open() ?: return
+        val takesParts = (state.value as? ReadingOrderEditorUiState.Ready)?.partsSupport?.isAvailable == true
+        val chooser = additions.chooser
+        when (event) {
+            is PartChooserEvent.OpenForRow -> {
+                if (takesParts) chooser.openForRow(event.entryId, contents)
+            }
+
+            is PartChooserEvent.OpenForBook -> {
+                val bookId = BookId(event.bookId)
+                if (takesParts) chooser.openForBook(bookId, additions.picker.partsOf(bookId).singleOrNull())
+            }
+
+            is PartChooserEvent.ChangeQuery -> {
+                chooser.changeQuery(event.query)
+            }
+
+            is PartChooserEvent.PickChapter -> {
+                chooser.pick(event.index, partChoice.value)
+            }
+
+            is PartChooserEvent.MoveMarker -> {
+                chooser.moveMarker(event.end)
+            }
+
+            is PartChooserEvent.Rename -> {
+                chooser.rename(event.name)
+            }
+
+            is PartChooserEvent.Done -> {
+                additions.finishChoosing(partChoice.value)
+            }
+
+            is PartChooserEvent.Close -> {
+                chooser.close()
             }
         }
+    }
+
+    /**
+     * Take out again what [PartsAdded] brought [token] for. Works once. If it can't be saved, [partsAdded] comes again
+     * with the same token.
+     */
+    fun undoPartsAdded(token: PartsAddedToken) {
+        if (open() != null) additions.undo(token)
     }
 
     // ── Deleting ────────────────────────────────────────────────────────────────

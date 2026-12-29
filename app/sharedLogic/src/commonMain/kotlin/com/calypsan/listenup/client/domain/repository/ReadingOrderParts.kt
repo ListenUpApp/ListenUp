@@ -7,6 +7,7 @@ import com.calypsan.listenup.api.result.AppResult
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.PartMark
 import com.calypsan.listenup.client.domain.readingorder.PartProgress
+import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
 import com.calypsan.listenup.core.ReadingOrderId
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,9 @@ internal interface ReadingOrderParts {
 
     /** Those of [entryIds] that are parts in an order. */
     fun observeParts(entryIds: Set<ReadingOrderEntryId>): Flow<List<ReadingOrderEntry.Part>>
+
+    /** The books on this device that a part can be taken of: those with more than one chapter. */
+    fun observeDividableBooks(): Flow<Set<BookId>>
 
     /** Adds [parts] at the end, in this order, and returns their entry ids. Parts may overlap and repeat. */
     suspend fun addParts(

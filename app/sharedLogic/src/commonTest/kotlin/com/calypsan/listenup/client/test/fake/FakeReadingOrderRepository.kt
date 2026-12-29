@@ -204,6 +204,11 @@ internal class FakeReadingOrderRepository(
             }
         }
 
+    /** What [observeDividableBooks] answers. */
+    val dividableBooks = MutableStateFlow<Set<BookId>>(emptySet())
+
+    override fun observeDividableBooks(): Flow<Set<BookId>> = dividableBooks
+
     override suspend fun addParts(
         id: ReadingOrderId,
         parts: List<ReadingOrderPart>,

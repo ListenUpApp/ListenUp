@@ -21,6 +21,10 @@ internal interface ChapterDao {
     @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY startTime ASC")
     fun observeChaptersForBook(bookId: BookId): Flow<List<ChapterEntity>>
 
+    /** The books with more than one chapter: those a part can be taken of. */
+    @Query("SELECT bookId FROM chapters GROUP BY bookId HAVING COUNT(*) > 1")
+    fun observeBooksWithSeveralChapters(): Flow<List<BookId>>
+
     @Upsert
     suspend fun upsertAll(chapters: List<ChapterEntity>)
 
