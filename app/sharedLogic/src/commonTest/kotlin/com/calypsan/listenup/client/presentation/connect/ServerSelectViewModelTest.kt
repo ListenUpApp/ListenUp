@@ -31,10 +31,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerSelectViewModelTest :
@@ -145,23 +148,125 @@ class ServerSelectViewModelTest :
             }
         }
 
-        test("LocalNetworkPermissionGranted then observeServers emission transitions Discovering to Ready") {
-            runTest {
-                val fixture = Fixture()
-                val viewModel = fixture.build()
-                keepStateHot(viewModel)
+        context("the search for servers") {
+            test("a list that starts empty is still a search under way") {
+                runTest {
+                    val viewModel = Fixture().build()
+                    keepStateHot(viewModel)
 
-                viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
-                advanceUntilIdle()
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    runCurrent()
+                    viewModel.state.value shouldBe ServerSelectUiState.Discovering([])
 
-                // Initial emission (empty) flips to Ready
-                viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Ready>()
+                    advanceTimeBy(5.seconds)
+                    viewModel.state.value shouldBe ServerSelectUiState.Discovering([])
+                }
+            }
 
-                fixture.serverRepository.servers.value = [createServerWithStatus()]
-                advanceUntilIdle()
+            test("five seconds without a server end it") {
+                runTest {
+                    val viewModel = Fixture().build()
+                    keepStateHot(viewModel)
 
-                val ready = viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Ready>()
-                ready.servers.size shouldBe 1
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    advanceTimeBy(5.seconds)
+                    runCurrent()
+
+                    viewModel.state.value shouldBe ServerSelectUiState.Ready([], foundNothing = true)
+                }
+            }
+
+            test("the first server found ends it") {
+                runTest {
+                    val fixture = Fixture()
+                    val viewModel = fixture.build()
+                    keepStateHot(viewModel)
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    advanceTimeBy(2.seconds)
+
+                    fixture.serverRepository.servers.value = [createServerWithStatus()]
+                    runCurrent()
+
+                    viewModel.state.value shouldBe
+                        ServerSelectUiState.Ready([createServerWithStatus()], foundNothing = false)
+                }
+            }
+
+            test("a server that is listed already ends it at once") {
+                runTest {
+                    val fixture = Fixture()
+                    fixture.serverRepository.servers.value = [createServerWithStatus()]
+                    val viewModel = fixture.build()
+                    keepStateHot(viewModel)
+
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    runCurrent()
+
+                    viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Ready>()
+                }
+            }
+
+            test("a server that answers after it ended is still listed") {
+                runTest {
+                    val fixture = Fixture()
+                    val viewModel = fixture.build()
+                    keepStateHot(viewModel)
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    advanceTimeBy(30.seconds)
+
+                    fixture.serverRepository.servers.value = [createServerWithStatus()]
+                    runCurrent()
+
+                    viewModel.state.value shouldBe
+                        ServerSelectUiState.Ready([createServerWithStatus()], foundNothing = false)
+                    fixture.serverRepository.stopCount shouldBe 0
+                }
+            }
+
+            test("a rescan gets five seconds of its own") {
+                runTest {
+                    val viewModel = Fixture().build()
+                    keepStateHot(viewModel)
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    advanceTimeBy(4.seconds)
+
+                    viewModel.onEvent(ServerSelectUiEvent.RefreshClicked)
+                    advanceTimeBy(4.seconds)
+                    viewModel.state.value shouldBe ServerSelectUiState.Discovering([])
+
+                    advanceTimeBy(2.seconds)
+                    viewModel.state.value shouldBe ServerSelectUiState.Ready([], foundNothing = true)
+                }
+            }
+
+            test("a refused permission never reads as nothing found") {
+                runTest {
+                    val viewModel = Fixture().build()
+                    keepStateHot(viewModel)
+
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionDenied)
+                    advanceTimeBy(30.seconds)
+
+                    viewModel.state.value shouldBe ServerSelectUiState.Ready([], foundNothing = false)
+                }
+            }
+
+            test("a browse the platform refuses never reads as nothing found, even once its error is dismissed") {
+                runTest {
+                    val fixture = Fixture()
+                    val viewModel = fixture.build()
+                    keepStateHot(viewModel)
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+                    advanceTimeBy(1.seconds)
+
+                    fixture.serverRepository.localNetworkDenied.value = true
+                    advanceTimeBy(30.seconds)
+                    viewModel.state.value.shouldBeInstanceOf<ServerSelectUiState.Error>()
+
+                    viewModel.onEvent(ServerSelectUiEvent.ErrorDismissed)
+                    advanceTimeBy(30.seconds)
+                    viewModel.state.value shouldBe ServerSelectUiState.Ready([], foundNothing = false)
+                }
             }
         }
 

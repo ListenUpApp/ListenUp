@@ -14,14 +14,20 @@ sealed interface ServerSelectUiState {
     /** The servers currently known to the screen. Always present. */
     val servers: List<ServerWithStatus>
 
-    /** Discovery scan is in progress and no server list has been emitted yet. */
+    /** Looking for servers, and none has been found yet. */
     data class Discovering(
         override val servers: List<ServerWithStatus>,
     ) : ServerSelectUiState
 
-    /** Server list has been emitted. Idle, ready for interaction. */
+    /**
+     * The search has ended, and any server that turns up later still joins the list.
+     *
+     * [foundNothing] is true only when the search ran and no server answered. It stays false when the
+     * local network was off limits: nobody looked, so nobody can say.
+     */
     data class Ready(
         override val servers: List<ServerWithStatus>,
+        val foundNothing: Boolean,
     ) : ServerSelectUiState
 
     /** Activating the selected server. */
@@ -53,7 +59,7 @@ sealed interface ServerSelectUiEvent {
         val server: ServerWithStatus,
     ) : ServerSelectUiEvent
 
-    /** User wants to enter a server URL manually. */
+    /** User wants to enter a server address manually. */
     data object ManualEntryClicked : ServerSelectUiEvent
 
     /** User wants to refresh discovery. */
