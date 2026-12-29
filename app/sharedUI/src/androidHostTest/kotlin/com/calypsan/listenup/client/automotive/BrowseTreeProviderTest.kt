@@ -409,6 +409,19 @@ class BrowseTreeProviderTest {
         }
 
     @Test
+    fun `a story called the same as its book is listed as a part of the book`(): Unit =
+        runBlocking {
+            val story = BookPartInProgress(BookPart("title", "Low Water"), percent = 45, remainingMs = 5_940_000L)
+            val book = makeContinueListeningBook("low-water", "Low Water").copy(part = story)
+            val provider = makeProvider(continueListeningBooks = [book])
+
+            val listed = provider.getChildren(BrowseTree.CONTINUE_LISTENING).single()
+
+            listed.mediaMetadata.title shouldBe "Low Water"
+            listed.mediaMetadata.subtitle shouldBe "Part of the book - 1 hr 39 min left"
+        }
+
+    @Test
     fun `getChildren LIBRARY_SERIES items are browsable and not playable`(): Unit =
         runBlocking {
             val provider = makeProvider(allSeries = [makeSeries("s-1", "A Series")])
