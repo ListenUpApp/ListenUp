@@ -12,6 +12,7 @@ import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
 import com.calypsan.listenup.client.domain.readingorder.isAboutTheName
 import com.calypsan.listenup.client.domain.readingorder.observeReadingOrderAccess
 import com.calypsan.listenup.client.domain.repository.FeatureAvailabilities
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PermissionsRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
@@ -59,6 +60,7 @@ import kotlin.time.Duration.Companion.seconds
 class ReadingOrderEditorViewModel internal constructor(
     orderId: String,
     private val readingOrderRepository: ReadingOrderRepository,
+    bookRepository: BookRepository,
     seriesRepository: SeriesRepository,
     userRepository: UserRepository,
     permissionsRepository: PermissionsRepository,
@@ -79,6 +81,7 @@ class ReadingOrderEditorViewModel internal constructor(
             orderId = id,
             readingOrders = readingOrderRepository,
             seriesRepository = seriesRepository,
+            bookRepository = bookRepository,
             access = observeReadingOrderAccess(userRepository, permissionsRepository),
         ).onEach { if (it is ReadingOrderContents.Open) catchUp(it) }
             .stateIn(viewModelScope, WhileSubscribedForUi, ReadingOrderContents.Loading)
@@ -355,23 +358,24 @@ class ReadingOrderEditorViewModel internal constructor(
         event: (title: String, position: Int, total: Int) -> ReadingOrderEditorEvent,
     ) {
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
-        val _ = eventChannel.trySend(event(row.book.title, row.number, rows.size))
+        val _ = eventChannel.trySend(event(row.title, row.number, rows.size))
     }
 
     // ── Books ───────────────────────────────────────────────────────────────────
 
-    /** Take a row out of the order. [ReadingOrderEditorEvent.Removed] follows, once, with its Undo. */
+    /** Take a row, a book or a part of one, out of the order. [ReadingOrderEditorEvent.Removed] follows, once, with its Undo. */
     fun removeEntry(entryId: String) {
         val contents = open() ?: return
         val rows = inputs.value.restingRows(contents)
         val row = rows.firstOrNull { it.entryId == entryId } ?: return
+        val entry = contents.order.entries.firstOrNull { it.id.value == entryId } ?: return
         if (!leaving.add(entryId)) return
         val token = RemovedBookToken()
         // On record at once, so that the next removal knows this book's place even before this one is saved.
         undoable[token] =
             RemovedBook(
-                title = row.book.title,
-                entry = row.asEntry(),
+                title = row.title,
+                entry = entry,
                 above =
                     contents
                         .entriesAs(rows)
@@ -382,7 +386,7 @@ class ReadingOrderEditorViewModel internal constructor(
         write {
             when (val result = readingOrderRepository.removeEntry(id, ReadingOrderEntryId(entryId))) {
                 is AppResult.Success -> {
-                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.Removed(row.book.title, token))
+                    val _ = eventChannel.trySend(ReadingOrderEditorEvent.Removed(row.title, token))
                 }
 
                 is AppResult.Failure -> {
@@ -395,7 +399,7 @@ class ReadingOrderEditorViewModel internal constructor(
     }
 
     /**
-     * Put the book [token] stands for back where it was. Works once. If it can't be saved,
+     * Put what [token] stands for back where it was. Works once. If it can't be saved,
      * [ReadingOrderEditorEvent.Removed] comes again with the same token, so that Undo is on offer again.
      */
     fun undoRemove(token: RemovedBookToken) {
@@ -425,7 +429,10 @@ class ReadingOrderEditorViewModel internal constructor(
     /** Puts [removed] back behind the nearest entry that was above it and is still here, or first when none is. */
     private suspend fun restore(removed: RemovedBook): AppResult<Unit> {
         val after = storedOrder()?.let { removed.neighbourIn(it.entries) }?.id
-        return readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
+        return when (removed.entry) {
+            is ReadingOrderEntry.WholeBook -> readingOrderRepository.restoreBook(id, removed.entry.bookId, after)
+            is ReadingOrderEntry.Part -> readingOrderRepository.restorePart(id, removed.entry.id, after)
+        }
     }
 
     /** The order as stored at this moment. [contents] may not have caught up with the change saved just before. */
@@ -606,9 +613,9 @@ private data class Arrangement(
 )
 
 /**
- * A book taken out.
+ * A book taken out, or a part of one.
  *
- * @property entry as it was. Put back, the book gets a new one.
+ * @property entry as it was. Put back, a whole book gets a new one, and a part has this one again.
  * @property above the entries that were above it, the nearest first, those the editor doesn't list included: a book
  *   held for review stays where it was. So are those taken out before it and not yet put back, so that neighbours
  *   return to their places whichever is put back first.
@@ -624,7 +631,11 @@ private data class RemovedBook(
      */
     fun neighbourIn(entries: List<ReadingOrderEntry>): ReadingOrderEntry? =
         above.firstNotNullOfOrNull { wanted ->
-            entries.firstOrNull { it.id == wanted.id } ?: entries.firstOrNull { it.bookId == wanted.bookId }
+            entries.firstOrNull { it.id == wanted.id }
+                ?: entries.firstOrNull {
+                    wanted is ReadingOrderEntry.WholeBook && it is ReadingOrderEntry.WholeBook &&
+                        it.bookId == wanted.bookId
+                }
         }
 }
 
@@ -633,8 +644,6 @@ private fun ReadingOrderContents.Open.entriesAs(rows: List<OrderedBookRow>): Lis
     val byId = order.entries.associateBy { it.id.value }
     return ReadingOrderArrangement.arrange(byId.keys.toList(), rows.map { it.entryId }).map(byId::getValue)
 }
-
-private fun OrderedBookRow.asEntry() = ReadingOrderEntry.WholeBook(ReadingOrderEntryId(entryId), book.id)
 
 /**
  * A row picked up.

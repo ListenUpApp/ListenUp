@@ -2,7 +2,10 @@ package com.calypsan.listenup.client.domain.readingorder
 
 import com.calypsan.listenup.api.dto.readingorder.ReadingOrderChoice
 import com.calypsan.listenup.client.data.repository.SeriesLineageResolver
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryBooks
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryProgressUi
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderChoiceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.SeriesOrderList
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesPage
 import com.calypsan.listenup.client.presentation.seriesdetail.book
 import com.calypsan.listenup.client.presentation.seriesdetail.ordersOn
@@ -203,10 +206,11 @@ class UpNextTest :
                     shown++
                     val page = cosmerePage(resolver, card.seriesId)
                     page
-                        .nextBook(
+                        .next(
                             inProgress = states.filterValues { state -> state is BookReadingState.InProgress }.keys,
                             finished = states.filterValues { state -> state is BookReadingState.Finished }.keys,
-                        )?.id shouldBe card.bookId
+                            entries = page.entryProgress(states),
+                        )?.bookId shouldBe card.bookId.value
                     page.order.selected shouldBe SeriesOrderChoiceUi.UserMade(card.orderId.value)
                 }
             }
@@ -258,5 +262,18 @@ private fun cosmerePage(
             SeriesLineageResolver(hierarchy.series)
                 .resolve(id.value, books.filter { it.id.value in hierarchy.subtreeBookIds(id.value) }),
         orders = resolver.ordersOn(id, ReadingOrderAccess(userId = "me", isAdmin = false, canMake = false)),
+        entryBooks = EntryBooks(),
     )
 }
+
+/** Where the reader is with each entry of the order [this] page lists, by entry id. */
+private fun SeriesPage.entryProgress(states: Map<BookId, BookReadingState>): Map<String, EntryProgressUi> =
+    buildMap {
+        for (row in (order.list as? SeriesOrderList.Numbered)?.rows.orEmpty()) {
+            when (states.getValue(row.book.id)) {
+                is BookReadingState.Finished -> put(row.entryId, EntryProgressUi.Finished)
+                is BookReadingState.InProgress -> put(row.entryId, EntryProgressUi.InProgress(50, 0.5f, HOUR / 2))
+                is BookReadingState.Unfinished -> Unit
+            }
+        }
+    }

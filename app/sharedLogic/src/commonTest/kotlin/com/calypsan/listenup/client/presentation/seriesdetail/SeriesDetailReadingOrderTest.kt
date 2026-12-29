@@ -115,40 +115,6 @@ class SeriesDetailReadingOrderTest :
             }
         }
 
-        test("a book from outside the series and a part of a book, which the page has no row for, take no number") {
-            runTest {
-                val mixed =
-                    ultimate.copy(
-                        entries =
-                            [
-                                wholeBook("elantris"),
-                                wholeBook("left-the-series"),
-                                partEntry("story", "warbreaker"),
-                                wholeBook("final-empire"),
-                                wholeBook("alloy"),
-                            ],
-                    )
-                val readable = library.mapTo(mutableSetOf(BookId("left-the-series"))) { it.id }
-                val followed = ReadingOrders([mixed], mapOf(SeriesId("cosmere") to mixed.choice), readable)
-
-                val page = openPage("cosmere", followed)
-
-                page.numbered.rows.map { it.number to it.book.id.value } shouldContainExactly
-                    [1 to "elantris", 2 to "final-empire", 3 to "alloy"]
-                page.numbered.total shouldBe 3
-                page.ready.order.groups
-                    .flatMap { it.options }
-                    .single()
-                    .run { booksHere to total } shouldBe (3 to 3)
-
-                val below = openPage("mistborn", followed)
-
-                below.numbered.rows.map { it.number to it.book.id.value } shouldContainExactly
-                    [2 to "final-empire", 3 to "alloy"]
-                below.numbered.total shouldBe 3
-            }
-        }
-
         test("a sub-series opens in the order chosen above it, keeping the full order's numbers") {
             runTest {
                 val page = openPage("mistborn", following("cosmere", ultimate.choice))

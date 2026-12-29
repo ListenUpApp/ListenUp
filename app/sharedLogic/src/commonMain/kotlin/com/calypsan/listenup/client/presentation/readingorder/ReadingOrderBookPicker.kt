@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.readingorder
 
+import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesBookSection
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesSectionKind
 import com.calypsan.listenup.core.BookId
@@ -57,7 +58,7 @@ internal class ReadingOrderBookPicker(
         input: PickerInputs,
     ): AddBooksUiState.Ready {
         val words = input.query.trim()
-        val numbers = contents.rows.reversed().associate { it.book.id to it.number }
+        val numbers = contents.wholeBooks.reversed().associate { it.book.id to it.number }
         return AddBooksUiState.Ready(
             seriesName = contents.series.name,
             query = input.query,
@@ -81,8 +82,11 @@ internal class ReadingOrderBookPicker(
         )
     }
 
+    /** The rows that are whole books. A book that is there only in part can still be added whole. */
+    private val ReadingOrderContents.Open.wholeBooks: List<OrderedBookRow> get() = rows.filter { it.part == null }
+
     private fun ReadingOrderContents.Open.choosable(chosen: Set<String>): List<BookId> {
-        val inOrder = rows.mapTo(HashSet()) { it.book.id }
+        val inOrder = wholeBooks.mapTo(HashSet()) { it.book.id }
         return series.sections
             .flatMap { it.books }
             .map { it.id }

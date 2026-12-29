@@ -66,7 +66,7 @@ class PartsAndGuestsTest :
             }
         }
 
-        test("an order is offered with the whole books of its series, which are the rows a page has") {
+        test("an order is offered with all its entries, and says how many are on the page") {
             val order = mixed(whole("alloy"), whole("guest"), part("story", "guest"))
             val resolver = ReadingOrderResolver(cosmereHierarchy(), ReadingOrders([order], readableBooks = setOf(BookId("guest"))))
 
@@ -74,12 +74,12 @@ class PartsAndGuestsTest :
                 .offeredOn(COSMERE)
                 .flatMap { it.orders }
                 .single()
-                .run { booksHere to total } shouldBe (1 to 1)
+                .run { booksHere to total } shouldBe (3 to 3)
             resolver
                 .offeredOn(ERA2)
                 .flatMap { it.orders }
                 .single()
-                .run { booksHere to total } shouldBe (1 to 1)
+                .run { booksHere to total } shouldBe (1 to 3)
         }
 
         // ── Up next ─────────────────────────────────────────────────────────────

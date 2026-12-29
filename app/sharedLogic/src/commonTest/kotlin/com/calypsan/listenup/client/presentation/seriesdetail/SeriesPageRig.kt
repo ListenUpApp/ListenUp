@@ -3,6 +3,7 @@ package com.calypsan.listenup.client.presentation.seriesdetail
 import androidx.lifecycle.ViewModelStore
 import com.calypsan.listenup.api.dto.ServerFeature
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.domain.model.FeatureAvailability
 import com.calypsan.listenup.client.domain.model.PlaybackPosition
 import com.calypsan.listenup.client.domain.model.ReadingOrders
@@ -10,6 +11,7 @@ import com.calypsan.listenup.client.domain.model.User
 import com.calypsan.listenup.client.domain.repository.ImageRepository
 import com.calypsan.listenup.client.domain.repository.NetworkMonitor
 import com.calypsan.listenup.client.domain.repository.PlaybackPositionRepository
+import com.calypsan.listenup.client.test.fake.FakeBookRepository
 import com.calypsan.listenup.client.test.fake.FakeFeatureAvailabilities
 import com.calypsan.listenup.client.test.fake.FakePermissionsRepository
 import com.calypsan.listenup.client.test.fake.FakeReadingOrderRepository
@@ -46,9 +48,16 @@ internal class OpenPage(
 
     fun start(book: String) = position(book, isFinished = false)
 
+    /** Leaves [book] in the part [entryId] of it. */
+    fun startPart(
+        book: String,
+        entryId: String,
+    ) = position(book, isFinished = false, entryId = entryId)
+
     private fun position(
         book: String,
         isFinished: Boolean,
+        entryId: String? = null,
     ) {
         positions.value +=
             BookId(book) to
@@ -64,6 +73,7 @@ internal class OpenPage(
                 syncedAtMs = null,
                 lastPlayedAtMs = null,
                 isFinished = isFinished,
+                readingOrderEntryId = entryId,
             )
     }
 }
@@ -76,6 +86,8 @@ internal fun TestScope.openPage(
     reader: User? = null,
     held: Set<String> = emptySet(),
     makingOrders: FeatureAvailability = FeatureAvailability.Available,
+    guests: List<BookListItem> = [],
+    chapters: Map<String, List<Chapter>> = emptyMap(),
 ): OpenPage {
     val seriesRepository = cosmereRepository(MutableStateFlow(books), held)
     val imageRepository: ImageRepository = mock()
@@ -91,6 +103,7 @@ internal fun TestScope.openPage(
         SeriesDetailViewModel(
             seriesRepository = seriesRepository,
             readingOrderRepository = repository,
+            bookRepository = FakeBookRepository(books + guests, chapters),
             imageRepository = imageRepository,
             playbackPositionRepository = playbackPositions,
             permissionsRepository = access,

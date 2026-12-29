@@ -1,26 +1,34 @@
 package com.calypsan.listenup.client.presentation.readingorder
 
+import com.calypsan.listenup.client.domain.model.BookListItem
 import com.calypsan.listenup.client.domain.model.ReadingOrder
 import com.calypsan.listenup.client.domain.model.ReadingOrderEntry
+import com.calypsan.listenup.client.domain.repository.BookRepository
 import com.calypsan.listenup.client.domain.repository.ReadingOrderRepository
 import com.calypsan.listenup.client.domain.repository.SeriesRepository
 import com.calypsan.listenup.client.domain.readingorder.ReadingOrderAccess
 import com.calypsan.listenup.client.presentation.seriesdetail.BookPlaceUi
+import com.calypsan.listenup.client.presentation.seriesdetail.EntryBooks
 import com.calypsan.listenup.client.presentation.seriesdetail.OrderedBookRow
 import com.calypsan.listenup.client.presentation.seriesdetail.SeriesBookSection
 import com.calypsan.listenup.client.presentation.seriesdetail.bookPlaces
+import com.calypsan.listenup.client.presentation.seriesdetail.observeEntryBooks
 import com.calypsan.listenup.client.presentation.seriesdetail.pageBooks
+import com.calypsan.listenup.client.presentation.seriesdetail.rowOf
 import com.calypsan.listenup.client.presentation.seriesdetail.unfoldedSections
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.domain.readingorder.ReadingOrderArrangement
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** The order being edited, as stored on this device. */
@@ -35,13 +43,16 @@ internal sealed interface ReadingOrderContents {
      * The order and the books it can hold.
      *
      * @property isFollowed whether the reader follows it, on any series.
-     * @property rows the books of the order the reader can see, in order.
+     * @property rows the entries of the order the reader can see, in order: books, parts of books, and books from
+     *   outside the series.
+     * @property entryBooks what is known of the books behind [rows] that [series] doesn't say.
      */
     data class Open(
         val order: ReadingOrder,
         val isFollowed: Boolean,
         val series: OrderSeries,
         val rows: List<OrderedBookRow>,
+        val entryBooks: EntryBooks = EntryBooks(),
     ) : ReadingOrderContents
 }
 
@@ -55,13 +66,17 @@ internal data class OrderSeries(
     val sections: List<SeriesBookSection>,
     val places: Map<BookId, BookPlaceUi>,
     val hasSubSeries: Boolean,
-)
+) {
+    val books: Map<BookId, BookListItem> = sections.flatMap { it.books }.associateBy { it.id }
+}
 
 /** Order [orderId] and its books, live, for as long as [access] lets the reader change it. */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal fun observeReadingOrderContents(
     orderId: ReadingOrderId,
     readingOrders: ReadingOrderRepository,
     seriesRepository: SeriesRepository,
+    bookRepository: BookRepository,
     access: Flow<ReadingOrderAccess>,
 ): Flow<ReadingOrderContents> {
     val editable: Flow<EditableOrder?> =
@@ -69,7 +84,11 @@ internal fun observeReadingOrderContents(
             all.orders
                 .firstOrNull { it.id == orderId && reader.mayEdit(it) }
                 ?.let { order ->
-                    EditableOrder(order, isFollowed = all.choices.values.any { it.readingOrderIdOrNull() == orderId })
+                    EditableOrder(
+                        order = order,
+                        isFollowed = all.choices.values.any { it.readingOrderIdOrNull() == orderId },
+                        readableBooks = all.readableBooks,
+                    )
                 }
         }.distinctUntilChanged()
 
@@ -80,18 +99,23 @@ internal fun observeReadingOrderContents(
             emit(ReadingOrderContents.Gone)
         } else {
             emitAll(
-                combine(editable, observeOrderSeries(seriesId, seriesRepository)) { current, series ->
-                    if (current == null || series == null) {
-                        ReadingOrderContents.Gone
-                    } else {
-                        ReadingOrderContents.Open(
-                            order = current.order,
-                            isFollowed = current.isFollowed,
-                            series = series,
-                            rows = current.order.rowsFrom(series),
-                        )
-                    }
-                },
+                combine(editable, observeOrderSeries(seriesId, seriesRepository), ::Pair)
+                    .flatMapLatest { [current, series] ->
+                        if (current == null || series == null) {
+                            flowOf(ReadingOrderContents.Gone)
+                        } else {
+                            val entries = current.visibleEntries(series)
+                            bookRepository.observeEntryBooks(entries, ofSeries = series.books.keys).map { entryBooks ->
+                                ReadingOrderContents.Open(
+                                    order = current.order,
+                                    isFollowed = current.isFollowed,
+                                    series = series,
+                                    rows = entries.toRows(series, entryBooks),
+                                    entryBooks = entryBooks,
+                                )
+                            }
+                        }
+                    },
             )
         }
     }
@@ -100,7 +124,15 @@ internal fun observeReadingOrderContents(
 private data class EditableOrder(
     val order: ReadingOrder,
     val isFollowed: Boolean,
-)
+    val readableBooks: Set<BookId>,
+) {
+    /**
+     * The entries of the order whose book the reader can see. A part its book has become too short for is among them:
+     * here is where its chapters can be chosen again.
+     */
+    fun visibleEntries(series: OrderSeries): List<ReadingOrderEntry> =
+        order.entries.filter { it.bookId in series.books || it.bookId in readableBooks }
+}
 
 private fun observeOrderSeries(
     seriesId: SeriesId,
@@ -123,17 +155,11 @@ private fun observeOrderSeries(
         )
     }
 
-private fun ReadingOrder.rowsFrom(series: OrderSeries): List<OrderedBookRow> {
-    val books = series.sections.flatMap { it.books }.associateBy { it.id }
-    return entries
-        // Part of a book is not that book: never list it as one.
-        .filterIsInstance<ReadingOrderEntry.WholeBook>()
-        .mapNotNull { entry ->
-            val book = books[entry.bookId] ?: return@mapNotNull null
-            val place = series.places[entry.bookId] ?: return@mapNotNull null
-            OrderedBookRow(entryId = entry.id.value, number = 0, book = book, place = place)
-        }.numbered()
-}
+private fun List<ReadingOrderEntry>.toRows(
+    series: OrderSeries,
+    entryBooks: EntryBooks,
+): List<OrderedBookRow> =
+    mapNotNull { entryBooks.rowOf(it, number = 0, books = series.books, places = series.places) }.numbered()
 
 /**
  * These rows in the sequence [entryIds] gives, by the rule a save follows: one it doesn't name, which another device

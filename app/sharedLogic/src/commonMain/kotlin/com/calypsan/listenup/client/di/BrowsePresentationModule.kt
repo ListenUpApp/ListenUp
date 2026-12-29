@@ -39,6 +39,7 @@ internal val seriesPresentationModule =
             SeriesDetailViewModel(
                 seriesRepository = get<SeriesRepository>(),
                 readingOrderRepository = get(),
+                bookRepository = get(),
                 imageRepository = get(),
                 playbackPositionRepository = get(),
                 permissionsRepository = get(),
@@ -54,6 +55,7 @@ internal val seriesPresentationModule =
             ReadingOrderEditorViewModel(
                 orderId = params.get(),
                 readingOrderRepository = get(),
+                bookRepository = get(),
                 seriesRepository = get<SeriesRepository>(),
                 userRepository = get(),
                 permissionsRepository = get(),

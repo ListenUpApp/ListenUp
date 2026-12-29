@@ -24,14 +24,19 @@ class PartNamingTest :
         test("chapter numbers are a range, or one number, as the book page shows them") {
             val chapters = List(4) { chapter("Tale $it") }
 
-            chapters.shownChapterNumbers(first = 1, last = 3) shouldBe "2–4"
-            chapters.shownChapterNumbers(first = 2, last = 2) shouldBe "3"
+            chapters.shownChapterNumbers(first = 1, last = 3) shouldBe ShownChapters(2, 4)
+            chapters.shownChapterNumbers(first = 2, last = 2) shouldBe ShownChapters(3, 3)
+        }
+
+        test("a range reads as one, and a single chapter as its number") {
+            ShownChapters(first = 2, last = 4).label shouldBe "2–4"
+            ShownChapters(first = 3, last = 3).label shouldBe "3"
         }
 
         test("a merged track at the start is passed over, and one on its own has no number") {
             val chapters = [chapter("Credits"), chapter("Lucky Tom", part = "Lucky Tom"), chapter("Smoke"), chapter("Ash")]
 
-            chapters.shownChapterNumbers(first = 1, last = 3) shouldBe "2–3"
+            chapters.shownChapterNumbers(first = 1, last = 3) shouldBe ShownChapters(2, 3)
             chapters.shownChapterNumbers(first = 1, last = 1).shouldBeNull()
         }
 
@@ -39,7 +44,7 @@ class PartNamingTest :
             val chapters = [chapter("One"), chapter("Two"), chapter("One again", book = "Winter Tales"), chapter("Two again")]
 
             chapters.shownChapterNumbers(first = 1, last = 3).shouldBeNull()
-            chapters.shownChapterNumbers(first = 2, last = 3) shouldBe "1–2"
+            chapters.shownChapterNumbers(first = 2, last = 3) shouldBe ShownChapters(1, 2)
         }
 
         test("the suggested name is the first chapter's, without a part number and year before it") {
