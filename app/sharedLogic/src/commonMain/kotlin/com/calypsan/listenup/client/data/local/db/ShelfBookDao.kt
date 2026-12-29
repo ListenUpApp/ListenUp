@@ -37,23 +37,31 @@ internal interface ShelfBookDao {
     suspend fun findById(id: String): ShelfBookEntity?
 
     /**
-     * Return the junction row for the natural `(shelfId, bookId)` pair, or null if absent.
+     * Return the junction row for the natural `(shelfId, bookId)` pair, or null if absent. A live row
+     * comes before a removed one, should the pair have both.
      *
      * Unlike `collection_books`/`book_tags`/`book_moods` (whose Room primary key IS the natural
      * pair), `shelf_books`' primary key is its opaque wire [ShelfBookEntity.id] (SERVER-SYNC-04).
      * A client-minted id and a later server-echoed id for the SAME pair are therefore different
      * primary keys — [com.calypsan.listenup.client.data.sync.domains.ShelfBookMirrorApply.upsert]
-     * uses this lookup to reconcile the two into one row instead of leaving a duplicate.
+     * reconciles the two into one row through [deleteOthersOfPair] instead of leaving a duplicate.
      */
-    @Query("SELECT * FROM shelf_books WHERE shelfId = :shelfId AND bookId = :bookId LIMIT 1")
+    @Query(
+        "SELECT * FROM shelf_books WHERE shelfId = :shelfId AND bookId = :bookId " +
+            "ORDER BY deletedAt IS NOT NULL LIMIT 1",
+    )
     suspend fun findByShelfAndBook(
         shelfId: String,
         bookId: String,
     ): ShelfBookEntity?
 
-    /** Hard-delete a junction row by its synthetic [id] — used to collapse a duplicate (see [findByShelfAndBook]). */
-    @Query("DELETE FROM shelf_books WHERE id = :id")
-    suspend fun deleteById(id: String)
+    /** Hard-delete every row of the pair but the one with [id], so the pair has one row (see [findByShelfAndBook]). */
+    @Query("DELETE FROM shelf_books WHERE shelfId = :shelfId AND bookId = :bookId AND id != :id")
+    suspend fun deleteOthersOfPair(
+        shelfId: String,
+        bookId: String,
+        id: String,
+    )
 
     /**
      * The highest [sortOrder][ShelfBookEntity.sortOrder] among the shelf's live junction rows, or

@@ -62,15 +62,12 @@ internal class ShelfBookMirrorApply(
      * optimistic add mints its own id before any server round-trip (see
      * `ShelfRepositoryImpl.addBooksToShelf`); if the server's later Created echo carries a
      * DIFFERENT id for the SAME `(shelfId, bookId)` pair, a plain `@Upsert` would leave both rows —
-     * the stale client-minted one orphaned forever. Reconcile first: an existing row for the pair
+     * the stale client-minted one orphaned forever. Reconcile first: every row for the pair
      * with a different id is deleted before the incoming payload is upserted, so the pair converges
      * on exactly one row.
      */
     override suspend fun upsert(payload: ShelfBookSyncPayload) {
-        val existing = database.shelfBookDao().findByShelfAndBook(payload.shelfId, payload.bookId)
-        if (existing != null && existing.id != payload.id) {
-            database.shelfBookDao().deleteById(existing.id)
-        }
+        database.shelfBookDao().deleteOthersOfPair(payload.shelfId, payload.bookId, id = payload.id)
         database.shelfBookDao().upsert(
             ShelfBookEntity(
                 id = payload.id,
