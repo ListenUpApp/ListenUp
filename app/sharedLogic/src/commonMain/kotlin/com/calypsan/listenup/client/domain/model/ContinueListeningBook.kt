@@ -14,7 +14,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * @property narratedByAi whether an AI voice reads it; the book then names no narrator.
  * @property lastPlayedAtMs when the reader last played it, epoch ms (the position's lastPlayedAt, else its updatedAt).
  * @property isDownloaded every file is on this device, so it plays with no server.
- * @property part the part of the book the reader is in, when that is what they were listening to; null for the book.
+ * @property part the part of the book the reader is in, when that is what they were listening to; null for the book. A
+ *   card then stands for the part and draws the `shown…` values; the others are always the book's.
  */
 data class ContinueListeningBook(
     val bookId: String,
@@ -56,7 +57,29 @@ data class ContinueListeningBook(
     val timeRemainingFormatted: String
         get() = formatDuration(timeRemainingMs)
 
+    /** What a card goes by: the name of the [part] the reader is in, or the book's title. */
+    val shownTitle: String
+        get() = part?.let { it.part.name } ?: title
+
+    /** How far through what [shownTitle] names, `0..1`, for the bar. */
+    val shownProgress: Float
+        get() = part?.run { percent / WHOLE } ?: progress
+
+    /** The percent to print of what [shownTitle] names. */
+    val shownPercent: Int
+        get() = part?.percent ?: progressPercent
+
+    /** What is left of what [shownTitle] names. */
+    val shownRemainingMs: Long
+        get() = part?.remainingMs ?: timeRemainingMs
+
+    /** [shownRemainingMs] in the words of [timeRemainingFormatted]. */
+    val shownTimeLeft: String
+        get() = formatDuration(shownRemainingMs)
+
     companion object {
+        private const val WHOLE = 100f
+
         /**
          * Format milliseconds into human-readable duration.
          */
