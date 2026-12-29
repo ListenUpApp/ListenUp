@@ -54,7 +54,7 @@
         android:theme="@style/Theme.ListenUp"
         android:networkSecurityConfig="@xml/network_security_config"
         android:enableOnBackInvokedCallback="true"
-        android:banner="@drawable/tv_banner">
+        android:banner="@mipmap/tv_banner">
         <activity
             android:exported="true"
             android:name="com.calypsan.listenup.client.MainActivity"
