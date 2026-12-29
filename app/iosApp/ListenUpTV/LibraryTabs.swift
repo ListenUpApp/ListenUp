@@ -9,6 +9,7 @@ struct LibraryTabs: View {
 
     @State private var person = PersonObserver()
     @State private var places = LibraryPlaces()
+    @State private var bookMenu = BookMenuObserver()
     @State private var player = TelevisionPlayer.current
 
     var body: some View {
@@ -77,6 +78,7 @@ struct LibraryTabs: View {
         .fullScreenCover(isPresented: $player.isOpen) { PlayerView(player: player).background(.black) }
         .signInAgain(isPresented: $player.isSigningIn, isSignedOut: isSignedOut)
         .environment(places)
+        .environment(bookMenu)
         .onChange(of: places.place) { before, now in
             guard now == .nowPlaying else { return }
             places.place = before

@@ -23,12 +23,15 @@ struct ContributorPageView: View {
 /// The books on one shelf, in the order they were put there.
 struct ShelfPageView: View {
     @State private var observer: ShelfPageObserver
+    @Environment(BookMenuObserver.self) private var menu
 
     init(shelfId: String) { _observer = State(initialValue: ShelfPageObserver(shelfId: shelfId)) }
 
     var body: some View {
         // Coming back from a book that was just taken off the shelf reads it again.
-        BooksPageView(state: observer.state) { observer.load() }.onAppear { observer.load() }
+        BooksPageView(state: observer.state) { observer.load() }
+            .onAppear { observer.load() }
+            .onChange(of: menu.shelfVisits) { observer.load() }
     }
 }
 

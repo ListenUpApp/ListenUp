@@ -21,6 +21,7 @@ struct BookTile: View {
                 .lineLimit(1)
         }
         .buttonStyle(.borderless)
+        .bookMenu(book)
         .accessibilityLabel(CoverAccessibility.label(title: book.title, author: line) ?? "")
         .accessibilityValue(status?.lastLine ?? "")
     }
