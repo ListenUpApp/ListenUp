@@ -61,3 +61,42 @@ struct PlayerPageTests {
             == ["star.fill", "star.fill", "star.leadinghalf.filled", "star", "star"])
     }
 }
+
+struct ChapterPlaceTests {
+    private var lines: [ChapterLineValue] {
+        var lines = (0..<5).map {
+            ChapterLineValue(id: "\($0)", number: $0 + 1, title: "\($0)", durationMs: 1, startMs: 0)
+        }
+        lines[0].book = "The War of the Worlds"
+        lines[0].part = BookPartHeader(title: "Part One", chapterId: "0", chapterCount: 2, durationMs: 1)
+        lines[2].part = BookPartHeader(
+            title: "Part Two", chapterId: "2", chapterCount: 0, durationMs: 1, mergedIndex: 2
+        )
+        lines[3].book = "The Time Machine"
+        return lines
+    }
+
+    @Test func itSaysTheBookAndPartAndCountsOnlyThatBook() throws {
+        let place = try #require(ChapterPlace(of: "1", in: lines))
+        #expect(place.book == "The War of the Worlds")
+        #expect(place.part == "Part One")
+        #expect(place.total == 3)
+    }
+
+    @Test func aNewBookLeavesTheLastOnesPartBehind() throws {
+        let place = try #require(ChapterPlace(of: "4", in: lines))
+        #expect(place.book == "The Time Machine")
+        #expect(place.part == nil)
+        #expect(place.total == 2)
+    }
+
+    @Test func aBookWithoutHeadingsHasOnlyItsCount() throws {
+        let plain = (0..<3).map {
+            ChapterLineValue(id: "\($0)", number: $0 == 1 ? nil : $0, title: "", durationMs: 1, startMs: 0)
+        }
+        let place = try #require(ChapterPlace(of: "2", in: plain))
+        #expect(place.book == nil && place.part == nil)
+        #expect(place.total == 2)
+        #expect(ChapterPlace(of: "9", in: plain) == nil)
+    }
+}

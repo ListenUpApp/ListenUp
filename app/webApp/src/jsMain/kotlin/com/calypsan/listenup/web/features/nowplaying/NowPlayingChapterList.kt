@@ -60,6 +60,7 @@ internal fun NowPlayingChapterList(
     var showsBack by remember { mutableStateOf(false) }
     var lastCurrent by remember { mutableStateOf<Int?>(null) }
     val current by rememberUpdatedState(currentIndex)
+    val inBook = rows.any { it.book != null }
 
     LaunchedEffect(currentIndex) {
         awaitAnimationFrame()
@@ -98,7 +99,11 @@ internal fun NowPlayingChapterList(
             Ol(attrs = { classes("np-rows") }) {
                 rows.forEach { row ->
                     key(row.index) {
-                        ChapterRow(row, row.index == currentIndex, chapterRemainingMs, chapterFraction, onPick)
+                        Li {
+                            UnderHeadings(row, inBook) {
+                                ChapterRow(row, row.index == currentIndex, chapterRemainingMs, chapterFraction, onPick)
+                            }
+                        }
                     }
                 }
             }
@@ -121,27 +126,32 @@ private fun ChapterRow(
     chapterFraction: Float,
     onPick: (Int) -> Unit,
 ) {
-    Li {
-        Button(attrs = {
-            classes("np-row")
-            if (isCurrent) {
-                classes("on")
-                attr("aria-current", "true")
-            }
-            attr("type", "button")
-            row.number?.let { attr("data-n", it.toString()) }
-            attr("aria-label", PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs))
-            onClick { onPick(row.index) }
-        }) {
+    val part = row.partItHeads()
+    val now: @Composable () -> Unit = {
+        Span(attrs = { classes("np-row-now") }) {
+            ChapterBar(chapterFraction)
+            Text(NowPlayingWords.playingLeft(chapterRemainingMs))
+        }
+    }
+    Button(attrs = {
+        classes("np-row")
+        if (part != null) classes("np-row-part")
+        if (isCurrent) {
+            classes("on")
+            attr("aria-current", "true")
+        }
+        attr("type", "button")
+        row.number?.let { attr("data-n", it.toString()) }
+        attr("aria-label", PlayerSheetWords.chapterRowLabel(row, isCurrent, chapterRemainingMs))
+        onClick { onPick(row.index) }
+    }) {
+        if (part != null) {
+            PartWords(part, now.takeIf { isCurrent })
+        } else {
             Span(attrs = { classes("np-row-n") }) { Text(row.number?.toString().orEmpty()) }
             Span(attrs = { classes("np-row-main") }) {
                 Span(attrs = { classes("np-row-t") }) { Text(row.title) }
-                if (isCurrent) {
-                    Span(attrs = { classes("np-row-now") }) {
-                        ChapterBar(chapterFraction)
-                        Text(NowPlayingWords.playingLeft(chapterRemainingMs))
-                    }
-                }
+                if (isCurrent) now()
             }
             Span(attrs = { classes("np-row-d") }) {
                 Text(DurationFormatter.minutesSecondsClock(row.durationMs.milliseconds))

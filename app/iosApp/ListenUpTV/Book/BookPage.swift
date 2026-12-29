@@ -68,8 +68,9 @@ struct ChapterStop: Identifiable, Equatable {
     let startMs: Int64
     let durationMs: Int64
     var isCurrent = false
-    /// What begins over it: a book, or a part of one.
-    var headings: [String] = []
+    /// What begins with it: a book, and a part of one. A part with a merged track is this chapter.
+    var book: String?
+    var part: BookPartHeader?
 
     /// The chapters as the book's page lists them everywhere: by the shared outline when the book has parts.
     static func stops(of chapters: [ChapterStop], outline: [BookOutlineRow]?) -> [ChapterStop] {
@@ -80,25 +81,24 @@ struct ChapterStop: Identifiable, Equatable {
                 return stop
             }
         }
-        var headings: [String] = []
+        var book: String?
+        var opening: BookPartHeader?
         return outline.compactMap { row in
             var stop: ChapterStop?
             switch row {
-            case .book(let title, _): headings.append(title)
+            case .book(let title, _): book = title
             case .part(let part):
-                if let index = part.mergedIndex {
-                    stop = chapters[index]
-                    stop?.title = part.title
-                } else {
-                    headings.append(part.title)
-                }
+                opening = part
+                stop = part.mergedIndex.map { chapters[$0] }
             case .chapter(let index, let number):
                 stop = chapters[index]
                 stop?.number = number
             }
             guard stop != nil else { return nil }
-            stop?.headings = headings
-            headings = []
+            stop?.book = book
+            stop?.part = opening
+            book = nil
+            opening = nil
             return stop
         }
     }

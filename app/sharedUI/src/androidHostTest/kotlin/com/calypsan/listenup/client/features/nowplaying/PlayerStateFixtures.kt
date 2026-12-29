@@ -1,5 +1,9 @@
 package com.calypsan.listenup.client.features.nowplaying
 
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
+import com.calypsan.listenup.client.domain.chapter.toChapterOutline
+import com.calypsan.listenup.client.domain.model.Chapter
+import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SleepTimerState
 import com.calypsan.listenup.client.presentation.player.AudioSource
@@ -165,6 +169,53 @@ internal fun bookChapterRows(current: Int): List<PlayerChapterRow> {
         ).also { start += durations[index] }
     }
 }
+
+/** The rows the player has for [chapters], each with the headings that begin there. */
+internal fun playerRows(
+    chapters: List<Chapter>,
+    current: Int,
+): List<PlayerChapterRow> {
+    val outline = chapters.toChapterOutline()
+    val books = outline.filterIsInstance<ChapterOutlineRow.BookHeader>().associateBy { it.chapterId }
+    val parts = outline.filterIsInstance<ChapterOutlineRow.PartHeader>().associateBy { it.chapterId }
+    val numbers = ChapterNumbers.of(chapters)
+    return chapters.mapIndexed { index, chapter ->
+        PlayerChapterRow(
+            index = index,
+            number = numbers.numberAt(index),
+            title = chapter.title,
+            startMs = chapter.startTime,
+            durationMs = chapter.duration,
+            isCurrent = index == current,
+            book = books[chapter.id],
+            part = parts[chapter.id],
+        )
+    }
+}
+
+/** Two books in one, with every kind of heading: a part named over its chapters, and one that is its own track. */
+internal val omnibusChapters: List<Chapter> =
+    [
+        chapter(0, "Eve of the War", bookTitle = "The War of the Worlds", partTitle = "Part One"),
+        chapter(1, "Falling Star"),
+        chapter(2, "Part Two", partTitle = "Part Two"),
+        chapter(3, "Under Foot"),
+        chapter(4, "Introduction", bookTitle = "The Time Machine"),
+    ]
+
+private fun chapter(
+    index: Int,
+    title: String,
+    bookTitle: String? = null,
+    partTitle: String? = null,
+) = Chapter(
+    id = "c$index",
+    title = title,
+    duration = 600_000L,
+    startTime = index * 600_000L,
+    partTitle = partTitle,
+    bookTitle = bookTitle,
+)
 
 /**
  * The fixture book playing chapter [current] (zero-based) of its 75 [bookChapterRows], for the wide screen's tests.

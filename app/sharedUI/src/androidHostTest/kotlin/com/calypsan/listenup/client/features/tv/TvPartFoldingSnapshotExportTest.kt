@@ -9,8 +9,9 @@ import com.calypsan.listenup.client.domain.chapter.ChapterNumbers
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.nowplaying.chapteredState
+import com.calypsan.listenup.client.features.nowplaying.omnibusChapters
+import com.calypsan.listenup.client.features.nowplaying.playerRows
 import com.calypsan.listenup.client.features.serversupport.savePicture
-import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
 import com.calypsan.listenup.client.presentation.player.PlayingPartUiState
 import com.calypsan.listenup.client.presentation.player.PlayerProgress
 import org.junit.Assume.assumeTrue
@@ -82,6 +83,9 @@ class TvPartFoldingSnapshotExportTest(
     @Test
     fun playerOnAChapter() = playerPanel("06-player-on-a-chapter", currentIndex = 3)
 
+    @Test
+    fun playerOfSeveralBooks() = playerPanel("07-player-several-books", currentIndex = 1, tracks = omnibusChapters)
+
     private fun bookPanel(
         name: String,
         tracks: List<Chapter>,
@@ -93,6 +97,7 @@ class TvPartFoldingSnapshotExportTest(
     private fun playerPanel(
         name: String,
         currentIndex: Int,
+        tracks: List<Chapter> = this.tracks,
     ) {
         val numbers = ChapterNumbers.of(tracks)
         val playing = chapteredState()
@@ -105,17 +110,7 @@ class TvPartFoldingSnapshotExportTest(
                         total = numbers.countAt(currentIndex),
                         title = tracks[currentIndex].title,
                     ),
-                chapters =
-                    tracks.mapIndexed { index, each ->
-                        PlayerChapterRow(
-                            index = index,
-                            number = numbers.numberAt(index),
-                            title = each.title,
-                            startMs = each.startTime,
-                            durationMs = each.duration,
-                            isCurrent = index == currentIndex,
-                        )
-                    },
+                chapters = playerRows(tracks, currentIndex),
             )
         val at = PlayerProgress(0L, tracks[currentIndex].duration, 0L, tracks.sumOf { it.duration })
         picture(name) {

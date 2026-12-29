@@ -2,6 +2,9 @@ package com.calypsan.listenup.web.features.nowplaying
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
+import com.calypsan.listenup.client.domain.chapter.toChapterOutline
+import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
 import com.calypsan.listenup.web.ViewportFrame
 import com.calypsan.listenup.web.ViewportFrames
@@ -95,6 +98,39 @@ class NowPlayingChapterListTest :
             lefts.distinct().size shouldBe 1
             (frame.row(1) as HTMLButtonElement).click()
             picked shouldBe [1]
+        }
+
+        test("a book is a heading over its first chapter, and a part one level below it, neither of them a control") {
+            val frame = list(headedRows(), current = 1)
+
+            val book = frame.find("h3.bd-book")
+            book.textContent shouldBe "The War of the Worlds"
+            val part = frame.find("h4.bd-part")
+            part.textContent.orEmpty() shouldContain "Part One"
+            part.querySelector("button") shouldBe null
+            (part.getBoundingClientRect().bottom <= frame.row(0).getBoundingClientRect().top) shouldBe true
+            frame.findAll(".np-row").size shouldBe 3
+        }
+
+        test("a part's own track is the button in its heading, and picking it plays it") {
+            val picked = mutableListOf<Int>()
+            val frame = list(headedRows(), current = 0, onPick = { picked += it })
+
+            val row = frame.find("h4.bd-part .np-row")
+            row.getAttribute("aria-label") shouldBe "Play from Part Two, 1 chapter, 20 minutes"
+            // Its name has the row's width, not the narrow column of the numbers: one line, as Part One's is.
+            val names = frame.findAll(".bd-part-t").map { it.getBoundingClientRect().height }
+            (names.max() < names.min() * 1.5) shouldBe true
+            (row as HTMLButtonElement).click()
+            picked shouldBe [2]
+        }
+
+        test("while a part's own track plays, its heading says so and shows how far through it is") {
+            val frame = list(headedRows(), current = 2, chapterRemainingMs = 511_000)
+
+            val row = frame.find("h4.bd-part .np-row.on")
+            row.getAttribute("aria-label") shouldBe "Part Two, now playing, 8 minutes left"
+            row.textContent.orEmpty() shouldContain "Playing · 8m left"
         }
 
         test("the list is headed Chapters, with how many and how long, and the heading is not a tab stop") {
@@ -213,3 +249,30 @@ private const val DESKTOP_HEIGHT = 900
 private const val EDGE_PX = 0.5
 private const val SCROLL_TIMEOUT_MS = 2_000L
 private const val POLL_MS = 16L
+
+/** Two chapters in the first part of a book of an omnibus, then the second part's own track. */
+internal fun headedRows(): List<PlayerChapterRow> {
+    val tracks =
+        listOf(
+            Chapter(id = "c0", title = "Eve of the War", duration = 600_000, startTime = 0, partTitle = "Part One", bookTitle = WAR),
+            Chapter(id = "c1", title = "Falling Star", duration = 600_000, startTime = 600_000),
+            Chapter(id = "c2", title = "Part Two", duration = 600_000, startTime = 1_200_000, partTitle = "Part Two"),
+            Chapter(id = "c3", title = "Under Foot", duration = 600_000, startTime = 1_800_000),
+        )
+    val outline = tracks.toChapterOutline()
+    val part = outline.filterIsInstance<ChapterOutlineRow.PartHeader>().associateBy { it.chapterId }
+    return tracks.take(3).mapIndexed { index, track ->
+        PlayerChapterRow(
+            index = index,
+            number = (index + 1).takeIf { index < 2 },
+            title = track.title,
+            startMs = track.startTime,
+            durationMs = track.duration,
+            isCurrent = false,
+            book = outline.filterIsInstance<ChapterOutlineRow.BookHeader>().firstOrNull { it.chapterId == track.id },
+            part = part[track.id],
+        )
+    }
+}
+
+private const val WAR = "The War of the Worlds"

@@ -40,9 +40,10 @@ struct BookPageTests {
             outline: [.chapter(index: 0, number: 1), .book(title: "Book One", chapterId: "1"), .part(part),
                       .chapter(index: 1, number: 1), .part(merged)]
         )
-        #expect(stops.map(\.headings) == [[], ["Book One", "Part I"], []])
+        #expect(stops.map(\.book) == [nil, "Book One", nil])
+        #expect(stops.map(\.part) == [nil, part, merged])
         #expect(stops.map(\.number) == [1, 1, nil])
-        #expect(stops.map(\.title) == ["0", "1", "Coda"])
+        #expect(stops.map(\.title) == ["0", "1", "2"])
     }
 
     @Test func withoutAnOutlineTheyAreNumberedInOrder() {

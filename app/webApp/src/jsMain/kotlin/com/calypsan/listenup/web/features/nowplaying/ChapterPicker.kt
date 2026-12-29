@@ -54,11 +54,12 @@ internal fun ChapterPicker(
         onDismiss = onDismiss,
     ) {
         val current = remember { RowNode() }
+        val inBook = chapters.any { it.book != null }
         P(attrs = { classes("chap-sum") }) { Text(PlayerSheetWords.chaptersSummary(chapters, bookDurationMs)) }
         Div(attrs = { classes("chap-list") }) {
             chapters.forEach { chapter ->
                 key(chapter.startMs) {
-                    ChapterRow(chapter, chapterRemainingMs, current, onPick)
+                    UnderHeadings(chapter, inBook) { ChapterRow(chapter, chapterRemainingMs, current, onPick) }
                 }
             }
         }
@@ -89,8 +90,13 @@ private fun ChapterRow(
     onPick: (Int) -> Unit,
 ) {
     val isCurrent = chapter.isCurrent
+    val part = chapter.partItHeads()
+    val now: @Composable () -> Unit = {
+        Span(attrs = { classes("chap-now") }) { Text(NowPlayingWords.playingLeft(chapterRemainingMs)) }
+    }
     Button(attrs = {
         classes("chap-row")
+        if (part != null) classes("chap-row-part")
         if (isCurrent) classes("on")
         attr("type", "button")
         // `aria-current`, not just a class: the highlight is information, and a class alone says nothing to a reader
@@ -105,16 +111,18 @@ private fun ChapterRow(
             }
         }
     }) {
-        Span(attrs = { classes("chap-n") }) { Text(chapter.number?.toString().orEmpty()) }
-        Span(attrs = { classes("chap-tx") }) {
-            Span(attrs = { classes("chap-t") }) { Text(chapter.title) }
-            if (isCurrent) {
-                Span(
-                    attrs = { classes("chap-now") },
-                ) { Text(NowPlayingWords.playingLeft(chapterRemainingMs)) }
+        if (part != null) {
+            PartWords(part, now.takeIf { isCurrent })
+        } else {
+            Span(attrs = { classes("chap-n") }) { Text(chapter.number?.toString().orEmpty()) }
+            Span(attrs = { classes("chap-tx") }) {
+                Span(attrs = { classes("chap-t") }) { Text(chapter.title) }
+                if (isCurrent) now()
+            }
+            Span(attrs = { classes("chap-dur") }) {
+                Text(DurationFormatter.playbackClock(chapter.durationMs.milliseconds))
             }
         }
-        Span(attrs = { classes("chap-dur") }) { Text(DurationFormatter.playbackClock(chapter.durationMs.milliseconds)) }
     }
 }
 

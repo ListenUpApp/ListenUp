@@ -101,6 +101,20 @@ class ChapterPickerTest :
             host.closeDialogs()
         }
 
+        test("books and parts are headings, and a part's own track is the row in its heading") {
+            var picked: Int? = null
+            val host = picker(chapters = headedRows(), onPick = { picked = it })
+
+            host.querySelector("h3.bd-book")?.textContent shouldBe "The War of the Worlds"
+            host.querySelectorAll("h4.bd-part").length shouldBe 2
+            host.querySelectorAll(".chap-row").length shouldBe 3
+            val part = host.querySelector("h4.bd-part .chap-row") as HTMLElement
+            part.getAttribute("aria-label") shouldBe "Play from Part Two, 1 chapter, 20 minutes"
+            part.click()
+            picked shouldBe 2
+            host.closeDialogs()
+        }
+
         test("the chapter being listened to is marked, and says so to a screen reader") {
             // `aria-current` rather than a class alone: the highlight is information, and a class
             // says nothing to a reader who cannot see it.

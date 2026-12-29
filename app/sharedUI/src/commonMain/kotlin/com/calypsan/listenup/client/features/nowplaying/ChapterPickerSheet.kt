@@ -11,13 +11,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.design.theme.Spacing
-import com.calypsan.listenup.client.features.nowplaying.components.PlayerChapterRow
+import com.calypsan.listenup.client.features.nowplaying.components.PlayerChapterItem
 import com.calypsan.listenup.client.design.components.AdaptiveSheet
 import com.calypsan.listenup.client.features.nowplaying.components.centreOn
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow as ChapterRowState
@@ -36,7 +36,7 @@ internal fun chapterRowTag(index: Int): String = "player-chapter-$index"
 
 /**
  * The Chapters sheet: "Chapters" over "75 chapters · 45h 30m", then every
- * chapter as a [PlayerChapterRow], opening centred on the one playing once the sheet has laid
+ * chapter as a [PlayerChapterItem], opening centred on the one playing once the sheet has laid
  * out. A tap plays from that chapter and closes the sheet (the view model closes it). Adaptive sheet/dialog
  * via [AdaptiveSheet]; the list scrolls itself, so the scaffold does not.
  *
@@ -53,6 +53,7 @@ fun ChapterPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val isOmnibus = remember(chapters) { chapters.any { it.book != null } }
     val currentPosition = chapters.indexOfFirst { it.isCurrent }
     LaunchedEffect(Unit) {
         if (currentPosition < 0) return@LaunchedEffect
@@ -83,10 +84,9 @@ fun ChapterPickerSheet(
                 ->
                 chapter.index
             }, contentType = { _, _ -> "chapter" }) { _, chapter ->
-                PlayerChapterRow(
-                    number = chapter.number,
-                    title = chapter.title,
-                    durationLabel = DurationFormatter.playbackClock(chapter.durationMs.milliseconds),
+                PlayerChapterItem(
+                    chapter = chapter,
+                    isOmnibus = isOmnibus,
                     isCurrent = chapter.isCurrent,
                     playingLeft = playingLeft.takeIf { chapter.isCurrent },
                     onClick = { onChapterSelected(chapter.index) },

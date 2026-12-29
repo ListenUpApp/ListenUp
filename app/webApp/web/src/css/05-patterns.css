@@ -203,6 +203,19 @@
 .chap-dur { flex-shrink: 0; font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .chap-row.on .chap-n, .chap-row.on .chap-dur { color: var(--on-coral); }
 
+/* Parts and books in the player's two lists: the book page's headings (.bd-book, .bd-part, 06-shell.css), ruled across
+   the list. A part's own track is its heading's button, filled like any row while it plays. */
+.np-list .bd-book, .chap-list .bd-book { margin-top:var(--sp-24); padding-inline:var(--sp-12); }
+.chap-list .bd-part { margin-inline:0; padding-inline:var(--sp-12); }
+.np-list .bd-part { margin-inline:calc(-1 * var(--sp-4)); padding-inline:var(--sp-16); }
+.np-rows > li:first-child > :first-child, .chap-list > :first-child { margin-top:0; border-top:0; }
+.np-list .bd-part:has(.np-row-part), .chap-list .bd-part:has(.chap-row-part) { padding:var(--sp-4) 0 0; }
+.np-list .bd-part:has(.np-row-part) { padding-inline:var(--sp-4); }
+.np-row.np-row-part, .chap-row.chap-row-part { display:flex; flex-wrap:wrap; align-items:baseline; align-content:center; gap:var(--sp-4) var(--sp-12); }
+.np-row-part .bd-part-t, .chap-row-part .bd-part-t { overflow-wrap:anywhere; }
+.np-row-part .np-row-now, .chap-row-part .chap-now { flex-basis:100%; }
+.on .bd-part-t, .on .bd-part-sub { color:inherit; }
+
 /* ---- sleep timer (PT1–PT8, `Sheets-WebPhone`) ---- */
 .sleep-dlg { max-width: 420px; width: min(420px, calc(100vw - 32px)); }
 /* End of chapter: first and largest, in the sleep gold (§3.9), saying which chapter and how long. */

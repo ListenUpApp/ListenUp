@@ -8,11 +8,49 @@ struct ChapterLineValue: Identifiable, Equatable {
     let title: String
     let durationMs: Int64
     let startMs: Int64
-    /// What begins over it: a book, or a part of one.
-    var headings: [String] = []
+    /// What begins with it: a book, and a part of one. A part with a merged track is this line.
+    var book: String?
+    var part: BookPartHeader?
+    /// What stands over it because of the reading order that plays: its story's name, or that the rest is before or after.
+    var note: String?
     var isInPart = false
 
     var name: String { number.map { "\($0). \(title)" } ?? title }
+
+    /// The part whose own track this line plays.
+    var ownPart: BookPartHeader? { part?.mergedIndex == nil ? nil : part }
+}
+
+/// Where a chapter is: in which book and part, and which of the book's it is.
+struct ChapterPlace: Equatable {
+    var book: String?
+    var part: String?
+    let number: Int?
+    /// How many numbered chapters its book has, as the numbers start again with each.
+    let total: Int
+
+    init?(of id: String, in lines: [ChapterLineValue]) {
+        guard let here = lines.firstIndex(where: { $0.id == id }) else { return nil }
+        let first = lines[...here].lastIndex { $0.book != nil } ?? 0
+        let next = lines[(here + 1)...].firstIndex { $0.book != nil } ?? lines.endIndex
+        book = lines[first].book
+        part = lines[first...here].last { $0.part != nil }?.part?.title
+        number = lines[here].number
+        total = lines[first..<next].count { $0.number != nil }
+    }
+}
+
+struct ChapterPlaceView: View {
+    let place: ChapterPlace
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            ForEach([place.book, place.part].compactMap { $0 }, id: \.self) { Text($0).lineLimit(2) }
+            if let number = place.number {
+                Text(String(localized: .tvPlaceOfAll(Int32(number), Int32(place.total)))).foregroundStyle(.secondary)
+            }
+        }
+    }
 }
 
 /// Every chapter, open on the one they are in, with the two before it in sight.
@@ -32,14 +70,7 @@ struct ChapterList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
                     ForEach(lines) { line in
-                        ForEach(line.headings, id: \.self) { heading in
-                            Text(heading)
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, Spacing.xl)
-                                .padding(.leading, Spacing.xxl)
-                                .accessibilityAddTraits(.isHeader)
-                        }
+                        headings(over: line)
                         row(line)
                     }
                 }
@@ -57,6 +88,41 @@ struct ChapterList: View {
         .onChange(of: focused) { onFocus(lines.first { $0.id == focused }) }
     }
 
+    /// The remote passes over them: only a part's own track can be chosen, and that is a row.
+    @ViewBuilder
+    private func headings(over line: ChapterLineValue) -> some View {
+        let isFirst = line.id == lines.first?.id
+        if let note = line.note {
+            Text(note)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .padding(.top, Spacing.xl)
+                .padding(.leading, Self.textInset)
+                .accessibilityAddTraits(.isHeader)
+        }
+        if let book = line.book {
+            Text(book)
+                .font(.title2.bold())
+                .lineLimit(2)
+                .padding(.top, isFirst ? 0 : Spacing.xxl)
+                .padding(.bottom, Spacing.xs)
+                .padding(.leading, Self.textInset)
+                .accessibilityAddTraits(.isHeader)
+        }
+        if let part = line.part, line.ownPart == nil {
+            PartWords(part: part)
+                .padding(.top, isFirst || line.book != nil ? 0 : Spacing.xl)
+                .padding(.bottom, Spacing.xs)
+                .padding(.leading, Self.textInset)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(part.spokenName)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// Level with the names in the rows.
+    private static let textInset = Spacing.m
+
     private func row(_ line: ChapterLineValue) -> some View {
         let isCurrent = line.id == currentId
         return Button { onChoose(line) } label: {
@@ -65,11 +131,15 @@ struct ChapterList: View {
                     PlayingBars(isPlaying: isPlaying)
                         .foregroundStyle(focused == line.id ? .black : Color(.brandCoral))
                 }
-                Text(line.name).lineLimit(2).multilineTextAlignment(.leading)
+                if let part = line.ownPart {
+                    PartWords(part: part, plays: !isCurrent || left == nil)
+                } else {
+                    Text(line.name).lineLimit(2).multilineTextAlignment(.leading)
+                }
                 Spacer(minLength: 40)
-                Text((isCurrent ? left : nil) ?? DurationFormatting.clock(ms: line.durationMs))
-                    .monospacedDigit()
-                    .opacity(0.7)
+                if let words = time(of: line, isCurrent: isCurrent) {
+                    Text(words).monospacedDigit().opacity(0.7)
+                }
             }
             .padding(.horizontal, Spacing.m)
             .padding(.vertical, Spacing.s)
@@ -82,8 +152,37 @@ struct ChapterList: View {
                 Rectangle().fill(Color(.brandCoral)).frame(width: 5).offset(x: -Spacing.m)
             }
         }
+        .accessibilityLabel(spokenName(of: line, isCurrent: isCurrent))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityAddTraits(line.ownPart == nil ? [] : .isHeader)
         .id(line.id)
+    }
+
+    /// What is left of the one that plays, or how long it is. A part says its own length under its name.
+    private func time(of line: ChapterLineValue, isCurrent: Bool) -> String? {
+        if isCurrent, let left { return left }
+        return line.ownPart == nil ? DurationFormatting.clock(ms: line.durationMs) : nil
+    }
+
+    private func spokenName(of line: ChapterLineValue, isCurrent: Bool) -> String {
+        [line.ownPart?.spokenName ?? line.name, time(of: line, isCurrent: isCurrent)]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// A part's name, with a mark when choosing it plays the part's own track, and how much is in it.
+private struct PartWords: View {
+    let part: BookPartHeader
+    var plays = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Spacing.s) {
+                Text(part.title).font(.headline.bold()).lineLimit(2).multilineTextAlignment(.leading)
+                if plays { Image(systemName: "play.fill").font(.caption).accessibilityHidden(true) }
+            }
+            Text(part.summary).font(.caption).opacity(0.7)
+        }
     }
 }
 
@@ -99,9 +198,8 @@ struct PlayingChaptersPage: View {
 
     var body: some View {
         SplitPage(book: observer.loadedBook, title: String(localized: "player.chapters"), wash: wash) {
-            if let number = observer.chapterNumber {
-                Text(String(localized: .tvPlaceOfAll(Int32(number), Int32(observer.totalChapters))))
-                    .foregroundStyle(.secondary)
+            if let place = ChapterPlace(of: String(observer.chapterIndex), in: lines) {
+                ChapterPlaceView(place: place)
             }
             if let note = leaving {
                 Text(note).font(.callout)
@@ -127,19 +225,21 @@ struct PlayingChaptersPage: View {
         return observer.chapterRows.map { row in
             ChapterLineValue(
                 id: row.id, number: row.number, title: row.title, durationMs: row.durationMs, startMs: row.startMs,
-                headings: heading(at: row.index, part: part, places: places),
+                book: row.book, part: row.part, note: note(over: row, part: part, places: places),
                 isInPart: places?.contains(row.index) ?? false
             )
         }
     }
 
-    private func heading(at index: Int, part: PartValue?, places: ClosedRange<Int>?) -> [String] {
-        guard let part, let places else { return [] }
-        return switch index {
-        case places.lowerBound: [part.name]
-        case 0: [String(localized: "part.before")]
-        case places.upperBound + 1: [String(localized: "part.after")]
-        default: []
+    /// Nothing where the book's own headings already say it.
+    private func note(over row: ChapterRowModel, part: PartValue?, places: ClosedRange<Int>?) -> String? {
+        guard let part, let places else { return nil }
+        let opens = [row.book, row.part?.title].compactMap { $0 }
+        return switch row.index {
+        case places.lowerBound: opens.contains(part.name) ? nil : part.name
+        case 0 where opens.isEmpty: String(localized: "part.before")
+        case places.upperBound + 1 where opens.isEmpty: String(localized: "part.after")
+        default: nil
         }
     }
 

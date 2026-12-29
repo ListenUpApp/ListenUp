@@ -14,6 +14,12 @@ struct CarPlayChapterRow: Equatable, Identifiable {
     var id: Int { index }
 }
 
+/// A run of chapters in the car's list, under the name of what they are in.
+struct CarPlayChapterSection: Equatable {
+    let title: String?
+    var rows: [CarPlayChapterRow]
+}
+
 /// Builds the chapter rows for the current book.
 enum CarPlayChapterRows {
     /// The player's own rows, an untitled chapter named by its number as the phone player does ("Chapter 1"), so the
@@ -22,6 +28,27 @@ enum CarPlayChapterRows {
         rows.map { row in
             CarPlayChapterRow(index: row.index, title: title(of: row), isCurrent: row.index == currentIndex)
         }
+    }
+
+    /// The same rows under the book and part they are in: a section for each, headed "The War of the Worlds · Part One".
+    /// A book without either is one section with no heading, and so is one with more of them than the car has room for.
+    static func sections(
+        _ rows: [ChapterRowModel], currentIndex: Int, maximumCount: Int = .max
+    ) -> [CarPlayChapterSection] {
+        var sections: [CarPlayChapterSection] = []
+        var book: String?
+        for (model, row) in zip(rows, chapters(rows, currentIndex: currentIndex)) {
+            if let title = model.book { book = title }
+            if sections.isEmpty || model.book != nil || model.part != nil {
+                let names = [book, model.part?.title].compactMap { $0 }
+                sections.append(
+                    CarPlayChapterSection(title: names.isEmpty ? nil : names.joined(separator: " · "), rows: [])
+                )
+            }
+            sections[sections.count - 1].rows.append(row)
+        }
+        guard sections.count > maximumCount else { return sections }
+        return [CarPlayChapterSection(title: nil, rows: sections.flatMap(\.rows))]
     }
 
     private static func title(of row: ChapterRowModel) -> String {
