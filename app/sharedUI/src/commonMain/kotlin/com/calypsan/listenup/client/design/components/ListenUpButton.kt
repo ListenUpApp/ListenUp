@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -47,7 +49,8 @@ private const val DISABLED_OUTLINE_ALPHA = 0.12f
  * @param onClick Callback when the button is clicked
  * @param modifier Optional modifier
  * @param enabled Whether the button is interactive
- * @param isLoading Whether to show the loading spinner (animates the transition)
+ * @param isLoading Whether to show the loading spinner (animates the transition). The button looks and reads as
+ *   disabled meanwhile and ignores presses, but keeps the focus: a remote would otherwise lose its place on the page.
  * @param filled `true` for the filled primary look, `false` for the outlined look
  * @param fillMaxWidth `true` to span the available width, `false` to wrap content
  * @param leadingIcon Optional icon shown before the text (hidden while loading)
@@ -117,28 +120,39 @@ fun ListenUpButton(
     }
     // Compose won't invoke onClick on a disabled Button, so the haptic can't fire on one either.
     val clickWithHaptic: () -> Unit = {
-        haptics.press()
-        onClick()
+        if (!isLoading) {
+            haptics.press()
+            onClick()
+        }
     }
+    val pill =
+        modifier
+            .then(widthModifier)
+            .heightIn(min = ButtonHeight)
+            .semantics { if (isLoading) disabled() }
     if (filled) {
         Button(
             onClick = clickWithHaptic,
-            enabled = enabled && !isLoading,
+            enabled = enabled,
             shape = CircleShape,
-            colors = filledColors(danger),
-            modifier = modifier.then(widthModifier).heightIn(min = ButtonHeight),
+            colors = filledColors(danger).dimmedIf(isLoading),
+            modifier = pill,
         ) { label() }
     } else {
         OutlinedButton(
             onClick = clickWithHaptic,
-            enabled = enabled && !isLoading,
+            enabled = enabled,
             shape = CircleShape,
-            colors = outlinedColors(danger),
+            colors = outlinedColors(danger).dimmedIf(isLoading),
             border = listenUpOutlinedBorder(enabled = enabled && !isLoading),
-            modifier = modifier.then(widthModifier).heightIn(min = ButtonHeight),
+            modifier = pill,
         ) { label() }
     }
 }
+
+/** These colours, or their disabled ones for a button that is [busy] and still takes the focus. */
+private fun ButtonColors.dimmedIf(busy: Boolean): ButtonColors =
+    if (busy) copy(containerColor = disabledContainerColor, contentColor = disabledContentColor) else this
 
 /** The loading spinner's colour: the ink the button's label would have. */
 @Composable

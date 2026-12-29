@@ -152,7 +152,7 @@ internal fun ServerSetupContent(
                 modifier = Modifier.remoteFocusRing(corner = 28.dp),
                 leadingIcon = ListenUpIcons.CloudDone,
                 isLoading = isVerifying,
-                enabled = serverUrl.text.isNotBlank() && !isVerifying,
+                enabled = serverUrl.text.isNotBlank(),
             )
 
             // Someone who refused the network permission comes straight here, past the picker that has it too.

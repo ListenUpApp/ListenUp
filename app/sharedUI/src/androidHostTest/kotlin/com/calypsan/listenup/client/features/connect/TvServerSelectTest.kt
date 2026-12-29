@@ -5,18 +5,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.client.domain.model.ServerWithStatus
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.client.features.tv.press
+import com.calypsan.listenup.client.presentation.connect.ServerConnectUiState
 import com.calypsan.listenup.client.presentation.connect.ServerSelectUiState
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
@@ -110,8 +115,11 @@ class TvServerSelectTest {
         become(Searching)
         assertFocused("Rescan")
         composeRule.onNodeWithText("Rescan").getUnclippedBoundsInRoot().run {
-            [left, right] shouldContainExactly [place.left, place.right]
+            [left, top, right, bottom] shouldContainExactly [place.left, place.top, place.right, place.bottom]
         }
+        composeRule.onNodeWithText("Searching for servers…").assertIsDisplayed()
+        composeRule.onNodeWithText("No servers found").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("QR code for listenup.audio/setup").assertIsDisplayed()
         composeRule.press("OK")
         rescans shouldBe 1
 
@@ -126,6 +134,67 @@ class TvServerSelectTest {
         become(NothingFound)
 
         assertFocused("Add server manually")
+    }
+
+    @Test
+    fun `the first of two servers going away hands the focus to the other`() {
+        show(found(JuniperHouse, AtticLibrary))
+        assertFocused("Juniper House")
+
+        become(found(AtticLibrary))
+
+        assertFocused("Attic Library")
+    }
+
+    @Test
+    fun `a server keeps the focus while it is connected to and when that fails`() {
+        show(found(JuniperHouse, AtticLibrary))
+        composeRule.press("Down")
+        composeRule.press("OK")
+        selected shouldBe AtticLibrary
+        selected = null
+
+        become(ServerSelectUiState.Connecting([JuniperHouse, AtticLibrary], AtticLibrary.server.id))
+        composeRule.onNodeWithText("Attic Library").assertIsFocused().assertIsNotEnabled()
+        composeRule.press("OK")
+        selected shouldBe null
+
+        become(
+            ServerSelectUiState.Error(
+                [JuniperHouse, AtticLibrary],
+                AtticLibrary.server.id,
+                ServerConnectError.ServerNotReachable(),
+            ),
+        )
+        composeRule.onNodeWithText("Attic Library").assertIsFocused().assertIsEnabled()
+        composeRule.press("OK")
+        selected shouldBe AtticLibrary
+    }
+
+    @Test
+    fun `Connect keeps the focus while it tries the address and when that fails`() {
+        var connect by mutableStateOf<ServerConnectUiState>(ServerConnectUiState.Idle)
+        var attempts = 0
+        composeRule.setContent {
+            RoomTheme {
+                OnTelevision { AddressPage(connect, address = "192.168.1.24:8080", onConnect = { attempts++ }) }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.press("Down")
+        assertFocused("Connect")
+        composeRule.press("OK")
+        attempts shouldBe 1
+
+        connect = ServerConnectUiState.Verifying
+        composeRule.waitForIdle()
+        composeRule.onNode(isFocused()).assertIsNotEnabled()
+        composeRule.press("OK")
+        attempts shouldBe 1
+
+        connect = ServerConnectUiState.Error(ServerConnectError.ServerNotReachable())
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Connect").assertIsFocused().assertIsEnabled()
     }
 
     @Test

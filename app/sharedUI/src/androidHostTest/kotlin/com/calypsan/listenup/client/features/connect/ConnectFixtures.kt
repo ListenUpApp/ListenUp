@@ -61,11 +61,18 @@ internal fun OnTelevision(content: @Composable () -> Unit) =
 
 /** The address page before anything is typed. */
 @Composable
-internal fun EmptyAddressPage() =
-    ServerSetupContent(
-        state = ServerConnectUiState.Idle,
-        serverUrl = rememberTextFieldState(),
-        onConnect = {},
+internal fun EmptyAddressPage() = AddressPage(ServerConnectUiState.Idle, address = "", onConnect = {})
+
+/** The address page in [state], with [address] typed in and the local network open to it. */
+@Composable
+internal fun AddressPage(
+    state: ServerConnectUiState,
+    address: String,
+    onConnect: () -> Unit,
+) = ServerSetupContent(
+        state = state,
+        serverUrl = rememberTextFieldState(address),
+        onConnect = onConnect,
         localNetwork =
             LocalNetworkPermissionRecovery(
                 isGranted = true,

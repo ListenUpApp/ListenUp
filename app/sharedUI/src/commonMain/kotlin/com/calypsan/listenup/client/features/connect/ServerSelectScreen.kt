@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,19 +151,24 @@ internal fun ServerSelectContent(
     val selectedId = connectingId ?: (state as? ServerSelectUiState.Error)?.selectedServerId
     val isLeanback = LocalDeviceContext.current.isLeanback
     val focus = remember { PickerFocus() }
-    if (isLeanback) focus.Follow(hasServers = state.servers.isNotEmpty())
+    if (isLeanback) focus.Follow(state.servers.map { it.server.id })
+
+    // Looking again after finding nothing leaves a television's page as it is, so that Rescan stays under the focus.
+    var hasFoundNothing by remember(state.servers.isEmpty()) { mutableStateOf(false) }
+    if (foundNothing) SideEffect { hasFoundNothing = true }
+    val isLookingAgain = isLeanback && isDiscovering && hasFoundNothing
 
     ConnectScaffold(
         title = stringResource(Res.string.connect_select_server),
         subtitle = stringResource(Res.string.connect_select_server_subtitle),
-        foundNothing = foundNothing,
+        foundNothing = foundNothing || isLookingAgain,
         modifier = modifier,
     ) {
         NetworkHeader(
             count = state.servers.size,
             isDiscovering = isDiscovering,
             onRescan = onRescan,
-            rescanModifier = Modifier.onFocusChanged { focus.isOnRescan = it.hasFocus },
+            rescanModifier = focus.watch(PickerFocus.Stop.Rescan),
         )
 
         state.servers.forEachIndexed { index, serverWithStatus ->
@@ -172,15 +178,23 @@ internal fun ServerSelectContent(
                     isSelected = selectedId == serverWithStatus.server.id,
                     isConnecting = connectingId == serverWithStatus.server.id,
                     onClick = { onSelect(serverWithStatus) },
-                    modifier = if (index == 0) Modifier.focusRequester(focus.firstServer) else Modifier,
+                    modifier =
+                        focus
+                            .watch(PickerFocus.Stop.Server(serverWithStatus.server.id))
+                            .then(if (index == 0) Modifier.focusRequester(focus.firstServer) else Modifier),
                 )
             }
         }
 
-        if (state.servers.isEmpty() && isDiscovering) Searching()
-        if (foundNothing) NothingFound(isLeanback)
+        when {
+            foundNothing || isLookingAgain -> NothingFound(isLeanback, isLookingAgain)
+            state.servers.isEmpty() && isDiscovering -> Searching()
+        }
 
-        AddServerRow(onClick = onAddManually, modifier = Modifier.focusRequester(focus.addManually))
+        AddServerRow(
+            onClick = onAddManually,
+            modifier = focus.watch(PickerFocus.Stop.AddManually).focusRequester(focus.addManually),
+        )
 
         // The card has the guide already, and a television says it beside the list.
         if (!foundNothing && !isLeanback) SetupGuideLine()
@@ -188,18 +202,37 @@ internal fun ServerSelectContent(
 }
 
 /**
- * Where a remote's focus goes by itself: to the first server there is, or to adding one by hand until then. It never
- * leaves Rescan, which whoever is waiting may want to press again.
+ * Where a remote's focus goes by itself: to the first server there is, or to adding one by hand until then, and there
+ * again when the server it was on goes away. It never leaves Rescan, which whoever is waiting may want to press again.
  */
 private class PickerFocus {
     val firstServer = FocusRequester()
     val addManually = FocusRequester()
-    var isOnRescan = false
+    private var stop: Stop? = null
+    private var hadServers: Boolean? = null
+
+    /** What the focus can be on. */
+    sealed interface Stop {
+        data object Rescan : Stop
+
+        data object AddManually : Stop
+
+        data class Server(
+            val id: String,
+        ) : Stop
+    }
+
+    /** Remembers [stop] while it has the focus, and after it has gone from the page with it. */
+    fun watch(stop: Stop): Modifier = Modifier.onFocusChanged { if (it.hasFocus) this.stop = stop }
 
     @Composable
-    fun Follow(hasServers: Boolean) {
-        LaunchedEffect(hasServers) {
-            if (!isOnRescan) (if (hasServers) firstServer else addManually).requestFocus()
+    fun Follow(serverIds: List<String>) {
+        LaunchedEffect(serverIds) {
+            val hasServers = serverIds.isNotEmpty()
+            val isServerGone = (stop as? Stop.Server)?.let { it.id !in serverIds } ?: false
+            val isListTurned = hasServers != hadServers && stop != Stop.Rescan
+            hadServers = hasServers
+            if (isServerGone || isListTurned) (if (hasServers) firstServer else addManually).requestFocus()
         }
     }
 }
@@ -335,6 +368,7 @@ private fun CountBadge(count: Int) {
     }
 }
 
+/** Keeps a remote's focus while it is connected to, like [RescanChip]; it only stops answering. */
 @Composable
 private fun ServerRow(
     serverWithStatus: ServerWithStatus,
@@ -355,8 +389,7 @@ private fun ServerRow(
 
     Surface(
         selected = isSelected,
-        onClick = onClick,
-        enabled = !isConnecting,
+        onClick = { if (!isConnecting) onClick() },
         shape = MaterialTheme.shapes.large,
         color =
             if (isSelected) {
@@ -366,7 +399,11 @@ private fun ServerRow(
             },
         border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         // The servers are one choice of several: the row says so, not only its fill and check.
-        modifier = modifier.fillMaxWidth().remoteFocusRing(corner = 28.dp).semantics { role = Role.RadioButton },
+        modifier =
+            modifier.fillMaxWidth().remoteFocusRing(corner = 28.dp).semantics {
+                role = Role.RadioButton
+                if (isConnecting) disabled()
+            },
     ) {
         Row(
             modifier = Modifier.padding(Spacing.lg),
@@ -546,12 +583,17 @@ private fun Searching() {
 
 /**
  * What to do when the search ends empty, for someone new, someone joining a friend, and someone whose server didn't
- * answer. On a television the guide is beside this instead, and an invite link is opened on the phone.
+ * answer. On a television the guide is beside this instead, and an invite link is opened on the phone. It stays there
+ * while the search [isLookingAgain].
  */
 @Composable
-private fun NothingFound(isLeanback: Boolean) {
+private fun NothingFound(
+    isLeanback: Boolean,
+    isLookingAgain: Boolean,
+) {
     if (isLeanback) {
-        NothingFoundIntro {
+        val title = if (isLookingAgain) Res.string.connect_searching else Res.string.connect_no_servers_found
+        NothingFoundIntro(stringResource(title)) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             NothingFoundHint(stringResource(Res.string.connect_no_servers_joining_tv), muted)
             NothingFoundHint(stringResource(Res.string.connect_no_servers_running), muted)
@@ -563,7 +605,7 @@ private fun NothingFound(isLeanback: Boolean) {
             modifier = Modifier.padding(start = Spacing.lg, top = 20.dp, end = Spacing.lg, bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            NothingFoundIntro()
+            NothingFoundIntro(stringResource(Res.string.connect_no_servers_found))
             SetupGuideButton()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val ink = MaterialTheme.colorScheme.onSurface
@@ -575,13 +617,20 @@ private fun NothingFound(isLeanback: Boolean) {
 }
 
 @Composable
-private fun NothingFoundIntro(hints: @Composable ColumnScope.() -> Unit = {}) {
+private fun NothingFoundIntro(
+    title: String,
+    hints: @Composable ColumnScope.() -> Unit = {},
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = stringResource(Res.string.connect_no_servers_found),
+            text = title,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            modifier =
+                Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
         )
         Text(
             text = stringResource(Res.string.connect_no_servers_needs),

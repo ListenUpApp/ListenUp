@@ -402,8 +402,8 @@ private fun HeroBlobs() {
 }
 
 /**
- * A muted helper card (icon + body) used under fields — e.g. the "your server address looks
- * like…" tip on the connect screen. An optional [action] sits under the text, for a tip that
+ * A muted helper card (icon + body) used under fields — e.g. the tip on the connect screen about
+ * which address to type. An optional [action] sits under the text, for a tip that
  * comes with the one thing the user can do about it.
  */
 @Composable

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -95,6 +96,7 @@ class ServerSelectContentTest {
             .onNodeWithText("No servers found")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assert(isHeading())
         composeRule.onNodeWithText("Joining a friend’s server? Ask them for an invite link.").performScrollTo()
         composeRule.onNodeWithText("No server yet?").assertDoesNotExist()
         opensTheGuide()
