@@ -12,28 +12,30 @@ import listenup.composeapp.generated.resources.car_library
 import listenup.composeapp.generated.resources.car_nothing_matched
 import listenup.composeapp.generated.resources.car_sign_in_action
 import listenup.composeapp.generated.resources.car_sign_in_message
+import listenup.composeapp.generated.resources.part_from
+import listenup.composeapp.generated.resources.part_of_the_book
 import listenup.composeapp.generated.resources.player_cast_session_lost
 import listenup.composeapp.generated.resources.player_cast_start_failed
 import listenup.composeapp.generated.resources.player_cast_unsupported_format
+import listenup.composeapp.generated.resources.player_end_of_chapter
 import listenup.composeapp.generated.resources.player_mini_chapter
+import listenup.composeapp.generated.resources.player_mini_keep_listening
 import listenup.composeapp.generated.resources.player_mini_whole_book
 import listenup.composeapp.generated.resources.player_next_chapter
 import listenup.composeapp.generated.resources.player_pause
 import listenup.composeapp.generated.resources.player_play
 import listenup.composeapp.generated.resources.player_previous_chapter
-import listenup.composeapp.generated.resources.player_skip_backward
-import listenup.composeapp.generated.resources.player_skip_forward
-import listenup.composeapp.generated.resources.player_speed
-import listenup.composeapp.generated.resources.player_system_track_left
-import listenup.composeapp.generated.resources.player_unknown_book
-import listenup.composeapp.generated.resources.player_end_of_chapter
-import listenup.composeapp.generated.resources.player_mini_keep_listening
 import listenup.composeapp.generated.resources.player_sheet_fading_title
 import listenup.composeapp.generated.resources.player_sheet_pauses_at
+import listenup.composeapp.generated.resources.player_skip_backward
+import listenup.composeapp.generated.resources.player_skip_forward
 import listenup.composeapp.generated.resources.player_sleep_notification_add_ten
 import listenup.composeapp.generated.resources.player_sleep_notification_cancel
 import listenup.composeapp.generated.resources.player_sleep_notification_end_of_chapter
 import listenup.composeapp.generated.resources.player_sleep_timer
+import listenup.composeapp.generated.resources.player_speed
+import listenup.composeapp.generated.resources.player_system_track_left
+import listenup.composeapp.generated.resources.player_unknown_book
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -69,6 +71,10 @@ data class SystemStrings(
     val carByAuthor: String,
     /** Auto browse: a book row's second line, `%1$s` authors and `%2$s` time remaining. */
     val carBookSubtitle: String,
+    /** Auto browse: where a story is from, in the authors' place, `%1$s` the book. */
+    val partFrom: String,
+    /** The same for a story called like its book. */
+    val partOfTheBook: String,
     /** Auto: the label on the sign-in resolution action a head unit offers. */
     val carSignInAction: String,
     /** Auto: the message shown when browse is walled off pending sign-in. */
@@ -147,6 +153,8 @@ data class SystemStrings(
                 carBySeries = "By series",
                 carByAuthor = "By author",
                 carBookSubtitle = "%1\$s - %2\$s",
+                partFrom = "from %1\$s",
+                partOfTheBook = "Part of the book",
                 carSignInAction = "Sign in to ListenUp",
                 carSignInMessage = "Sign in to ListenUp on your phone.",
                 carNothingMatched = "Nothing in your library matches that.",
@@ -193,6 +201,8 @@ suspend fun loadSystemStrings(): SystemStrings =
         carBySeries = getString(Res.string.car_by_series),
         carByAuthor = getString(Res.string.car_by_author),
         carBookSubtitle = getString(Res.string.car_book_subtitle),
+        partFrom = getString(Res.string.part_from),
+        partOfTheBook = getString(Res.string.part_of_the_book),
         carSignInAction = getString(Res.string.car_sign_in_action),
         carSignInMessage = getString(Res.string.car_sign_in_message),
         carNothingMatched = getString(Res.string.car_nothing_matched),

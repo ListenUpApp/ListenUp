@@ -13,6 +13,8 @@ import com.calypsan.listenup.core.LibraryId
 import com.calypsan.listenup.core.SeriesId
 import com.calypsan.listenup.core.Timestamp
 import com.calypsan.listenup.client.domain.model.BookListItem
+import com.calypsan.listenup.client.domain.model.BookPart
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.Contributor
@@ -390,6 +392,20 @@ class BrowseTreeProviderTest {
             item.mediaMetadata.isPlayable shouldBe true
             item.mediaMetadata.isBrowsable shouldBe false
             item.mediaMetadata.mediaType shouldBe MediaMetadata.MEDIA_TYPE_AUDIO_BOOK
+        }
+
+    @Test
+    fun `a book left in a story is listed as that story, with where it is from and what is left of it`(): Unit =
+        runBlocking {
+            val story = BookPartInProgress(BookPart("bell", "The Ferryman's Bell"), percent = 45, remainingMs = 5_940_000L)
+            val book = makeContinueListeningBook("low-water", "Low Water").copy(part = story)
+            val provider = makeProvider(continueListeningBooks = [book])
+
+            val listed = provider.getChildren(BrowseTree.CONTINUE_LISTENING).single()
+
+            listed.mediaId shouldBe BrowseTree.bookId("low-water")
+            listed.mediaMetadata.title shouldBe "The Ferryman's Bell"
+            listed.mediaMetadata.subtitle shouldBe "from Low Water - 1 hr 39 min left"
         }
 
     @Test
