@@ -25,7 +25,6 @@ import com.calypsan.listenup.client.navigation.TvRoutes
 import com.calypsan.listenup.client.navigation.TvSearch
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
-import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.presentation.search.SearchUiState
 import com.calypsan.listenup.client.presentation.search.SearchViewModel
 import kotlinx.coroutines.flow.filter
@@ -48,7 +47,7 @@ internal fun TvSearchEntry(
     val state by answers.collectAsStateWithLifecycle(initialValue = search.state.value)
     val reach by reachability.state.collectAsStateWithLifecycle()
     val player = routes.player
-    val playing = remember(player) { QuietPlayer(player) }
+    val playing = remember(player) { QuietPlayer({ player.uiState.value }, player::pause, player::playPause) }
     val voice = rememberSpokenSearch(playing, onWords = words::setTextAndPlaceCursorAtEnd)
     RoomTheme {
         TvSearchScreen(
@@ -71,21 +70,23 @@ internal fun TvSearchEntry(
 }
 
 /** Pauses the book in the player while somebody speaks, and plays it on after, unless somebody else saw to it. */
-private class QuietPlayer(
-    private val player: PlayerViewModel,
+internal class QuietPlayer(
+    private val state: () -> PlayerUiState,
+    private val pause: () -> Unit,
+    private val playPause: () -> Unit,
 ) : QuietWhileSpeaking {
     private var paused: String? = null
 
     override fun begin() {
-        val book = player.uiState.value as? PlayerUiState.Loaded ?: return
+        val book = state() as? PlayerUiState.Loaded ?: return
         if (book.phase != PlayerPhase.Playing) return
         paused = book.book.id
-        player.pause()
+        pause()
     }
 
     override fun end() {
-        val book = player.uiState.value as? PlayerUiState.Loaded
-        if (book != null && book.book.id == paused && book.phase != PlayerPhase.Playing) player.playPause()
+        val book = state() as? PlayerUiState.Loaded
+        if (book != null && book.book.id == paused && book.phase == PlayerPhase.Paused) playPause()
         paused = null
     }
 }
