@@ -222,20 +222,22 @@ struct PlayingChaptersPage: View {
     private var lines: [ChapterLineValue] {
         let part = player.part.part
         let places = part?.chapters(in: observer.chapterRows)
-        return observer.chapterRows.map { row in
+        return observer.chapterRows.enumerated().map { place, row in
             ChapterLineValue(
                 id: row.id, number: row.number, title: row.title, durationMs: row.durationMs, startMs: row.startMs,
-                book: row.book, part: row.part, note: note(over: row, part: part, places: places),
-                isInPart: places?.contains(row.index) ?? false
+                book: row.book, part: row.part, note: note(over: row, at: place, part: part, places: places),
+                isInPart: places?.contains(place) ?? false
             )
         }
     }
 
     /// Nothing where the book's own headings already say it.
-    private func note(over row: ChapterRowModel, part: PartValue?, places: ClosedRange<Int>?) -> String? {
+    private func note(
+        over row: ChapterRowModel, at place: Int, part: PartValue?, places: ClosedRange<Int>?
+    ) -> String? {
         guard let part, let places else { return nil }
         let opens = [row.book, row.part?.title].compactMap { $0 }
-        return switch row.index {
+        return switch place {
         case places.lowerBound: opens.contains(part.name) ? nil : part.name
         case 0 where opens.isEmpty: String(localized: "part.before")
         case places.upperBound + 1 where opens.isEmpty: String(localized: "part.after")

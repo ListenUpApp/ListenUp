@@ -1,12 +1,14 @@
 package com.calypsan.listenup.client.features.tv
 
 import com.calypsan.listenup.api.error.AppError
+import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.domain.model.ScanProgressState
 import com.calypsan.listenup.client.domain.model.Shelf
 import com.calypsan.listenup.client.domain.model.UpNextCard
+import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiSession
 import com.calypsan.listenup.client.presentation.discover.CurrentlyListeningUiState
 import com.calypsan.listenup.client.presentation.discover.DiscoverBooksUiState
@@ -144,11 +146,22 @@ internal sealed interface TvRow {
     }
 }
 
-/** The book in the player. */
+/**
+ * The book in the player.
+ *
+ * @property isOver Whether nothing of it is left to go on with ([PlayerPhase.isOver]).
+ */
 internal data class TvLoadedBook(
     val book: TvBook,
     val isPlaying: Boolean,
+    val isOver: Boolean,
 )
+
+/** Whether the loaded book has finished, or has left the library. Paused, stalled or failed, it can still go on. */
+internal val PlayerPhase.isOver: Boolean
+    get() =
+        this == PlayerPhase.Finished ||
+            (this is PlayerPhase.Unavailable && reason is PlaybackError.NoLongerAvailable)
 
 /** Whether the player has [bookId]. */
 internal fun TvLoadedBook?.holds(bookId: String): Boolean = this != null && book.id == bookId
@@ -257,12 +270,15 @@ private fun startedBooks(
             ?.nextBook(home.isOffline)
             ?.takeIf { next -> inProgress.none { it.book.id == next.book.id } }
     val started = listOfNotNull(next) + inProgress
-    // In its closing credits a book is no longer in progress, and can still be heard: it must stay within reach.
-    val playing =
+    // In its closing credits a book is no longer in progress, and nor is a story heard before. It stays within
+    // reach while the player can go on with it, paused too. A pause in the credits finishes the book, and it is over.
+    val inPlayer =
         loaded
-            ?.takeIf { it.isPlaying && started.none { book -> book.book.id == it.book.id } }
-            ?.let { TvReelBook(book = it.book, note = TvNote.NowPlaying, place = null, durationMs = null) }
-    return (listOfNotNull(playing) + started).take(MOST_IN_REEL)
+            ?.takeIf { !it.isOver && started.none { book -> book.book.id == it.book.id } }
+            ?.run {
+                TvReelBook(book = book, note = noteOn(book.id, home.isOffline), place = null, durationMs = null)
+            }
+    return (listOfNotNull(inPlayer) + started).take(MOST_IN_REEL)
 }
 
 private fun FinishedCard.nextBook(isOffline: Boolean): TvReelBook? {
@@ -288,6 +304,18 @@ private fun newBooks(
     return TvReel(TvReel.Kind.SomethingNew, books).takeIf { books.isNotEmpty() }
 }
 
+/** What the player and the connection make of [bookId], or null when neither has anything to say. */
+private fun TvLoadedBook?.noteOn(
+    bookId: String,
+    isOffline: Boolean,
+): TvNote? =
+    when {
+        this != null && holds(bookId) && isPlaying -> TvNote.NowPlaying
+        isOffline -> TvNote.NeedsConnection
+        holds(bookId) -> TvNote.Paused
+        else -> null
+    }
+
 private fun ContinueListeningBook.toReelBook(
     loaded: TvLoadedBook?,
     isOffline: Boolean,
@@ -303,13 +331,8 @@ private fun ContinueListeningBook.toReelBook(
                 part = part?.run { part.name },
             ),
         note =
-            when {
-                loaded.holds(bookId) && loaded?.isPlaying == true -> TvNote.NowPlaying
-                isOffline -> TvNote.NeedsConnection
-                loaded.holds(bookId) -> TvNote.Paused
-                narratedByAi -> TvNote.NarratedByAi
-                else -> narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy)
-            },
+            loaded.noteOn(bookId, isOffline)
+                ?: if (narratedByAi) TvNote.NarratedByAi else narratorNames?.ifBlank { null }?.let(TvNote::NarratedBy),
         place = TvReelBook.Place(shownProgress, shownRemainingMs),
         durationMs = totalDurationMs,
     )

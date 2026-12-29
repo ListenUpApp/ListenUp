@@ -113,12 +113,13 @@ custom_rules:
   # light and dark variants, and an increased contrast option for each variant". Screens name a
   # token (`Color.luTint`, `.luWarning`, `AvatarPalette`, `Color+Palette`) or a system colour; a new
   # colour is added to DesignSystem, as a Color Set or a solved token, with its contrast tested.
-  # Paths are regexes: `/ListenUp/` also matches any checkout that lives in a directory named
-  # ListenUp, so the other targets are excluded by name rather than left to a pattern that misses them.
+  # Paths are regexes: `/ListenUp(?:TV)?/` covers both apps, wherever the checkout lives. It also matches
+  # everything in a checkout under a directory named ListenUp, so the other targets are excluded by name rather
+  # than left to a pattern that misses them.
   raw_color_literal_outside_design_system:
     name: "Raw colour literal outside DesignSystem"
     regex: '\b(?:UI)?Color\(\s*(?:\.sRGB\s*,\s*)?(?:hex|red)\s*:'
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp/DesignSystem/|/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
@@ -260,7 +261,7 @@ custom_rules:
   kotlin_view_model_without_owner:
     name: "Kotlin ViewModel held without an owner"
     regex: '(?s)\A(?!.*(?:\.own\(|view-model-owner:)).*?\b(?:let|var) \w*[vV]iewModel\w*: \w+ViewModel\b'
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     message: >-
       This file stores a Kotlin ViewModel that nothing clears. Pass it to the observer's FlowBridge
@@ -269,7 +270,7 @@ custom_rules:
 
   # ── Idioms the app has already left behind ──
   # These idioms are at zero in the app. The rules exist so a contributor working from an older
-  # guide cannot bring one back unnoticed. The rules scoped to `/ListenUp/` also name the other
+  # guide cannot bring one back unnoticed. The rules scoped to `/ListenUp(?:TV)?/` also name the other
   # targets in `excluded`, for the same reason as `raw_color_literal_outside_design_system`.
   legacy_swift_idiom_observation:
     name: "Legacy observation idiom"
@@ -331,7 +332,7 @@ custom_rules:
   legacy_swift_idiom_logging:
     name: "NSLog or print"
     regex: '\bNSLog\(|(?<![\w.])print\('
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
@@ -346,7 +347,7 @@ custom_rules:
   legacy_swift_idiom_dispatch:
     name: "DispatchQueue.main.async"
     regex: '\bDispatchQueue\.main\.async\b'
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
@@ -361,7 +362,7 @@ custom_rules:
   legacy_swift_idiom_formatter:
     name: "DateFormatter or NumberFormatter"
     regex: '\b(?:Date|Number)Formatter\(\)'
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
@@ -378,7 +379,7 @@ custom_rules:
   unsafe_concurrency_escape:
     name: "Unsafe concurrency escape"
     regex: 'nonisolated\(unsafe\)|@unchecked\s+Sendable'
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment
@@ -399,7 +400,7 @@ custom_rules:
   second_process_wide_instance:
     name: "Second instance of a process-wide object"
     regex: '\b(?:DeepLinkRouter|ErrorAlertCenter|GlobalErrorObserver)\('
-    included: '/ListenUp/'
+    included: '/ListenUp(?:TV)?/'
     excluded: '/ListenUp/Core/(?:DeepLinkRouter|ErrorAlertCenter|GlobalErrorObserver)\.swift|/ListenUp(?:TV)?Tests/|/ListenUpWidgets/|/ListenUpActivityKit/|/ListenUpNotificationService/'
     excluded_match_kinds:
       - comment

@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.calypsan.listenup.client.design.components.UserAvatar
 import com.calypsan.listenup.client.features.tv.canHear
 import com.calypsan.listenup.client.features.tv.inBook
+import com.calypsan.listenup.client.features.tv.isOver
 import androidx.compose.ui.platform.LocalContext
 import com.calypsan.listenup.client.domain.repository.UserRepository
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
@@ -81,7 +82,14 @@ private fun TvHomeEntry(
     val partState by routes.parts.uiState.collectAsStateWithLifecycle()
     val book = playerState as? PlayerUiState.Loaded
     val part = book?.let { partState.inBook(it).part }
-    val loaded = book?.let { TvLoadedBook(it.book.onTelevision(part), isPlaying = it.phase == PlayerPhase.Playing) }
+    val loaded =
+        book?.run {
+            TvLoadedBook(
+                book = this.book.onTelevision(part),
+                isPlaying = phase == PlayerPhase.Playing,
+                isOver = phase.isOver,
+            )
+        }
     val isPlaying = loaded?.isPlaying == true
     val profiles = LocalDeviceProfiles.current
     val name = profiles?.run { firstName.ifBlank { null } }

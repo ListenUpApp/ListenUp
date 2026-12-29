@@ -58,4 +58,18 @@ enum BooksPageState: Equatable {
     case failed(String)
 
     var page: BooksPage? { if case .ready(let page) = self { page } else { nil } }
+
+    /// Somebody's page, from what is known of it so far.
+    ///
+    /// - Parameter hasRole: Whether it is known what they did. Without that there are no books to ask for, so none
+    ///   would ever arrive.
+    static func ofPerson(_ person: ContributorCard?, hasRole: Bool, books: BooksPage?, failure: String?) -> Self {
+        if let person, let page = books ?? (hasRole ? nil : BooksPage(title: person.name, person: person, books: [])) {
+            .ready(page)
+        } else if let failure {
+            .failed(failure)
+        } else {
+            .loading
+        }
+    }
 }

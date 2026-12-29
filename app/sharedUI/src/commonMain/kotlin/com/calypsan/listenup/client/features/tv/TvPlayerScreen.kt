@@ -202,9 +202,11 @@ internal fun TvPlayerScreen(
                 }
 
                 part.part != null && state.phase == PlayerPhase.Finished -> {
-                    // What comes after it is read in a moment.
-                    part.ending?.let {
-                        TvPartFinished(book = state.book, ended = it, actions = actions, isCovered = isPanelOpen)
+                    val ending = part.ending
+                    if (ending == null) {
+                        EndingOnItsWay(TvPageFrame(playing = null, isCovered = isPanelOpen, leave = actions.close))
+                    } else {
+                        TvPartFinished(book = state.book, ended = ending, actions = actions, isCovered = isPanelOpen)
                     }
                 }
 
@@ -291,6 +293,19 @@ private class Stage {
         return onlyWakes && event.key != Key.Back
     }
 }
+
+/** What comes after a part is read in a moment, so only a wait that somebody would notice is mentioned. */
+@Composable
+private fun EndingOnItsWay(frame: TvPageFrame) {
+    var isSlow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(NoticedAfter)
+        isSlow = true
+    }
+    if (isSlow) TvLoadingPage(frame)
+}
+
+private val NoticedAfter = 500.milliseconds
 
 /** Takes the controls away once nobody has pressed anything for a while, and gives them back at the next press. */
 @Composable

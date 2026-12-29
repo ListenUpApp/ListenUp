@@ -2,19 +2,22 @@ import SwiftUI
 
 /// One series, in order.
 struct SeriesPageView: View {
-    @State private var observer: SeriesPageObserver
+    let seriesId: String
 
-    init(seriesId: String) { _observer = State(initialValue: SeriesPageObserver(seriesId: seriesId)) }
+    @State private var slot = ObserverSlot<String, SeriesPageObserver>()
+    private var observer: SeriesPageObserver { slot.resolve(id: seriesId) { SeriesPageObserver(seriesId: seriesId) } }
 
     var body: some View { BooksPageView(state: observer.state) { observer.load() } }
 }
 
 /// An author or a narrator, and what they wrote or read.
 struct ContributorPageView: View {
-    @State private var observer: ContributorPageObserver
+    let contributorId: String
+    let role: String?
 
-    init(contributorId: String, role: String?) {
-        _observer = State(initialValue: ContributorPageObserver(contributorId: contributorId, role: role))
+    @State private var slot = ObserverSlot<String, ContributorPageObserver>()
+    private var observer: ContributorPageObserver {
+        slot.resolve(id: contributorId) { ContributorPageObserver(contributorId: contributorId, role: role) }
     }
 
     var body: some View { BooksPageView(state: observer.state) { observer.load() } }
@@ -22,10 +25,11 @@ struct ContributorPageView: View {
 
 /// The books on one shelf, in the order they were put there.
 struct ShelfPageView: View {
-    @State private var observer: ShelfPageObserver
-    @Environment(BookMenuObserver.self) private var menu
+    let shelfId: String
 
-    init(shelfId: String) { _observer = State(initialValue: ShelfPageObserver(shelfId: shelfId)) }
+    @State private var slot = ObserverSlot<String, ShelfPageObserver>()
+    @Environment(BookMenuObserver.self) private var menu
+    private var observer: ShelfPageObserver { slot.resolve(id: shelfId) { ShelfPageObserver(shelfId: shelfId) } }
 
     var body: some View {
         // Coming back from a book that was just taken off the shelf reads it again.
