@@ -46,19 +46,37 @@ struct HomePageTests {
     }
 
     /// In its closing credits a book is no longer in progress, and can still be heard.
-    @Test func thePlayingBookStaysWithinReach() {
+    @Test func theBookInThePlayerStaysWithinReach() {
         var all = sources(.init(inProgress: [card("a")], next: card("b")))
-        all.playing = card("c")
+        all.loaded = card("c")
         #expect(firstRow(HomePage(all)) == ["c", "b", "a"])
 
         var only = sources(.init(isArriving: true))
-        only.playing = card("c")
+        only.loaded = card("c")
         #expect(rows(HomePage(only)) == [.continueListening])
     }
 
-    @Test func aPlayingBookThatIsThereAlreadyKeepsItsPlace() {
+    @Test func theCardOfThePlayerIsThereUntilItsBookIsOver() {
+        let book = card("c").book
+        var player = PlayerSnapshot()
+        #expect(HomeCard.loaded(book, part: nil, in: player)?.line == "Paused")
+        #expect(HomeCard.loaded(book, part: "The Ferryman's Bell", in: player)?.name == "The Ferryman's Bell")
+
+        player.isPreparing = true
+        #expect(HomeCard.loaded(book, part: nil, in: player) == HomeCard(book: book))
+
+        player = PlayerSnapshot()
+        player.isFinished = true
+        #expect(HomeCard.loaded(book, part: nil, in: player) == nil)
+
+        player = PlayerSnapshot()
+        player.errorCode = PlaybackErrorNoLongerAvailable(correlationId: nil, debugInfo: nil).code
+        #expect(HomeCard.loaded(book, part: nil, in: player) == nil)
+    }
+
+    @Test func aBookInThePlayerThatIsThereAlreadyKeepsItsPlace() {
         var all = sources(.init(inProgress: [card("a"), card("b")]))
-        all.playing = card("b")
+        all.loaded = card("b")
         #expect(firstRow(HomePage(all)) == ["a", "b"])
     }
 

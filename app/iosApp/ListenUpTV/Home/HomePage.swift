@@ -25,6 +25,14 @@ struct HomeCard: Identifiable, Equatable {
     /// What it is called: a part goes by its own name.
     var name: String { part ?? book.title }
 
+    /// The card of the book in the player. While it plays, `playing(_:positionMs:bookLeftMs:)` says more than this. Nil
+    /// once the book has finished or has left the library: there is nothing to go on with.
+    static func loaded(_ book: BookRow, part: String?, in player: PlayerSnapshot) -> HomeCard? {
+        guard !player.isFinished, player.errorCode != "PLAYBACK_NO_LONGER_AVAILABLE" else { return nil }
+        let isPaused = !player.isPreparing && !player.isErrored
+        return HomeCard(book: book, part: part, line: isPaused ? String(localized: "player.mini_paused") : nil)
+    }
+
     /// The card while its book plays. What plays is a moment ahead of what was saved, and may be another part.
     func playing(_ heard: PartValue?, positionMs: Int64, bookLeftMs: Int64) -> HomeCard {
         var card = self
@@ -118,8 +126,8 @@ struct HomeSources: Equatable {
     var fresh: Part<[HomeCard]> = .loading
     var recent: Part<[HomeCard]> = .loading
     var others: Part<[HomeCard]> = .loading
-    /// The book that plays now.
-    var playing: HomeCard?
+    /// The book in the player, playing or paused, while there is something of it to go on with.
+    var loaded: HomeCard?
 }
 
 /// What Home shows.
@@ -153,7 +161,7 @@ enum HomePage: Equatable {
             return
         }
         let recent = sources.recent.value ?? []
-        let started = Self.started(listening, playing: sources.playing)
+        let started = Self.started(listening, loaded: sources.loaded)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
                 self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
@@ -177,12 +185,13 @@ enum HomePage: Equatable {
         self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
     }
 
-    private static func started(_ listening: HomeSources.Listening, playing: HomeCard?) -> [HomeCard] {
+    private static func started(_ listening: HomeSources.Listening, loaded: HomeCard?) -> [HomeCard] {
         let next = listening.next.flatMap { next in listening.inProgress.contains { $0.id == next.id } ? nil : next }
         let started = [next].compactMap(\.self) + listening.inProgress
-        // In its closing credits a book is no longer in progress, and can still be heard: it must stay within reach.
-        let playing = playing.flatMap { playing in started.contains { $0.id == playing.id } ? nil : playing }
-        return Array(([playing].compactMap(\.self) + started).prefix(mostInFirstRow))
+        // In its closing credits a book is no longer in progress, and nor is a story heard before. It stays
+        // within reach while the player can go on with it, paused too. A pause in the credits finishes the book.
+        let loaded = loaded.flatMap { loaded in started.contains { $0.id == loaded.id } ? nil : loaded }
+        return Array(([loaded].compactMap(\.self) + started).prefix(mostInFirstRow))
     }
 
     /// First what follows the series they finished, then books that open a series or stand alone.
