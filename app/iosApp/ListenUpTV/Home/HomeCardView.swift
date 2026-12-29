@@ -6,6 +6,9 @@ struct HomeCardView: View {
     let size: CGFloat
     /// Small covers say their names only in focus. The room for them is always there, so nothing jumps.
     let showsWords: Bool
+    /// A part in the row says which book it is from. The others leave the same room, so the row keeps its height as it
+    /// scrolls.
+    let isBesideParts: Bool
     let open: () -> Void
 
     private var player: TelevisionPlayer { .current }
@@ -33,10 +36,12 @@ struct HomeCardView: View {
                 .hoverEffect(.highlight)
             Group {
                 Text(shown.name).lineLimit(1)
+                if let from = shown.from { Text(from).font(.caption).lineLimit(1) }
                 Text(shown.line ?? " ")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if isBesideParts, shown.from == nil { Text(" ").font(.caption) }
             }
             .opacity(showsWords ? 1 : 0)
         }

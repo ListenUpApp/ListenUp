@@ -25,6 +25,9 @@ struct HomeCard: Identifiable, Equatable {
     /// What it is called: a part goes by its own name.
     var name: String { part ?? book.title }
 
+    /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
+    var from: String? { part.map { PlayerWords.from(part: $0, book: book.title) } }
+
     /// The card of the book in the player. While it plays, `playing(_:positionMs:bookLeftMs:)` says more than this. Nil
     /// once the book has finished or has left the library: there is nothing to go on with.
     static func loaded(_ book: BookRow, part: String?, in player: PlayerSnapshot) -> HomeCard? {
@@ -46,8 +49,7 @@ struct HomeCard: Identifiable, Equatable {
     /// What VoiceOver says.
     var spoken: String {
         if let listener { return String(localized: .tvListenerA11Y(listener.firstName, name)) }
-        let under = part.map { PlayerWords.from(part: $0, book: book.title) } ?? book.authorNames
-        let words = CoverAccessibility.label(title: name, author: under) ?? ""
+        let words = CoverAccessibility.label(title: name, author: from ?? book.authorNames) ?? ""
         return [words, line == book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
     }
 }
@@ -80,6 +82,11 @@ struct HomeRow: Identifiable, Equatable {
     let content: Content
 
     var id: Kind { kind }
+
+    /// Whether one of its books is a part, whose words take a line more.
+    var hasParts: Bool {
+        if case .books(let cards) = content { cards.contains { $0.part != nil } } else { false }
+    }
 
     init?(_ kind: Kind, _ content: Content) {
         guard !content.isEmpty else { return nil }

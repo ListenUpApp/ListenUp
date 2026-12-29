@@ -93,7 +93,7 @@ struct HomeView: View {
                             let spot = Spot(row: row.kind, id: card.id)
                             HomeCardView(
                                 card: card, size: row.kind.coverSize,
-                                showsWords: row.kind.isLarge || focused == spot
+                                showsWords: row.kind.isLarge || focused == spot, isBesideParts: row.hasParts
                             ) { open(card, in: row.kind) }
                             .focused($focused, equals: spot)
                         }

@@ -148,8 +148,16 @@ struct HomePageTests {
         #expect(card.name == "The Ferryman's Bell")
         #expect(card.line == DurationFormatting.timeLeft(ms: 5_940_000))
         #expect(card.fraction == 0.45)
-        #expect(card.spoken.hasPrefix("The Ferryman's Bell, "))
-        #expect(card.spoken.contains("Low Water and Other Stories"))
+        #expect(card.from == "from Low Water and Other Stories")
+        #expect(card.spoken == [
+            "The Ferryman's Bell", "from Low Water and Other Stories", DurationFormatting.timeLeft(ms: 5_940_000)
+        ].joined(separator: ", "))
+    }
+
+    @Test func onlyAPartSaysWhichBookItIsFrom() {
+        #expect(inProgress(nil).from == nil)
+        #expect(HomeRow(.continueListening, .books([inProgress(nil)]))?.hasParts == false)
+        #expect(HomeRow(.continueListening, .books([inProgress(nil), inProgress(bell)]))?.hasParts == true)
     }
 
     @Test func aBookInProgressSaysWhatIsLeftOfTheBook() {
@@ -168,6 +176,7 @@ struct HomePageTests {
 
         let book = inProgress(bell).playing(nil, positionMs: 5_400_000, bookLeftMs: 66_600_000)
         #expect(book.name == "Low Water and Other Stories")
+        #expect(book.from == nil)
         #expect(book.line == String(localized: .playerSheetPlayingLeft(DurationFormatting.abbreviated(ms: 66_600_000))))
     }
 }
