@@ -1136,11 +1136,46 @@ jobs:
             exit 1
           fi
           echo "device=$DEVICE" >> "$GITHUB_OUTPUT"
+          # It starts up while the app builds.
+          xcrun simctl boot "$DEVICE" || true
 
-      - name: Build and test the Apple TV app
+      - name: Build the Apple TV app
         working-directory: app/iosApp
         run: |
-          xcodebuild test \
+          xcodebuild build-for-testing \
+            -scheme ListenUpTV \
+            -destination "platform=tvOS Simulator,id=${{ steps.sim.outputs.device }}" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-packages"
+
+      # A simulator can hang while it starts, and xcodebuild waits for it without a limit: one run
+      # stood still for 32 minutes, another until the job ran out of time.
+      - name: Wait for the Apple TV simulator
+        env:
+          DEVICE: ${{ steps.sim.outputs.device }}
+        run: |
+          for attempt in 1 2 3; do
+            xcrun simctl bootstatus "$DEVICE" -b &
+            waiting=$!
+            for _ in $(seq 60); do
+              kill -0 "$waiting" 2>/dev/null || break
+              sleep 5
+            done
+            if kill "$waiting" 2>/dev/null; then
+              echo "::warning::The Apple TV simulator hadn't started after 5 minutes (attempt $attempt)."
+            elif wait "$waiting"; then
+              exit 0
+            fi
+            xcrun simctl shutdown "$DEVICE" || true
+            xcrun simctl erase "$DEVICE" || true
+          done
+          echo "::error::The Apple TV simulator didn't start."
+          exit 1
+
+      - name: Test the Apple TV app
+        timeout-minutes: 15
+        working-directory: app/iosApp
+        run: |
+          xcodebuild test-without-building \
             -scheme ListenUpTV \
             -destination "platform=tvOS Simulator,id=${{ steps.sim.outputs.device }}" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm-packages" \
