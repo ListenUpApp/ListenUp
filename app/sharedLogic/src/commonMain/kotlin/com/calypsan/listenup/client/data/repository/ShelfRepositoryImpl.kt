@@ -252,6 +252,9 @@ internal class ShelfRepositoryImpl(
      * with the server's own id when the Created echo arrives (see its KDoc). Adds a book mints no
      * server id (the book already exists). Fails fast on the first enqueue failure.
      *
+     * Putting a removed book back takes its old row again: a second row for the pair would outlive the
+     * next removal, which takes one row away.
+     *
      * A book already on the shelf is skipped, not re-appended: re-upserting it would move it to the
      * end of the order and enqueue an op with nothing to say. The returned count is what the shelf
      * actually gained, so a caller can confirm the write honestly rather than echoing the selection.
@@ -285,7 +288,7 @@ internal class ShelfRepositoryImpl(
                     val nextSort = (shelfBookDao.maxSortOrderForShelf(shelfId.value) ?: -1) + 1
                     shelfBookDao.upsert(
                         ShelfBookEntity(
-                            id = Uuid.random().toString(),
+                            id = existing?.id ?: Uuid.random().toString(),
                             shelfId = shelfId.value,
                             bookId = bookId.value,
                             sortOrder = nextSort,

@@ -186,6 +186,41 @@ class ShelfRepositoryOfflineTest :
             }
         }
 
+        test("a book taken off a shelf, put back and taken off again is off the shelf") {
+            runTest {
+                val db = createInMemoryTestDatabase()
+                db.shelfBookDao().upsert(junction("s1", "b1", 0))
+                val repo = repo(db)
+                repo.removeBookFromShelf(ShelfId("s1"), BookId("b1"))
+
+                repo.addBooksToShelf(ShelfId("s1"), [BookId("b1")]) shouldBe AppResult.Success(1)
+                // The same row again, unacknowledged until the server answers.
+                val back = db.shelfBookDao().liveForShelf("s1").single()
+                back.id shouldBe "s1:b1"
+                back.revision shouldBe 0
+
+                repo.removeBookFromShelf(ShelfId("s1"), BookId("b1"))
+                db.shelfBookDao().liveForShelf("s1").shouldBeEmpty()
+                db.close()
+            }
+        }
+
+        test("a book with a removed row and a live one on the shelf can still be taken off it") {
+            // Earlier versions left such pairs behind when a book was put back on a shelf.
+            runTest {
+                val db = createInMemoryTestDatabase()
+                db.shelfBookDao().upsert(junction("s1", "b1", 0).copy(id = "a-removed", deletedAt = 200L))
+                db.shelfBookDao().upsert(junction("s1", "b1", 0).copy(id = "b-live", revision = 0))
+                val repo = repo(db)
+
+                repo.addBooksToShelf(ShelfId("s1"), [BookId("b1")]) shouldBe AppResult.Success(0)
+                repo.removeBookFromShelf(ShelfId("s1"), BookId("b1"))
+
+                db.shelfBookDao().liveForShelf("s1").shouldBeEmpty()
+                db.close()
+            }
+        }
+
         test("createShelf stays online — it dispatches to the RPC and enqueues nothing") {
             runTest {
                 val db = createInMemoryTestDatabase()

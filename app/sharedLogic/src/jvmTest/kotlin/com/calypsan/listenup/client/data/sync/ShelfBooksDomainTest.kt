@@ -71,6 +71,30 @@ class ShelfBooksDomainTest :
             }
         }
 
+        test("the server's row for a pair replaces every other row of that pair") {
+            withHandler { handler, db ->
+                val stale =
+                    ShelfBookEntity(
+                        id = "a-removed",
+                        shelfId = "s1",
+                        bookId = "b1",
+                        sortOrder = 0,
+                        revision = 0,
+                        deletedAt = 200L,
+                        updatedAt = 200L,
+                        createdAt = 100L,
+                    )
+                db.shelfBookDao().upsertAll([stale, stale.copy(id = "b-live", deletedAt = null)])
+
+                handler
+                    .onEvent(createdJunction(junctionPayload("s1", "b1", sortOrder = 0, revision = 1L, id = "server-id")))
+                    .shouldBeInstanceOf<AppResult.Success<Unit>>()
+
+                db.shelfBookDao().findById("a-removed") shouldBe null
+                db.shelfBookDao().liveForShelf("s1").map { it.id } shouldBe ["server-id"]
+            }
+        }
+
         test("shelf_books Updated event upserts (re-add clears tombstone)") {
             withHandler { handler, db ->
                 handler.onEvent(
