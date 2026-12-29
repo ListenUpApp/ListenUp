@@ -3,6 +3,7 @@ package com.calypsan.listenup.web.features.home
 import com.calypsan.listenup.api.error.AppError
 import com.calypsan.listenup.client.domain.DayBucket
 import com.calypsan.listenup.client.domain.GenreShare
+import com.calypsan.listenup.client.domain.model.BookPartInProgress
 import com.calypsan.listenup.client.domain.model.ContinueListeningBook
 import com.calypsan.listenup.client.domain.model.ContinueListeningItem
 import com.calypsan.listenup.client.domain.model.NextInOrder
@@ -30,6 +31,7 @@ internal fun continuing(
     progress: Float = 0.5f,
     totalHours: Long = 10,
     narrators: String? = null,
+    part: BookPartInProgress? = null,
 ): ContinueListeningItem.Ready =
     ContinueListeningItem.Ready(
         bookId = id,
@@ -45,6 +47,7 @@ internal fun continuing(
                 narratorNames = narrators,
                 lastPlayedAtMs = 1_704_067_200_000L,
                 isDownloaded = false,
+                part = part,
             ),
     )
 

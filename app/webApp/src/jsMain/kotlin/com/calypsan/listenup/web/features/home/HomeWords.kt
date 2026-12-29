@@ -58,6 +58,12 @@ internal object HomeWords {
     /** "Next in Ultimate Read Order": the next book comes from a reading order. */
     fun nextInOrder(order: String): String = "Next in $order"
 
+    /** "from Low Water", under a story of that book; "Part of the book" under one called the same as its book. */
+    fun from(
+        part: String,
+        book: String,
+    ): String = if (part == book) "Part of the book" else "from $book"
+
     /** "Up next · 8 of 12": an Up next card's place in its reading order. */
     fun upNextPlace(
         number: Int,
