@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <strong>A modern, offline-first audiobook player for Android, iOS &amp; the browser</strong>
+  <strong>A modern, offline-first audiobook player for Android, iOS, the TV &amp; the browser</strong>
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 <img src=".github/screenshots/listenup-hero-banner.webp" alt="Hero Banner">
 
 <p align="center">
-  ListenUp is a <strong>self-hosted audiobook platform</strong>: native apps for Android and iOS plus a web client your server hosts itself, backed by a
+  ListenUp is a <strong>self-hosted audiobook platform</strong>: native apps for Android, iOS, Android TV and Apple TV, plus a web client your server hosts itself, backed by a
   ListenUp server that you run yourself — included right here in this repository. Built with
   <a href="https://kotlinlang.org/docs/multiplatform.html">Kotlin Multiplatform</a> and designed
   <strong>offline-first</strong> — download your books, sync your progress in real time, and pick up
@@ -39,12 +39,13 @@
 - **Offline-first** — download once, listen anywhere. The app works with or without a connection, and it never strands you with stale state.
 - **Always in sync** — pick up exactly where you left off on any device, in real time.
 - **Made for sharing** — activity feeds and leaderboards turn solitary listening into something you share with the people you read alongside.
-- **Native & beautiful** — Compose Multiplatform on Android and SwiftUI on iOS, for a fast, modern feel on every device.
+- **Native & beautiful** — Compose Multiplatform on Android and Android TV, SwiftUI on iOS and Apple TV, for a fast, modern feel on every device.
 
 ## Features
 
 - 🎧 **Audiobook playback** — chapter navigation, sleep timer, variable speed, resume anywhere
 - 🚗 **In the car** — Android Auto and Apple CarPlay: pick up where you left off, browse your library, and hop between chapters from the dash
+- 📺 **On the TV** — apps for Android TV and Apple TV made for a remote and a sofa: sign in by scanning a code, a profile with a PIN for each person, and a dark resting screen that protects OLED TVs
 - 📥 **Offline First** — books and library content are downloaded for offline playback
 - 🔄 **Real-time sync** — progress syncs across your devices instantly over a live connection to your server
 - 📚 **Rich library** — browse by collection, contributor, series, or tag
@@ -64,6 +65,8 @@ Beta ships on the platforms below; more are on the way.
 | Android  | ✅ Beta | Media3 / ExoPlayer |
 | iOS      | ✅ Beta | AVFoundation |
 | Web      | ✅ Beta | hls.js + Web Audio (served by your own server) |
+| Android TV | ✅ Beta | Media3 / ExoPlayer (streams from your server) |
+| Apple TV | ✅ Beta | AVFoundation (streams from your server) |
 | Android Auto | ✅ Beta | Media3 / ExoPlayer (via the Android app) |
 | Apple CarPlay | ✅ Beta | AVFoundation (via the iOS app) |
 
@@ -74,12 +77,16 @@ library the way the apps do, so playback needs the server reachable), and **noti
 your phone, not the tab**. Books in formats a browser cannot decode are transcoded on the fly by
 the server, so they play.
 
-**In development (not currently shipping):** Desktop (JVM and native macOS) and Android TV both build from this codebase, but the shipping focus is iOS, Android and the web — desktop will be shored up and rebuilt later. Other platforms to follow.
+**What the TV apps do and don't do.** They are for listening: your library, search, shelves, series and the player, all with the remote. They stream from your server, so there are **no offline downloads**, and editing, uploads and admin stay in the phone apps and the web client.
+
+**In development (not currently shipping):** Desktop (JVM and native macOS) builds from this codebase, but the shipping focus is iOS, Android, the TV and the web — desktop will be shored up and rebuilt later. Other platforms to follow.
 
 ## Getting the Beta
 
 - **iOS** — [Join the TestFlight beta](https://testflight.apple.com/join/5DJ6GZdt)
 - **Android** — [Get it on Google Play](https://play.google.com/store/apps/details?id=com.calypsan.listenup.client)
+- **Android TV** (Android 11+, Google TV included) — the same [Google Play](https://play.google.com/store/apps/details?id=com.calypsan.listenup.client) app, installed on the TV
+- **Apple TV** (tvOS 26+) — join the [TestFlight beta](https://testflight.apple.com/join/5DJ6GZdt) on your iPhone or iPad, then install ListenUp from the TestFlight app on the TV
 - **Web** — nothing to join. [Run a server](#run-your-own-server) and open it in a browser; the web client is served at `/`.
 
 ### Connecting to a Server
@@ -136,7 +143,7 @@ cd ListenUp
 ./gradlew :server:runJvm
 ```
 
-For iOS, open `app/iosApp/ListenUp.xcodeproj` in Xcode and run the `ListenUp` scheme against a simulator or device.
+For iOS, open `app/iosApp/ListenUp.xcodeproj` in Xcode and run the `ListenUp` scheme against a simulator or device. The Apple TV app is the `ListenUpTV` scheme in the same project.
 
 ### Web client
 
@@ -169,11 +176,11 @@ ListenUp/
 ├── contract/      # Client↔server contract: @Rpc service interfaces, @Serializable DTOs, error hierarchy
 ├── app/
 │   ├── sharedLogic/   # KMP shared core — domain models, repositories, sync engine, DI, ViewModels (no UI)
-│   ├── sharedUI/      # Compose Multiplatform UI (Android), organized by feature
+│   ├── sharedUI/      # Compose Multiplatform UI (Android and Android TV), organized by feature
 │   ├── androidApp/    # Android application entry point
-│   ├── iosApp/        # iOS app — SwiftUI shell over the shared Kotlin core
+│   ├── iosApp/        # iOS and Apple TV apps — SwiftUI shells over the shared Kotlin core
 │   └── webApp/        # Web client — Compose HTML (Kotlin/JS) over the shared Kotlin core, served by the server
-├── server/        # Self-hostable Ktor server — the hub every client (Android, iOS and web) connects to
+├── server/        # Self-hostable Ktor server — the hub every client (Android, iOS, TV and web) connects to
 └── tools/
     ├── build-logic/   # Gradle convention plugins + custom Detekt rules
     └── rpc-guard-ksp/ # KSP processor guarding the RPC boundary
@@ -198,7 +205,7 @@ ListenUp follows **MVVM** with offline-first data flow and a clean separation be
 | Server persistence | [SQLDelight](https://cashapp.github.io/sqldelight/) + SQLite                                  |
 | Image loading | [Coil](https://coil-kt.github.io/coil/)                                                       |
 | Playback (Android) | [Media3 / ExoPlayer](https://developer.android.com/media/media3)                              |
-| Playback (iOS) | AVFoundation                                                                                  |
+| Playback (iOS, Apple TV) | AVFoundation                                                                                  |
 | Serialization | [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)                      |
 | Code quality | Detekt, ktlint                                                                                |
 
