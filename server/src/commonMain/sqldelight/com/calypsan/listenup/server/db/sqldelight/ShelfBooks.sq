@@ -82,21 +82,23 @@ SELECT * FROM shelf_books
 WHERE shelf_id = :shelf_id AND deleted_at IS NULL
 ORDER BY sort_order ASC;
 
--- Live junction rows for many shelves in one round trip, ordered by shelf then sort_order — the
--- batched sibling of selectByShelf (same deleted_at IS NULL predicate).
+-- Live junction rows for many shelves in one round trip, ordered by shelf then sort_order. Unlike
+-- selectByShelf, a book removed from the library is left out: its junction row outlives it so that it
+-- is back on the shelf if it returns, but until then no count or cover may include it.
 selectLiveByShelves:
-SELECT * FROM shelf_books
-WHERE shelf_id IN :shelf_ids AND deleted_at IS NULL
-ORDER BY shelf_id, sort_order ASC;
+SELECT sb.* FROM shelf_books sb
+JOIN books b ON b.id = sb.book_id AND b.deleted_at IS NULL
+WHERE sb.shelf_id IN :shelf_ids AND sb.deleted_at IS NULL
+ORDER BY sb.shelf_id, sb.sort_order ASC;
 
 -- Live junction row COUNT per shelf, batched across many shelves in one round trip — same
--- predicate as selectByShelf (deleted_at IS NULL), just COUNT(*) instead of materializing every
--- row. Shelves with zero live rows are absent from the result (GROUP BY only emits rows that
+-- predicate as selectLiveByShelves, just COUNT(*) instead of materializing every row. Shelves with zero live rows are absent from the result (GROUP BY only emits rows that
 -- exist); callers default the missing shelves to 0.
 countLiveForShelves:
-SELECT shelf_id, COUNT(*) AS live_count FROM shelf_books
-WHERE shelf_id IN :shelf_ids AND deleted_at IS NULL
-GROUP BY shelf_id;
+SELECT sb.shelf_id, COUNT(*) AS live_count FROM shelf_books sb
+JOIN books b ON b.id = sb.book_id AND b.deleted_at IS NULL
+WHERE sb.shelf_id IN :shelf_ids AND sb.deleted_at IS NULL
+GROUP BY sb.shelf_id;
 
 -- Live junction row for a (shelf, book) pair, or none.
 selectLiveByShelfAndBook:

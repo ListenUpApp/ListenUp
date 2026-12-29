@@ -544,6 +544,16 @@ class ShelfServiceTest :
 
                     service.updateShelf(twoBookShelf.id, "Two Books", "", isPrivate = false).value().bookCount shouldBe 2
                     service.updateShelf(emptyShelf.id, "Empty", "", isPrivate = false).value().bookCount shouldBe 0
+
+                    // A book removed from the library keeps its row on the shelf but leaves the count.
+                    sql.booksQueries.softDeleteById(
+                        revision = 99L,
+                        updated_at = 1L,
+                        deleted_at = 1L,
+                        client_op_id = null,
+                        id = "b2",
+                    )
+                    service.updateShelf(twoBookShelf.id, "Two Books", "", isPrivate = false).value().bookCount shouldBe 1
                 }
             }
         }

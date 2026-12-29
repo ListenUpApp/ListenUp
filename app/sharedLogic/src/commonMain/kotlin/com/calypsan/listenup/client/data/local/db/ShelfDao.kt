@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.Flow
  * soft-deletes: [ShelfEntity.deletedAt] is set to a non-null epoch-ms value when a
  * shelf is removed. All observation queries exclude tombstones. `bookCount` is
  * JOIN-derived (no denormalized column) — see [observeMyShelvesWithBookCount].
+ *
+ * A book removed from the library keeps its [ShelfBookEntity] row, so it is back on the shelf if it returns. The
+ * count, cover and length queries therefore join `books` for a live row: the shelf page leaves removed books out,
+ * and a device that first synced after the removal holds no row for them at all.
  * Mirrors [CollectionDao].
  */
 @Dao
@@ -47,8 +51,7 @@ internal interface ShelfDao {
      * Observe the caller's non-tombstoned shelves with their live book counts, ordered by
      * most-recently-updated first.
      *
-     * `bookCount` counts live (non-tombstoned) [ShelfBookEntity] rows per shelf via LEFT JOIN —
-     * the [CollectionDao.observeAllWithBookCount] precedent.
+     * `bookCount` counts live (non-tombstoned) [ShelfBookEntity] rows whose book is still in the library.
      *
      * Books held for review ([HELD_BOOK_IDS_SQL]) are excluded on an admin's device, matching the shelf detail.
      */
@@ -57,10 +60,11 @@ internal interface ShelfDao {
         SELECT s.*, COALESCE(b.cnt, 0) AS bookCount
         FROM shelves s
         LEFT JOIN (
-            SELECT shelfId, COUNT(*) AS cnt
-            FROM shelf_books
-            WHERE deletedAt IS NULL AND bookId NOT IN ($HELD_BOOK_IDS_SQL)
-            GROUP BY shelfId
+            SELECT sb.shelfId, COUNT(*) AS cnt
+            FROM shelf_books sb
+            JOIN books bk ON bk.id = sb.bookId AND bk.deletedAt IS NULL
+            WHERE sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
+            GROUP BY sb.shelfId
         ) b ON b.shelfId = s.id
         WHERE s.deletedAt IS NULL
         ORDER BY s.updatedAt DESC
@@ -86,10 +90,11 @@ internal interface ShelfDao {
         FROM shelves s
         JOIN shelf_books m ON m.shelfId = s.id AND m.bookId = :bookId AND m.deletedAt IS NULL
         LEFT JOIN (
-            SELECT shelfId, COUNT(*) AS cnt
-            FROM shelf_books
-            WHERE deletedAt IS NULL AND bookId NOT IN ($HELD_BOOK_IDS_SQL)
-            GROUP BY shelfId
+            SELECT sb.shelfId, COUNT(*) AS cnt
+            FROM shelf_books sb
+            JOIN books bk ON bk.id = sb.bookId AND bk.deletedAt IS NULL
+            WHERE sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
+            GROUP BY sb.shelfId
         ) b ON b.shelfId = s.id
         WHERE s.deletedAt IS NULL
         ORDER BY s.name COLLATE NOCASE ASC
@@ -108,7 +113,7 @@ internal interface ShelfDao {
         SELECT sb.shelfId AS shelfId, b.id AS bookId, sb.sortOrder AS sortOrder, b.coverHash AS coverHash,
             b.coverDownloadedAt AS coverDownloadedAt, b.totalDuration AS totalDuration
         FROM shelf_books sb
-        JOIN books b ON sb.bookId = b.id
+        JOIN books b ON sb.bookId = b.id AND b.deletedAt IS NULL
         WHERE sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
         ORDER BY sb.shelfId ASC, sb.sortOrder ASC
     """,
@@ -121,7 +126,7 @@ internal interface ShelfDao {
         SELECT sb.shelfId AS shelfId, b.id AS bookId, sb.sortOrder AS sortOrder, b.coverHash AS coverHash,
             b.coverDownloadedAt AS coverDownloadedAt, b.totalDuration AS totalDuration
         FROM shelf_books sb
-        JOIN books b ON sb.bookId = b.id
+        JOIN books b ON sb.bookId = b.id AND b.deletedAt IS NULL
         WHERE sb.shelfId = :shelfId AND sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
         ORDER BY sb.sortOrder ASC
     """,
@@ -139,7 +144,7 @@ internal interface ShelfDao {
         """
         SELECT b.id AS bookId, b.coverHash AS coverHash, b.coverDownloadedAt AS coverDownloadedAt
         FROM shelf_books sb
-        JOIN books b ON sb.bookId = b.id
+        JOIN books b ON sb.bookId = b.id AND b.deletedAt IS NULL
         WHERE sb.shelfId = :shelfId AND sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
             AND b.coverHash IS NOT NULL
         ORDER BY sb.sortOrder ASC
@@ -183,16 +188,18 @@ internal interface ShelfDao {
     suspend fun coverRowsFor(bookIds: List<String>): List<ShelfCoverRow>
 
     /**
-     * True live (non-tombstoned) book count for a single shelf.
+     * True count of a single shelf's live memberships whose book is still in the library.
      *
      * Used by the single-shelf mapping paths ([ShelfRepositoryImpl.observeById] /
      * [ShelfRepositoryImpl.getById]) so [com.calypsan.listenup.client.domain.model.Shelf.bookCount]
-     * is the shelf's visible junction count (books held for review excluded), not the cover-grid LIMIT.
+     * is the shelf's visible book count (books held for review excluded), not the cover-grid LIMIT.
      */
     @Query(
         """
-        SELECT COUNT(*) FROM shelf_books
-        WHERE shelfId = :shelfId AND deletedAt IS NULL AND bookId NOT IN ($HELD_BOOK_IDS_SQL)
+        SELECT COUNT(*)
+        FROM shelf_books sb
+        JOIN books b ON sb.bookId = b.id AND b.deletedAt IS NULL
+        WHERE sb.shelfId = :shelfId AND sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
     """,
     )
     suspend fun bookCountFor(shelfId: String): Int
@@ -208,7 +215,7 @@ internal interface ShelfDao {
         """
         SELECT COALESCE(SUM(b.totalDuration), 0)
         FROM shelf_books sb
-        JOIN books b ON sb.bookId = b.id
+        JOIN books b ON sb.bookId = b.id AND b.deletedAt IS NULL
         WHERE sb.shelfId = :shelfId AND sb.deletedAt IS NULL AND sb.bookId NOT IN ($HELD_BOOK_IDS_SQL)
     """,
     )
