@@ -198,19 +198,20 @@ private struct BookChaptersPage: View {
 
     var body: some View {
         let current = page.chapters.first(where: \.isCurrent) ?? page.chapters.first
+        let lines = page.chapters.map {
+            ChapterLineValue(
+                id: $0.id, number: $0.number, title: $0.title, durationMs: $0.durationMs, startMs: $0.startMs,
+                book: $0.book, part: $0.part
+            )
+        }
         SplitPage(book: page.book, title: String(localized: "book.detail_chapters"), wash: wash) {
-            if page.chapters.contains(where: \.isCurrent), let number = current?.number {
-                let total = page.chapters.count { $0.number != nil }
-                Text(String(localized: .tvPlaceOfAll(Int32(number), Int32(total)))).foregroundStyle(.secondary)
+            if page.chapters.contains(where: \.isCurrent), let current,
+               let place = ChapterPlace(of: current.id, in: lines) {
+                ChapterPlaceView(place: place)
             }
         } list: {
             ChapterList(
-                lines: page.chapters.map {
-                    ChapterLineValue(
-                        id: $0.id, number: $0.number, title: $0.title, durationMs: $0.durationMs, startMs: $0.startMs,
-                        headings: $0.headings
-                    )
-                },
+                lines: lines,
                 currentId: current?.id, left: nil, isPlaying: false
             ) { line in
                 dismiss()

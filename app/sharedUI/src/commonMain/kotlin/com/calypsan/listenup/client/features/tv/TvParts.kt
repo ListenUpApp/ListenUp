@@ -62,6 +62,7 @@ private const val QUIET = 0.72f
 internal object TvText {
     val hero: TextStyle @Composable get() = roomText(38.sp, 44.sp, FontWeight.Bold)
     val title: TextStyle @Composable get() = roomText(28.sp, 34.sp, FontWeight.Bold)
+    val section: TextStyle @Composable get() = roomText(24.sp, 29.sp, FontWeight.Bold)
     val head: TextStyle @Composable get() = roomText(20.sp, 25.sp, FontWeight.SemiBold)
     val lead: TextStyle @Composable get() = roomText(20.sp, 26.sp)
     val body: TextStyle @Composable get() = roomText(18.sp, 25.sp)

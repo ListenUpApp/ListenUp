@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.features.nowplaying.chapterLeftToTheMinute
 import com.calypsan.listenup.client.features.nowplaying.shortDuration
 import com.calypsan.listenup.client.playback.PlaybackPresets
@@ -249,11 +250,13 @@ internal fun ChaptersPanel(
     onClose: () -> Unit,
 ) {
     val list = state.chapters.placeOf(part.part)
+    val isOmnibus = remember(state.chapters) { state.chapters.any { it.book != null } }
     var isOutside by remember(isOpen, list) { mutableStateOf(false) }
     TvPanel(
         isOpen = isOpen,
         title = stringResource(Res.string.player_chapters),
         onClose = onClose,
+        place = state.chapters.headingsAround(state.chapter.index),
         // Left out in a chapter without a number, as the player leaves out "Chapter 3 of 11".
         under =
             state.chapter.number?.let { number ->
@@ -264,20 +267,37 @@ internal fun ChaptersPanel(
         LongList(count = state.chapters.size, start = state.chapter.index) { index, modifier ->
             val chapter = state.chapters[index]
             val leaves = list?.takeUnless { it.holds(index) }?.run { this.part.name }
+            val left = if (chapter.isCurrent) progress().chapterLeftToTheMinute else null
+            val play = {
+                onChapter(index)
+                onClose()
+            }
+            val rowModifier = modifier.onFocusChanged { if (it.isFocused) isOutside = leaves != null }
             BesidePart(list, index, state.chapters) {
-                ChapterRow(
-                    number = chapter.number,
-                    title = chapter.title,
-                    durationMs = chapter.durationMs,
-                    left = if (chapter.isCurrent) progress().chapterLeftToTheMinute else null,
-                    isPlaying = chapter.isCurrent,
-                    onClick = {
-                        onChapter(index)
-                        onClose()
-                    },
-                    modifier = modifier.onFocusChanged { if (it.isFocused) isOutside = leaves != null },
-                    leaves = leaves,
-                )
+                ChapterHeadings(chapter.headingsOver(), isOmnibus = isOmnibus, isFirst = index == 0)
+                val opens = chapter.part
+                if (opens?.mergedTrack != null) {
+                    PartRow(
+                        part = opens,
+                        isOmnibus = isOmnibus,
+                        onClick = play,
+                        modifier = rowModifier,
+                        isFirst = index == 0 && chapter.book == null,
+                        left = left,
+                        leaves = leaves,
+                    )
+                } else {
+                    ChapterRow(
+                        number = chapter.number,
+                        title = chapter.title,
+                        durationMs = chapter.durationMs,
+                        left = left,
+                        isPlaying = chapter.isCurrent,
+                        onClick = play,
+                        modifier = rowModifier,
+                        leaves = leaves,
+                    )
+                }
             }
         }
     }
@@ -294,13 +314,30 @@ private fun BesidePart(
     if (list == null) return row()
     val line = MaterialTheme.colorScheme.primary
     Column(if (list.holds(index)) Modifier.besideLine(line) else Modifier) {
+        val chapter = chapters[index]
+        val opens = listOfNotNull(chapter.book?.title, chapter.part?.title)
         when (index) {
-            list.first -> PartHeading(list, chapters)
-            0 -> QuietHeading(stringResource(Res.string.part_before))
-            list.last + 1 -> QuietHeading(stringResource(Res.string.part_after))
+            // The book's own marker may already say it.
+            list.first -> if (list.part.name !in opens) PartHeading(list, chapters)
+
+            0 -> if (opens.isEmpty()) QuietHeading(stringResource(Res.string.part_before))
+
+            list.last + 1 -> if (opens.isEmpty()) QuietHeading(stringResource(Res.string.part_after))
         }
         row()
     }
+}
+
+/** What stands over this chapter's row. A part whose own track this is stands in the row instead. */
+private fun PlayerChapterRow.headingsOver(): List<ChapterOutlineRow> =
+    listOfNotNull(book, part?.takeIf { it.mergedTrack == null })
+
+/** The names of the book and the part that the chapter at [index] is in, as far as the audiobook has them. */
+internal fun List<PlayerChapterRow>.headingsAround(index: Int): List<String> {
+    val before = take(index + 1)
+    val book = before.indexOfLast { it.book != null }
+    val part = before.indexOfLast { it.part != null }.takeIf { it >= book } ?: -1
+    return listOfNotNull(before.getOrNull(book)?.book?.title, before.getOrNull(part)?.part?.title)
 }
 
 private const val HEADING_LINES = 3

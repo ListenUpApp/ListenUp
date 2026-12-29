@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -131,7 +132,7 @@ internal fun BookChapterOutline(
 /** A Book marker: a heading one tier above its parts, set apart by space rather than a rule. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BookHeading(
+internal fun BookHeading(
     title: String,
     isFirst: Boolean,
 ) {
@@ -161,12 +162,6 @@ private fun PartDivider(
     readers: ChapterReaders?,
 ) {
     val spoken = part.spoken()
-    val spaceAbove: Dp =
-        when {
-            isFirst -> 0.dp
-            isOmnibus -> OmnibusPartSpaceAbove
-            else -> PartSpaceAbove
-        }
     val merged = part.mergedTrack
     val behaviour =
         if (merged == null) {
@@ -182,12 +177,8 @@ private fun PartDivider(
                 onPlay = { playback.onPlayFromChapter(merged.chapter.startTime) },
             )
         }
-    Column(modifier = Modifier.fillMaxWidth().padding(top = spaceAbove)) {
-        HorizontalDivider(
-            modifier = Modifier.bleedHorizontally(ChaptersCardInset),
-            thickness = PartRuleThickness,
-            color = MaterialTheme.colorScheme.outline,
-        )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        PartRule(isFirst = isFirst, isOmnibus = isOmnibus, modifier = Modifier.bleedHorizontally(ChaptersCardInset))
         Row(
             modifier =
                 Modifier
@@ -199,18 +190,46 @@ private fun PartDivider(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                PartName(part.title, isOmnibus = isOmnibus, plays = merged != null)
-                Text(
-                    text = part.summary(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            PartWords(part = part, isOmnibus = isOmnibus, plays = merged != null, modifier = Modifier.weight(1f))
             readers?.let { here ->
                 ChapterReaderStack(readers = here, ringColor = MaterialTheme.colorScheme.surfaceContainerLow)
             }
         }
+    }
+}
+
+/** The rule a part begins with, and the space over it. */
+@Composable
+internal fun PartRule(
+    isFirst: Boolean,
+    isOmnibus: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val spaceAbove: Dp =
+        when {
+            isFirst -> 0.dp
+            isOmnibus -> OmnibusPartSpaceAbove
+            else -> PartSpaceAbove
+        }
+    HorizontalDivider(
+        modifier = Modifier.padding(top = spaceAbove).then(modifier),
+        thickness = PartRuleThickness,
+        color = MaterialTheme.colorScheme.outline,
+    )
+}
+
+/** A part's name, with a play mark when it [plays] its own track, over "13 chapters · 5h 16m" in the [quiet] colour. */
+@Composable
+internal fun PartWords(
+    part: ChapterOutlineRow.PartHeader,
+    isOmnibus: Boolean,
+    plays: Boolean,
+    modifier: Modifier = Modifier,
+    quiet: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        PartName(part.title, isOmnibus = isOmnibus, plays = plays)
+        Text(text = part.summary(), style = MaterialTheme.typography.bodyMedium, color = quiet)
     }
 }
 

@@ -1,7 +1,10 @@
 package com.calypsan.listenup.client.features.nowplaying
 
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -137,6 +140,40 @@ class ChapterPickerSheetTest {
             .onNodeWithTag(chapterRowTag(1))
             .assertIsSelected()
             .assert(hasContentDescription("Part One: The Harbour, now playing, 8 minutes left"))
+    }
+
+    @Test
+    fun `books and parts are headings over the chapters that begin them`() {
+        sheet(current = 1, chapters = playerRows(omnibusChapters, current = 1))
+
+        composeRule.onNodeWithText("The War of the Worlds").assert(isHeading())
+        composeRule.onNode(hasContentDescription("Part One, 2 chapters, 20 minutes")).assert(isHeading()).assertHasNoClickAction()
+        composeRule.onNodeWithTag(CHAPTER_LIST_TAG).performScrollToNode(hasText("The Time Machine"))
+        composeRule.onNodeWithText("The Time Machine").assert(isHeading())
+    }
+
+    @Test
+    fun `a part's own track is its heading, which plays it`() {
+        sheet(current = 1, chapters = playerRows(omnibusChapters, current = 1))
+
+        composeRule.onNodeWithTag(CHAPTER_LIST_TAG).performScrollToNode(hasTestTag(chapterRowTag(2)))
+        composeRule
+            .onNodeWithTag(chapterRowTag(2))
+            .assert(isHeading())
+            .assert(hasContentDescription("Play from Part Two, 1 chapter, 20 minutes"))
+            .performClick()
+        selected shouldBe [2]
+    }
+
+    @Test
+    fun `while a part's own track plays, its heading says so`() {
+        sheet(current = 2, chapters = playerRows(omnibusChapters, current = 2))
+
+        composeRule
+            .onNodeWithTag(chapterRowTag(2))
+            .assertIsSelected()
+            .assert(hasContentDescription("Part Two, now playing, 8 minutes left"))
+        composeRule.onNodeWithText("Playing · 8m left").assertExists()
     }
 
     @Test

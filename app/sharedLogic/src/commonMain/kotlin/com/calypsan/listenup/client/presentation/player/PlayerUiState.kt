@@ -1,5 +1,6 @@
 package com.calypsan.listenup.client.presentation.player
 
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
 import com.calypsan.listenup.client.domain.model.NextInSeries
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SleepTimerState
@@ -91,8 +92,14 @@ data class PlayerChapter(
 )
 
 /**
- * One row of the chapter list. Exactly one row has [isCurrent], and it is [PlayerUiState.Loaded.chapter]. A chapter shown
- * as its part's header on the book page has a row here like any other, with a null [number]: this list has no headers.
+ * One row of the chapter list. Exactly one row has [isCurrent], and it is [PlayerUiState.Loaded.chapter].
+ *
+ * Every chapter has a row, so a row's place in the list is its [index]. The headings stand over the row they open with:
+ * a surface draws [book], then [part], then the row. A [part] with a merged track is the row itself, which then has no
+ * [number] and plays that track.
+ *
+ * @property book the book of an omnibus that begins with this chapter, or null.
+ * @property part the part that begins with this chapter, or null.
  */
 data class PlayerChapterRow(
     val index: Int,
@@ -101,6 +108,8 @@ data class PlayerChapterRow(
     val startMs: Long,
     val durationMs: Long,
     val isCurrent: Boolean,
+    val book: ChapterOutlineRow.BookHeader? = null,
+    val part: ChapterOutlineRow.PartHeader? = null,
 )
 
 /** This book's settings and the user's defaults. */

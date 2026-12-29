@@ -45,6 +45,41 @@ struct CarPlayNowPlayingTests {
         #expect(rows[1].title == "Named")
     }
 
+    /// Two books, the first in two parts, the second part its own track.
+    private var omnibus: [ChapterRowModel] {
+        var rows = (0..<4).map { row($0, "c\($0)", number: $0 + 1) }
+        rows[0].book = "The War of the Worlds"
+        rows[0].part = BookPartHeader(title: "Part One", chapterId: "c0", chapterCount: 2, durationMs: 1)
+        rows[2].part = BookPartHeader(
+            title: "Part Two", chapterId: "c2", chapterCount: 0, durationMs: 1, mergedIndex: 2
+        )
+        rows[3].book = "The Time Machine"
+        return rows
+    }
+
+    @Test func aSectionSaysTheBookAndPartItsChaptersAreIn() {
+        let sections = CarPlayChapterRows.sections(omnibus, currentIndex: 1)
+        #expect(sections.map(\.title)
+            == ["The War of the Worlds · Part One", "The War of the Worlds · Part Two", "The Time Machine"])
+        #expect(sections.map { $0.rows.map(\.index) } == [[0, 1], [2], [3]])
+        #expect(sections[0].rows.map(\.isCurrent) == [false, true])
+    }
+
+    @Test func chaptersBeforeTheFirstPartAndABookWithoutPartsHaveNoHeading() {
+        var rows = [row(0, "Prologue", number: 1), row(1, "Dawn", number: 2)]
+        #expect(CarPlayChapterRows.sections(rows, currentIndex: 0).map(\.title) == [nil])
+        rows[1].part = BookPartHeader(title: "Part One", chapterId: "c1", chapterCount: 1, durationMs: 1)
+        #expect(CarPlayChapterRows.sections(rows, currentIndex: 0).map(\.title) == [nil, "Part One"])
+        #expect(CarPlayChapterRows.sections([], currentIndex: 0).isEmpty)
+    }
+
+    /// The car leaves out what is past its limit, and every chapter has to be there.
+    @Test func moreSectionsThanTheCarTakesBecomeOne() {
+        let sections = CarPlayChapterRows.sections(omnibus, currentIndex: 0, maximumCount: 2)
+        #expect(sections.map(\.title) == [nil])
+        #expect(sections.flatMap(\.rows).map(\.index) == [0, 1, 2, 3])
+    }
+
     @Test func aChapterlessBookProducesNoRows() {
         #expect(CarPlayChapterRows.chapters([], currentIndex: 0).isEmpty)
     }

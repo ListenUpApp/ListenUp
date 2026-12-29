@@ -34,6 +34,8 @@ import com.calypsan.listenup.client.features.nowplaying.ChapterPickerSheet
 import com.calypsan.listenup.client.features.nowplaying.NO_COVER
 import com.calypsan.listenup.client.features.nowplaying.NowPlayingScreen
 import com.calypsan.listenup.client.features.nowplaying.loadedPlayerState
+import com.calypsan.listenup.client.features.nowplaying.omnibusChapters
+import com.calypsan.listenup.client.features.nowplaying.playerRows
 import com.calypsan.listenup.client.features.nowplaying.samplePlayerProgress
 import com.calypsan.listenup.client.features.serversupport.savePicture
 import com.calypsan.listenup.client.features.serversupport.showForPicture
@@ -44,7 +46,6 @@ import com.calypsan.listenup.client.presentation.bookdetail.groupedChapters
 import com.calypsan.listenup.client.presentation.chaptereditor.PartSuggestion
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineGeometry
 import com.calypsan.listenup.client.presentation.chaptereditor.timeline.TimelineLane
-import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
 import com.calypsan.listenup.client.presentation.player.PlayerContributor
 import com.calypsan.listenup.client.core.DurationFormatter
 import org.junit.After
@@ -159,26 +160,26 @@ class PartFoldingSnapshotExportTest(
 
     @Test
     fun playerChapterList() {
-        val numbers = ChapterNumbers.of(longOrbit)
-        show {
-            ChapterPickerSheet(
-                chapters =
-                    longOrbit.mapIndexed { i, chapter ->
-                        PlayerChapterRow(
-                            index = i,
-                            number = numbers.numberAt(i),
-                            title = chapter.title,
-                            startMs = chapter.startTime,
-                            durationMs = chapter.duration,
-                            isCurrent = i == 2,
-                        )
-                    },
-                playingLeft = { 11.minutes },
-                onChapterSelected = {},
-                onDismiss = {},
-            )
-        }
+        showPicker(longOrbit, current = 2)
         save("07-player-chapters")
+    }
+
+    @Test
+    fun playerSeveralBooks() {
+        showPicker(omnibusChapters, current = 1)
+        save("07-player-several-books")
+    }
+
+    private fun showPicker(
+        chapters: List<Chapter>,
+        current: Int,
+    ) = show {
+        ChapterPickerSheet(
+            chapters = playerRows(chapters, current),
+            playingLeft = { 11.minutes },
+            onChapterSelected = {},
+            onDismiss = {},
+        )
     }
 
     @Test

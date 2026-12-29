@@ -121,21 +121,29 @@ fun PlayerChapterRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (left != null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (chapterFraction != null) ChapterRowBar(fraction = chapterFraction)
-                    Text(
-                        text = stringResource(Res.string.player_sheet_playing_left, left),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = ink,
-                    )
-                }
-            }
+            if (left != null) PlayingLine(left = left, chapterFraction = chapterFraction, ink = ink)
         }
         Text(text = durationLabel, style = MaterialTheme.typography.bodyMedium, color = quietInk)
+    }
+}
+
+/** "Playing · 8m left" under the current row's name, after its chapter bar where one is drawn. */
+@Composable
+internal fun PlayingLine(
+    left: String,
+    chapterFraction: (() -> Float)?,
+    ink: Color,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (chapterFraction != null) ChapterRowBar(fraction = chapterFraction)
+        Text(
+            text = stringResource(Res.string.player_sheet_playing_left, left),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = ink,
+        )
     }
 }
 

@@ -74,6 +74,7 @@ private const val SCRIM = 0.62f
  *
  * What is under it must not be read out meanwhile: that is for whoever opens it to see to.
  *
+ * @param place Lines under the title, one each: where in the book they are.
  * @param under A line under the title, read here so that only it changes when its words do.
  * @param note Something worth knowing, at the bottom.
  * @param isForReading Whether it holds a text rather than choices, which takes more room.
@@ -84,6 +85,7 @@ internal fun TvPanel(
     isOpen: Boolean,
     title: String,
     onClose: () -> Unit,
+    place: List<String> = [],
     under: (@Composable () -> String)? = null,
     note: String? = null,
     isForReading: Boolean = false,
@@ -122,6 +124,15 @@ internal fun TvPanel(
                         .padding(start = 32.dp, top = 36.dp, end = TvEdge, bottom = 30.dp),
             ) {
                 Text(title, style = TvText.title, modifier = Modifier.padding(start = 10.dp).semantics { heading() })
+                place.forEach { line ->
+                    Text(
+                        text = line,
+                        style = TvText.label,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
                 if (under != null) {
                     Text(
                         text = under(),

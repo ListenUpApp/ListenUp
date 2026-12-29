@@ -5,7 +5,8 @@ import com.calypsan.listenup.api.error.AuthError
 import com.calypsan.listenup.api.error.BookError
 import com.calypsan.listenup.api.error.PlaybackError
 import com.calypsan.listenup.api.error.TranscodeError
-import com.calypsan.listenup.client.domain.chapter.ChapterNumbering
+import com.calypsan.listenup.client.domain.chapter.ChapterOutlineRow
+import com.calypsan.listenup.client.domain.chapter.toChapterOutline
 import com.calypsan.listenup.client.domain.model.Chapter
 import com.calypsan.listenup.client.playback.ChapterInfo
 import com.calypsan.listenup.client.playback.PlayerPhase
@@ -103,22 +104,54 @@ internal fun playerChapterOf(
         durationMs = bookDurationMs,
     )
 
-/** The chapter rows, with exactly [currentIndex] current. [numbers] are those of [chapters]. */
-internal fun chapterRowsOf(
-    chapters: List<Chapter>,
-    numbers: ChapterNumbering,
-    currentIndex: Int?,
-): List<PlayerChapterRow> =
-    chapters.mapIndexed { index, chapter ->
-        PlayerChapterRow(
-            index = index,
-            number = numbers.numberAt(index),
-            title = chapter.title,
-            startMs = chapter.startTime,
-            durationMs = chapter.duration,
-            isCurrent = index == currentIndex,
-        )
+/** A row for each of these chapters, with the headings of the books and parts that begin there. None is current yet. */
+internal fun List<Chapter>.toPlayerChapterRows(): List<PlayerChapterRow> {
+    var book: ChapterOutlineRow.BookHeader? = null
+    var part: ChapterOutlineRow.PartHeader? = null
+    val rows = mutableListOf<PlayerChapterRow>()
+
+    fun add(
+        chapter: Chapter,
+        index: Int,
+        number: Int?,
+    ) {
+        rows +=
+            PlayerChapterRow(
+                index = index,
+                number = number,
+                title = chapter.title,
+                startMs = chapter.startTime,
+                durationMs = chapter.duration,
+                isCurrent = false,
+                book = book,
+                part = part,
+            )
+        book = null
+        part = null
     }
+
+    toChapterOutline().forEach { row ->
+        when (row) {
+            is ChapterOutlineRow.BookHeader -> {
+                book = row
+            }
+
+            is ChapterOutlineRow.PartHeader -> {
+                part = row
+                row.mergedTrack?.let { add(it.chapter, it.index, number = null) }
+            }
+
+            is ChapterOutlineRow.ChapterRow -> {
+                add(row.chapter, row.index, row.number)
+            }
+        }
+    }
+    return rows
+}
+
+/** These rows with exactly the one at [index] current. */
+internal fun List<PlayerChapterRow>.withCurrent(index: Int?): List<PlayerChapterRow> =
+    map { it.copy(isCurrent = it.index == index) }
 
 /** A failure the reader must act on; a refusal or a lapsed session is not one (the `States-*` boards). */
 internal fun AppError.isFailureToFix(): Boolean =

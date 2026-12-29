@@ -324,10 +324,8 @@ struct ChapterListSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(observer.chapterRows) { chapter in
-                        ChapterRow(
-                            number: chapter.number,
-                            title: chapter.title,
-                            durationMs: chapter.durationMs,
+                        PlayerChapterItem(
+                            chapter: chapter,
                             isCurrent: chapter.index == observer.chapterIndex,
                             isPlaying: observer.isPlaying,
                             remainingMs: { observer.progress.chapterRemainingMs },

@@ -395,30 +395,37 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// at that moment without observing anything between taps.
     private func pushChapterList() {
         let player = Dependencies.shared.playerObserver
-        let rows = CarPlayChapterRows.chapters(player.chapterRows, currentIndex: player.chapterIndex)
-        guard !rows.isEmpty else { return }
+        let sections = CarPlayChapterRows.sections(
+            Array(player.chapterRows.prefix(CPListTemplate.maximumItemCount)), currentIndex: player.chapterIndex,
+            maximumCount: CPListTemplate.maximumSectionCount
+        )
+        guard !sections.isEmpty else { return }
 
-        let items = rows.prefix(CPListTemplate.maximumItemCount).map { row in
-            let item = CPListItem(text: row.title, detailText: nil)
-            item.isPlaying = row.isCurrent
-            item.handler = { [weak self] _, completion in
-                Task { @MainActor in
-                    Dependencies.shared.playerObserver.selectChapter(index: row.index)
-                    self?.interfaceController?.popTemplate(animated: true) { _, error in
-                        if let error { Log.error("CarPlay chapter-list pop failed", error: error) }
-                        completion()
-                    }
-                }
-            }
-            return item
-        }
         let list = CPListTemplate(
             title: String(localized: "player.chapters"),
-            sections: [CPListSection(items: Array(items))]
+            sections: sections.map { section in
+                CPListSection(items: section.rows.map(chapterItem), header: section.title, sectionIndexTitle: nil)
+            }
         )
         interfaceController?.pushTemplate(list, animated: true) { _, error in
             if let error { Log.error("CarPlay chapter-list push failed", error: error) }
         }
+    }
+
+    /// A chapter's line in the car's list. Choosing it plays from there and goes back to Now Playing.
+    private func chapterItem(_ row: CarPlayChapterRow) -> CPListItem {
+        let item = CPListItem(text: row.title, detailText: nil)
+        item.isPlaying = row.isCurrent
+        item.handler = { [weak self] _, completion in
+            Task { @MainActor in
+                Dependencies.shared.playerObserver.selectChapter(index: row.index)
+                self?.interfaceController?.popTemplate(animated: true) { _, error in
+                    if let error { Log.error("CarPlay chapter-list pop failed", error: error) }
+                    completion()
+                }
+            }
+        }
+        return item
     }
 
     /// A row's cover if it is already decoded, else nil.

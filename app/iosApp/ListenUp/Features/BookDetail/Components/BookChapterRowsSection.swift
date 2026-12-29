@@ -94,7 +94,7 @@ struct BookChapterRowsSection: View {
             ForEach(sections) { section in
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     if let book = section.book {
-                        bookHeading(book)
+                        ChapterBookHeading(title: book).padding(.horizontal, Spacing.xxs)
                     }
                     if let part = section.part {
                         partHeading(part)
@@ -135,27 +135,13 @@ struct BookChapterRowsSection: View {
         return section.book == nil ? Spacing.xxl : Spacing.xxl + Spacing.xs
     }
 
-    /// An omnibus book's heading, a level above its parts'.
-    private func bookHeading(_ title: String) -> some View {
-        Text(title)
-            .font(.title.bold())
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Spacing.xxs)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    /// A part's heading: its title, and under it the quiet count and length. VoiceOver reads it as one heading, so the
-    /// headings rotor walks the parts.
+    /// A part's heading: a button too when it stands for the part's own track.
     @ViewBuilder
     private func partHeading(_ part: BookPartHeader) -> some View {
         if let index = part.mergedIndex, chapters.indices.contains(index) {
             playableHeading(part, track: chapters[index])
         } else {
-            partWords(Text(verbatim: part.title), part)
-                .padding(.horizontal, Spacing.xxs)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(part.spokenName)
-                .accessibilityAddTraits(.isHeader)
+            ChapterPartHeading(part: part).padding(.horizontal, Spacing.xxs)
         }
     }
 
@@ -167,7 +153,7 @@ struct BookChapterRowsSection: View {
             onPlayFromChapter(track.startMs)
         } label: {
             HStack(spacing: 12) {
-                partWords(Self.nameWithPlayMark(part.title), part)
+                ChapterPartWords(part: part, plays: true)
                 if let onTrack {
                     ChapterReadersStackView(stack: onTrack)
                 }
@@ -181,28 +167,6 @@ struct BookChapterRowsSection: View {
         .accessibilityLabel(part.spokenName)
         .accessibilityValue(onTrack?.sentence ?? "")
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private func partWords(_ name: Text, _ part: BookPartHeader) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            name
-                .font(.title2.bold())
-                .fixedSize(horizontal: false, vertical: true)
-            Text(part.summary)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The name with its play mark set in the text, after a no-break space: the mark never stands on a line without the
-    /// last word, and grows with the reader's text size.
-    private static func nameWithPlayMark(_ name: String) -> Text {
-        let mark = Text(Image(systemName: "play.fill"))
-            .font(.title3)
-            .foregroundStyle(Color.listenUpOrange)
-        return Text("\(Text(verbatim: name + "\u{00A0}"))\(mark)")
     }
 
     /// Expands in place, and collapses again. Collapsed, it carries everyone on a chapter whose row it hides.

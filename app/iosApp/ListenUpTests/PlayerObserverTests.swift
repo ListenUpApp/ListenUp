@@ -176,7 +176,7 @@ struct PlayerObserverTests {
             PlayerChapterRow(
                 index: Int32(index), number: track.number, title: track.title,
                 startMs: Int64(index) * 60_000, durationMs: 60_000,
-                isCurrent: index == 1)
+                isCurrent: index == 1, book: nil, part: nil)
         }
         let snapshot = PlayerSnapshot.from(PlayerUiStateLoaded.fixture(currentIndex: 1, chapterCount: 3, chapters: rows))
         #expect(snapshot.chapterRows.map(\.number) == [1, nil, 2])
@@ -273,7 +273,7 @@ extension PlayerUiStateLoaded {
             PlayerChapterRow(
                 index: Int32(index), number: Int32(index + 1 + numberOffset), title: "Chapter \(index + 1)",
                 startMs: Int64(index) * chapterDurationMs, durationMs: chapterDurationMs,
-                isCurrent: index == currentIndex)
+                isCurrent: index == currentIndex, book: nil, part: nil)
         }
         let rows = chapters ?? counted
         let current = chapters?[currentIndex]

@@ -16,6 +16,13 @@ struct ChapterRowModel: Identifiable, Equatable, Sendable {
     var number: Int?
     /// Exactly one row is current: the chapter the playhead is in.
     var isCurrent = false
+    /// The name of the book of an omnibus that begins with this chapter.
+    var book: String?
+    /// The part that begins with this chapter. One with a merged track is this row, which plays that track.
+    var part: BookPartHeader?
+
+    /// The part whose own track this row plays, or nil for a chapter with a line of its own.
+    var ownPart: BookPartHeader? { part?.mergedIndex == nil ? nil : part }
 
     /// "68 chapters · 1 hr, 8 min", counting the rows that have a number; the length alone when none has.
     static func summary(of rows: [ChapterRowModel], durationMs: Int64) -> String {
@@ -272,7 +279,8 @@ struct PlayerSnapshot: Equatable {
         chapterRows = rows.map { row in
             ChapterRowModel(
                 id: String(row.index), title: row.title, startMs: row.startMs, durationMs: row.durationMs,
-                index: Int(row.index), number: row.number.map { Int($0) }, isCurrent: row.isCurrent)
+                index: Int(row.index), number: row.number.map { Int($0) }, isCurrent: row.isCurrent,
+                book: row.book?.title, part: row.part.map { BookPartHeader($0) })
         }
         offersEndOfChapter = SleepTimerChoices.shared.offersEndOfChapter(isWholeBook: current.isWholeBook)
         chapterIndex = Int(current.index)

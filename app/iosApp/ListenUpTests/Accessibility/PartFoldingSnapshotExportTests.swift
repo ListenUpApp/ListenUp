@@ -168,12 +168,32 @@ struct PartFoldingSnapshotExportTests {
 
     // MARK: - The player
 
+    private static func chapter(_ index: Int) -> Chapter {
+        let track = longOrbit[index]
+        return Chapter(
+            id: "t\(index)", title: track.title, duration: track.seconds * 1_000,
+            startTime: startMs(of: index, in: longOrbit), partTitle: track.part, bookTitle: nil, partOpening: .automatic
+        )
+    }
+
     private var playerState: PlayerUiStateLoaded {
+        let openings = Self.longOrbit.indices.filter { Self.longOrbit[$0].part != nil }
         let rows = Self.longOrbit.enumerated().map { index, track in
-            PlayerChapterRow(
+            let end = openings.first { $0 > index } ?? Self.longOrbit.count
+            let inPart = Self.longOrbit[index..<end]
+            return PlayerChapterRow(
                 index: Int32(index), number: track.number.map { Int32($0) }, title: track.title,
                 startMs: Self.startMs(of: index, in: Self.longOrbit), durationMs: track.seconds * 1_000,
-                isCurrent: index == 2
+                isCurrent: index == 2, book: nil,
+                part: track.part.map { part in
+                    ChapterOutlineRowPartHeader(
+                        title: part, chapterId: "t\(index)", chapterCount: Int32(inPart.count { $0.number != nil }),
+                        durationMs: inPart.reduce(0) { $0 + $1.seconds } * 1_000,
+                        startMs: Self.startMs(of: index, in: Self.longOrbit),
+                        mergedTrack: track.opensPart
+                            ? MergedTrack(chapter: Self.chapter(index), index: Int32(index)) : nil
+                    )
+                }
             )
         }
         return .fixture(

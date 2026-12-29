@@ -83,10 +83,8 @@ struct NowPlayingChapterPanel: View {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(observer.chapterRows) { chapter in
                             let isCurrent = chapter.index == observer.chapterIndex
-                            ChapterRow(
-                                number: chapter.number,
-                                title: chapter.title,
-                                durationMs: chapter.durationMs,
+                            PlayerChapterItem(
+                                chapter: chapter,
                                 isCurrent: isCurrent,
                                 isPlaying: observer.isPlaying,
                                 // Closures, read in the current row's leaves: a progress tick never redraws the list.

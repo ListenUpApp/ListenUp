@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
@@ -22,7 +24,10 @@ import com.calypsan.listenup.client.features.devicesignin.RoomTheme
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.client.features.home.nextBook
 import com.calypsan.listenup.client.features.nowplaying.NO_COVER
+import com.calypsan.listenup.client.features.nowplaying.bookChapterRows
 import com.calypsan.listenup.client.features.nowplaying.chapteredState
+import com.calypsan.listenup.client.features.nowplaying.omnibusChapters
+import com.calypsan.listenup.client.features.nowplaying.playerRows
 import com.calypsan.listenup.client.features.nowplaying.loadedPlayerState
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.playback.SleepTimerMode
@@ -237,6 +242,37 @@ class TvPlayerScreenTest {
         focused(hasContentDescription("Play from $part, ", substring = true))
         press("OK")
         calls shouldContainExactly ["chapter $next"]
+    }
+
+    @Test
+    fun `the chapters are under their books and parts, and the side says which one plays`() {
+        val playing = chapteredState()
+        show(
+            playing.copy(
+                chapter = playing.chapter.copy(index = 1, number = 2, total = 3, title = "Falling Star"),
+                chapters = playerRows(omnibusChapters, current = 1),
+            ),
+        )
+        overlay = PlayerOverlay.ChapterPicker
+        composeRule.waitForIdle()
+
+        // Once beside the list, once in it.
+        composeRule.onAllNodesWithText("The War of the Worlds").assertCountEquals(2)
+        composeRule.onNodeWithText("2 of 3").assertExists()
+        composeRule.onNode(hasContentDescription("Part One, 2 chapters, 20 minutes")).assertExists()
+        press("Down")
+        focused(hasContentDescription("Play from Part Two, 1 chapter, 20 minutes"))
+        press("Down", "Down")
+        focused(hasContentDescription("Introduction", substring = true))
+    }
+
+    @Test
+    fun `a new book leaves the last one's part behind`() {
+        val rows = playerRows(omnibusChapters, current = 4)
+        rows.headingsAround(1) shouldBe ["The War of the Worlds", "Part One"]
+        rows.headingsAround(3) shouldBe ["The War of the Worlds", "Part Two"]
+        rows.headingsAround(4) shouldBe ["The Time Machine"]
+        bookChapterRows(5).headingsAround(5) shouldBe []
     }
 
     @Test

@@ -115,7 +115,7 @@ private fun ChapterList(
                     }
 
                     is ChapterLine.Book -> {
-                        BookHeading(line)
+                        BookHeading(line.title)
                     }
 
                     is ChapterLine.Part -> {
@@ -154,7 +154,7 @@ private fun ChapterTable(
                         }
 
                         is ChapterLine.Book -> {
-                            HeadingTableRow { BookHeading(line) }
+                            HeadingTableRow { BookHeading(line.title) }
                         }
 
                         is ChapterLine.Part -> {

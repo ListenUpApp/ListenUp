@@ -77,8 +77,20 @@ internal fun List<ChapterOutlineRow>.toChapterLines(chapters: List<ChapterUiMode
 
 /** A book's heading: the level above its parts, and like them not a control. */
 @Composable
-internal fun BookHeading(book: ChapterLine.Book) {
-    H3(attrs = { classes("bd-book") }) { Text(book.title) }
+internal fun BookHeading(title: String) {
+    H3(attrs = { classes("bd-book") }) { Text(title) }
+}
+
+/** A part's name and its quiet summary, in a heading that is not a control: its track, if it has one, is a row. */
+@Composable
+internal fun PartHeading(
+    header: ChapterOutlineRow.PartHeader,
+    inBook: Boolean,
+) {
+    PartHeading(inBook = inBook, label = header.sentence()) {
+        Span(attrs = { classes("bd-part-t") }) { Text(header.title) }
+        PartSummary(header)
+    }
 }
 
 /**
@@ -95,31 +107,30 @@ internal fun PartDivider(
 ) {
     val header = part.header
     val merged = header.mergedTrack
-    PartHeading(inBook = part.inBook, label = header.sentence().takeIf { merged == null }) {
-        if (merged == null) {
-            Span(attrs = { classes("bd-part-t") }) { Text(header.title) }
+    if (merged == null) {
+        PartHeading(header, inBook = part.inBook)
+        return
+    }
+    PartHeading(inBook = part.inBook, label = null) {
+        Button(attrs = {
+            classes("bd-part-b")
+            attr("type", "button")
+            attr("aria-label", header.playLabel())
+            if (readers != null) attr("aria-describedby", chapterReadersId(merged.chapter.id))
+            if (!canPlay) attr("disabled", "")
+            onClick { onPlayFromChapter(merged.chapter.startTime) }
+        }) {
+            NameWithPlayMark(header.title.trim())
             PartSummary(header)
-        } else {
-            Button(attrs = {
-                classes("bd-part-b")
-                attr("type", "button")
-                attr("aria-label", "Play from ${header.sentence()}")
-                if (readers != null) attr("aria-describedby", chapterReadersId(merged.chapter.id))
-                if (!canPlay) attr("disabled", "")
-                onClick { onPlayFromChapter(merged.chapter.startTime) }
-            }) {
-                NameWithPlayMark(header.title.trim())
-                PartSummary(header)
-                readers?.let { ChapterReadersStack(it) }
-            }
+            readers?.let { ChapterReadersStack(it) }
         }
     }
     // Beside the heading, not in it: inside, the sentence would become part of its name.
-    if (merged != null) readers?.let { ChapterReadersSentence(it, chapterReadersId(merged.chapter.id)) }
+    readers?.let { ChapterReadersSentence(it, chapterReadersId(merged.chapter.id)) }
 }
 
 @Composable
-private fun PartHeading(
+internal fun PartHeading(
     inBook: Boolean,
     label: String?,
     content: @Composable () -> Unit,
@@ -139,7 +150,7 @@ private fun PartHeading(
 
 /** [name] in full, its last word and the play mark kept on one line. */
 @Composable
-private fun NameWithPlayMark(name: String) {
+internal fun NameWithPlayMark(name: String) {
     val lastWord = name.substringAfterLast(' ')
     Span(attrs = { classes("bd-part-t") }) {
         Text(name.removeSuffix(lastWord))
@@ -151,7 +162,7 @@ private fun NameWithPlayMark(name: String) {
 }
 
 @Composable
-private fun PartSummary(header: ChapterOutlineRow.PartHeader) {
+internal fun PartSummary(header: ChapterOutlineRow.PartHeader) {
     Span(attrs = { classes("bd-part-sub") }) {
         Text(
             listOfNotNull(header.countWords(), DurationFormatter.hoursMinutes(header.durationMs.milliseconds))
@@ -159,6 +170,9 @@ private fun PartSummary(header: ChapterOutlineRow.PartHeader) {
         )
     }
 }
+
+/** "Play from Part II, 3 chapters, 40 minutes", for a heading that plays its part's own track. */
+internal fun ChapterOutlineRow.PartHeader.playLabel(): String = "Play from ${sentence()}"
 
 /** "Part II, 3 chapters, 40 minutes". */
 private fun ChapterOutlineRow.PartHeader.sentence(): String =

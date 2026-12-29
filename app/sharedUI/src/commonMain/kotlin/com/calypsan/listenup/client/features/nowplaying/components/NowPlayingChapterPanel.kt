@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.design.MinTouchTarget
 import com.calypsan.listenup.client.design.haptics.LocalHaptics
 import com.calypsan.listenup.client.design.theme.Spacing
@@ -66,7 +65,7 @@ private val BackButtonClearance = 16.dp
 /**
  * The tablet's always-visible chapter list: a supporting pane beside the
  * player (m3.material.io/foundations/layout/canonical-layouts/supporting-pane) on `surfaceContainer` with extra-large
- * corners. "Chapters" over "75 chapters · 45h 30m", then every chapter as a [PlayerChapterRow]; the current one is
+ * corners. "Chapters" over "75 chapters · 45h 30m", then every chapter as a [PlayerChapterItem]; the current one is
  * coral, says "Playing · 8m left" and carries the chapter's progress bar.
  *
  * It opens centred on the current chapter once it has laid out. When the chapter changes it follows only if the
@@ -97,6 +96,7 @@ internal fun NowPlayingChapterPanel(
 ) {
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
+    val isOmnibus = remember(rows) { rows.any { it.book != null } }
     var lastCurrent by remember { mutableStateOf<Int?>(null) }
 
     // The opening move and every follow in one effect: the previous row's visibility is read before any scroll, so it
@@ -157,10 +157,9 @@ internal fun NowPlayingChapterPanel(
                 ) {
                     items(rows, key = { it.index }, contentType = { "chapter" }) { row ->
                         val isCurrent = row.index == currentIndex
-                        PlayerChapterRow(
-                            number = row.number,
-                            title = row.title,
-                            durationLabel = DurationFormatter.playbackClock(row.durationMs.milliseconds),
+                        PlayerChapterItem(
+                            chapter = row,
+                            isOmnibus = isOmnibus,
                             isCurrent = isCurrent,
                             playingLeft = { left }.takeIf { isCurrent },
                             chapterFraction = { progress().chapterFraction }.takeIf { isCurrent },

@@ -5,6 +5,7 @@ import com.calypsan.listenup.web.dom.toLocaleTimeOfDay
 import com.calypsan.listenup.client.core.DurationFormatter
 import com.calypsan.listenup.client.playback.SleepTimerMode
 import com.calypsan.listenup.client.presentation.player.PlayerChapterRow
+import com.calypsan.listenup.web.features.bookdetail.playLabel
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -103,7 +104,8 @@ internal object PlayerSheetWords {
     /**
      * A chapter row's accessible name: "Play from chapter 7: Anything Reasonable, 33:18", or for the current one
      * "Chapter 6, Bridge Four, now playing, 8 minutes left": the row's "8m" in words, as a screen reader should say it.
-     * A chapter without a number goes by its title alone.
+     * A chapter without a number goes by its title alone, or by its part's words when it is the part's heading:
+     * "Play from Part II, 3 chapters, 40 minutes".
      */
     fun chapterRowLabel(
         row: PlayerChapterRow,
@@ -114,8 +116,10 @@ internal object PlayerSheetWords {
             val name = listOfNotNull(row.number?.let { "Chapter $it" }, row.title).joinToString(", ")
             "$name, now playing, ${spokenDuration(remainingMs)} left"
         } else {
-            val name = listOfNotNull(row.number?.let { "chapter $it" }, row.title).joinToString(": ")
-            "Play from $name, ${DurationFormatter.playbackClock(row.durationMs.milliseconds)}"
+            row.partItHeads()?.playLabel() ?: run {
+                val name = listOfNotNull(row.number?.let { "chapter $it" }, row.title).joinToString(": ")
+                "Play from $name, ${DurationFormatter.playbackClock(row.durationMs.milliseconds)}"
+            }
         }
 }
 

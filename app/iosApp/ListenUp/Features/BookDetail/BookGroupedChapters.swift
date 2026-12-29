@@ -133,15 +133,18 @@ struct BookGroupedChapters: Equatable {
         case .bookHeader(let type):
             .book(title: type.value.title, chapterId: type.value.chapterId)
         case .partHeader(let type):
-            .part(BookPartHeader(
-                title: type.value.title,
-                chapterId: type.value.chapterId,
-                chapterCount: Int(type.value.chapterCount),
-                durationMs: type.value.durationMs,
-                mergedIndex: type.value.mergedTrack.map { Int($0.index) }
-            ))
+            .part(BookPartHeader(type.value))
         case .chapterRow(let type):
             .chapter(index: Int(type.value.index), number: Int(type.value.number))
         }
+    }
+}
+
+extension BookPartHeader {
+    init(_ header: ChapterOutlineRowPartHeader) {
+        self.init(
+            title: header.title, chapterId: header.chapterId, chapterCount: Int(header.chapterCount),
+            durationMs: header.durationMs, mergedIndex: header.mergedTrack.map { Int($0.index) }
+        )
     }
 }
