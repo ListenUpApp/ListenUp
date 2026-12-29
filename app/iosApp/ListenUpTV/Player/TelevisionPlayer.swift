@@ -45,6 +45,9 @@ final class TelevisionPlayer {
     /// Whether a book plays, or is about to. Asking makes no player.
     static var isListening: Bool { open?.observer.isPlaybackActive ?? false }
 
+    /// Plays or pauses the book in the player. Without a player there is nothing to play, and none is made.
+    static func togglePlayback() { open?.observer.togglePlayback() }
+
     /// Saves the place and ends the player, as the library it belongs to closes.
     static func close() async {
         guard let player = open else { return }
