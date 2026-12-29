@@ -198,6 +198,29 @@ struct SettingsSearchScreenTests {
         try expectInView(landing, in: hosted, when: "dark")
     }
 
+    private func holdTheMainThread(for seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
+    /// On a busy phone the list is late to take in what it is told, and the row still ends up as high. A main thread
+    /// held for 90 ms at a time is what left it in the middle of the page.
+    @Test(arguments: [0.06, 0.09, 0.12])
+    func aBusyPhoneLandsTheRowAsHigh(_ stall: TimeInterval) async throws {
+        let landing = Landing.bedtime
+        let busy = Task {
+            while !Task.isCancelled {
+                holdTheMainThread(for: stall)
+                await Task.yield()
+            }
+        }
+        defer { busy.cancel() }
+        let hosted = await settings(landingOn: landing, size: CGSize(width: 393, height: 852))
+        defer { hosted.close() }
+        #expect(await eventually { isLit(landing, in: hosted) }, "\(hosted.tree)")
+        #expect(await eventually { !isLit(landing, in: hosted) })
+        busy.cancel()
+        try await waitForRest(landing, in: hosted)
+        try expectInView(landing, in: hosted, when: "busy")
+    }
+
     /// A phone turned on its side while the row is lit: the page is wider and less than half as tall, and the row ends
     /// up whole on it.
     @Test(arguments: [Landing.bedtime, .ignoreArticles, .signOut])

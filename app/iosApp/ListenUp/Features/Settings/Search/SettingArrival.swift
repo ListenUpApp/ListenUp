@@ -72,6 +72,8 @@ private struct SettingLandingModifier: ViewModifier {
     @State private var pageSize = CGSize.zero
     /// Room kept free below the row as the page starts scrolling to it.
     @State private var room: CGFloat = 0
+    /// What the list itself keeps free at its end: `room` is in it once the list has taken it in.
+    @State private var listEnd: CGFloat = 0
     /// Whether the listener has scrolled the page since it opened.
     @State private var hasListenerScrolled = false
 
@@ -102,6 +104,9 @@ private struct SettingLandingModifier: ViewModifier {
                     return geometry.contentSize.height > height ? height : nil
                 } action: { _, viewport in
                     if room == 0 { self.viewport = viewport }
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, end in
+                    listEnd = end
                 }
                 .onScrollGeometryChange(for: CGSize.self) { $0.containerSize } action: { _, size in pageSize = size }
                 .onScrollPhaseChange { _, phase in
@@ -148,8 +153,13 @@ private struct SettingLandingModifier: ViewModifier {
     /// counts when the list works out where to go, and is gone before it gets there. Left any longer it would let a row
     /// near the end scroll too far and fall back.
     private func aim(at setting: SettingId, in viewport: CGFloat, _ proxy: ScrollViewProxy) async {
+        let end = listEnd
         room = SettingLanding.roomBelow(in: viewport, at: dynamicTypeSize)
-        try? await Task.sleep(for: SettingLanding.beat)
+        // A busy phone takes a while, and a scroll before then goes to the middle of the page.
+        for _ in 0..<SettingLanding.patience {
+            try? await Task.sleep(for: SettingLanding.beat)
+            if listEnd >= end + room / 2 { break }
+        }
         withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(setting, anchor: .center) }
         await Task.yield()
         room = 0
@@ -171,8 +181,10 @@ enum SettingLanding {
 
     private static let shortPage: CGFloat = 400
 
-    /// Long enough for the page to take the room in before it scrolls.
+    /// Long enough for the page to take the room in before it scrolls, unless the phone is busy.
     static let beat = Duration.milliseconds(50)
+    /// How many beats a busy phone gets: a second in all.
+    static let patience = 20
     static let settling = Duration.milliseconds(350)
     /// The pause after each aim: the later ones fall inside the scroll, so they read as one movement.
     static let aims = [Duration.milliseconds(100), .milliseconds(150), .zero]
