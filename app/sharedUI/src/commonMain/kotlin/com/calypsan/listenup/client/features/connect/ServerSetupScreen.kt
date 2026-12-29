@@ -18,7 +18,6 @@ import com.calypsan.listenup.client.design.components.ListenUpButton
 import com.calypsan.listenup.client.design.components.ListenUpTextField
 import com.calypsan.listenup.client.design.icons.ListenUpIcons
 import com.calypsan.listenup.client.features.auth.components.AuthHelperCard
-import com.calypsan.listenup.client.features.auth.components.AuthScaffold
 import com.calypsan.listenup.api.error.ServerConnectError
 import com.calypsan.listenup.client.features.permission.LocalNetworkAccessCard
 import com.calypsan.listenup.client.features.permission.LocalNetworkPermissionRecovery
@@ -36,10 +35,16 @@ import listenup.composeapp.generated.resources.connect_connect_to_server_subtitl
 import listenup.composeapp.generated.resources.connect_server_url
 import listenup.composeapp.generated.resources.connect_server_url_hint
 import listenup.composeapp.generated.resources.connect_server_url_placeholder
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.dp
+import com.calypsan.listenup.client.design.LocalDeviceContext
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 
 /**
  * Manual server-URL entry — reached from server selection when discovery doesn't surface the
- * target. Renders through the shared [AuthScaffold]; the hero back affordance pops to selection.
+ * target. Renders through the shared [ConnectScaffold]; the hero back affordance pops to selection.
  *
  * @param onServerVerified Invoked once the entered URL is verified and saved.
  * @param onBack Pops back to server selection; null hides the back affordance.
@@ -93,8 +98,12 @@ internal fun ServerSetupContent(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val isLeanback = LocalDeviceContext.current.isLeanback
+    val field = remember { FocusRequester() }
+    if (isLeanback) LaunchedEffect(Unit) { field.requestFocus() }
+
     Box(modifier = modifier.fillMaxSize()) {
-        AuthScaffold(
+        ConnectScaffold(
             title = stringResource(Res.string.connect_connect_to_server),
             subtitle = stringResource(Res.string.connect_connect_to_server_subtitle),
             onBack = onBack,
@@ -105,6 +114,7 @@ internal fun ServerSetupContent(
 
             ListenUpTextField(
                 state = serverUrl,
+                modifier = Modifier.focusRequester(field).remoteFocusRing(corner = 20.dp),
                 label = stringResource(Res.string.connect_server_url),
                 placeholder = stringResource(Res.string.connect_server_url_placeholder),
                 isError = errorState != null,
@@ -117,6 +127,8 @@ internal fun ServerSetupContent(
                         capitalization = KeyboardCapitalization.None,
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Done,
+                        // A television's keyboard hides the page, so it waits for OK on the field.
+                        showKeyboardOnFocus = !isLeanback,
                     ),
                 onKeyboardAction = { onConnect() },
             )
@@ -137,10 +149,14 @@ internal fun ServerSetupContent(
             ListenUpButton(
                 text = stringResource(Res.string.connect_connect),
                 onClick = onConnect,
+                modifier = Modifier.remoteFocusRing(corner = 28.dp),
                 leadingIcon = ListenUpIcons.CloudDone,
                 isLoading = isVerifying,
                 enabled = serverUrl.text.isNotBlank() && !isVerifying,
             )
+
+            // Someone who refused the network permission comes straight here, past the picker that has it too.
+            if (!isLeanback) SetupGuideLine()
         }
     }
 }

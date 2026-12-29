@@ -57,6 +57,13 @@ import com.calypsan.listenup.client.design.theme.ContentShapes
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.calypsan.listenup.client.design.theme.HeroInk
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.calypsan.listenup.client.features.devicesignin.TouchTargetsOnlyForTouch
+import com.calypsan.listenup.client.features.devicesignin.remoteFocusRing
 
 /** A tertiary-container pill shown in the hero (e.g. "Server administrator"). */
 data class AuthBadge(
@@ -66,6 +73,14 @@ data class AuthBadge(
 
 /** The form column never grows wider than this — keeps text line-length comfortable on big windows. */
 private val FormMaxWidth = 460.dp
+
+/** The headline's 44 over 36, relative so that it follows the size when that shrinks. */
+private val HeadlineLineHeight = (44f / 36f).em
+
+private val Slogan =
+    AnnotatedString(
+        "Stream or download from your own ListenUp server — pick up on any device, right where you left off.",
+    )
 
 /**
  * Adaptive **and** responsive shell for every auth screen.
@@ -79,7 +94,8 @@ private val FormMaxWidth = 460.dp
  * - **≥ [TwoPaneMinWidth]** → a split layout: a constrained brand panel on the left and the centered,
  *   width-capped form on the right. Both panes flex with the window.
  *
- * Screens supply only their [content] (fields + actions); the chrome is identical everywhere.
+ * Screens supply only their [content] (fields + actions); the chrome is identical everywhere, except that a screen may
+ * say something of its own under the brand mark of the split layout, in [panel].
  */
 @Composable
 fun AuthScaffold(
@@ -88,6 +104,7 @@ fun AuthScaffold(
     subtitle: String? = null,
     badge: AuthBadge? = null,
     onBack: (() -> Unit)? = null,
+    panel: @Composable ColumnScope.() -> Unit = { AuthPitch(Slogan) },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -99,6 +116,7 @@ fun AuthScaffold(
                     subtitle = subtitle,
                     badge = badge,
                     onBack = onBack,
+                    panel = panel,
                     content = content,
                 )
             } else {
@@ -170,6 +188,7 @@ private fun AuthSplitLayout(
     subtitle: String?,
     badge: AuthBadge?,
     onBack: (() -> Unit)?,
+    panel: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
@@ -179,22 +198,7 @@ private fun AuthSplitLayout(
                 verticalArrangement = Arrangement.Center,
             ) {
                 BrandMark(onColor = true)
-                Spacer(Modifier.height(32.dp))
-                Text(
-                    text = stringResource(Res.string.auth_hero_tagline),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text =
-                        "Stream or download from your own ListenUp server — pick up on any device, " +
-                            "right where you left off.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = HeroInk.muted(),
-                    modifier = Modifier.widthIn(max = 360.dp),
-                )
+                panel()
             }
         }
         Box(
@@ -206,10 +210,12 @@ private fun AuthSplitLayout(
                     Modifier
                         .systemBarsPadding()
                         .imePadding()
-                        .padding(48.dp)
+                        .padding(horizontal = 48.dp)
                         .widthIn(max = FormMaxWidth)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        // Inside the scroll, which would otherwise cut the ring of whatever has focus at either end.
+                        .padding(vertical = 48.dp),
             ) {
                 if (onBack != null) {
                     BackButton(onBack)
@@ -221,6 +227,30 @@ private fun AuthSplitLayout(
             }
         }
     }
+}
+
+/** The app in a sentence, and under it a quieter [detail]. The headline shrinks before anything is cut off. */
+@Composable
+internal fun ColumnScope.AuthPitch(
+    detail: AnnotatedString,
+    color: Color = HeroInk.muted(),
+) {
+    val headline = MaterialTheme.typography.displaySmall
+    Spacer(Modifier.height(32.dp))
+    Text(
+        text = stringResource(Res.string.auth_hero_tagline),
+        style = headline.copy(lineHeight = HeadlineLineHeight),
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = headline.fontSize),
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+    )
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text = detail,
+        style = MaterialTheme.typography.bodyLarge,
+        color = color,
+        modifier = Modifier.widthIn(max = 360.dp),
+    )
 }
 
 /** The coloured panel at the start of a wide window: ~42% of it, clamped so it neither crushes the rest nor sprawls. */
@@ -296,15 +326,18 @@ private fun BrandRow(
 
 @Composable
 private fun BackButton(onBack: () -> Unit) {
-    FilledIconButton(
-        onClick = onBack,
-        colors =
-            IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-    ) {
-        Icon(ListenUpIcons.ArrowBack, contentDescription = stringResource(Res.string.common_back))
+    TouchTargetsOnlyForTouch {
+        FilledIconButton(
+            onClick = onBack,
+            modifier = Modifier.remoteFocusRing(corner = 20.dp),
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+        ) {
+            Icon(ListenUpIcons.ArrowBack, contentDescription = stringResource(Res.string.common_back))
+        }
     }
 }
 
