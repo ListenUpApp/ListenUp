@@ -2,15 +2,13 @@ import SwiftUI
 
 /// Everything a book says about itself, on black. A long text scrolls.
 struct AboutPage: View {
+    let bookId: String
     /// What is left of it, where that has no room of its own.
-    let timeLeft: String?
+    var timeLeft: String?
 
-    @State private var observer: BookPageObserver
-
-    init(bookId: String, timeLeft: String? = nil) {
-        self.timeLeft = timeLeft
-        _observer = State(initialValue: BookPageObserver(bookId: bookId))
-    }
+    /// The player shows this page anew every second: only a slot keeps that from making view models each time.
+    @State private var slot = ObserverSlot<String, BookPageObserver>()
+    private var observer: BookPageObserver { slot.resolve(id: bookId) { BookPageObserver(bookId: bookId) } }
 
     var body: some View {
         ZStack {

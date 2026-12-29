@@ -135,6 +135,7 @@
 				Core/FlowBridge.swift,
 				Core/FrontWindow.swift,
 				Core/Logger.swift,
+				Core/ObserverSlot.swift,
 				Core/ProfileHost.swift,
 				Core/SyncSessionController.swift,
 				DesignSystem/AvatarPalette.swift,
