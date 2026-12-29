@@ -118,6 +118,8 @@ struct HomeSources: Equatable {
     var fresh: Part<[HomeCard]> = .loading
     var recent: Part<[HomeCard]> = .loading
     var others: Part<[HomeCard]> = .loading
+    /// The book that plays now.
+    var playing: HomeCard?
 }
 
 /// What Home shows.
@@ -151,7 +153,7 @@ enum HomePage: Equatable {
             return
         }
         let recent = sources.recent.value ?? []
-        let started = Self.started(listening)
+        let started = Self.started(listening, playing: sources.playing)
         if started.isEmpty, listening.notice != .listeningNotLoaded {
             if listening.isArriving {
                 self = .arriving(listening.arrived, soFar: HomeRow(.soFar, .books(recent)))
@@ -175,9 +177,12 @@ enum HomePage: Equatable {
         self = rows.isEmpty && listening.notice == nil ? .empty : .rows(rows, notice: listening.notice)
     }
 
-    private static func started(_ listening: HomeSources.Listening) -> [HomeCard] {
+    private static func started(_ listening: HomeSources.Listening, playing: HomeCard?) -> [HomeCard] {
         let next = listening.next.flatMap { next in listening.inProgress.contains { $0.id == next.id } ? nil : next }
-        return Array(([next].compactMap(\.self) + listening.inProgress).prefix(mostInFirstRow))
+        let started = [next].compactMap(\.self) + listening.inProgress
+        // In its closing credits a book is no longer in progress, and can still be heard: it must stay within reach.
+        let playing = playing.flatMap { playing in started.contains { $0.id == playing.id } ? nil : playing }
+        return Array(([playing].compactMap(\.self) + started).prefix(mostInFirstRow))
     }
 
     /// First what follows the series they finished, then books that open a series or stand alone.

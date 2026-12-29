@@ -45,6 +45,23 @@ struct HomePageTests {
         #expect(firstRow(HomePage(sources(listening))) == ["a", "b"])
     }
 
+    /// In its closing credits a book is no longer in progress, and can still be heard.
+    @Test func thePlayingBookStaysWithinReach() {
+        var all = sources(.init(inProgress: [card("a")], next: card("b")))
+        all.playing = card("c")
+        #expect(firstRow(HomePage(all)) == ["c", "b", "a"])
+
+        var only = sources(.init(isArriving: true))
+        only.playing = card("c")
+        #expect(rows(HomePage(only)) == [.continueListening])
+    }
+
+    @Test func aPlayingBookThatIsThereAlreadyKeepsItsPlace() {
+        var all = sources(.init(inProgress: [card("a"), card("b")]))
+        all.playing = card("b")
+        #expect(firstRow(HomePage(all)) == ["a", "b"])
+    }
+
     @Test func upNextLeavesOutWhatTheFirstRowShows() {
         let listening = HomeSources.Listening(inProgress: [card("a")], next: card("b"), upNext: [card("b")])
         #expect(rows(HomePage(sources(listening))) == [.continueListening])

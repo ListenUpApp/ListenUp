@@ -23,10 +23,15 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { WashView(colour: wash.colour).ignoresSafeArea() }
             .task(id: focused) { await wash.follow(book(at: focused)) }
+            .onChange(of: playing, initial: true) { _, book in observer.follow(playing: book) }
             .onChange(of: observer.page) { before, page in
                 ScreenRest.shared.covers = page.covers
                 if !before.hasRows, case .rows(let rows, _) = page { focused = first(of: rows) }
             }
+    }
+
+    private var playing: BookRow? {
+        TelevisionPlayer.isListening ? TelevisionPlayer.current.observer.loadedBook : nil
     }
 
     @ViewBuilder

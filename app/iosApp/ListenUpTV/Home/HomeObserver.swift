@@ -29,6 +29,9 @@ final class HomeObserver {
         bridge.bind(discover.currentlyListeningState) { [weak self] in self?.sources.others = Self.others($0) }
     }
 
+    /// The book that plays, or nil while none does.
+    func follow(playing book: BookRow?) { sources.playing = book.map { HomeCard(book: $0) } }
+
     func tryAgain() {
         home.retryConnection()
         home.refresh()
