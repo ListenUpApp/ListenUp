@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.calypsan.listenup.client.domain.repository.Reachability
 import com.calypsan.listenup.client.domain.repository.ServerReachability
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
@@ -25,12 +26,21 @@ import com.calypsan.listenup.client.navigation.TvRoutes
 import com.calypsan.listenup.client.navigation.TvSearch
 import com.calypsan.listenup.client.playback.PlayerPhase
 import com.calypsan.listenup.client.presentation.player.PlayerUiState
-import com.calypsan.listenup.client.presentation.player.PlayerViewModel
 import com.calypsan.listenup.client.presentation.search.SearchUiState
 import com.calypsan.listenup.client.presentation.search.SearchViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Duration.Companion.seconds
 
 /** Search on a television. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -48,7 +58,15 @@ internal fun TvSearchEntry(
     val state by answers.collectAsStateWithLifecycle(initialValue = search.state.value)
     val reach by reachability.state.collectAsStateWithLifecycle()
     val player = routes.player
-    val playing = remember(player) { QuietPlayer(player) }
+    val playing =
+        remember(player) {
+            QuietPlayer(
+                states = player.uiState,
+                scope = player.viewModelScope,
+                pause = player::pause,
+                playPause = player::playPause,
+            )
+        }
     val voice = rememberSpokenSearch(playing, onWords = words::setTextAndPlaceCursorAtEnd)
     RoomTheme {
         TvSearchScreen(
@@ -70,22 +88,50 @@ internal fun TvSearchEntry(
     }
 }
 
-/** Pauses the book in the player while somebody speaks, and plays it on after, unless somebody else saw to it. */
-private class QuietPlayer(
-    private val player: PlayerViewModel,
+/** How long a pause may take to arrive. One that takes longer isn't coming. */
+private val PauseArrivesWithin = 5.seconds
+
+/**
+ * Pauses the book in the player while somebody speaks, and plays it on after, unless somebody else saw to it.
+ *
+ * @param pause Asks for a pause, which arrives in [states] a moment later: speech may be over before it does.
+ */
+internal class QuietPlayer(
+    private val states: StateFlow<PlayerUiState>,
+    private val scope: CoroutineScope,
+    private val pause: () -> Unit,
+    private val playPause: () -> Unit,
 ) : QuietWhileSpeaking {
-    private var paused: String? = null
+    /** The pause that is ours to undo, as long as there is one. */
+    private var quiet: Job? = null
+    private val speaking = MutableStateFlow(false)
 
     override fun begin() {
-        val book = player.uiState.value as? PlayerUiState.Loaded ?: return
+        speaking.value = true
+        if (quiet?.isActive == true) return
+        val book = states.value as? PlayerUiState.Loaded ?: return
         if (book.phase != PlayerPhase.Playing) return
-        paused = book.book.id
-        player.pause()
+        pause()
+        quiet = scope.launch { undoPause(book.book.id) }
     }
 
     override fun end() {
-        val book = player.uiState.value as? PlayerUiState.Loaded
-        if (book != null && book.book.id == paused && book.phase != PlayerPhase.Playing) player.playPause()
-        paused = null
+        speaking.value = false
     }
+
+    private suspend fun undoPause(bookId: String) {
+        val settled = withTimeoutOrNull(PauseArrivesWithin) { states.first { !it.stillSounds(bookId) } }
+        if (settled?.rests(bookId) != true) return
+        val spokenOrChanged =
+            combine(states, speaking) { state, isSpeaking -> state.takeIf { !isSpeaking || !it.rests(bookId) } }
+        if (spokenOrChanged.filterNotNull().first().rests(bookId)) playPause()
+    }
+
+    /** Whether the pause has yet to arrive. */
+    private fun PlayerUiState.stillSounds(bookId: String): Boolean =
+        this is PlayerUiState.Loaded && book.id == bookId &&
+            (phase == PlayerPhase.Playing || phase == PlayerPhase.Buffering || phase == PlayerPhase.Reconnecting)
+
+    private fun PlayerUiState.rests(bookId: String): Boolean =
+        this is PlayerUiState.Loaded && book.id == bookId && phase == PlayerPhase.Paused
 }

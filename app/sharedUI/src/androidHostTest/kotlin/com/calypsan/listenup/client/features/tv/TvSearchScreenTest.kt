@@ -11,15 +11,22 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.calypsan.listenup.client.features.devicesignin.RoomTheme
+import com.calypsan.listenup.client.presentation.search.SearchResultCaps
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
+import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
+import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -304,6 +311,50 @@ class TvSearchScreenTest {
         canPlay = false
         show()
         composeRule.onNodeWithText("Can't reach your server. You can look, but not play.").assertExists()
+    }
+
+    private fun assertBooksFit() {
+        val screen = composeRule.onNode(isRoot()).getUnclippedBoundsInRoot()
+        val covers =
+            (1..SearchResultCaps.BOOK).map { number ->
+                val book = composeRule.onNodeWithContentDescription("Book $number.", substring = true)
+                val whole = book.getUnclippedBoundsInRoot()
+                // What is cut off by what is around it has smaller bounds than it was laid out with.
+                book.getBoundsInRoot().run { right - left } shouldBe whole.run { right - left }
+                whole
+            }
+        covers.map { it.right - it.left }.distinct().size shouldBe 1
+        covers.first().left shouldBeGreaterThanOrEqualTo screen.left
+        covers.last().right shouldBeLessThanOrEqualTo screen.right
+        covers.zipWithNext().forEach { [one, next] -> next.left shouldBeGreaterThanOrEqualTo one.right }
+    }
+
+    @Test
+    fun `as many books as are ever found fit beside the other kinds`() {
+        show(startWith = "holmes")
+        settle { content = found(books = SearchResultCaps.BOOK) }
+        assertBooksFit()
+        press("Right", "Right", "Right")
+        assertOn("Book 4.")
+        press("Right")
+        assertOnText("Series 1.")
+    }
+
+    @Test
+    fun `they fit while somebody types, too`() {
+        show(hasMicrophone = false)
+        settle { content = found(books = SearchResultCaps.BOOK) }
+        assertBooksFit()
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `they fit with the largest words, too`() {
+        show(startWith = "holmes")
+        settle { content = found(books = SearchResultCaps.BOOK) }
+        assertBooksFit()
+        press("Right", "Right", "Right")
+        assertOn("Book 4.")
     }
 
     @Test

@@ -18,7 +18,7 @@ final class HeldSkip {
     /// Where the book will go when the button is let go, or nil while none is held.
     private(set) var targetMs: Int64?
 
-    @ObservationIgnored private var holding: Task<Void, Never>?
+    @ObservationIgnored private var holding: Task<Void, any Error>?
 
     /// Longer than a press, so that one press never counts as holding.
     private static let heldAfter: Duration = .milliseconds(500)
@@ -30,12 +30,13 @@ final class HeldSkip {
     func pressed(stepMs: Int64, in chapter: ChapterSpan, from positionMs: @escaping () -> Int64) {
         holding?.cancel()
         holding = Task { [weak self] in
-            try? await Task.sleep(for: Self.heldAfter)
+            // Letting go cancels the wait, which throws and ends this.
+            try await Task.sleep(for: Self.heldAfter)
             let from = positionMs()
             var heldFor = Self.stepEvery
             while !Task.isCancelled {
                 self?.targetMs = Self.target(fromMs: from, stepMs: stepMs, heldFor: heldFor, in: chapter)
-                try? await Task.sleep(for: Self.stepEvery)
+                try await Task.sleep(for: Self.stepEvery)
                 heldFor += Self.stepEvery
             }
         }

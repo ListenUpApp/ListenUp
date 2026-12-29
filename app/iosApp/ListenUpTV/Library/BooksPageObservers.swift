@@ -99,12 +99,11 @@ final class ContributorPageObserver {
     private func show() {
         let next: BooksPageState = if isGone {
             .gone
-        } else if let books, let person {
-            .ready(BooksPage(books, person: person))
-        } else if let failure {
-            .failed(failure)
         } else {
-            .loading
+            .ofPerson(
+                person, hasRole: role != nil,
+                books: person.flatMap { person in books.map { BooksPage($0, person: person) } }, failure: failure
+            )
         }
         if next != state { state = next }
     }

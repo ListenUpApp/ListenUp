@@ -29,6 +29,9 @@ final class HomeObserver {
         bridge.bind(discover.currentlyListeningState) { [weak self] in self?.sources.others = Self.others($0) }
     }
 
+    /// The book in the player, or nil without one to go on with.
+    func follow(loaded card: HomeCard?) { sources.loaded = card }
+
     func tryAgain() {
         home.retryConnection()
         home.refresh()
@@ -113,14 +116,16 @@ private extension BookRow {
     }
 }
 
-private extension HomeCard {
+extension HomeCard {
     init(_ book: ContinueListeningBook) {
         self.init(
             book: BookRow(
                 id: book.bookId, title: book.title, authors: book.authorNames, coverPath: book.coverPath,
                 coverHash: book.coverHash
             ),
-            line: DurationFormatting.timeLeft(ms: book.timeRemainingMs), fraction: Double(book.progress)
+            part: book.part?.part.name,
+            line: DurationFormatting.timeLeft(ms: book.part?.remainingMs ?? book.timeRemainingMs),
+            fraction: book.part.map { Double($0.percent) / 100 } ?? Double(book.progress)
         )
     }
 

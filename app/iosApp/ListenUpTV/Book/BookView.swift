@@ -4,7 +4,7 @@ import SwiftUI
 struct BookView: View {
     let bookId: String
 
-    @State private var observer: BookPageObserver
+    @State private var slot = ObserverSlot<String, BookPageObserver>()
     @State private var wash = CoverWash()
     @State private var sheet: Sheet?
     /// A click without a connection asks again, and plays the moment it can, unless they have gone on to something else.
@@ -22,10 +22,7 @@ struct BookView: View {
         var id: Self { self }
     }
 
-    init(bookId: String) {
-        self.bookId = bookId
-        _observer = State(initialValue: BookPageObserver(bookId: bookId))
-    }
+    private var observer: BookPageObserver { slot.resolve(id: bookId) { BookPageObserver(bookId: bookId) } }
 
     var body: some View {
         content
