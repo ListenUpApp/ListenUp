@@ -113,14 +113,16 @@ private extension BookRow {
     }
 }
 
-private extension HomeCard {
+extension HomeCard {
     init(_ book: ContinueListeningBook) {
         self.init(
             book: BookRow(
                 id: book.bookId, title: book.title, authors: book.authorNames, coverPath: book.coverPath,
                 coverHash: book.coverHash
             ),
-            line: DurationFormatting.timeLeft(ms: book.timeRemainingMs), fraction: Double(book.progress)
+            part: book.part?.part.name,
+            line: DurationFormatting.timeLeft(ms: book.part?.remainingMs ?? book.timeRemainingMs),
+            fraction: book.part.map { Double($0.percent) / 100 } ?? Double(book.progress)
         )
     }
 

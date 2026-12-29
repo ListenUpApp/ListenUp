@@ -14,14 +14,16 @@ struct HomeCardView: View {
     }
 
     /// "Playing · 21 hr, 8 min left" under the book that plays.
-    private var line: String? {
-        guard isPlaying else { return card.line }
-        return String(localized: .playerSheetPlayingLeft(
-            DurationFormatting.abbreviated(ms: player.observer.progress.bookRemainingMs)
-        ))
+    private var shown: HomeCard {
+        guard isPlaying else { return card }
+        return card.playing(
+            player.part.part, positionMs: player.observer.displayBookPositionMs,
+            bookLeftMs: player.observer.progress.bookRemainingMs
+        )
     }
 
     var body: some View {
+        let shown = shown
         Button(action: open) {
             CoverSquare(book: card.book)
                 .overlay(alignment: .bottom) { CoverProgress(fraction: card.fraction) }
@@ -30,8 +32,8 @@ struct HomeCardView: View {
                 .frame(width: size)
                 .hoverEffect(.highlight)
             Group {
-                Text(card.book.title).lineLimit(1)
-                Text(line ?? " ")
+                Text(shown.name).lineLimit(1)
+                Text(shown.line ?? " ")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -41,7 +43,7 @@ struct HomeCardView: View {
         .buttonStyle(.borderless)
         .bookMenu(card.book)
         .frame(width: size)
-        .accessibilityLabel(spoken)
+        .accessibilityLabel(shown.spoken)
     }
 
     @ViewBuilder
@@ -61,14 +63,6 @@ struct HomeCardView: View {
         if let listener = card.listener {
             ListenerFace(listener: listener)
         }
-    }
-
-    private var spoken: String {
-        if let listener = card.listener {
-            return String(localized: .tvListenerA11Y(listener.firstName, card.book.title))
-        }
-        let book = CoverAccessibility.label(title: card.book.title, author: card.book.authorNames) ?? ""
-        return [book, line == card.book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
     }
 }
 

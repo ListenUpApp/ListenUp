@@ -1,3 +1,5 @@
+import ListenupContract
+@preconcurrency import Shared
 import Testing
 @testable import ListenUpTV
 
@@ -87,5 +89,49 @@ struct HomePageTests {
 
     @Test func aFailureSaysWhy() {
         #expect(HomePage(HomeSources(listening: .failed, failure: "No.")) == .failed("No."))
+    }
+
+    // MARK: - A story of a collection
+
+    private func inProgress(_ part: BookPartInProgress?) -> HomeCard {
+        HomeCard(ContinueListeningBook(
+            bookId: "low-water", title: "Low Water and Other Stories", authorNames: "Odile Fenwick",
+            narratorNames: nil, narratedByAi: false, coverPath: nil, coverHash: nil, currentPositionMs: 36_000_000,
+            totalDurationMs: 72_000_000, lastPlayedAtMs: 0, isDownloaded: false, part: part
+        ))
+    }
+
+    private var bell: BookPartInProgress {
+        BookPartInProgress(
+            part: BookPart(entryId: "bell", name: "The Ferryman's Bell"), percent: 45, remainingMs: 5_940_000
+        )
+    }
+
+    @Test func aStoryInProgressIsItselfAndNotItsBook() {
+        let card = inProgress(bell)
+        #expect(card.name == "The Ferryman's Bell")
+        #expect(card.line == DurationFormatting.timeLeft(ms: 5_940_000))
+        #expect(card.fraction == 0.45)
+        #expect(card.spoken.hasPrefix("The Ferryman's Bell, "))
+        #expect(card.spoken.contains("Low Water and Other Stories"))
+    }
+
+    @Test func aBookInProgressSaysWhatIsLeftOfTheBook() {
+        let card = inProgress(nil)
+        #expect(card.name == "Low Water and Other Stories")
+        #expect(card.line == DurationFormatting.timeLeft(ms: 36_000_000))
+        #expect(card.fraction == 0.5)
+        #expect(card.spoken.hasPrefix("Low Water and Other Stories, Odile Fenwick, "))
+    }
+
+    @Test func whatPlaysSaysWhatIsLeftOfItself() {
+        let story = PartValue(name: "The Heron's Alibi", startMs: 3_600_000, endMs: 7_200_000)
+        let card = inProgress(bell).playing(story, positionMs: 5_400_000, bookLeftMs: 66_600_000)
+        #expect(card.name == "The Heron's Alibi")
+        #expect(card.line == String(localized: .playerSheetPlayingLeft(DurationFormatting.abbreviated(ms: 1_800_000))))
+
+        let book = inProgress(bell).playing(nil, positionMs: 5_400_000, bookLeftMs: 66_600_000)
+        #expect(book.name == "Low Water and Other Stories")
+        #expect(book.line == String(localized: .playerSheetPlayingLeft(DurationFormatting.abbreviated(ms: 66_600_000))))
     }
 }

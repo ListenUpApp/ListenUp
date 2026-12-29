@@ -3,6 +3,8 @@ import Foundation
 /// A cover on Home and the words under it.
 struct HomeCard: Identifiable, Equatable {
     let book: BookRow
+    /// The part of the book they are in, if a reading order plays one: say a story of a collection.
+    var part: String?
     /// The one thing worth knowing about the book here: what is left of it, or who wrote it.
     var line: String?
     /// How far a started book is.
@@ -19,6 +21,27 @@ struct HomeCard: Identifiable, Equatable {
 
     /// Two people may be listening to one book.
     var id: String { [book.id, listener?.userId].compactMap(\.self).joined(separator: ":") }
+
+    /// What it is called: a part goes by its own name.
+    var name: String { part ?? book.title }
+
+    /// The card while its book plays. What plays is a moment ahead of what was saved, and may be another part.
+    func playing(_ heard: PartValue?, positionMs: Int64, bookLeftMs: Int64) -> HomeCard {
+        var card = self
+        card.part = heard?.name
+        card.line = String(localized: .playerSheetPlayingLeft(
+            DurationFormatting.abbreviated(ms: heard?.leftMs(at: positionMs) ?? bookLeftMs)
+        ))
+        return card
+    }
+
+    /// What VoiceOver says.
+    var spoken: String {
+        if let listener { return String(localized: .tvListenerA11Y(listener.firstName, name)) }
+        let under = part.map { PlayerWords.from(part: $0, book: book.title) } ?? book.authorNames
+        let words = CoverAccessibility.label(title: name, author: under) ?? ""
+        return [words, line == book.authorNames ? nil : line].compactMap(\.self).joined(separator: ", ")
+    }
 }
 
 /// One of the listener's own shelves: its first covers, its name and how much is on it.
