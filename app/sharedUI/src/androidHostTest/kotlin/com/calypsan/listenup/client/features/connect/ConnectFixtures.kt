@@ -70,17 +70,17 @@ internal fun AddressPage(
     address: String,
     onConnect: () -> Unit,
 ) = ServerSetupContent(
-        state = state,
-        serverUrl = rememberTextFieldState(address),
-        onConnect = onConnect,
-        localNetwork =
-            LocalNetworkPermissionRecovery(
-                isGranted = true,
-                action = LocalNetworkRecoveryAction.RequestPermission,
-                recover = {},
-            ),
-        onBack = {},
-    )
+    state = state,
+    serverUrl = rememberTextFieldState(address),
+    onConnect = onConnect,
+    localNetwork =
+        LocalNetworkPermissionRecovery(
+            isGranted = true,
+            action = LocalNetworkRecoveryAction.RequestPermission,
+            recover = {},
+        ),
+    onBack = {},
+)
 
 /** Asserts that no text on the screen is clipped, shortened or broken inside a word. */
 internal fun ComposeTestRule.assertEveryTextIsWhole() {

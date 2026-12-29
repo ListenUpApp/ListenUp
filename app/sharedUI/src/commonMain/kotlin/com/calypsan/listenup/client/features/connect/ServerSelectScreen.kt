@@ -217,6 +217,7 @@ private class PickerFocus {
 
         data object AddManually : Stop
 
+        /** The row of the server with this [id]. */
         data class Server(
             val id: String,
         ) : Stop
