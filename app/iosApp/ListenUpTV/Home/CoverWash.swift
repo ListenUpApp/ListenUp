@@ -27,6 +27,9 @@ final class CoverWash {
         return await average(of: image)
     }
 
+    /// Costly to make, and made to be shared between threads.
+    nonisolated private static let context = CIContext()
+
     @concurrent
     nonisolated static func average(of image: CGImage) async -> SRGBColor? {
         let filter = CIFilter.areaAverage()
@@ -34,7 +37,7 @@ final class CoverWash {
         filter.extent = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         guard let output = filter.outputImage else { return nil }
         var pixel = [UInt8](repeating: 0, count: 4)
-        CIContext().render(
+        context.render(
             output, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8,
             colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
         )
