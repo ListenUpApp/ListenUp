@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Send a freshly uploaded build to external TestFlight testers.
 
-The Release workflow uploads each iOS build to App Store Connect and stops there. External
+The Release workflow uploads each iOS and Apple TV build to App Store Connect and stops there. External
 testers only get a build once it is added to their group and has passed Beta App Review, and
 each release is a new version, which Apple always reviews in full. Any time between the upload
 and someone submitting it by hand is added to that wait.
 
 This script closes that gap:
 
-1. waits for the build (MARKETING_VERSION, build BUILD_NUMBER) to finish processing;
+1. waits for the PLATFORM build (MARKETING_VERSION, build BUILD_NUMBER) to finish processing;
 2. adds it to the app's external beta groups (all of them, or the ones TESTFLIGHT_GROUPS names);
 3. submits it for Beta App Review, unless it is already waiting, in review or approved.
 
@@ -18,7 +18,7 @@ upload itself is never at risk: it finished before this runs.
 Stdlib only (plus the `openssl` CLI); the token and key are never printed.
 
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (path to the .p8 private key), BUNDLE_ID,
-MARKETING_VERSION, BUILD_NUMBER, optional TESTFLIGHT_GROUPS (comma-separated group names),
+PLATFORM (IOS or TV_OS), MARKETING_VERSION, BUILD_NUMBER, optional TESTFLIGHT_GROUPS (comma-separated group names),
 optional GITHUB_STEP_SUMMARY.
 """
 
@@ -92,12 +92,14 @@ def find_app_id(api: Api, bundle_id: str) -> str:
     return apps[0]["id"]
 
 
-def find_build(api: Api, app_id: str, marketing_version: str, build_number: str) -> dict | None:
+def find_build(api: Api, app_id: str, platform: str, marketing_version: str, build_number: str) -> dict | None:
+    """The platform is part of it: one release gives the iOS and the Apple TV build the same version and number."""
     query = urllib.parse.urlencode(
         {
             "filter[app]": app_id,
             "filter[version]": build_number,
             "filter[preReleaseVersion.version]": marketing_version,
+            "filter[preReleaseVersion.platform]": platform,
             "include": "buildBetaDetail",
             "limit": 1,
         }
@@ -115,6 +117,7 @@ def find_build(api: Api, app_id: str, marketing_version: str, build_number: str)
 def wait_until_processed(
     api: Api,
     app_id: str,
+    platform: str,
     marketing_version: str,
     build_number: str,
     *,
@@ -126,19 +129,19 @@ def wait_until_processed(
     """The build once Apple has processed it. It may not be listed at all for the first minutes."""
     deadline = clock() + timeout
     while True:
-        build = find_build(api, app_id, marketing_version, build_number)
+        build = find_build(api, app_id, platform, marketing_version, build_number)
         state = (build or {}).get("attributes", {}).get("processingState")
         # The beta state can trail processing by a moment; until it settles it reads PROCESSING too.
         if state == "VALID" and build.get("_externalBuildState") != "PROCESSING":
             return build
         if state in ("FAILED", "INVALID"):
-            raise ReleaseError(f"Build {marketing_version} ({build_number}) failed processing: {state}.")
+            raise ReleaseError(f"{platform} build {marketing_version} ({build_number}) failed processing: {state}.")
         if clock() >= deadline:
             seen = state or "not listed yet"
             raise ReleaseError(
-                f"Build {marketing_version} ({build_number}) was still {seen} after {int(timeout // 60)} minutes."
+                f"{platform} build {marketing_version} ({build_number}) was still {seen} after {int(timeout // 60)} minutes."
             )
-        print(f"Build {marketing_version} ({build_number}): {state or 'not listed yet'}; checking again shortly.")
+        print(f"{platform} build {marketing_version} ({build_number}): {state or 'not listed yet'}; checking again shortly.")
         sleep(interval)
 
 
@@ -201,11 +204,19 @@ def submit_for_review(api: Api, build_id: str) -> None:
     )
 
 
-def run(api: Api, bundle_id: str, marketing_version: str, build_number: str, wanted_groups: list[str], **wait) -> list[str]:
+def run(
+    api: Api,
+    bundle_id: str,
+    platform: str,
+    marketing_version: str,
+    build_number: str,
+    wanted_groups: list[str],
+    **wait,
+) -> list[str]:
     """Returns the step-summary lines. Raises ReleaseError (or an HTTP error) when a person is needed."""
-    label = f"{marketing_version} ({build_number})"
+    label = f"{platform} {marketing_version} ({build_number})"
     app_id = find_app_id(api, bundle_id)
-    build = wait_until_processed(api, app_id, marketing_version, build_number, **wait)
+    build = wait_until_processed(api, app_id, platform, marketing_version, build_number, **wait)
     timing = {key: wait[key] for key in ("clock", "sleep") if key in wait}
     groups = external_groups(api, app_id, wanted_groups)
     retry_while_not_found(lambda: add_to_groups(api, build["id"], groups), **timing)
@@ -228,15 +239,15 @@ def main() -> int:
     api = make_api(env["ASC_KEY_PATH"], env["ASC_KEY_ID"], env["ASC_ISSUER_ID"])
     wanted = [name.strip() for name in env.get("TESTFLIGHT_GROUPS", "").split(",") if name.strip()]
     try:
-        summary = run(api, env["BUNDLE_ID"], env["MARKETING_VERSION"], env["BUILD_NUMBER"], wanted)
+        summary = run(api, env["BUNDLE_ID"], env["PLATFORM"], env["MARKETING_VERSION"], env["BUILD_NUMBER"], wanted)
         status = 0
     except Exception as error:  # noqa: BLE001 — every failure is reported the same way
         detail = str(error) if isinstance(error, ReleaseError) else _http_error_detail(error)
-        print(f"::error::Could not send the build to external testers: {detail}")
+        print(f"::error::Could not send the {env['PLATFORM']} build to external testers: {detail}")
         summary = [
             "### TestFlight",
             "",
-            f"> ⚠️ Could not send the build to external testers: {detail}",
+            f"> ⚠️ Could not send the {env['PLATFORM']} build to external testers: {detail}",
             "> The upload succeeded; add the build to the external group in App Store Connect by hand.",
         ]
         status = 1

@@ -3,7 +3,7 @@
 # Manual, per-platform release. Version comes from the VERSION file; the optional
 # `version` input bumps it (commits; the tag is cut by the last job, once every
 # selected lane has succeeded). Android → Play internal,
-# iOS → TestFlight, server → GHCR.
+# iOS and Apple TV → TestFlight, server → GHCR.
 #
 # Every lane stops one step short of the public: promotion to Play production and
 # submission to App Store review are both deliberate, manual acts.
@@ -25,12 +25,18 @@ on:
         description: "Release iOS (TestFlight)"
         type: boolean
         default: true
+      apple_tv:
+        # Off until Apple has accepted a first build: a refused upload would leave the platforms that
+        # did ship without their tag and GitHub Release.
+        description: "Release Apple TV (TestFlight)"
+        type: boolean
+        default: false
       server:
         description: "Release server (GHCR)"
         type: boolean
         default: true
-      ios_dry_run:
-        description: "iOS signing dry run: archive + export an IPA, no TestFlight upload, no GitHub Release"
+      apple_dry_run:
+        description: "iOS and Apple TV signing dry run: archive + export an IPA, no TestFlight upload, no GitHub Release"
         type: boolean
         default: false
       skip_ci_check:
@@ -76,8 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           INPUT="${{ inputs.version }}"
-          if [ -n "$INPUT" ] && [ "${{ inputs.ios_dry_run }}" = "true" ]; then
-            echo "::error::An iOS dry run ships nothing, so it must not bump VERSION or tag. Leave version blank."
+          if [ -n "$INPUT" ] && [ "${{ inputs.apple_dry_run }}" = "true" ]; then
+            echo "::error::A dry run ships nothing, so it must not bump VERSION or tag. Leave version blank."
             exit 1
           fi
           if [ -n "$INPUT" ] && [ "${GITHUB_REF}" != "refs/heads/main" ]; then
@@ -106,7 +112,7 @@ jobs:
           fi
           # Whatever a server ships with can't grow afterwards, a blank-version release's too. A dry run
           # ships nothing, so it closes nothing.
-          if [ "${{ inputs.ios_dry_run }}" != "true" ]; then
+          if [ "${{ inputs.apple_dry_run }}" != "true" ]; then
             bash tools/scripts/close-released-features.test.sh
             bash tools/scripts/close-released-features.sh
           fi
@@ -143,7 +149,7 @@ jobs:
     name: Android → Play (internal/draft)
     runs-on: ubuntu-latest
     needs: set-version
-    if: ${{ inputs.android && !inputs.ios_dry_run }}
+    if: ${{ inputs.android && !inputs.apple_dry_run }}
     permissions:
       contents: write
     steps:
@@ -239,16 +245,17 @@ jobs:
   github-release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [set-version, android, ios, server]
+    needs: [set-version, android, ios, apple-tv, server]
     # Publish only after every SELECTED platform succeeded. always() lets this
     # job run past deselected (skipped) needs; each clause then requires the
     # platform's success only when its boolean input selected it.
     if: >-
       always() &&
-      inputs.ios_dry_run == false &&
+      inputs.apple_dry_run == false &&
       needs.set-version.result == 'success' &&
       (inputs.android == false || needs.android.result == 'success') &&
       (inputs.ios == false || needs.ios.result == 'success') &&
+      (inputs.apple_tv == false || needs.apple-tv.result == 'success') &&
       (inputs.server == false || needs.server.result == 'success')
     permissions:
       contents: write
@@ -391,72 +398,15 @@ jobs:
           echo "$ASC_KEY_P8" | base64 -d > "$ASC_KEY_PATH"
           python3 .github/scripts/revoke_ci_dev_certs.py
 
-      # Apple-native build → upload. `xcodebuild -exportArchive` with destination=upload
-      # in ExportOptions.plist delivers the build to App Store Connect / TestFlight directly,
-      # authenticated by the ASC API key. `-allowProvisioningUpdates` lets xcodebuild manage
-      # signing via that key (no manual provisioning profile needed). No Ruby/Fastlane.
-      # A dry run swaps the destination to `export` and inspects the signed IPA instead.
       - name: Archive, export & upload to TestFlight
-        working-directory: app/iosApp
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
           MARKETING_VERSION: ${{ needs.set-version.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
-          DRY_RUN: ${{ inputs.ios_dry_run }}
-        run: |
-          set -euo pipefail
-          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-          echo "$ASC_KEY_P8" | base64 -d > "$KEY_PATH"
-          ARCHIVE="$RUNNER_TEMP/ListenUp.xcarchive"
-          EXPORT_DIR="$RUNNER_TEMP/export"
-
-          xcodebuild archive \
-            -scheme ListenUp \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$ARCHIVE" \
-            -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            -allowProvisioningUpdates \
-            MARKETING_VERSION="$MARKETING_VERSION" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
-
-          EXPORT_OPTIONS="ExportOptions.plist"
-          if [ "$DRY_RUN" = "true" ]; then
-            EXPORT_OPTIONS="$RUNNER_TEMP/ExportOptions.dry-run.plist"
-            cp ExportOptions.plist "$EXPORT_OPTIONS"
-            plutil -replace destination -string export "$EXPORT_OPTIONS"
-          fi
-
-          xcodebuild -exportArchive \
-            -archivePath "$ARCHIVE" \
-            -exportOptionsPlist "$EXPORT_OPTIONS" \
-            -exportPath "$EXPORT_DIR" \
-            -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            -allowProvisioningUpdates
-
-          if [ "$DRY_RUN" = "true" ]; then
-            # What TestFlight would have received: the signing identity and entitlements of
-            # the app and every extension (expect Apple Distribution, aps-environment
-            # production, the app group, CarPlay audio, associated domains).
-            unzip -q "$EXPORT_DIR"/*.ipa -d "$RUNNER_TEMP/ipa"
-            {
-              echo "### iOS signing dry run — not uploaded"
-              find "$RUNNER_TEMP/ipa/Payload" -maxdepth 3 \( -name '*.app' -o -name '*.appex' \) | while read -r bundle; do
-                echo
-                echo "#### $(basename "$bundle")"
-                echo '```'
-                codesign -dvv "$bundle" 2>&1 | grep -E '^(Authority|TeamIdentifier|Identifier)=' || true
-                codesign -d --entitlements - --xml "$bundle" 2>/dev/null | plutil -convert xml1 -o - - || true
-                echo '```'
-              done
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
+          DRY_RUN: ${{ inputs.apple_dry_run }}
+        run: bash .github/scripts/ship_apple_app.sh ListenUp iOS
 
   # The upload above ends at App Store Connect. External testers get the build only after it is
   # added to their group and passes Beta App Review, which every new version needs in full, so
@@ -468,7 +418,7 @@ jobs:
     name: iOS → TestFlight external testers
     runs-on: ubuntu-latest
     needs: [set-version, ios]
-    if: ${{ inputs.ios && !inputs.ios_dry_run }}
+    if: ${{ inputs.ios && !inputs.apple_dry_run }}
     timeout-minutes: 100
     permissions:
       contents: read
@@ -485,6 +435,122 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
           BUNDLE_ID: com.calypsan.listenup.client.ios
+          PLATFORM: IOS
+          MARKETING_VERSION: ${{ needs.set-version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          TESTFLIGHT_GROUPS: ${{ vars.TESTFLIGHT_GROUPS }}
+        run: |
+          set -euo pipefail
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          echo "$ASC_KEY_P8" | base64 -d > "$ASC_KEY_PATH"
+          python3 .github/scripts/submit_testflight_beta.py
+
+  # The same App Store Connect app as iOS, on its own platform: one purchase, one listing. Its archive is
+  # not signed for development, so this job mints no certificate and has none to revoke.
+  apple-tv:
+    name: Apple TV → TestFlight
+    runs-on: xcode-27
+    needs: set-version
+    if: ${{ inputs.apple_tv }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.set-version.outputs.sha }}
+
+      - name: Select Xcode 27.2
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      - name: Shared dependencies
+        uses: ./.github/actions/shared-dependencies
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Saves nothing: the CI jobs on main save what these start from, within the 10 GB limit.
+          cache-read-only: true
+
+      # As in the iOS job.
+      - name: Raise Gradle daemon heap for Swift Export
+        run: |
+          mkdir -p ~/.gradle
+          printf '\norg.gradle.jvmargs=-Xmx8192M -Dfile.encoding=UTF-8\n' >> ~/.gradle/gradle.properties
+
+      - name: Read Kotlin version for Konan cache key
+        id: kotlin-version
+        run: |
+          version="$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Konan
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-${{ runner.arch }}-konan-v1-${{ steps.kotlin-version.outputs.version }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-konan-v1-
+            ${{ runner.os }}-konan-
+
+      - name: Import distribution certificate
+        env:
+          CERT_P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/build.keychain"
+          KEYCHAIN_PW="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
+          echo "$CERT_P12" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PW" "$KEYCHAIN"
+
+      - name: Archive, export & upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          MARKETING_VERSION: ${{ needs.set-version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          DRY_RUN: ${{ inputs.apple_dry_run }}
+        run: bash .github/scripts/ship_apple_app.sh ListenUpTV tvOS
+
+  apple-tv-beta-review:
+    name: Apple TV → TestFlight external testers
+    runs-on: ubuntu-latest
+    needs: [set-version, apple-tv]
+    if: ${{ inputs.apple_tv && !inputs.apple_dry_run }}
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.set-version.outputs.sha }}
+          sparse-checkout: .github/scripts
+
+      - name: Add the build to external groups and submit it for Beta App Review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          BUNDLE_ID: com.calypsan.listenup.client.ios
+          PLATFORM: TV_OS
           MARKETING_VERSION: ${{ needs.set-version.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
           TESTFLIGHT_GROUPS: ${{ vars.TESTFLIGHT_GROUPS }}
@@ -502,7 +568,7 @@ jobs:
     # server.kexe would fail to start on an older-glibc base with "GLIBC_x.y not found".
     runs-on: ubuntu-24.04
     needs: set-version
-    if: ${{ inputs.server && !inputs.ios_dry_run }}
+    if: ${{ inputs.server && !inputs.apple_dry_run }}
     permissions:
       contents: read
       packages: write
