@@ -26,9 +26,11 @@ on:
         type: boolean
         default: true
       apple_tv:
+        # Off until Apple has accepted a first build: a refused upload would leave the platforms that
+        # did ship without their tag and GitHub Release.
         description: "Release Apple TV (TestFlight)"
         type: boolean
-        default: true
+        default: false
       server:
         description: "Release server (GHCR)"
         type: boolean

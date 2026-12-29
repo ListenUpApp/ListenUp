@@ -135,13 +135,13 @@ def wait_until_processed(
         if state == "VALID" and build.get("_externalBuildState") != "PROCESSING":
             return build
         if state in ("FAILED", "INVALID"):
-            raise ReleaseError(f"Build {marketing_version} ({build_number}) failed processing: {state}.")
+            raise ReleaseError(f"{platform} build {marketing_version} ({build_number}) failed processing: {state}.")
         if clock() >= deadline:
             seen = state or "not listed yet"
             raise ReleaseError(
-                f"Build {marketing_version} ({build_number}) was still {seen} after {int(timeout // 60)} minutes."
+                f"{platform} build {marketing_version} ({build_number}) was still {seen} after {int(timeout // 60)} minutes."
             )
-        print(f"Build {marketing_version} ({build_number}): {state or 'not listed yet'}; checking again shortly.")
+        print(f"{platform} build {marketing_version} ({build_number}): {state or 'not listed yet'}; checking again shortly.")
         sleep(interval)
 
 
@@ -243,11 +243,11 @@ def main() -> int:
         status = 0
     except Exception as error:  # noqa: BLE001 — every failure is reported the same way
         detail = str(error) if isinstance(error, ReleaseError) else _http_error_detail(error)
-        print(f"::error::Could not send the build to external testers: {detail}")
+        print(f"::error::Could not send the {env['PLATFORM']} build to external testers: {detail}")
         summary = [
             "### TestFlight",
             "",
-            f"> ⚠️ Could not send the build to external testers: {detail}",
+            f"> ⚠️ Could not send the {env['PLATFORM']} build to external testers: {detail}",
             "> The upload succeeded; add the build to the external group in App Store Connect by hand.",
         ]
         status = 1
