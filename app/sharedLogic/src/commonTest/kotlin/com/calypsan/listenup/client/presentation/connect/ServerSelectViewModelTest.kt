@@ -1,6 +1,7 @@
 package com.calypsan.listenup.client.presentation.connect
 
 import com.calypsan.listenup.client.presentation.close
+import app.cash.turbine.Event
 import app.cash.turbine.test
 import com.calypsan.listenup.api.error.UnexpectedClientError
 import com.calypsan.listenup.api.error.ServerConnectError
@@ -22,6 +23,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -236,6 +239,29 @@ class ServerSelectViewModelTest :
 
                     advanceTimeBy(2.seconds)
                     viewModel.state.value shouldBe ServerSelectUiState.Ready([], foundNothing = true)
+                }
+            }
+
+            test("a rescan forgets the servers it had without saying that nothing was found") {
+                runTest {
+                    // The main thread hands each change to its collectors at once, so they see every step between.
+                    Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+                    val fixture = Fixture()
+                    fixture.serverRepository.servers.value = [createServerWithStatus()]
+                    val viewModel = fixture.build()
+                    viewModel.onEvent(ServerSelectUiEvent.LocalNetworkPermissionGranted)
+
+                    viewModel.state.test {
+                        runCurrent()
+                        expectMostRecentItem().shouldBeInstanceOf<ServerSelectUiState.Ready>()
+
+                        viewModel.onEvent(ServerSelectUiEvent.RefreshClicked)
+                        runCurrent()
+                        cancelAndConsumeRemainingEvents()
+                            .filterIsInstance<Event.Item<ServerSelectUiState>>()
+                            .filter { (it.value as? ServerSelectUiState.Ready)?.foundNothing == true }
+                            .shouldBeEmpty()
+                    }
                 }
             }
 

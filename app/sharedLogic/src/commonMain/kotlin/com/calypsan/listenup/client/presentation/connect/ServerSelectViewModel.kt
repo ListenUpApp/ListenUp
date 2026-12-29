@@ -321,6 +321,8 @@ class ServerSelectViewModel(
 
     private fun handleRefreshClicked() {
         logger.info { "Refresh discovery requested" }
+        // Before stopping, which empties the list: an ended search with an empty list means nothing was found.
+        search.value = Search.Running
         serverRepository.stopDiscovery()
         beginDiscovery()
     }
