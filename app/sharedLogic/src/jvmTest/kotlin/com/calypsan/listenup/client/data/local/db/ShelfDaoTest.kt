@@ -65,6 +65,7 @@ class ShelfDaoTest :
         test("observeMyShelvesWithBookCount returns the live membership count via JOIN") {
             runTest {
                 shelfDao.upsert(shelf("s1", "Alpha"))
+                ["b1", "b2", "b3"].forEach { HeldBookFixture.seedBook(db, it) }
                 shelfBookDao.upsert(member("s1", "b1", sortOrder = 0))
                 shelfBookDao.upsert(member("s1", "b2", sortOrder = 1))
                 shelfBookDao.upsert(member("s1", "b3", sortOrder = 2, deletedAt = 10L)) // tombstoned, not counted
@@ -92,8 +93,12 @@ class ShelfDaoTest :
             runTest {
                 shelfDao.upsert(shelf("s1", "Big Shelf"))
                 // 6 live books — more than the LIMIT 4 used by coverRowsForShelf
-                repeat(6) { i -> shelfBookDao.upsert(member("s1", "b$i", sortOrder = i)) }
-                // 1 tombstoned book — must NOT be counted
+                repeat(6) { i ->
+                    HeldBookFixture.seedBook(db, "b$i")
+                    shelfBookDao.upsert(member("s1", "b$i", sortOrder = i))
+                }
+                // 1 tombstoned membership — must NOT be counted
+                HeldBookFixture.seedBook(db, "b_deleted")
                 shelfBookDao.upsert(member("s1", "b_deleted", sortOrder = 99, deletedAt = 10L))
                 shelfDao.bookCountFor("s1") shouldBe 6
             }
@@ -183,6 +188,7 @@ class ShelfDaoTest :
         test("observeShelvesContainingBook reports the shelf's full live bookCount, not 1") {
             runTest {
                 shelfDao.upsert(shelf("s1", "Alpha"))
+                ["b1", "b2", "b3"].forEach { HeldBookFixture.seedBook(db, it) }
                 shelfBookDao.upsert(member("s1", "b1", sortOrder = 0))
                 shelfBookDao.upsert(member("s1", "b2", sortOrder = 1))
                 shelfBookDao.upsert(member("s1", "b3", sortOrder = 2, deletedAt = 10L)) // tombstoned, not counted

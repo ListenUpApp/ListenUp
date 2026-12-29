@@ -228,6 +228,37 @@ class ShelfAccessTest :
             }
         }
 
+        test("a book removed from the library is in no count or cover an admin sees on another user's shelf") {
+            withSqlDatabase {
+                sql.seedTestLibraryAndFolder()
+                sql.seedTestUser("a")
+                sql.seedTestUser("b")
+                ["kept", "removed"].forEach { sql.seedTestBook(it) }
+                val f = fixtures(this)
+                runTest {
+                    seedShelf(f, "a", name = "Picks", isPrivate = false, bookIds = ["removed", "kept"])
+                    seedShelf(f, "a", name = "Only removed", isPrivate = false, bookIds = ["removed"])
+                    sql.booksQueries.softDeleteById(
+                        revision = 99L,
+                        updated_at = 1L,
+                        deleted_at = 1L,
+                        client_op_id = null,
+                        id = "removed",
+                    )
+
+                    val admin = service(this@withSqlDatabase).actAs("b", UserRole.ADMIN)
+                    val discovered = admin.discoverShelves(limit = 10).value().single()
+                    discovered.shelf.name shouldBe "Picks"
+                    discovered.shelf.bookCount shouldBe 1
+                    discovered.coverBookIds shouldContainExactly ["kept"]
+
+                    val onProfile = admin.getUserShelves(UserId("a")).value().single()
+                    onProfile.name shouldBe "Picks"
+                    onProfile.bookCount shouldBe 1
+                }
+            }
+        }
+
         // ── 4: private shelf invisible to a non-owner ──────────────────────────
 
         test("a non-owner gets NotFound (never Forbidden, never an empty shelf) on a private shelf") {
