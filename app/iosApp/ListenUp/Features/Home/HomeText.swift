@@ -4,11 +4,6 @@ import Foundation
 enum HomeCardText {
     static func timeLeft(remainingMs: Int64) -> String { DurationFormatting.timeLeft(ms: remainingMs) }
 
-    /// "from Low Water", which would say nothing under a story called the same as its book.
-    static func from(part: String, book: String) -> String {
-        part == book ? String(localized: "part.of_the_book") : String(localized: .partFrom(book))
-    }
-
     /// "Babel, by R. F. Kuang, 11 percent listened, 18 hr, 40 min left"; wide cards add who reads it. The time left is
     /// one wording whatever its length (no "Almost done").
     /// A story says the book it is `from` in the author's place.

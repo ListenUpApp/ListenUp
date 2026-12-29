@@ -23,7 +23,7 @@ struct HomeTextTests {
     @Test func aStorySaysTheBookItIsFromInTheAuthorsPlace() {
         let label = HomeCardText.label(
             title: "The Ferryman's Bell", author: "Ines Calloway",
-            from: HomeCardText.from(part: "The Ferryman's Bell", book: "Low Water"), narratorLine: nil, percent: 45,
+            from: PartLine.from(part: "The Ferryman's Bell", book: "Low Water"), narratorLine: nil, percent: 45,
             remainingMs: 5_940_000
         )
         #expect(label == "The Ferryman's Bell, from Low Water, 45 percent listened, 1 hr, 39 min left")

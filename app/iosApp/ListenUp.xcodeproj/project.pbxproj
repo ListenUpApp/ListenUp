@@ -150,6 +150,7 @@
 				DesignSystem/Components/ImageServerBase.swift,
 				DesignSystem/Components/ListenUpImagePipeline.swift,
 				DesignSystem/Components/NarratorLine.swift,
+				DesignSystem/Components/PartLine.swift,
 				DesignSystem/Contrast/SRGBColor.swift,
 				"DesignSystem/Extensions/String+TitleStyle.swift",
 				"DesignSystem/Extensions/UIColor+Dynamic.swift",

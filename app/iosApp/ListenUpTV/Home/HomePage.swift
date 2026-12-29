@@ -26,7 +26,7 @@ struct HomeCard: Identifiable, Equatable {
     var name: String { part ?? book.title }
 
     /// "from Low Water and Other Stories": the book a part is from. Nil for a book.
-    var from: String? { part.map { PlayerWords.from(part: $0, book: book.title) } }
+    var from: String? { part.map { PartLine.from(part: $0, book: book.title) } }
 
     /// The card of the book in the player. While it plays, `playing(_:positionMs:bookLeftMs:)` says more than this. Nil
     /// once the book has finished or has left the library: there is nothing to go on with.

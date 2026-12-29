@@ -54,14 +54,14 @@ struct PartFinishedView: View {
 
     var body: some View {
         EndingPage(book: player.observer.loadedBook, name: ended.part.name) {
-            Text(PlayerWords.from(part: ended.part.name, book: player.observer.bookTitle)).foregroundStyle(.secondary)
+            Text(PartLine.from(part: ended.part.name, book: player.observer.bookTitle)).foregroundStyle(.secondary)
             ForEach(notes, id: \.self) { Text($0) }
         } next: {
             if let next = ended.next {
                 NextUp(
                     follows: next.orderName, book: next.book, name: next.name,
                     about: [
-                        next.partName.map { PlayerWords.from(part: $0, book: next.book.title) },
+                        next.partName.map { PartLine.from(part: $0, book: next.book.title) },
                         String(localized: .tvPlaceOfAll(Int32(next.number), Int32(next.total))),
                         DurationFormatting.abbreviated(ms: next.durationMs)
                     ]

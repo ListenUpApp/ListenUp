@@ -317,7 +317,7 @@ struct ContinueItem: Identifiable, Equatable {
             progress: Double(book.shownProgress),
             progressPercent: Int(book.shownPercent),
             timeLeft: book.shownTimeLeft,
-            from: book.part.map { HomeCardText.from(part: $0.part.name, book: book.title) },
+            from: book.part.map { PartLine.from(part: $0.part.name, book: book.title) },
             remainingMs: book.shownRemainingMs,
             totalMs: book.totalDurationMs,
             narrators: book.narratorNames,
