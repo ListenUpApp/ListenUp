@@ -1,4 +1,5 @@
 import CoreImage
+import Foundation
 import ListenupContract
 @preconcurrency import Shared
 import Testing
@@ -29,13 +30,27 @@ struct DeviceCodeTests {
     }
 
     @Test func aPhoneReadsTheLinkFromThePicture() throws {
-        let picture = try #require(QRPicture.make(of: Self.link))
+        #expect(try Self.read(QRPicture.make(of: Self.link)) == [Self.link])
+    }
+
+    @Test func aPhoneReadsTheSetupGuideFromThePicture() throws {
+        #expect(try Self.read(QRPicture.make(of: SetupGuide.link)) == [SetupGuide.link])
+    }
+
+    @Test func theSetupSentenceSetsItsAddressApart() throws {
+        let sentence = SetupGuideText.elsewhere
+        let address = try #require(sentence.range(of: "listenup.audio/setup"))
+        #expect(sentence[address].inlinePresentationIntent == .stronglyEmphasized)
+    }
+
+    /// What a phone's camera makes of a code.
+    private static func read(_ code: CGImage?) throws -> [String] {
+        let picture = try #require(code)
         // One pixel a square is too small for the reader, and it needs the quiet edge the page draws around the picture.
         let enlarged = CIImage(cgImage: picture).samplingNearest().transformed(by: .init(scaleX: 10, y: 10))
         let edge = CIImage(color: .white).cropped(to: enlarged.extent.insetBy(dx: -60, dy: -60))
         let page = enlarged.composited(over: edge)
         let reader = try #require(CIDetector(ofType: CIDetectorTypeQRCode, context: nil))
-        let read = reader.features(in: page).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
-        #expect(read == [Self.link])
+        return reader.features(in: page).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
     }
 }

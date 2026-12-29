@@ -20,6 +20,9 @@ struct DiscoveredServerItem: Identifiable, Equatable {
 final class ServerSelectViewModelWrapper {
     private(set) var servers: [DiscoveredServerItem] = []
     private(set) var isDiscovering: Bool = true
+    /// True once a search has ended with no server at all. Never while Local Network access is refused:
+    /// nobody looked.
+    private(set) var foundNothing = false
     private(set) var selectedServerId: String?
     private(set) var isConnecting: Bool = false
     private(set) var error: String?
@@ -99,6 +102,7 @@ final class ServerSelectViewModelWrapper {
                 isOnline: item.isOnline
             )
         }
+        foundNothing = Self.foundNothing(in: state)
         switch state.sealedType() {
         case .discovering:
             isDiscovering = true; isConnecting = false; selectedServerId = nil; error = nil; recovery = nil
@@ -114,6 +118,10 @@ final class ServerSelectViewModelWrapper {
             selectedServerId = s.selectedServerId; error = s.error.message
             recovery = ServerConnectViewModelWrapper.recovery(for: s.error)
         }
+    }
+
+    static func foundNothing(in state: ServerSelectUiState) -> Bool {
+        if case .ready(let ready) = state.sealedType() { ready.value.foundNothing } else { false }
     }
 
     private func applyNavigation(_ event: ServerSelectViewModel.NavigationEvent) {

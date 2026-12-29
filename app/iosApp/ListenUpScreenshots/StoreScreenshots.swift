@@ -36,7 +36,7 @@ nonisolated final class StoreScreenshots: XCTestCase {
         app.launch()
 
         // Signed out, on a fresh simulator: the first thing a new listener sees.
-        let addServer = app.buttons["Add server manually"]
+        let addServer = app.buttons["Add Server Manually"]
         XCTAssert(addServer.waitForExistence(timeout: 60), "Connect screen never appeared")
         // The picker exists in the tree a beat before it is on screen; a first launch can still show the
         // boot spinner.
