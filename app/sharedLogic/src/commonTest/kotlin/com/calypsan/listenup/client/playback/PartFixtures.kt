@@ -3,6 +3,8 @@ package com.calypsan.listenup.client.playback
 import com.calypsan.listenup.client.domain.readingorder.SavedPlace
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** The part [entryId] of [bookId], from [startMs] up to [endMs], in a book of [bookDurationMs]. */
 internal fun playingPart(
@@ -30,6 +32,8 @@ internal object NoPartsOnRecord : PartsOnRecord by KnownParts()
 internal class KnownParts(
     private vararg val parts: PlayingPart,
 ) : PartsOnRecord {
+    override fun observeAll(): Flow<Map<ReadingOrderEntryId, PlayingPart>> = flowOf(parts.associateBy { it.entryId })
+
     override suspend fun find(entryId: ReadingOrderEntryId): PlayingPart? = parts.find { it.entryId == entryId }
 
     override suspend fun lastPlaceIn(

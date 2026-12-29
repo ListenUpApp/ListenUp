@@ -55,6 +55,14 @@ internal class PartPlay(
             }
         }
 
+    /** Play [picked] from its beginning, wherever the listener left it. */
+    fun startOver(picked: PlayingPart) =
+        onPlayer {
+            takeOver()
+            part.choose(picked)
+            load(picked.bookId, PlaybackStart.At(picked.startMs))
+        }
+
     /**
      * Go on past the end of the part that has ended, as the book. Not where the book ends too: there is nothing left but
      * its end credits.

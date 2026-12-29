@@ -7,6 +7,8 @@ import com.calypsan.listenup.client.presentation.readingorder.AddBooksUiState
 import com.calypsan.listenup.client.presentation.readingorder.AddableBookUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderDeletionUi
 import com.calypsan.listenup.client.presentation.readingorder.OrderFollowersUi
+import com.calypsan.listenup.client.presentation.readingorder.PartChooserUiState
+import com.calypsan.listenup.client.presentation.readingorder.PartsAdded
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorEvent
 import com.calypsan.listenup.client.presentation.readingorder.ReadingOrderEditorUiState
 import com.calypsan.listenup.client.presentation.readingorder.RemovedBookToken
@@ -112,7 +114,9 @@ internal class FakeOrderEditor(
 ) {
     val state = MutableStateFlow(initial)
     val addBooks = MutableStateFlow(books)
+    val partChooser = MutableStateFlow<PartChooserUiState>(PartChooserUiState.Closed)
     val events = Channel<ReadingOrderEditorEvent>(Channel.BUFFERED)
+    val partsAdded = Channel<PartsAdded>(Channel.BUFFERED)
     val calls = mutableListOf<String>()
     val opened = mutableListOf<String>()
     var closed = 0
@@ -205,6 +209,9 @@ internal class FakeOrderEditor(
             },
             onBookQuery = { calls += "query:$it" },
             onToggleBook = { calls += "toggle:$it" },
+            onChooseWholeBook = { calls += "wholeBook:$it" },
+            onPartChooser = { calls += "chooser:$it" },
+            onUndoPartsAdded = { calls += "undoParts" },
             onClearBooks = { calls += "clearBooks" },
             onAddBooks = { calls += "addBooks" },
             onOpenDelete = {
@@ -227,7 +234,15 @@ internal class FakeOrderEditor(
 
     val open: OpenReadingOrderEditor = { id ->
         opened += id
-        ReadingOrderEditorSession(state, addBooks, events.receiveAsFlow(), actions, close = { closed++ })
+        ReadingOrderEditorSession(
+            state = state,
+            addBooks = addBooks,
+            partChooser = partChooser,
+            events = events.receiveAsFlow(),
+            partsAdded = partsAdded.receiveAsFlow(),
+            actions = actions,
+            close = { closed++ },
+        )
     }
 
     private fun move(

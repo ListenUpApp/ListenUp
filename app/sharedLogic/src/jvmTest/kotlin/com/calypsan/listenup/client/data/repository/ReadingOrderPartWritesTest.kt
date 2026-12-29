@@ -81,6 +81,16 @@ class ReadingOrderPartWritesTest :
             }
         }
 
+        test("a part can be taken of a book with more than one chapter") {
+            withParts {
+                db.chapterDao().upsertAll(
+                    [ChapterEntity(ChapterId("only"), NOVEL, title = "All of it", duration = MINUTE, startTime = 0)],
+                )
+
+                orders.observeDividableBooks().first() shouldBe setOf(TALES)
+            }
+        }
+
         test("the last chapter's part ends where the book does") {
             withParts {
                 val _ = orders.addParts(RO, [story(2, last = 3)]).value()

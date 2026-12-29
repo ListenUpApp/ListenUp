@@ -4,6 +4,7 @@ import com.calypsan.listenup.client.data.local.db.BookDao
 import com.calypsan.listenup.client.data.local.db.ListeningEventDao
 import com.calypsan.listenup.client.data.local.db.PlaybackPositionDao
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartDao
+import com.calypsan.listenup.client.data.local.db.ReadingOrderPartEntity
 import com.calypsan.listenup.client.data.local.db.ReadingOrderPartMarkDao
 import com.calypsan.listenup.client.domain.readingorder.BookListening
 import com.calypsan.listenup.client.domain.readingorder.BookStretch
@@ -14,6 +15,8 @@ import com.calypsan.listenup.client.playback.PlayingPart
 import com.calypsan.listenup.client.playback.toPlayingPart
 import com.calypsan.listenup.core.BookId
 import com.calypsan.listenup.core.ReadingOrderEntryId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** [PartsOnRecord] from Room, so a part starts without the network. */
 internal class PartsOnRecordImpl(
@@ -23,8 +26,15 @@ internal class PartsOnRecordImpl(
     private val playbackPositionDao: PlaybackPositionDao,
     private val listeningEventDao: ListeningEventDao,
 ) : PartsOnRecord {
+    override fun observeAll(): Flow<Map<ReadingOrderEntryId, PlayingPart>> =
+        partDao.observeLive().map { stored -> stored.mapNotNull { playingPart(it) }.associateBy { it.entryId } }
+
     override suspend fun find(entryId: ReadingOrderEntryId): PlayingPart? {
         val stored = partDao.findById(entryId.value)?.takeIf { it.deletedAt == null } ?: return null
+        return playingPart(stored)
+    }
+
+    private suspend fun playingPart(stored: ReadingOrderPartEntity): PlayingPart? {
         val bookDurationMs = bookDao.totalDurationOf(BookId(stored.bookId))
         return stored.toEntry(bookDurationMs).takeUnless { it.isOutOfReach }?.toPlayingPart(bookDurationMs ?: 0L)
     }
