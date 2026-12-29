@@ -145,7 +145,7 @@ private extension BookPage {
     }
 }
 
-private extension BookPage.Action {
+extension BookPage.Action {
     init(_ action: any PrimaryAction) {
         self = switch action.sealedType() {
         case .play: .play

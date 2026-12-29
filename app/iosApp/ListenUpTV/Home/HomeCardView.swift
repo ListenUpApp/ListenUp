@@ -39,6 +39,7 @@ struct HomeCardView: View {
             .opacity(showsWords ? 1 : 0)
         }
         .buttonStyle(.borderless)
+        .bookMenu(card.book)
         .frame(width: size)
         .accessibilityLabel(spoken)
     }
