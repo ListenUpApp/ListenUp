@@ -64,6 +64,12 @@ struct LibraryTabs: View {
                 ) {
                     PlaceStack(place: .narrators) { ContributorsView(role: .narrator, isSignedOut: isSignedOut) }
                 }
+                Tab(
+                    String(localized: "profile.shelves"), systemImage: "books.vertical.fill",
+                    value: LibraryPlaces.Place.shelves
+                ) {
+                    PlaceStack(place: .shelves) { AllShelvesView() }
+                }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -97,65 +103,6 @@ final class PersonObserver {
                 id: user.idString, name: name, firstName: name.split(separator: " ").first.map(String.init) ?? "",
                 userId: user.idString
             )
-        }
-    }
-}
-
-/// The open person's own page: changing to somebody else, and signing out.
-private struct YourPage: View {
-    let person: ProfileFaceValue
-
-    @State private var asksToSignOut = false
-    /// Switching stops the book, so it asks while one plays.
-    @State private var asksToSwitch = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 100) {
-            VStack(alignment: .leading, spacing: 32) {
-                FaceView(face: person, size: 200)
-                Text(person.shownName).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text(String(localized: "tv.settings_elsewhere")).foregroundStyle(.secondary)
-            }
-            .frame(width: 560, alignment: .leading)
-            VStack(spacing: 24) {
-                row(String(localized: "profiles.menu_switch")) {
-                    if TelevisionPlayer.isListening {
-                        asksToSwitch = true
-                    } else {
-                        IosProfiles.shared.screens.switchProfile()
-                    }
-                }
-                row(String(localized: "tv.sign_out_of")) { asksToSignOut = true }
-            }
-            .focusSection()
-        }
-        .padding(.top, 100)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .alert(String(localized: "tv.switch_question").titleStyled, isPresented: $asksToSwitch) {
-            Button(String(localized: "profiles.menu_switch").titleStyled) {
-                IosProfiles.shared.screens.switchProfile()
-            }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "tv.switch_text"))
-        }
-        .alert(String(localized: "tv.sign_out_of").titleStyled, isPresented: $asksToSignOut) {
-            Button(String(localized: "common.sign_out").titleStyled, role: .destructive) {
-                IosProfiles.shared.screens.signOut()
-            }
-            Button(String(localized: "common.cancel"), role: .cancel) {}
-        } message: {
-            Text(
-                IosProfiles.shared.screens.isShared
-                    ? String(localized: "tv.sign_out_text_shared") : String(localized: "tv.sign_out_text")
-            )
-        }
-    }
-
-    private func row(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title.titleStyled).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

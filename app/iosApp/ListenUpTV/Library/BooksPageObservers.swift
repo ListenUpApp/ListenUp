@@ -110,9 +110,78 @@ final class ContributorPageObserver {
     }
 }
 
+/// One shelf, as the server has it, with how far each book is.
+@Observable
+final class ShelfPageObserver {
+    private(set) var state: BooksPageState = .loading
+
+    @ObservationIgnored private var shelf: ShelfDetail?
+    @ObservationIgnored private var status: [String: LibraryCardState] = [:]
+    private let shelfId: String
+    private let viewModel: ShelfDetailViewModel
+    private let bridge = FlowBridge()
+
+    init(
+        shelfId: String, viewModel: ShelfDetailViewModel = KoinHelper.shared.getShelfDetailViewModel(),
+        library: LibraryViewModel = KoinHelper.shared.getLibraryViewModel()
+    ) {
+        self.shelfId = shelfId
+        self.viewModel = viewModel
+        bridge.own(viewModel)
+        bridge.own(library)
+        bridge.bind(viewModel.state) { [weak self] in self?.apply($0) }
+        bridge.bind(library.uiState) { [weak self] state in
+            guard case .loaded(let loaded) = state.sealedType() else { return }
+            self?.status = LibraryCardState.byBook(loaded.value.bookStatus)
+            self?.show()
+        }
+    }
+
+    func load() { viewModel.loadShelf(shelfId: shelfId) }
+
+    private func apply(_ state: any ShelfDetailUiState) {
+        switch state.sealedType() {
+        case .idle, .loading: self.state = .loading
+        case .error(let failure): self.state = .failed(failure.value.message)
+        case .ready(let ready):
+            shelf = ready.value.detail
+            show()
+        }
+    }
+
+    private func show() {
+        guard let shelf else { return }
+        let next = BooksPageState.ready(BooksPage(shelf, status: status))
+        if next != state { state = next }
+    }
+}
+
 // MARK: - From the shared types
 
+extension LibraryCardState {
+    static func byBook(_ status: [BookId: any BookCardStatus]) -> [String: LibraryCardState] {
+        status.reduce(into: [:]) { result, entry in result[entry.key.value] = from(entry.value) }
+    }
+}
+
 private extension BooksPage {
+    init(_ shelf: ShelfDetail, status: [String: LibraryCardState]) {
+        let books = shelf.books.map { book in
+            let authors = book.authorNames.joined(separator: ", ")
+            return PlacedBook(
+                book: BookRow(
+                    id: book.idString, title: book.title, authorNames: authors, hasDocuments: false,
+                    coverPath: book.coverPath, coverHash: book.coverHash
+                ),
+                line: authors, state: status[book.idString]
+            )
+        }
+        // Nothing says that a shelf is heard in order, so it begins at its beginning.
+        self.init(
+            title: shelf.name, books: books, next: books.first?.id, emptyText: String(localized: "tv.shelf_empty")
+        )
+    }
+
     init(_ ready: SeriesDetailUiStateReady) {
         let marks = Marks(progress: ready.bookProgress, finished: ready.finishedBookIds)
         let books: [PlacedBook] = switch ready.order.list.sealedType() {

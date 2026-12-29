@@ -91,23 +91,19 @@ private struct ListenerFace: View {
 /// A shelf: its first four covers, and always its name, which four small covers don't say.
 struct HomeShelfView: View {
     let shelf: HomeShelf
-    let size: CGFloat
+    /// Nil for as wide as its place is.
+    var size: CGFloat?
+    let open: () -> Void
 
     var body: some View {
-        // A shelf's own page is still to come.
-        Button {} label: {
+        Button(action: open) {
             CoverMosaic(covers: shelf.covers)
                 .frame(width: size, height: size)
                 .hoverEffect(.highlight)
             Text(shelf.name).lineLimit(1)
-            Text(count).font(.caption).foregroundStyle(.secondary)
+            Text(BookCountWords.line(books: shelf.bookCount, finished: 0)).font(.caption).foregroundStyle(.secondary)
         }
         .buttonStyle(.borderless)
         .frame(width: size)
-    }
-
-    private var count: String {
-        shelf.bookCount == 1
-            ? String(localized: "home.shelf_one_book") : String(localized: .homeShelfBooksCount(Int32(shelf.bookCount)))
     }
 }

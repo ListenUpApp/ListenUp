@@ -275,3 +275,13 @@ struct LicenseChip: View {
         LicensesView()
     }
 }
+
+extension LicenseData {
+    static func licenseColor(_ spdxId: String) -> Color {
+        switch spdxId {
+        case "Apache-2.0": Color.luLicenseApache
+        case "MIT":        Color.luLicenseMIT
+        default:           Color(.secondaryLabel)
+        }
+    }
+}

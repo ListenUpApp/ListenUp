@@ -4,7 +4,7 @@ import SwiftUI
 @Observable
 final class LibraryPlaces {
     enum Place: Hashable {
-        case person, search, home, nowPlaying, books, series, authors, narrators
+        case person, search, home, nowPlaying, books, series, authors, narrators, shelves
 
         /// Whether pages open on top of it. The others lead there by way of Home.
         var holdsPages: Bool { self != .person && self != .nowPlaying }
@@ -15,6 +15,7 @@ final class LibraryPlaces {
         case series(String)
         /// Somebody's books in one role, or in the one they have most books in.
         case contributor(String, role: String? = nil)
+        case shelf(String)
     }
 
     var place = Place.home
@@ -47,6 +48,7 @@ struct PlaceStack<Root: View>: View {
                     case .book(let id): BookView(bookId: id)
                     case .series(let id): SeriesPageView(seriesId: id)
                     case .contributor(let id, let role): ContributorPageView(contributorId: id, role: role)
+                    case .shelf(let id): ShelfPageView(shelfId: id)
                     }
                 }
                 .id(route)

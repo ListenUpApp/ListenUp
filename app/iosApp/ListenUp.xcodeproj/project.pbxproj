@@ -161,7 +161,9 @@
 				Features/DocumentReader/ReaderDocument.swift,
 				Features/Home/NextBookItem.swift,
 				Features/Library/ContentRevisionGate.swift,
+				Features/Library/LetterRuns.swift,
 				Features/Library/LibraryStatusModels.swift,
+				Features/Library/SortLabels.swift,
 				Features/Login/LoginViewModelWrapper.swift,
 				Features/PendingApproval/PendingApprovalViewModelWrapper.swift,
 				"Features/Player/AudioEngine+DecodeRecovery.swift",
@@ -214,6 +216,7 @@
 				Features/SeriesDetail/SeriesHierarchyText.swift,
 				Features/ServerSetup/ServerConnectViewModelWrapper.swift,
 				Features/ServerSetup/ServerSelectViewModelWrapper.swift,
+				Features/Settings/Licenses/IosLicense.swift,
 				Resources/Localizable.xcstrings,
 			);
 			target = F4D0A1000000000000000003 /* ListenUpTV */;

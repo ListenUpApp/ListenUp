@@ -3447,6 +3447,7 @@ One beautiful library.</string>
     <string name="tag_unavailable_title">Tag unavailable</string>
     <string name="tv_add_minutes">Add %1$d minutes</string>
     <string name="tv_ai_narrated_and_length">Narrated by AI · %1$s</string>
+    <string name="tv_app_fact">App %1$s</string>
     <string name="tv_arriving">Your library is arriving</string>
     <string name="tv_back_to_place">Back to where I was</string>
     <string name="tv_book_and_series">Book %1$s · %2$s</string>
@@ -3507,6 +3508,7 @@ One beautiful library.</string>
     <string name="tv_search_before_no_mic">Type a title, a name or a series.</string>
     <string name="tv_search_hint">Search books, authors, series…</string>
     <string name="tv_series_and_finished">%1$s · Finished</string>
+    <string name="tv_server_fact">Server: %1$s</string>
     <string name="tv_server_label">Server</string>
     <string name="tv_server_unreachable">Can't reach your server</string>
     <string name="tv_settings_elsewhere">Everything else is on a phone or the web.</string>
@@ -3519,6 +3521,8 @@ One beautiful library.</string>
     <string name="tv_sign_out_text">This removes your library from this TV. Your places are safe on the server.</string>
     <string name="tv_sign_out_text_shared">This removes your library from this TV. Your places are safe on the server. Other profiles stay.</string>
     <string name="tv_skip_back">Skip back</string>
+    <string name="tv_skip_back_text">How far a press on the left edge of the remote goes. It follows you to your phone.</string>
+    <string name="tv_skip_forward_text">How far a press on the right edge of the remote goes. It follows you to your phone.</string>
     <string name="tv_skip_seconds">%1$d sec</string>
     <string name="tv_skipped_back">Back %1$d seconds</string>
     <string name="tv_skipped_forward">Forward %1$d seconds</string>
